@@ -13,6 +13,11 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   Capybara.server_port = 43_117
   Capybara.app_host = "http://localhost:#{Capybara.server_port}"
 
+  # One process, because the port above is fixed. Parallel workers would all
+  # try to bind it, and the ones that failed would talk to another worker's
+  # server — which is another worker's database.
+  parallelize(workers: 1)
+
   driven_by :selenium, using: :headless_chrome, screen_size: DESKTOP do |options|
     options.add_argument("--force-device-scale-factor=1")
     options.add_argument("--hide-scrollbars")

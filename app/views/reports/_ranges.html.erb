@@ -1,0 +1,29 @@
+<section class="report__section" data-print="break">
+  <%= render "shared/section_rule", label: "Time in ranges" %>
+  <div class="ranges">
+    <%# The vertical colour column: each band's share of the period. %>
+    <svg class="ranges__column" viewBox="0 0 20 200" preserveAspectRatio="none"
+         role="img" aria-label="Time in each range">
+      <% y = 0.0 %>
+      <% document.range_bands.each do |band| %>
+        <% height = band[:percent] / 100.0 * 200 %>
+        <% if height.positive? %>
+          <rect x="0" y="<%= y.round(2) %>" width="20" height="<%= height.round(2) %>"
+                fill="<%= Glucose::Buckets.fill(band[:key]) %>"/>
+        <% end %>
+        <% y += height %>
+      <% end %>
+    </svg>
+
+    <div class="ranges__rows">
+      <% document.range_bands.each do |band| %>
+        <div class="ranges__row">
+          <span class="ranges__label tir--<%= band[:key] %>"><%= band[:label] %></span>
+          <span class="ranges__range"><%= band[:range] %></span>
+          <span class="ranges__goal"><%= band[:goal] %></span>
+          <b class="<%= band[:met] ? "report-good" : "report-warn" %>"><%= band[:percent] %>%</b>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</section>

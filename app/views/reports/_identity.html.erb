@@ -1,0 +1,10 @@
+<section class="report__section" data-print="break">
+  <%= render "shared/section_rule", label: "My details" %>
+  <div class="report__rows">
+    <% document.identity_rows.each do |row| %>
+      <div class="report-row">
+        <span><%= row[:label] %></span><b><%= row[:value] %></b>
+      </div>
+    <% end %>
+  </div>
+</section>

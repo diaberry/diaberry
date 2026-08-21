@@ -1,0 +1,208 @@
+require "application_system_test_case"
+
+class BuildingReportsTest < ApplicationSystemTestCase
+  setup do
+    @user = create_user(timezone: "UTC")
+    Current.user = @user
+    Tag.seed_library!
+    seed_days(14)
+    Question.create!(text: "Should we change my overnight basal?")
+    sign_in_through_recovery
+  end
+
+  def seed_days(count)
+    rows = []
+    treatments = []
+    (0...count).each do |back|
+      date = Current.today - back
+      midnight = date.in_time_zone("UTC").beginning_of_day
+      generated = Diaberry::SyntheticDay.new(date)
+      generated.readings.each do |reading|
+        at = midnight + reading.minute.minutes
+        next if at > Time.current
+        rows << { measured_at: at, value_mgdl: (reading.mmol * Glucose::Units::MGDL_PER_MMOL).round,
+                  source_uid: "rp-#{date}-#{reading.minute}", day: date }
+      end
+      generated.basal.each do |segment|
+        treatments << { occurred_at: midnight + segment.minute.minutes, day: date,
+                        kind: "temp_basal", rate: segment.rate,
+                        duration_min: segment.length.to_f, automatic: segment.automatic,
+                        source_uid: "bp-#{date}-#{segment.minute}" }
+      end
+      generated.doses.select { it.kind == :bolus }.each do |dose|
+        treatments << { occurred_at: midnight + dose.minute.minutes, day: date, kind: "bolus",
+                        insulin: dose.units, source_uid: "dp-#{date}-#{dose.minute}" }
+      end
+    end
+    GlucoseReading.import(rows)
+    Treatment.import(treatments)
+    (0...count).each { DayStat.recompute(Current.today - it, user: @user) }
+  end
+
+  def sign_in_through_recovery
+    token = Rails.application.message_verifier(:passkey_recovery)
+                 .generate({ user_id: @user.id }, expires_in: 15.minutes)
+    visit "/recovery/#{token}"
+  end
+
+  test "the builder switches presets and makes a clinic report" do
+    visit reports_path
+
+    assert_selector ".preset--on .preset__title", text: "For my clinic"
+
+    find(".preset", text: "For me").click
+    assert_selector ".preset--on .preset__title", text: "For me"
+
+    find(".preset", text: "For my clinic").click
+    click_on "Make report"
+
+    assert_current_path %r{/reports/\d+}
+    assert_text "Clinic visit summary"
+    assert_text "My details"
+    assert_text "Ambulatory glucose profile"
+    assert_text "What I want to ask"
+    assert_no_text "Day by day"
+  end
+
+  test "toggling a section off leaves it out of the document" do
+    visit reports_path
+
+    find("summary", text: "Select what is included").click
+    within(".toggle-row", text: "My details") { find(".toggle").click }
+
+    assert_selector ".toggle-row", text: "My details"
+    within(".toggle-row", text: "My details") { assert_selector ".toggle:not(.toggle--on)" }
+
+    click_on "Make report"
+
+    assert_no_text "My details"
+    assert_text "Time in ranges"
+  end
+
+  test "the daily charts toggle is refused for a long period" do
+    visit reports_path(length: 90)
+
+    find("summary", text: "Select what is included").click
+
+    assert_selector ".toggle-row--blocked", text: "Daily charts"
+    assert_text "Only for periods of 31 days or fewer."
+  end
+
+  test "the full record includes every day on its own" do
+    visit reports_path
+
+    find(".preset", text: "For me").click
+    click_on "Make report"
+
+    assert_text "My full record"
+    assert_text "Day by day"
+    assert_selector ".day-page", count: 14
+    assert_selector ".profile", count: 14
+    assert_no_text "Date of birth"
+  end
+
+  # The M9 acceptance criterion. Printing is checked two ways: what the print
+  # stylesheet actually says, and whether Chrome can render the page through it.
+  #
+  # The rules are read from the loaded stylesheet rather than by emulating print
+  # media — media emulation belongs to the browser session, which every system
+  # test shares, and a leaked "print" media hides the app's chrome everywhere.
+  test "the print stylesheet takes the app chrome off the paper" do
+    visit reports_path
+    click_on "Make report"
+    assert_text "Clinic visit summary"
+
+    rules = print_rules
+
+    assert_match(/\[data-print="?hide"?\][^{]*\{[^}]*display:\s*none/, rules,
+                 "the toolbar and tab strip are marked as screen-only")
+    assert_match(/\[data-print="?only"?\][^{]*\{[^}]*display:\s*flex/, rules,
+                 "the print-only berry appears")
+    assert_match(/\[data-print="?page"?\][^{]*\{[^}]*box-shadow:\s*none/, rules,
+                 "the card is unboxed")
+    assert_match(/\[data-print="?break"?\][^{]*\{[^}]*break-inside:\s*avoid/, rules,
+                 "sections are kept whole across pages")
+    assert_match(/@page/, all_css, "the page has print margins")
+
+    # and on screen the print-only mark stays hidden
+    assert_equal "none", display_of(".report__mark")
+    assert_not_equal "none", display_of(".report__body")
+  end
+
+  test "Chrome renders the report through the print stylesheet" do
+    visit reports_path
+    click_on "Make report"
+    assert_text "Clinic visit summary"
+
+    pdf = print_to_pdf
+
+    assert pdf.start_with?("%PDF"), "should be a PDF"
+    assert_operator pdf.bytesize, :>, 20_000, "a report should produce a real document"
+  end
+
+  test "a report opens from the list and can be deleted" do
+    visit reports_path
+    click_on "Make report"
+    assert_text "Clinic visit summary"
+
+    visit reports_path
+    assert_selector ".archive-row__date", text: "Clinic visit summary"
+
+    find(".archive-row__open").click
+    assert_text "Made on"
+
+    visit reports_path
+    find(".archive-row__remove").click
+    assert_text "Really delete?"
+    find(".archive-row.is-armed .archive-row__remove").click
+
+    assert_text "That report is gone."
+    assert_equal 0, Report.count
+  end
+
+  private
+
+  # Chrome renders the page through the print stylesheet, which is what a
+  # "Save as PDF" actually produces.
+  def print_to_pdf
+    Base64.decode64(page.driver.browser.print_page(background: true))
+  end
+
+  # Every rule the stylesheet applies under print media, read from the loaded
+  # stylesheet. Emulating print media would be more direct, but media emulation
+  # belongs to the browser session that every system test shares, and a leaked
+  # "print" hides the app's chrome in every test that follows.
+  def print_rules = css_rules(print_only: true).join("\n")
+
+  def all_css = css_rules(print_only: false).join("\n")
+
+  def css_rules(print_only:)
+    Array(page.evaluate_script(<<~JS))
+      (() => {
+        const out = [];
+        const printOnly = #{print_only};
+        for (const sheet of document.styleSheets) {
+          let rules;
+          try { rules = sheet.cssRules } catch (error) { continue }
+          for (const rule of rules) {
+            const isMedia = Boolean(rule.media);
+            const isPrint = isMedia && String(rule.conditionText).indexOf("print") >= 0;
+            if (printOnly && !isPrint) continue;
+            // Only media blocks are descended into: @page reports an empty
+            // cssRules of its own, and descending it would drop it.
+            if (isMedia) { for (const inner of rule.cssRules) out.push(inner.cssText); }
+            else { out.push(rule.cssText); }
+          }
+        }
+        return out;
+      })()
+    JS
+  end
+
+  def display_of(selector)
+    page.evaluate_script(
+      "(() => { const node = document.querySelector(#{selector.to_json}); " \
+      "return node ? getComputedStyle(node).display : null })()"
+    )
+  end
+end

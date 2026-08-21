@@ -1,1 +1,99 @@
-<div class="card"><p class="page-title">Coming soon.</p></div>
+<% content_for :title, "Reports" %>
+<% content_for :header_left do %>
+  <%= render "shared/period_control", window: @window %>
+<% end %>
+
+<div class="layout">
+  <div class="card" data-print="page">
+    <%= render "shared/tabs", active: :reports %>
+
+    <div class="card__body stack stack-8">
+      <div class="stack stack-4">
+        <span class="page-title">What do you need?</span>
+
+        <div class="preset-grid">
+          <%= link_to reports_path(builder_params(sections: Report::PRESETS["clinic"])),
+                class: class_names("preset", "preset--on" => @preset == "clinic") do %>
+            <span class="preset__title">For my clinic</span>
+            <span class="preset__note">
+              My details up front, only the graphs clinicians actually ask for, and my
+              questions from Appointments.
+            </span>
+          <% end %>
+
+          <%= link_to reports_path(builder_params(sections: Report::PRESETS["me"])),
+                class: class_names("preset", "preset--on" => @preset == "me") do %>
+            <span class="preset__title">For me</span>
+            <span class="preset__note">
+              Every chart, plus each day on its own page. Just the numbers.
+            </span>
+          <% end %>
+        </div>
+      </div>
+
+      <details class="disclosure" <%= "open" if @preset == "custom" %>>
+        <summary>Select what is included</summary>
+        <div class="stack stack-2 disclosure__body">
+          <% Report::SECTIONS.each do |section| %>
+            <% on = @sections[section[:key]] %>
+            <% blocked = section[:key] == "daily" && !@daily_allowed %>
+            <div class="toggle-row <%= "toggle-row--blocked" if blocked %>">
+              <div class="stack">
+                <span class="toggle-row__title"><%= section[:title] %></span>
+                <span class="toggle-row__note">
+                  <%= blocked ? "Only for periods of #{Report::DAILY_MAX_DAYS} days or fewer." : section[:note] %>
+                </span>
+              </div>
+              <% if blocked %>
+                <span class="toggle toggle--off" aria-disabled="true"><span></span></span>
+              <% else %>
+                <%= link_to reports_path(builder_params(
+                      sections: @sections.merge(section[:key] => !on))),
+                      class: class_names("toggle", "toggle--on" => on),
+                      aria: { pressed: on, label: "#{on ? 'Leave out' : 'Include'} #{section[:title]}" } do %>
+                  <span></span>
+                <% end %>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+      </details>
+
+      <%= form_with url: reports_path, class: "row row-wrap" do |form| %>
+        <%= hidden_field_tag :length, @window.days %>
+        <%= hidden_field_tag :start, (@window.start_date.iso8601 unless @window.current?) %>
+        <% @sections.each do |key, on| %>
+          <%= hidden_field_tag "sections[#{key}]", "1" if on %>
+        <% end %>
+        <%= form.submit "Make report", class: "pill pill--primary pill--sm",
+              disabled: @sections.values.none? %>
+        <span class="meta"><%= @window.label.downcase %> · <%= pluralize @sections.values.count(true), "section" %></span>
+      <% end %>
+
+      <% if @made.any? %>
+        <div class="stack stack-4">
+          <%= render "shared/section_rule", label: "Reports I have made" %>
+          <div class="stack stack-2">
+            <% @made.each do |report| %>
+              <div class="archive-row" data-controller="confirm-twice">
+                <%= link_to report_path(report), class: "archive-row__open" do %>
+                  <span class="archive-row__date"><%= report.title %></span>
+                  <span class="archive-row__period" data-confirm-twice-target="label">
+                    <%= report.window.label %> · made <%= l report.created_at.to_date, format: "%-d %b %Y" %>
+                  </span>
+                <% end %>
+                <%= button_to "✕", report_path(report), method: :delete,
+                      class: "archive-row__remove", form_class: "ask-row__form",
+                      data: { confirm_twice_target: "button", action: "confirm-twice#guard" },
+                      aria: { label: "Delete #{report.title}" } %>
+              </div>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <%= render "shared/rail", rail: Rail.new(Glucose::Aggregate.for_window(@window),
+        units: Current.user.units, low: Current.user.low_mgdl, high: Current.user.high_mgdl) %>
+</div>

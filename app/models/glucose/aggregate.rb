@@ -7,6 +7,10 @@ module Glucose
     GOOD_TIR = 70.0
     GOOD_CV = 36.0
     GOOD_AVG_MGDL = 154.0
+    # The consensus quotes this goal as 154 mg/dL and 8.6 mmol/L. Converting
+    # 154 gives 8.5, so the label is the number each unit's guidance actually
+    # uses while the comparison stays on the canonical mg/dL value.
+    GOOD_AVG_LABELS = { Units::MMOL => "8.6", Units::MGDL => "154" }.freeze
     GOOD_GMI = 7.0
     SENSOR_PARTIAL_BELOW = 85.0
 

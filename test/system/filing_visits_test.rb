@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-class AppointmentsTest < ApplicationSystemTestCase
+class FilingVisitsTest < ApplicationSystemTestCase
   setup do
     @user = create_user(timezone: "UTC")
     Current.user = @user

@@ -1,0 +1,14 @@
+<section class="report__section" data-print="break">
+  <%= render "shared/section_rule", label: "Glucose metrics" %>
+  <div class="metric-grid">
+    <% document.metric_tiles.each do |tile| %>
+      <div class="metric-tile">
+        <span class="metric-tile__label"><%= tile[:label] %></span>
+        <span class="metric-tile__value <%= tile[:met] ? "report-good" : "report-warn" %>">
+          <%= tile[:value] %><span class="metric-tile__unit"><%= tile[:unit] %></span>
+        </span>
+        <span class="metric-tile__goal"><%= tile[:goal] %></span>
+      </div>
+    <% end %>
+  </div>
+</section>

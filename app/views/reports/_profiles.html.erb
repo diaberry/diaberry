@@ -1,0 +1,35 @@
+<section class="report__section" data-print="break">
+  <%= render "shared/section_rule", label: "Daily glucose profiles" %>
+  <div class="profiles">
+    <div class="profiles__heads">
+      <% Patterns::WeekBars::NAMES.each do |name| %>
+        <span><%= name %></span>
+      <% end %>
+    </div>
+    <div class="profiles__grid">
+      <% document.profile_padding.times do %>
+        <span aria-hidden="true"></span>
+      <% end %>
+      <% document.profiles.each do |profile| %>
+        <div class="profile" data-print="break">
+          <div class="profile__head">
+            <span><%= profile.day_number %></span>
+            <b><%= profile.tir.round %>%</b>
+          </div>
+          <svg viewBox="0 0 <%= Charts::MiniProfile::WIDTH %> <%= Charts::MiniProfile::HEIGHT %>"
+               class="profile__chart" role="img"
+               aria-label="<%= l profile.date, format: '%-d %B' %>, <%= profile.tir.round %>% in range">
+            <rect x="0" y="0" width="<%= Charts::MiniProfile::WIDTH %>"
+                  height="<%= Charts::MiniProfile::HEIGHT %>" fill="var(--tint-cool)"/>
+            <rect x="0" y="<%= profile.band_y %>" width="<%= Charts::MiniProfile::WIDTH %>"
+                  height="<%= profile.band_height %>" fill="var(--white)"/>
+            <% profile.segments.each do |segment| %>
+              <polyline points="<%= segment.points.join(' ') %>" fill="none"
+                        stroke="<%= segment.color %>" stroke-width="1.6" stroke-linejoin="round"/>
+            <% end %>
+          </svg>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</section>

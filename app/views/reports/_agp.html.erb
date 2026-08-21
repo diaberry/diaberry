@@ -1,0 +1,30 @@
+<section class="report__section" data-print="break">
+  <%= render "shared/section_rule", label: "Ambulatory glucose profile" %>
+  <span class="meta"><%= document.agp.explainer %></span>
+
+  <% if document.agp.any? %>
+    <svg class="chart" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::Agp::HEIGHT %>"
+         role="img" aria-label="One average day, as percentile bands">
+      <rect x="46" y="8" width="954" height="336" fill="var(--tint-cool)"/>
+      <rect x="46" y="<%= document.agp.band_y %>" width="954"
+            height="<%= document.agp.band_height %>" fill="var(--white)"/>
+
+      <% Charts::DayGeometry.grid_lines.each do |x| %>
+        <line x1="<%= x %>" y1="8" x2="<%= x %>" y2="344" stroke="var(--border-hairline)" stroke-width="1"/>
+      <% end %>
+
+      <path d="<%= document.agp.outer_band %>" fill="var(--violet-100)"/>
+      <path d="<%= document.agp.inner_band %>" fill="var(--violet-200)"/>
+      <path d="<%= document.agp.median_line %>" fill="none" stroke="var(--green-600)" stroke-width="2.4"/>
+
+      <% document.agp.guide_lines.each do |guide| %>
+        <line x1="46" y1="<%= guide[:y] %>" x2="1000" y2="<%= guide[:y] %>"
+              stroke="var(--green-200)" stroke-width="1" stroke-dasharray="2 4"/>
+        <text x="40" y="<%= guide[:y] + 4 %>" class="chart__axis"><%= guide[:label] %></text>
+      <% end %>
+    </svg>
+    <%= render "days/hour_labels" %>
+  <% else %>
+    <span class="meta">Not enough readings in this period to draw a profile.</span>
+  <% end %>
+</section>
