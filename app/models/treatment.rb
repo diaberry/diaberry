@@ -9,10 +9,17 @@ class Treatment < ApplicationRecord
   scope :boluses, -> { where(kind: BOLUS_KINDS) }
   scope :temp_basals, -> { where(kind: "temp_basal") }
 
+  # Upsert keys must be uniform, so every row is padded to the full set.
+  IMPORT_COLUMNS = %i[
+    occurred_at day kind insulin carbs rate duration_min automatic label source_uid raw
+  ].freeze
+
   def self.import(rows)
     return 0 if rows.empty?
+    blank = IMPORT_COLUMNS.index_with(nil).merge(automatic: false)
     rows.each_slice(500).sum do |batch|
-      upsert_all(batch, unique_by: :source_uid, record_timestamps: true).length
+      padded = batch.map { blank.merge(it.symbolize_keys) }
+      upsert_all(padded, unique_by: :source_uid, record_timestamps: true).length
     end
   end
 

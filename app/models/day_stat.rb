@@ -34,7 +34,8 @@ class DayStat < ApplicationRecord
     values = readings.map(&:last)
     stats = Glucose::Stats.new(values, low: low, high: high)
     interval = detect_interval(readings.map(&:first))
-    expected = [ (DayStat::MINUTES_IN_DAY / interval.to_f).round, 1 ].max
+    minutes = minutes_elapsed(day, timezone)
+    expected = [ (minutes / interval.to_f).round, 1 ].max
 
     basal = Charts::BasalPath.new(day, timezone: timezone,
                                   temp_basals: treatments.select { it.kind == "temp_basal" })
@@ -55,7 +56,7 @@ class DayStat < ApplicationRecord
       bolus_units: treatments.select(&:bolus?).sum { it.insulin.to_f },
       basal_units: basal.total_units,
       carbs_g: treatments.sum { it.carbs.to_f },
-      auto_pct: automated_pct(basal, treatments),
+      auto_pct: automated_pct(basal, treatments, minutes),
       sensor_pct: [ readings.length * 100.0 / expected, 100.0 ].min,
       range_low_mgdl: low,
       range_high_mgdl: high
@@ -68,6 +69,16 @@ class DayStat < ApplicationRecord
 
   MINUTES_IN_DAY = 1440
 
+  # Today is only partly over, so its expectations are only partly due: sensor
+  # wear and time in automated are measured against the minutes that have
+  # actually passed (PLAN §4.4).
+  def self.minutes_elapsed(day, timezone)
+    zone = ActiveSupport::TimeZone[timezone] || Time.zone
+    now = Time.current.in_time_zone(zone)
+    return MINUTES_IN_DAY unless now.to_date == day
+    [ now.hour * 60 + now.min, 1 ].max
+  end
+
   # The sensor's own cadence, as the median gap between samples. Most CGMs
   # report every 5 minutes; some every 1 or 15.
   def self.detect_interval(timestamps)
@@ -79,12 +90,12 @@ class DayStat < ApplicationRecord
     median.clamp(1, 60)
   end
 
-  def self.automated_pct(basal, treatments)
+  def self.automated_pct(basal, treatments, minutes_of_day = MINUTES_IN_DAY)
     smbs = treatments.count { it.kind == "smb" }
     return nil if !basal.any_automated? && smbs.zero?
-    minutes = basal.automated_minutes
-    return nil if minutes.zero? && smbs.zero?
-    [ minutes * 100.0 / MINUTES_IN_DAY, 100.0 ].min
+    covered = basal.automated_minutes
+    return nil if covered.zero? && smbs.zero?
+    [ covered * 100.0 / minutes_of_day, 100.0 ].min
   end
 
   def total_units = bolus_units + basal_units

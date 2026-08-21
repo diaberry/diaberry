@@ -10,15 +10,19 @@ module Charts
       def units = rate * len_min / 60.0
     end
 
-    def self.segments_for(day, timezone: Current.timezone, profile: nil, temp_basals: nil)
-      new(day, timezone: timezone, profile: profile, temp_basals: temp_basals).segments
+    # `profile` and `temp_basals` default to whatever the database holds;
+    # passing nil explicitly means "none", which is not the same thing.
+    UNSET = Object.new.freeze
+
+    def self.segments_for(day, **options)
+      new(day, **options).segments
     end
 
-    def initialize(day, timezone: Current.timezone, profile: nil, temp_basals: nil)
+    def initialize(day, timezone: Current.timezone, profile: UNSET, temp_basals: UNSET)
       @day = day
       @timezone = timezone
-      @profile = profile || BasalProfile.active_on(day, timezone)
-      @temp_basals = temp_basals || default_temp_basals
+      @profile = profile == UNSET ? BasalProfile.active_on(day, timezone) : profile
+      @temp_basals = temp_basals == UNSET ? default_temp_basals : Array(temp_basals)
     end
 
     def segments
