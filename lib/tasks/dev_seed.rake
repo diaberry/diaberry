@@ -142,6 +142,19 @@ namespace :dev do
     puts "Cleared. Open http://localhost:3000 to run the sign-up wizard."
   end
 
+  desc "Drop the synthetic readings but keep the account and its passkeys"
+  task clear_data: :environment do
+    abort "dev:clear_data never runs in production." if Rails.env.production?
+
+    ActiveRecord::Base.transaction do
+      [ DayStat, GlucoseReading, Treatment, BasalProfile, DayTag ].each(&:delete_all)
+    end
+    Rails.cache.delete(Nightscout::Backfill::PROGRESS_KEY)
+
+    puts "Readings cleared. Your account and passkeys are untouched."
+    puts "Connect a real Nightscout site from Profile, or reseed with dev:seed_synthetic."
+  end
+
   # The wizard reads this from the browser; a seed has to guess. An IANA name
   # is what matters, because it decides where one day ends and the next begins.
   def local_timezone

@@ -1,0 +1,168 @@
+require "test_helper"
+
+class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
+  URL = "https://mia-cgm.example.com".freeze
+
+  setup do
+    @user = create_user_with_passkey(timezone: "UTC")
+    Current.user = @user
+    sign_in_with_passkey
+  end
+
+  test "profile offers a place to connect Nightscout when there is none" do
+    get profile_path
+
+    assert_response :success
+    assert_select ".section-rule span", text: "Where my data comes from"
+    assert_select "span", text: "No Nightscout site yet."
+    assert_select "input[name='nightscout_connection[url]']"
+    assert_select "input[type=submit][value=Connect]"
+    assert_select "form[action=?]", refresh_nightscout_connection_path, count: 0
+  end
+
+  test "connecting runs the probe, saves, and starts the backfill" do
+    stub_nightscout
+
+    assert_enqueued_with job: BackfillJob do
+      patch nightscout_connection_path,
+            params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+    end
+
+    assert_redirected_to profile_path
+    connection = @user.reload.nightscout_connection
+    assert_equal URL, connection.url
+    assert_equal "secret", connection.api_secret
+    assert_equal "ok", connection.status
+    assert_equal "api_secret", connection.auth_kind
+    assert_equal "Europe/Oslo", connection.timezone
+    assert_not connection.empty_source
+  end
+
+  test "a wrong secret is reported inline and changes nothing" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+    working = @user.reload.nightscout_connection.api_secret
+
+    stub_request(:get, %r{#{URL}/api/v1/status.json}).to_return(status: 401)
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "wrong" } }
+
+    assert_response :unprocessable_entity
+    assert_select ".field-error", text: /secret is wrong/
+    assert_equal working, @user.reload.nightscout_connection.api_secret
+    assert_equal "ok", @user.nightscout_connection.status
+  end
+
+  test "an address that does not answer is reported inline" do
+    stub_request(:get, %r{https://nope.example.com/api/v1/status.json}).to_timeout
+
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "nope.example.com", api_secret: "" } }
+
+    assert_response :unprocessable_entity
+    assert_select ".field-error", text: /didn't answer/
+    assert_nil @user.reload.nightscout_connection
+  end
+
+  test "a blank address says so" do
+    patch nightscout_connection_path, params: { nightscout_connection: { url: "", api_secret: "" } }
+
+    assert_response :unprocessable_entity
+    assert_select ".field-error", text: /Paste the address/
+  end
+
+  test "something that is not a web address is refused before any request" do
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "not a url", api_secret: "" } }
+
+    assert_response :unprocessable_entity
+    assert_not_requested :get, %r{/api/v1/status.json}
+  end
+
+  test "the stored secret is never rendered back into the page" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "hunter2secret" } }
+
+    get profile_path
+
+    assert_response :success
+    assert_no_match(/hunter2secret/, response.body)
+    assert_select "input[name='nightscout_connection[api_secret]'][placeholder=Unchanged]"
+  end
+
+  test "leaving the secret blank keeps the one already stored" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "keepme" } }
+
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "" } }
+
+    assert_redirected_to profile_path
+    assert_equal "keepme", @user.reload.nightscout_connection.api_secret
+  end
+
+  test "an instance with no readings yet says come back later" do
+    stub_nightscout(entries: [])
+
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+
+    assert_match(/come back after 14 days/, flash[:notice])
+    assert @user.reload.nightscout_connection.empty_source
+  end
+
+  test "refresh now enqueues a sync for a working connection" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+    GlucoseReading.import([ { measured_at: Time.current, value_mgdl: 120,
+                              source_uid: "x", day: Current.today } ])
+
+    assert_enqueued_with job: SyncNightscoutJob do
+      post refresh_nightscout_connection_path
+    end
+
+    assert_match(/Looking for new readings/, flash[:notice])
+  end
+
+  test "refresh on an empty source walks the history again" do
+    stub_nightscout(entries: [])
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+
+    assert_enqueued_with job: BackfillJob do
+      post refresh_nightscout_connection_path
+    end
+  end
+
+  test "refresh with nothing connected says so" do
+    post refresh_nightscout_connection_path
+
+    assert_redirected_to profile_path
+    assert_match(/no Nightscout site/, flash[:alert])
+  end
+
+  test "the status line reports what the last attempt found" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+
+    get profile_path
+    assert_select ".status-dot[data-status=ok]"
+    assert_select "span", text: /Connected to Nightscout/
+  end
+
+  private
+
+  def stub_nightscout(entries: [ { "_id" => "a", "date" => 1_755_000_000_000, "sgv" => 120 } ])
+    json = { "Content-Type" => "application/json" }
+    stub_request(:get, %r{#{URL}/api/v1/status.json}).to_return(body: '{"status":"ok"}', headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/profile.json})
+      .to_return(body: [ { "store" => { "D" => { "timezone" => "Europe/Oslo" } } } ].to_json, headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_return(body: entries.to_json, headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+  end
+end

@@ -848,3 +848,12 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 /* Cells in the top row hang their card below; the rest hang theirs above. */
 .day-tip{bottom:calc(100% + 10px)}
 .calendar > .day-cell:nth-child(-n+14) .day-tip{top:calc(100% + 10px);bottom:auto}
+
+/* ------------------------------------------------------------- profile */
+
+.profile__fields{max-width:440px}
+
+.status-dot[data-status="ok"]{background:var(--green-500)}
+.status-dot[data-status="unverified"]{background:var(--ink-300)}
+.status-dot[data-status="unauthorized"],
+.status-dot[data-status="unreachable"]{background:var(--who-orange)}
