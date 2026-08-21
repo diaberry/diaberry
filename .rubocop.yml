@@ -1,0 +1,13 @@
+# Omakase Ruby styling for Rails
+inherit_gem:
+  rubocop-rails-omakase: rubocop.yml
+
+AllCops:
+  TargetRubyVersion: 3.4
+  Exclude:
+    - "prototype/**/*"
+    - "db/schema.rb"
+    - "db/*_schema.rb"
+    - "vendor/**/*"
+    - "bin/**/*"
+    - "node_modules/**/*"

@@ -1,0 +1,48 @@
+Rails.application.routes.draw do
+  root "diary#show"
+
+  # Onboarding is the only reachable surface until an account exists (PLAN §6.1).
+  resource :onboarding, only: [ :show, :update ], controller: "onboarding"
+
+  resource :session, only: [ :new, :create, :destroy ] do
+    post :options, on: :collection
+  end
+
+  resources :passkeys, only: [ :create, :update, :destroy ] do
+    post :options, on: :collection
+  end
+
+  resource  :diary, only: :show, controller: "diary"
+  resources :days,  only: :show, param: :date, constraints: { date: /\d{4}-\d{2}-\d{2}/ }
+
+  resources :day_tags, only: [ :create ] do
+    delete "", on: :collection, action: :destroy
+  end
+
+  resource :patterns, only: :show, controller: "patterns"
+
+  resource  :appointment_desk, only: :show, controller: "appointment_desk"
+  resources :questions, only: [ :create, :update, :destroy ] do
+    patch :move, on: :member
+  end
+  resources :appointments, only: [ :create, :show, :update, :destroy ]
+
+  resources :reports, only: [ :index, :new, :create, :show, :destroy ]
+
+  resource :profile, only: [ :show, :update ], controller: "profile"
+  resource :nightscout_connection, only: [ :update ], controller: "nightscout_connection" do
+    post :refresh
+  end
+  resource :export, only: [], controller: "export" do
+    get :csv
+    get :json
+  end
+  resource :account, only: [ :destroy ], controller: "account"
+  resources :tags, only: [ :create, :destroy ]
+
+  # PWA
+  get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
+  get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
+
+  get "up" => "rails/health#show", as: :rails_health_check
+end

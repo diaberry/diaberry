@@ -1,0 +1,14 @@
+<% content_for :title, "Diary" %>
+<% content_for :header_left do %>
+  <%= render "shared/period_control", window: @window %>
+<% end %>
+
+<div class="layout layout--stretch">
+  <div class="card" data-print="page">
+    <%= render "shared/tabs", active: :diary %>
+    <div class="stack stack-4 card__body">
+      <p class="page-title">Your diary lands here.</p>
+    </div>
+  </div>
+  <%= render "shared/rail" %>
+</div>

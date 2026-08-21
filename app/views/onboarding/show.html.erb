@@ -1,0 +1,18 @@
+<% content_for :title, "Welcome" %>
+<div class="onboard onboard--welcome">
+  <div class="onboard__inner">
+    <div class="onboard__card onboard__card--plain">
+      <div class="onboard__step onboard__step--plain">
+        <div class="onboard__hero">
+          <%= berry_mark(84) %>
+          <span>Diabetes data, made simple.</span>
+        </div>
+      </div>
+      <div class="onboard__foot">
+        <button type="button" class="pill pill--primary">Set up Diaberry</button>
+      </div>
+    </div>
+    <span class="onboard__signin">Been here before?
+      <%= link_to "Sign in with your passkey", new_session_path %></span>
+  </div>
+</div>

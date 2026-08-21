@@ -1,0 +1,207 @@
+# This file is auto-generated from the current state of the database. Instead
+# of editing this file, please use the migrations feature of Active Record to
+# incrementally modify your database, and then regenerate this schema definition.
+#
+# This file is the source Rails uses to define your schema when running `bin/rails
+# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to
+# be faster and is potentially less error prone than running all of your
+# migrations from scratch. Old migrations may fail to apply correctly if those
+# migrations use external dependencies or application code.
+#
+# It's strongly recommended that you check this file into your version control system.
+
+ActiveRecord::Schema[8.1].define(version: 2026_08_21_120011) do
+  create_table "active_storage_attachments", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.bigint "record_id", null: false
+    t.string "record_type", null: false
+    t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id"
+    t.index ["record_type", "record_id", "name", "blob_id"], name: "index_active_storage_attachments_uniqueness", unique: true
+  end
+
+  create_table "active_storage_blobs", force: :cascade do |t|
+    t.bigint "byte_size", null: false
+    t.string "checksum"
+    t.string "content_type"
+    t.datetime "created_at", null: false
+    t.string "filename", null: false
+    t.string "key", null: false
+    t.text "metadata"
+    t.string "service_name", null: false
+    t.index ["key"], name: "index_active_storage_blobs_on_key", unique: true
+  end
+
+  create_table "active_storage_variant_records", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.string "variation_digest", null: false
+    t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "appointments", force: :cascade do |t|
+    t.text "agreed_text"
+    t.datetime "created_at", null: false
+    t.string "period_label"
+    t.text "questions_text"
+    t.json "stats_snapshot"
+    t.datetime "updated_at", null: false
+    t.date "visited_on", null: false
+    t.index ["visited_on"], name: "index_appointments_on_visited_on"
+  end
+
+  create_table "basal_profiles", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.json "schedule", null: false
+    t.string "source_uid", null: false
+    t.datetime "starts_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["source_uid"], name: "index_basal_profiles_on_source_uid", unique: true
+    t.index ["starts_at"], name: "index_basal_profiles_on_starts_at"
+  end
+
+  create_table "day_stats", force: :cascade do |t|
+    t.float "auto_pct"
+    t.float "avg_mgdl"
+    t.float "basal_units", default: 0.0, null: false
+    t.float "bolus_units", default: 0.0, null: false
+    t.float "carbs_g", default: 0.0, null: false
+    t.datetime "created_at", null: false
+    t.date "day", null: false
+    t.integer "expected_count", default: 288, null: false
+    t.integer "max_mgdl"
+    t.integer "min_mgdl"
+    t.float "pct_high", default: 0.0, null: false
+    t.float "pct_low", default: 0.0, null: false
+    t.float "pct_target", default: 0.0, null: false
+    t.float "pct_vhigh", default: 0.0, null: false
+    t.float "pct_vlow", default: 0.0, null: false
+    t.float "range_high_mgdl", null: false
+    t.float "range_low_mgdl", null: false
+    t.integer "readings_count", default: 0, null: false
+    t.float "sd_mgdl"
+    t.float "sensor_pct", default: 0.0, null: false
+    t.datetime "updated_at", null: false
+    t.index ["day"], name: "index_day_stats_on_day", unique: true
+  end
+
+  create_table "day_tags", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.date "day", null: false
+    t.integer "tag_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["day"], name: "index_day_tags_on_day"
+    t.index ["tag_id", "day"], name: "index_day_tags_on_tag_id_and_day", unique: true
+    t.index ["tag_id"], name: "index_day_tags_on_tag_id"
+  end
+
+  create_table "glucose_readings", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.date "day", null: false
+    t.datetime "measured_at", null: false
+    t.string "source_uid", null: false
+    t.string "trend"
+    t.datetime "updated_at", null: false
+    t.integer "value_mgdl", null: false
+    t.index ["day", "measured_at"], name: "index_glucose_readings_on_day_and_measured_at"
+    t.index ["measured_at"], name: "index_glucose_readings_on_measured_at"
+    t.index ["source_uid"], name: "index_glucose_readings_on_source_uid", unique: true
+  end
+
+  create_table "nightscout_connections", force: :cascade do |t|
+    t.text "api_secret"
+    t.string "auth_kind"
+    t.datetime "created_at", null: false
+    t.boolean "empty_source", default: false, null: false
+    t.string "last_error"
+    t.datetime "last_synced_at"
+    t.datetime "oldest_data_at"
+    t.string "status", default: "unverified", null: false
+    t.string "timezone"
+    t.datetime "updated_at", null: false
+    t.text "url"
+    t.integer "user_id", null: false
+    t.index ["user_id"], name: "index_nightscout_connections_on_user_id"
+  end
+
+  create_table "passkeys", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "external_id", null: false
+    t.datetime "last_used_at"
+    t.string "nickname"
+    t.string "public_key", null: false
+    t.integer "sign_count", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.integer "user_id", null: false
+    t.index ["external_id"], name: "index_passkeys_on_external_id", unique: true
+    t.index ["user_id"], name: "index_passkeys_on_user_id"
+  end
+
+  create_table "questions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.boolean "done", default: false, null: false
+    t.integer "position", default: 0, null: false
+    t.text "text", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "reports", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.date "period_end", null: false
+    t.date "period_start", null: false
+    t.string "preset", default: "custom", null: false
+    t.text "questions_snapshot"
+    t.json "sections", null: false
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "tags", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.index "LOWER(name)", name: "index_tags_on_lower_name", unique: true
+  end
+
+  create_table "treatments", force: :cascade do |t|
+    t.boolean "automatic", default: false, null: false
+    t.float "carbs"
+    t.datetime "created_at", null: false
+    t.date "day", null: false
+    t.float "duration_min"
+    t.float "insulin"
+    t.string "kind", null: false
+    t.string "label"
+    t.datetime "occurred_at", null: false
+    t.float "rate"
+    t.json "raw"
+    t.string "source_uid", null: false
+    t.datetime "updated_at", null: false
+    t.index ["day", "occurred_at"], name: "index_treatments_on_day_and_occurred_at"
+    t.index ["occurred_at"], name: "index_treatments_on_occurred_at"
+    t.index ["source_uid"], name: "index_treatments_on_source_uid", unique: true
+  end
+
+  create_table "users", force: :cascade do |t|
+    t.datetime "authenticated_at"
+    t.datetime "created_at", null: false
+    t.text "date_of_birth"
+    t.string "diabetes_type"
+    t.integer "diagnosis_year"
+    t.float "high_mgdl", default: 180.0, null: false
+    t.float "low_mgdl", default: 70.0, null: false
+    t.text "name"
+    t.string "timezone", default: "UTC", null: false
+    t.string "units", default: "mmol", null: false
+    t.datetime "updated_at", null: false
+    t.string "webauthn_id", null: false
+    t.index ["webauthn_id"], name: "index_users_on_webauthn_id", unique: true
+  end
+
+  add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "day_tags", "tags"
+  add_foreign_key "nightscout_connections", "users"
+  add_foreign_key "passkeys", "users"
+end

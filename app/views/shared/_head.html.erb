@@ -1,0 +1,28 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#FBF8F7">
+<meta name="color-scheme" content="light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Diaberry">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="Diaberry">
+<meta name="robots" content="noindex, nofollow">
+
+<title><%= content_for(:title) ? "#{content_for(:title)} — Diaberry" : "Diaberry" %></title>
+
+<%= csrf_meta_tags %>
+<%= csp_meta_tag %>
+
+<%= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
+<link rel="icon" href="<%= asset_path("icon.svg") %>" type="image/svg+xml">
+<link rel="icon" href="<%= asset_path("icon-192.png") %>" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="<%= asset_path("icon-192.png") %>">
+
+<%# Order matters: the token files define every variable app.css leans on. %>
+<%= stylesheet_link_tag "tokens/fonts", "tokens/colors", "tokens/typography",
+      "tokens/spacing", "tokens/shape", "tokens/motion", "tokens/base", "app",
+      "data-turbo-track": "reload" %>
+<%= javascript_importmap_tags %>
+
+<%= yield :head %>

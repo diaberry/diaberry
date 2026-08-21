@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head><%= render "shared/head" %></head>
+  <body data-print="root">
+    <div class="shell" data-print="shell">
+      <%= render "shared/app_header" %>
+      <%= yield %>
+      <%= render "shared/footer_mark" %>
+    </div>
+  </body>
+</html>

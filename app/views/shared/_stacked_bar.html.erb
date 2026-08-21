@@ -1,0 +1,20 @@
+<%# Proportional stacked bar. SVG, so the geometry needs no inline CSS. %>
+<svg class="bar-svg" viewBox="0 0 100 <%= height %>" preserveAspectRatio="none"
+     height="<%= height %>" width="100%" role="<%= label ? "img" : "presentation" %>"
+     <%= label ? "aria-label=#{label.inspect}".html_safe : "aria-hidden=true".html_safe %>>
+  <rect x="0" y="0" width="100" height="<%= height %>" rx="<%= rounded ? height / 2.0 : 0 %>" fill="var(--warm-100)"/>
+  <% if total.positive? %>
+    <% x = 0.0 %>
+    <clipPath id="bar-clip-<%= bar_id = SecureRandom.hex(4) %>">
+      <rect x="0" y="0" width="100" height="<%= height %>" rx="<%= rounded ? height / 2.0 : 0 %>"/>
+    </clipPath>
+    <g clip-path="url(#bar-clip-<%= bar_id %>)">
+      <% segments.each do |flex, fill| %>
+        <% w = flex.to_f / total * 100 %>
+        <% next if w <= 0 %>
+        <rect x="<%= x.round(3) %>" y="0" width="<%= w.round(3) %>" height="<%= height %>" fill="<%= fill %>"/>
+        <% x += w %>
+      <% end %>
+    </g>
+  <% end %>
+</svg>

@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diaberry — Onboarding</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2218%22%20r%3D%2217%22%20fill%3D%22%236BA076%22%2F%3E%3Cpath%20d%3D%22M23.4%209.4%2026.3%2016.6%2034.1%2017.1%2028.1%2022.1%2030%2029.7%2023.4%2025.5%2016.8%2029.7%2018.7%2022.1%2012.7%2017.1%2020.5%2016.6Z%22%20fill%3D%22%23FBF8F7%22%20stroke%3D%22%23FBF8F7%22%20stroke-width%3D%222.2%22%20stroke-linejoin%3D%22round%22%20clip-path%3D%22circle(14px%20at%2018px%2018px)%22%2F%3E%3C%2Fsvg%3E">
+<script src="./vendor/react.production.min.js"></script>
+<script src="./vendor/react-dom.production.min.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/humane-system-bd2e4ba1-ec3c-4ac0-ae74-ef4535442e34/tokens/fonts.css">
+<link rel="stylesheet" href="_ds/humane-system-bd2e4ba1-ec3c-4ac0-ae74-ef4535442e34/tokens/colors.css">
+<link rel="stylesheet" href="_ds/humane-system-bd2e4ba1-ec3c-4ac0-ae74-ef4535442e34/tokens/typography.css">
+<link rel="stylesheet" href="_ds/humane-system-bd2e4ba1-ec3c-4ac0-ae74-ef4535442e34/tokens/spacing.css">
+<link rel="stylesheet" href="_ds/humane-system-bd2e4ba1-ec3c-4ac0-ae74-ef4535442e34/tokens/shape.css">
+<link rel="stylesheet" href="_ds/humane-system-bd2e4ba1-ec3c-4ac0-ae74-ef4535442e34/tokens/motion.css">
+<link rel="stylesheet" href="_ds/humane-system-bd2e4ba1-ec3c-4ac0-ae74-ef4535442e34/tokens/base.css">
+<link rel="stylesheet" href="_ds/humane-system-bd2e4ba1-ec3c-4ac0-ae74-ef4535442e34/styles.css">
+<script src="_ds/humane-system-bd2e4ba1-ec3c-4ac0-ae74-ef4535442e34/_ds_bundle.js"></script>
+<style>
+html,body{margin:0;padding:0;background:#FBF8F7}
+a{color:var(--text-link);text-underline-offset:2px}
+a:hover{color:var(--text-link-hover)}
+button{font-family:var(--font-sans);transition:background-color .16s ease,border-color .16s ease,color .16s ease}
+input{font-family:var(--font-sans)}
+@keyframes obLine{0%{opacity:0;transform:translateY(8px)}22%{opacity:1;transform:none}78%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
+@keyframes obRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes obBerry{0%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(-4deg)}100%{transform:translateY(0) rotate(0)}}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+
+<div style="min-height:100vh;background:var(--paper);font-family:var(--font-sans);color:var(--ink-600);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;align-items:center;padding:{{ shellPad }};justify-content:{{ shellJustify }}">
+
+    <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:26px;width:100%;max-width:{{ shellMax }}">
+
+    <sc-if value="{{ logoVisible }}" hint-placeholder-val="{{ false }}">
+    <span title="Diaberry" style="display:flex;align-items:center;animation:{{ berryAnim }}">
+      <svg width="{{ logoPx }}" height="{{ logoPx }}" sc-camel-view-box="0 0 76 76" fill="none" aria-label="Diaberry" role="img">
+        <clipPath id="obDisc"><circle cx="38" cy="38" r="17"></circle></clipPath>
+        <circle cx="38" cy="38" r="17" fill="var(--green-500)"></circle>
+        <path clip-path="url(#obDisc)" d="M 44.6 27.4 L 48.1 36.2 L 57.6 36.8 L 50.3 42.9 L 52.6 52.1 L 44.6 47.0 L 36.6 52.1 L 38.9 42.9 L 31.6 36.8 L 41.1 36.2 Z" fill="var(--paper)" stroke="var(--paper)" stroke-width="2.6" stroke-linejoin="round"></path>
+        <circle cx="38" cy="38" r="27" fill="none" stroke="{{ ringTrack }}" stroke-width="3"></circle>
+        <circle cx="38" cy="38" r="27" fill="none" stroke="var(--green-500)" stroke-width="3" stroke-linecap="round" stroke-dasharray="{{ ringDash }}" stroke-opacity="{{ ringOpacity }}" transform="rotate(-90 38 38)" style="transition:stroke-dasharray .34s ease"></circle>
+      </svg>
+    </span>
+    </sc-if>
+
+    <div style="background:{{ cardBg }};border-radius:var(--radius-page);box-shadow:{{ cardShadow }};width:100%;padding:{{ cardPad }};min-height:{{ cardMinH }};box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:26px">
+
+      <div key="{{ stepKey }}" style="display:flex;flex-direction:column;justify-content:center;gap:26px;min-height:{{ stepMinH }};animation:obRise .28s ease both">
+
+        <sc-if value="{{ isWelcome }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:4px">
+            <span style="display:flex;animation:{{ berryAnim }}"><svg width="84" height="84" sc-camel-view-box="19 19 38 38" fill="none" aria-label="Diaberry" role="img"><clipPath id="obDisc2"><circle cx="38" cy="38" r="17"></circle></clipPath><circle cx="38" cy="38" r="17" fill="var(--green-500)"></circle><path clip-path="url(#obDisc2)" d="M 44.6 27.4 L 48.1 36.2 L 57.6 36.8 L 50.3 42.9 L 52.6 52.1 L 44.6 47.0 L 36.6 52.1 L 38.9 42.9 L 31.6 36.8 L 41.1 36.2 Z" fill="var(--paper)" stroke="var(--paper)" stroke-width="2.6" stroke-linejoin="round"></path></svg></span>
+            <span style="font:var(--type-page-title);font-size:34px;line-height:1.15;color:var(--ink-800);text-align:center;text-wrap:pretty;max-width:20ch">Diabetes data, made simple.</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isIntro }}" hint-placeholder-val="{{ false }}">
+          <div style="position:relative;height:132px;display:flex;align-items:center;justify-content:center">
+            <sc-for list="{{ introLines }}" as="l" hint-placeholder-count="3">
+              <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;text-wrap:pretty;font:var(--type-page-title);font-size:27px;line-height:1.25;color:var(--ink-800);opacity:0;animation:obLine 1.9s ease {{ l.delay }} both">{{ l.text }}</span>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ headerVisible }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <h1 style="margin:0;font:var(--type-page-title);font-size:30px;line-height:1.25;color:var(--ink-800);text-wrap:pretty">{{ title }}</h1>
+            <sc-if value="{{ blurbVisible }}" hint-placeholder-val="{{ true }}">
+              <p style="margin:0;font:var(--type-body);font-size:16px;color:var(--ink-500);max-width:46ch;text-wrap:pretty">{{ blurb }}</p>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isText }}" hint-placeholder-val="{{ false }}">
+          <input value="{{ textValue }}" sc-camel-on-change="{{ setText }}" sc-camel-on-key-down="{{ enterNext }}" placeholder="{{ textPlaceholder }}" style="font-size:20px;color:var(--ink-800);background:var(--tint-cool);border:1px solid transparent;border-radius:var(--radius-pill);padding:16px 22px;outline:none;max-width:400px;transition:background-color .16s ease,border-color .16s ease" style-focus="background:var(--white);border-color:var(--border-subtle)"></input>
+        </sc-if>
+
+        <sc-if value="{{ isDob }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;align-items:center;gap:10px">
+            <sc-for list="{{ dobFields }}" as="f" hint-placeholder-count="3">
+              <input value="{{ f.value }}" sc-camel-on-change="{{ f.set }}" sc-camel-on-key-down="{{ enterNext }}" placeholder="{{ f.placeholder }}" style="width:{{ f.width }};font-size:20px;text-align:center;color:var(--ink-800);background:var(--tint-cool);border:1px solid transparent;border-radius:var(--radius-pill);padding:16px 12px;outline:none;transition:background-color .16s ease,border-color .16s ease" style-focus="background:var(--white);border-color:var(--border-subtle)"></input>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isPhoto }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;align-items:center;gap:22px">
+            <sc-if value="{{ hasPhoto }}" hint-placeholder-val="{{ false }}">
+              <div role="img" aria-label="Your photo" style="width:96px;height:96px;border-radius:999px;flex:none;background-color:var(--warm-100);background-size:cover;background-position:center;background-image:{{ photoBg }}"></div>
+            </sc-if>
+            <sc-if value="{{ noPhoto }}" hint-placeholder-val="{{ true }}">
+              <x-import component-from-global-scope="KnowYourTeamDesignSystem_bd2e4b.InitialsAvatar" name="{{ photoName }}" size="96" hint-size="96px,96px"></x-import>
+            </sc-if>
+            <div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start">
+              <span style="font-size:15px;color:var(--ink-500);max-width:30ch;text-wrap:pretty">{{ photoNote }}</span>
+              <div style="display:flex;align-items:center;gap:10px">
+                <button sc-camel-on-click="{{ pickPhoto }}" style="appearance:none;cursor:pointer;background:transparent;border:1px solid var(--border-subtle);border-radius:var(--radius-pill);padding:8px 16px;font-family:var(--font-sans);font-size:var(--fs-13);color:var(--text-body);transition:var(--transition-hover)" style-hover="background:var(--surface-hover)">{{ photoCta }}</button>
+                <sc-if value="{{ hasPhoto }}" hint-placeholder-val="{{ false }}">
+                  <button sc-camel-on-click="{{ clearPhoto }}" style="appearance:none;background:none;border:none;padding:0;cursor:pointer;font-size:14px;color:var(--text-link);text-decoration:underline;text-underline-offset:2px">Remove</button>
+                </sc-if>
+              </div>
+              <input type="file" accept="image/*" ref="{{ fileRef }}" sc-camel-on-change="{{ onPhotoFile }}" style="display:none"></input>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isChoice }}" hint-placeholder-val="{{ false }}">
+          <div style="display:grid;grid-template-columns:{{ choiceCols }};gap:10px">
+            <sc-for list="{{ choices }}" as="c" hint-placeholder-count="4">
+              <button sc-camel-on-click="{{ c.pick }}" style="appearance:none;cursor:pointer;text-align:left;background:{{ c.bg }};border:1px solid {{ c.border }};border-radius:var(--radius-card);padding:16px 18px;display:flex;flex-direction:column;gap:4px" style-hover="border-color:var(--green-200)">
+                <span style="font-size:17px;color:{{ c.fg }}">{{ c.label }}</span>
+                <span style="font-size:13px;color:var(--ink-400)">{{ c.note }}</span>
+              </button>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isTarget }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:18px">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <span style="font-size:16px;color:var(--ink-600)">Above</span>
+              <div style="display:flex;align-items:center;gap:2px;background:var(--tint-cool);border-radius:var(--radius-pill);padding:4px">
+                <button sc-camel-on-click="{{ lowDown }}" style="appearance:none;background:none;border:none;width:32px;height:32px;border-radius:999px;cursor:pointer;color:var(--ink-500);font-size:15px" style-hover="background:var(--white)">−</button>
+                <span style="min-width:78px;text-align:center;font-size:18px;color:var(--ink-800)">{{ lowLabel }}</span>
+                <button sc-camel-on-click="{{ lowUp }}" style="appearance:none;background:none;border:none;width:32px;height:32px;border-radius:999px;cursor:pointer;color:var(--ink-500);font-size:15px" style-hover="background:var(--white)">+</button>
+              </div>
+              <span style="font-size:16px;color:var(--ink-600)">and below</span>
+              <div style="display:flex;align-items:center;gap:2px;background:var(--tint-cool);border-radius:var(--radius-pill);padding:4px">
+                <button sc-camel-on-click="{{ highDown }}" style="appearance:none;background:none;border:none;width:32px;height:32px;border-radius:999px;cursor:pointer;color:var(--ink-500);font-size:15px" style-hover="background:var(--white)">−</button>
+                <span style="min-width:78px;text-align:center;font-size:18px;color:var(--ink-800)">{{ highLabel }}</span>
+                <button sc-camel-on-click="{{ highUp }}" style="appearance:none;background:none;border:none;width:32px;height:32px;border-radius:999px;cursor:pointer;color:var(--ink-500);font-size:15px" style-hover="background:var(--white)">+</button>
+              </div>
+            </div>
+            <div style="position:relative">
+              <svg sc-camel-view-box="0 0 560 150" style="width:100%;height:auto;display:block">
+                <rect x="0" y="6" width="560" height="138" rx="10" fill="var(--tint-cool)"></rect>
+                <rect x="0" y="{{ bandY }}" width="560" height="{{ bandH }}" fill="var(--white)"></rect>
+                <sc-for list="{{ preview }}" as="p" hint-placeholder-count="40">
+                  <circle cx="{{ p.x }}" cy="{{ p.y }}" r="3" fill="{{ p.fill }}"></circle>
+                </sc-for>
+              </svg>
+              <span style="position:absolute;left:10px;top:{{ lowTop }};transform:translateY(-50%);font-size:12px;color:var(--ink-400)">{{ lowShort }}</span>
+              <span style="position:absolute;left:10px;top:{{ highTop }};transform:translateY(-50%);font-size:12px;color:var(--ink-400)">{{ highShort }}</span>
+            </div>
+            <span style="font-size:13px;color:var(--ink-400)">{{ targetHint }}</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isDevice }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:12px;max-width:440px">
+            <sc-for list="{{ nsFields }}" as="f" hint-placeholder-count="2">
+              <label style="display:flex;flex-direction:column;gap:6px">
+                <span style="font-size:13px;color:var(--ink-500)">{{ f.label }}</span>
+                <input value="{{ f.value }}" sc-camel-on-change="{{ f.set }}" sc-camel-on-key-down="{{ enterNext }}" type="{{ f.type }}" placeholder="{{ f.placeholder }}" style="font-size:17px;color:var(--ink-800);background:var(--tint-cool);border:1px solid transparent;border-radius:var(--radius-pill);padding:14px 20px;outline:none;transition:background-color .16s ease,border-color .16s ease" style-focus="background:var(--white);border-color:var(--border-subtle)"></input>
+              </label>
+            </sc-for>
+            <span style="font-size:13px;color:var(--ink-400);text-wrap:pretty">{{ nsNote }}</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:20px">
+            <div style="background:var(--tint-cool);border-radius:var(--radius-card);padding:20px 22px;display:flex;flex-direction:column;gap:12px">
+              <sc-for list="{{ summary }}" as="r" hint-placeholder-count="5">
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px">
+                  <span style="font-size:14px;color:var(--ink-400)">{{ r.label }}</span>
+                  <span style="font-size:16px;color:var(--ink-800);text-align:right">{{ r.value }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+
+      </div>
+
+      <sc-if value="{{ ruleVisible }}" hint-placeholder-val="{{ true }}">
+        <div style="height:1px;background:var(--border-hairline)"></div>
+      </sc-if>
+
+      <div style="display:flex;align-items:center;justify-content:{{ footerJustify }};gap:16px">
+        <sc-if value="{{ ruleVisible }}" hint-placeholder-val="{{ true }}">
+          <button sc-camel-on-click="{{ back }}" style="appearance:none;background:none;border:none;padding:0;cursor:{{ backCursor }};font-size:14px;color:{{ backColor }};text-decoration:underline;text-underline-offset:3px">{{ backLabel }}</button>
+        </sc-if>
+        <div style="display:flex;align-items:center;gap:14px">
+          <sc-if value="{{ skipVisible }}" hint-placeholder-val="{{ false }}">
+            <button sc-camel-on-click="{{ skip }}" style="appearance:none;background:none;border:none;padding:0;cursor:pointer;font-size:14px;color:var(--text-link);text-decoration:underline;text-underline-offset:3px">{{ skipLabel }}</button>
+          </sc-if>
+          <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+            <button sc-camel-on-click="{{ createAccount }}" style="appearance:none;border:none;cursor:pointer;background:var(--green-500);color:#fff;border-radius:var(--radius-pill);padding:12px 22px;font-family:var(--font-sans);font-size:var(--fs-15);font-weight:500;white-space:nowrap;transition:var(--transition-hover)" style-hover="background:var(--green-600)">Create account with a passkey</button>
+          </sc-if>
+          <sc-if value="{{ nextVisible }}" hint-placeholder-val="{{ true }}">
+            <button sc-camel-on-click="{{ next }}" style="appearance:none;cursor:{{ nextCursor }};padding:12px 26px;border-radius:var(--radius-pill);font-size:16px;color:{{ nextFg }};background:{{ nextBg }};border:1px solid {{ nextBorder }};white-space:nowrap">{{ nextLabel }}</button>
+          </sc-if>
+        </div>
+      </div>
+
+    </div>
+
+    <sc-if value="{{ signInVisible }}" hint-placeholder-val="{{ true }}">
+      <span style="font-size:14px;color:var(--ink-400)">Been here before? <a href="#" style="color:var(--text-link)">Sign in with your passkey</a></span>
+    </sc-if>
+
+  </div>
+
+  <sc-if value="{{ created }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;inset:0;background:rgba(60,50,40,.32);display:flex;align-items:center;justify-content:center;padding:24px;z-index:40">
+      <div style="background:var(--surface-card);border-radius:var(--radius-page);box-shadow:var(--shadow-pop);max-width:420px;width:100%;padding:36px 38px;display:flex;flex-direction:column;gap:18px;align-items:flex-start;animation:obRise .26s ease both">
+        <span style="display:flex;align-items:center;animation:obBerry 1.1s ease .1s 1">
+          <svg width="40" height="40" sc-camel-view-box="0 0 36 36" fill="none" aria-hidden="true">
+            <clipPath id="obDisc2"><circle cx="18" cy="18" r="14"></circle></clipPath>
+            <circle cx="18" cy="18" r="14" fill="var(--green-500)"></circle>
+            <path clip-path="url(#obDisc2)" d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z" fill="var(--paper)" stroke="var(--paper)" stroke-width="2.2" stroke-linejoin="round"></path>
+          </svg>
+        </span>
+        <span style="font:var(--type-page-title);font-size:24px;color:var(--ink-800)">{{ doneHeading }}</span>
+        <span style="font-size:16px;color:var(--ink-600);line-height:1.6;text-wrap:pretty">{{ doneBody }}</span>
+        <div style="display:flex;align-items:center;gap:14px;padding-top:4px">
+          <button sc-camel-on-click="{{ openDiary }}" style="appearance:none;border:none;cursor:pointer;background:var(--green-500);color:#fff;border-radius:var(--radius-pill);padding:12px 22px;font-family:var(--font-sans);font-size:var(--fs-15);font-weight:500;white-space:nowrap;transition:var(--transition-hover)" style-hover="background:var(--green-600)">Open my diary</button>
+          <button sc-camel-on-click="{{ restart }}" style="appearance:none;background:none;border:none;padding:0;cursor:pointer;font-size:14px;color:var(--text-link);text-decoration:underline;text-underline-offset:3px">Run it again</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:760,&quot;height&quot;:880}}">
+const MONS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const STEPS=['welcome','intro','name','photo','dob','type','units','target','device','done'];
+const RANGE={low:'var(--coral-500)',target:'var(--green-500)',high:'var(--violet-400)'};
+
+function rng(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+class Component extends DCLogic {
+  state={i:0,name:'',photo:null,dob:{d:'',m:'',y:''},type:'',units:'mmol/L',low:3.9,high:10.0,nsUrl:'',nsSecret:'',created:false};
+
+  step(){return STEPS[this.state.i];}
+
+  componentDidUpdate(){
+    if(this.step()==='intro'&&!this._introT){
+      this._introT=setTimeout(()=>{this._introT=null;if(this.step()==='intro')this.go(1);},5600);
+    }
+  }
+  componentWillUnmount(){if(this._introT)clearTimeout(this._introT);}
+  mgdl(){return this.state.units==='mg/dL';}
+  fmt(v){return this.mgdl()?String(Math.round(v*18.016)):v.toFixed(1);}
+  unit(){return this.state.units;}
+
+  go(d){const n=Math.max(0,Math.min(STEPS.length-1,this.state.i+d));this.setState({i:n});}
+
+  canNext(){
+    const S=this.state;
+    switch(this.step()){
+      case 'name':return !!S.name.trim();
+      case 'dob':return !!(S.dob.d&&S.dob.m&&S.dob.y);
+      case 'type':return !!S.type;
+      case 'device':return !!S.nsUrl.trim();
+      default:return true;
+    }
+  }
+
+  preview(){
+    const r=rng(4242),out=[];
+    const lo=this.state.low,hi=this.state.high;
+    const y=v=>6+(18-v)/(18-2.6)*138;
+    let v=5.2;
+    for(let i=0;i<40;i++){
+      const t=6.0
+        +5.6*Math.exp(-Math.pow((i-11)/3.2,2))
+        -2.4*Math.exp(-Math.pow((i-20)/2.6,2))
+        +4.4*Math.exp(-Math.pow((i-30)/3.4,2))
+        -1.6*Math.exp(-Math.pow((i-37)/2.4,2));
+      v+=(t-v)*0.55+(r()-0.5)*0.55;
+      v=Math.max(2.9,Math.min(16.2,v));
+      const fill=v<lo?RANGE.low:(v>hi?RANGE.high:RANGE.target);
+      out.push({x:Math.round((18+i*13.2)*10)/10,y:Math.round(y(v)*10)/10,fill:fill});
+    }
+    return out;
+  }
+
+  renderVals(){
+    const S=this.state,step=this.step(),u=this.unit();
+    const yy=v=>6+(18-v)/(18-2.6)*138;
+    const pct=v=>(yy(v)/150*100).toFixed(2)+'%';
+
+    const copy={
+      welcome:{title:'',blurb:''},
+      intro:{title:'',blurb:''},
+      name:{title:'What is your name?',blurb:'So your reports have your name on them.'},
+      photo:{title:'Make Diaberry yours.',blurb:'Add a photo if you like. It only shows on your own screen.'},
+      dob:{title:'When were you born?',blurb:'Your clinic always asks. Now you have it written down.'},
+      type:{title:'Which type do you have?',blurb:'It changes what we show you.'},
+      units:{title:'How do you read your sugar?',blurb:'Pick the one your meter shows.'},
+      target:{title:'What is your range?',blurb:'The numbers your nurse told you to stay between. You can change them later.'},
+      device:{title:'Where are your readings?',blurb:'If you use Nightscout, paste the link and we will fetch them.'},
+      done:{title:'All done, '+(S.name.trim().split(' ')[0]||'you')+'.',blurb:'Your last three months are already inside.'}
+    }[step];
+
+    const circ=2*Math.PI*27;
+    const ringDash=(circ*(S.i/(STEPS.length-1))).toFixed(1)+' '+circ.toFixed(1);
+    void ringDash;
+
+    const typeChoices=[
+      {v:'Type 1',note:''},
+      {v:'Type 2',note:''},
+      {v:'LADA',note:''},
+      {v:'Something else',note:''}
+    ].map(c=>({label:c.v,note:c.note,
+      bg:S.type===c.v?'var(--green-100)':'var(--tint-cool)',
+      border:S.type===c.v?'var(--green-500)':'transparent',
+      fg:S.type===c.v?'var(--green-800)':'var(--ink-800)',
+      pick:()=>this.setState({type:c.v})}));
+
+    const unitChoices=[
+      {v:'mmol/L',note:''},
+      {v:'mg/dL',note:''}
+    ].map(c=>({label:c.v,note:c.note,
+      bg:S.units===c.v?'var(--green-100)':'var(--tint-cool)',
+      border:S.units===c.v?'var(--green-500)':'transparent',
+      fg:S.units===c.v?'var(--green-800)':'var(--ink-800)',
+      pick:()=>this.setState({units:c.v})}));
+
+    const nsFields=[
+      {label:'Nightscout URL',placeholder:'https://mysite.herokuapp.com',type:'text',value:S.nsUrl,
+        set:e=>this.setState({nsUrl:e.target.value})},
+      {label:'API secret',placeholder:'Your Nightscout secret',type:'password',value:S.nsSecret,
+        set:e=>this.setState({nsSecret:e.target.value})}
+    ];
+
+    const dobStr=(S.dob.d&&S.dob.m&&S.dob.y)
+      ?S.dob.d+' '+(MONS[Math.max(0,Math.min(11,parseInt(S.dob.m,10)-1))]||'')+' '+S.dob.y:'Not given';
+    const nsHost=(()=>{const v=S.nsUrl.trim();if(!v)return 'Not connected';
+      return v.replace(/^https?:\/\//,'').replace(/\/$/,'');})();
+    const summary=[
+      {label:'Name',value:S.name.trim()||'Not given'},
+      {label:'Born',value:dobStr},
+      {label:'Diabetes',value:S.type||'Not given'},
+      {label:'Units',value:u},
+      {label:'Target range',value:this.fmt(S.low)+' to '+this.fmt(S.high)+' '+u},
+      {label:'Nightscout',value:nsHost}
+    ];
+
+    const bump=(k,d)=>()=>{
+      const lo=k==='low',cur=lo?S.low:S.high;
+      let v=Math.round((cur+d*0.1)*10)/10;
+      if(lo)v=Math.max(3.0,Math.min(S.high-1.0,v));else v=Math.max(S.low+1.0,Math.min(13.9,v));
+      this.setState(lo?{low:v}:{high:v});
+    };
+
+    const skipStep=step==='dob'||step==='photo';
+    const ok=this.canNext();
+
+    return {
+      stepKey:step,
+      berryAnim:step==='welcome'?'obBerry 1.4s ease .2s 1':'none',
+      title:copy.title,blurb:copy.blurb,ringDash:ringDash,
+      headerVisible:step!=='welcome'&&step!=='intro',ruleVisible:step!=='welcome'&&step!=='intro',
+      logoPx:step==='welcome'?96:76,
+      ringTrack:step==='welcome'?'transparent':'var(--warm-200)',
+      ringOpacity:step==='welcome'?0:1,
+      logoVisible:step!=='welcome',
+      shellMax:step==='welcome'?'400px':'620px',
+      bgTabs:['Diary','Patterns','Appointments','Reports'].map((l,i)=>({label:l,color:i===0?'var(--ink-800)':'var(--ink-500)',weight:i===0?'600':'400'})),
+      bgHeads:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+      bgRail:[{label:'Time in range',value:'79%',color:'var(--green-700)'},{label:'Average glucose',value:'7.7',color:'var(--green-700)'},{label:'Insulin a day',value:'54.3',color:'var(--ink-800)'},{label:'Time in automated',value:'86%',color:'var(--blue-500)'},{label:'Variability',value:'33%',color:'var(--green-700)'}],
+      bgCells:(()=>{const pat=[[6,'8.1',8,80,12],[7,'6.9',2,90,8],[8,'9.4',16,62,22],[9,'7.2',4,86,10],[10,'10.1',26,58,16],[11,'7.8',10,74,16],[12,'6.6',6,84,10],[13,'8.8',14,70,16],[14,'7.1',3,88,9],[15,'9.7',20,64,16],[16,'7.5',7,79,14],[17,'8.2',12,72,16],[18,'6.8',5,85,10],[19,'9.1',18,66,16]];
+        return pat.map(p=>({date:String(p[0]),avg:p[1],avgColor:parseFloat(p[1])>9?'var(--violet-400)':'var(--green-700)',
+          segs:[{flex:p[2],color:'var(--coral-500)'},{flex:p[3],color:'var(--green-500)'},{flex:p[4],color:'var(--violet-400)'}]}));})(),
+      shellPad:step==='welcome'?'24px':'56px 24px 80px',
+      shellJustify:step==='welcome'?'center':'flex-start',
+      footerJustify:step==='welcome'?'center':'space-between',
+      cardBg:'var(--surface-card)',
+      cardShadow:'var(--shadow-card)',stepMinH:(step==='welcome'||step==='intro')?'0px':'168px',cardMinH:step==='welcome'?'0px':'352px',
+      cardPad:(step==='welcome'||step==='intro')?'40px 36px 34px':'44px 48px 36px',blurbVisible:!!copy.blurb,isWelcome:step==='welcome',isIntro:step==='intro',introLines:[{t:'Six quick questions.'},{t:'Then we go and get your readings.'},{t:'That is the whole setup.'}].map((l,i)=>({text:l.t,delay:(i*1.7).toFixed(1)+'s'})),isText:step==='name',isDob:step==='dob',
+      isChoice:step==='type'||step==='units',isTarget:step==='target',isPhoto:step==='photo',
+      photoName:S.name.trim()||'You',
+      hasPhoto:!!S.photo,noPhoto:!S.photo,photoBg:S.photo?'url("'+S.photo+'")':'none',
+      photoNote:S.photo?'That is you in the corner from now on.':'Your initials do the job until you add one.',
+      photoCta:S.photo?'Choose another':'Add a photo',
+      fileRef:this._fileRef||(this._fileRef=React.createRef()),
+      pickPhoto:()=>{const n=this._fileRef&&this._fileRef.current;if(n)n.click();},
+      clearPhoto:()=>this.setState({photo:null}),
+      onPhotoFile:e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+        const r=new FileReader();r.onload=()=>this.setState({photo:r.result});r.readAsDataURL(f);},
+      isDevice:step==='device',isDone:step==='done',
+      signInVisible:step==='welcome',
+
+
+      textValue:S.name,textPlaceholder:'Your name',
+      setText:e=>this.setState({name:e.target.value}),
+
+      dobFields:[
+        {value:S.dob.d,placeholder:'DD',width:'82px',set:e=>this.setState({dob:Object.assign({},S.dob,{d:e.target.value.replace(/\D/g,'').slice(0,2)})})},
+        {value:S.dob.m,placeholder:'MM',width:'82px',set:e=>this.setState({dob:Object.assign({},S.dob,{m:e.target.value.replace(/\D/g,'').slice(0,2)})})},
+        {value:S.dob.y,placeholder:'YYYY',width:'110px',set:e=>this.setState({dob:Object.assign({},S.dob,{y:e.target.value.replace(/\D/g,'').slice(0,4)})})}
+      ],
+
+      choices:step==='type'?typeChoices:unitChoices,
+      choiceCols:step==='units'?'repeat(2,minmax(0,1fr))':'repeat(2,minmax(0,1fr))',
+
+      lowLabel:this.fmt(S.low)+' '+u,highLabel:this.fmt(S.high)+' '+u,
+      lowShort:this.fmt(S.low),highShort:this.fmt(S.high),
+      lowUp:bump('low',1),lowDown:bump('low',-1),
+      highUp:bump('high',1),highDown:bump('high',-1),
+      bandY:Math.round(yy(S.high)*10)/10,bandH:Math.round((yy(S.low)-yy(S.high))*10)/10,
+      lowTop:pct(S.low),highTop:pct(S.high),
+      preview:this.preview(),
+      targetHint:'Most clinics start at '+(this.mgdl()?'70 to 180 mg/dL':'3.9 to 10.0 mmol/L')+'. Yours can be different.',
+
+      nsFields:nsFields,summary:summary,
+      nsNote:'We pull in the last three months, so there is something to look at straight away.',
+
+
+      back:()=>{if(S.i>0)this.go(-1);},
+      backLabel:S.i===0?'':'Back',
+      backColor:'var(--text-link)',backCursor:S.i===0?'default':'pointer',
+      skip:()=>this.go(1),skipVisible:skipStep,
+      skipLabel:'Skip for now',
+      next:()=>{if(ok)this.go(1);},
+      nextVisible:step!=='done'&&step!=='intro',
+      nextLabel:step==='welcome'?'Set up Diaberry':'Continue',
+      nextCursor:ok?'pointer':'default',
+      nextFg:ok?'var(--text-on-fill)':'var(--ink-300)',
+      nextBg:ok?'var(--green-500)':'var(--warm-100)',
+      nextBorder:ok?'var(--green-500)':'var(--warm-100)',
+      enterNext:e=>{if(e.key==='Enter'&&ok)this.go(1);},
+
+      createAccount:()=>this.setState({created:true}),
+      created:S.created,
+      doneHeading:(S.name.trim()?'You are in, '+S.name.trim().split(' ')[0]+'.':'You are in.'),
+      doneBody:'Your readings are on their way in from Nightscout. By the time you open your diary, the last three months will be waiting.',
+      openDiary:()=>{window.location.href='dashboard.html';},
+      restart:()=>this.setState({created:false,i:0})
+    };
+  }
+}
+
+</script>
+<script src="./proto-nav.js"></script>
+</body>
+</html>

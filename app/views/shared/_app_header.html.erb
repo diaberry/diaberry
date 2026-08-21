@@ -1,0 +1,18 @@
+<%# The header grid from dashboard.html: period control · berry · avatar. %>
+<div class="app-header" data-print="hide">
+  <div class="app-header__left">
+    <% if content_for?(:header_left) %>
+      <%= yield :header_left %>
+    <% end %>
+  </div>
+
+  <%= berry_mark(38) %>
+
+  <div class="app-header__right">
+    <%= link_to profile_path, class: class_names("avatar-button"),
+          title: current_page?(profile_path) ? "Back to your data" : "Your profile",
+          aria: { current: ("page" if current_page?(profile_path)) } do %>
+      <%= avatar_for Current.user, size: 34 %>
+    <% end %>
+  </div>
+</div>

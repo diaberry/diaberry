@@ -1,0 +1,64 @@
+class NightscoutConnection < ApplicationRecord
+  AUTH_KINDS = %w[api_secret token].freeze
+  STATUSES   = %w[unverified ok unauthorized unreachable].freeze
+
+  belongs_to :user
+
+  encrypts :url
+  encrypts :api_secret
+
+  validates :status, inclusion: { in: STATUSES }
+  validates :auth_kind, inclusion: { in: AUTH_KINDS }, allow_blank: true
+  validate  :url_is_http
+
+  before_validation :normalize_url
+
+  def ok? = status == "ok"
+
+  def host
+    return nil if url.blank?
+    URI.parse(url).host
+  rescue URI::InvalidURIError
+    nil
+  end
+
+  # The one-line status the profile page and diary empty state show.
+  def status_line
+    case status
+    when "ok"
+      last_synced_at ? "Connected to Nightscout, last synced #{time_ago}" : "Connected to Nightscout"
+    when "unauthorized" then "Nightscout said the secret is wrong."
+    when "unreachable"  then last_error.presence || "That address didn't answer."
+    else "Not connected yet."
+    end
+  end
+
+  def status_color
+    case status
+    when "ok" then "var(--green-500)"
+    when "unverified" then "var(--ink-300)"
+    else "var(--who-orange)"
+    end
+  end
+
+  private
+
+  def time_ago
+    ActionController::Base.helpers.time_ago_in_words(last_synced_at) + " ago"
+  end
+
+  def normalize_url
+    return if url.blank?
+    value = url.strip
+    value = "https://#{value}" unless value.match?(%r{\Ahttps?://}i)
+    self.url = value.sub(%r{/+\z}, "")
+  end
+
+  def url_is_http
+    return if url.blank?
+    uri = URI.parse(url)
+    errors.add(:url, "needs to be an http or https address") unless uri.is_a?(URI::HTTP) && uri.host.present?
+  rescue URI::InvalidURIError
+    errors.add(:url, "is not a web address")
+  end
+end

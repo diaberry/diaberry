@@ -1,0 +1,832 @@
+# Diaberry — Implementation Plan
+
+**A self-hosted diabetes diary in Ruby on Rails + SQLite.**
+This document is the complete build specification. It is written so that an engineer (or Opus 5) can build the entire application from scratch without access to the author, using only this plan plus the HTML prototype in `prototype/` as the visual reference.
+
+---
+
+## 0. How to use this plan
+
+- The prototype in `prototype/` (`onboarding.html`, `dashboard.html`, plus the design tokens under `prototype/_ds/.../tokens/`) is the **source of truth for look, copy, and interaction feel**. When this plan and the prototype disagree on visuals or microcopy, follow the prototype. When they disagree on *behavior or data*, follow this plan (the prototype runs on synthetic in-browser data; the real app runs on Nightscout data).
+- Sections 1–7 are architecture and conventions — read them fully before writing code.
+- Section 8 specifies every screen. Section 14 gives the build order with acceptance criteria per milestone. Build in milestone order; each milestone must end green (tests passing, feature demonstrable) before the next starts.
+- Copy the design token CSS files and the vendored Figtree font files out of `prototype/` into the Rails app (details in §7). Do not redraw the design from memory.
+- The prototype's data generator (`day()` archetypes in `dashboard.html`) is **not** ported to production — but it *is* ported to a development seed task so the app can be developed and demoed without a live Nightscout (§10.5).
+
+---
+
+## 1. Product summary & principles
+
+Diaberry is the simplest possible way for one person with diabetes to see their glucose data and get ready for a clinic consultation. It does not replace Nightscout — it **connects to** an existing Nightscout instance, pulls readings and treatments on a slow schedule, and turns them into a diary, pattern insights, and clinic-grade AGP reports.
+
+**Deployment model:** each user runs their own instance on their own VPS (or home server). The app is designed for exactly **one account**. There is no multi-tenancy, no user administration, no sign-up for a second person.
+
+**Principles that drive every technical decision:**
+
+1. **Boring, omakase Rails.** Rails defaults everywhere: Hotwire, importmap, Propshaft, Solid Queue, Solid Cache, Minitest. No JavaScript build step, no SPA framework, no CSS framework. Every dependency is a liability for a solo self-hoster running `bundle update` twice a year.
+2. **SQLite as the only datastore.** One file to back up, zero services to babysit. Rails 8+ makes SQLite production-grade (WAL mode, litestream-friendly).
+3. **Lightweight on the server.** Sync every 12 hours (not every 5 minutes), aggressive per-day caching, nothing that needs more than ~512 MB RAM.
+4. **Never crash on volume.** The app must stay fast with 5+ years of CGM data (~500k readings). Every screen reads from bounded queries or pre-computed day aggregates (§11).
+5. **Health data is sensitive.** Passkey-only auth, application-level encryption of personal fields, TLS everywhere, encrypted backups (§6).
+6. **Mobile is a first-class citizen.** Responsive throughout, installable as a PWA on phone and desktop, landscape phone mode gives wider charts.
+7. **Future-proof means updatable.** Pinned gems, Dependabot, `bin/rails app:update` compatibility, CI running tests + Brakeman + RuboCop omakase on every push. No update button inside the app — updates happen by deploying (the prototype's "About this app / update" UI is intentionally dropped).
+
+---
+
+## 2. Stack & architecture decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Ruby | Latest stable 3.4.x | Current, YJIT on by default |
+| Rails | Latest stable 8.x (`rails new` at build time) | SQLite-first production defaults, Solid Queue/Cache, built-in PWA scaffolding, built-in rate limiting |
+| Database | SQLite3, WAL mode | One user, one file, trivially backed up |
+| Background jobs | Solid Queue (Puma plugin, in-process) | No Redis, no separate worker daemon; `SOLID_QUEUE_IN_PUMA=true` |
+| Cache | Solid Cache | Same reasoning |
+| Frontend | Hotwire (Turbo + Stimulus), importmap-rails, Propshaft | Zero build step |
+| Charts | Hand-computed inline SVG in ERB partials, math in POROs under `app/models/charts/` | Exactly what the prototype does; no chart library to age out |
+| CSS | Two hand-written files: `tokens.css` (copied from prototype) + `app.css` | The prototype uses inline styles; the app converts them into ~40 utility-ish component classes |
+| Fonts | Figtree, vendored woff2 (copy from `prototype/vendor/fonts/`) | No external font host; app works offline/air-gapped |
+| Auth | `webauthn` gem (webauthn-ruby ~> 3.x), passkeys only | Explicit product requirement; no passwords exist anywhere |
+| HTTP client | `Net::HTTP` wrapped in one class (`Nightscout::Client`) | One API to talk to; a full HTTP gem is not warranted |
+| Image handling | Active Storage (local disk) + `image_processing` gem for avatar variants | Rails default |
+| Testing | Minitest + fixtures + Capybara system tests + WebMock for Nightscout | Rails default |
+| Deployment | Kamal 2 (Rails default) with a documented plain-systemd alternative | VPS target |
+| Web server | Puma behind Thruster (TLS, HTTP/2, asset caching) | Rails 8 default Dockerfile ships Thruster |
+
+**Gemfile beyond Rails defaults** (keep this list this short):
+
+```ruby
+gem "webauthn", "~> 3.4"
+gem "image_processing", "~> 1.14"
+group :development, :test do
+  gem "webmock"
+end
+```
+
+**Application structure conventions:**
+
+- Domain logic lives in POROs under `app/models/` namespaces, not in fat controllers or a `services/` junk drawer:
+  - `Nightscout::Client`, `Nightscout::Sync`, `Nightscout::Backfill`
+  - `Glucose::Stats` (aggregation math), `Glucose::Buckets` (range classification), `Glucose::Units` (conversion/formatting)
+  - `Charts::DayTrace`, `Charts::Agp`, `Charts::HourByHour`, `Charts::MiniProfile`, `Charts::BasalPath` (each takes data + geometry, returns coordinate arrays / SVG path strings for the ERB partials)
+  - `Insights::Engine` and one class per insight rule (§9)
+- Controllers are thin and RESTful (§8.0 route table).
+- All timestamps stored UTC; day bucketing via the user's stored IANA timezone (§4.4).
+
+---
+
+## 3. Domain model & schema
+
+Single SQLite database. All tables use Rails defaults (`id` integer PK, `created_at`/`updated_at`) unless noted. 🔒 marks columns encrypted with Active Record Encryption (§6.3).
+
+### 3.1 `users` — exactly one row
+
+```
+name                 string   🔒 (deterministic: false)
+date_of_birth        date     🔒
+diabetes_type        string   — enum: t1 | t2 | lada | gestational | other (nullable)
+diagnosis_year       integer  (nullable)
+units                string   — enum: mmol | mgdl (default mmol)
+low_mgdl             float    — bottom of target range, canonical mg/dL (default 70.0)
+high_mgdl            float    — top of target range, canonical mg/dL (default 180.0)
+timezone             string   — IANA name, e.g. "Europe/Oslo" (captured at onboarding from the browser)
+webauthn_id          string   — random WebAuthn user handle, generated once
+```
+
+- Avatar: `has_one_attached :avatar` (Active Storage, local disk).
+- Guard: a `before_create` raises if `User.exists?` — the app is single-account by construction.
+- `User.sole` (or a memoized `Current.user`) is used everywhere instead of `current_user` lookups by id — but session auth still gates access (§6.1).
+
+### 3.2 `passkeys`
+
+```
+user_id       references
+external_id   string, unique  — WebAuthn credential ID (Base64URL)
+public_key    string
+sign_count    integer, default 0
+nickname      string          — "MacBook", "iPhone" — user-editable
+last_used_at  datetime
+```
+
+### 3.3 `nightscout_connections` — one row
+
+```
+user_id         references
+url             string  🔒 — normalized: https, no trailing slash
+api_secret      string  🔒 — the raw secret or token as entered
+auth_kind       string  — enum: api_secret | token (auto-detected, §5.2)
+status          string  — enum: unverified | ok | unauthorized | unreachable
+last_synced_at  datetime
+last_error      string
+oldest_data_at  datetime — timestamp of the oldest entry we ever received
+empty_source    boolean, default false — true when the connect-time probe found zero entries
+timezone        string   — tz reported by Nightscout profile.json (informational)
+```
+
+### 3.4 `glucose_readings` — the big table
+
+```
+measured_at  datetime, indexed  — UTC
+value_mgdl   integer            — Nightscout `sgv`, always mg/dL
+trend        string             — Nightscout `direction` (nullable)
+source_uid   string             — Nightscout `_id`; unique index
+day          date, indexed      — measured_at converted to the user's tz at insert time (denormalized for fast grouping)
+```
+
+- Composite index on `(day, measured_at)`.
+- Inserted only via `upsert_all(..., unique_by: :source_uid)` — sync is idempotent.
+- **`day` denormalization rule:** if the user changes timezone (rare; only via console), a rake task rewrites `day` for all rows. Not a UI feature.
+
+### 3.5 `treatments`
+
+```
+occurred_at   datetime, indexed — UTC
+day           date, indexed     — same denormalization as readings
+kind          string — enum: bolus | smb | carbs | temp_basal | profile_basal | note | other
+insulin       float  (nullable) — units, for bolus/smb
+carbs         float  (nullable) — grams
+rate          float  (nullable) — U/hr, for temp_basal
+duration_min  float  (nullable) — for temp_basal
+automatic     boolean, default false — SMB / automated temp basal (detected from eventType, §5.4)
+label         string — e.g. "Meal Bolus", "Correction"
+source_uid    string, unique index — Nightscout `_id`
+raw           json — the original Nightscout document, for future-proofing
+```
+
+### 3.6 `basal_profiles`
+
+Snapshot of the scheduled basal pattern from Nightscout `profile.json`, used to draw the basal line where no temp basal overrides it.
+
+```
+starts_at   datetime — when this profile became active
+schedule    json     — [{ "minutes": 0, "rate": 0.85 }, ...] (minutes since local midnight)
+source_uid  string, unique
+```
+
+### 3.7 `day_stats` — the aggregate cache (the "years of data" answer)
+
+One row per calendar day that has any data. **Every multi-day screen (diary calendar, patterns rail, deltas, report headline numbers) reads only this table.** Raw readings are queried only for single-day charts and for percentile computations over a bounded window (≤ 92 days).
+
+```
+day               date, unique index
+readings_count    integer
+expected_count    integer  — 1440 / detected sensor interval (§4.6)
+avg_mgdl          float
+sd_mgdl           float
+min_mgdl          integer
+max_mgdl          integer
+pct_vlow          float — % of readings < 54 mg/dL
+pct_low           float — % in [54, low)
+pct_target        float — % in [low, high]
+pct_high          float — % in (high, 250]
+pct_vhigh         float — % > 250
+bolus_units       float
+basal_units       float
+carbs_g           float
+auto_pct          float (nullable) — % of day under automated delivery (§4.7)
+sensor_pct        float — readings_count / expected_count * 100, capped 100
+range_low_mgdl    float — the target range used when this row was computed
+range_high_mgdl   float
+```
+
+- Recomputed by `DayStat.recompute(day)` (single SQL pass over that day's readings + treatments).
+- After each sync: recompute only affected days.
+- When the user changes their target range or units: enqueue `RecomputeDayStatsJob`, which recomputes all rows where `range_low_mgdl/high` differ from the current range (batched, low priority). Screens tolerate briefly-stale rows.
+
+### 3.8 `tags` and `day_tags`
+
+```
+tags:      name string (unique, case-insensitive), position integer
+day_tags:  tag_id references, day date; unique index on [tag_id, day]
+```
+
+- Seeds create the default library: **Sick, Exercise, Travel, Hormones, Stress, Alcohol** (positions 1–6).
+- Deleting a tag destroys its `day_tags` (the prototype does the same).
+
+### 3.9 `questions` — the appointment to-do list
+
+```
+text      string 🔒
+done      boolean, default false
+position  integer
+```
+
+### 3.10 `appointments` — archived visits
+
+```
+visited_on      date
+period_label    string — e.g. "Last 2 weeks" (frozen at archive time)
+stats_snapshot  json   — [{label:, value:}, ...] frozen numbers (TIR, avg, insulin/day, CV, sensor wear)
+questions_text  text 🔒 — the questions list, one per line, frozen at archive time
+agreed_text     text 🔒 — "what we agreed" — editable after archiving
+```
+
+### 3.11 `reports`
+
+```
+title           string — "Clinic visit summary" | "My full record" | custom section list
+preset          string — enum: clinic | me | custom
+sections        json   — {ident: bool, agp: bool, basics: bool, daily: bool, trends: bool, visit: bool}
+period_start    date
+period_end      date
+questions_snapshot text 🔒 — frozen copy of open questions at creation (for the visit section)
+```
+
+- Reports **store the period and section toggles, not rendered output**. Charts re-render from the database on open — historical data is effectively append-only, so a report opened later shows the same numbers. The `visit` section renders from `questions_snapshot`, never from the live questions list.
+
+### 3.12 Entity relationships
+
+```
+User 1—n Passkey
+User 1—1 NightscoutConnection
+GlucoseReading, Treatment, BasalProfile, DayStat, Tag/DayTag,
+Question, Appointment, Report — all global (single-user app, no user_id needed
+beyond users/passkeys/connection; keep them user-less for simplicity)
+```
+
+---
+
+## 4. Glucose math & conventions
+
+Get these exactly right; they are the product.
+
+### 4.1 Canonical unit
+
+Everything is **stored in mg/dL** (Nightscout's native `sgv` unit, integers). Display converts at the edge:
+
+```
+mmol = mgdl / 18.0182          # display with 1 decimal, e.g. "7.8"
+mgdl = round(mmol * 18.0182)   # display as integer, e.g. "140"
+```
+
+`Glucose::Units.format(mgdl, units:)` is the **only** place formatting happens. The user's target range is entered in their display unit but persisted in mg/dL floats.
+
+### 4.2 Range buckets
+
+Five buckets, matching the international consensus and the prototype (`bucket()`):
+
+| Bucket | Rule (mg/dL) | Color token | Text token |
+|---|---|---|---|
+| `vlow` | `< 54` (3.0 mmol) | deep coral (`color-mix(in oklab, var(--coral-500) 82%, #3B2A22)`) | same |
+| `low`  | `54 ≤ v < low` | soft coral (`color-mix(in oklab, var(--coral-500) 62%, var(--paper))`) | `--coral-500` |
+| `target` | `low ≤ v ≤ high` | `--green-500` | `--green-700` |
+| `high` | `high < v ≤ 250` (13.9) | `--violet-300` | `--violet-400` |
+| `vhigh` | `> 250` | `--violet-500` | `--violet-600` |
+
+The coarse 3-segment bars (calendar cells) merge `vlow+low` → coral and `high+vhigh` → `--violet-400`.
+
+### 4.3 Derived metrics
+
+- **TIR** = `pct_target`. Goal chip: ≥ 70% good.
+- **Average glucose** = mean of readings in window. Report goal: < 154 mg/dL (8.6 mmol).
+- **CV (variability)** = `sd / mean * 100`, rounded. Goal ≤ 36%.
+- **GMI** = `3.31 + 0.02392 × mean_mgdl` (%), 1 decimal. Goal < 7%.
+- **Deltas** = current window metric − previous window metric, where the previous window is the same number of days immediately before the current one (`epochs.map { it - length }` in the prototype).
+- Band goals on the report: vhigh < 5%, high < 25%, target ≥ 70%, low < 4%, vlow < 1%.
+
+### 4.4 Time & days
+
+- A **day** is midnight-to-midnight in `user.timezone`.
+- Readings/treatments store UTC plus the denormalized `day` date column.
+- "Today" is partial: the calendar cell shows stats "so far" and pads the remainder of its bar with transparent space (prototype behavior).
+- Windows: **2 weeks (14), 1 month (30), 3 months (90)** ending today, or a custom start date + length picked in the period dialog. Window length is capped at 92 days everywhere.
+
+### 4.5 AGP / percentile machinery
+
+For patterns and reports, group a window's readings by time-of-day slot:
+
+- **Hour-by-hour chart:** 48 × 30-minute slots. Per slot compute p0, p10, p25, p50, p75, p90, p100. Layers: full range (p0–p100), middle 80% (p10–p90), middle 50% (p25–p75), median tick.
+- **AGP curve (report):** 96 × 15-minute slots, p5/p25/p50/p75/p95, drawn as smooth cubic-bezier bands + median line (port `rCurve`'s `smooth()` from the prototype).
+- One indexed SQL fetch per window: `SELECT measured_at, value_mgdl FROM glucose_readings WHERE day BETWEEN ? AND ?` (≤ ~26k rows for 90 days), sliced in Ruby. Quantile helper = linear interpolation (`quantile(sorted, p)` in the prototype).
+
+### 4.6 Sensor wear
+
+Detect the sensor interval per day as the median gap between consecutive readings (typically 5 min; some sensors 1 or 15). `expected_count = 1440 / interval_min`, `sensor_pct = min(100, readings * 100 / expected)`. Below 85% ⇒ show the "these numbers cover only part of the period" note; below 70% ⇒ report goal flag.
+
+### 4.7 Time in automated
+
+Best-effort, honest when unknown:
+
+- `auto_pct` for a day = share of the day covered by `temp_basal` treatments with `automatic: true`, plus SMB events counting as automated markers. AID systems (Loop, AAPS, OpenAPS) emit continuous automated temp basals, so coverage ≈ time in closed loop.
+- If a day has **no** automated treatments at all, `auto_pct` is `NULL` and every UI tile/row for "Time in automated" is **hidden** for windows where all days are NULL (MDI users never see a bogus 0%).
+
+---
+
+## 5. Nightscout integration
+
+### 5.1 `Nightscout::Client`
+
+One PORO wrapping `Net::HTTP` with: base URL, auth, 15 s timeouts, JSON parsing, and typed errors (`Nightscout::Unauthorized`, `Nightscout::Unreachable`, `Nightscout::BadResponse`).
+
+Endpoints used (Nightscout API v1 — universally supported, including old Heroku-era instances):
+
+| Purpose | Request |
+|---|---|
+| Connection test | `GET /api/v1/status.json` |
+| Glucose entries | `GET /api/v1/entries/sgv.json?find[date][$gte]=<ms>&find[date][$lt]=<ms>&count=1000` — fields `_id, date (epoch ms), sgv, direction, device` |
+| Treatments | `GET /api/v1/treatments.json?find[created_at][$gte]=<iso>&find[created_at][$lt]=<iso>&count=1000` |
+| Basal schedule | `GET /api/v1/profile.json` |
+
+### 5.2 Auth — support both Nightscout schemes
+
+- **API secret** (classic): send header `api-secret: SHA1_hex(secret)`.
+- **Token** (roles/access tokens): append `?token=<value>`.
+- Detection at connect time: if the entered secret looks like a token (`name-hexdigits` shape) try token auth first, else api-secret; on 401, try the other; persist whichever worked as `auth_kind`.
+
+### 5.3 Connect-time probe (onboarding & profile "Connect")
+
+1. `status.json` — verifies URL + auth. Failure → inline error ("That address didn't answer" / "Nightscout said the secret is wrong"), user can retry or go back.
+2. Fetch 1 newest entry. **Zero entries ever** → set `empty_source: true`; onboarding still completes but the diary shows the empty-state popup: *"There are no readings here yet. Come back after 14 days."* (§8.2.7).
+3. Store connection, enqueue `BackfillJob`.
+
+### 5.4 Backfill (initial import)
+
+`Nightscout::Backfill` walks **backwards from now in 7-day windows** until it has covered 90 days, requesting entries (paged by 1000 within each window) and treatments per window, `upsert_all`-ing as it goes and recomputing `day_stats` per completed window.
+
+- If a window returns zero entries **and** we already have some data, allow up to 3 consecutive empty windows (sensor gaps) before stopping early — "get the maximum available" when less than 90 days exists.
+- Progress: the job updates `connection.last_synced_at` and a progress counter in Solid Cache; the post-onboarding screen shows "Fetching your readings — N days in" via Turbo polling (every 3 s, `refresh`-meta or a small Stimulus poller), landing on the diary when done.
+- Runs at low queue priority, sequential requests with a 200 ms pause between pages — deliberately gentle on both servers.
+
+### 5.5 Incremental sync
+
+`SyncNightscoutJob` (recurring, **every 12 hours** via Solid Queue's `config/recurring.yml`, plus a manual "Refresh now" button in Profile):
+
+1. Fetch entries and treatments since `last_synced_at - 6.hours` (overlap catches late uploads; upserts make it idempotent).
+2. Refresh `profile.json` into `basal_profiles` if changed.
+3. Recompute `day_stats` for every day touched.
+4. Update `status/last_synced_at/last_error`. Failures never raise to the user — the Profile page shows the connection status dot + message, and the diary keeps serving cached data.
+
+```yaml
+# config/recurring.yml
+production:
+  nightscout_sync:
+    class: SyncNightscoutJob
+    schedule: every 12 hours
+```
+
+### 5.6 Field mapping — treatments
+
+| Nightscout `eventType` | `kind` | notes |
+|---|---|---|
+| `Meal Bolus`, `Bolus`, `Correction Bolus`, `Snack Bolus`, `Combo Bolus` | `bolus` | `insulin`, `carbs`; label from eventType |
+| `SMB` or `Bolus` with `automatic: true` / `isSMB` | `smb` | `automatic: true` |
+| `Temp Basal` | `temp_basal` | `rate` (from `rate` or `absolute`), `duration_min`; `automatic: true` when `enteredBy` matches `/openaps|loop|aaps|Trio/i` |
+| `Carb Correction` | `carbs` | grams only |
+| anything else with insulin | `bolus` | defensive |
+| anything else | `other` | kept in `raw`, ignored by UI |
+
+Entries with no `sgv` (calibrations, `mbg`) are skipped.
+
+### 5.7 Building the basal series for a day (for charts + `basal_units`)
+
+1. Start from the active `basal_profiles.schedule` → step function over the day.
+2. Overlay `temp_basal` treatments (their `rate` for `duration_min`).
+3. Result: ordered segments `[{start_min, len_min, rate}]` — same shape the prototype's `dd.basal` uses. `basal_units = Σ rate × len/60`. Implemented in `Charts::BasalPath.segments_for(day)`; also used by `DayStat.recompute`.
+
+---
+
+## 6. Authentication, encryption & security
+
+### 6.1 Passkeys only (WebAuthn)
+
+There are no passwords, no email flows, no OAuth. The `webauthn` gem does the cryptography.
+
+**Configuration:**
+
+```ruby
+WebAuthn.configure do |c|
+  c.allowed_origins = [ENV.fetch("APP_ORIGIN")]   # e.g. https://diaberry.example.com
+  c.rp_name = "Diaberry"
+  # rp_id derives from origin
+end
+```
+
+**Registration (last onboarding step, and "Add a passkey" in Profile):**
+1. `POST /passkeys/options` → server builds `WebAuthn::Credential.options_for_create(user: {id: user.webauthn_id, name: user.name}, authenticator_selection: {resident_key: "required", user_verification: "required"})`, stashes challenge in session.
+2. Stimulus `webauthn` controller calls `navigator.credentials.create()`, POSTs the result to `POST /passkeys`.
+3. Server verifies, stores `Passkey` (external_id, public_key, sign_count), nickname defaults to browser/OS family parsed from the user agent ("iPhone", "Mac").
+
+**Login (`/session/new`):**
+1. `POST /session/options` → `options_for_get(user_verification: "required")` — discoverable-credential flow, no username field on the login screen: one button, *"Sign in with your passkey"*.
+2. `navigator.credentials.get()` → `POST /session` → verify signature + sign_count against the stored `Passkey` → `session[:user_id] = user.id`, `last_used_at` touched.
+
+**Session rules:** Rails encrypted cookie session; `SameSite=Lax`, `Secure`, `HttpOnly`; absolute re-auth after 30 days (store `authenticated_at`, require fresh passkey after expiry). Log out = `reset_session`.
+
+**Rate limiting:** Rails 8 built-in — `rate_limit to: 10, within: 1.minute` on `SessionsController` and `PasskeysController` option/verify endpoints.
+
+**Routing gate (ApplicationController):**
+- `User.none?` → everything redirects to `/onboarding` (the only reachable surface).
+- User exists, no session → redirect to `/session/new`. Onboarding routes 404 once a user exists.
+
+**Recovery (all passkeys lost):** no web escape hatch (that would be a backdoor). Ship `bin/rails diaberry:recovery` — run on the server over SSH, it prints a single-use, 15-minute signed URL (`Rails.application.message_verifier`) that opens the "add a passkey" ceremony. Document it in the README. Multiple passkeys are the primary mitigation: onboarding's success dialog and the Profile security section both encourage registering a second device.
+
+### 6.2 Transport encryption
+
+- TLS terminated by Thruster (Let's Encrypt, automatic) or by a reverse proxy the user already runs — Kamal setup covers both (§13).
+- `config.force_ssl = true` (HSTS included) in production. `config.assume_ssl = true` behind a proxy.
+- Strict Content-Security-Policy: `default-src 'self'`, no external hosts at all (fonts and JS are vendored). This is cheap to keep because nothing external is ever loaded.
+
+### 6.3 Encryption at rest
+
+- **Application-level:** Active Record Encryption (`bin/rails db:encryption:init`, keys in Rails credentials) on every 🔒 column in §3: name, date_of_birth, Nightscout url + api_secret, question text, appointment questions/agreed text, report question snapshots. These are the fields that turn "someone's CGM numbers" into "this identified person's medical record". Non-deterministic encryption everywhere (nothing encrypted is queried by equality).
+- **Glucose readings themselves are not column-encrypted** — encrypting 500k rows would break the SQL aggregation that makes the app fast, for little gain once the identifying fields are sealed. The database file is protected by:
+  - file permissions `0600`, app runs as an unprivileged user;
+  - the VPS disk (recommend LUKS/encrypted volume in the README);
+  - **encrypted backups**: nightly cron `sqlite3 .backup` piped through `age` to an off-box location (§13.3).
+- `config/master.key` is the crown jewel: never in git, backed up separately from the database backups (README instructions).
+
+### 6.4 End-to-end encryption — honest assessment (decision)
+
+True E2EE (server never able to read data) is **not compatible** with this product's architecture: the server itself computes TIR, percentiles, insights and renders reports; it must read the numbers. Doing that client-side would mean rebuilding the entire app as a JS SPA holding keys in the browser — the opposite of the simplicity requirement — and Nightscout credentials would still have to live server-side for scheduled sync.
+
+The design answer Diaberry gives instead: **the server is the user's own.** Data never touches a third party; combined with TLS (in transit), ARE on identifying fields + encrypted disk and backups (at rest), and passkey-gated access (in use), this is the strongest posture available without destroying the product. State this in the README's security section so the guarantee is never oversold.
+
+### 6.5 Hygiene checklist
+
+- Brakeman + `bundle audit` in CI; Dependabot weekly.
+- No third-party analytics, no CDNs, no telemetry. Ever.
+- Avatar uploads validated (content-type image/*, ≤ 5 MB) and served through Active Storage redirects.
+- Nightscout URL validated http(s), and the sync job never follows redirects off the configured host.
+- Logs filter `api_secret`, WebAuthn payloads, and all 🔒 params (`config.filter_parameters`).
+- Delete account = destroy user, passkeys, connection, **all** tables' rows, Active Storage blobs, then `VACUUM` — inside one console-safe method `Account.erase!` used by the controller (§8.7.8).
+
+---
+
+## 7. App shell, design system, responsiveness, PWA
+
+### 7.1 Design tokens & CSS
+
+- Copy `prototype/_ds/.../tokens/{colors,typography,spacing,shape,motion,fonts,base}.css` into `app/assets/stylesheets/tokens/` and the Figtree woff2 files into `app/assets/fonts/` (fix the `@font-face` URLs). These tokens (paper `#FBF8F7`, ink scale, green-500 `#6BA076` primary, coral/violet range colors, butter tag chips, radius/shadow scale) **are** Diaberry's visual identity.
+- Write `app/assets/stylesheets/app.css` by translating the prototype's inline styles into components: `.card`, `.pill-button`, `.rail-tile`, `.day-cell`, `.tag-chip`, `.section-rule`, `.popover`, `.dialog`, `.tir-bar`, `.report-*`, etc. Keep it one file, organized by screen, ~semantic class names. No utility framework.
+- The `SectionRule` and `InitialsAvatar` components from the prototype's design-system bundle are re-implemented as tiny ERB partials (`shared/_section_rule.html.erb`, `shared/_initials_avatar.html.erb` — initials from the first two words of the name, background from the `--who-*` palette hashed on the name).
+- Light theme only, deliberately (the prototype has no dark mode). `<meta name="theme-color" content="#FBF8F7">`.
+
+### 7.2 Layout shell
+
+One application layout matching `dashboard.html`:
+
+- Header grid: left = period pill (‹ label ›) + "Today" button when in the past (hidden on Profile; replaced by "‹ Back to your data" there); center = berry logo (≥700px only); right = avatar button → Profile.
+- Below: the Tabs strip — **Diary · Patterns · Appointments · Reports** (Turbo visits, `aria-current` styling; horizontally scrollable with a right-edge fade under 700px) with the bulk-tag pen button pinned top-right on Diary ≥ 700px.
+- Content card (`.card`, radius-page, shadow-card) + right rail (`320px`, `258px` under 1200px, stacked full-width grid under 860px; sticky top otherwise).
+- Footer berry logo on phones (<700px).
+- Viewport breakpoints used by the prototype and kept: **480, 520, 560, 600, 640, 700, 860, 1160, 1200** — implement as CSS media queries (the prototype's `vw` state becomes plain CSS; the two real *behavior* switches — phone calendar vs desktop calendar, tooltip vs scrub — key off 700px and 860px).
+
+### 7.3 JavaScript budget
+
+Stimulus controllers only, each small and testable:
+
+| Controller | Used on | Job |
+|---|---|---|
+| `webauthn` | onboarding, login, profile | create/get ceremonies, error copy |
+| `dialog` | period picker, delete confirms | open/close, backdrop, `Esc` |
+| `popover` | tag popovers, delta chips, dob/type editors | anchored open/close, outside-click |
+| `calendar-jump` | period picker | length chips, month/year menus, mini-calendar draft selection + preview label, Save submits GET params |
+| `tag-paint` | diary calendar | arm tags, click/drag over day cells, batches POST/DELETE to `/day_tags`, exit on Done |
+| `chart-scrub` | daily view | pointer/touch → nearest sample; desktop: floating tooltip + guide line; <860px: sticky readout bar (time, glucose, bolus, basal), tap to clear |
+| `hour-tooltip` | patterns | slot hover → median + spread tooltip |
+| `collapse` | rail TIR card | collapsed big-number ⇄ expanded 5-row breakdown |
+| `confirm-twice` | archive/report/tag deletes | first click swaps ✕ → "Really delete?", second submits (prototype pattern) |
+| `auto-submit` | report toggles, dow chips, export span, units | submit form on change (Turbo) |
+| `avatar-preview` | onboarding, profile | file input → instant preview |
+| `poll` | backfill progress | refresh a Turbo frame every 3 s until done |
+
+No other JS. Charts are server-rendered SVG; hover/scrub controllers only *read* data attributes embedded in the SVG (per-point time/value), never fetch.
+
+### 7.4 PWA
+
+Use Rails 8's built-in `app/views/pwa/`:
+
+- `manifest.json.erb`: name "Diaberry", short_name "Diaberry", `display: standalone`, `background_color/theme_color: #FBF8F7`, start_url `/`, berry icon rendered to PNG at 192/512 + maskable variants (generate once from the prototype's SVG logo, commit the PNGs).
+- `service_worker.js`: cache-first for `/assets/*` (immutable digests), network-only for HTML/data, plus a tiny offline fallback page ("Diaberry needs a connection to your server"). No data caching in the SW — health data stays off client disk beyond normal page lifetime.
+- `apple-mobile-web-app-capable` / status-bar meta for iOS; the app is installable on iOS/Android/macOS/Windows from the browser menu.
+
+---
+
+## 8. Screens & features
+
+### 8.0 Routes
+
+```ruby
+# config/routes.rb
+root "diary#show"
+
+resource  :onboarding, only: [:show, :update], controller: "onboarding"   # ?step=name|photo|dob|type|units|target|nightscout|passkey|done
+resource  :session,    only: [:new, :create, :destroy] do
+  post :options, on: :collection                                          # WebAuthn get() options
+end
+resources :passkeys,   only: [:create, :update, :destroy] do
+  post :options, on: :collection                                          # WebAuthn create() options
+end
+
+resource  :diary, only: :show                        # calendar; params: length, start
+resources :days,  only: :show, param: :date          # /days/2026-08-19 — daily view
+resources :day_tags, only: [:create] do
+  delete "", on: :collection, action: :destroy       # keyed by (day, tag_id); supports batch days[] for paint mode
+end
+
+resource  :patterns, only: :show                     # params: length, start, hide[]=Sick, dows[]=1..7, mode=usual|full
+
+resource  :appointment_desk, only: :show, controller: "appointment_desk" # the "next visit" screen
+resources :questions,    only: [:create, :update, :destroy] { patch :move, on: :member }
+resources :appointments, only: [:create, :show, :update, :destroy]        # create = Archive
+
+resources :reports, only: [:index, :new, :create, :show, :destroy]        # new = builder state via params
+resource  :profile, only: [:show, :update]
+resource  :nightscout_connection, only: [:update] { post :refresh }
+resource  :export, only: [] do
+  get :csv;  get :json
+end
+resource  :account, only: [:destroy]
+resources :tags, only: [:create, :destroy]
+```
+
+Window params are shared by diary/patterns/reports-builder: `length` ∈ {14,30,90} (default 14) and optional `start=YYYY-MM-DD`; absent `start` means "ending today". A `WindowParams` concern resolves them into a `Window` value object (`start_date, end_date, days, label, previous`) with the prototype's labeling rules ("Last 2 weeks" / "Last month" / "Last 3 months" when ending today; "4 – 17 Aug" style otherwise; year appended when not current).
+
+### 8.1 Onboarding (`onboarding.html` is the reference)
+
+Single controller, step machine, state accumulated in `session[:onboarding]` until the final step creates everything in one transaction. Card-centered layout, berry logo above with a progress ring (`stroke-dasharray` proportional to step index), animated line-by-line intro.
+
+Steps (Back link bottom-left from step 3 on; Continue disabled until valid; Enter advances):
+
+1. **Welcome** — big berry, "Diabetes data, made simple.", button *Set up Diaberry*; below the card: *"Been here before? Sign in with your passkey"* (→ `/session/new`; also shown any time `User.exists?`).
+2. **Intro** — three timed lines ("Six quick questions." / "Then we go and get your readings." / "That is the whole setup."), auto-advances ~5.6 s, reduced-motion users skip straight through.
+3. **Name** — *"What is your name?" / "So your reports have your name on them."* Pill input. Required.
+4. **Photo** — *"Make Diaberry yours."* InitialsAvatar preview until a file is chosen (direct-upload blob, attached at create). Skippable ("Skip for now").
+5. **Date of birth** — *"When were you born?" / "Your clinic always asks."* DD/MM/YYYY inputs, validated as a real past date. Skippable.
+6. **Type** — *"Which type do you have?"* Choice cards: **Type 1, Type 2, LADA, Gestational, Something else** → plus a *"Diagnosed in"* year select (optional). (The prototype's 4 options are extended per product owner note.)
+7. **Units** — *"How do you read your sugar?"* mmol/L ⇄ mg/dL choice cards. Everything after re-renders in the chosen unit.
+8. **Target range** — *"What is your range?"* Two −/+ steppers (low: 3.0–5.6 mmol bounds, high: 7.0–13.9, min gap 1.0; mg/dL equivalents) over the live SVG preview strip that recolors its dots as the white band moves (port `preview()` with a fixed seeded curve). Hint: *"Most clinics start at 3.9 to 10.0 mmol/L. Yours can be different."*
+9. **Nightscout** — *"Where are your readings?"* URL + API secret fields, note *"We pull in the last three months, so there is something to look at straight away."* On Continue: run the connect probe (§5.3) inline; show field-level errors on failure. URL required; secret optional (open Nightscout instances exist).
+10. **Done** — summary card (Name / Born / Diabetes / Units / Target range / Nightscout host) + primary button **Create account with a passkey** → WebAuthn create ceremony → transaction: create User (timezone from a hidden field filled by JS `Intl.DateTimeFormat().resolvedOptions().timeZone`), Passkey, NightscoutConnection, seed default tags, enqueue BackfillJob → success dialog (*"You are in, {first name}." / "Your readings are on their way in from Nightscout…"*) → **Open my diary** → `/diary`, which shows backfill progress until first data lands.
+
+Passkey ceremony failure (user cancels, no platform authenticator): stay on step 10 with a plain-words error and a retry button; nothing is created without a passkey.
+
+### 8.2 Diary — calendar view (`view: basics` in the prototype)
+
+`DiaryController#show`. Data: `DayStat` rows + `day_tags` for the window; **no raw readings**.
+
+1. **Period control (header):** ‹ › steps the window by its own length (forward disabled at today), the label opens the **period dialog**: length chips (2 weeks / 1 month / 3 months), month + year dropdown menus, ‹ › month arrows, Mon-first mini-calendar where clicking picks the **first day** of the window (hover previews the span; future days disabled), preview footer ("Last 2 weeks · up to today" or "4 Aug – 17 Aug") with Cancel/Save. Save = Turbo GET with the new params. A "Today" pill appears whenever the window doesn't end today.
+2. **Desktop grid (≥700px):** Mon–Sun headers, leading filler cells, one cell per day: date label (day number; "19 Aug" form on the first cell and on the 1st of a month; today's date gets a pill ring), tag chips (truncated, removable ✕ + dashed "+" button — both only while hovered), TIR% line (bold coral/violet when < 70%, colored by whichever of low/high dominates; today shows "% so far"), 3-segment stacked bar (coral/green/violet; today right-padded transparent for the unseen rest of the day). Hover raises the cell (z-index) and shows the stats tooltip card: weekday title (+ "so far today"), In range/Low/High rows with dots, divider, Average glucose / Bolus / Basal rows, and a *"Click to zoom in"* pill. Click → `/days/:date`. Cells animate in with a small stagger (respect reduced motion).
+3. **Tag popover (per cell):** the "+" opens *"What was going on?"* with the tag library as toggle pills (green when on) + Done. Every toggle immediately POSTs/DELETEs `/day_tags` (Turbo stream updates the cell chips).
+4. **Bulk paint mode (≥700px):** the pen button toggles a panel under the tabs: tag pills to arm (multi-select), hint (*"Pick one or more tags." → "Click or drag across days. Click again to take off."*), Done. While armed: cells show `copy` cursor, click toggles the armed tags on that day, mouse-down + drag adds them across cells (never removes mid-drag), green outline follows the hover. The Stimulus controller batches per-day requests; each completes independently.
+5. **Phone calendar (<700px):** 7-column mini grid — each day: month abbr above the 1st/first cell, a 40px **TIR ring** (arc share = TIR, green ≥70%, else coral/violet by dominant side, grey for today-partial) around the day number, an orange dot when tagged. Tap selects (green ring highlight) and fills the **detail card** below: "{Weekday}, {date}" + big TIR%, stacked bar, Avg/Bolus/Basal rows, tag pills (butter style when on), and a full-width **Open this day** button. In paint mode taps apply tags instead.
+6. **Right rail (§8.6 spec, no delta chips on this tab).**
+7. **Empty states:** backfill still running → progress panel ("Fetching your readings from Nightscout — {n} of 90 days"). `empty_source` → centered dialog: *"There are no readings here yet. Come back after 14 days — Nightscout needs a little history before Diaberry has something to show."* with a "Check again" button (runs the probe + sync). Days without data inside a window render as muted cells with an em-dash.
+
+### 8.3 Daily view (`/days/:date`)
+
+Reads raw `glucose_readings`, `treatments`, and the basal series **for that one day only**. Header: ‹ back to diary (preserving window params), *"{Weekday}, {Month} {D}"*, right-aligned tag chips (removable) + tag-pen button opening the same tag popover.
+
+Three stacked, time-aligned SVG charts (x = 00:00–24:00, gridlines every 3 h, hour labels 12 am…9 pm):
+
+1. **Glucose** (viewBox 1000×220): tint background, white target band between low/high, dashed guide lines + left axis labels at low/high/13.9, one dot per reading colored by bucket (r 2.6). Legend row of the 5 bucket dots ("low → high").
+2. **Bolus** (1000×120): baseline, one bar per manual bolus/SMB-visible dose (width 7, height ∝ units against the day max, min 2), axis labels max/0, header note "{n} boluses · {units} U".
+3. **Basal rate** (1000×110): step path + area fill from the §5.7 segments, axis 0–2.6 U/h (raise the scale if any segment exceeds it), note "{units} U delivered".
+
+Interactions: desktop ≥860px — per-chart hover tooltip + vertical guide (glucose: time + colored value; bolus: nearest bar within 26px, time + units; basal: rate + segment span). Under 860px — the **scrub**: touch-drag anywhere across the chart stack shows a sticky readout bar above (time · glucose colored by bucket · bolus within ±15 min · basal rate), tap the bar to clear; hint text *"Drag across the charts to read your day."* until first use. Landscape phones simply get the wider viewport (no special mode — the responsive layout is the feature).
+
+Right rail: same tiles, computed for this single day ("Insulin that day").
+
+### 8.4 Patterns (`/patterns`)
+
+Same window control as the diary. Reads raw readings for the window (≤ 92 days) once, plus `day_stats`.
+
+1. **Hidden-tag filter:** "Hide these days" (see 4 below) adds `hide[]=Tag` params. Active filters render as removable chips at the top ("Sick days hidden ✕"). All sections on this screen **except** "What your tags explain" compute over the filtered day set; the rail too.
+2. **Insights list:** top card, up to 3 insights from the engine (§9), each a dot + bold claim + quiet detail, plus an **"Ask about this"** link when the insight has an `ask` template — clicking creates a `Question` (idempotent; label flips to "Added to my questions").
+3. **Your day, in four parts:** Night 12 am–6 am, Morning 6–12, Afternoon 12–6, Evening 6–12. Tile per part: label, hours, big TIR% (green ≥70, else coral/violet by dominant excursion, butter background when off-target), note "mostly in range" / "runs low" / "runs high".
+4. **Your week:** 7 bars (Mon…Sun), height = TIR% for that weekday across the window, colored by the same rule; % above each bar.
+5. **What your tags explain:** for every tag used in the window: chip + "{n} days", **TIR on tagged days** vs "{x}% on the other days", colored green/orange by direction, and the **Hide these days / Show these days** toggle → updates `hide[]`. Empty state: *"Tag a few days in your diary and this is where you will see what they explain."*
+6. **Hour by hour:** mode pills **Usual range** (p10–90 + p25–75 + median) / **Full range** (adds p0–100 layer); Mon–Sun toggle chips filter which weekdays feed the slots (at least one always on). 48-slot layered bar chart per §4.5 with target band, axis labels at low/high/13.9. Hover/touch tooltip per slot: time span, median (bold green), "usually X to Y" or "lowest X, highest Y". Footnote "{period} in view".
+7. **Right rail with delta chips (§8.6):** on this tab each tile shows its ± chip vs the previous window, hover/tap opens the explainer tooltip with the recommendation text (port `chipCore` copy: "+4 against the 2 weeks before, when it was 68%. Better. Aim for 70% or more." etc.).
+
+### 8.5 Appointments
+
+**Next-visit screen (`/appointment_desk`):**
+
+- **What I want to ask** — count badge ("{n} to ask"), list of questions: checkbox (✓ strikes through), inline click-to-edit (Enter/blur commits, Esc cancels), ↑ reorder, ✕ remove. Add row: pill input + Add (Enter works). *"Add to reports"* link → report builder with the visit section on.
+- **Last time** — only when an archive exists: latest appointment's date, "What they said" text, and its questions each with an **Ask again** link (re-adds to the open list; label flips to "On my list").
+- **After the visit** — textarea (*"What did they say? Write it down before you forget."*) + **Archive** button (enabled when there's text or open questions). Archive = `POST /appointments`: freezes `visited_on = today`, current window's `period_label`, `stats_snapshot` (TIR, avg, insulin/day, variability, sensor wear), `questions_text`, `agreed_text`; then clears the questions list and the textarea.
+- **Archive list** — rows: date · period · "{tir}% in range", click to open, ✕ with confirm-twice delete.
+
+**Past-visit view (`/appointments/:id`):** Back button, *"You saw them on {date}"*, note that the numbers are frozen, snapshot stat tiles, "What I asked" (read-only), "What we agreed" — an **editable** textarea that autosaves (debounced PATCH).
+
+### 8.6 The right rail (shared component)
+
+Rendered on Diary (window), Daily (single day), Patterns (filtered window + delta chips). Tiles top-to-bottom:
+
+1. **Time in range** — tappable. Collapsed: big TIR% + "% in target", 5-segment stacked bar, caret. Expanded: five rows (range label, proportional bar, bold % in the bucket's text color) + "mmol/L · target 3.9–10.0" footer.
+2. **Average glucose** — value + unit.
+3. **Insulin a day / that day** — total U, basal/bolus split bar, legend "Basal {x} U · Bolus {y} U".
+4. **Time in automated** — hidden when `auto_pct` is NULL across the window (§4.7).
+5. **Variability** — CV%, green ≤36 else orange.
+6. **Sensor wear** — %, orange < 85 with the note *"These numbers cover only part of the period."*
+
+Delta chips (Patterns only): ±value pill, green/butter/grey by better/worse/neutral, tooltip with previous value + recommendation line. Directions: TIR up = good, CV up = bad, sensor up = good, auto up = good, avg/insulin = neutral.
+
+### 8.7 Reports
+
+**Builder (`/reports`, the "What do you need?" screen):**
+
+- Two preset cards: **For my clinic** — *"My details up front, only the graphs clinicians actually ask for, and my questions from Appointments."* → sections {ident ✓, agp ✓, trends ✓, visit ✓, basics ✗, daily ✗}. **For me** — *"Every chart, plus each day on its own page. Just the numbers."* → {ident ✗, agp ✓, trends ✓, basics ✓, daily ✓, visit ✗}. A card highlights when the toggles exactly match it.
+- *"Select what is included"* disclosure → six toggle rows (title + note, exactly the prototype's `printMeta` copy): My details / Glucose profile / Diary / Daily charts / Patterns / My questions.
+- Window control reuses the shared period params. **Guardrail: the "Daily charts" section is only offered for windows ≤ 31 days** (toggle disabled with a note otherwise).
+- **Make report** (disabled at zero sections) → creates the `Report` (title by preset match: "Clinic visit summary" / "My full record" / joined section titles; freezes `questions_snapshot`) → redirects to the viewer.
+- **Reports I have made** — list rows (title, "{period} · made {date}") with Open + confirm-twice delete.
+
+**Viewer (`/reports/:id`):** full-width page (rail hidden). Sections in order, each behind its toggle:
+
+1. Header: ‹ back, title, "Made on {date}" + "Data for the last {n} days", **Save as PDF** and **Print** buttons (both call `window.print()` — the print stylesheet is the PDF), berry logo in print only.
+2. **My details** (`ident`): Name, Date of birth, Period ("4 Aug to 17 Aug (14 days)"), Sensor wear, Target range.
+3. **Time in ranges:** vertical 5-band color column + per-band rows (label, range, goal, bold %).
+4. **Glucose metrics:** four goal tiles — Average glucose (goal < 8.6 mmol), GMI (< 7%), Variability (≤ 36%), Sensor active (≥ 70%) — value green when met, orange when not.
+5. **Insulin:** Insulin a day / Bolus a day / Basal a day / Time in automated (hidden if unknown).
+6. **What stands out:** the insights list for the period (no "ask" links — paper mode).
+7. **Ambulatory glucose profile** (`agp`): the smooth-band AGP chart (§4.5) with explainer line.
+8. **Daily glucose profiles** (`agp` or `basics`): weekday-columned mini day traces (Mon–Sun headers ≥ 680px; 7/4/2 columns responsive), each 150×88 SVG polyline colored by bucket segments, date + TIR% above.
+9. **Day by day** (`daily`): one row per day, newest first — stat column (title, In target %, Below 3.0 %, Time in automated, Avg, Insulin, Bolus/basal split, tag chips) + the three time-aligned mini charts (glucose dots 1000×150, bolus bars 1000×60, basal 1000×58). `break-inside: avoid` per day.
+10. **What I want to ask** (`visit`): checkbox squares + `questions_snapshot` lines.
+11. Footer: "Generated by Diaberry · {date}" + title.
+
+**Print CSS:** port the prototype's `data-print` attribute scheme exactly — `@page margin 14mm`, white background, hide app chrome (`[data-print=hide]`), unbox the card (`[data-print=page]`), show print-only logo (`[data-print=only]`), `[data-print=break]` page-break avoidance, no animations.
+
+### 8.8 Profile
+
+Sections top to bottom (all inline-editable, Turbo-submitting):
+
+1. **Identity header:** avatar (hover → Edit overlay, file input, instant preview) or initials; name (double-click / "Edit your details" hint mode → inline input); chips: "{age} years old" → dob popover (day/month/year pickers), "Type 1, diagnosed 2025" → type/diagnosis popover (now offering Type 1 / Type 2 / LADA / Gestational / Other). Right: **Edit your details** toggle + **Log out**.
+2. **My target range:** Above [select] and below [select] (0.1-mmol steps within §8.1 bounds) + *Reset to default* + the recoloring preview strip (uses yesterday's real readings; falls back to the seeded curve when no data). Saving triggers `RecomputeDayStatsJob`.
+3. **My tags:** chip list with ✕ (confirm-twice; warns it removes the tag from every day) + add input.
+4. **Where my data comes from:** status dot + line ("Connected to Nightscout, last synced 2 hours ago" / error message), URL + secret fields with **Save/Connect** (re-runs probe §5.3), and a **Refresh now** button → `POST /nightscout_connection/refresh` (enqueues sync; button shows "Refreshing…" via Turbo until the job bumps `last_synced_at`).
+5. **My passkeys:** list (nickname, added date, last used) + rename, remove (blocked at one remaining), **Add a passkey** — encourages a second device.
+6. **Export my data:** span chips (2 weeks / 1 month / 3 months / 6 months / 12 months / Everything) + range preview; **Download CSV** (glucose readings: `date,time,glucose,unit` in display units — streamed with `find_each`, never buffered) and **Download JSON** (full portability: profile minus secrets, readings, treatments, tags, day_tags, questions, appointments, reports metadata — streamed).
+7. **About this app:** "Diaberry {version from a VERSION file}" — no update button (updates = deploy).
+8. **The units I use:** mmol/L ⇄ mg/dL radios; changing re-renders everything (stored data untouched) and triggers no recompute (buckets are mg/dL-canonical; only *labels* change — note: `range_*` guards in `day_stats` compare mg/dL values, so unit change alone is free).
+9. **Danger zone:** *"This removes your account and every day of data in it. It cannot be undone."* + **Delete your account** → dialog requiring the word DELETE typed → `Account.erase!` → redirect to onboarding welcome.
+
+Log out → `/session/new` (passkey sign-in, single button + berry).
+
+---
+
+## 9. Insights catalogue
+
+`Insights::Engine.for(window, hidden_tags:)` runs every rule, collects candidates `{rank:, dot:, title:, body:, ask: (nullable)}`, returns the **top 3 by rank**. All copy is plain-words, second person, no jargon — match the prototype's voice. Percent/window figures are always the *filtered* window (hidden tags excluded).
+
+Ported from the prototype (keep the exact copy patterns):
+
+| # | Rule | Fires when | Copy | rank |
+|---|---|---|---|---|
+| 1 | Time-of-day highs | any of the four day-windows (overnight 12–6, morning 6–11, afternoon 11–5, evening 5–12) has ≥ 20% readings above range | "You run high in the afternoon." / "{x}% above range, 11 am to 5 pm." + ask | `above%` |
+| 2 | Low days | ≥ 2 days in the window contain a reading < low | "Lows on {n} days in the last {period}." / "Most often {window}." + ask | `60 + n` |
+| 3 | No lows | zero readings < low | "No lows in this period." / "Nothing under {low} {unit}." | `5` |
+| 4 | Toughest weekday | worst weekday TIR is ≥ 8 pts under the average of the others (weekday needs ≥ 2 days of data) | "Fridays are your toughest day." / "{x}% in range, against {y}% otherwise." + ask | `40 + gap` |
+| 5 | Period-over-period | \|ΔTIR\| ≥ 5 vs previous window | "Better/Worse than the period before." / "{prev}% → {cur}% in range." + ask when worse | `30 + |Δ|` |
+
+New rules (product owner asked for more; add these, same shape):
+
+| # | Rule | Fires when | Copy | rank |
+|---|---|---|---|---|
+| 6 | Dawn climb | median glucose at 08:00 slot exceeds the 04:00 slot by ≥ 36 mg/dL (2.0 mmol) | "Your mornings start with a climb." / "Typically {a} at 4 am, {b} by 8 am." + ask | `25 + rise_mmol×5` |
+| 7 | Rebound highs | on ≥ 3 occasions a reading > high occurs within 2 h after a reading < low | "Highs often follow your lows." / "{n} times a low turned into a high within two hours — over-correction is the usual suspect." + ask | `35 + n×3` |
+| 8 | Lows after big boluses | ≥ 3 lows within 3 h after a bolus ≥ 1.5× the window's median bolus | "Your bigger boluses tend to end low." / "{n} lows landed within three hours of a large bolus." + ask | `35 + n×3` |
+| 9 | Weekend gap | \|weekend TIR − weekday TIR\| ≥ 8 pts (each side ≥ 2 days) | "Weekends run differently." / "{x}% in range on weekends, {y}% on weekdays." + ask | `20 + gap` |
+| 10 | Best stretch | longest run of consecutive days ≥ 70% TIR is ≥ 4 days | "Your best stretch: {n} days in a row." / "From {date} to {date}, all above 70%." (no ask — celebrate) | `10 + n` |
+| 11 | Choppy days | ≥ 3 days with day-CV > 40% | "Some days swing hard." / "{n} days had high variability — worth a look at what those days shared." + ask | `15 + n×2` |
+| 12 | Sensor gaps | window sensor wear < 70% | "Your sensor was off {x}% of the time." / "Below 70% wear these numbers get unreliable." (no ask) | `50` (data-quality warnings float up) |
+| 13 | Overnight lows | ≥ 60% of all low readings fall between 12 am–6 am | "Your lows happen while you sleep." / "{x}% of this period's lows were overnight." + ask | `45` |
+
+Rules 1–3 and 13 are mutually deduplicated (never show both "lows on N days" and "overnight lows" — keep the higher rank). Each `ask` template is a first-person question ready for the clinic, e.g. rule 6: *"My glucose climbs from {a} to {b} between 4 and 8 am. Is this dawn phenomenon, and should we adjust my basal?"*. "Ask about this" creates a `Question` with that text (skip if an identical question exists).
+
+Unit-test every rule against hand-built reading fixtures (§12).
+
+---
+
+## 10. Background jobs & scheduling
+
+| Job | Queue | Trigger | Work |
+|---|---|---|---|
+| `BackfillJob` | `backfill` (concurrency 1) | onboarding completes; "Check again" on empty source | §5.4 walk, progress in Solid Cache |
+| `SyncNightscoutJob` | `default` | recurring every 12 h + manual Refresh; skipped if a backfill is running | §5.5 |
+| `RecomputeDayStatsJob` | `low` | target-range save; timezone change task | batch-recompute stale `day_stats` |
+| `CleanupJob` | `low` | recurring daily | prune Solid Queue finished jobs, Active Storage orphans |
+
+Solid Queue runs inside Puma (`plugin :solid_queue` / `SOLID_QUEUE_IN_PUMA=true`) — one process on the VPS, no separate worker.
+
+**10.5 Development seeds.** Port the prototype's day-archetype generator (`day()` with steady/high/lows/rocky/tight/verylow kinds, seeded RNG, meals→boluses, temp-basal segments) into `lib/tasks/dev_seed.rake` (`bin/rails dev:seed_synthetic DAYS=120`). It writes real `glucose_readings`/`treatments`/`basal_profiles` rows and recomputes `day_stats`, so every screen is developable and system-testable without Nightscout. Never available in production.
+
+---
+
+## 11. Performance guardrails ("months or years of data must not crash it")
+
+1. **Bounded windows everywhere.** Max window = 92 days. No screen ever iterates all readings.
+2. **`day_stats` is the read model** for calendar, rail, deltas, weekly bars, tags-explain day shares. Raw-reading queries happen only for: one day (daily view), one window ≤ 92 days (patterns percentiles, AGP, report charts) — both index-served by the `day` column.
+3. **Exports stream.** CSV/JSON responses use an `Enumerator` body with `find_each(batch_size: 5000)`; memory stays flat exporting 5 years.
+4. **SQLite settings** (Rails 8 defaults + explicit): WAL, `synchronous = NORMAL`, `mmap_size` sized, busy timeout 5 s. Backfill upserts in batches of 500.
+5. **Report "Daily charts" capped at 31 days**; the profiles grid caps at 92 mini-SVGs (small, server-rendered — fine).
+6. **HTTP caching:** `Cache-Control: private, max-age=300` + ETags on diary/patterns HTML (data changes at most every 12 h); Solid Cache memoizes AGP slot computations keyed on `(window, range, max(updated_at))`.
+7. **Perf test in CI** (§12): seed 5 years synthetic (~525k readings), assert diary + patterns + report render under a budget (e.g. < 500 ms each in the test env) and under 50 SQL queries.
+
+---
+
+## 12. Testing
+
+Rails defaults: Minitest, fixtures, parallel tests.
+
+- **Unit:** `Glucose::Units` conversions/formatting (both units, edge values); `Glucose::Buckets` boundaries (54/low/high/250 exactly); `Glucose::Stats` (avg/sd/cv/gmi vs hand-computed values); quantile interpolation; `Window` labeling (all the "Last 2 weeks"/"4 – 17 Aug"/year-suffix cases); every insight rule (fixture readings that fire it, and near-misses that must not); treatment field mapping table (§5.6, one test per row); basal series assembly (profile + overlapping temps).
+- **Nightscout client:** WebMock — auth scheme detection + 401 fallback, paging, empty source, timeouts, malformed JSON.
+- **Jobs:** backfill window-walking + early stop; sync idempotency (run twice, row counts identical); day_stats recompute correctness; range-change staleness.
+- **Controllers/integration:** auth gate (no user → onboarding; no session → login; onboarding 404s once user exists); WebAuthn ceremonies using `WebAuthn::FakeClient`; day_tags batch create/destroy; export streaming headers; account erase leaves zero rows.
+- **System (Capybara + headless Chrome):** onboarding happy path (fake client for the passkey); diary calendar navigation + period dialog; tagging a day + paint mode; daily scrub renders; patterns hide-days flow; appointment archive round-trip; report build → open → sections match toggles; profile range change updates diary colors.
+- **Perf test** per §11.7 (tagged `slow`, runs in CI nightly if too heavy for every push).
+
+CI (GitHub Actions, the Rails 8 generated workflow extended): rubocop-rails-omakase, brakeman, bundler-audit, importmap audit, test, system test.
+
+---
+
+## 13. Deployment & operations
+
+### 13.1 Primary path — Kamal 2 to a VPS
+
+The Rails-generated `Dockerfile` + `config/deploy.yml`: single server, `kamal-proxy` with Let's Encrypt (`proxy: ssl: true, host: diaberry.example.com`), one container running Puma+Thruster with Solid Queue in-process. Persistent volume mounted at `/rails/storage` (SQLite files + Active Storage). Secrets (`RAILS_MASTER_KEY`, `APP_ORIGIN`) via `.kamal/secrets`.
+
+### 13.2 Documented alternative — bare systemd
+
+For users who won't run Docker: README section with a systemd unit (`bin/thrust bin/rails server`), Ruby via mise/rbenv, and a caddy/nginx snippet. Keep it a doc, not code.
+
+### 13.3 Backups
+
+`bin/backup` script (called by cron/systemd-timer nightly):
+
+```sh
+sqlite3 storage/production.sqlite3 ".backup /tmp/diaberry.bak"
+tar c /tmp/diaberry.bak storage/files | age -r $BACKUP_PUBKEY > backups/diaberry-$(date +%F).tar.age
+# then rclone/scp off-box; keep 30 days
+```
+
+README covers: restoring, storing `master.key` + the age private key somewhere that isn't the server.
+
+### 13.4 Updating (the future-proofing contract)
+
+- `VERSION` file displayed in Profile → About.
+- README "Updating" section: `git pull && bin/kamal deploy` (or the systemd equivalent); migrations run automatically via the Docker entrypoint.
+- Dependabot weekly on bundler + GitHub Actions; CI must be green before deploying.
+- Stay on Rails defaults so `bin/rails app:update` stays trivial at each upgrade; no monkey-patches, no private-API use — this is a standing rule for all future code.
+
+---
+
+## 14. Build order — milestones & acceptance criteria
+
+Each milestone = branch, tests green, demoable. Estimated shape, not schedule.
+
+**M0 — Skeleton.** `rails new diaberry --css=none --javascript=importmap` (SQLite default); copy tokens CSS + fonts from the prototype; application layout with header/tabs/card/rail scaffolding and dummy content; PWA manifest + SW; CI pipeline.
+✓ App boots, installs as PWA, layout matches prototype at 360/768/1440 px widths.
+
+**M1 — Domain.** All migrations (§3), models, validations, `Glucose::*` math POROs, `Window`, `DayStat.recompute`, default-tag seeds, synthetic dev seed task (§10.5).
+✓ Unit tests for §4 math pass; `dev:seed_synthetic` fills 120 days and `DayStat` rows are correct.
+
+**M2 — Nightscout.** Client, auth detection, probe, Backfill + Sync jobs, recurring schedule, connection status surface.
+✓ WebMock suite green; against a real Nightscout (manual check) 90 days import in one run; re-running sync adds nothing.
+
+**M3 — Auth + onboarding.** WebAuthn registration/login, session gate, recovery task, full onboarding wizard ending in account creation + backfill kickoff + progress screen.
+✓ System test: fresh DB → onboard → land in diary; second visit requires passkey; onboarding unreachable after.
+
+**M4 — Diary calendar.** Desktop grid, phone grid + detail card, tooltips, period dialog + window stepping, right rail (no chips), empty/backfill states.
+✓ System tests for navigation + both layouts; 5-year seed renders < budget.
+
+**M5 — Daily view.** Three charts from real rows, desktop tooltips, mobile scrub bar, day stepping via header.
+✓ Chart coordinates unit-tested (`Charts::*` given fixed inputs produce expected paths/points).
+
+**M6 — Tags.** Day tag popovers (both layouts), bulk paint mode, profile tag management, tag data flowing into calendar cells + daily header.
+✓ Paint-drag system test; deleting a tag clears its day_tags.
+
+**M7 — Patterns.** Insights engine + all 13 rules, four-parts, your-week, tags-explain + hide-days filtering, hour-by-hour with modes/dow chips/tooltips, rail delta chips.
+✓ Every rule unit-tested; hide-days changes the rail numbers in a system test.
+
+**M8 — Appointments.** Questions CRUD/reorder/check, ask-about-this integration from Patterns, archive flow, past-visit view with editable "agreed", archive list.
+✓ Round-trip system test; snapshot numbers are frozen (change data, snapshot unchanged).
+
+**M9 — Reports.** Builder (presets, toggles, guardrails), Report model, viewer with all sections, print stylesheet, saved list + delete.
+✓ Section toggles ⇄ rendered sections property test; print CSS visually verified (headless print-to-PDF in a system test).
+
+**M10 — Profile + export + erase.** Everything in §8.8 incl. streaming exports, passkey management, refresh-now, delete account.
+✓ Export of 5-year seed streams (constant memory); erase leaves empty DB; add-second-passkey then login with it.
+
+**M11 — Hardening & ship.** ARE on all 🔒 columns (do this before real data exists — it's cheapest now, so actually implement in M1 and *verify* here), CSP, force_ssl, rate limits, Brakeman clean, perf CI job, Kamal config, backup script, README (install / update / backup / restore / recovery / security posture incl. §6.4 statement).
+✓ Fresh VPS → `kamal setup` → onboard → data flowing, TLS A-grade, backup restores.
+
+---
+
+## 15. Explicitly out of scope / not ported from the prototype
+
+- **Multi-user anything** — one account, by design and by guard.
+- **In-app update button** ("Version 2.5.0 is ready") — replaced by deploy-based updates.
+- **"Shares" list** in the prototype's profile state (Dr. Ingrid / Jonas rows) — sharing is Nightscout's job.
+- **Prototype navigation chrome** (`proto-nav.js`, PROTOTYPE pill).
+- **Synthetic data in production** — the generator lives only in the dev seed task.
+- **Writing anything back to Nightscout** — Diaberry is strictly read-only toward Nightscout.
+- **Alarms/notifications** — Nightscout's job; Diaberry is the reflective layer, not the real-time one.
+- **Dark mode** — the design is a deliberate single (light, paper-warm) theme.
+- **True E2EE** — see §6.4; the README states the actual guarantees.
+
+---
+
+*End of plan. Build order starts at M0; the prototype in `prototype/` answers any visual question this document doesn't.*

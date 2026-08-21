@@ -1,0 +1,93 @@
+:root{
+/* --- warm neutrals: the base of the KYT app ------------------------------ */
+--paper:#FBF8F7;          /* app page background, warm off-white */
+--paper-band:#FDFAF5;     /* cream band behind "add your answer" rows */
+--white:#FFFFFF;
+--warm-100:#F6F1EA;
+--warm-200:#EDE7E0;       /* tool tile border */
+--warm-300:#E0D8D0;
+--warm-400:#C9C2B8;
+
+/* --- ink ---------------------------------------------------------------- */
+--ink-1000:#000000;       /* marketing headlines only */
+--ink-900:#1D1D1F;
+--ink-800:#383B42;        /* app headings */
+--ink-700:#4A4E57;
+--ink-600:#5F6470;        /* body copy */
+--ink-500:#7B7876;        /* warm grey, sidebar group labels */
+--ink-400:#8C8A85;        /* tile labels, timestamps */
+--ink-300:#A9A6A0;
+--ink-200:#C6C2BC;
+
+/* --- KYT green: primary action + links ---------------------------------- */
+--green-100:#E4F2E7;
+--green-200:#C4E4CF;
+--green-400:#8AB094;
+--green-500:#6BA076;      /* primary button fill */
+--green-600:#4B935E;      /* marketing link */
+--green-700:#407D50;      /* link text, hover fill */
+--green-800:#336547;
+
+/* --- violet: the CURRENT primary action colour --------------------------- */
+--violet-100:#F2EFFD;
+--violet-200:#DFD6FD;
+--violet-300:#B19BFA;
+--violet-400:#8866F7;     /* checkbox / control fill */
+--violet-500:#7359DE;     /* primary button in today's app ("Give a shout-out…") */
+--violet-550:#7857E6;     /* respondent-flow button (canopy.is) */
+--violet-600:#6A49D8;
+
+/* --- cool tint: today's band/card fill ---------------------------------- */
+--tint-cool:#F8F9FA;      /* answer band, question rows, shout-out cards, banners */
+--tint-lavender:#F3F0FE;  /* "Invite feedback" card + reply pill */
+--tint-mint:#EFF6F1;      /* "Give feedback" card */
+--tint-sky:#EFF4F9;       /* "Self-reflection" card */
+--highlight-yellow:#FDF3C0; /* "private draft" marker */
+--badge-orange:#F4632B;   /* unread count badge */
+--blue-600:#2563C4;       /* self-reflection action text */
+--tint-cool-blue:#EFF5F8; /* shout-out card with a reaction, calendar day highlight */
+--breadcrumb-current:#BFA98D; /* tan, the page you're on */
+
+/* --- soft accent blobs behind tool icons + illustration accents --------- */
+--blob-lavender:#E2D4FB;
+--blob-mint:#CFE8D8;
+--blob-butter:#FDF5D0;    /* calendar event chip */
+--butter-bar:#EDD877;     /* chip left bar */
+--blue-500:#5187E4;       /* "today" marker in older calendar art */
+--blue-400:#70B7CE;       /* date-chip fill (Culture/Social question queue) */
+--coral-500:#EF5B3C;      /* unread dot on My Dashboard */
+
+/* --- semantic aliases (prefer these) ----------------------------------- */
+--surface-page:var(--paper);
+--surface-card:var(--white);
+--surface-band:var(--paper-band);
+--surface-sunken:#F7F7F7;      /* respondent-flow toolbars */
+--surface-tint:var(--tint-cool);
+--surface-invite:var(--tint-lavender);
+--surface-give:var(--tint-mint);
+--surface-reflect:var(--tint-sky);
+--surface-tint-blue:var(--tint-cool-blue);
+--surface-hover:#F6F1EA;
+--border-subtle:var(--warm-200);
+--border-hairline:#F0EBE6;
+--border-strong:var(--warm-300);
+--text-heading:var(--ink-800);
+--text-display:var(--ink-1000);
+--text-body:var(--ink-600);
+--text-muted:var(--ink-400);
+--text-label:var(--ink-500);
+--text-link:var(--green-700);
+--text-link-hover:var(--green-600);
+--text-on-fill:var(--white);
+--action-primary:var(--violet-500);        /* today's primary button */
+--action-primary-hover:var(--violet-600);
+--action-classic:var(--green-500);         /* the classic KYT green pill */
+--action-classic-hover:var(--green-700);
+--action-answer:var(--violet-550);         /* respondent flow */
+--action-answer-hover:var(--violet-600);
+--focus-ring:var(--violet-300);
+/* initials-avatar palette — every person gets one, colour is stable per person */
+--who-maroon:#8C3B3B;--who-navy:#3F4A8A;--who-orange:#D9762F;--who-purple:#6B4BA8;
+--who-red:#B8413F;--who-brown:#8A6A4F;--who-green:#4A7A52;--who-grey:#8A8A8A;
+--who-teal:#3F7C82;--who-olive:#C6C25B;--who-plum:#7A4A6A;--who-sky:#5F87B8;
+}

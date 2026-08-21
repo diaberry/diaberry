@@ -1,0 +1,26 @@
+<%# The Diaberry mark. `ring` (0.0–1.0) draws the onboarding progress ring. %>
+<span class="berry-mark" title="Diaberry">
+  <% if ring %>
+    <svg width="<%= size %>" height="<%= size %>" viewBox="0 0 76 76" fill="none"
+         role="img" aria-label="Diaberry" class="berry-ring">
+      <clipPath id="berry-clip-<%= size %>"><circle cx="38" cy="38" r="17"/></clipPath>
+      <circle cx="38" cy="38" r="17" fill="var(--green-500)"/>
+      <path clip-path="url(#berry-clip-<%= size %>)"
+            d="M 44.6 27.4 L 48.1 36.2 L 57.6 36.8 L 50.3 42.9 L 52.6 52.1 L 44.6 47.0 L 36.6 52.1 L 38.9 42.9 L 31.6 36.8 L 41.1 36.2 Z"
+            fill="var(--paper)" stroke="var(--paper)" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="38" cy="38" r="27" fill="none" stroke="var(--warm-200)" stroke-width="3"/>
+      <circle cx="38" cy="38" r="27" fill="none" stroke="var(--green-500)" stroke-width="3"
+              stroke-linecap="round" transform="rotate(-90 38 38)"
+              stroke-dasharray="<%= (2 * Math::PI * 27 * ring).round(1) %> <%= (2 * Math::PI * 27).round(1) %>"/>
+    </svg>
+  <% else %>
+    <svg width="<%= size %>" height="<%= size %>" viewBox="0 0 36 36" fill="none"
+         role="img" aria-label="Diaberry">
+      <clipPath id="berry-clip-<%= size %>"><circle cx="18" cy="18" r="14"/></clipPath>
+      <circle cx="18" cy="18" r="14" fill="var(--green-500)"/>
+      <path clip-path="url(#berry-clip-<%= size %>)"
+            d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z"
+            fill="var(--paper)" stroke="var(--paper)" stroke-width="2.2" stroke-linejoin="round"/>
+    </svg>
+  <% end %>
+</span>

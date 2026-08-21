@@ -1,0 +1,113 @@
+# One row per day that has data — the read model behind every multi-day
+# screen. Raw readings are only ever queried for a single day or a bounded
+# percentile window (PLAN §3.7, §11).
+class DayStat < ApplicationRecord
+  DEFAULT_INTERVAL_MIN = 5
+  SENSOR_PARTIAL_BELOW = 85.0
+  SENSOR_POOR_BELOW    = 70.0
+
+  scope :between, ->(from, to) { where(day: from..to) }
+  scope :chronological, -> { order(:day) }
+  scope :stale_for, ->(low, high) {
+    where.not(range_low_mgdl: low).or(where.not(range_high_mgdl: high))
+  }
+
+  def self.for_window(window)
+    between(window.start_date, window.end_date).chronological.index_by(&:day)
+  end
+
+  # Recompute one day from raw rows. One pass over that day's readings plus
+  # its treatments; called after every sync for the days it touched.
+  def self.recompute(day, user: User.sole_user)
+    low  = user&.low_mgdl  || 70.0
+    high = user&.high_mgdl || 180.0
+    timezone = user&.timezone || "UTC"
+
+    readings = GlucoseReading.on(day).chronological.pluck(:measured_at, :value_mgdl)
+    treatments = Treatment.on(day).chronological.to_a
+
+    if readings.empty? && treatments.empty?
+      find_by(day: day)&.destroy
+      return nil
+    end
+
+    values = readings.map(&:last)
+    stats = Glucose::Stats.new(values, low: low, high: high)
+    interval = detect_interval(readings.map(&:first))
+    expected = [ (DayStat::MINUTES_IN_DAY / interval.to_f).round, 1 ].max
+
+    basal = Charts::BasalPath.new(day, timezone: timezone,
+                                  temp_basals: treatments.select { it.kind == "temp_basal" })
+
+    attributes = {
+      day: day,
+      readings_count: readings.length,
+      expected_count: expected,
+      avg_mgdl: stats.average_mgdl,
+      sd_mgdl: stats.sd_mgdl,
+      min_mgdl: stats.min_mgdl,
+      max_mgdl: stats.max_mgdl,
+      pct_vlow: stats.pct(:vlow),
+      pct_low: stats.pct(:low),
+      pct_target: stats.pct(:target),
+      pct_high: stats.pct(:high),
+      pct_vhigh: stats.pct(:vhigh),
+      bolus_units: treatments.select(&:bolus?).sum { it.insulin.to_f },
+      basal_units: basal.total_units,
+      carbs_g: treatments.sum { it.carbs.to_f },
+      auto_pct: automated_pct(basal, treatments),
+      sensor_pct: [ readings.length * 100.0 / expected, 100.0 ].min,
+      range_low_mgdl: low,
+      range_high_mgdl: high
+    }
+
+    row = find_or_initialize_by(day: day)
+    row.update!(attributes.except(:day))
+    row
+  end
+
+  MINUTES_IN_DAY = 1440
+
+  # The sensor's own cadence, as the median gap between samples. Most CGMs
+  # report every 5 minutes; some every 1 or 15.
+  def self.detect_interval(timestamps)
+    return DEFAULT_INTERVAL_MIN if timestamps.length < 3
+    gaps = timestamps.each_cons(2).map { |a, b| ((b - a) / 60.0).round }.reject { it <= 0 }
+    return DEFAULT_INTERVAL_MIN if gaps.empty?
+    gaps.sort!
+    median = gaps[gaps.length / 2]
+    median.clamp(1, 60)
+  end
+
+  def self.automated_pct(basal, treatments)
+    smbs = treatments.count { it.kind == "smb" }
+    return nil if !basal.any_automated? && smbs.zero?
+    minutes = basal.automated_minutes
+    return nil if minutes.zero? && smbs.zero?
+    [ minutes * 100.0 / MINUTES_IN_DAY, 100.0 ].min
+  end
+
+  def total_units = bolus_units + basal_units
+
+  def tir = pct_target
+
+  def pct_low_total  = pct_vlow + pct_low
+  def pct_high_total = pct_high + pct_vhigh
+
+  # Which side of the range dominates — decides whether an off-target day
+  # reads coral or violet.
+  def dominant_side = pct_low_total >= pct_high_total ? :low : :high
+
+  def cv
+    return nil if avg_mgdl.nil? || avg_mgdl.zero? || sd_mgdl.nil?
+    sd_mgdl / avg_mgdl * 100
+  end
+
+  def sensor_partial? = sensor_pct < SENSOR_PARTIAL_BELOW
+
+  def any_readings? = readings_count.positive?
+
+  def bucket_percentages
+    { vlow: pct_vlow, low: pct_low, target: pct_target, high: pct_high, vhigh: pct_vhigh }
+  end
+end

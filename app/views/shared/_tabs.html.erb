@@ -1,0 +1,15 @@
+<%# Diary · Patterns · Appointments · Reports. `active` is a symbol. %>
+<div class="tabs-wrap" data-print="hide">
+  <div class="tabs-scroll">
+    <div class="tabs-inner">
+      <nav class="tabs" aria-label="Sections">
+        <% Diaberry::TABS.each do |tab| %>
+          <%= link_to tab[:label], send(tab[:path], window_params),
+                aria: { current: ("page" if active == tab[:key]) } %>
+        <% end %>
+      </nav>
+    </div>
+  </div>
+  <span class="tabs-fade" aria-hidden="true"></span>
+  <%= yield if block_given? %>
+</div>

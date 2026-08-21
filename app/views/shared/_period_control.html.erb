@@ -1,0 +1,20 @@
+<%# ‹ label › — steps the window by its own length; the label opens the period
+    dialog. A "Today" pill appears whenever the window has moved back. %>
+<div class="period">
+  <div class="period__pill">
+    <%= link_to "‹", url_for(window.previous_page.to_params), class: "period__step",
+          title: "Earlier #{window.length_name}", rel: "prev" %>
+    <button type="button" class="period__label" data-action="period-dialog#open">
+      <%= window.label %>
+    </button>
+    <% if window.current? %>
+      <span class="period__step" aria-disabled="true" aria-hidden="true">›</span>
+    <% else %>
+      <%= link_to "›", url_for(window.next_page.to_params), class: "period__step",
+            title: "Later #{window.length_name}", rel: "next" %>
+    <% end %>
+  </div>
+  <% unless window.current? %>
+    <%= link_to "Today", url_for(length: window.days, start: nil), class: "pill" %>
+  <% end %>
+</div>
