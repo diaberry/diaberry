@@ -1,0 +1,134 @@
+require "application_system_test_case"
+
+class PatternsTest < ApplicationSystemTestCase
+  setup do
+    @user = create_user(timezone: "UTC")
+    Current.user = @user
+    Tag.seed_library!
+    seed_days
+    sign_in_through_recovery
+  end
+
+  def seed_days
+    rows = []
+    (0...28).each do |back|
+      date = Current.today - back
+      midnight = date.in_time_zone("UTC").beginning_of_day
+      generated = Diaberry::SyntheticDay.new(date)
+      generated.readings.each do |reading|
+        at = midnight + reading.minute.minutes
+        next if at > Time.current
+        rows << { measured_at: at, value_mgdl: (reading.mmol * Glucose::Units::MGDL_PER_MMOL).round,
+                  source_uid: "p-#{date}-#{reading.minute}", day: date }
+      end
+    end
+    GlucoseReading.import(rows)
+    (0...28).each { DayStat.recompute(Current.today - it, user: @user) }
+
+    # Tag the two worst days in the fortnight, so hiding them visibly moves the
+    # numbers rather than nudging a rounded percentage.
+    window = Window.new(end_date: Current.today, days: 14, today: Current.today)
+    @sick_days = DayStat.between(window.start_date, window.end_date)
+                        .order(:pct_target).limit(2).pluck(:day)
+    @sick_days.each { DayTag.create!(tag: Tag.find_by!(name: "Sick"), day: it) }
+  end
+
+  def sign_in_through_recovery
+    token = Rails.application.message_verifier(:passkey_recovery)
+                 .generate({ user_id: @user.id }, expires_in: 15.minutes)
+    visit "/recovery/#{token}"
+  end
+
+  test "the tab shows every section" do
+    visit patterns_path
+
+    assert_selector ".tabs a[aria-current=page]", text: "Patterns"
+    assert_text "Your day, in four parts"
+    assert_text "Your week"
+    assert_text "What your tags explain"
+    assert_text "Hour by hour"
+    assert_selector ".part-tile", count: 4
+    assert_selector ".hour-chart g[data-median]", minimum: 20
+  end
+
+  # The M7 acceptance criterion.
+  test "hiding a tag's days changes the rail" do
+    visit patterns_path
+    before = find(".rail-tile--tir .rail-tile__big b").text
+
+    within(".tag-row", text: "Sick") { click_on "Hide these days" }
+
+    assert_selector ".chip--filter", text: /Sick days hidden/
+    assert_not_equal before, find(".rail-tile--tir .rail-tile__big b").text
+
+    click_on "Show these days"
+
+    assert_no_selector ".chip--filter"
+    assert_equal before, find(".rail-tile--tir .rail-tile__big b").text
+  end
+
+  test "the hidden-days chip takes the filter back off" do
+    visit patterns_path(hide: [ "Sick" ])
+
+    find(".chip--filter").click
+
+    assert_no_selector ".chip--filter"
+  end
+
+  test "hovering a slot reads out what is usual at that time" do
+    visit patterns_path
+
+    assert_no_selector ".chart-tip--slot", visible: true
+
+    first("g[data-median]").hover
+
+    assert_selector ".chart-tip--slot", visible: true
+    assert_match(/\d+:\d\d (am|pm) – \d+:\d\d (am|pm)/, find(".chart-tip__time").text)
+    assert_match(/usually .+ to .+/, find(".chart-tip__spread").text)
+  end
+
+  test "full range mode changes the spread wording" do
+    visit patterns_path
+
+    click_on "Full range"
+
+    assert_selector ".chip[aria-pressed=true]", text: "Full range"
+    first("g[data-median]").hover
+    assert_match(/lowest .+, highest .+/, find(".chart-tip__spread").text)
+  end
+
+  test "a weekday chip filters the chart and stays on the page" do
+    visit patterns_path
+
+    assert_selector ".chip--day[aria-pressed=true]", count: 7
+
+    click_on "Sat"
+
+    assert_selector ".chip--day[aria-pressed=true]", count: 6
+    assert_selector ".hour-chart"
+  end
+
+  test "a delta chip explains itself" do
+    visit patterns_path
+
+    chip = first(".rail-chip__pill")
+    assert chip, "Patterns should carry delta chips"
+
+    chip.hover
+
+    assert_selector ".rail-chip__tip", visible: true
+    assert_match(/the period before/, find(".rail-chip__tip", visible: true).text)
+  end
+
+  test "ask about this puts the question on the list" do
+    visit patterns_path
+
+    ask = first(".insight__ask")
+    skip "no insight offered a question for this data" if ask.nil?
+
+    ask.click
+
+    assert_text "Added to my questions"
+    assert_equal 1, Question.count
+  end
+end

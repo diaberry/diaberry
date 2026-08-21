@@ -1,0 +1,37 @@
+<%# What your tags explain: tagged days against the rest. Always computed over
+    the whole window, so hiding a tag does not erase its own comparison. %>
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "What your tags explain" %>
+
+  <% if rows.any? %>
+    <div class="stack stack-3">
+      <% rows.each do |row| %>
+        <div class="tag-row">
+          <span class="tag-chip tag-chip--lg"><span><%= row.tag %></span></span>
+          <span class="tag-row__days"><%= pluralize row.days, "day" %></span>
+          <span class="spacer"></span>
+          <% if row.comparable? %>
+            <b class="tag-row__tir <%= row.better? ? "tir--target" : "tag-row__tir--worse" %>">
+              <%= row.tagged_tir %>%
+            </b>
+            <span class="tag-row__other">on tagged days, <%= row.other_tir %>% on the other days</span>
+          <% else %>
+            <b class="tag-row__tir"><%= row.tagged_tir %>%</b>
+            <span class="tag-row__other">on tagged days</span>
+          <% end %>
+          <% if row.hidden? %>
+            <%= link_to "Show these days",
+                  patterns_path(patterns_params(hide: hidden - [ row.tag ])), class: "link-button" %>
+          <% else %>
+            <%= link_to "Hide these days",
+                  patterns_path(patterns_params(hide: hidden + [ row.tag ])), class: "link-button" %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% else %>
+    <span class="meta">
+      Tag a few days in your diary and this is where you will see what they explain.
+    </span>
+  <% end %>
+</div>

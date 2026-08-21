@@ -1,0 +1,399 @@
+require "test_helper"
+
+# Every rule in PLAN §9, with a case that fires it and a near miss that must
+# not. The fixtures are hand-built so the numbers in the copy are checkable.
+class Insights::RulesTest < ActiveSupport::TestCase
+  LOW = 70.0
+  HIGH = 180.0
+  TODAY = Date.new(2026, 8, 21) # a Friday
+
+  setup do
+    @user = create_user(timezone: "UTC", low_mgdl: LOW, high_mgdl: HIGH)
+    Current.user = @user
+    travel_to Time.utc(2026, 8, 21, 12)
+  end
+
+  teardown { travel_back }
+
+  # ---- fixture helpers ---------------------------------------------------
+
+  # `shape` is a hash of minute => value, applied to each day given.
+  def seed(days, shape, treatments: {})
+    days.each do |date|
+      midnight = date.in_time_zone("UTC").beginning_of_day
+      GlucoseReading.import(shape.map { |minute, value|
+        { measured_at: midnight + minute.minutes, value_mgdl: value,
+          source_uid: "r-#{date}-#{minute}", day: date }
+      })
+      Array(treatments[date]).each_with_index do |dose, index|
+        Treatment.import([ { occurred_at: midnight + dose[:minute].minutes, day: date,
+                             kind: "bolus", insulin: dose[:units],
+                             source_uid: "b-#{date}-#{index}" } ])
+      end
+      DayStat.recompute(date, user: @user)
+    end
+  end
+
+  def flat(value, every: 30)
+    (0...1440).step(every).to_h { [ it, value ] }
+  end
+
+  def window_of(length, ending: TODAY)
+    Window.new(end_date: ending, days: length, today: TODAY)
+  end
+
+  def context_for(length: 14, ending: TODAY, previous: nil)
+    window = window_of(length, ending: ending)
+    Insights::Context.new(
+      window: window, dates: window.to_a,
+      stats: DayStat.between(window.start_date, window.end_date).to_a,
+      low: LOW, high: HIGH, units: "mmol", timezone: "UTC", previous: previous
+    )
+  end
+
+  def rule(klass, **options) = klass.new(context_for(**options)).call
+
+  def days_back(count, from: TODAY) = (0...count).map { from - it }
+
+  # ---- 1. time of day highs ---------------------------------------------
+
+  test "a part of the day that runs high is named, with its hours" do
+    # every afternoon reading above range, everything else in range
+    shape = flat(120).merge((11 * 60...17 * 60).step(30).to_h { [ it, 260 ] })
+    seed(days_back(14), shape)
+
+    found = rule(Insights::Rules::TimeOfDayHighs)
+
+    assert found
+    assert_equal "You run high in the afternoon.", found.title
+    assert_equal "100% above range, 11 am to 5 pm.", found.body
+    assert_match(/What should I change\?/, found.ask)
+    assert_equal 100, found.rank
+  end
+
+  test "a day that is high for less than a fifth of a part says nothing" do
+    shape = flat(120).merge({ 11 * 60 => 260 })
+    seed(days_back(14), shape)
+
+    assert_nil rule(Insights::Rules::TimeOfDayHighs)
+  end
+
+  # ---- 2 and 3. lows ----------------------------------------------------
+
+  test "lows on more than one day are counted, and where they happen named" do
+    seed(days_back(14), flat(120))
+    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120).merge({ 120 => 55 }))
+
+    found = rule(Insights::Rules::LowDays)
+
+    assert found
+    assert_equal "Lows on 3 days in the last 2 weeks.", found.title
+    assert_equal "Most often overnight.", found.body
+    assert_equal 63, found.rank
+    assert_equal :lows, found.group
+  end
+
+  test "a low on a single day is not yet a pattern" do
+    seed(days_back(14), flat(120))
+    seed([ TODAY - 1 ], flat(120).merge({ 120 => 55 }))
+
+    assert_nil rule(Insights::Rules::LowDays)
+  end
+
+  test "no lows at all is worth saying" do
+    seed(days_back(14), flat(120))
+
+    found = rule(Insights::Rules::NoLows)
+
+    assert found
+    assert_equal "No lows in this period.", found.title
+    assert_equal "Nothing under 3.9 mmol/L.", found.body
+    assert_nil found.ask
+  end
+
+  test "no lows says nothing when there is no data at all" do
+    assert_nil rule(Insights::Rules::NoLows)
+  end
+
+  test "no lows says nothing when there were lows" do
+    seed(days_back(14), flat(120).merge({ 120 => 50 }))
+
+    assert_nil rule(Insights::Rules::NoLows)
+  end
+
+  # ---- 4. toughest weekday ---------------------------------------------
+
+  test "a weekday clearly worse than the rest is named" do
+    seed(days_back(28), flat(120))
+    # Mondays run high
+    mondays = days_back(28).select(&:monday?)
+    seed(mondays, flat(260))
+
+    found = rule(Insights::Rules::ToughestWeekday, length: 28)
+
+    assert found
+    assert_equal "Mondays are your toughest day.", found.title
+    assert_equal "0% in range, against 100% otherwise.", found.body
+    assert_operator found.rank, :>=, 40
+  end
+
+  test "a weekday with only one day of data is not judged" do
+    seed(days_back(7), flat(120))
+    seed([ TODAY ], flat(260))
+
+    assert_nil rule(Insights::Rules::ToughestWeekday, length: 7)
+  end
+
+  test "an eight point gap is the threshold" do
+    seed(days_back(28), flat(120))
+    # a mild Monday: still mostly in range
+    mondays = days_back(28).select(&:monday?)
+    seed(mondays, flat(120).merge((0...1440).step(300).to_h { [ it, 260 ] }))
+
+    found = rule(Insights::Rules::ToughestWeekday, length: 28)
+
+    assert found, "a ten point gap should fire"
+  end
+
+  # ---- 5. period over period -------------------------------------------
+
+  test "a better period than the one before is reported both ways" do
+    previous = Glucose::Aggregate.new([ DayStat.new(readings_count: 100, pct_target: 60.0,
+                                                    avg_mgdl: 150.0, sd_mgdl: 30.0,
+                                                    sensor_pct: 100.0, expected_count: 100) ], days: 14)
+    seed(days_back(14), flat(120))
+
+    found = rule(Insights::Rules::PeriodOverPeriod, previous: previous)
+
+    assert_equal "Better than the period before.", found.title
+    assert_equal "60% → 100% in range.", found.body
+    assert_nil found.ask, "good news needs no question"
+  end
+
+  test "a worse period comes with a question" do
+    previous = Glucose::Aggregate.new([ DayStat.new(readings_count: 100, pct_target: 100.0,
+                                                    avg_mgdl: 120.0, sd_mgdl: 10.0,
+                                                    sensor_pct: 100.0, expected_count: 100) ], days: 14)
+    seed(days_back(14), flat(260))
+
+    found = rule(Insights::Rules::PeriodOverPeriod, previous: previous)
+
+    assert_equal "Worse than the period before.", found.title
+    assert_match(/What should I look at first\?/, found.ask)
+  end
+
+  test "a period within five points of the last is not news" do
+    previous = Glucose::Aggregate.new([ DayStat.new(readings_count: 100, pct_target: 98.0,
+                                                    avg_mgdl: 120.0, sd_mgdl: 10.0,
+                                                    sensor_pct: 100.0, expected_count: 100) ], days: 14)
+    seed(days_back(14), flat(120))
+
+    assert_nil rule(Insights::Rules::PeriodOverPeriod, previous: previous)
+  end
+
+  test "with nothing to compare against there is no comparison" do
+    seed(days_back(14), flat(120))
+
+    assert_nil rule(Insights::Rules::PeriodOverPeriod, previous: nil)
+  end
+
+  # ---- 6. dawn climb ---------------------------------------------------
+
+  test "a morning climb is measured between four and eight" do
+    shape = flat(110).merge({ 4 * 60 => 110, 8 * 60 => 200 })
+    seed(days_back(14), shape)
+
+    found = rule(Insights::Rules::DawnClimb)
+
+    assert found
+    assert_equal "Your mornings start with a climb.", found.title
+    assert_equal "Typically 6.1 at 4 am, 11.1 by 8 am.", found.body
+    assert_match(/dawn phenomenon/, found.ask)
+  end
+
+  test "a climb under two mmol is not a climb" do
+    shape = flat(110).merge({ 4 * 60 => 110, 8 * 60 => 140 })
+    seed(days_back(14), shape)
+
+    assert_nil rule(Insights::Rules::DawnClimb)
+  end
+
+  # ---- 7. rebound highs ------------------------------------------------
+
+  test "lows that turn into highs within two hours are counted once each" do
+    # three days, each with a low at 02:00 and a high at 03:00
+    shape = flat(120).merge({ 120 => 55, 125 => 58, 180 => 260 })
+    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], shape)
+    seed(days_back(14) - [ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120))
+
+    found = rule(Insights::Rules::ReboundHighs)
+
+    assert found
+    assert_equal "Highs often follow your lows.", found.title
+    assert_match(/3 times a low turned into a high/, found.body)
+    assert_equal 44, found.rank
+  end
+
+  test "a high more than two hours after a low is not a rebound" do
+    shape = flat(120).merge({ 120 => 55, 400 => 260 })
+    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], shape)
+    seed(days_back(14) - [ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120))
+
+    assert_nil rule(Insights::Rules::ReboundHighs)
+  end
+
+  test "two rebounds are not yet a habit" do
+    shape = flat(120).merge({ 120 => 55, 180 => 260 })
+    seed([ TODAY - 1, TODAY - 2 ], shape)
+    seed(days_back(14) - [ TODAY - 1, TODAY - 2 ], flat(120))
+
+    assert_nil rule(Insights::Rules::ReboundHighs)
+  end
+
+  # ---- 8. lows after big boluses ---------------------------------------
+
+  test "lows that follow the larger doses are counted" do
+    doses = {}
+    lows = {}
+    [ TODAY - 1, TODAY - 2, TODAY - 3 ].each do |date|
+      doses[date] = [ { minute: 480, units: 9.0 } ]
+      lows[date] = true
+    end
+    days_back(14).each do |date|
+      doses[date] ||= [ { minute: 480, units: 2.0 } ]
+    end
+
+    shape = flat(120)
+    low_shape = flat(120).merge({ 600 => 55 })
+    days_back(14).each do |date|
+      seed([ date ], lows[date] ? low_shape : shape, treatments: { date => doses[date] })
+    end
+
+    found = rule(Insights::Rules::LowsAfterBigBoluses)
+
+    assert found
+    assert_equal "Your bigger boluses tend to end low.", found.title
+    assert_match(/3 lows landed within three hours/, found.body)
+  end
+
+  test "a low long after a big dose is not blamed on it" do
+    days_back(14).each do |date|
+      seed([ date ], flat(120).merge({ 1400 => 55 }),
+           treatments: { date => [ { minute: 60, units: 9.0 } ] })
+    end
+
+    assert_nil rule(Insights::Rules::LowsAfterBigBoluses)
+  end
+
+  # ---- 9. weekend gap -------------------------------------------------
+
+  test "weekends that run differently are reported" do
+    weekend, weekday = days_back(14).partition { it.saturday? || it.sunday? }
+    seed(weekday, flat(120))
+    seed(weekend, flat(260))
+
+    found = rule(Insights::Rules::WeekendGap)
+
+    assert found
+    assert_equal "Weekends run differently.", found.title
+    assert_equal "0% in range on weekends, 100% on weekdays.", found.body
+  end
+
+  test "a weekend much like the week is not news" do
+    seed(days_back(14), flat(120))
+
+    assert_nil rule(Insights::Rules::WeekendGap)
+  end
+
+  # ---- 10. best stretch -----------------------------------------------
+
+  test "a run of four good days is celebrated, with no question" do
+    seed(days_back(14), flat(260))
+    good = [ TODAY - 2, TODAY - 3, TODAY - 4, TODAY - 5 ]
+    seed(good, flat(120))
+
+    found = rule(Insights::Rules::BestStretch)
+
+    assert found
+    assert_equal "Your best stretch: 4 days in a row.", found.title
+    assert_equal "From 16 Aug to 19 Aug, all above 70%.", found.body
+    assert_nil found.ask
+  end
+
+  test "three good days in a row is not yet a stretch" do
+    seed(days_back(14), flat(260))
+    seed([ TODAY - 2, TODAY - 3, TODAY - 4 ], flat(120))
+
+    assert_nil rule(Insights::Rules::BestStretch)
+  end
+
+  # ---- 11. choppy days ------------------------------------------------
+
+  test "days that swing hard are counted" do
+    swingy = (0...1440).step(30).each_with_index.to_h { |minute, i| [ minute, i.even? ? 60 : 300 ] }
+    seed(days_back(14), flat(120))
+    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], swingy)
+
+    found = rule(Insights::Rules::ChoppyDays)
+
+    assert found
+    assert_equal "Some days swing hard.", found.title
+    assert_match(/3 days had high variability/, found.body)
+  end
+
+  test "steady days say nothing about swings" do
+    seed(days_back(14), flat(120))
+
+    assert_nil rule(Insights::Rules::ChoppyDays)
+  end
+
+  # ---- 12. sensor gaps ------------------------------------------------
+
+  test "poor sensor wear warns about the numbers themselves" do
+    # a five-minute sensor that only ran for six hours of each day. The cadence
+    # is detected from the gaps, so wear is measured against 288 readings.
+    partial = (0...(6 * 60)).step(5).to_h { [ it, 120 ] }
+    seed(days_back(14), partial)
+
+    found = rule(Insights::Rules::SensorGaps)
+
+    assert found
+    assert_match(/Your sensor was off \d+% of the time\./, found.title)
+    assert_equal "Below 70% wear these numbers get unreliable.", found.body
+    assert_equal 50, found.rank
+    assert_nil found.ask
+  end
+
+  test "good sensor wear says nothing" do
+    seed(days_back(14), flat(120, every: 5))
+
+    assert_nil rule(Insights::Rules::SensorGaps)
+  end
+
+  # ---- 13. overnight lows ---------------------------------------------
+
+  test "lows that mostly happen overnight are named as such" do
+    seed(days_back(14), flat(120))
+    seed([ TODAY - 1, TODAY - 2 ], flat(120).merge({ 120 => 55, 180 => 58 }))
+
+    found = rule(Insights::Rules::OvernightLows)
+
+    assert found
+    assert_equal "Your lows happen while you sleep.", found.title
+    assert_equal "100% of this period's lows were overnight.", found.body
+    assert_equal :lows, found.group
+  end
+
+  test "lows spread through the day are not overnight lows" do
+    seed(days_back(14), flat(120))
+    seed([ TODAY - 1 ], flat(120).merge({ 120 => 55, 800 => 55, 1000 => 55 }))
+
+    assert_nil rule(Insights::Rules::OvernightLows)
+  end
+
+  test "with no lows there is nothing to say about when they happen" do
+    seed(days_back(14), flat(120))
+
+    assert_nil rule(Insights::Rules::OvernightLows)
+  end
+end

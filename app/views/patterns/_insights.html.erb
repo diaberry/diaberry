@@ -1,0 +1,25 @@
+<%# Up to three things worth saying, each with the question already written. %>
+<div class="insights">
+  <% insights.each_with_index do |insight, index| %>
+    <div class="insight <%= "insight--ruled" if index.positive? %>">
+      <span class="insight__dot insight__dot--<%= insight.tone %>" aria-hidden="true"></span>
+      <div class="insight__body">
+        <span class="insight__title"><%= insight.title %></span>
+        <span class="insight__detail"><%= insight.body %></span>
+        <% if insight.ask? %>
+          <% already = asked.include?(insight.ask) %>
+          <% if already %>
+            <span class="insight__asked">Added to my questions</span>
+          <% else %>
+            <%= button_to "Ask about this", questions_path,
+                  params: { question: { text: insight.ask }, return_to: request.fullpath },
+                  class: "link-button insight__ask", form_class: "insight__ask-form" %>
+          <% end %>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+  <% if insights.empty? %>
+    <span class="meta">Nothing stands out in this period.</span>
+  <% end %>
+</div>

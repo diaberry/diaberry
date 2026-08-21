@@ -1,1 +1,34 @@
-<div class="card"><p class="page-title">Coming soon.</p></div>
+<% content_for :title, "Patterns" %>
+<% content_for :header_left do %>
+  <%= render "shared/period_control", window: @window %>
+<% end %>
+
+<div class="layout">
+  <div class="card" data-print="page">
+    <%= render "shared/tabs", active: :patterns %>
+
+    <div class="card__body stack stack-8">
+      <%= render "patterns/hidden_filters", hidden: @hidden_tags %>
+
+      <% if @context.aggregate.any? %>
+        <%= render "patterns/insights", insights: @insights, asked: @asked %>
+        <%= render "patterns/day_parts", parts: @day_parts %>
+        <%= render "patterns/week", bars: @week_bars %>
+        <%= render "patterns/tags", rows: @tag_rows, hidden: @hidden_tags %>
+        <%= render "patterns/hour_by_hour", chart: @chart, weekdays: @weekdays %>
+      <% else %>
+        <div class="empty-panel">
+          <span class="meta">
+            <% if @hidden_tags.any? %>
+              Every day in this period is hidden. Show some days again to see the patterns.
+            <% else %>
+              No readings in this period yet.
+            <% end %>
+          </span>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <%= render "shared/rail", rail: @rail %>
+</div>

@@ -1,11 +1,17 @@
 <%# The right rail: the same tiles on every screen, computed over whatever
     period that screen is showing (PLAN §8.6). %>
 <div class="rail" data-print="hide">
-  <button type="button" class="rail-tile rail-tile--tir" data-controller="collapse"
-          data-action="collapse#toggle" aria-expanded="false">
+<%# A div, not a button: the delta chips inside are buttons of their own, and a
+    button cannot contain a button. The whole tile still toggles on click, and
+    the header carries a real button for keyboard users. %>
+  <div class="rail-tile rail-tile--tir" data-controller="collapse"
+       data-action="click->collapse#toggle">
     <div class="rail-tile__head">
-      <span>Time in range</span>
-      <span class="rail-tile__caret" data-collapse-target="caret" aria-hidden="true">⌄</span>
+      <button type="button" class="rail-tile__toggle" aria-expanded="false"
+              data-collapse-target="toggle">
+        Time in range
+        <span class="rail-tile__caret" data-collapse-target="caret" aria-hidden="true">⌄</span>
+      </button>
     </div>
 
     <div class="rail-tile__body" data-collapse-target="collapsed">
@@ -30,7 +36,7 @@
       <% end %>
       <span class="meta"><%= rail.range_footer %></span>
     </div>
-  </button>
+  </div>
 
   <div class="rail-tile">
     <span class="rail-tile__label">Average glucose</span>

@@ -1,0 +1,8 @@
+<% if chip %>
+  <span class="rail-chip" data-controller="popover">
+    <button type="button" class="rail-chip__pill rail-chip__pill--<%= chip.tone %>"
+            data-action="popover#toggle mouseenter->popover#show mouseleave->popover#hide"
+            aria-expanded="false"><%= chip.text %></button>
+    <span class="rail-chip__tip" data-popover-target="panel" hidden><%= chip.tip %></span>
+  </span>
+<% end %>

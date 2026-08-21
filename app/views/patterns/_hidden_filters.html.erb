@@ -1,0 +1,9 @@
+<% if hidden.any? %>
+  <div class="row row-wrap">
+    <% hidden.each do |name| %>
+      <%= link_to patterns_path(patterns_params(hide: hidden - [ name ])), class: "chip chip--filter" do %>
+        <%= name %> days hidden <span aria-hidden="true">✕</span>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

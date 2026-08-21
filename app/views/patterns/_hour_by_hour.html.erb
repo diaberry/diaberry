@@ -1,0 +1,72 @@
+<%# The layered percentile chart (PLAN §8.4.6). Hovering a slot reads out what
+    is usual at that time of day. %>
+<div class="stack stack-4" data-controller="hour-tooltip"
+     data-hour-tooltip-unit-value="<%= unit_label %>"
+     data-hour-tooltip-mmol-value="<%= (!Glucose::Units.mgdl?(Current.user.units)).to_s %>"
+     data-hour-tooltip-full-value="<%= chart.full?.to_s %>">
+  <div class="chart-block__head">
+    <%= render "shared/section_rule", label: "Hour by hour" %>
+  </div>
+
+  <div class="row row-wrap">
+    <% Charts::HourByHour::MODES.each do |value, label| %>
+      <%= link_to label, patterns_path(patterns_params(mode: value)), class: "chip",
+            aria: { pressed: chart.mode == value } %>
+    <% end %>
+    <span class="spacer"></span>
+    <div class="row">
+      <% Patterns::WeekBars::NAMES.each_with_index do |name, index| %>
+        <% on = weekdays.include?(index) %>
+        <% next_days = on ? weekdays - [ index ] : weekdays + [ index ] %>
+        <%= link_to name, patterns_path(patterns_params(dows: next_days.presence || weekdays)),
+              class: "chip chip--soft chip--day", aria: { pressed: on } %>
+      <% end %>
+    </div>
+  </div>
+
+  <% if chart.any? %>
+    <div class="hour-chart">
+      <svg class="chart" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::HourByHour::HEIGHT %>"
+           role="img" aria-label="Glucose by time of day, median and spread">
+        <rect x="46" y="8" width="954" height="336" fill="var(--tint-cool)"/>
+        <rect x="46" y="<%= chart.band_y %>" width="954" height="<%= chart.band_height %>" fill="var(--white)"/>
+
+        <% Charts::DayGeometry.grid_lines.each do |x| %>
+          <line x1="<%= x %>" y1="8" x2="<%= x %>" y2="344" stroke="var(--border-hairline)" stroke-width="1"/>
+        <% end %>
+
+        <% chart.guide_lines.each do |guide| %>
+          <line x1="46" y1="<%= guide[:y] %>" x2="1000" y2="<%= guide[:y] %>"
+                stroke="var(--green-200)" stroke-width="1" stroke-dasharray="2 4"/>
+          <text x="40" y="<%= guide[:y] + 4 %>" class="chart__axis"><%= guide[:label] %></text>
+        <% end %>
+
+        <% chart.bars.each do |bar| %>
+          <g data-hour-tooltip-target="slot"
+             data-from="<%= bar.from_minute %>" data-to="<%= bar.to_minute %>"
+             data-median="<%= bar.percentiles[50].round %>"
+             data-p10="<%= bar.percentiles[10].round %>" data-p90="<%= bar.percentiles[90].round %>"
+             data-p0="<%= bar.percentiles[0].round %>" data-p100="<%= bar.percentiles[100].round %>">
+            <% bar.layers.each do |layer| %>
+              <rect x="<%= bar.x %>" y="<%= layer[:y] %>" width="<%= bar.width %>"
+                    height="<%= layer[:height] %>" rx="1" fill="<%= layer[:fill] %>"/>
+            <% end %>
+            <rect x="<%= bar.median_x %>" y="<%= bar.median_y %>" width="<%= bar.median_width %>"
+                  height="<%= Charts::HourByHour::MEDIAN_THICKNESS %>" rx="1" fill="var(--green-600)"/>
+          </g>
+        <% end %>
+      </svg>
+
+      <div class="chart-tip chart-tip--slot" data-hour-tooltip-target="tip" hidden>
+        <span class="chart-tip__time" data-hour-tooltip-target="span"></span>
+        <span class="chart-tip__value" data-hour-tooltip-target="median"></span>
+        <span class="chart-tip__spread" data-hour-tooltip-target="spread"></span>
+      </div>
+    </div>
+
+    <%= render "days/hour_labels" %>
+    <span class="meta"><%= @window.label %> in view</span>
+  <% else %>
+    <span class="meta">No readings on the weekdays you picked.</span>
+  <% end %>
+</div>

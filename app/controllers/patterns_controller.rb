@@ -1,6 +1,77 @@
 class PatternsController < ApplicationController
   before_action :load_window
 
+  # Reads the window's raw readings once (≤ 92 days, index-served by `day`) plus
+  # its day_stats. Everything except "What your tags explain" is computed over
+  # the filtered set of days (PLAN §8.4).
   def show
+    @library = Tag.ordered.to_a
+    @hidden_tags = hidden_tags
+    @hidden_days = days_hidden_by_tags
+    @dates = @window.to_a - @hidden_days
+    @stats = DayStat.between(@window.start_date, @window.end_date)
+                    .where.not(day: @hidden_days).to_a
+
+    @context = build_context
+    @insights = Insights::Engine.for(@context)
+    @asked = Question.pluck(:text)
+
+    @day_parts = Patterns::DayParts.new(@context.readings, low: low, high: high).parts
+    @week_bars = Patterns::WeekBars.new(@stats).bars
+    @tag_rows = Patterns::TagExplanations.new(@window, stats: unfiltered_stats,
+                                              hidden_tags: @hidden_tags).rows
+
+    @chart = Charts::HourByHour.new(weekday_slots, low: low, high: high,
+                                    units: units, mode: params[:mode].to_s)
+    @weekdays = selected_weekdays
+
+    @rail = Rail.new(@context.aggregate, units: units, low: low, high: high,
+                     previous: previous_aggregate)
+  end
+
+  private
+
+  def low = Current.user.low_mgdl
+  def high = Current.user.high_mgdl
+  def units = Current.user.units
+
+  def hidden_tags
+    Array(params[:hide]).compact_blank & @library.map(&:name)
+  end
+
+  def days_hidden_by_tags
+    return [] if @hidden_tags.empty?
+    DayTag.joins(:tag).where(day: @window.dates, tags: { name: @hidden_tags }).distinct.pluck(:day)
+  end
+
+  def unfiltered_stats
+    @unfiltered_stats ||= DayStat.between(@window.start_date, @window.end_date).to_a
+  end
+
+  # Mon–Sun chips, at least one always on.
+  def selected_weekdays
+    given = Array(params[:dows]).compact_blank.map(&:to_i).select { it.between?(0, 6) }
+    given.presence || (0..6).to_a
+  end
+
+  # Filtered in Ruby from the window's single pass over its readings.
+  def weekday_slots
+    days = selected_weekdays
+    return @context.slots if days.length == 7
+
+    readings = @context.readings.select { days.include?((it[:day].wday + 6) % 7) }
+    Glucose::Slots.from_readings(readings)
+  end
+
+  def build_context
+    Insights::Context.new(window: @window, dates: @dates, stats: @stats, low: low, high: high,
+                          units: units, previous: previous_aggregate)
+  end
+
+  def previous_aggregate
+    @previous_aggregate ||= begin
+      previous = @window.previous
+      Glucose::Aggregate.for_window(previous)
+    end
   end
 end

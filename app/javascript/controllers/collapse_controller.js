@@ -2,13 +2,16 @@ import { Controller } from "@hotwired/stimulus"
 
 // The rail's Time in range tile: a big number, or the five-row breakdown.
 export default class extends Controller {
-  static targets = ["collapsed", "expanded", "caret"]
+  static targets = ["collapsed", "expanded", "caret", "toggle"]
 
-  toggle() {
+  toggle(event) {
+    // A delta chip inside the tile has its own job; it does not collapse it.
+    if (event?.target?.closest(".rail-chip")) return
+
     const open = this.collapsedTarget.hidden
     this.collapsedTarget.hidden = !open
     this.expandedTarget.hidden = open
-    this.element.setAttribute("aria-expanded", String(!open))
+    if (this.hasToggleTarget) this.toggleTarget.setAttribute("aria-expanded", String(!open))
     if (this.hasCaretTarget) this.caretTarget.textContent = open ? "⌄" : "⌃"
   }
 }

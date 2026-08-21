@@ -51,7 +51,7 @@ class Rail
   def any? = aggregate.any?
 
   # Delta chips are a Patterns-only affordance (PLAN §8.6).
-  def chips? = @previous.present?
+  def chips? = @previous.present? && @previous.any?
 
   def chip(key)
     return nil unless chips?

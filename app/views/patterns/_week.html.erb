@@ -1,0 +1,40 @@
+<%# Seven bars, one per weekday. Drawn as SVG so the heights need no inline
+    CSS and the whole thing scales with the card. %>
+<% height = 120 %>
+<% gap = 12 %>
+<% column = 100.0 / 7 %>
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "Your week" %>
+
+  <div class="week">
+    <div class="week__pcts">
+      <% bars.each do |bar| %>
+        <span class="tir--<%= bar.tone == :target ? "target" : bar.tone %>">
+          <%= bar.any? ? "#{bar.tir}%" : "—" %>
+        </span>
+      <% end %>
+    </div>
+
+    <svg class="week__chart" viewBox="0 0 100 <%= height %>" preserveAspectRatio="none"
+         role="img" aria-label="Time in range by weekday">
+      <% bars.each_with_index do |bar, index| %>
+        <% x = index * column + column * 0.18 %>
+        <% width = column * 0.64 %>
+        <rect x="<%= x.round(2) %>" y="0" width="<%= width.round(2) %>" height="<%= height %>"
+              rx="1.5" fill="var(--warm-100)"/>
+        <% if bar.any? %>
+          <% bar_height = (bar.height / 100.0 * height).round(2) %>
+          <rect x="<%= x.round(2) %>" y="<%= (height - bar_height).round(2) %>"
+                width="<%= width.round(2) %>" height="<%= bar_height %>" rx="1.5"
+                class="week__fill week__fill--<%= bar.tone %>"/>
+        <% end %>
+      <% end %>
+    </svg>
+
+    <div class="week__labels">
+      <% bars.each do |bar| %>
+        <span title="<%= bar.any? ? "#{bar.name}: #{bar.tir}% in range across #{pluralize(bar.days, 'day')}" : "#{bar.name}: no readings" %>"><%= bar.label %></span>
+      <% end %>
+    </div>
+  </div>
+</div>

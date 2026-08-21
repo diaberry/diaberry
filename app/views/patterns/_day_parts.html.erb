@@ -1,0 +1,15 @@
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "Your day, in four parts" %>
+  <div class="part-grid">
+    <% parts.each do |part| %>
+      <div class="part-tile <%= "part-tile--off" if part.any? && part.off_target? %>">
+        <span class="part-tile__label"><%= part.label %></span>
+        <span class="part-tile__hours"><%= part.hours %></span>
+        <b class="part-tile__tir tir--<%= part.tone == :target ? "target" : part.tone %>">
+          <%= part.any? ? "#{part.tir}%" : "—" %>
+        </b>
+        <span class="part-tile__note"><%= part.note %></span>
+      </div>
+    <% end %>
+  </div>
+</div>
