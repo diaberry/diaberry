@@ -6,7 +6,13 @@
     <% end %>
   </div>
 
-  <%= berry_mark(38) %>
+  <%# The mark is the way home: the diary at the period it opens with, not the
+      one you wandered off to. The explicit nils shed the window that
+      default_url_options would otherwise carry into every link. %>
+  <%= link_to root_path(length: nil, start: nil), class: "app-header__mark",
+        title: "Your diary" do %>
+    <%= berry_mark(38) %>
+  <% end %>
 
   <div class="app-header__right">
     <%= link_to profile_path, class: class_names("avatar-button"),

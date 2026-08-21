@@ -54,7 +54,11 @@
                 class: "month-step", aria: { label: "Later month" } %>
         </div>
 
-        <div class="mini-calendar">
+        <%# Hovering a day previews the window it would pick. %>
+        <div class="mini-calendar" data-controller="range-preview"
+             data-range-preview-span-value="<%= period.draft_length %>"
+             data-action="pointerover->range-preview#preview
+                          pointerleave->range-preview#clear">
           <% MonthGrid::MINI_HEADINGS.each do |heading| %>
             <span class="mini-calendar__head"><%= heading %></span>
           <% end %>

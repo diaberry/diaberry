@@ -99,4 +99,16 @@ class PeriodDialogTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#period-dialog"
     assert_select "turbo-frame#period-dialog .mini-calendar a[data-turbo-frame]", 0
   end
+  test "the mini-calendar carries the span the preview needs" do
+    get diary_path(length: 30, period: 1)
+
+    assert_select ".mini-calendar[data-controller=?]", "range-preview"
+    assert_select ".mini-calendar[data-range-preview-span-value=?]", "30"
+  end
+
+  test "the mark links home without the window in tow" do
+    get diary_path(length: 90, start: (Date.current - 100).iso8601)
+
+    assert_select "a.app-header__mark[href=?]", "/"
+  end
 end

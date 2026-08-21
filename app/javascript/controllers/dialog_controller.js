@@ -11,7 +11,12 @@ export default class extends Controller {
   static values = { dismissable: { type: Boolean, default: true } }
 
   connect() {
-    this.onCancel = (event) => { if (!this.dismissableValue) event.preventDefault() }
+    // Escape: always ours to handle, so it leaves by the same door as a click
+    // on the backdrop.
+    this.onCancel = (event) => {
+      event.preventDefault()
+      if (this.dismissableValue) this.dismiss()
+    }
     this.dialog.addEventListener("cancel", this.onCancel)
 
     // A dialog rendered with `open` is not modal until it is shown as one.
@@ -38,9 +43,22 @@ export default class extends Controller {
     this.dialog.close()
   }
 
+  // A click anywhere off the panel closes it. The <dialog> itself is never the
+  // target: .dialog__wrap covers the viewport inside it, so testing for the
+  // dialog element caught nothing.
   backdrop(event) {
     if (!this.dismissableValue) return
-    if (event.target === this.dialog) this.dialog.close()
+    if (event.target.closest(".dialog__panel")) return
+    this.dismiss()
+  }
+
+  // Closing a dialog the server rendered open means going back to the URL
+  // without it, or the query string would still say it is open. Its own close
+  // link knows where that is.
+  dismiss() {
+    const away = this.dialog.querySelector(".dialog__close")
+    if (away?.href) away.click()
+    else this.dialog.close()
   }
 
   get dialog() {

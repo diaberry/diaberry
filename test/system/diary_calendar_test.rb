@@ -203,4 +203,86 @@ class DiaryCalendarTest < ApplicationSystemTestCase
     assert_equal "none", page.evaluate_script(
       "getComputedStyle(document.querySelector('.avatar-button')).textDecorationLine")
   end
+  # The vendored font was reaching the browser as a 404: tokens/fonts.css asked
+  # for "figtree-latin.woff2", Propshaft resolved that against the stylesheet's
+  # own directory, found nothing, and left the url() alone — so every screen
+  # rendered in the fallback stack.
+  test "the app renders in the font it ships" do
+    visit diary_path
+    assert_selector ".rail"
+
+    assert page.evaluate_script("document.fonts.check('400 15px Figtree')"),
+           "Figtree should be loaded, not silently fallen back on"
+  end
+
+  test "the mark goes home, at the period the diary opens with" do
+    visit diary_path(length: 30)
+
+    find(".app-header__mark").click
+
+    assert_current_path "/"
+    assert_selector ".period__label", text: "Last 2 weeks"
+  end
+
+  # UX 101, and the reason it did not work: .dialog__wrap covers the viewport
+  # inside the <dialog>, so the old test for a click on the dialog element
+  # itself never matched.
+  test "clicking away from the period dialog closes it, and clears the URL" do
+    visit diary_path
+    find(".period__label").click
+    assert_selector "dialog[open] .mini-calendar"
+
+    find(".dialog__wrap").click(x: -450, y: -300)
+
+    assert_no_selector "dialog[open]"
+    assert_no_match(/period=1/, current_url)
+  end
+
+  # The prototype tints the days a pick would cover, so you can see what "1 July"
+  # would mean before committing to it.
+  test "hovering a day in the dialog previews the window it would pick" do
+    visit diary_path(period: 1)
+    assert_selector ".mini-calendar a"
+
+    preview_from(4, 14)
+
+    find(".dialog__head span").hover
+    assert_no_selector ".mini-calendar .is-preview"
+  end
+
+  test "a longer window previews more days" do
+    visit diary_path(length: 30, period: 1)
+    assert_selector ".mini-calendar a"
+
+    preview_from(2, 30)
+  end
+
+  # The tint stops at the edge of the month on show, as the prototype's does:
+  # there are no cells past it to colour.
+  def preview_from(index, span)
+    days = all(".mini-calendar a, .mini-calendar button[disabled]")
+    days[index].hover
+    assert_selector ".mini-calendar .is-preview", count: [ span, days.length - index ].min
+  end
+
+  # The + was drawn twice, by the wrapper and by the button inside it.
+  test "the + on a tagged day is a single dashed box" do
+    date = Current.today - 2
+    visit diary_path
+
+    find("#day-cell-#{date.iso8601}").hover
+    boxes = page.evaluate_script(<<~JS)
+      (() => {
+        const wrap = document.querySelector('.day-cell__tag-add')
+        const button = wrap.querySelector('.day-cell__tag-button')
+        const size = e => { const b = e.getBoundingClientRect(); return [ Math.round(b.width), Math.round(b.height) ] }
+        return { wrapBorder: getComputedStyle(wrap).borderStyle, wrap: size(wrap),
+                 buttonBorder: getComputedStyle(button).borderStyle, button: size(button) }
+      })()
+    JS
+
+    assert_equal "none", boxes["wrapBorder"]
+    assert_equal "dashed", boxes["buttonBorder"]
+    assert_equal boxes["button"], boxes["wrap"], "the wrapper should hug the button"
+  end
 end
