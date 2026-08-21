@@ -1,0 +1,213 @@
+require "test_helper"
+
+# The security posture, asserted rather than assumed (PLAN §6).
+class SecurityTest < ActionDispatch::IntegrationTest
+  # Every 🔒 column in PLAN §3, and a value that would be unmistakable in the
+  # raw bytes if it were not encrypted.
+  ENCRYPTED_COLUMNS = {
+    "users" => { name: "Encrypted Name Marker", date_of_birth: nil },
+    "nightscout_connections" => { url: "https://encrypted-url-marker.example.com",
+                                  api_secret: "encrypted-secret-marker" },
+    "questions" => { text: "encrypted question marker" },
+    "appointments" => { questions_text: "encrypted asked marker",
+                        agreed_text: "encrypted agreed marker" },
+    "reports" => { questions_snapshot: "encrypted snapshot marker" }
+  }.freeze
+
+  setup do
+    @user = create_user_with_passkey(timezone: "UTC")
+    Current.user = @user
+    sign_in_with_passkey
+  end
+
+  # ---- encryption at rest ----------------------------------------------
+
+  test "every column marked as encrypted really is encrypted on disk" do
+    @user.update!(name: ENCRYPTED_COLUMNS["users"][:name], date_of_birth: Date.new(1987, 4, 9))
+    @user.create_nightscout_connection!(**ENCRYPTED_COLUMNS["nightscout_connections"])
+    Question.create!(text: ENCRYPTED_COLUMNS["questions"][:text])
+    Appointment.create!(visited_on: Date.current, **ENCRYPTED_COLUMNS["appointments"])
+    Report.create!(title: "R", preset: "clinic", sections: Report::PRESETS["clinic"],
+                   period_start: Date.current - 13, period_end: Date.current,
+                   questions_snapshot: ENCRYPTED_COLUMNS["reports"][:questions_snapshot])
+
+    ENCRYPTED_COLUMNS.each do |table, columns|
+      raw = ActiveRecord::Base.connection.select_one(
+        "SELECT #{columns.keys.join(', ')} FROM #{table} LIMIT 1"
+      )
+      assert raw.present?, "#{table} should have a row to check"
+
+      columns.each do |column, marker|
+        stored = raw[column.to_s].to_s
+        assert stored.present?, "#{table}.#{column} should hold something"
+        assert stored.start_with?("{"), "#{table}.#{column} should hold an encrypted envelope"
+        assert_match(/"p":/, stored, "#{table}.#{column} should hold ciphertext")
+        assert_no_match(/#{Regexp.escape(marker)}/, stored) if marker
+      end
+    end
+  end
+
+  test "the date of birth is unreadable on disk but a Date in Ruby" do
+    @user.update!(date_of_birth: Date.new(1987, 4, 9))
+
+    stored = User.connection.select_value("SELECT date_of_birth FROM users LIMIT 1").to_s
+
+    assert_no_match(/1987/, stored)
+    assert_equal Date.new(1987, 4, 9), @user.reload.date_of_birth
+  end
+
+  test "glucose readings are deliberately not column-encrypted" do
+    # PLAN §6.3: encrypting half a million rows would break the SQL that makes
+    # the app fast, for little gain once the identifying fields are sealed.
+    day = Date.current
+    GlucoseReading.import([ { measured_at: Time.current, value_mgdl: 137,
+                              source_uid: "x", day: day } ])
+
+    stored = GlucoseReading.connection.select_value("SELECT value_mgdl FROM glucose_readings LIMIT 1")
+
+    assert_equal 137, stored.to_i
+  end
+
+  # ---- headers ---------------------------------------------------------
+
+  test "the content security policy allows nothing external and no inline anything" do
+    get diary_path
+
+    policy = response.headers["Content-Security-Policy"]
+    assert policy.present?
+
+    assert_includes policy, "default-src 'none'"
+    assert_includes policy, "script-src 'self'"
+    assert_includes policy, "style-src 'self'"
+    assert_includes policy, "img-src 'self' data:"
+    assert_includes policy, "frame-ancestors 'none'"
+    assert_includes policy, "form-action 'self'"
+
+    assert_no_match(/unsafe-inline/, policy)
+    assert_no_match(/unsafe-eval/, policy)
+    assert_no_match(%r{https?://(?!\z)}, policy.gsub("'self'", ""))
+  end
+
+  test "authenticated pages are revalidated, never stored" do
+    [ diary_path, patterns_path, appointment_desk_path, profile_path ].each do |path|
+      get path
+
+      cache = response.headers["Cache-Control"].to_s
+      assert_includes cache, "private", "#{path} must not be cached by a shared cache"
+      assert_includes cache, "must-revalidate", "#{path} must be revalidated"
+      assert_no_match(/max-age=[1-9]/, cache, "#{path} must not be stored")
+    end
+  end
+
+  test "the app asks not to be indexed" do
+    get diary_path
+
+    assert_select "meta[name=robots][content*=noindex]"
+  end
+
+  # ---- rate limiting ---------------------------------------------------
+
+  test "sign-in attempts are rate limited" do
+    delete session_path
+
+    11.times { post options_session_path }
+
+    assert_response :too_many_requests
+  end
+
+  test "the claim endpoint is rate limited too" do
+    Passkey.delete_all
+
+    11.times { post claim_options_path }
+
+    assert_response :too_many_requests
+  end
+
+  test "the recovery link is rate limited" do
+    11.times { get recovery_path("nonsense") }
+
+    assert_response :too_many_requests
+  end
+
+  # ---- logging ---------------------------------------------------------
+
+  test "secrets and personal fields are redacted before they reach a log" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+
+    params = {
+      "api_secret" => "supersecretvalue",
+      "credential" => "webauthn-payload",
+      "public_key" => "a-public-key",
+      "challenge" => "a-challenge",
+      "name" => "Mia Molvik",
+      "date_of_birth" => "2001-03-14",
+      "dob_year" => "2001",
+      "text" => "a private worry",
+      "agreed_text" => "what the clinic said",
+      "questions_text" => "what I asked",
+      "questions_snapshot" => "frozen questions",
+      # and the things that are fine to log
+      "length" => "14",
+      "span" => "90"
+    }
+
+    filtered = filter.filter(params)
+
+    params.keys.excluding("length", "span").each do |key|
+      assert_equal "[FILTERED]", filtered[key], "#{key} must never reach a log"
+    end
+    assert_equal "14", filtered["length"]
+    assert_equal "90", filtered["span"]
+  end
+
+  test "a Nightscout secret does not appear in the log when it is saved" do
+    log = StringIO.new
+    original = Rails.logger
+    Rails.logger = ActiveSupport::Logger.new(log)
+
+    stub_request(:get, %r{https://logged.example.com/api/v1/status.json})
+      .to_return(body: "{}", headers: { "Content-Type" => "application/json" })
+    stub_request(:get, %r{https://logged.example.com/api/v1/profile.json})
+      .to_return(body: "[]", headers: { "Content-Type" => "application/json" })
+    stub_request(:get, %r{https://logged.example.com/api/v1/entries})
+      .to_return(body: "[]", headers: { "Content-Type" => "application/json" })
+    stub_request(:get, %r{https://logged.example.com/api/v1/treatments})
+      .to_return(body: "[]", headers: { "Content-Type" => "application/json" })
+
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "logged.example.com",
+                                             api_secret: "supersecretvalue" } }
+
+    assert_no_match(/supersecretvalue/, log.string)
+  ensure
+    Rails.logger = original
+  end
+
+  # ---- the gate --------------------------------------------------------
+
+  test "nothing is reachable without a session" do
+    delete session_path
+
+    [ diary_path, patterns_path, appointment_desk_path, reports_path, profile_path,
+      day_path(Date.current), csv_export_path, json_export_path ].each do |path|
+      get path
+      assert_redirected_to new_session_path, "#{path} must not be reachable"
+    end
+
+    [ [ :post, questions_path ], [ :post, day_tags_path ], [ :post, tags_path ],
+      [ :patch, profile_path ], [ :delete, account_path ] ].each do |verb, path|
+      send(verb, path)
+      assert_redirected_to new_session_path, "#{verb.upcase} #{path} must not be reachable"
+    end
+  end
+
+  test "the session expires and cannot be resumed" do
+    get diary_path
+    assert_response :success
+
+    travel Authentication::SESSION_MAX_AGE + 1.day do
+      get diary_path
+      assert_redirected_to new_session_path
+    end
+  end
+end

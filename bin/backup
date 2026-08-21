@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# A nightly backup of everything Diaberry holds (PLAN §13.3).
+#
+#   BACKUP_PUBKEY=age1... bin/backup
+#
+# Writes storage/backups/diaberry-YYYY-MM-DD.tar.age and keeps 30 days. The
+# archive is encrypted to your age public key, so the backup is safe to copy
+# anywhere — but it cannot be read without the matching private key, and it
+# does NOT contain config/master.key. Keep that, and the age private key,
+# somewhere that is not the server.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+storage="${root}/storage"
+database="${DATABASE_PATH:-${storage}/production.sqlite3}"
+destination="${BACKUP_DIR:-${storage}/backups}"
+keep_days="${BACKUP_KEEP_DAYS:-30}"
+stamp="$(date +%F)"
+
+if [ ! -f "$database" ]; then
+  echo "No database at ${database}" >&2
+  exit 1
+fi
+
+mkdir -p "$destination"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+# .backup is the only safe way to copy a live SQLite file: it takes a
+# consistent snapshot even while Puma is writing.
+sqlite3 "$database" ".backup '${work}/diaberry.sqlite3'"
+
+# The uploaded avatar, if there is one.
+if [ -d "${storage}/files" ]; then
+  cp -R "${storage}/files" "${work}/files"
+fi
+
+archive="${destination}/diaberry-${stamp}.tar"
+
+if [ -n "${BACKUP_PUBKEY:-}" ]; then
+  if ! command -v age >/dev/null 2>&1; then
+    echo "age is not installed, and BACKUP_PUBKEY is set. Refusing to write a plaintext backup." >&2
+    exit 1
+  fi
+  tar -C "$work" -cf - . | age -r "$BACKUP_PUBKEY" > "${archive}.age"
+  written="${archive}.age"
+else
+  echo "BACKUP_PUBKEY is not set: writing an UNENCRYPTED backup." >&2
+  echo "Health data belongs in an encrypted archive. See the README." >&2
+  tar -C "$work" -cf "$archive" .
+  written="$archive"
+fi
+
+find "$destination" -name 'diaberry-*.tar*' -type f -mtime "+${keep_days}" -delete
+
+echo "Wrote ${written} ($(du -h "$written" | cut -f1))"

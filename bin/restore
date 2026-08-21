@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Puts a backup back (PLAN §13.3).
+#
+#   bin/restore storage/backups/diaberry-2026-08-21.tar.age
+#
+# Stop the app first. This replaces the database and the uploaded files, and it
+# will refuse to run if it cannot read the archive.
+set -euo pipefail
+
+archive="${1:-}"
+if [ -z "$archive" ] || [ ! -f "$archive" ]; then
+  echo "Usage: bin/restore <archive.tar.age|archive.tar>" >&2
+  exit 1
+fi
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+storage="${root}/storage"
+database="${DATABASE_PATH:-${storage}/production.sqlite3}"
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+case "$archive" in
+  *.age)
+    if [ -z "${BACKUP_IDENTITY:-}" ]; then
+      echo "Set BACKUP_IDENTITY to the age private key file that matches this archive." >&2
+      exit 1
+    fi
+    age -d -i "$BACKUP_IDENTITY" "$archive" | tar -C "$work" -xf -
+    ;;
+  *) tar -C "$work" -xf "$archive" ;;
+esac
+
+if [ ! -f "${work}/diaberry.sqlite3" ]; then
+  echo "That archive does not contain a Diaberry database." >&2
+  exit 1
+fi
+
+# Keep what is there now, in case this was a mistake.
+if [ -f "$database" ]; then
+  mv "$database" "${database}.before-restore-$(date +%s)"
+fi
+
+mkdir -p "$storage"
+cp "${work}/diaberry.sqlite3" "$database"
+rm -f "${database}-wal" "${database}-shm"
+
+if [ -d "${work}/files" ]; then
+  rm -rf "${storage}/files"
+  cp -R "${work}/files" "${storage}/files"
+fi
+
+echo "Restored ${archive} into ${database}."
+echo "You still need config/master.key from your own records — the backup does not carry it."

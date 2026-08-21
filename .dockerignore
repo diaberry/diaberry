@@ -46,3 +46,14 @@
 # Ignore Docker-related files
 /.dockerignore
 /Dockerfile*
+
+# Design reference and prototype tooling: not app code, and not wanted in the
+# image (AGENTS.md).
+/prototype
+/_ds
+/vendor/react*.js
+/*.dc.html
+/support.js
+/build-prototype.mjs
+/PLAN.md
+/AGENTS.md

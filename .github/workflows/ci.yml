@@ -106,5 +106,5 @@ jobs:
         with:
           ruby-version: .ruby-version
           bundler-cache: true
-      - name: Render budgets with five years of data
-        run: bin/rails db:test:prepare test TEST=test/performance
+      - name: Render and export budgets with five years of data
+        run: bin/rails db:test:prepare test test/performance
