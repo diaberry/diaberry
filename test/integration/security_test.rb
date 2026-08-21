@@ -113,14 +113,17 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert_select "link[rel='apple-touch-icon-precomposed']", 0
   end
 
-  test "the Apple icon asset is a real 180 square PNG" do
+  # 360, not 180: the link declares 180 points, and every Apple screen that
+  # matters renders it at 2x or better. This is what the icon in the article
+  # this was built from does too.
+  test "the Apple icon asset is a real 360 square PNG" do
     path = Rails.root.join("app/assets/images/apple-touch-icon.png")
     assert path.exist?, "the flattened Apple icon should be committed"
 
     header = path.binread(24)
     assert header.start_with?("\x89PNG".b), "should be a PNG"
     width, height = header[16, 8].unpack("N2")
-    assert_equal [ 180, 180 ], [ width, height ]
+    assert_equal [ 360, 360 ], [ width, height ]
   end
 
   test "the manifest still carries its own icons for everywhere else" do
