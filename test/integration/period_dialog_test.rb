@@ -1,0 +1,102 @@
+require "test_helper"
+
+class PeriodDialogTest < ActionDispatch::IntegrationTest
+  setup do
+    @user = create_user_with_passkey(timezone: "UTC")
+    Current.user = @user
+    sign_in_with_passkey
+    travel_to Time.utc(2026, 8, 19, 12)
+    seed_a_fortnight
+  end
+
+  teardown { travel_back }
+
+  def seed_a_fortnight
+    (0..40).each do |back|
+      date = Current.today - back
+      midnight = date.in_time_zone("UTC").beginning_of_day
+      GlucoseReading.import([ { measured_at: midnight + 8.hours, value_mgdl: 120,
+                                source_uid: "r#{date}", day: date } ])
+      DayStat.recompute(date, user: @user)
+    end
+  end
+
+  test "the dialog is closed until the period label is clicked" do
+    get diary_path
+
+    assert_select "dialog[open]", 0
+    assert_select "a.period__label[href*='period=1']"
+  end
+
+  test "the dialog opens with the current window as its draft" do
+    get diary_path(period: 1)
+
+    assert_select "dialog[open]"
+    assert_select ".dialog__head span", text: "Which period?"
+    assert_select ".chip[aria-pressed=true]", text: "2 weeks"
+    assert_select ".dialog__preview", text: "Last 2 weeks"
+    assert_select ".meta", text: "up to today"
+  end
+
+  test "a length chip changes the draft without changing the window" do
+    get diary_path(period: 1, draft_length: 30)
+
+    assert_select ".chip[aria-pressed=true]", text: "1 month"
+    assert_select ".dialog__preview", text: "Last month"
+    # the page behind still shows the fortnight
+    assert_select ".calendar--desktop .day-cell:not(.day-cell--filler)", 14
+  end
+
+  test "picking a first day previews a span rather than a named period" do
+    get diary_path(period: 1, draft_start: "2026-08-01", draft_length: 14)
+
+    assert_select ".dialog__preview", text: "1 Aug – 14 Aug"
+    assert_select ".mini-calendar a.is-edge", text: "1"
+    assert_select ".mini-calendar a.is-edge", text: "14"
+    assert_select ".mini-calendar a.in-draft", text: "7"
+  end
+
+  test "future days cannot be picked" do
+    get diary_path(period: 1, cal: "2026-08")
+
+    assert_select ".mini-calendar button[disabled]", text: "20"
+    assert_select ".mini-calendar a", text: "19"
+  end
+
+  test "the month and year menus move the mini calendar" do
+    get diary_path(period: 1, cal: "2026-03")
+
+    assert_select ".menu__button", text: /March/
+    assert_select ".menu__button", text: /2026/
+    assert_select ".mini-calendar a", text: "31"
+  end
+
+  test "save applies the draft to the window" do
+    get diary_path(period: 1, draft_start: "2026-08-01", draft_length: 14)
+
+    save = css_select(".dialog__foot a.pill--primary").first
+    assert_equal "Save", save.text.strip
+
+    get save["href"]
+
+    assert_response :success
+    assert_select ".period__label", text: "1 – 14 Aug"
+    assert_select "dialog[open]", 0
+  end
+
+  test "cancel leaves the window where it was" do
+    get diary_path(period: 1, draft_start: "2026-07-01", draft_length: 30)
+
+    cancel = css_select(".dialog__foot a.pill").first
+    get cancel["href"]
+
+    assert_select ".period__label", text: "Last 2 weeks"
+  end
+
+  test "the dialog is a turbo frame so clicking inside it does not reload the page" do
+    get diary_path(period: 1)
+
+    assert_select "turbo-frame#period-dialog"
+    assert_select "turbo-frame#period-dialog .mini-calendar a[data-turbo-frame]", 0
+  end
+end

@@ -1,0 +1,19 @@
+<div class="empty-panel stack stack-3">
+  <span class="page-title">Nothing here yet.</span>
+  <span class="meta">
+    <% if Current.user.nightscout_connection&.empty_source? %>
+      There are no readings here yet. Come back after 14 days — Nightscout needs a little
+      history before Diaberry has something to show.
+    <% elsif Current.user.nightscout_connection.present? %>
+      No readings landed for this period. <%= Current.user.nightscout_connection.status_line %>
+    <% else %>
+      Connect your Nightscout site and your readings will appear here.
+    <% end %>
+  </span>
+  <div class="row">
+    <% if Current.user.nightscout_connection.present? %>
+      <%= button_to "Check again", refresh_nightscout_connection_path, class: "pill" %>
+    <% end %>
+    <%= link_to "Open your profile", profile_path, class: "link-button" %>
+  </div>
+</div>

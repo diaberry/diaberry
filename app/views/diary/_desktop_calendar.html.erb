@@ -1,0 +1,42 @@
+<%# The desktop grid (≥700px). Hover raises a cell and shows its stats card. %>
+<div class="calendar calendar--desktop">
+  <% calendar.weekday_headings.each do |heading| %>
+    <span class="calendar__head"><%= heading %></span>
+  <% end %>
+
+  <% calendar.cells.each do |cell| %>
+    <% if cell.filler? %>
+      <div class="day-cell day-cell--filler" aria-hidden="true"></div>
+    <% else %>
+      <%= link_to day_path(cell.date, window_params),
+            class: class_names("day-cell", "day-cell--today" => cell.today?,
+                               "day-cell--empty" => !cell.data?),
+            aria: { label: "#{cell.weekday_title}#{cell.data? ? ", #{cell.tir_label} in range" : ", no readings"}" } do %>
+        <div class="row">
+          <span class="day-cell__date"><%= cell.date_label %></span>
+        </div>
+
+        <% if cell.tagged? %>
+          <div class="day-cell__tags">
+            <% cell.tags.each do |tag| %>
+              <span class="tag-chip"><span><%= tag %></span></span>
+            <% end %>
+          </div>
+        <% end %>
+
+        <span class="spacer"></span>
+
+        <div class="day-cell__foot">
+          <span class="<%= cell.tir_class %>">
+            <%= cell.tir_label %><% if cell.tir_note %> <span><%= cell.tir_note %></span><% end %>
+          </span>
+          <%= stacked_bar cell.bar_segments, height: 9 %>
+        </div>
+
+        <% if cell.data? %>
+          <%= render "diary/day_tooltip", cell: cell %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

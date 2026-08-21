@@ -1,3 +1,96 @@
+<%# The right rail: the same tiles on every screen, computed over whatever
+    period that screen is showing (PLAN §8.6). %>
 <div class="rail" data-print="hide">
-  <div class="rail-tile"><span class="rail-tile__label">Time in range</span></div>
+  <button type="button" class="rail-tile rail-tile--tir" data-controller="collapse"
+          data-action="collapse#toggle" aria-expanded="false">
+    <div class="rail-tile__head">
+      <span>Time in range</span>
+      <span class="rail-tile__caret" data-collapse-target="caret" aria-hidden="true">⌄</span>
+    </div>
+
+    <div class="rail-tile__body" data-collapse-target="collapsed">
+      <div class="rail-tile__big">
+        <b><%= rail.any? ? rail.tir : "—" %></b><span>% in target</span>
+        <%= render "shared/rail_chip", chip: rail.chip(:tir) if rail.chips? %>
+      </div>
+      <%= stacked_bar rail.tir_stack, height: 10, label: "Time in each range" %>
+    </div>
+
+    <div class="rail-tile__body" data-collapse-target="expanded" hidden>
+      <% rail.tir_rows.each do |row| %>
+        <div class="tir-row">
+          <span class="tir-row__range"><%= row[:range] %></span>
+          <span class="tir-row__track">
+            <%= stacked_bar [ [ row[:percent], row[:fill] ], [ 100 - row[:percent], "transparent" ] ],
+                            height: 10 %>
+          </span>
+          <span class="tir-row__pct tir--<%= row[:key] %>"><%= row[:percent] %></span>
+          <span class="tir-row__sign">%</span>
+        </div>
+      <% end %>
+      <span class="meta"><%= rail.range_footer %></span>
+    </div>
+  </button>
+
+  <div class="rail-tile">
+    <span class="rail-tile__label">Average glucose</span>
+    <span class="rail-tile__value">
+      <span class="rail-tile__number rail-tile__number--green"><%= rail.average %></span>
+      <span class="rail-tile__unit"><%= Glucose::Units.label(rail.units) %></span>
+      <%= render "shared/rail_chip", chip: rail.chip(:average) if rail.chips? %>
+    </span>
+  </div>
+
+  <div class="rail-tile rail-tile--insulin">
+    <div class="rail-tile__head">
+      <span class="rail-tile__label"><%= rail.insulin_label %></span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number"><%= rail.insulin_total %></span>
+        <span class="rail-tile__unit">U</span>
+        <%= render "shared/rail_chip", chip: rail.chip(:insulin) if rail.chips? %>
+      </span>
+    </div>
+    <%= stacked_bar [ [ rail.basal_flex, "var(--blue-400)" ], [ rail.bolus_flex, "var(--blue-500)" ] ],
+                    height: 8, label: "Basal against bolus" %>
+    <div class="legend">
+      <span><i class="legend--basal"></i>Basal <%= rail.basal_units %> U</span>
+      <span><i class="legend--bolus"></i>Bolus <%= rail.bolus_units %> U</span>
+    </div>
+  </div>
+
+  <% if rail.automated? %>
+    <div class="rail-tile">
+      <span class="rail-tile__label">Time in automated</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number rail-tile__number--blue"><%= rail.auto_pct %></span>
+        <span class="rail-tile__unit">%</span>
+        <%= render "shared/rail_chip", chip: rail.chip(:automated) if rail.chips? %>
+      </span>
+    </div>
+  <% end %>
+
+  <div class="rail-tile">
+    <span class="rail-tile__label">Variability</span>
+    <span class="rail-tile__value">
+      <span class="rail-tile__number <%= rail.cv_good? ? "rail-tile__number--green" : "rail-tile__number--warn" %>">
+        <%= rail.cv || "—" %></span>
+      <span class="rail-tile__unit">%</span>
+      <%= render "shared/rail_chip", chip: rail.chip(:variability) if rail.chips? %>
+    </span>
+  </div>
+
+  <div class="rail-tile rail-tile--column">
+    <div class="rail-tile__head">
+      <span class="rail-tile__label">Sensor wear</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number <%= "rail-tile__number--warn" if rail.sensor_partial? %>">
+          <%= rail.sensor %></span>
+        <span class="rail-tile__unit">%</span>
+        <%= render "shared/rail_chip", chip: rail.chip(:sensor) if rail.chips? %>
+      </span>
+    </div>
+    <% if rail.sensor_partial? %>
+      <span class="rail-tile__note"><%= rail.sensor_note %></span>
+    <% end %>
+  </div>
 </div>

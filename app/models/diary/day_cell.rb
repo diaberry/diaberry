@@ -1,0 +1,126 @@
+module Diary
+  # One square of the calendar. Everything it needs comes from a `day_stats`
+  # row plus that day's tags — no raw readings (PLAN §8.2).
+  class DayCell
+    MONTHS = Window::MONTHS
+    WEEKDAYS = %w[Monday Tuesday Wednesday Thursday Friday Saturday Sunday].freeze
+    RING_CIRCUMFERENCE = 94.2
+    GOOD_TIR = Glucose::Aggregate::GOOD_TIR
+
+    attr_reader :date, :stat, :tags
+
+    def initialize(date:, stat: nil, tags: [], first_in_window: false, today: nil,
+                   minutes_elapsed: nil, units: Glucose::Units::MMOL)
+      @date = date
+      @stat = stat
+      @tags = tags
+      @first_in_window = first_in_window
+      @today = today
+      @minutes_elapsed = minutes_elapsed
+      @units = units
+    end
+
+    def filler? = false
+    def today? = @date == @today
+    def data? = @stat&.any_readings?
+    def tagged? = @tags.any?
+
+    # "19 Aug" on the first cell and on the first of a month, otherwise "19".
+    def date_label
+      return "#{@date.day} #{MONTHS[@date.month - 1]}" if @first_in_window || @date.day == 1
+      @date.day.to_s
+    end
+
+    def month_label
+      return MONTHS[@date.month - 1] if @first_in_window || @date.day == 1
+      nil
+    end
+
+    def day_number = @date.day.to_s
+
+    def weekday_title = "#{WEEKDAYS[(@date.wday + 6) % 7]} #{@date.day} #{MONTHS[@date.month - 1]}"
+
+    def partial_note = today? ? "so far today" : nil
+
+    def tir
+      return nil unless data?
+      @stat.pct_target.round
+    end
+
+    def tir_label
+      return "—" unless data?
+      "#{tir}%"
+    end
+
+    def tir_note = today? ? "so far" : nil
+
+    # An off-target day is coloured by whichever side it spent more time on.
+    def tir_class
+      return "day-cell__tir" unless data?
+      return "day-cell__tir" if today? || tir >= GOOD_TIR
+      "day-cell__tir day-cell__tir--off tir--#{@stat.dominant_side}"
+    end
+
+    def ring_class
+      return "ring--none" unless data?
+      return "ring--partial" if today?
+      return "ring--target" if tir >= GOOD_TIR
+      "ring--#{@stat.dominant_side}"
+    end
+
+    def ring_dash
+      share = data? ? (tir.to_f / 100).clamp(0.0, 1.0) : 0.0
+      "#{(share * RING_CIRCUMFERENCE).round(1)} #{RING_CIRCUMFERENCE.round(1)}"
+    end
+
+    # Three coarse segments — low, in range, high — plus, for today, the part
+    # of the day that has not happened yet.
+    def bar_segments
+      return [] unless data?
+      shown = elapsed_share
+      segments = [
+        [ @stat.pct_low_total * shown, Glucose::Buckets::COARSE_LOW ],
+        [ @stat.pct_target * shown, Glucose::Buckets::COARSE_TARGET ],
+        [ @stat.pct_high_total * shown, Glucose::Buckets::COARSE_HIGH ]
+      ].reject { |flex, _| flex <= 0 }
+      segments << [ (1 - shown) * 100, "transparent" ] if shown < 1
+      segments
+    end
+
+    def range_rows
+      [
+        { label: "In range", value: percent(@stat&.pct_target), color: "var(--green-500)" },
+        { label: "Low",      value: percent(@stat&.pct_low_total), color: "var(--coral-500)" },
+        { label: "High",     value: percent(@stat&.pct_high_total), color: "var(--violet-400)" }
+      ]
+    end
+
+    def stat_rows
+      [
+        { label: "Average glucose", value: Glucose::Units.format(@stat&.avg_mgdl, units: @units, with_unit: true) },
+        { label: "Bolus", value: units_label(@stat&.bolus_units) },
+        { label: "Basal", value: units_label(@stat&.basal_units) }
+      ]
+    end
+
+    private
+
+    def elapsed_share
+      return 1.0 unless today? && @minutes_elapsed
+      (@minutes_elapsed.to_f / DayStat::MINUTES_IN_DAY).clamp(0.05, 1.0)
+    end
+
+    def percent(value) = value.nil? ? "—" : "#{value.round(1)}%"
+
+    def units_label(value) = value.nil? ? "—" : format("%.1f U", value)
+  end
+
+  # The leading blanks that push the first day under its weekday column.
+  class FillerCell
+    def filler? = true
+    def today? = false
+    def data? = false
+    def tagged? = false
+    def tags = []
+  end
+end

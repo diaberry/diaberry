@@ -4,9 +4,9 @@
   <div class="period__pill">
     <%= link_to "‹", url_for(window.previous_page.to_params), class: "period__step",
           title: "Earlier #{window.length_name}", rel: "prev" %>
-    <button type="button" class="period__label" data-action="period-dialog#open">
-      <%= window.label %>
-    </button>
+    <%# A plain visit, so the whole page comes back with the dialog open; every
+        link inside the dialog then updates only its frame. %>
+    <%= link_to window.label, url_for(window.to_params.merge(period: 1)), class: "period__label" %>
     <% if window.current? %>
       <span class="period__step" aria-disabled="true" aria-hidden="true">›</span>
     <% else %>

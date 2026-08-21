@@ -1,0 +1,131 @@
+require "application_system_test_case"
+
+class DiaryCalendarTest < ApplicationSystemTestCase
+  setup do
+    @user = create_user(timezone: "UTC")
+    Current.user = @user
+    Tag.seed_library!
+    seed_days(40)
+    sign_in_through_recovery
+  end
+
+  def seed_days(count)
+    today = Current.today
+    rows = []
+    (0...count).each do |back|
+      date = today - back
+      midnight = date.in_time_zone("UTC").beginning_of_day
+      generated = Diaberry::SyntheticDay.new(date)
+      generated.readings.each do |reading|
+        at = midnight + reading.minute.minutes
+        next if at > Time.current
+        rows << { measured_at: at, value_mgdl: (reading.mmol * Glucose::Units::MGDL_PER_MMOL).round,
+                  source_uid: "s-#{date}-#{reading.minute}", day: date }
+      end
+    end
+    GlucoseReading.import(rows)
+    (0...count).each { DayStat.recompute(today - it, user: @user) }
+    DayTag.create!(tag: Tag.find_by!(name: "Sick"), day: today - 2)
+  end
+
+  # The recovery link is the only sign-in that needs no authenticator.
+  def sign_in_through_recovery
+    token = Rails.application.message_verifier(:passkey_recovery)
+                 .generate({ user_id: @user.id }, expires_in: 15.minutes)
+    visit "/recovery/#{token}"
+  end
+
+  test "the desktop calendar shows a fortnight, and hovering a day raises its card" do
+    resize_to DESKTOP
+    visit diary_path
+
+    assert_selector ".calendar--desktop .day-cell:not(.day-cell--filler)", count: 14
+    assert_no_selector ".calendar-phone", visible: true
+
+    cell = all(".calendar--desktop .day-cell:not(.day-cell--filler)").first
+    cell.hover
+
+    assert_selector ".day-tip__cta", text: "Click to zoom in"
+  end
+
+  test "clicking a day opens that day" do
+    resize_to DESKTOP
+    visit diary_path
+
+    target = all(".calendar--desktop .day-cell:not(.day-cell--filler)").last
+    label = target.find(".day-cell__date").text
+    target.click
+
+    assert_current_path %r{/days/\d{4}-\d{2}-\d{2}}
+    assert_text "Back to your diary"
+    assert label.present?
+  end
+
+  test "the period control steps back and returns to today" do
+    resize_to DESKTOP
+    visit diary_path
+
+    assert_selector ".period__label", text: "Last 2 weeks"
+
+    find("a[rel=prev]").click
+
+    assert_no_selector ".period__label", text: "Last 2 weeks"
+    assert_selector "a", text: "Today"
+
+    click_on "Today"
+
+    assert_selector ".period__label", text: "Last 2 weeks"
+  end
+
+  test "the period dialog picks a month and saves it" do
+    resize_to DESKTOP
+    visit diary_path
+
+    find(".period__label").click
+
+    assert_selector "dialog[open] .dialog__head span", text: "Which period?"
+
+    click_on "1 month"
+    assert_selector ".dialog__preview", text: "Last month"
+
+    within(".dialog__foot") { click_on "Save" }
+
+    assert_selector ".period__label", text: "Last month"
+    assert_selector ".calendar--desktop .day-cell:not(.day-cell--filler)", count: 30
+  end
+
+  test "the phone layout swaps the grid for rings and a detail card" do
+    resize_to PHONE
+    visit diary_path
+
+    assert_selector ".calendar-phone .day-dot", minimum: 14
+    assert_no_selector ".calendar--desktop", visible: true
+    assert_selector ".day-detail"
+
+    all(".calendar-phone .day-dot").first.click
+
+    assert_selector ".day-detail a", text: "Open this day"
+  end
+
+  test "a tagged day is marked on both layouts" do
+    resize_to DESKTOP
+    visit diary_path
+    assert_selector ".day-cell__tags .tag-chip", text: "Sick"
+
+    resize_to PHONE
+    visit diary_path
+    assert_selector ".day-dot--tagged"
+  end
+
+  test "the rail opens into the five-band breakdown" do
+    resize_to DESKTOP
+    visit diary_path
+
+    assert_selector ".rail-tile--tir .rail-tile__big b"
+
+    find(".rail-tile--tir").click
+
+    assert_selector ".tir-row", count: 5
+    assert_selector ".meta", text: /mmol\/L · target/
+  end
+end

@@ -1,0 +1,119 @@
+require "test_helper"
+
+# Five years of CGM data is roughly half a million readings. Every screen has
+# to stay fast with that on disk, which is the whole reason `day_stats` exists
+# (PLAN §11). Slow to set up, so it runs when PERF is set — nightly in CI.
+class RenderBudgetTest < ActionDispatch::IntegrationTest
+  YEARS = 5
+  DAYS = YEARS * 365
+  INTERVAL_MIN = 5
+  READINGS_PER_DAY = 1440 / INTERVAL_MIN
+
+  RENDER_BUDGET = 0.5.seconds
+  QUERY_BUDGET = 50
+
+  setup do
+    skip "set PERF=1 to run the render budgets" unless ENV["PERF"].present?
+
+    @user = create_user_with_passkey(timezone: "UTC")
+    Current.user = @user
+    sign_in_with_passkey
+    Tag.seed_library!
+    seed_five_years
+  end
+
+  test "the diary renders a fortnight inside the budget with five years on disk" do
+    assert_operator GlucoseReading.count, :>=, 500_000
+
+    elapsed, queries = measure { get diary_path }
+
+    assert_response :success
+    assert_operator elapsed, :<, RENDER_BUDGET, "diary took #{(elapsed * 1000).round} ms"
+    assert_operator queries, :<, QUERY_BUDGET, "diary ran #{queries} queries"
+    puts "  diary (14 days): #{(elapsed * 1000).round} ms, #{queries} queries"
+  end
+
+  test "the diary renders a ninety-day window inside the budget" do
+    elapsed, queries = measure { get diary_path(length: 90) }
+
+    assert_response :success
+    assert_operator elapsed, :<, RENDER_BUDGET, "diary took #{(elapsed * 1000).round} ms"
+    assert_operator queries, :<, QUERY_BUDGET, "diary ran #{queries} queries"
+    puts "  diary (90 days): #{(elapsed * 1000).round} ms, #{queries} queries"
+  end
+
+  test "a single day renders inside the budget" do
+    elapsed, queries = measure { get day_path(Current.today - 400) }
+
+    assert_response :success
+    assert_operator elapsed, :<, RENDER_BUDGET, "the day took #{(elapsed * 1000).round} ms"
+    assert_operator queries, :<, QUERY_BUDGET, "the day ran #{queries} queries"
+    puts "  one day: #{(elapsed * 1000).round} ms, #{queries} queries"
+  end
+
+  private
+
+  def measure
+    queries = 0
+    subscription = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+      queries += 1 unless payload[:name].to_s.include?("SCHEMA") || payload[:cached]
+    end
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    yield
+    elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+    ActiveSupport::Notifications.unsubscribe(subscription)
+    [ elapsed, queries ]
+  end
+
+  # A believable day shape, repeated: three meal rises over a flat baseline.
+  def seed_five_years
+    today = Current.today
+    shape = Array.new(READINGS_PER_DAY) do |i|
+      minute = i * INTERVAL_MIN
+      base = 120 + 25 * Math.sin(minute / 1440.0 * 2 * Math::PI - 1.1)
+      [ 455, 760, 1115 ].each do |meal|
+        delta = minute - meal
+        base += 70 * Math.exp(-(((delta - 62) / 64.0)**2)) if delta.between?(-15, 270)
+      end
+      base.round
+    end
+
+    day_stats = []
+    (0...DAYS).each_slice(60) do |slice|
+      readings = []
+      treatments = []
+      slice.each do |back|
+        date = today - back
+        midnight = date.in_time_zone("UTC").beginning_of_day
+        jitter = (back % 11) - 5
+        values = shape.map { (it + jitter * 4).clamp(45, 340) }
+
+        values.each_with_index do |value, i|
+          readings << { measured_at: midnight + (i * INTERVAL_MIN).minutes, value_mgdl: value,
+                        trend: nil, source_uid: "p-#{date}-#{i}", day: date }
+        end
+        treatments << { occurred_at: midnight + 8.hours, day: date, kind: "bolus", insulin: 6.0,
+                        carbs: nil, rate: nil, duration_min: nil, automatic: false,
+                        label: "Meal Bolus", source_uid: "pb-#{date}", raw: nil }
+        treatments << { occurred_at: midnight, day: date, kind: "temp_basal", insulin: nil,
+                        carbs: nil, rate: 0.85, duration_min: 1440.0, automatic: true,
+                        label: "Automated basal", source_uid: "pt-#{date}", raw: nil }
+
+        stats = Glucose::Stats.new(values, low: @user.low_mgdl, high: @user.high_mgdl)
+        day_stats << {
+          day: date, readings_count: values.length, expected_count: READINGS_PER_DAY,
+          avg_mgdl: stats.average_mgdl, sd_mgdl: stats.sd_mgdl,
+          min_mgdl: stats.min_mgdl, max_mgdl: stats.max_mgdl,
+          pct_vlow: stats.pct(:vlow), pct_low: stats.pct(:low), pct_target: stats.pct(:target),
+          pct_high: stats.pct(:high), pct_vhigh: stats.pct(:vhigh),
+          bolus_units: 6.0, basal_units: 20.4, carbs_g: 140.0, auto_pct: 100.0,
+          sensor_pct: 100.0, range_low_mgdl: @user.low_mgdl, range_high_mgdl: @user.high_mgdl,
+          created_at: Time.current, updated_at: Time.current
+        }
+      end
+      GlucoseReading.insert_all(readings)
+      Treatment.insert_all(treatments)
+    end
+    day_stats.each_slice(500) { DayStat.insert_all(it) }
+  end
+end

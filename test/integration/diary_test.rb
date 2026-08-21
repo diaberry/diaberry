@@ -1,0 +1,220 @@
+require "test_helper"
+
+class DiaryTest < ActionDispatch::IntegrationTest
+  setup do
+    @user = create_user_with_passkey(timezone: "UTC")
+    Current.user = @user
+    sign_in_with_passkey
+    Tag.seed_library!
+  end
+
+  def seed_day(date, values, bolus: 6.0, basal: 12.0, tags: [])
+    midnight = date.in_time_zone("UTC").beginning_of_day
+    GlucoseReading.import(values.each_with_index.map { |value, i|
+      { measured_at: midnight + (i * 5).minutes, value_mgdl: value,
+        source_uid: "#{date}-#{i}", day: date }
+    })
+    Treatment.import([
+      { occurred_at: midnight + 8.hours, day: date, kind: "bolus", insulin: bolus,
+        source_uid: "#{date}-b" },
+      { occurred_at: midnight, day: date, kind: "temp_basal", rate: basal / 24.0,
+        duration_min: 1440.0, automatic: true, source_uid: "#{date}-tb" }
+    ])
+    tags.each { DayTag.create!(tag: Tag.find_by!(name: it), day: date) }
+    DayStat.recompute(date, user: @user)
+  end
+
+  test "the calendar shows one cell per day of the window" do
+    today = Current.today
+    (0..13).each { |back| seed_day(today - back, Array.new(20) { 120 }) }
+
+    get diary_path
+
+    assert_response :success
+    assert_select ".calendar--desktop .day-cell:not(.day-cell--filler)", 14
+    assert_select ".calendar__head", 7
+    assert_select ".tabs a[aria-current=page]", text: "Diary"
+  end
+
+  test "leading fillers push the first day under its own weekday" do
+    monday = Date.new(2026, 8, 3) # a Monday
+    travel_to monday.in_time_zone("UTC").end_of_day do
+      seed_day(monday, [ 120 ])
+
+      get diary_path(length: 14, start: monday.iso8601)
+
+      assert_response :success
+      assert_select ".calendar--desktop .day-cell--filler", 0
+    end
+
+    wednesday = Date.new(2026, 8, 5)
+    travel_to wednesday.in_time_zone("UTC").end_of_day do
+      seed_day(wednesday, [ 120 ])
+
+      get diary_path(length: 14, start: wednesday.iso8601)
+
+      assert_select ".calendar--desktop .day-cell--filler", 2
+    end
+  end
+
+  test "an off-target day is coloured by the side it spent more time on" do
+    today = Current.today
+    seed_day(today - 1, Array.new(10) { 300 })  # runs high
+    seed_day(today - 2, Array.new(10) { 60 })   # runs low
+
+    get diary_path
+
+    assert_select ".day-cell__tir--off.tir--high"
+    assert_select ".day-cell__tir--off.tir--low"
+  end
+
+  test "a day in range is not shouted about" do
+    seed_day(Current.today - 1, Array.new(10) { 120 })
+
+    get diary_path
+
+    assert_select ".day-cell__tir--off", 0
+  end
+
+  test "today reads as so far, and its bar leaves the rest of the day blank" do
+    travel_to Time.utc(2026, 8, 19, 6) do
+      seed_day(Date.new(2026, 8, 19), Array.new(10) { 120 })
+
+      get diary_path
+
+      assert_select ".day-cell--today .day-cell__tir span", text: "so far"
+      # a quarter of the day gone means three quarters of the bar is transparent
+      assert_select ".day-cell--today rect[fill=transparent]"
+    end
+  end
+
+  test "each cell carries its own stats card" do
+    seed_day(Current.today - 1, [ 40, 120, 120, 300 ], bolus: 7.5)
+
+    get diary_path
+
+    assert_select ".day-tip__title", text: /\w+day \d+ \w+/
+    assert_select ".day-tip__row b", text: "50.0%"
+    assert_select ".day-tip__row b", text: "7.5 U"
+    assert_select ".day-tip__cta span", text: "Click to zoom in"
+  end
+
+  test "tags show on the cell they belong to" do
+    seed_day(Current.today - 1, [ 120 ], tags: [ "Sick", "Travel" ])
+
+    get diary_path
+
+    assert_select ".day-cell__tags .tag-chip span", text: "Sick"
+    assert_select ".day-cell__tags .tag-chip span", text: "Travel"
+  end
+
+  test "days with no data render as an em dash rather than a zero" do
+    seed_day(Current.today - 1, [ 120 ])
+
+    get diary_path
+
+    assert_select ".day-cell--empty .day-cell__tir", text: /—/
+  end
+
+  test "the period control steps the window by its own length" do
+    get diary_path(length: 14)
+
+    assert_response :success
+    assert_select "a[rel=prev][href*='start=#{(Current.today - 27).iso8601}']"
+    assert_select "a[rel=next]", 0
+    assert_select "a", text: "Today", count: 0
+  end
+
+  test "a window in the past offers a way back to today" do
+    get diary_path(length: 14, start: (Current.today - 60).iso8601)
+
+    assert_select "a", text: "Today"
+    assert_select "a[rel=next]"
+  end
+
+  test "the phone grid draws a ring per day and an orange dot for tags" do
+    seed_day(Current.today - 1, Array.new(10) { 120 }, tags: [ "Sick" ])
+
+    get diary_path
+
+    assert_select ".calendar-phone .day-dot"
+    assert_select ".calendar-phone .day-dot--tagged"
+    assert_select ".calendar-phone circle.ring--target"
+  end
+
+  test "the phone detail card follows the tapped day" do
+    date = Current.today - 3
+    seed_day(date, Array.new(10) { 120 }, bolus: 4.5)
+
+    get diary_path(selected: date.iso8601)
+
+    assert_select ".day-detail__head span", text: /#{date.day}/
+    assert_select ".day-detail__row b", text: "4.5 U"
+    assert_select ".day-detail a", text: "Open this day"
+  end
+
+  test "the rail sums the window and hides automated when nothing knows it" do
+    (0..13).each { |back| seed_day(Current.today - back, Array.new(20) { 120 }) }
+
+    get diary_path
+
+    assert_select ".rail-tile__label", text: "Time in range", count: 0 # it is a heading, not a label
+    assert_select ".rail-tile--tir .rail-tile__big b", text: "100"
+    assert_select ".rail-tile__label", text: "Time in automated"
+
+    Treatment.temp_basals.update_all(automatic: false)
+    DayStat.all.each { DayStat.recompute(it.day, user: @user) }
+
+    get diary_path
+    assert_select ".rail-tile__label", text: "Time in automated", count: 0
+  end
+
+  test "the diary reads day_stats and never touches raw readings" do
+    (0..13).each { |back| seed_day(Current.today - back, Array.new(50) { 120 }) }
+
+    queries = []
+    subscription = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+      queries << payload[:sql] if payload[:name].to_s.exclude?("SCHEMA")
+    end
+    get diary_path
+    ActiveSupport::Notifications.unsubscribe(subscription)
+
+    assert_response :success
+    assert_empty queries.grep(/FROM "glucose_readings"/),
+                 "the diary must read day_stats, not raw readings"
+  end
+
+  test "the diary is never stored by the browser, but revalidates cheaply" do
+    seed_day(Current.today - 1, [ 120 ])
+
+    get diary_path
+
+    assert_response :success
+    assert_match(/must-revalidate/, response.headers["Cache-Control"])
+    assert_no_match(/max-age=[1-9]/, response.headers["Cache-Control"])
+    etag = response.headers["ETag"]
+    assert etag.present?
+
+    get diary_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+
+    assert_response :not_modified
+  end
+
+  test "the diary tells you when the first import is still running" do
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "running", days: 21, target: 90 })
+
+    get diary_path
+
+    assert_select ".empty-panel .page-title", text: /Fetching your readings/
+    assert_select ".meta", text: /21 of 90 days/
+  end
+
+  test "an empty nightscout source says come back after fourteen days" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok", empty_source: true)
+
+    get diary_path
+
+    assert_select ".meta", text: /Come back after 14 days/
+  end
+end

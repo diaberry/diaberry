@@ -6,9 +6,20 @@
 <div class="layout layout--stretch">
   <div class="card" data-print="page">
     <%= render "shared/tabs", active: :diary %>
-    <div class="stack stack-4 card__body">
-      <p class="page-title">Your diary lands here.</p>
+
+    <div class="card__body">
+      <% if importing? %>
+        <%= render "diary/backfill", progress: @backfill %>
+      <% elsif !@calendar.any_data? %>
+        <%= render "diary/no_readings" %>
+      <% else %>
+        <%= render "diary/desktop_calendar", calendar: @calendar %>
+        <%= render "diary/phone_calendar", calendar: @calendar, selected: @selected %>
+      <% end %>
     </div>
   </div>
-  <%= render "shared/rail" %>
+
+  <%= render "shared/rail", rail: @rail %>
 </div>
+
+<%= render "diary/period_dialog", period: @period, window: @window %>

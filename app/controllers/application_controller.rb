@@ -4,7 +4,19 @@ class ApplicationController < ActionController::Base
 
   allow_browser versions: :modern
 
+  before_action :never_store_health_data
+
   private
+
+  # PLAN §11.6 asks for private, max-age=300 on the data screens. A stored
+  # max-age means a browser will paint a signed-out person's diary from its own
+  # cache — unacceptable for health data — so this asks for revalidation
+  # instead. ETags still turn an unchanged page into a 304, which is where the
+  # saving actually came from.
+  def never_store_health_data
+    return if request.path.start_with?("/assets")
+    expires_in 0, public: false, must_revalidate: true
+  end
 
   # Diary, Patterns and the report builder all share one window (PLAN §8.0).
   def default_url_options

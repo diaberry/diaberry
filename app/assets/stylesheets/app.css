@@ -740,3 +740,89 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 }
 
 .pill__chevron{color:var(--ink-400);font-size:var(--fs-13);line-height:1}
+
+/* ---------------------------------------------------- rail tile colours */
+
+.rail-tile__number--green{color:var(--green-700)}
+.rail-tile__number--blue{color:var(--blue-500)}
+.rail-tile__number--warn{color:var(--who-orange)}
+
+.legend--basal{background:var(--blue-400)}
+.legend--bolus{background:var(--blue-500)}
+
+.tir--vlow{color:color-mix(in oklab, var(--coral-500) 82%, #3B2A22)}
+.tir--low{color:var(--coral-500)}
+.tir--target{color:var(--green-700)}
+.tir--high{color:var(--violet-400)}
+.tir--vhigh{color:var(--violet-600)}
+
+/* -------------------------------------- calendar: which grid, which colour */
+
+/* The two real behaviour switches from the prototype live at 700px. */
+.calendar--desktop{display:grid}
+.calendar-phone{display:none}
+@media (max-width:699px){
+  .calendar--desktop{display:none}
+  .calendar-phone{display:flex}
+}
+
+/* Cells rise in with a small stagger, as in the prototype. */
+.calendar > .day-cell:nth-child(8){animation-delay:0ms}
+.calendar > .day-cell:nth-child(9){animation-delay:13ms}
+.calendar > .day-cell:nth-child(10){animation-delay:26ms}
+.calendar > .day-cell:nth-child(11){animation-delay:39ms}
+.calendar > .day-cell:nth-child(12){animation-delay:52ms}
+.calendar > .day-cell:nth-child(13){animation-delay:65ms}
+.calendar > .day-cell:nth-child(14){animation-delay:78ms}
+.calendar > .day-cell:nth-child(15){animation-delay:91ms}
+.calendar > .day-cell:nth-child(16){animation-delay:104ms}
+.calendar > .day-cell:nth-child(17){animation-delay:117ms}
+.calendar > .day-cell:nth-child(18){animation-delay:130ms}
+.calendar > .day-cell:nth-child(19){animation-delay:143ms}
+.calendar > .day-cell:nth-child(20){animation-delay:156ms}
+.calendar > .day-cell:nth-child(21){animation-delay:169ms}
+.calendar > .day-cell:nth-child(22){animation-delay:182ms}
+.calendar > .day-cell:nth-child(23){animation-delay:195ms}
+.calendar > .day-cell:nth-child(24){animation-delay:208ms}
+.calendar > .day-cell:nth-child(25){animation-delay:221ms}
+.calendar > .day-cell:nth-child(26){animation-delay:234ms}
+.calendar > .day-cell:nth-child(27){animation-delay:247ms}
+.calendar > .day-cell:nth-child(28){animation-delay:260ms}
+.calendar > .day-cell:nth-child(29){animation-delay:273ms}
+.calendar > .day-cell:nth-child(30){animation-delay:286ms}
+.calendar > .day-cell:nth-child(31){animation-delay:299ms}
+.calendar > .day-cell:nth-child(32){animation-delay:312ms}
+.calendar > .day-cell:nth-child(33){animation-delay:325ms}
+.calendar > .day-cell:nth-child(34){animation-delay:338ms}
+.calendar > .day-cell:nth-child(35){animation-delay:351ms}
+.calendar > .day-cell:nth-child(36){animation-delay:364ms}
+.calendar > .day-cell:nth-child(37){animation-delay:364ms}
+.calendar > .day-cell:nth-child(38){animation-delay:364ms}
+.calendar > .day-cell:nth-child(39){animation-delay:364ms}
+.calendar > .day-cell:nth-child(40){animation-delay:364ms}
+.calendar > .day-cell:nth-child(41){animation-delay:364ms}
+.calendar > .day-cell:nth-child(42){animation-delay:364ms}
+.calendar > .day-cell:nth-child(43){animation-delay:364ms}
+.dot--in-range{background:var(--green-500)}
+.dot--low{background:var(--coral-500)}
+.dot--high{background:var(--violet-400)}
+
+.ring--none{stroke:transparent}
+.ring--partial{stroke:var(--ink-300)}
+.ring--target{stroke:var(--green-500)}
+.ring--low{stroke:var(--coral-500)}
+.ring--high{stroke:var(--violet-400)}
+
+.dialog__preview{font-size:var(--fs-16);color:var(--ink-800)}
+.dialog__foot .stack{gap:2px}
+
+/* The hover card is CSS-only: no controller needs to know about it. */
+.day-tip{display:none}
+.day-cell:hover .day-tip,.day-cell:focus-visible .day-tip{display:block}
+.day-cell:hover,.day-cell:focus-visible{z-index:40}
+.day-cell{text-decoration:none;color:inherit}
+.day-cell:hover{color:inherit}
+
+/* Cells in the top row hang their card below; the rest hang theirs above. */
+.day-tip{bottom:calc(100% + 10px)}
+.calendar > .day-cell:nth-child(-n+14) .day-tip{top:calc(100% + 10px);bottom:auto}

@@ -1,0 +1,24 @@
+<% content_for :title, l(@date, format: "%A, %-d %B") %>
+<% content_for :header_left do %>
+  <%= render "shared/period_control", window: Window.single_day(@date, today: Current.today) %>
+<% end %>
+
+<div class="layout">
+  <div class="card" data-print="page">
+    <%= render "shared/tabs", active: :diary %>
+    <div class="card__body stack stack-4">
+      <div class="row row-wrap">
+        <%= link_to diary_path(window_params), class: "pill" do %>
+          <span class="pill__chevron" aria-hidden="true">‹</span>Back to your diary
+        <% end %>
+        <span class="page-title"><%= l @date, format: "%A, %B %-d" %></span>
+        <span class="spacer"></span>
+        <% @tags.each do |tag| %>
+          <span class="tag-chip tag-chip--lg"><span><%= tag %></span></span>
+        <% end %>
+      </div>
+      <p class="meta">The three day charts arrive with the daily view.</p>
+    </div>
+  </div>
+  <%= render "shared/rail", rail: @rail %>
+</div>

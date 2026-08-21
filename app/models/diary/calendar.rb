@@ -1,0 +1,55 @@
+module Diary
+  # The month-grid view of a window: leading fillers, then one cell per day.
+  class Calendar
+    def self.for(window, user: Current.user)
+      new(window, user: user)
+    end
+
+    def initialize(window, user: Current.user)
+      @window = window
+      @user = user
+    end
+
+    def cells
+      @cells ||= filler_cells + day_cells
+    end
+
+    def day_cells
+      @day_cells ||= @window.to_a.each_with_index.map do |date, index|
+        DayCell.new(date: date, stat: stats[date], tags: tags[date] || [],
+                    first_in_window: index.zero?, today: today,
+                    minutes_elapsed: minutes_elapsed, units: units)
+      end
+    end
+
+    def aggregate = @aggregate ||= Glucose::Aggregate.new(stats.values, days: @window.length)
+
+    def any_data? = stats.values.any?(&:any_readings?)
+
+    def weekday_headings = %w[Mon Tue Wed Thu Fri Sat Sun]
+
+    def selected(date = nil)
+      return day_cells.find { it.date == date } if date
+      day_cells.reverse.find(&:data?) || day_cells.last
+    end
+
+    private
+
+    def filler_cells
+      leading = (@window.start_date.wday + 6) % 7
+      Array.new(leading) { FillerCell.new }
+    end
+
+    def stats = @stats ||= DayStat.for_window(@window)
+
+    def tags = @tags ||= DayTag.names_by_day(@window.dates)
+
+    def today = @today ||= (@user ? Current.today : Date.current)
+
+    def units = @user&.units || Glucose::Units::MMOL
+
+    def minutes_elapsed
+      @minutes_elapsed ||= DayStat.minutes_elapsed(today, @user&.timezone || "UTC")
+    end
+  end
+end

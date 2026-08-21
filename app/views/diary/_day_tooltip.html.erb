@@ -1,0 +1,27 @@
+<%# The stats card that appears on hover. Purely presentational, so it is
+    aria-hidden — the cell's own label carries the same numbers. %>
+<div class="day-tip" aria-hidden="true">
+  <div class="day-tip__title">
+    <%= cell.weekday_title %>
+    <% if cell.partial_note %><span><%= cell.partial_note %></span><% end %>
+  </div>
+  <div class="day-tip__rows">
+    <% cell.range_rows.each do |row| %>
+      <div class="day-tip__row">
+        <i class="dot--<%= row[:label].parameterize %>"></i>
+        <span class="label"><%= row[:label] %></span>
+        <b><%= row[:value] %></b>
+      </div>
+    <% end %>
+  </div>
+  <div class="day-tip__rule"></div>
+  <div class="day-tip__rows">
+    <% cell.stat_rows.each do |row| %>
+      <div class="day-tip__row">
+        <span class="label"><%= row[:label] %></span>
+        <b><%= row[:value] %></b>
+      </div>
+    <% end %>
+  </div>
+  <div class="day-tip__cta"><span>Click to zoom in</span></div>
+</div>
