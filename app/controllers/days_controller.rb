@@ -18,9 +18,13 @@ class DaysController < ApplicationController
                      low: Current.user.low_mgdl, high: Current.user.high_mgdl)
     @tags = DayTag.names_by_day(@date..@date)[@date] || []
     @library = Tag.ordered.to_a
+    @picker = Days::DayPicker.new(@date, params: params, today: Current.today)
 
+    # The picker's state is in the query string, so it belongs in the etag —
+    # otherwise opening the dialog can be answered with the page without it.
     fresh_when etag: [ @date, @stat&.updated_at, DayTag.maximum(:updated_at),
-                       Current.user.updated_at, readings.length ], public: false
+                       Current.user.updated_at, readings.length,
+                       params[:pick], params[:cal] ], public: false
   end
 
   private

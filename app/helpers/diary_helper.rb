@@ -21,4 +21,10 @@ module DiaryHelper
       cal: period.calendar_month.strftime("%Y-%m")
     }.compact.merge(overrides)
   end
+
+  # The same, for a day's "Pick a day": no draft to carry, just which month the
+  # grid is showing.
+  def day_dialog_params(picker, **overrides)
+    window_params.merge(pick: 1, cal: picker.calendar_month.strftime("%Y-%m")).merge(overrides)
+  end
 end

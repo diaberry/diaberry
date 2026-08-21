@@ -49,13 +49,13 @@
 
           <span class="spacer"></span>
           <%= link_to "‹", diary_path(dialog_params(period, cal: period.previous_month.strftime("%Y-%m"))),
-                class: "period__step", aria: { label: "Earlier month" } %>
+                class: "month-step", aria: { label: "Earlier month" } %>
           <%= link_to "›", diary_path(dialog_params(period, cal: period.next_month.strftime("%Y-%m"))),
-                class: "period__step", aria: { label: "Later month" } %>
+                class: "month-step", aria: { label: "Later month" } %>
         </div>
 
         <div class="mini-calendar">
-          <% Diary::PeriodPicker::MINI_HEADINGS.each do |heading| %>
+          <% MonthGrid::MINI_HEADINGS.each do |heading| %>
             <span class="mini-calendar__head"><%= heading %></span>
           <% end %>
           <% period.cells.each do |cell| %>

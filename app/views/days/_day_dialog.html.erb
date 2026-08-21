@@ -1,0 +1,69 @@
+<%# "Pick a day" — the diary's calendar dialog without the period parts. Tapping
+    a day is a plain visit to that day; the month and year menus re-render only
+    this frame, so the draft state lives in the URL. %>
+<dialog class="dialog" data-controller="dialog" data-action="click->dialog#backdrop"
+        <%= "open" if picker.open? %>>
+  <div class="dialog__wrap">
+    <%= turbo_frame_tag "day-dialog", class: "dialog__panel" do %>
+      <div class="dialog__head">
+        <span><%= picker.title %></span>
+        <%= link_to "✕", day_path(picker.date, window_params), class: "dialog__close",
+              data: { turbo_frame: "_top" }, aria: { label: "Close" } %>
+      </div>
+
+      <div class="dialog__body">
+        <span class="meta"><%= picker.hint %></span>
+
+        <div class="row">
+          <div class="menu" data-controller="popover">
+            <button type="button" class="menu__button" data-action="popover#toggle"
+                    aria-expanded="false"><%= picker.month_label %><i aria-hidden="true">▾</i></button>
+            <div class="menu__list" data-popover-target="panel" hidden>
+              <% picker.months.each do |month| %>
+                <%= link_to day_path(picker.date, day_dialog_params(picker, cal: month[:month].strftime("%Y-%m"))),
+                      aria: { current: month[:current].to_s } do %>
+                  <%= month[:label] %><i aria-hidden="true"><%= "✓" if month[:current] %></i>
+                <% end %>
+              <% end %>
+            </div>
+          </div>
+
+          <div class="menu" data-controller="popover">
+            <button type="button" class="menu__button" data-action="popover#toggle"
+                    aria-expanded="false"><%= picker.year_label %><i aria-hidden="true">▾</i></button>
+            <div class="menu__list" data-popover-target="panel" hidden>
+              <% picker.years.each do |year| %>
+                <%= link_to day_path(picker.date, day_dialog_params(picker, cal: year[:month].strftime("%Y-%m"))),
+                      aria: { current: year[:current].to_s } do %>
+                  <%= year[:label] %><i aria-hidden="true"><%= "✓" if year[:current] %></i>
+                <% end %>
+              <% end %>
+            </div>
+          </div>
+
+          <span class="spacer"></span>
+          <%= link_to "‹", day_path(picker.date, day_dialog_params(picker, cal: picker.previous_month.strftime("%Y-%m"))),
+                class: "month-step", aria: { label: "Earlier month" } %>
+          <%= link_to "›", day_path(picker.date, day_dialog_params(picker, cal: picker.next_month.strftime("%Y-%m"))),
+                class: "month-step", aria: { label: "Later month" } %>
+        </div>
+
+        <div class="mini-calendar">
+          <% MonthGrid::MINI_HEADINGS.each do |heading| %>
+            <span class="mini-calendar__head"><%= heading %></span>
+          <% end %>
+          <% picker.cells.each do |cell| %>
+            <% if cell.blank? %>
+              <span></span>
+            <% elsif cell.future? %>
+              <button type="button" class="<%= cell.state %>" disabled><%= cell.label %></button>
+            <% else %>
+              <%= link_to cell.label, day_path(cell.date, window_params), class: cell.state,
+                    data: { turbo_frame: "_top" } %>
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</dialog>

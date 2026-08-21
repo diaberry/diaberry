@@ -2,7 +2,7 @@
 <html lang="en">
   <head><%= render "shared/head" %></head>
   <body data-print="root">
-    <div class="shell" data-print="shell">
+    <div class="shell <%= content_for :shell_class %>" data-print="shell">
       <%= render "shared/app_header" %>
       <%= render "shared/flash" %>
       <%= yield %>

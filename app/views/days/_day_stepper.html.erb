@@ -3,7 +3,10 @@
   <div class="period__pill">
     <%= link_to "‹", day_path(previous_day, window_params), class: "period__step",
           title: "The day before", rel: "prev" %>
-    <span class="period__label period__label--static"><%= day_label(date) %></span>
+    <%# A plain visit, so the whole page comes back with the dialog open — the
+        same shape as the diary's period control. %>
+    <%= link_to day_label(date), day_path(date, window_params.merge(pick: 1)),
+          class: "period__label" %>
     <% if next_day %>
       <%= link_to "›", day_path(next_day, window_params), class: "period__step",
             title: "The day after", rel: "next" %>

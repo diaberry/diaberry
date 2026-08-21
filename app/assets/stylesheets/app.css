@@ -162,6 +162,22 @@ body{
   gap:var(--space-6);align-items:start;margin-top:10px;
 }
 .layout--stretch{align-items:stretch}
+
+/* The prototype's page fills the viewport, and that is what makes a calendar
+   row 162px tall rather than the 132px minimum and stretches the rail's tiles
+   to the height of the column beside them. The diary only: the prototype sets
+   the rail to height:100% for `basics` and leaves it auto everywhere else. */
+.shell--fill{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+.shell--fill > .layout--stretch{flex:1;min-height:0}
+.layout--stretch > .card{display:flex;flex-direction:column}
+.layout--stretch .card__body{flex:1;display:flex;flex-direction:column;min-height:0}
+.layout--stretch .calendar--desktop{flex:1}
+@media (max-width:859px){
+  /* Stacked: the rail sits under the calendar and takes its own height, as in
+     the prototype, where railHeight is auto once the columns collapse. */
+  .shell--fill{display:block}
+  .layout--stretch .rail{height:auto}
+}
 @media (max-width:1199px){.layout{grid-template-columns:minmax(0,1fr) 258px}}
 @media (max-width:859px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:559px){.layout{gap:var(--space-3)}}
@@ -216,6 +232,11 @@ body{
 .rail-tile--insulin{padding:18px;flex:1.3 1 0;display:block}
 .rail-tile--insulin .rail-tile__head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
 .rail-tile__body{padding-top:16px;display:flex;flex-direction:column;gap:var(--space-3);animation:om-rise var(--dur-base) var(--ease-out) both}
+/* The prototype's collapsed tile ends with a delta line that is always empty,
+   which still leaves the flex gap under the bar. Without it this tile sits 12px
+   shorter and the rail's flex distribution comes out different from the
+   prototype's — 136/97/121 against 149/88/122. */
+.rail-tile--tir [data-collapse-target="collapsed"]{padding-bottom:12px}
 .rail-tile__big{display:flex;align-items:baseline;gap:6px}
 .rail-tile__big b{font-size:38px;font-weight:var(--fw-semibold);color:var(--green-700);line-height:1}
 .rail-tile__big span{font-size:var(--fs-15);color:var(--ink-400)}
@@ -317,6 +338,7 @@ body{
   user-select:none;-webkit-user-select:none;
 }
 @media (max-width:639px){.calendar{gap:5px}}
+@media (max-width:639px){.calendar{gap:5px}}
 .calendar__head{font-size:var(--fs-13);color:var(--ink-400);padding-left:2px}
 
 .day-cell{
@@ -329,6 +351,10 @@ body{
              border-color var(--dur-base) var(--ease-out);
   animation:om-rise .34s var(--ease-out) both;
 }
+/* A cell that arrives on its own — a Turbo Stream after a tag went on or came
+   off — is already in a laid-out grid, so replaying the entrance animation
+   reads as the card blinking out and back. */
+.day-cell--quiet{animation:none}
 @media (max-width:1199px){.day-cell{padding:11px 12px 13px;min-height:118px}}
 @media (max-width:639px){.day-cell{padding:8px 7px 10px;min-height:96px}}
 .day-cell:hover{background:var(--surface-hover)}
@@ -336,8 +362,7 @@ body{
 .day-cell__row,.day-cell__tags,.day-cell__foot{position:relative;z-index:2}
 .day-cell__tags{pointer-events:none}
 .day-cell__tags > *{pointer-events:auto}
-.day-cell--filler{background:transparent;border-color:transparent;cursor:default;animation:none}
-.day-cell--filler:hover{background:transparent}
+.day-cell--filler{background:transparent;border-color:transparent;cursor:default}
 .day-cell--hovered{z-index:40}
 .day-cell--empty{cursor:default}
 
@@ -917,6 +942,18 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .day__head{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}
 .day__title{font:var(--type-question);font-size:22px;color:var(--ink-800)}
 .day__tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:flex-end}
+
+/* The prototype's month stepper inside a calendar dialog, and the back button
+   on a day, are bordered circles — not the bare glyphs of the header pill. */
+.month-step,.day__back{
+  appearance:none;background:none;cursor:pointer;
+  border:var(--border-1) solid var(--border-subtle);border-radius:var(--radius-pill);
+  color:var(--ink-600);line-height:1;flex:none;text-decoration:none;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.month-step{width:28px;height:28px;font-size:var(--fs-13)}
+.day__back{width:30px;height:30px;font-size:14px}
+.month-step:hover,.day__back:hover{background:var(--surface-hover);color:var(--ink-600)}
 
 .period__label--static{
   padding:5px 14px 5px 8px;font-size:var(--fs-13);

@@ -5,7 +5,8 @@
   <% next if cell.nil? %>
 
   <%= turbo_stream.replace dom_id_for_cell(day) do %>
-    <%= render "diary/day_cell", cell: cell, library: @library %>
+    <%# animate: false — the grid is already on screen; see .day-cell--quiet. %>
+    <%= render "diary/day_cell", cell: cell, library: @library, animate: false %>
   <% end %>
 
   <%= turbo_stream.replace dom_id_for_dot(day) do %>

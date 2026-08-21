@@ -120,24 +120,55 @@ class DailyViewTest < ActionDispatch::IntegrationTest
 
     assert_select "a[rel=prev][href*=?]", (@date - 1).iso8601
     assert_select "a[rel=next][href*=?]", (@date + 1).iso8601
-    assert_select "a", text: "Today"
+    assert_select "a.pill", text: "Today"
 
     get day_path(Current.today)
     assert_select "a[rel=next]", 0
-    assert_select "a", text: "Today", count: 0
+    # The label reads "Today" on today, so the pill is the one to count.
+    assert_select "a.pill", text: "Today", count: 0
   end
 
   test "the day label reads today and yesterday by name" do
     seed_day
 
     get day_path(Current.today)
-    assert_select ".period__label--static", text: "Today"
+    assert_select ".period__label", text: "Today"
 
     get day_path(Current.today - 1)
-    assert_select ".period__label--static", text: "Yesterday"
+    assert_select ".period__label", text: "Yesterday"
 
     get day_path(@date)
-    assert_select ".period__label--static", text: "Tue, 18 Aug"
+    assert_select ".period__label", text: "Tue, 18 Aug"
+  end
+
+  # The prototype opens the same calendar dialog from a day's label, without the
+  # period parts: no length chips, no Save, and tapping a day goes there.
+  test "the day label opens a picker that jumps to another day" do
+    seed_day
+
+    get day_path(@date)
+
+    assert_select ".period__label[href*=?]", "pick=1"
+    assert_select "dialog[open]", 0
+
+    get day_path(@date, pick: 1)
+
+    assert_select "dialog[open] .dialog__head span", text: "Pick a day"
+    assert_select "dialog[open] .meta", text: "Tap a day"
+    assert_select "dialog[open] .chip", 0, "no length chips on a day"
+    assert_select "dialog[open] .dialog__foot", 0, "and nothing to save"
+    assert_select ".mini-calendar .is-edge", text: @date.day.to_s
+    assert_select ".mini-calendar a[href*=?]", day_path(@date - 2, {}).split("?").first
+  end
+
+  test "the picker walks months without leaving the day" do
+    seed_day
+
+    get day_path(@date, pick: 1, cal: "2026-06")
+
+    assert_select ".menu__button", text: /June/
+    assert_select ".month-step[href*=?]", "cal=2026-05"
+    assert_select ".month-step[href*=?]", "cal=2026-07"
   end
 
   test "back to the diary keeps the window you came from" do

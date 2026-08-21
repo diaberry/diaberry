@@ -66,8 +66,10 @@ class OnboardingFlowTest < ApplicationSystemTestCase
       find(".berry-ring circle:last-of-type")[:"stroke-dasharray"].split(" ").first.to_f
     rescue Selenium::WebDriver::Error::StaleElementReferenceError,
            Selenium::WebDriver::Error::UnknownError
-      raise if (attempts += 1) > 3
-      sleep 0.2
+      # Three tries was not always enough when the whole suite runs and the
+      # machine is busy; the node can go stale twice in a row.
+      raise if (attempts += 1) > 8
+      sleep 0.25
       retry
     end
   end

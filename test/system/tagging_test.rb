@@ -79,6 +79,37 @@ class TaggingTest < ApplicationSystemTestCase
     assert_equal 0, DayTag.count
   end
 
+  # A cell replaced by a Turbo Stream must not replay the grid's entrance
+  # animation: it reads as the card blinking out and back in.
+  test "tagging a day does not make its card flash" do
+    date = Current.today - 2
+    DayTag.create!(tag: Tag.find_by!(name: "Travel"), day: date)
+    visit diary_path
+
+    cell = cell_for(date)
+    cell.hover
+    cell.find(".day-cell__tag-button").click
+    within("#day-cell-#{date.iso8601} .popover") { click_on "Sick" }
+    assert_selector "#day-cell-#{date.iso8601} .tag-chip", text: "Sick"
+
+    assert_selector "#day-cell-#{date.iso8601}.day-cell--quiet"
+    assert_equal "none", page.evaluate_script(
+      "getComputedStyle(document.querySelector('#day-cell-#{date.iso8601}')).animationName")
+  end
+
+  # The prototype hovers every cell, filler days included.
+  test "a day outside the window still answers the pointer" do
+    visit diary_path
+
+    filler = first(".day-cell--filler")
+    skip "this window starts on a Monday" if filler.nil?
+
+    assert_equal "default", page.evaluate_script(
+      "getComputedStyle(document.querySelector('.day-cell--filler')).cursor")
+    assert_equal "om-rise", page.evaluate_script(
+      "getComputedStyle(document.querySelector('.day-cell--filler')).animationName")
+  end
+
   # The M6 acceptance criterion: arm a tag, drag across days.
   test "paint mode drags one tag across a run of days" do
     visit diary_path

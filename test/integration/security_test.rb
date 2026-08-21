@@ -130,7 +130,7 @@ class SecurityTest < ActionDispatch::IntegrationTest
     get pwa_manifest_path(format: :json)
 
     icons = JSON.parse(response.body)["icons"]
-    assert_equal 4, icons.length
+    assert_equal 5, icons.length
     assert_includes icons.map { it["sizes"] }, "512x512"
     assert_includes icons.map { it["purpose"] }, "maskable"
     assert icons.none? { it["src"].include?("apple-touch-icon") },

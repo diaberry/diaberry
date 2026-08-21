@@ -78,7 +78,7 @@ class ReadingADayTest < ApplicationSystemTestCase
   test "the header walks from day to day and back to the diary" do
     visit day_path(@date)
 
-    assert_selector ".period__label--static", text: /\w+, \d+ \w+/
+    assert_selector ".period__label", text: /\w+, \d+ \w+/
 
     find("a[rel=prev]").click
     assert_current_path %r{/days/#{@date - 1}}
@@ -86,7 +86,7 @@ class ReadingADayTest < ApplicationSystemTestCase
     find("a[rel=next]").click
     assert_current_path %r{/days/#{@date}}
 
-    find(".day__head a.period__step").click
+    find(".day__head a.day__back").click
     assert_selector ".calendar--desktop"
   end
 
@@ -97,7 +97,7 @@ class ReadingADayTest < ApplicationSystemTestCase
     find(".calendar--desktop a[href*='#{@date}']").click
     assert_selector ".chart--glucose"
 
-    find(".day__head a.period__step").click
+    find(".day__head a.day__back").click
 
     assert_selector ".period__label", text: "Last month"
   end

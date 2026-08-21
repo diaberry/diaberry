@@ -15,13 +15,17 @@
 <%= csp_meta_tag %>
 
 <%= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
-<link rel="icon" href="<%= asset_path("icon.svg") %>" type="image/svg+xml">
+<%# One icon everywhere, rendered out of diaberry.icon at each size. Raster,
+    not the vector it replaced: what Icon Composer draws — the lighting, the
+    specular, the shading — has no SVG to come from. %>
+<link rel="icon" href="<%= asset_path("icon-32.png") %>" type="image/png" sizes="32x32">
+<link rel="icon" href="<%= asset_path("icon-16.png") %>" type="image/png" sizes="16x16">
 <link rel="icon" href="<%= asset_path("icon-192.png") %>" type="image/png" sizes="192x192">
 
-<%# Apple only. On iOS 26 and macOS Tahoe the Liquid Glass icon treatment is
-    applied to a home-screen web app only when an apple-touch-icon link is
-    present in the head — icons declared in the manifest alone are left with
-    the default style. Everything else keeps using the manifest icons.
+<%# Apple wants its own link. On iOS 26 and macOS Tahoe the Liquid Glass icon
+    treatment is applied to a home-screen web app only when an apple-touch-icon
+    link is present in the head — icons declared in the manifest alone are left
+    with the default style.
     Plain apple-touch-icon, not -precomposed: precomposed opts out of the very
     effects this is here to get. %>
 <link rel="apple-touch-icon" sizes="180x180" href="<%= asset_path("apple-touch-icon.png") %>">
