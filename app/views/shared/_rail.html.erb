@@ -19,7 +19,7 @@
         <b><%= rail.any? ? rail.tir : "—" %></b><span>% in target</span>
         <%= render "shared/rail_chip", chip: rail.chip(:tir) if rail.chips? %>
       </div>
-      <%= stacked_bar rail.tir_stack, height: 10, label: "Time in each range" %>
+      <%= stacked_bar rail.tir_stack, height: 10, label: "Time in each range", tween: "tir" %>
     </div>
 
     <div class="rail-tile__body" data-collapse-target="expanded" hidden>

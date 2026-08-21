@@ -129,4 +129,49 @@ class DiaryCalendarTest < ApplicationSystemTestCase
     assert_selector ".tir-row", count: 5
     assert_selector ".meta", text: /mmol\/L · target/
   end
+  # Nothing in the rail animates on arrival. Animating the collapsed tile left
+  # one card fading in on every load while the rest of the rail did not, which
+  # read as a bug.
+  test "the rail does not animate on load" do
+    visit diary_path
+    assert_selector ".rail-tile--tir"
+
+    animations = page.evaluate_script(<<~JS)
+      (() => {
+        const name = s => getComputedStyle(document.querySelector(s)).animationName
+        return { body: name('.rail-tile--tir [data-collapse-target="collapsed"]'),
+                 tir: name('.rail-tile--tir .bar-svg'),
+                 insulin: name('.rail-tile--insulin .bar-svg'),
+                 cell: name('.day-cell .bar-svg') }
+      })()
+    JS
+
+    assert_equal({ "body" => "none", "tir" => "none", "insulin" => "none", "cell" => "none" },
+                 animations)
+    assert_no_selector ".rail-tile--tir .bar-svg--tween"
+  end
+
+  # The prototype keeps its DOM between views, so the segments slide when the
+  # numbers change. Here every render is a new element, so the bar remembers
+  # where it was and starts from there — which comes to the same thing.
+  test "the Time in range bar slides when the numbers change, and only then" do
+    visit diary_path
+    assert_selector ".rail-tile--tir"
+    assert_no_selector ".rail-tile--tir .bar-svg--tween", visible: :all
+
+    # The same numbers again: nothing to slide.
+    visit diary_path
+    assert_selector ".rail-tile--tir"
+    assert_no_selector ".rail-tile--tir .bar-svg--tween", visible: :all
+
+    # A single day whose in-target share is not the window's.
+    window = Glucose::Aggregate.new(DayStat.where(day: (Current.today - 13)..Current.today).to_a, days: 14)
+    different = (1..13).map { Current.today - it }
+                       .find { (DayStat.find_by(day: it).pct_target - window.pct(:target)).abs > 1 }
+    skip "this data has no day that differs from its window" if different.nil?
+
+    visit day_path(different)
+
+    assert_selector ".rail-tile--tir .bar-svg--tween", visible: :all
+  end
 end

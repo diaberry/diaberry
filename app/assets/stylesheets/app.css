@@ -231,7 +231,24 @@ body{
 .rail-tile--tir .rail-tile__caret{font-size:var(--fs-13);color:var(--ink-400);white-space:nowrap}
 .rail-tile--insulin{padding:18px;flex:1.3 1 0;display:block}
 .rail-tile--insulin .rail-tile__head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
-.rail-tile__body{padding-top:16px;display:flex;flex-direction:column;gap:var(--space-3);animation:om-rise var(--dur-base) var(--ease-out) both}
+.rail-tile__body{padding-top:16px;display:flex;flex-direction:column;gap:var(--space-3)}
+/* Only the panel that arrives on a click rises. The prototype animates the
+   collapsed body too, which on a server-rendered page means this one tile fades
+   in on every load while the rest of the rail is simply there — odd enough that
+   it reads as a bug. */
+.rail-tile__body[data-collapse-target="expanded"]{
+  animation:om-rise var(--dur-base) var(--ease-out) both;
+}
+
+/* The prototype transitions the Time in range segments — and only those; the
+   insulin bar and the calendar's bars never move — when the numbers change, not
+   when the page arrives. Nothing animates on load; the bar-tween controller
+   adds this class for one transition when it finds the segments have moved
+   since the last render. SVG geometry is transitionable, so the widths animate
+   from the attributes themselves. */
+.bar-svg--tween rect{
+  transition:width .5s var(--ease-out),x .5s var(--ease-out);
+}
 /* The prototype's collapsed tile ends with a delta line that is always empty,
    which still leaves the flex gap under the bar. Without it this tile sits 12px
    shorter and the rail's flex distribution comes out different from the

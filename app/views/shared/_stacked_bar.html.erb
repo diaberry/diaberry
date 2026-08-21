@@ -6,6 +6,7 @@
     square, which is what the wrapper does here. %>
 <span class="bar bar--<%= height %><%= " bar--square" unless rounded %>">
   <svg class="bar-svg" viewBox="0 0 100 <%= height %>" preserveAspectRatio="none"
+       <%= tag.attributes(data: { controller: "bar-tween", bar_tween_key_value: tween }) if tween %>
        height="<%= height %>" width="100%" role="<%= label ? "img" : "presentation" %>"
        <%= label ? "aria-label=#{label.inspect}".html_safe : "aria-hidden=true".html_safe %>>
     <% if total.positive? %>
