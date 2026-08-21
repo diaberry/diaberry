@@ -1,0 +1,56 @@
+<%# What I want to ask. Each row is its own set of small forms. %>
+<div class="stack stack-4" id="questions">
+  <div class="row row-wrap">
+    <span class="page-title">What I want to ask</span>
+    <span class="spacer"></span>
+    <span class="meta"><%= questions.count { |question| !question.done } %> to ask</span>
+  </div>
+
+  <div class="stack stack-2">
+    <% questions.each_with_index do |question, index| %>
+      <div class="ask-row <%= "ask-row--done" if question.done %>">
+        <%= button_to question_path(question), method: :patch,
+              params: { question: { done: !question.done } },
+              class: "ask-row__check", form_class: "ask-row__form",
+              aria: { label: question.done ? "Mark as still to ask" : "Mark as asked" } do %>
+          <span aria-hidden="true"><%= question.done ? "✓" : "" %></span>
+        <% end %>
+
+        <div class="ask-row__text" data-controller="inline-edit">
+          <span data-inline-edit-target="label" data-action="click->inline-edit#start"
+                tabindex="0"><%= question.text %></span>
+          <%# Hidden by class, not by attribute: the controller toggles it, and
+              the initial state has to be unambiguous. %>
+          <%= form_with model: question, url: question_path(question), method: :patch,
+                class: "ask-row__edit is-hidden", data: { inline_edit_target: "form" } do |form| %>
+            <%= form.text_field :text, class: "input input--inline",
+                  data: { inline_edit_target: "field", action: "keydown->inline-edit#key blur->inline-edit#commit" } %>
+          <% end %>
+        </div>
+
+        <% if index.positive? %>
+          <%= button_to "↑", move_question_path(question), method: :patch,
+                class: "ask-row__move", form_class: "ask-row__form",
+                aria: { label: "Move up" } %>
+        <% end %>
+
+        <%= button_to "✕", question_path(question), method: :delete,
+              class: "ask-row__remove", form_class: "ask-row__form",
+              aria: { label: "Remove this question" } %>
+      </div>
+    <% end %>
+
+    <% if questions.empty? %>
+      <span class="meta">Nothing on the list yet. Patterns can add to it, or write your own.</span>
+    <% end %>
+  </div>
+
+  <%= form_with url: questions_path, class: "row questions__add" do |form| %>
+    <%= text_field_tag "question[text]", nil, class: "input input--grow",
+          placeholder: "Something to ask", aria: { label: "A new question" } %>
+    <%= form.submit "Add", class: "pill" %>
+  <% end %>
+
+  <%= link_to "Add to reports", new_report_path(window_params.merge(visit: 1)),
+        class: "link-button" %>
+</div>

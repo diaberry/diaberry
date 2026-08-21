@@ -58,8 +58,18 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     assert_operator ring_progress, :>, first_dash
   end
 
+  # Turbo can swap the document out from under a node between finding it and
+  # reading it, so this reads again rather than failing.
   def ring_progress
-    find(".berry-ring circle:last-of-type")[:"stroke-dasharray"].split(" ").first.to_f
+    attempts = 0
+    begin
+      find(".berry-ring circle:last-of-type")[:"stroke-dasharray"].split(" ").first.to_f
+    rescue Selenium::WebDriver::Error::StaleElementReferenceError,
+           Selenium::WebDriver::Error::UnknownError
+      raise if (attempts += 1) > 3
+      sleep 0.2
+      retry
+    end
   end
 
   test "the target range preview recolours as the band moves" do

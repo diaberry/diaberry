@@ -1,0 +1,21 @@
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "Visits I have filed" %>
+
+  <div class="stack stack-2">
+    <% visits.each do |visit| %>
+      <div class="archive-row" data-controller="confirm-twice">
+        <%= link_to appointment_path(visit), class: "archive-row__open" do %>
+          <span class="archive-row__date"><%= l visit.visited_on, format: "%-d %b %Y" %></span>
+          <span class="archive-row__period"><%= visit.period_label %></span>
+          <span class="archive-row__tir" data-confirm-twice-target="label">
+            <%= visit.tir_stat || "—" %> in range
+          </span>
+        <% end %>
+        <%= button_to "✕", appointment_path(visit), method: :delete,
+              class: "archive-row__remove", form_class: "ask-row__form",
+              data: { confirm_twice_target: "button", action: "confirm-twice#guard" },
+              aria: { label: "Delete this visit" } %>
+      </div>
+    <% end %>
+  </div>
+</div>

@@ -11,9 +11,12 @@
           <% if already %>
             <span class="insight__asked">Added to my questions</span>
           <% else %>
+            <%# A plain submit: the desk's Turbo Streams have no target on this
+                page, and the insight itself has to change. %>
             <%= button_to "Ask about this", questions_path,
-                  params: { question: { text: insight.ask }, return_to: request.fullpath },
-                  class: "link-button insight__ask", form_class: "insight__ask-form" %>
+                  params: { question: { text: insight.ask } },
+                  class: "link-button insight__ask", form_class: "insight__ask-form",
+                  form: { data: { turbo: false } } %>
           <% end %>
         <% end %>
       </div>

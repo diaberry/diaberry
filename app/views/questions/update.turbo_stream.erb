@@ -1,0 +1,12 @@
+<%# Only the list is replaced, so notes typed elsewhere on the desk survive. %>
+<%= turbo_stream.replace "questions" do %>
+  <%= render "questions/list", questions: @questions %>
+<% end %>
+
+<%# "Ask again" flips to "On my list", so last time is refreshed too. It holds
+    nothing the user is typing. %>
+<% if @last_visit %>
+  <%= turbo_stream.replace "last-time" do %>
+    <%= render "appointment_desk/last_time", visit: @last_visit, questions: @questions %>
+  <% end %>
+<% end %>

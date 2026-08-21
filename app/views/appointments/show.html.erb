@@ -1,0 +1,56 @@
+<% content_for :title, "Visit on #{l @appointment.visited_on, format: '%-d %B %Y'}" %>
+<% content_for :header_left do %>
+  <%= link_to appointment_desk_path, class: "pill" do %>
+    <span class="pill__chevron" aria-hidden="true">‹</span>Back to appointments
+  <% end %>
+<% end %>
+
+<div class="layout layout--full">
+  <div class="card" data-print="page">
+    <%= render "shared/tabs", active: :appointments %>
+
+    <div class="card__body stack stack-6">
+      <div class="stack stack-2">
+        <span class="page-title">You saw them on <%= l @appointment.visited_on, format: "%-d %B %Y" %></span>
+        <span class="meta">
+          These are the numbers you brought, covering <%= @appointment.period_label %>.
+          They will not change.
+        </span>
+      </div>
+
+      <div class="snapshot-grid">
+        <% @appointment.stats.each do |row| %>
+          <div class="snapshot-tile">
+            <span><%= row[:label] %></span>
+            <b><%= row[:value] %></b>
+          </div>
+        <% end %>
+      </div>
+
+      <% if @appointment.question_lines.any? %>
+        <div class="stack stack-3">
+          <%= render "shared/section_rule", label: "What I asked" %>
+          <% @appointment.question_lines.each do |line| %>
+            <div class="asked-line">
+              <span class="asked-line__box" aria-hidden="true"></span>
+              <span><%= line %></span>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+
+      <div class="stack stack-3">
+        <%= render "shared/section_rule", label: "What we agreed" %>
+        <div data-controller="autosave">
+          <%= form_with model: @appointment, url: appointment_path(@appointment), method: :patch,
+                data: { autosave_target: "form" } do |form| %>
+            <%= form.text_area :agreed_text, class: "textarea",
+                  placeholder: "Write down what your nurse or doctor said, so next time you can see whether it worked.",
+                  data: { action: "input->autosave#schedule" } %>
+          <% end %>
+          <span class="meta" data-autosave-target="status" aria-live="polite">Saved as you type.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

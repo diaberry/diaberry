@@ -1,1 +1,26 @@
-<div class="card"><p class="page-title">Coming soon.</p></div>
+<% content_for :title, "Appointments" %>
+<% content_for :header_left do %>
+  <%= render "shared/period_control", window: @window %>
+<% end %>
+
+<div class="layout">
+  <div class="card" data-print="page">
+    <%= render "shared/tabs", active: :appointments %>
+
+    <div class="card__body stack stack-8">
+      <%= render "questions/list", questions: @questions %>
+
+      <% if @last_visit %>
+        <%= render "appointment_desk/last_time", visit: @last_visit, questions: @questions %>
+      <% end %>
+
+      <%= render "appointment_desk/after_visit", snapshot: @snapshot, questions: @questions %>
+
+      <% if @archive.any? %>
+        <%= render "appointment_desk/archive", visits: @archive %>
+      <% end %>
+    </div>
+  </div>
+
+  <%= render "shared/rail", rail: @rail %>
+</div>
