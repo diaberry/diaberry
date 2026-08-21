@@ -2,8 +2,8 @@
   <%= render "shared/section_rule", label: "What stands out" %>
   <%# Paper mode: the same insights, without the links that add questions. %>
   <div class="insights">
-    <% insights.each_with_index do |insight, index| %>
-      <div class="insight <%= "insight--ruled" if index.positive? %>">
+    <% insights.each do |insight| %>
+      <div class="insight">
         <span class="insight__dot insight__dot--<%= insight.tone %>" aria-hidden="true"></span>
         <div class="insight__body">
           <span class="insight__title"><%= insight.title %></span>

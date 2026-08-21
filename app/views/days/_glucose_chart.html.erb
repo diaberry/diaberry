@@ -1,4 +1,5 @@
-<div class="chart-block">
+<div class="chart-block" data-chart="glucose"
+     data-action="pointermove->chart-scrub#hover pointerleave->chart-scrub#leave">
   <div class="chart-block__head">
     <span>Glucose <b><%= Glucose::Units.label(trace.units) %></b></span>
     <div class="chart-legend">
@@ -25,10 +26,15 @@
       <text x="40" y="<%= guide[:y] + 4 %>" class="chart__axis"><%= guide[:label] %></text>
     <% end %>
 
+    <%# Moved by setting its x, so the geometry stays in the viewBox. %>
+    <line class="chart-crosshair" data-chart-crosshair x1="0" x2="0" y1="8" y2="204"
+          stroke="var(--ink-300)" stroke-width="1" hidden/>
+
     <% trace.points.each do |point| %>
       <circle cx="<%= point.x %>" cy="<%= point.y %>" r="<%= Charts::DayTrace::DOT_RADIUS %>" fill="<%= point.fill %>"/>
     <% end %>
   </svg>
 
+  <%= render "days/chart_tip", kind: "glucose" %>
   <%= render "days/hour_labels" %>
 </div>

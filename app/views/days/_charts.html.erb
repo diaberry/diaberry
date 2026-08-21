@@ -1,24 +1,23 @@
-<%# Three time-aligned charts, one scrub across all of them. The controller
-    reads the samples off this element and never fetches anything. %>
+<%# Three time-aligned charts. On a wide screen each one answers the pointer on
+    its own, the way the prototype does; on a phone a drag across all three fills
+    the sticky bar. The controller reads the samples off this element and never
+    fetches anything. %>
 <div class="day-charts" data-controller="chart-scrub"
      data-chart-scrub-readings-value="<%= trace.samples.to_json %>"
      data-chart-scrub-boluses-value="<%= bolus.samples.to_json %>"
      data-chart-scrub-basals-value="<%= basal.samples.to_json %>"
      data-chart-scrub-unit-value="<%= Glucose::Units.label(trace.units) %>"
-     data-chart-scrub-mmol-value="<%= (!Glucose::Units.mgdl?(trace.units)).to_s %>">
+     data-chart-scrub-mmol-value="<%= (!Glucose::Units.mgdl?(trace.units)).to_s %>"
+     data-chart-scrub-low-value="<%= trace.low %>"
+     data-chart-scrub-high-value="<%= trace.high %>">
 
   <%= render "days/scrub_bar" %>
 
   <div class="day-charts__stack" data-chart-scrub-target="stack"
        data-action="pointermove->chart-scrub#move pointerleave->chart-scrub#clear
-                    touchstart->chart-scrub#move touchmove->chart-scrub#move">
+                    touchstart->chart-scrub#move touchmove->chart-scrub#move
+                    touchend->chart-scrub#clear">
     <span class="day-charts__guide" data-chart-scrub-target="guide" hidden></span>
-
-    <%# Positioned against this stack, so it tracks the charts rather than the page. %>
-    <div class="chart-tip" data-chart-scrub-target="tip" hidden>
-      <span class="chart-tip__time" data-chart-scrub-target="tipTime"></span>
-      <span class="chart-tip__value" data-chart-scrub-target="tipValue"></span>
-    </div>
 
     <%= render "days/glucose_chart", trace: trace %>
     <%= render "days/bolus_chart", bolus: bolus %>

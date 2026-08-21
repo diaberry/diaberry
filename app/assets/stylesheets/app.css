@@ -1017,16 +1017,29 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .chart-legend svg{display:block}
 
 /* the desktop readout */
+/* Each chart carries its own, positioned against its own block. */
+.chart-block{position:relative}
+.chart-crosshair{pointer-events:none}
 .chart-tip{
   position:absolute;top:0;transform:translate(-50%,-8px);z-index:20;
+  display:flex;flex-direction:column;
   background:var(--white);border:var(--border-1) solid var(--border-subtle);
   border-radius:var(--radius-md);box-shadow:var(--shadow-pop);
   padding:10px 14px;pointer-events:none;white-space:nowrap;
-  display:flex;flex-direction:column;
-  transition:left .08s linear;
 }
+/* The insulin charts are short, so their cards sit clear of the plot. Basal
+   reads value first, then the stretch it covers. */
+.chart-tip--bolus{transform:translate(-50%,calc(-100% - 8px))}
+.chart-tip--basal{transform:translate(-50%,calc(-100% - 8px));flex-direction:column-reverse}
 .chart-tip__time{font-size:var(--fs-13);color:var(--ink-400)}
 .chart-tip__value{font-size:var(--fs-18);font-weight:var(--fw-semibold);color:var(--ink-800)}
+.chart-tip__value[data-tone="vlow"]{color:color-mix(in oklab, var(--coral-500) 82%, #3B2A22)}
+.chart-tip__value[data-tone="low"]{color:var(--coral-500)}
+.chart-tip__value[data-tone="target"]{color:var(--green-700)}
+.chart-tip__value[data-tone="high"]{color:var(--violet-400)}
+.chart-tip__value[data-tone="vhigh"]{color:var(--violet-600)}
+.chart-tip__value[data-tone="bolus"]{color:var(--blue-500)}
+.chart-tip__value[data-tone="basal"]{color:var(--blue-400)}
 
 /* the phone readout */
 .scrub-bar{
@@ -1065,23 +1078,44 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
 /* ------------------------------------------------------- 13 patterns */
 
-.insights{display:flex;flex-direction:column}
-.insight{display:flex;gap:var(--space-3);padding:14px 0}
-.insight--ruled{border-top:var(--border-1) solid var(--border-hairline)}
+/* Report layout first, which is the plainer of the two: rows with a dot, a
+   claim and its detail on one line, no rules and no panel. */
+.insights{display:flex;flex-direction:column;gap:var(--space-3)}
+.insight{display:flex;align-items:flex-start;gap:10px}
 .insight__dot{
-  width:9px;height:9px;border-radius:var(--radius-pill);flex:none;margin-top:7px;
+  width:7px;height:7px;border-radius:var(--radius-pill);flex:none;margin-top:7px;
 }
 .insight__dot--high{background:var(--violet-400)}
 .insight__dot--low{background:var(--coral-500)}
 .insight__dot--good{background:var(--green-500)}
 .insight__dot--note{background:var(--butter-bar)}
 .insight__dot--warn{background:var(--who-orange)}
-.insight__body{display:flex;flex-direction:column;gap:3px;min-width:0}
-.insight__title{font-size:var(--fs-16);font-weight:var(--fw-semibold);color:var(--ink-800)}
-.insight__detail{font-size:var(--fs-15);color:var(--ink-500);text-wrap:pretty}
-.insight__ask-form{margin-top:4px}
+.insight__body{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.insight__title{font-size:var(--fs-16);color:var(--ink-800)}
+.insight__detail{font-size:14px;color:var(--ink-400);text-wrap:pretty}
+@media (max-width:519px){
+  .insight__body{flex-direction:column;align-items:flex-start}
+}
+
+/* Patterns keeps them in one tinted panel, ruled between rows, a size down. */
+.insights--panel{
+  background:var(--tint-cool);border-radius:var(--radius-card);
+  padding:4px 16px;gap:0;
+}
+.insights--panel .insight{padding:9px 0}
+.insights--panel .insight__dot{margin-top:6px}
+.insights--panel .insight__title{font-size:var(--fs-15)}
+.insights--panel .insight--ruled{border-top:var(--border-1) solid var(--border-hairline)}
+@media (max-width:599px){
+  .insights--panel .insight__body{flex-direction:column;align-items:flex-start}
+}
+
+/* PLAN §8.4 asks for a way to turn an insight into a question, and the
+   prototype computes the label but never draws it. So it goes inline and quiet
+   rather than turning each row into a block. */
+.insight__ask-form{display:inline-flex}
 .insight__ask{font-size:var(--fs-13);color:var(--green-500)}
-.insight__asked{font-size:var(--fs-13);color:var(--green-700);margin-top:4px}
+.insight__asked{font-size:var(--fs-13);color:var(--green-700)}
 
 .part-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 @media (max-width:699px){.part-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

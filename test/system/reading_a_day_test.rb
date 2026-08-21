@@ -35,7 +35,7 @@ class ReadingADayTest < ApplicationSystemTestCase
     visit "/recovery/#{token}"
   end
 
-  test "the three charts render and the desktop scrub reads a value out" do
+  test "the three charts render and a hover reads a value out" do
     visit day_path(@date)
 
     assert_selector ".chart--glucose"
@@ -45,10 +45,10 @@ class ReadingADayTest < ApplicationSystemTestCase
 
     find(".chart--glucose").hover
 
-    assert_selector ".chart-tip", visible: true
-    assert_selector ".day-charts__guide", visible: true
-    assert_match(/\d+:\d\d (am|pm)/, find(".chart-tip__time").text)
-    assert_match(/\d/, find(".chart-tip__value").text)
+    assert_selector "[data-chart='glucose'] .chart-tip", visible: true
+    assert_no_selector "[data-chart='glucose'] .chart-crosshair[hidden]"
+    assert_match(/\d+:\d\d (am|pm)/, find(".chart-tip__time", visible: true).text)
+    assert_match(/\d/, find(".chart-tip__value", visible: true).text)
   end
 
   test "moving away clears the readout" do
@@ -100,5 +100,63 @@ class ReadingADayTest < ApplicationSystemTestCase
     find(".day__head a.day__back").click
 
     assert_selector ".period__label", text: "Last month"
+  end
+  # The prototype gives each chart its own crosshair and its own card, rather
+  # than one readout for all three.
+  test "each chart answers the pointer on its own" do
+    visit day_path(@date)
+
+    find(".chart--glucose").hover
+    assert_selector "[data-chart='glucose'] .chart-tip", visible: true
+    assert_no_selector "[data-chart='bolus'] .chart-tip", visible: true
+    assert_no_selector "[data-chart='basal'] .chart-tip", visible: true
+
+    find(".chart--basal").hover
+    assert_selector "[data-chart='basal'] .chart-tip", visible: true
+    assert_no_selector "[data-chart='glucose'] .chart-tip", visible: true
+  end
+
+  test "a glucose reading is coloured by the range it is in" do
+    visit day_path(@date)
+
+    find(".chart--glucose").hover
+
+    tone = find("[data-chart='glucose'] .chart-tip__value", visible: true)["data-tone"]
+    assert_includes %w[vlow low target high vhigh], tone
+  end
+
+  # Rate first, then the stretch it covers — the order the prototype reads it in.
+  test "the basal card names the rate and the span it holds for" do
+    visit day_path(@date)
+
+    hover_at(".chart--basal", 0.5)
+
+    tip = find("[data-chart='basal'] .chart-tip", visible: true)
+    assert_match %r{\d+\.\d\d U/hr}, tip.find(".chart-tip__value").text
+    assert_match(/\d+:\d\d (am|pm) to \d+:\d\d (am|pm)/, tip.find(".chart-tip__time").text)
+  end
+
+  test "the bolus card points at one dose, and stays away when there is none near" do
+    visit day_path(@date)
+
+    minutes = Charts::BolusBars.new(Treatment.on(@date).chronological.to_a).bars.map(&:minute)
+    hover_at(".chart--bolus", (46 + (minutes.first / 1440.0) * 954) / 1000.0)
+
+    assert_selector "[data-chart='bolus'] .chart-tip", visible: true
+    assert_match(/\d+\.\d\d U/, find("[data-chart='bolus'] .chart-tip__value", visible: true).text)
+
+    quiet = (0..1439).find { |minute| minutes.none? { |dose| (dose - minute).abs < 50 } }
+    skip "this day has a dose everywhere" if quiet.nil?
+    hover_at(".chart--bolus", (46 + (quiet / 1440.0) * 954) / 1000.0)
+
+    assert_no_selector "[data-chart='bolus'] .chart-tip", visible: true
+  end
+
+  # Moves the pointer to a fraction of the way across a chart.
+  def hover_at(selector, fraction)
+    chart = find(selector)
+    width = chart.native.size.width
+    page.driver.browser.action
+        .move_to(chart.native, (width * (fraction - 0.5)).to_i, 0).perform
   end
 end
