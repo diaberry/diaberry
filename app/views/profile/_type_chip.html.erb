@@ -1,0 +1,30 @@
+<div class="chip-editor" data-controller="popover">
+  <button type="button" class="chip chip--quiet" data-action="popover#toggle" aria-expanded="false">
+    <%= user.type_label ? [ user.type_label, ("diagnosed #{user.diagnosis_year}" if user.diagnosis_year) ].compact.join(", ") : "Add your diabetes type" %>
+  </button>
+
+  <div class="popover popover--left" data-popover-target="panel" hidden>
+    <span class="popover__title">Which type do you have?</span>
+    <%= form_with model: user, url: profile_path, method: :patch, class: "stack stack-3" do |form| %>
+      <div class="popover__pills">
+        <% User::DIABETES_TYPES.each do |type| %>
+          <%= form.radio_button :diabetes_type, type, class: "visually-hidden",
+                id: "type-#{type}" %>
+          <label class="chip <%= "chip--on" if user.diabetes_type == type %>" for="type-<%= type %>">
+            <%= User::TYPE_LABELS[type] %>
+          </label>
+        <% end %>
+      </div>
+      <label class="field">
+        <span>Diagnosed in</span>
+        <%= form.select :diagnosis_year,
+              options_for_select([ [ "Not sure", "" ] ] +
+                (1930..Date.current.year).to_a.reverse.map { [ it.to_s, it ] }, user.diagnosis_year),
+              {}, class: "menu__button" %>
+      </label>
+      <div class="popover__foot">
+        <%= form.submit "Save", class: "pill pill--primary pill--sm" %>
+      </div>
+    <% end %>
+  </div>
+</div>

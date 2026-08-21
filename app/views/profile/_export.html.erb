@@ -1,0 +1,24 @@
+<%# Taking your data with you. Both formats stream, so five years is no
+    heavier on the server than a fortnight (PLAN §8.8.6). %>
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "Export my data" %>
+
+  <div class="row row-wrap">
+    <% ExportController::SPANS.each do |value, label| %>
+      <%= link_to label, profile_path(span: value), class: "chip",
+            aria: { pressed: export_span == value } %>
+    <% end %>
+  </div>
+
+  <span class="meta"><%= export_range_sentence(holdings) %></span>
+
+  <div class="row row-wrap">
+    <%= link_to "Download CSV", csv_export_path(span: export_span), class: "pill", download: true %>
+    <%= link_to "Download JSON", json_export_path(span: export_span), class: "pill", download: true %>
+  </div>
+  <span class="meta">
+    The CSV is your readings, in <%= unit_label %>. The JSON is everything else too —
+    treatments, tags, questions, visits and reports. Neither one carries your
+    Nightscout secret or your passkeys.
+  </span>
+</div>

@@ -5,4 +5,77 @@ class ProfileController < ApplicationController
 
   def show
   end
+
+  # Every section of the profile submits here; each one sends only its own
+  # fields (PLAN §8.8).
+  def update
+    attributes = profile_params
+    return refuse if @profile_error.present?
+
+    if Current.user.update(attributes)
+      # Buckets are mg/dL-canonical, so a unit change costs nothing. A range
+      # change makes every aggregate stale.
+      RecomputeDayStatsJob.perform_later if range_changed?
+      redirect_to profile_path, notice: notice_for
+    else
+      @profile_error = Current.user.errors.full_messages.first
+      Current.user.reload
+      refuse
+    end
+  end
+
+  private
+
+  def refuse
+    load_profile_page
+    render :show, status: :unprocessable_entity
+  end
+
+  def profile_params
+    permitted = params.expect(user: [ :name, :diabetes_type, :diagnosis_year, :units,
+                                      :avatar, :low_display, :high_display,
+                                      :dob_day, :dob_month, :dob_year, :reset_range ])
+    attributes = permitted.slice(:name, :diabetes_type, :diagnosis_year, :units, :avatar)
+                          .to_h.compact_blank
+    attributes[:diabetes_type] = permitted[:diabetes_type] if permitted.key?(:diabetes_type)
+    attributes.merge(date_of_birth_attribute(permitted)).merge(range_attributes(permitted))
+  end
+
+  def date_of_birth_attribute(permitted)
+    return {} unless permitted.key?(:dob_day)
+
+    parts = [ permitted[:dob_year], permitted[:dob_month], permitted[:dob_day] ].map(&:presence)
+    return { date_of_birth: nil } if parts.any?(&:nil?)
+
+    { date_of_birth: Date.new(*parts.map(&:to_i)) }
+  rescue Date::Error
+    @profile_error = "That is not a date. Check the day, month and year."
+    {}
+  end
+
+  # The range is typed in the user's own unit and stored as mg/dL.
+  def range_attributes(permitted)
+    return { low_mgdl: 70.0, high_mgdl: 180.0 } if permitted[:reset_range].present?
+
+    units = permitted[:units].presence || Current.user.units
+    out = {}
+    if permitted[:low_display].present?
+      out[:low_mgdl] = Glucose::Units.range_to_mgdl(permitted[:low_display], units: units)
+    end
+    if permitted[:high_display].present?
+      out[:high_mgdl] = Glucose::Units.range_to_mgdl(permitted[:high_display], units: units)
+    end
+    out
+  end
+
+  def range_changed?
+    Current.user.previous_changes.key?("low_mgdl") || Current.user.previous_changes.key?("high_mgdl")
+  end
+
+  def notice_for
+    changed = Current.user.previous_changes.keys
+    return "Your range is saved. Your numbers are being worked out again." if range_changed?
+    return "Now showing #{Glucose::Units.label(Current.user.units)}." if changed.include?("units")
+    "Saved."
+  end
 end

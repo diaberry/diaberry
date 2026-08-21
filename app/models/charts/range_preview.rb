@@ -14,15 +14,20 @@ module Charts
 
     Point = Struct.new(:x, :y, :bucket, keyword_init: true)
 
-    def self.for(low_mgdl:, high_mgdl:) = new(low_mgdl: low_mgdl, high_mgdl: high_mgdl)
+    def self.for(low_mgdl:, high_mgdl:, readings: nil)
+      new(low_mgdl: low_mgdl, high_mgdl: high_mgdl, readings: readings)
+    end
 
-    def initialize(low_mgdl:, high_mgdl:)
+    # Onboarding has no data yet, so it gets the seeded curve. Profile shows a
+    # real day, which makes the recolouring mean something.
+    def initialize(low_mgdl:, high_mgdl:, readings: nil)
       @low = low_mgdl / Glucose::Units::MGDL_PER_MMOL
       @high = high_mgdl / Glucose::Units::MGDL_PER_MMOL
+      @readings = readings.presence
     end
 
     def points
-      @points ||= build
+      @points ||= @readings ? from_readings : build
     end
 
     def band_y  = y_for(@high).round(1)
@@ -33,6 +38,18 @@ module Charts
     private
 
     def y_for(mmol) = TOP + (V_MAX - mmol) / (V_MAX - V_MIN) * PLOT_HEIGHT
+
+    # A real day, thinned to the same number of dots as the seeded curve.
+    def from_readings
+      stride = [ @readings.length / POINTS, 1 ].max
+      chosen = @readings.each_slice(stride).map(&:first).first(POINTS)
+      chosen.each_with_index.map do |value_mgdl, index|
+        mmol = value_mgdl / Glucose::Units::MGDL_PER_MMOL
+        Point.new(x: ((18 + index * 13.2) * 10).round / 10.0,
+                  y: (y_for(mmol.clamp(2.9, 16.2)) * 10).round / 10.0,
+                  bucket: bucket_for(mmol))
+      end
+    end
 
     # The curve: a breakfast rise, a dip, a dinner rise and a small evening dip.
     def build

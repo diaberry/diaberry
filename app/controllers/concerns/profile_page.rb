@@ -12,6 +12,13 @@ module ProfilePage
     @backfill = Nightscout::Backfill.progress
     @holdings = holdings
     @library = Tag.ordered.to_a
+    @preview_readings = yesterdays_readings
+  end
+
+  # The recolouring strip shows a real day when there is one.
+  def yesterdays_readings
+    GlucoseReading.on(Current.today - 1).chronological.pluck(:value_mgdl).presence ||
+      GlucoseReading.order(measured_at: :desc).limit(288).pluck(:value_mgdl).reverse.presence
   end
 
   # A count and a span, straight from the aggregates — cheap even with years of

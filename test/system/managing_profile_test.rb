@@ -1,0 +1,142 @@
+require "application_system_test_case"
+
+class ManagingProfileTest < ApplicationSystemTestCase
+  setup do
+    @user = create_user(timezone: "UTC")
+    Current.user = @user
+    Tag.seed_library!
+    seed_a_day
+    register_a_passkey
+    sign_in_through_recovery
+  end
+
+  # The recovery link signs in without registering anything, so the passkey
+  # list needs one of its own.
+  def register_a_passkey
+    client = WebAuthn::FakeClient.new(WebAuthn.configuration.allowed_origins.first)
+    raw = client.create(challenge: WebAuthn::Credential.options_for_create(
+      user: { id: @user.webauthn_id, name: @user.name }
+    ).challenge)
+    credential = WebAuthn::Credential.from_create(raw)
+    @user.passkeys.create!(external_id: credential.id, public_key: credential.public_key,
+                           sign_count: 0, nickname: "Mac")
+  end
+
+  def seed_a_day
+    date = Current.today - 1
+    midnight = date.in_time_zone("UTC").beginning_of_day
+    GlucoseReading.import((0...1440).step(15).map { |minute|
+      { measured_at: midnight + minute.minutes, value_mgdl: 95,
+        source_uid: "p-#{minute}", day: date }
+    })
+    DayStat.recompute(date, user: @user)
+  end
+
+  def sign_in_through_recovery
+    token = Rails.application.message_verifier(:passkey_recovery)
+                 .generate({ user_id: @user.id }, expires_in: 15.minutes)
+    visit "/recovery/#{token}"
+  end
+
+  test "the name is edited in place" do
+    visit profile_path
+
+    find(".profile__name span").click
+    field = find(".profile__name input")
+    field.fill_in with: "Mia Molvik-Berg"
+    field.send_keys(:enter)
+
+    assert_selector ".page-title", text: "Mia Molvik-Berg"
+    assert_equal "Mia Molvik-Berg", @user.reload.name
+  end
+
+  test "the date of birth is set from its own popover" do
+    visit profile_path
+
+    find(".chip--quiet", text: "25 years old").click
+    within(".chip-editor", text: "25 years old") do
+      fill_in "user[dob_year]", with: "1990"
+      click_on "Save"
+    end
+
+    assert_selector ".chip--quiet", text: "36 years old"
+  end
+
+  test "changing the range recolours the preview and rebuilds the numbers" do
+    visit profile_path
+
+    green_before = all(".range-preview circle[fill*='green-500']").size
+
+    select "5.6 mmol/L", from: "user[low_display]"
+
+    assert_selector ".notice", text: /worked out again/
+    assert_operator all(".range-preview circle[fill*='green-500']").size, :<, green_before
+
+    # the recompute runs in the background; the point here is that the page
+    # recoloured and the job was queued
+    assert_in_delta 100.9, @user.reload.low_mgdl, 0.1
+  end
+
+  test "resetting the range puts the default back" do
+    visit profile_path
+    select "5.6 mmol/L", from: "user[low_display]"
+    assert_selector ".notice"
+
+    click_on "Reset to default"
+
+    assert_selector "option[selected]", text: "3.9 mmol/L"
+  end
+
+  test "switching units changes every number on the screen" do
+    visit profile_path
+
+    assert_selector "option[selected]", text: "3.9 mmol/L"
+
+    find("label", text: "mg/dL").click
+
+    assert_selector ".notice", text: /Now showing mg\/dL/
+    assert_selector "option[selected]", text: "70 mg/dL"
+
+    visit diary_path
+    assert_selector ".day-tip__row b", text: /\d{2,3} mg\/dL/, visible: :all
+  end
+
+  test "a passkey is renamed in place" do
+    visit profile_path
+
+    find(".passkey-row__name span").click
+    field = find(".passkey-row__name input")
+    field.fill_in with: "Studio Mac"
+    field.send_keys(:enter)
+
+    assert_selector ".passkey-row__name span", text: "Studio Mac"
+  end
+
+  test "the export span changes what the buttons will fetch" do
+    visit profile_path
+
+    click_on "2 weeks"
+
+    assert_selector ".chip[aria-pressed=true]", text: "2 weeks"
+    assert_selector "a[href*='span=14']", text: "Download CSV"
+  end
+
+  test "deleting the account needs the word typed, then empties everything" do
+    visit profile_path
+
+    click_on "Delete your account"
+    assert_selector "dialog[open] .dialog__head span", text: "Delete everything?"
+
+    click_on "Delete everything"
+    assert_text "Type DELETE to confirm."
+    assert_equal 1, User.count
+
+    click_on "Delete your account"
+    fill_in "confirm", with: "DELETE"
+    click_on "Delete everything"
+
+    assert_text "Diabetes data, made simple."
+    assert_equal 0, User.count
+    assert_equal 0, GlucoseReading.count
+  end
+end

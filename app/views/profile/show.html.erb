@@ -7,39 +7,17 @@
 
 <div class="layout layout--full">
   <div class="card">
-    <div class="stack stack-6">
-      <div class="row row-wrap">
-        <%= avatar_for Current.user, size: 72 %>
-        <div class="stack stack-2">
-          <span class="page-title"><%= Current.user.name %></span>
-          <span class="meta"><%= [ age_chip, type_chip ].compact.join(" · ") %></span>
-        </div>
-        <span class="spacer"></span>
-        <%= button_to "Log out", session_path, method: :delete, class: "pill" %>
-      </div>
-
+    <div class="stack stack-8">
+      <%= render "profile/identity", user: Current.user, error: @profile_error %>
+      <%= render "profile/range", user: Current.user %>
+      <%= render "profile/units", user: Current.user %>
+      <%= render "profile/tags", library: @library, error: @tag_error %>
       <%= render "profile/nightscout", connection: @connection, error: @connection_error,
             backfill: @backfill, holdings: @holdings %>
-
-      <%= render "profile/tags", library: @library, error: @tag_error %>
-
-      <div class="stack stack-4">
-        <%= render "shared/section_rule", label: "My passkeys" %>
-        <% Current.user.passkeys.recent.each do |passkey| %>
-          <div class="row">
-            <span><%= passkey.display_nickname %></span>
-            <span class="spacer"></span>
-            <span class="meta">
-              added <%= l passkey.created_at.to_date, format: "%-d %b %Y" %><%=
-                ", last used #{time_ago_in_words(passkey.last_used_at)} ago" if passkey.last_used_at %>
-            </span>
-          </div>
-        <% end %>
-        <%= render "profile/add_passkey" %>
-      </div>
-
-      <p class="meta">The rest of this page — target range, export, danger zone —
-        arrives with the profile screen.</p>
+      <%= render "profile/passkeys", passkeys: Current.user.passkeys.recent %>
+      <%= render "profile/export", holdings: @holdings %>
+      <%= render "profile/about" %>
+      <%= render "profile/danger" %>
     </div>
   </div>
 </div>

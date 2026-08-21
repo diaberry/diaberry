@@ -10,7 +10,8 @@
     <span class="onboard__photo-note">
       <%= blob ? "That is you in the corner from now on." : "Your initials do the job until you add one." %>
     </span>
-    <%= form_with url: onboarding_path(step: "photo", action_name: "stay"), method: :patch do %>
+    <%= form_with url: onboarding_path(step: "photo", action_name: "stay"), method: :patch,
+          data: { controller: "auto-submit" } do %>
       <label class="pill">
         <%= blob ? "Choose another" : "Add a photo" %>
         <%= file_field_tag "onboarding[photo]", accept: "image/*", class: "visually-hidden",

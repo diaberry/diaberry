@@ -1263,3 +1263,38 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .report__body{gap:24px}
   .day-page{grid-template-columns:200px minmax(0,1fr)}
 }
+
+/* ------------------------------------------------ 16 profile details */
+
+.avatar-field__label{position:relative;display:inline-flex;cursor:pointer;flex:none}
+.avatar-field__overlay{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  border-radius:var(--radius-pill);background:rgba(60,50,40,.55);color:var(--white);
+  font-size:var(--fs-11);opacity:0;transition:var(--transition-hover);
+}
+.avatar-field__label:hover .avatar-field__overlay{opacity:1}
+
+.profile__name span{cursor:text}
+
+.chip-editor{position:relative;display:inline-flex}
+.chip--quiet{background:var(--tint-cool);border-color:transparent;color:var(--ink-500)}
+.chip--quiet:hover{background:var(--surface-hover);color:var(--ink-700)}
+.popover--left{left:0;right:auto;transform:none;width:260px}
+
+.passkey-row{
+  display:flex;align-items:center;gap:10px;padding:8px 0;
+  border-bottom:var(--border-1) solid var(--border-hairline);
+}
+.passkey-row__name span{font-size:var(--fs-15);color:var(--ink-800);cursor:text}
+
+.pill--danger{
+  background:var(--coral-500);border-color:var(--coral-500);color:var(--white);
+}
+.pill--danger:hover{
+  background:color-mix(in oklab, var(--coral-500) 82%, #3B2A22);
+  border-color:color-mix(in oklab, var(--coral-500) 82%, #3B2A22);color:var(--white);
+}
+
+/* The preview strip is drawn at 560 units wide; letting it stretch past that
+   scales its axis labels up with it. */
+.range-preview{max-width:560px}

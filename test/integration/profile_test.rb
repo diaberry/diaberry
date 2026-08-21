@@ -1,0 +1,321 @@
+require "test_helper"
+
+class ProfileTest < ActionDispatch::IntegrationTest
+  setup do
+    @user = create_user_with_passkey(timezone: "UTC")
+    Current.user = @user
+    sign_in_with_passkey
+    Tag.seed_library!
+    travel_to Time.utc(2026, 8, 21, 12)
+    seed_a_day(Current.today - 1)
+  end
+
+  teardown { travel_back }
+
+  def seed_a_day(date, value: 120)
+    midnight = date.in_time_zone("UTC").beginning_of_day
+    GlucoseReading.import((0...1440).step(30).map { |minute|
+      { measured_at: midnight + minute.minutes, value_mgdl: value,
+        source_uid: "r-#{date}-#{minute}", day: date }
+    })
+    Treatment.import([ { occurred_at: midnight + 8.hours, day: date, kind: "bolus",
+                         insulin: 6.0, source_uid: "b-#{date}" } ])
+    DayStat.recompute(date, user: @user)
+  end
+
+  # ---- identity --------------------------------------------------------
+
+  test "the profile shows every section" do
+    get profile_path
+
+    assert_response :success
+    [ "My target range", "The units I use", "My tags", "Where my data comes from",
+      "My passkeys", "Export my data", "About this app", "Danger zone" ].each do |heading|
+      assert_select ".section-rule span", text: heading
+    end
+    assert_select ".page-title", text: "Mia Molvik"
+  end
+
+  test "the name is edited in place" do
+    patch profile_path, params: { user: { name: "Mia M" } }
+
+    assert_redirected_to profile_path
+    assert_equal "Mia M", @user.reload.name
+  end
+
+  test "the date of birth is set, changed and cleared" do
+    patch profile_path, params: { user: { dob_day: "2", dob_month: "5", dob_year: "1998" } }
+    assert_equal Date.new(1998, 5, 2), @user.reload.date_of_birth
+
+    patch profile_path, params: { user: { dob_day: "", dob_month: "", dob_year: "" } }
+    assert_nil @user.reload.date_of_birth
+  end
+
+  test "a nonsense date of birth is refused and nothing changes" do
+    patch profile_path, params: { user: { dob_day: "31", dob_month: "2", dob_year: "2001" } }
+
+    assert_response :unprocessable_entity
+    assert_select ".field-error", text: /not a date/
+    assert_equal Date.new(2001, 3, 14), @user.reload.date_of_birth
+  end
+
+  test "the diabetes type and diagnosis year are saved" do
+    patch profile_path, params: { user: { diabetes_type: "lada", diagnosis_year: "2019" } }
+
+    assert_equal "lada", @user.reload.diabetes_type
+    assert_equal 2019, @user.diagnosis_year
+    get profile_path
+    assert_select ".chip--quiet", text: /LADA, diagnosed 2019/
+  end
+
+  test "the age chip counts from the date of birth" do
+    get profile_path
+
+    assert_select ".chip--quiet", text: "25 years old"
+  end
+
+  # ---- the target range ------------------------------------------------
+
+  test "the range is typed in the reader's unit and stored as mg per dL" do
+    patch profile_path, params: { user: { low_display: "4.5", high_display: "9.0" } }
+
+    assert_redirected_to profile_path
+    assert_in_delta 81.08, @user.reload.low_mgdl, 0.01
+    assert_in_delta 162.16, @user.high_mgdl, 0.01
+    assert_equal "4.5", Glucose::Units.format(@user.low_mgdl, units: "mmol")
+  end
+
+  test "the range in mg per dL is stored as given" do
+    @user.update!(units: "mgdl")
+
+    patch profile_path, params: { user: { low_display: "80", high_display: "160" } }
+
+    assert_in_delta 80.0, @user.reload.low_mgdl, 0.01
+    assert_in_delta 160.0, @user.high_mgdl, 0.01
+  end
+
+  test "saving the range rebuilds every aggregate" do
+    # a day that sits just inside the default range
+    GlucoseReading.delete_all
+    seed_a_day(Current.today - 1, value: 95)
+    assert_in_delta 100.0, DayStat.sole.pct_target, 0.01
+
+    assert_enqueued_with job: RecomputeDayStatsJob do
+      # 5.6 mmol/L is 100.9 mg/dL, so 95 falls below the range
+      patch profile_path, params: { user: { low_display: "5.6", high_display: "10.0" } }
+    end
+    assert_match(/worked out again/, flash[:notice])
+
+    perform_enqueued_jobs
+    assert_in_delta 100.0, DayStat.sole.pct_low, 0.01, "95 mg/dL is now below range"
+    assert_in_delta 100.9, DayStat.sole.range_low_mgdl, 0.1
+  end
+
+  test "a range that leaves no room is refused" do
+    patch profile_path, params: { user: { low_display: "5.0", high_display: "5.5" } }
+
+    assert_response :unprocessable_entity
+    assert_select ".field-error"
+    assert_in_delta 70.0, @user.reload.low_mgdl, 0.01
+  end
+
+  test "reset puts the clinic default back" do
+    patch profile_path, params: { user: { low_display: "4.5", high_display: "9.0" } }
+
+    patch profile_path, params: { user: { reset_range: "1" } }
+
+    assert_in_delta 70.0, @user.reload.low_mgdl, 0.01
+    assert_in_delta 180.0, @user.high_mgdl, 0.01
+  end
+
+  test "the preview strip shows a real day when there is one" do
+    get profile_path
+
+    assert_select ".range-preview circle", minimum: 20
+  end
+
+  # ---- units -----------------------------------------------------------
+
+  test "changing units changes what is read and nothing that is stored" do
+    before = GlucoseReading.pluck(:value_mgdl)
+    stats = DayStat.sole.attributes.except("updated_at")
+
+    patch profile_path, params: { user: { units: "mgdl" } }
+
+    assert_equal "mgdl", @user.reload.units
+    assert_equal before, GlucoseReading.pluck(:value_mgdl)
+    assert_equal stats, DayStat.sole.attributes.except("updated_at")
+    assert_match(/Now showing mg\/dL/, flash[:notice])
+    assert_no_enqueued_jobs only: RecomputeDayStatsJob
+  end
+
+  test "the range reads back in the new unit" do
+    patch profile_path, params: { user: { units: "mgdl" } }
+
+    get profile_path
+
+    assert_select "option[selected][value='70']"
+    assert_select "span", text: /70 to 180 mg\/dL/
+  end
+
+  # ---- passkeys --------------------------------------------------------
+
+  test "a passkey is renamed" do
+    patch passkey_path(@user.passkeys.first), params: { passkey: { nickname: "Kitchen iPad" } }
+
+    assert_equal "Kitchen iPad", @user.passkeys.first.reload.nickname
+  end
+
+  test "the only passkey offers no way to remove it" do
+    get profile_path
+
+    assert_select ".passkey-row .archive-row__remove", 0
+  end
+
+  test "with two passkeys either can go, but never the last" do
+    credential = WebAuthn::Credential.from_create(
+      WebAuthn::FakeClient.new(WebAuthn.configuration.allowed_origins.first)
+        .create(challenge: WebAuthn::Credential.options_for_create(user: { id: "x", name: "x" }).challenge)
+    )
+    @user.passkeys.create!(external_id: credential.id, public_key: credential.public_key,
+                           sign_count: 0, nickname: "Second device")
+
+    get profile_path
+    assert_select ".passkey-row .archive-row__remove", 2
+
+    assert_difference "Passkey.count", -1 do
+      delete passkey_path(@user.passkeys.first)
+    end
+
+    assert_no_difference "Passkey.count" do
+      delete passkey_path(@user.passkeys.first)
+    end
+  end
+
+  # ---- export ----------------------------------------------------------
+
+  test "the CSV holds the readings in the reader's own unit" do
+    get csv_export_path(span: "14")
+
+    assert_response :success
+    assert_equal "text/csv", response.media_type
+    assert_match(/attachment; filename=.*diaberry-14days/, response.headers["Content-Disposition"])
+
+    lines = response.body.lines
+    assert_equal "date,time,glucose,unit\n", lines.first
+    assert_equal 49, lines.length, "a header and 48 readings"
+    assert_match(/\A#{Current.today - 1},00:00,6\.7,mmol\/L\z/, lines.second.strip)
+  end
+
+  test "the CSV follows the unit the user reads" do
+    @user.update!(units: "mgdl")
+
+    get csv_export_path(span: "14")
+
+    assert_match(/,120,mg\/dL\z/, response.body.lines.second.strip)
+  end
+
+  test "the span decides how far back the export reaches" do
+    seed_a_day(Current.today - 200, value: 200)
+
+    get csv_export_path(span: "14")
+    assert_equal 49, response.body.lines.length
+
+    get csv_export_path(span: "all")
+    assert_equal 97, response.body.lines.length
+    assert_match(/diaberry-everything/, response.headers["Content-Disposition"])
+  end
+
+  test "the JSON carries everything except the secrets" do
+    @user.create_nightscout_connection!(url: "https://mia-cgm.example.com",
+                                        api_secret: "hunter2secret", status: "ok")
+    DayTag.create!(tag: Tag.find_by!(name: "Sick"), day: Current.today - 1)
+    Question.create!(text: "Ask about mornings")
+    Appointment.create!(visited_on: Current.today, period_label: "Last 2 weeks",
+                        stats_snapshot: [ { "label" => "Time in range", "value" => "100%" } ],
+                        questions_text: "Ask about mornings", agreed_text: "Noted.")
+    Report.create!(title: "Clinic visit summary", preset: "clinic",
+                   sections: Report::PRESETS["clinic"], period_start: Current.today - 13,
+                   period_end: Current.today)
+
+    get json_export_path(span: "all")
+
+    assert_response :success
+    assert_equal "application/json", response.media_type
+    payload = JSON.parse(response.body)
+
+    assert_equal "Mia Molvik", payload.dig("profile", "name")
+    assert_equal "https://mia-cgm.example.com", payload.dig("profile", "nightscout_url")
+    assert_equal 48, payload["readings"].length
+    assert_equal 6.7, payload["readings"].first["value"]
+    assert_equal 120, payload["readings"].first["value_mgdl"]
+    assert_equal 1, payload["treatments"].length
+    assert_equal [ (Current.today - 1).iso8601 ], payload["tags"].find { it["name"] == "Sick" }["days"]
+    assert_equal [ "Ask about mornings" ], payload["questions"].map { it["text"] }
+    assert_equal "Noted.", payload["appointments"].first["agreed"]
+    assert_equal "Clinic visit summary", payload["reports"].first["title"]
+
+    # the things that are not yours to carry elsewhere
+    assert_no_match(/hunter2secret/, response.body)
+    assert_not payload.key?("passkeys")
+  end
+
+  test "an export with nothing in it is still valid" do
+    GlucoseReading.delete_all
+    Treatment.delete_all
+
+    get json_export_path(span: "all")
+    assert_equal [], JSON.parse(response.body)["readings"]
+
+    get csv_export_path(span: "all")
+    assert_equal "date,time,glucose,unit\n", response.body
+  end
+
+  # ---- danger zone -----------------------------------------------------
+
+  test "deleting the account needs the word typed" do
+    assert_no_difference "User.count" do
+      delete account_path, params: { confirm: "delete" }
+    end
+
+    assert_redirected_to profile_path
+    assert_match(/Type DELETE/, flash[:alert])
+  end
+
+  # The M10 acceptance criterion.
+  test "deleting the account leaves an empty database" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", api_secret: "s")
+    DayTag.create!(tag: Tag.find_by!(name: "Sick"), day: Current.today - 1)
+    Question.create!(text: "Something")
+    Appointment.create!(visited_on: Current.today, period_label: "Last 2 weeks")
+    Report.create!(title: "R", preset: "clinic", sections: Report::PRESETS["clinic"],
+                   period_start: Current.today - 13, period_end: Current.today)
+    BasalProfile.create!(starts_at: 1.day.ago, source_uid: "p", schedule: [])
+
+    delete account_path, params: { confirm: "DELETE" }
+
+    assert_redirected_to onboarding_path
+    [ User, Passkey, NightscoutConnection, GlucoseReading, Treatment, BasalProfile,
+      DayStat, Tag, DayTag, Question, Appointment, Report ].each do |model|
+      assert_equal 0, model.count, "#{model.name} should be empty"
+    end
+    assert_equal 0, ActiveStorage::Blob.count
+  end
+
+  test "after deleting, the app is back to onboarding" do
+    delete account_path, params: { confirm: "DELETE" }
+
+    get diary_path
+    assert_redirected_to onboarding_path
+  end
+
+  test "the profile needs a session" do
+    delete session_path
+
+    get profile_path
+    assert_redirected_to new_session_path
+
+    patch profile_path, params: { user: { name: "Hacker" } }
+    assert_redirected_to new_session_path
+  end
+end

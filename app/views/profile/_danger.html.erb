@@ -1,0 +1,37 @@
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "Danger zone" %>
+  <span class="meta">
+    This removes your account and every day of data in it. It cannot be undone.
+  </span>
+
+  <div data-controller="dialog">
+    <button type="button" class="pill pill--danger" data-action="dialog#open">
+      Delete your account
+    </button>
+
+    <dialog class="dialog" data-dialog-target="panel" data-action="click->dialog#backdrop">
+      <div class="dialog__wrap">
+        <div class="dialog__panel">
+          <div class="dialog__head">
+            <span>Delete everything?</span>
+            <button type="button" class="dialog__close" data-action="dialog#close"
+                    aria-label="Close">✕</button>
+          </div>
+          <%= form_with url: account_path, method: :delete, class: "stack stack-3 dialog__body" do %>
+            <span class="meta">
+              Your account, your readings, your tags, your questions, your visits and your
+              reports. All of it, for good. Type DELETE to confirm.
+            </span>
+            <%= text_field_tag :confirm, nil, class: "input", placeholder: "DELETE",
+                  autocomplete: "off", aria: { label: "Type DELETE" } %>
+            <div class="row">
+              <button type="button" class="pill" data-action="dialog#close">Cancel</button>
+              <span class="spacer"></span>
+              <%= submit_tag "Delete everything", class: "pill pill--danger" %>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    </dialog>
+  </div>
+</div>

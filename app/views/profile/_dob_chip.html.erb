@@ -1,0 +1,22 @@
+<div class="chip-editor" data-controller="popover">
+  <button type="button" class="chip chip--quiet" data-action="popover#toggle" aria-expanded="false">
+    <%= user.age ? "#{user.age} years old" : "Add your date of birth" %>
+  </button>
+
+  <div class="popover popover--left" data-popover-target="panel" hidden>
+    <span class="popover__title">When were you born?</span>
+    <%= form_with model: user, url: profile_path, method: :patch, class: "stack stack-3" do |form| %>
+      <div class="row">
+        <%= text_field_tag "user[dob_day]", user.date_of_birth&.day, class: "input input--num",
+              placeholder: "DD", inputmode: "numeric", maxlength: 2, aria: { label: "Day" } %>
+        <%= text_field_tag "user[dob_month]", user.date_of_birth&.month, class: "input input--num",
+              placeholder: "MM", inputmode: "numeric", maxlength: 2, aria: { label: "Month" } %>
+        <%= text_field_tag "user[dob_year]", user.date_of_birth&.year, class: "input input--year",
+              placeholder: "YYYY", inputmode: "numeric", maxlength: 4, aria: { label: "Year" } %>
+      </div>
+      <div class="popover__foot">
+        <%= form.submit "Save", class: "pill pill--primary pill--sm" %>
+      </div>
+    <% end %>
+  </div>
+</div>

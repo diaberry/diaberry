@@ -15,5 +15,31 @@ module Account
     def unclaimed? = User.exists? && Passkey.none?
 
     def claimed? = Passkey.exists?
+
+    # Everything, in one place, so there is no chance of leaving a table behind.
+    ERASED_IN_ORDER = [
+      DayTag, DayStat, GlucoseReading, Treatment, BasalProfile, Question,
+      Appointment, Report, Tag, Passkey, NightscoutConnection, User
+    ].freeze
+
+    # Removes the account and every day of data in it, then reclaims the space
+    # so the file on disk no longer holds what was deleted (PLAN §6.5).
+    def erase!
+      ActiveRecord::Base.transaction do
+        ActiveStorage::Attachment.find_each(&:purge)
+        ActiveStorage::Blob.find_each(&:purge)
+        ERASED_IN_ORDER.each(&:delete_all)
+      end
+
+      Rails.cache.delete(Nightscout::Backfill::PROGRESS_KEY)
+      vacuum!
+      true
+    end
+
+    def vacuum!
+      ActiveRecord::Base.connection.execute("VACUUM")
+    rescue ActiveRecord::StatementInvalid => e
+      Rails.logger.warn("VACUUM skipped: #{e.message}")
+    end
   end
 end

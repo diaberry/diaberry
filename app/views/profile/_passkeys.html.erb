@@ -1,0 +1,35 @@
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "My passkeys" %>
+
+  <div class="stack stack-2">
+    <% passkeys.each do |passkey| %>
+      <div class="passkey-row" data-controller="inline-edit confirm-twice">
+        <%= form_with model: passkey, url: passkey_path(passkey), method: :patch,
+              class: "passkey-row__name", data: { inline_edit_target: "form" } do |form| %>
+          <span data-inline-edit-target="label" data-action="click->inline-edit#start"
+                tabindex="0"><%= passkey.display_nickname %></span>
+          <span class="is-hidden" data-inline-edit-target="editor">
+            <%= form.text_field :nickname, class: "input input--inline",
+                  data: { inline_edit_target: "field",
+                          action: "keydown->inline-edit#key blur->inline-edit#commit" } %>
+          </span>
+        <% end %>
+
+        <span class="spacer"></span>
+        <span class="meta" data-confirm-twice-target="label">
+          added <%= l passkey.created_at.to_date, format: "%-d %b %Y" %><%=
+            ", last used #{time_ago_in_words(passkey.last_used_at)} ago" if passkey.last_used_at %>
+        </span>
+
+        <% if passkeys.length > 1 %>
+          <%= button_to "✕", passkey_path(passkey), method: :delete,
+                class: "archive-row__remove", form_class: "ask-row__form",
+                data: { confirm_twice_target: "button", action: "confirm-twice#guard" },
+                aria: { label: "Remove #{passkey.display_nickname}" } %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+
+  <%= render "profile/add_passkey" %>
+</div>

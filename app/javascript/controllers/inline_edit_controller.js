@@ -5,12 +5,15 @@ import { Controller } from "@hotwired/stimulus"
 const HIDDEN = "is-hidden"
 
 export default class extends Controller {
-  static targets = ["label", "form", "field"]
+  // `editor` is what is shown and hidden; `form` is the form that is submitted.
+  // They are not the same element: the field lives inside the form, and the
+  // form wraps more than the field.
+  static targets = ["label", "editor", "form", "field"]
 
   start() {
     this.original = this.fieldTarget.value
     this.labelTarget.classList.add(HIDDEN)
-    this.formTarget.classList.remove(HIDDEN)
+    this.editorTarget.classList.remove(HIDDEN)
     this.fieldTarget.focus()
     const end = this.fieldTarget.value.length
     this.fieldTarget.setSelectionRange(end, end)
@@ -27,14 +30,14 @@ export default class extends Controller {
   }
 
   commit() {
-    if (this.formTarget.classList.contains(HIDDEN)) return
+    if (this.editorTarget.classList.contains(HIDDEN)) return
     if (this.fieldTarget.value === this.original) return this.cancel()
     this.formTarget.requestSubmit()
   }
 
   cancel() {
     this.fieldTarget.value = this.original
-    this.formTarget.classList.add(HIDDEN)
+    this.editorTarget.classList.add(HIDDEN)
     this.labelTarget.classList.remove(HIDDEN)
   }
 }

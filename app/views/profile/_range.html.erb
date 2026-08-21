@@ -1,0 +1,34 @@
+<%# My target range. Typed in the user's own unit, stored as mg/dL, and every
+    aggregate is rebuilt afterwards (PLAN §8.8.2). %>
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "My target range" %>
+
+  <%= form_with model: user, url: profile_path, method: :patch, class: "stack stack-4",
+        data: { controller: "auto-submit" } do |form| %>
+    <div class="row row-wrap">
+      <span>Above</span>
+      <%= select_tag "user[low_display]",
+            options_for_select(range_options(:low, user), Glucose::Units.display(user.low_mgdl, units: user.units)),
+            class: "menu__button", data: { action: "change->auto-submit#submit" },
+            aria: { label: "The bottom of your range" } %>
+      <span>and below</span>
+      <%= select_tag "user[high_display]",
+            options_for_select(range_options(:high, user), Glucose::Units.display(user.high_mgdl, units: user.units)),
+            class: "menu__button", data: { action: "change->auto-submit#submit" },
+            aria: { label: "The top of your range" } %>
+      <span class="spacer"></span>
+      <%= form.submit "Save", class: "pill pill--sm" %>
+    </div>
+  <% end %>
+
+  <%= render "shared/range_preview", low_mgdl: user.low_mgdl, high_mgdl: user.high_mgdl,
+        units: user.units, readings: @preview_readings %>
+
+  <div class="row row-wrap">
+    <span class="meta">Most clinics start at
+      <%= user.mgdl? ? "70 to 180 mg/dL" : "3.9 to 10.0 mmol/L" %>. Yours can be different.</span>
+    <span class="spacer"></span>
+    <%= button_to "Reset to default", profile_path, method: :patch,
+          params: { user: { reset_range: "1" } }, class: "link-button" %>
+  </div>
+</div>

@@ -22,7 +22,8 @@
           <%# Hidden by class, not by attribute: the controller toggles it, and
               the initial state has to be unambiguous. %>
           <%= form_with model: question, url: question_path(question), method: :patch,
-                class: "ask-row__edit is-hidden", data: { inline_edit_target: "form" } do |form| %>
+                class: "ask-row__edit is-hidden",
+                data: { inline_edit_target: "form editor" } do |form| %>
             <%= form.text_field :text, class: "input input--inline",
                   data: { inline_edit_target: "field", action: "keydown->inline-edit#key blur->inline-edit#commit" } %>
           <% end %>

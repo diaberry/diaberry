@@ -1,0 +1,149 @@
+# Taking your data with you. Both formats stream: memory stays flat whether the
+# export covers a fortnight or five years (PLAN §8.8.6, §11.3).
+class ExportController < ApplicationController
+  SPANS = { "14" => "2 weeks", "30" => "1 month", "90" => "3 months",
+            "180" => "6 months", "365" => "12 months", "all" => "Everything" }.freeze
+
+  BATCH = 5_000
+
+  def csv
+    stream("csv", "text/csv") do |out|
+      out << "date,time,glucose,unit\n"
+      each_reading do |reading|
+        local = reading.measured_at.in_time_zone(Current.user.timezone)
+        out << "#{local.to_date.iso8601},#{local.strftime('%H:%M')}," \
+               "#{Glucose::Units.format(reading.value_mgdl, units: units)},#{unit_label}\n"
+      end
+    end
+  end
+
+  # Everything Diaberry holds, except the Nightscout secret and the passkeys —
+  # neither is yours to carry anywhere else.
+  def json
+    stream("json", "application/json") do |out|
+      out << %({"exported_at":#{Time.current.iso8601.to_json},)
+      out << %("app":"Diaberry #{Diaberry::VERSION}",)
+      out << %("profile":#{profile_json},)
+      write_collection(out, "readings", scope: readings) { |reading| reading_json(reading) }
+      out << ","
+      write_collection(out, "treatments", scope: treatments) { |row| treatment_json(row) }
+      out << ","
+      out << %("tags":#{tags_json},)
+      out << %("questions":#{questions_json},)
+      out << %("appointments":#{appointments_json},)
+      out << %("reports":#{reports_json}})
+    end
+  end
+
+  private
+
+  # An Enumerator body: Rack pulls one chunk at a time, so memory stays flat
+  # whether this is a fortnight or five years. ActionController::Live would run
+  # the action in its own thread, which this does not need.
+  def stream(extension, type)
+    response.headers["Content-Type"] = type
+    response.headers["Content-Disposition"] =
+      ActionDispatch::Http::ContentDisposition.format(disposition: "attachment",
+                                                      filename: filename(extension))
+    response.headers["X-Accel-Buffering"] = "no"
+    response.headers["Cache-Control"] = "no-store"
+
+    self.response_body = Enumerator.new { |out| yield(out) }
+  end
+
+  def units = Current.user.units
+  def unit_label = Glucose::Units.label(units)
+
+  def span = params[:span].presence_in(SPANS.keys) || "90"
+
+  def from
+    return nil if span == "all"
+    Current.today - (span.to_i - 1)
+  end
+
+  def readings
+    scope = GlucoseReading.order(:measured_at)
+    from ? scope.where(day: from..) : scope
+  end
+
+  def treatments
+    scope = Treatment.order(:occurred_at)
+    from ? scope.where(day: from..) : scope
+  end
+
+  def each_reading(&block) = readings.find_each(batch_size: BATCH, order: :asc, &block)
+
+  # Written a batch at a time so the response never holds the whole set.
+  def write_collection(out, key, scope:)
+    out << %("#{key}":[)
+    first = true
+    scope.find_each(batch_size: BATCH, order: :asc) do |record|
+      out << "," unless first
+      first = false
+      out << yield(record)
+    end
+    out << "]"
+  end
+
+  def reading_json(reading)
+    {
+      measured_at: reading.measured_at.iso8601,
+      day: reading.day.iso8601,
+      value: Glucose::Units.display(reading.value_mgdl, units: units),
+      unit: unit_label,
+      value_mgdl: reading.value_mgdl,
+      trend: reading.trend
+    }.to_json
+  end
+
+  def treatment_json(row)
+    {
+      occurred_at: row.occurred_at.iso8601, day: row.day.iso8601, kind: row.kind,
+      insulin: row.insulin, carbs: row.carbs, rate: row.rate,
+      duration_min: row.duration_min, automatic: row.automatic, label: row.label
+    }.to_json
+  end
+
+  def profile_json
+    user = Current.user
+    {
+      name: user.name, date_of_birth: user.date_of_birth&.iso8601,
+      diabetes_type: user.diabetes_type, diagnosis_year: user.diagnosis_year,
+      units: user.units, timezone: user.timezone,
+      target_low: Glucose::Units.display(user.low_mgdl, units: units),
+      target_high: Glucose::Units.display(user.high_mgdl, units: units),
+      nightscout_url: user.nightscout_connection&.url
+    }.to_json
+  end
+
+  def tags_json
+    Tag.ordered.map do |tag|
+      { name: tag.name, days: tag.day_tags.order(:day).pluck(:day).map(&:iso8601) }
+    end.to_json
+  end
+
+  def questions_json
+    Question.ordered.map { { text: it.text, done: it.done } }.to_json
+  end
+
+  def appointments_json
+    Appointment.newest_first.map do |visit|
+      { visited_on: visit.visited_on.iso8601, period: visit.period_label,
+        stats: visit.stats_snapshot, questions: visit.question_lines,
+        agreed: visit.agreed_text }
+    end.to_json
+  end
+
+  def reports_json
+    Report.newest_first.map do |report|
+      { title: report.title, preset: report.preset, sections: report.toggles,
+        period_start: report.period_start.iso8601, period_end: report.period_end.iso8601,
+        made_at: report.created_at.iso8601 }
+    end.to_json
+  end
+
+  def filename(extension)
+    label = span == "all" ? "everything" : "#{span}days"
+    "diaberry-#{label}-#{Current.today.iso8601}.#{extension}"
+  end
+end
