@@ -5,10 +5,10 @@ module Nightscout
     OVERLAP = 6.hours
     FIRST_RUN_REACH = 2.days
 
-    def initialize(connection, client: nil, user: User.sole_user)
+    def initialize(connection, client: nil, user: User.sole_user, capabilities: nil)
       @connection = connection
       @user = user
-      @importer = Importer.new(connection, client: client, user: user)
+      @importer = Importer.new(connection, client: client, user: user, capabilities: capabilities)
     end
 
     def run

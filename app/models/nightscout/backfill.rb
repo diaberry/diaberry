@@ -15,10 +15,10 @@ module Nightscout
 
     def self.clear_progress = Rails.cache.delete(PROGRESS_KEY)
 
-    def initialize(connection, client: nil, user: User.sole_user)
+    def initialize(connection, client: nil, user: User.sole_user, capabilities: nil)
       @connection = connection
       @user = user
-      @importer = Importer.new(connection, client: client, user: user)
+      @importer = Importer.new(connection, client: client, user: user, capabilities: capabilities)
     end
 
     def run
@@ -34,10 +34,14 @@ module Nightscout
         window_end = finish - covered.days
         window_start = window_end - WINDOW_DAYS.days
 
-        before = @importer.readings_imported
-        @importer.import_entries(from: window_start, to: window_end)
-        @importer.import_treatments(from: window_start, to: window_end)
-        got_something = @importer.readings_imported > before
+        found = @importer.import_entries(from: window_start, to: window_end)
+        found += @importer.import_treatments(from: window_start, to: window_end)
+
+        # A window counts as having data if Nightscout held anything for it —
+        # readings or treatments. Judging on readings alone would stop the walk
+        # early for someone whose CGM history is thin but whose pump history
+        # is not.
+        got_something = found.positive?
 
         any_data ||= got_something
         empty_windows = got_something ? 0 : empty_windows + 1

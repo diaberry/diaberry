@@ -39,7 +39,7 @@ class NightscoutJobsTest < ActiveJob::TestCase
 
     SyncNightscoutJob.perform_now
 
-    assert_requested :get, %r{#{URL}/api/v1/entries}, times: 1
+    assert_requested :get, %r{#{URL}/api/v1/entries}, at_least_times: 1
     assert_equal "ok", connection.reload.status
   end
 
@@ -63,12 +63,13 @@ class NightscoutJobsTest < ActiveJob::TestCase
 
   private
 
+  # These jobs build their own client, so the capability probe runs for real.
+  # The stubs answer any query, which is what a filter-ignoring instance does.
   def stub_all(entries:)
     json = { "Content-Type" => "application/json" }
     stub_request(:get, %r{#{URL}/api/v1/status.json}).to_return(body: "{}", headers: json)
     stub_request(:get, %r{#{URL}/api/v1/profile.json}).to_return(body: "[]", headers: json)
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json})
-      .to_return({ body: entries.to_json, headers: json }, { body: "[]", headers: json })
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: entries.to_json, headers: json)
   end
 end

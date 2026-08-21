@@ -9,29 +9,45 @@ module Nightscout
     PAGE_SIZE = 1000
     MAX_REDIRECTS = 2
 
+    # The general entries endpoint is preferred; the sgv-typed one is a
+    # fallback for instances where it is the only one that answers
+    # (see Capabilities).
+    ENTRIES_PATH = "/api/v1/entries.json".freeze
+    SGV_ENTRIES_PATH = "/api/v1/entries/sgv.json".freeze
+
     # Access tokens look like "reader-1a2b3c4d5e6f7a8b"; API secrets do not.
     TOKEN_SHAPE = /\A[a-z0-9_.-]+-[0-9a-f]{8,}\z/i
 
     attr_reader :auth_kind
+    attr_accessor :entries_path
 
-    def initialize(url:, secret: nil, auth_kind: nil)
+    def initialize(url:, secret: nil, auth_kind: nil, entries_path: ENTRIES_PATH)
       @url = url.to_s.sub(%r{/+\z}, "")
       @secret = secret.presence
       @auth_kind = auth_kind.presence || guess_auth_kind
+      @entries_path = entries_path
     end
 
     def status = get("/api/v1/status.json")
 
-    # Nightscout filters entries on `date`, an epoch in milliseconds.
+    # Nightscout filters entries on `date`, an epoch in milliseconds. Passing
+    # nil for either bound leaves that side unfiltered, which is how the
+    # one-large-page strategy asks for everything.
     def entries(from:, to:, count: PAGE_SIZE)
-      get("/api/v1/entries/sgv.json",
-          { "find[date][$gte]" => ms(from), "find[date][$lt]" => ms(to), "count" => count })
+      query = { "count" => count }
+      # The typed endpoint needs no type filter; the general one does.
+      query["find[type]"] = "sgv" if @entries_path == ENTRIES_PATH
+      query["find[date][$gte]"] = ms(from) if from
+      query["find[date][$lt]"] = ms(to) if to
+      get(@entries_path, query)
     end
 
     # Treatments filter on `created_at`, an ISO 8601 string.
     def treatments(from:, to:, count: PAGE_SIZE)
-      get("/api/v1/treatments.json",
-          { "find[created_at][$gte]" => iso(from), "find[created_at][$lt]" => iso(to), "count" => count })
+      query = { "count" => count }
+      query["find[created_at][$gte]"] = iso(from) if from
+      query["find[created_at][$lt]"] = iso(to) if to
+      get("/api/v1/treatments.json", query)
     end
 
     def profiles = get("/api/v1/profile.json")

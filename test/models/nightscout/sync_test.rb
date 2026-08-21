@@ -15,14 +15,14 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
 
   test "it asks for everything since the last sync, overlapping by six hours" do
     asked_from = nil
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_return do |request|
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return do |request|
       asked_from = CGI.parse(request.uri.query)["find[date][$gte]"].first.to_i
       { body: "[]", headers: json }
     end
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
 
     previously_synced_at = @connection.last_synced_at
-    Nightscout::Sync.new(@connection).run
+    Nightscout::Sync.new(@connection, capabilities: standard).run
 
     expected = ((previously_synced_at - Nightscout::Sync::OVERLAP).to_f * 1000).round
     assert_in_delta expected, asked_from, 1000
@@ -30,12 +30,12 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
 
   test "it imports readings and rebuilds the days they touch" do
     at = Time.utc(2026, 8, 18, 18)
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json})
+    stub_request(:get, %r{#{URL}/api/v1/entries})
       .to_return(body: [ entry(at, 100, "a"), entry(at + 5.minutes, 300, "b") ].to_json, headers: json)
     stub_request(:get, %r{#{URL}/api/v1/treatments.json})
       .to_return(body: [ bolus(at, 5.5, "t1") ].to_json, headers: json)
 
-    assert Nightscout::Sync.new(@connection).run
+    assert Nightscout::Sync.new(@connection, capabilities: standard).run
 
     assert_equal 2, GlucoseReading.count
     assert_equal 1, Treatment.count
@@ -47,34 +47,34 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
 
   test "running it twice adds nothing and changes no counts" do
     at = Time.utc(2026, 8, 18, 18)
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json})
+    stub_request(:get, %r{#{URL}/api/v1/entries})
       .to_return(body: [ entry(at, 100, "a") ].to_json, headers: json)
     stub_request(:get, %r{#{URL}/api/v1/treatments.json})
       .to_return(body: [ bolus(at, 5.5, "t1") ].to_json, headers: json)
 
-    Nightscout::Sync.new(@connection).run
+    Nightscout::Sync.new(@connection, capabilities: standard).run
     counts = [ GlucoseReading.count, Treatment.count, DayStat.count ]
-    Nightscout::Sync.new(@connection).run
+    Nightscout::Sync.new(@connection, capabilities: standard).run
 
     assert_equal counts, [ GlucoseReading.count, Treatment.count, DayStat.count ]
   end
 
   test "a changed reading value is updated in place, not duplicated" do
     at = Time.utc(2026, 8, 18, 18)
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json})
+    stub_request(:get, %r{#{URL}/api/v1/entries})
       .to_return({ body: [ entry(at, 100, "a") ].to_json, headers: json },
                  { body: [ entry(at, 155, "a") ].to_json, headers: json })
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
 
-    Nightscout::Sync.new(@connection).run
-    Nightscout::Sync.new(@connection).run
+    Nightscout::Sync.new(@connection, capabilities: standard).run
+    Nightscout::Sync.new(@connection, capabilities: standard).run
 
     assert_equal 1, GlucoseReading.count
     assert_equal 155, GlucoseReading.first.value_mgdl
   end
 
   test "the basal profile is refreshed" do
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
     remove_request_stub(@profile_stub) if @profile_stub
     stub_request(:get, %r{#{URL}/api/v1/profile.json}).to_return(
@@ -83,7 +83,7 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
       headers: json
     )
 
-    Nightscout::Sync.new(@connection).run
+    Nightscout::Sync.new(@connection, capabilities: standard).run
 
     assert_equal 1, BasalProfile.count
     assert_equal [ { "minutes" => 0, "rate" => 0.8 } ], BasalProfile.first.schedule
@@ -92,9 +92,9 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
   test "a failed sync never raises and never clears what is already stored" do
     GlucoseReading.import([ { measured_at: Time.utc(2026, 8, 18, 12), value_mgdl: 120,
                               source_uid: "old", day: Date.new(2026, 8, 18) } ])
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_timeout
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_timeout
 
-    assert_not Nightscout::Sync.new(@connection).run
+    assert_not Nightscout::Sync.new(@connection, capabilities: standard).run
 
     assert_equal 1, GlucoseReading.count
     assert_equal "unreachable", @connection.reload.status
@@ -103,15 +103,18 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
 
   test "a first sync with no previous run still reaches back a couple of days" do
     @connection.update!(last_synced_at: nil)
-    request = stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_return(body: "[]", headers: json)
+    request = stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
 
-    Nightscout::Sync.new(@connection).run
+    Nightscout::Sync.new(@connection, capabilities: standard).run
 
     assert_requested request
   end
 
   private
+
+  # A well-behaved instance: the general entries endpoint, working filters.
+  def standard = Nightscout::Capabilities.assuming
 
   def json = { "Content-Type" => "application/json" }
 

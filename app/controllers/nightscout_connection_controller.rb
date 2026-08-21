@@ -1,4 +1,6 @@
 class NightscoutConnectionController < ApplicationController
+  include ProfilePage
+
   # Saving a Nightscout site re-runs the connect probe (PLAN §5.3), so a wrong
   # address or secret is reported here rather than discovered by a silent job
   # twelve hours later.
@@ -66,8 +68,8 @@ class NightscoutConnectionController < ApplicationController
   # The typed values stay on screen; whatever was working before is untouched.
   def reject(message)
     @connection_error = message
-    @user = Current.user
     flash.now[:alert] = message
+    load_profile_page
     render "profile/show", status: :unprocessable_entity
   end
 

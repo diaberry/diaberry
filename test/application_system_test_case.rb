@@ -20,6 +20,9 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
   setup do
     WebAuthn.configuration.allowed_origins = [ Capybara.app_host ]
+    # The browser is shared across tests, so a test that resized to a phone
+    # would otherwise hand the next one a 390px window.
+    resize_to DESKTOP
   end
 
   # Chrome's virtual authenticator: a real WebAuthn ceremony with no hardware.

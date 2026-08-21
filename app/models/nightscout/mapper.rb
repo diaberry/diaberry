@@ -47,6 +47,16 @@ module Nightscout
 
       # profile.json holds a list of profile documents; each carries a named
       # store with a `basal` array of { time: "00:00", value: 0.85 }.
+      # The timestamps used to page a window, read straight off the document so
+      # that entries Diaberry does not store still move the cursor along.
+      def entry_time(document)
+        time_of(document["date"] || document["dateString"])
+      end
+
+      def treatment_time(document)
+        time_of(document["created_at"] || document["timestamp"] || document["date"])
+      end
+
       def basal_profile(document)
         store = document["store"] || {}
         name = document["defaultProfile"].presence || store.keys.first

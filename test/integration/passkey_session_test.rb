@@ -181,7 +181,7 @@ class PasskeySessionTest < ActionDispatch::IntegrationTest
       .to_return(body: '{"status":"ok"}', headers: json)
     stub_request(:get, %r{https://mia-cgm.example.com/api/v1/profile.json})
       .to_return(body: [ { "store" => { "D" => { "timezone" => "Europe/Oslo" } } } ].to_json, headers: json)
-    stub_request(:get, %r{https://mia-cgm.example.com/api/v1/entries/sgv.json})
+    stub_request(:get, %r{https://mia-cgm.example.com/api/v1/entries})
       .to_return(body: [ { "_id" => "a", "date" => 1_755_000_000_000, "sgv" => 120 } ].to_json, headers: json)
     stub_request(:get, %r{https://mia-cgm.example.com/api/v1/treatments.json})
       .to_return(body: "[]", headers: json)

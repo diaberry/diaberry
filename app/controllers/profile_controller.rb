@@ -1,6 +1,8 @@
 class ProfileController < ApplicationController
+  include ProfilePage
+
+  before_action :load_profile_page
+
   def show
-    @connection ||= Current.user.nightscout_connection || Current.user.build_nightscout_connection
-    @backfill = Nightscout::Backfill.progress
   end
 end

@@ -15,7 +15,7 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
     stub_entries_for_every_window
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
 
-    Nightscout::Backfill.new(@connection).run
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
 
     # 90 days at 7 days a window is 13 windows
     assert_equal 13, @entry_requests.size
@@ -28,35 +28,94 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
 
   test "it stops early after three empty windows once it has some data" do
     calls = 0
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_return do |request|
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return do |request|
       calls += 1
       body = calls <= 2 ? [ entry(Time.current - calls.days, 120, "e#{calls}") ].to_json : "[]"
       { body: body, headers: json }
     end
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
 
-    Nightscout::Backfill.new(@connection).run
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
 
-    # two windows with data, then three empty ones
-    assert_equal 5, calls
+    # The first window pages twice for data and once more to confirm there is
+    # nothing older, then three empty windows stop the walk.
+    assert_equal 6, calls
     assert_equal 2, GlucoseReading.count
   end
 
-  test "a source with no data at all is marked empty" do
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_return(body: "[]", headers: json)
+  # Some instances cap a page below whatever `count` asks for. Treating a short
+  # page as "that is everything" would silently drop the rest of the window.
+  test "a server that caps pages below the asked-for size is still walked to the end" do
+    newest = Time.utc(2026, 8, 18, 12)
+    pages = [
+      (0...5).map { |i| entry(newest - i.minutes, 120, "a#{i}") },
+      (0...5).map { |i| entry(newest - 1.hour - i.minutes, 130, "b#{i}") },
+      (0...5).map { |i| entry(newest - 2.hours - i.minutes, 140, "c#{i}") }
+    ]
+    served = 0
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return do
+      page = pages[served]
+      served += 1
+      { body: (page || []).to_json, headers: json }
+    end
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
 
-    Nightscout::Backfill.new(@connection).run
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
+
+    assert_equal 15, GlucoseReading.count, "every short page should have been followed"
+  end
+
+  # A page of nothing but calibrations maps to no rows, but it still has to
+  # move the window along rather than ending the walk.
+  test "a page with no storable readings still pages onwards" do
+    newest = Time.utc(2026, 8, 18, 12)
+    responses = [
+      { body: [ { "_id" => "cal", "date" => (newest.to_f * 1000).round, "mbg" => 120 } ].to_json, headers: json },
+      { body: [ entry(newest - 3.hours, 120, "real") ].to_json, headers: json },
+      { body: "[]", headers: json }
+    ]
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(*responses)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
+
+    assert_equal 1, GlucoseReading.count
+    assert_equal "real", GlucoseReading.sole.source_uid
+  end
+
+  # Someone whose CGM history is thin but whose pump history is not must not
+  # have the walk cut short after three windows.
+  test "a window holding treatments but no readings does not count as empty" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    calls = 0
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return do
+      calls += 1
+      body = calls <= 6 ? [ bolus(Time.current - calls.days, 5.0, "t#{calls}") ].to_json : "[]"
+      { body: body, headers: json }
+    end
+
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
+
+    # treatments kept the walk alive well past the three-window tolerance
+    assert_operator Treatment.count, :>=, 5
+    assert_operator calls, :>, 6
+  end
+
+  test "a source with no data at all is marked empty" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
 
     assert @connection.reload.empty_source
     assert_equal 0, GlucoseReading.count
   end
 
   test "progress is published so the diary can show how far it has got" do
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
 
-    Nightscout::Backfill.new(@connection).run
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
 
     progress = Nightscout::Backfill.progress
     assert_equal "done", progress[:state]
@@ -69,22 +128,22 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
       entry(Time.utc(2026, 8, 18, 12) - i.minutes, 120, "full-#{i}")
     end
     responses = [ { body: page.to_json, headers: json }, { body: "[]", headers: json } ]
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_return(*responses)
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(*responses)
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
 
-    Nightscout::Backfill.new(@connection).run
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
 
     assert_equal Nightscout::Client::PAGE_SIZE, GlucoseReading.count
   end
 
   test "day aggregates are built as the windows complete" do
     at = Time.utc(2026, 8, 18, 12)
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json})
+    stub_request(:get, %r{#{URL}/api/v1/entries})
       .to_return({ body: [ entry(at, 120, "one"), entry(at + 5.minutes, 200, "two") ].to_json, headers: json },
                  { body: "[]", headers: json })
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
 
-    Nightscout::Backfill.new(@connection).run
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
 
     stat = DayStat.find_by(day: Date.new(2026, 8, 18))
     assert stat.present?
@@ -93,35 +152,38 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
   end
 
   test "a wrong secret leaves the connection unauthorized and does not raise" do
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_return(status: 401)
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(status: 401)
 
-    assert_not Nightscout::Backfill.new(@connection).run
+    assert_not Nightscout::Backfill.new(@connection, capabilities: standard).run
     assert_equal "unauthorized", @connection.reload.status
     assert @connection.last_error.present?
     assert_equal "failed", Nightscout::Backfill.progress[:state]
   end
 
   test "an unreachable host leaves the connection unreachable" do
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_timeout
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_timeout
 
-    assert_not Nightscout::Backfill.new(@connection).run
+    assert_not Nightscout::Backfill.new(@connection, capabilities: standard).run
     assert_equal "unreachable", @connection.reload.status
   end
 
   test "running it twice imports nothing new" do
     at = Time.utc(2026, 8, 18, 12)
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json})
+    stub_request(:get, %r{#{URL}/api/v1/entries})
       .to_return(body: [ entry(at, 120, "same") ].to_json, headers: json)
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
 
-    Nightscout::Backfill.new(@connection).run
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
     before = GlucoseReading.count
-    Nightscout::Backfill.new(@connection).run
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
 
     assert_equal before, GlucoseReading.count
   end
 
   private
+
+  # A well-behaved instance: the general entries endpoint, working filters.
+  def standard = Nightscout::Capabilities.assuming
 
   def json = { "Content-Type" => "application/json" }
 
@@ -129,9 +191,13 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
     { "_id" => id, "date" => (at.to_f * 1000).round, "sgv" => sgv, "direction" => "Flat" }
   end
 
+  def bolus(at, units, id)
+    { "_id" => id, "created_at" => at.utc.iso8601, "eventType" => "Meal Bolus", "insulin" => units }
+  end
+
   def stub_entries_for_every_window
     @entry_requests = []
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_return do |request|
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return do |request|
       @entry_requests << request.uri
       at = Time.current - (@entry_requests.size * 7).days
       { body: [ entry(at, 120, "w#{@entry_requests.size}") ].to_json, headers: json }

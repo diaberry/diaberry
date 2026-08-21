@@ -19,7 +19,7 @@
       </div>
 
       <%= render "profile/nightscout", connection: @connection, error: @connection_error,
-            backfill: @backfill %>
+            backfill: @backfill, holdings: @holdings %>
 
       <div class="stack stack-4">
         <%= render "shared/section_rule", label: "My passkeys" %>

@@ -62,13 +62,43 @@ class Nightscout::ClientTest < ActiveSupport::TestCase
   test "entries are filtered on an epoch in milliseconds" do
     from = Time.utc(2026, 8, 1)
     to = Time.utc(2026, 8, 8)
-    request = stub_request(:get, "#{URL}/api/v1/entries/sgv.json")
-                .with(query: { "find[date][$gte]" => (from.to_f * 1000).round.to_s,
+    request = stub_request(:get, "#{URL}/api/v1/entries.json")
+                .with(query: { "find[type]" => "sgv",
+                               "find[date][$gte]" => (from.to_f * 1000).round.to_s,
                                "find[date][$lt]" => (to.to_f * 1000).round.to_s,
                                "count" => "1000" })
                 .to_return(body: "[]", headers: json)
 
     Nightscout::Client.new(url: URL).entries(from: from, to: to)
+
+    assert_requested request
+  end
+
+  test "the general entries endpoint asks for sgv, the typed one does not" do
+    general = stub_request(:get, "#{URL}/api/v1/entries.json")
+                .with(query: { "find[type]" => "sgv", "count" => "5" })
+                .to_return(body: "[]", headers: json)
+    typed = stub_request(:get, "#{URL}/api/v1/entries/sgv.json")
+              .with(query: { "count" => "5" })
+              .to_return(body: "[]", headers: json)
+
+    client = Nightscout::Client.new(url: URL)
+    client.entries(from: nil, to: nil, count: 5)
+    assert_requested general
+
+    client.entries_path = Nightscout::Client::SGV_ENTRIES_PATH
+    client.entries(from: nil, to: nil, count: 5)
+    assert_requested typed
+  end
+
+  # Reaching history on an instance that ignores date filters means asking for
+  # one large unfiltered page.
+  test "nil bounds leave the dates off the query entirely" do
+    request = stub_request(:get, "#{URL}/api/v1/entries.json")
+                .with(query: { "find[type]" => "sgv", "count" => "30000" })
+                .to_return(body: "[]", headers: json)
+
+    Nightscout::Client.new(url: URL).entries(from: nil, to: nil, count: 30_000)
 
     assert_requested request
   end

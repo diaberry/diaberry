@@ -145,6 +145,31 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
     assert_match(/no Nightscout site/, flash[:alert])
   end
 
+  test "profile says how much history is actually stored" do
+    get profile_path
+    assert_select "span", text: /No readings stored yet\./, count: 0
+    assert_select ".section-rule span", text: "Where my data comes from"
+
+    day = Current.today - 1
+    GlucoseReading.import([ { measured_at: day.in_time_zone("UTC").noon, value_mgdl: 120,
+                              source_uid: "h1", day: day } ])
+    DayStat.recompute(day, user: @user)
+
+    get profile_path
+
+    assert_select "span", text: /Holding 1 readings across 1 day/
+  end
+
+  test "a connected site with nothing stored says so plainly" do
+    stub_nightscout(entries: [])
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+
+    get profile_path
+
+    assert_select "span", text: "No readings stored yet."
+  end
+
   test "the status line reports what the last attempt found" do
     stub_nightscout
     patch nightscout_connection_path,
@@ -162,7 +187,7 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
     stub_request(:get, %r{#{URL}/api/v1/status.json}).to_return(body: '{"status":"ok"}', headers: json)
     stub_request(:get, %r{#{URL}/api/v1/profile.json})
       .to_return(body: [ { "store" => { "D" => { "timezone" => "Europe/Oslo" } } } ].to_json, headers: json)
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_return(body: entries.to_json, headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: entries.to_json, headers: json)
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
   end
 end

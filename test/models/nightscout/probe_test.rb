@@ -8,7 +8,7 @@ class Nightscout::ProbeTest < ActiveSupport::TestCase
     stub_request(:get, %r{#{URL}/api/v1/profile.json}).to_return(
       body: [ { "store" => { "D" => { "timezone" => "Europe/Oslo" } } } ].to_json, headers: json
     )
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_return(
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(
       body: [ { "_id" => "a", "date" => 1_755_000_000_000, "sgv" => 120 } ].to_json, headers: json
     )
 
@@ -24,7 +24,7 @@ class Nightscout::ProbeTest < ActiveSupport::TestCase
   test "an instance with no readings ever is flagged as an empty source" do
     stub_request(:get, %r{#{URL}/api/v1/status.json}).to_return(body: "{}", headers: json)
     stub_request(:get, %r{#{URL}/api/v1/profile.json}).to_return(body: "[]", headers: json)
-    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
 
     result = Nightscout::Probe.run(url: URL, secret: nil)
 
