@@ -98,6 +98,8 @@ body{
 .avatar-button{
   appearance:none;background:none;border:none;padding:2px;margin-left:4px;
   cursor:pointer;border-radius:var(--radius-pill);display:flex;align-items:center;
+  /* It is a link, and the initials inside were picking up its underline. */
+  text-decoration:none;
 }
 .avatar-button[aria-current="page"]{box-shadow:0 0 0 2px var(--green-500)}
 
@@ -163,19 +165,13 @@ body{
 }
 .layout--stretch{align-items:stretch}
 
-/* The prototype's page fills the viewport, and that is what makes a calendar
-   row 162px tall rather than the 132px minimum and stretches the rail's tiles
-   to the height of the column beside them. The diary only: the prototype sets
-   the rail to height:100% for `basics` and leaves it auto everywhere else. */
-.shell--fill{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
-.shell--fill > .layout--stretch{flex:1;min-height:0}
-.layout--stretch > .card{display:flex;flex-direction:column}
-.layout--stretch .card__body{flex:1;display:flex;flex-direction:column;min-height:0}
-.layout--stretch .calendar--desktop{flex:1}
+/* The rail stretches to the column beside it, so the calendar's height carries
+   it — no viewport stretch. Tying the grid to the viewport instead made a row
+   anything from 132 to 200 depending on the window, while the prototype's is
+   the same 162 at every window size. */
 @media (max-width:859px){
   /* Stacked: the rail sits under the calendar and takes its own height, as in
      the prototype, where railHeight is auto once the columns collapse. */
-  .shell--fill{display:block}
   .layout--stretch .rail{height:auto}
 }
 @media (max-width:1199px){.layout{grid-template-columns:minmax(0,1fr) 258px}}
@@ -360,7 +356,7 @@ body{
 
 .day-cell{
   position:relative;background:var(--tint-cool);border-radius:var(--radius-card);
-  padding:13px 14px 15px;min-height:132px;display:flex;flex-direction:column;gap:6px;
+  padding:13px 14px 15px;min-height:162px;display:flex;flex-direction:column;gap:6px;
   cursor:pointer;border:var(--border-1) solid transparent;text-align:left;
   font-family:var(--font-sans);appearance:none;width:100%;
   transition:background-color var(--dur-base) var(--ease-out),
@@ -372,8 +368,13 @@ body{
    off — is already in a laid-out grid, so replaying the entrance animation
    reads as the card blinking out and back. */
 .day-cell--quiet{animation:none}
-@media (max-width:1199px){.day-cell{padding:11px 12px 13px;min-height:118px}}
-@media (max-width:639px){.day-cell{padding:8px 7px 10px;min-height:96px}}
+/* The prototype's cellMinH is 132/118/96, but it renders inside a fixed 857px
+   frame that stretches the grid's rows about 22% past it — measured 162 at 1440
+   and 144 at 1100. Those rendered heights are the ones to match, so they are
+   the minimum here and the viewport can still stretch them further. Taking the
+   stretch alone made a row anything from 132 to 192 depending on the window. */
+@media (max-width:1199px){.day-cell{padding:11px 12px 13px;min-height:144px}}
+@media (max-width:639px){.day-cell{padding:8px 7px 10px;min-height:118px}}
 .day-cell:hover{background:var(--surface-hover)}
 .day-cell__open{position:absolute;inset:0;z-index:1;border-radius:var(--radius-card)}
 .day-cell__row,.day-cell__tags,.day-cell__foot{position:relative;z-index:2}

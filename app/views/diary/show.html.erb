@@ -1,7 +1,4 @@
 <% content_for :title, "Diary" %>
-<%# The calendar's rows and the rail's tiles stretch to the viewport here, the
-    way the prototype's do. %>
-<% content_for :shell_class, "shell--fill" %>
 <% content_for :header_left do %>
   <%= render "shared/period_control", window: @window %>
 <% end %>

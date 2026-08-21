@@ -174,4 +174,33 @@ class DiaryCalendarTest < ApplicationSystemTestCase
 
     assert_selector ".rail-tile--tir .bar-svg--tween", visible: :all
   end
+  # The prototype renders inside a fixed 857px frame, which stretches its rows
+  # about 22% past the 132px minimum in its own CSS: 162px at this width, and
+  # the same at every window height. Tying ours to the viewport instead gave
+  # anything from 132 to 200, so the rendered heights are the minimum here.
+  test "a calendar row is as tall as the prototype's, whatever the window" do
+    row_height = -> do
+      visit diary_path
+      assert_selector ".day-cell"
+      page.evaluate_script(
+        "Math.round(document.querySelector('.calendar--desktop .day-cell')" \
+        ".getBoundingClientRect().height)")
+    end
+
+    resize_to DESKTOP
+    assert_in_delta 162, row_height.call, 1
+
+    page.driver.browser.manage.window.resize_to(1440, 780)
+    assert_in_delta 162, row_height.call, 1
+
+    page.driver.browser.manage.window.resize_to(1100, 900)
+    assert_in_delta 144, row_height.call, 1
+  end
+
+  test "the avatar carries no underline" do
+    visit diary_path
+
+    assert_equal "none", page.evaluate_script(
+      "getComputedStyle(document.querySelector('.avatar-button')).textDecorationLine")
+  end
 end
