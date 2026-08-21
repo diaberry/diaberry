@@ -1,0 +1,74 @@
+require "test_helper"
+
+class NightscoutJobsTest < ActiveJob::TestCase
+  URL = "https://mia-cgm.example.com".freeze
+
+  setup do
+    @user = create_user(timezone: "UTC")
+    Current.user = @user
+    Nightscout::Backfill.clear_progress
+  end
+
+  test "the backfill job does nothing without a connection" do
+    assert_nothing_raised { BackfillJob.perform_now }
+  end
+
+  test "the backfill job imports through the connection" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok")
+    stub_all(entries: [ { "_id" => "a", "date" => (Time.utc(2026, 8, 18, 12).to_f * 1000).round, "sgv" => 120 } ])
+
+    BackfillJob.perform_now
+
+    assert_equal 1, GlucoseReading.count
+  end
+
+  test "the sync job stands aside while a backfill is running" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok")
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY, { state: "running", days: 14 })
+    stub_all(entries: [])
+
+    SyncNightscoutJob.perform_now
+
+    assert_not_requested :get, %r{#{URL}/api/v1/entries}
+  end
+
+  test "the sync job runs when no backfill is in flight" do
+    connection = @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok",
+                                                     last_synced_at: 1.day.ago)
+    stub_all(entries: [])
+
+    SyncNightscoutJob.perform_now
+
+    assert_requested :get, %r{#{URL}/api/v1/entries}, times: 1
+    assert_equal "ok", connection.reload.status
+  end
+
+  test "the recompute job brings stale aggregates in line with the current range" do
+    day = Date.new(2026, 8, 18)
+    GlucoseReading.import([
+      { measured_at: day.in_time_zone("UTC").beginning_of_day + 8.hours, value_mgdl: 80,
+        source_uid: "x", day: day }
+    ])
+    DayStat.recompute(day, user: @user)
+    assert_in_delta 100.0, DayStat.find_by!(day: day).pct_target, 0.001
+
+    @user.update!(low_mgdl: 100.0, high_mgdl: 200.0)
+    RecomputeDayStatsJob.perform_now
+
+    stat = DayStat.find_by!(day: day)
+    assert_in_delta 100.0, stat.pct_low, 0.001
+    assert_in_delta 100.0, stat.range_low_mgdl, 0.001
+    assert_empty DayStat.stale_for(100.0, 200.0)
+  end
+
+  private
+
+  def stub_all(entries:)
+    json = { "Content-Type" => "application/json" }
+    stub_request(:get, %r{#{URL}/api/v1/status.json}).to_return(body: "{}", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/profile.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/entries/sgv.json})
+      .to_return({ body: entries.to_json, headers: json }, { body: "[]", headers: json })
+  end
+end

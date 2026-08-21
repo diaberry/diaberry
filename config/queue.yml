@@ -1,9 +1,11 @@
+# Three queues by priority: backfill walks the history one job at a time,
+# default carries the twelve-hourly sync, low carries recomputes and cleanup.
 default: &default
   dispatchers:
     - polling_interval: 1
       batch_size: 500
   workers:
-    - queues: "*"
+    - queues: [ default, backfill, low ]
       threads: 3
       processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
       polling_interval: 1

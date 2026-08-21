@@ -1,0 +1,89 @@
+module Nightscout
+  # The initial import: walk backwards from now in 7-day windows until 90 days
+  # are covered, or until the source plainly has nothing older (PLAN §5.4).
+  class Backfill
+    WINDOW_DAYS = 7
+    TARGET_DAYS = 90
+    EMPTY_WINDOW_TOLERANCE = 3
+
+    PROGRESS_KEY = "diaberry:backfill:progress".freeze
+    PROGRESS_TTL = 6.hours
+
+    def self.progress = Rails.cache.read(PROGRESS_KEY)
+
+    def self.running? = progress.present? && progress[:state] == "running"
+
+    def self.clear_progress = Rails.cache.delete(PROGRESS_KEY)
+
+    def initialize(connection, client: nil, user: User.sole_user)
+      @connection = connection
+      @user = user
+      @importer = Importer.new(connection, client: client, user: user)
+    end
+
+    def run
+      publish(state: "running", days: 0)
+      @importer.import_basal_profiles
+
+      finish = Time.current + 1.day
+      covered = 0
+      empty_windows = 0
+      any_data = false
+
+      while covered < TARGET_DAYS
+        window_end = finish - covered.days
+        window_start = window_end - WINDOW_DAYS.days
+
+        before = @importer.readings_imported
+        @importer.import_entries(from: window_start, to: window_end)
+        @importer.import_treatments(from: window_start, to: window_end)
+        got_something = @importer.readings_imported > before
+
+        any_data ||= got_something
+        empty_windows = got_something ? 0 : empty_windows + 1
+
+        covered += WINDOW_DAYS
+        @importer.recompute_touched_days
+        publish(state: "running", days: [ covered, TARGET_DAYS ].min)
+
+        break if any_data && empty_windows >= EMPTY_WINDOW_TOLERANCE
+      end
+
+      @importer.recompute_touched_days
+      finalize(any_data)
+      publish(state: "done", days: TARGET_DAYS)
+      any_data
+    rescue Unauthorized => e
+      fail_with("unauthorized", e)
+    rescue Error => e
+      fail_with("unreachable", e)
+    end
+
+    private
+
+    def finalize(any_data)
+      oldest = [ @importer.oldest_seen, GlucoseReading.minimum(:measured_at) ].compact.min
+      @connection.update!(
+        status: "ok",
+        auth_kind: @importer.auth_kind,
+        last_synced_at: Time.current,
+        last_error: nil,
+        empty_source: !any_data,
+        oldest_data_at: oldest
+      )
+    end
+
+    def fail_with(status, error)
+      @connection.update!(status: status, last_error: error.message)
+      publish(state: "failed", days: 0, error: error.message)
+      false
+    end
+
+    def publish(state:, days:, error: nil)
+      Rails.cache.write(PROGRESS_KEY,
+                        { state: state, days: days, target: TARGET_DAYS, error: error,
+                          updated_at: Time.current },
+                        expires_in: PROGRESS_TTL)
+    end
+  end
+end

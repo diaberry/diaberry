@@ -1,0 +1,137 @@
+require "net/http"
+
+module Nightscout
+  Error = Class.new(StandardError)
+  Unauthorized = Class.new(Error)
+  Unreachable  = Class.new(Error)
+  BadResponse  = Class.new(Error)
+
+  # One PORO around Net::HTTP. Nightscout API v1 is used throughout because it
+  # is the one version every instance speaks, including Heroku-era ones
+  # (PLAN §5.1).
+  class Client
+    TIMEOUT = 15
+    PAGE_SIZE = 1000
+    MAX_REDIRECTS = 2
+
+    # Access tokens look like "reader-1a2b3c4d5e6f7a8b"; API secrets do not.
+    TOKEN_SHAPE = /\A[a-z0-9_.-]+-[0-9a-f]{8,}\z/i
+
+    attr_reader :auth_kind
+
+    def initialize(url:, secret: nil, auth_kind: nil)
+      @url = url.to_s.sub(%r{/+\z}, "")
+      @secret = secret.presence
+      @auth_kind = auth_kind.presence || guess_auth_kind
+    end
+
+    def status = get("/api/v1/status.json")
+
+    # Nightscout filters entries on `date`, an epoch in milliseconds.
+    def entries(from:, to:, count: PAGE_SIZE)
+      get("/api/v1/entries/sgv.json",
+          { "find[date][$gte]" => ms(from), "find[date][$lt]" => ms(to), "count" => count })
+    end
+
+    # Treatments filter on `created_at`, an ISO 8601 string.
+    def treatments(from:, to:, count: PAGE_SIZE)
+      get("/api/v1/treatments.json",
+          { "find[created_at][$gte]" => iso(from), "find[created_at][$lt]" => iso(to), "count" => count })
+    end
+
+    def profiles = get("/api/v1/profile.json")
+
+    # Does this URL and secret work? Returns the auth kind that did, and
+    # remembers it, or raises Unauthorized / Unreachable.
+    def verify!
+      try_status
+      @auth_kind
+    end
+
+    private
+
+    def guess_auth_kind
+      return nil if @secret.nil?
+      @secret.match?(TOKEN_SHAPE) ? "token" : "api_secret"
+    end
+
+    # On a 401 the other scheme is tried once, and whichever worked is kept
+    # (PLAN §5.2).
+    def try_status
+      status
+    rescue Unauthorized
+      raise if @secret.nil?
+      @auth_kind = @auth_kind == "token" ? "api_secret" : "token"
+      status
+    end
+
+    def get(path, query = {}, redirects_left: MAX_REDIRECTS)
+      uri = build_uri(path, query)
+      response = perform(uri)
+
+      case response
+      when Net::HTTPSuccess          then parse(response.body)
+      when Net::HTTPUnauthorized, Net::HTTPForbidden
+        raise Unauthorized, "Nightscout said the secret is wrong."
+      when Net::HTTPRedirection
+        follow(response, path, query, redirects_left)
+      when Net::HTTPNotFound
+        raise BadResponse, "Nightscout does not answer at #{path}."
+      else
+        raise BadResponse, "Nightscout answered #{response.code}."
+      end
+    end
+
+    def follow(response, path, query, redirects_left)
+      raise BadResponse, "Nightscout redirected too many times." if redirects_left <= 0
+      target = URI.parse(response["location"].to_s)
+      # The sync never follows a redirect off the configured host (PLAN §6.5).
+      raise BadResponse, "Nightscout redirected somewhere else." if target.host && target.host != host
+      get(path, query, redirects_left: redirects_left - 1)
+    end
+
+    def perform(uri)
+      http = Net::HTTP.new(uri.host, uri.port)
+      http.use_ssl = uri.scheme == "https"
+      http.open_timeout = TIMEOUT
+      http.read_timeout = TIMEOUT
+      http.request(build_request(uri))
+    rescue Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ETIMEDOUT, SocketError,
+           Net::OpenTimeout, Net::ReadTimeout, OpenSSL::SSL::SSLError => e
+      raise Unreachable, "That address didn't answer. (#{e.class.name.demodulize})"
+    end
+
+    def build_request(uri)
+      request = Net::HTTP::Get.new(uri)
+      request["Accept"] = "application/json"
+      request["User-Agent"] = "Diaberry/#{Diaberry::VERSION}"
+      request["api-secret"] = Digest::SHA1.hexdigest(@secret) if @auth_kind == "api_secret" && @secret
+      request
+    end
+
+    def build_uri(path, query)
+      uri = URI.parse("#{@url}#{path}")
+      raise BadResponse, "That is not a web address." unless uri.is_a?(URI::HTTP)
+      params = query.compact
+      params["token"] = @secret if @auth_kind == "token" && @secret
+      uri.query = URI.encode_www_form(params) if params.any?
+      uri
+    end
+
+    def host
+      URI.parse(@url).host
+    rescue URI::InvalidURIError
+      nil
+    end
+
+    def parse(body)
+      return [] if body.blank?
+      JSON.parse(body)
+    rescue JSON::ParserError
+      raise BadResponse, "Nightscout sent something that is not JSON."
+    end
+
+    def ms(time) = (time.to_f * 1000).round
+    def iso(time) = time.utc.iso8601
+  end
+end
