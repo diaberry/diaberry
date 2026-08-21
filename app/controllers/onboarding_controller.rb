@@ -1,16 +1,229 @@
 class OnboardingController < ApplicationController
+  include WebauthnCeremony
+
   layout "plain"
 
   allow_without_account
   before_action :refuse_once_an_account_exists
+  before_action :load_state
 
   def show
+    @step = requested_step
+    @created = params[:created].present?
+  end
+
+  def update
+    @step = requested_step
+
+    case params[:action_name]
+    when "back"   then redirect_to_step(@state.previous_step(@step))
+    when "skip"   then skip_step
+    when "create" then create_account
+    when "stay"   then apply_and_stay
+    else advance
+    end
   end
 
   private
 
-  # Onboarding is unreachable the moment an account exists (PLAN §6.1).
+  def requested_step
+    step = params[:step].presence_in(Onboarding::State::STEPS) || "welcome"
+    # You cannot skip ahead to the summary before there is anything to summarise.
+    step == "done" && !@state.ready_to_create? ? "name" : step
+  end
+
+  def advance
+    return connect_nightscout if @step == "nightscout"
+
+    ok = apply_step
+    return render :show, status: :unprocessable_entity unless ok && @state.complete?(@step)
+    redirect_to_step(@state.next_step(@step))
+  end
+
+  def apply_and_stay
+    apply_step
+    redirect_to_step(@step)
+  end
+
+  # Skipping a step forgets whatever half-answer it holds.
+  def skip_step
+    case @step
+    when "photo" then @state.photo_signed_id = nil
+    when "dob"   then @state.dob_day = @state.dob_month = @state.dob_year = nil
+    end
+    @state.save(session)
+    redirect_to_step(@state.next_step(@step))
+  end
+
+  # Only what this request actually sent is applied: the choice-card steps post
+  # a single button value, and Continue posts the form without it.
+  def apply_step
+    ok =
+      case @step
+      when "name"       then apply_name
+      when "photo"      then attach_photo
+      when "dob"        then apply_dob
+      when "type"       then apply_type
+      when "units"      then apply_units
+      when "target"     then apply_target
+      when "nightscout" then apply_nightscout_fields
+      else true
+      end
+    @state.timezone = field(:timezone).presence || @state.timezone
+    @state.save(session)
+    ok
+  end
+
+  def apply_name
+    @state.name = field(:name).to_s.strip if params[:onboarding]&.key?(:name)
+    true
+  end
+
+  def field(name) = params.dig(:onboarding, name)
+
+  def attach_photo
+    file = field(:photo)
+    return true if file.blank?
+    blob = ActiveStorage::Blob.create_and_upload!(io: file.open, filename: file.original_filename,
+                                                 content_type: file.content_type)
+    @state.photo_signed_id = blob.signed_id
+    true
+  end
+
+  def apply_dob
+    return true unless params[:onboarding]&.key?(:dob_day)
+
+    @state.dob_day = digits(field(:dob_day), 2)
+    @state.dob_month = digits(field(:dob_month), 2)
+    @state.dob_year = digits(field(:dob_year), 4)
+    return true unless @state.date_of_birth_given?
+
+    if @state.date_of_birth.nil?
+      flash.now[:alert] = "That is not a date. Check the day, month and year."
+      false
+    elsif @state.date_of_birth > Date.current
+      flash.now[:alert] = "That date is in the future."
+      false
+    else
+      true
+    end
+  end
+
+  def digits(value, length) = value.to_s.gsub(/\D/, "").first(length).presence
+
+  def apply_type
+    if params[:onboarding]&.key?(:diabetes_type)
+      @state.diabetes_type = field(:diabetes_type).presence_in(User::DIABETES_TYPES)
+    end
+    if params[:onboarding]&.key?(:diagnosis_year)
+      year = field(:diagnosis_year).presence
+      @state.diagnosis_year = year && year.to_i.between?(1900, Date.current.year) ? year.to_i : nil
+    end
+    true
+  end
+
+  # Everything after this step re-renders in the chosen unit; the stored
+  # numbers never move, because they are mg/dL underneath.
+  def apply_units
+    @state.units = field(:units).presence_in(Glucose::Units::ALL) || @state.units
+    true
+  end
+
+  def apply_target
+    case field(:bump)
+    when "low_up"    then step_range(:low_mgdl, 1)
+    when "low_down"  then step_range(:low_mgdl, -1)
+    when "high_up"   then step_range(:high_mgdl, 1)
+    when "high_down" then step_range(:high_mgdl, -1)
+    when "reset"     then @state.low_mgdl, @state.high_mgdl = 70.0, 180.0
+    end
+    true
+  end
+
+  def step_range(attribute, direction)
+    units = @state.units
+    step = Glucose::Units.step_mgdl(units) * direction
+    value = @state.public_send(attribute) + step
+    gap = Glucose::Units.min_gap_mgdl
+
+    if attribute == :low_mgdl
+      bounds = Glucose::Units.low_bounds_mgdl
+      ceiling = [ @state.high_mgdl - gap, bounds.end ].min
+      @state.low_mgdl = Glucose::Units.snap(value.clamp(bounds.begin, ceiling), units: units)
+    else
+      bounds = Glucose::Units.high_bounds_mgdl
+      floor = [ @state.low_mgdl + gap, bounds.begin ].max
+      @state.high_mgdl = Glucose::Units.snap(value.clamp(floor, bounds.end), units: units)
+    end
+  end
+
+  def apply_nightscout_fields
+    return true unless params[:onboarding]&.key?(:nightscout_url)
+    @state.nightscout_url = field(:nightscout_url).to_s.strip
+    @state.nightscout_secret = field(:nightscout_secret).to_s.strip.presence
+    @state.nightscout_status = nil
+    true
+  end
+
+  # Continue on the Nightscout step probes the instance inline, so the user
+  # finds out here rather than after the account exists (PLAN §5.3).
+  def connect_nightscout
+    apply_nightscout_fields
+    if @state.nightscout_url.blank?
+      flash.now[:alert] = "Paste the address of your Nightscout site."
+      return render :show, status: :unprocessable_entity
+    end
+
+    result = Nightscout::Probe.run(url: normalized_url, secret: @state.nightscout_secret)
+    @state.nightscout_url = normalized_url
+    @state.nightscout_status = result.status
+    @state.nightscout_auth_kind = result.auth_kind
+    @state.nightscout_empty = result.empty_source?
+    @state.nightscout_timezone = result.timezone
+    @state.save(session)
+
+    if result.ok?
+      redirect_to_step(@state.next_step("nightscout"))
+    else
+      flash.now[:alert] = result.error
+      render :show, status: :unprocessable_entity
+    end
+  end
+
+  def normalized_url
+    NightscoutConnection.new(url: @state.nightscout_url).tap(&:valid?).url
+  end
+
+  def create_account
+    @state.timezone = field(:timezone).presence || @state.timezone
+    @state.save(session)
+
+    result = Onboarding::Completion.new(@state, credential: submitted_credential,
+                                                challenge: stashed_challenge,
+                                                user_agent: request.user_agent).run
+
+    if result.ok?
+      Onboarding::State.clear(session)
+      sign_in(result.user)
+      redirect_to onboarding_path(step: "done", created: 1)
+    else
+      flash.now[:alert] = result.error
+      @step = "done"
+      render :show, status: :unprocessable_entity
+    end
+  end
+
+  def redirect_to_step(step) = redirect_to onboarding_path(step: step)
+
+  def load_state
+    @state = Onboarding::State.load(session)
+  end
+
+  # Onboarding is unreachable the moment an account exists (PLAN §6.1) — except
+  # for the success dialog, which the freshly signed-in user still needs.
   def refuse_once_an_account_exists
-    raise ActionController::RoutingError, "Not Found" if User.exists?
+    return unless User.exists?
+    return if signed_in? && params[:created].present?
+    raise ActionController::RoutingError, "Not Found"
   end
 end

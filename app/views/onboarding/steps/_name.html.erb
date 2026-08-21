@@ -1,0 +1,6 @@
+<%= form_with url: onboarding_path(step: "name"), method: :patch, id: "onboarding-step" do |form| %>
+  <%= hidden_field_tag "onboarding[timezone]", nil, data: { timezone_target: "field" } %>
+  <%= text_field_tag "onboarding[name]", state.name, class: "input input--lg",
+        placeholder: "Your name", autofocus: true, autocomplete: "name",
+        required: true, enterkeyhint: "next" %>
+<% end %>

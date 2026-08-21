@@ -1,4 +1,3 @@
-require_relative "seeded_random"
 
 module Diaberry
   # The prototype's `day()` archetype generator, ported for development seeds

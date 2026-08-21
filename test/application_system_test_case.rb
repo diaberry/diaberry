@@ -1,0 +1,92 @@
+require "test_helper"
+
+class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
+  # The prototype's two real behaviour switches sit at 700px and 860px, so the
+  # default window is a desktop and phone tests resize explicitly (PLAN §7.2).
+  DESKTOP = [ 1440, 1000 ].freeze
+  TABLET  = [ 768, 1000 ].freeze
+  PHONE   = [ 390, 844 ].freeze
+
+  # WebAuthn binds credentials to an origin, and an RP ID has to be a domain
+  # name — so the test server answers on localhost at a fixed port.
+  Capybara.server_host = "localhost"
+  Capybara.server_port = 43_117
+  Capybara.app_host = "http://localhost:#{Capybara.server_port}"
+
+  driven_by :selenium, using: :headless_chrome, screen_size: DESKTOP do |options|
+    options.add_argument("--force-device-scale-factor=1")
+    options.add_argument("--hide-scrollbars")
+  end
+
+  setup do
+    WebAuthn.configuration.allowed_origins = [ Capybara.app_host ]
+  end
+
+  # Chrome's virtual authenticator: a real WebAuthn ceremony with no hardware.
+  def with_virtual_authenticator
+    authenticator = page.driver.browser.add_virtual_authenticator(
+      ::Selenium::WebDriver::VirtualAuthenticatorOptions.new(
+        protocol: :ctap2,
+        transport: :internal,
+        resident_key: true,
+        user_verification: true,
+        user_verified: true
+      )
+    )
+    yield authenticator
+  ensure
+    authenticator&.remove!
+  end
+
+  def forget_this_browser
+    page.driver.browser.manage.delete_all_cookies
+  end
+
+  def resize_to(size)
+    page.driver.browser.manage.window.resize_to(*size)
+  end
+
+  # Walks the wizard the way a person would.
+  def onboard_in_browser(name: "Mia Molvik", nightscout: nil)
+    visit onboarding_path
+    click_on "Set up Diaberry"
+
+    # the intro plays for a few seconds and then moves on by itself
+    assert_selector "a", text: "Skip"
+    click_on "Skip"
+
+    assert_selector "h1", text: "What is your name?"
+    fill_in "onboarding[name]", with: name
+    click_on "Continue"
+
+    assert_selector "h1", text: "Make Diaberry yours."
+    click_on "Skip for now"
+
+    assert_selector "h1", text: "When were you born?"
+    click_on "Skip for now"
+
+    assert_selector "h1", text: "Which type do you have?"
+    find("button.choice", text: "Type 1").click
+    assert_selector "button.choice[aria-pressed=true]", text: "Type 1"
+    click_on "Continue"
+
+    assert_selector "h1", text: "How do you read your sugar?"
+    find("button.choice", text: "mmol/L").click
+    assert_selector "button.choice[aria-pressed=true]", text: "mmol/L"
+    click_on "Continue"
+
+    assert_selector "h1", text: "What is your range?"
+    click_on "Continue"
+
+    assert_selector "h1", text: "Where are your readings?"
+    if nightscout
+      fill_in "onboarding[nightscout_url]", with: nightscout
+      click_on "Continue"
+    else
+      visit onboarding_path(step: "done")
+    end
+
+    assert_selector "h1", text: "All done."
+    click_on "Create account with a passkey"
+  end
+end

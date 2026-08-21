@@ -1,0 +1,21 @@
+<%# The success dialog, and the encouragement to add a second device. %>
+<dialog class="dialog" open data-controller="dialog" data-dialog-dismissable-value="false">
+  <div class="dialog__wrap">
+    <div class="dialog__panel dialog__panel--wide stack stack-4 dialog__panel--padded">
+      <%= berry_mark(40) %>
+      <span class="dialog__heading">You are in<%= ", #{Current.user.first_name}" if Current.user %>.</span>
+      <p class="dialog__body-text">
+        Your readings are on their way in from Nightscout. By the time you open your diary,
+        the last three months will be waiting.
+      </p>
+      <p class="meta">
+        Add a second passkey on another device when you get a chance — it is the only way
+        back in if you lose this one.
+      </p>
+      <div class="row">
+        <%= link_to "Open my diary", root_path, class: "pill pill--primary" %>
+        <%= link_to "Add another passkey", profile_path, class: "link-button" %>
+      </div>
+    </div>
+  </div>
+</dialog>

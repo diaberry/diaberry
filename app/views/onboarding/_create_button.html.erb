@@ -1,0 +1,15 @@
+<%# The passkey ceremony. Nothing is created until the authenticator answers. %>
+<div data-controller="webauthn timezone"
+     data-webauthn-options-url-value="<%= options_passkeys_path %>"
+     data-webauthn-kind-value="create"
+     data-webauthn-pending-value="Waiting for your device…">
+  <%= form_with url: onboarding_path(step: "done"), method: :patch, data: { webauthn_target: "form" } do %>
+    <%= hidden_field_tag "action_name", "create" %>
+    <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
+    <%= hidden_field_tag "onboarding[timezone]", nil, data: { timezone_target: "field" } %>
+    <%= button_tag "Create account with a passkey", type: "button",
+          class: "pill pill--primary",
+          data: { webauthn_target: "button", action: "webauthn#start" } %>
+  <% end %>
+  <p class="field-error" hidden data-webauthn-target="error" role="alert"></p>
+</div>

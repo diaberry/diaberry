@@ -1,0 +1,18 @@
+<%= form_with url: onboarding_path(step: "nightscout"), method: :patch, id: "onboarding-step" do |form| %>
+  <div class="stack stack-3 onboard__fields">
+    <label class="field">
+      <span>Nightscout URL</span>
+      <%= text_field_tag "onboarding[nightscout_url]", state.nightscout_url, class: "input",
+            placeholder: "https://mysite.example.com", inputmode: "url",
+            autocapitalize: "off", spellcheck: false, autofocus: true %>
+    </label>
+    <label class="field">
+      <span>API secret</span>
+      <%= password_field_tag "onboarding[nightscout_secret]", state.nightscout_secret,
+            class: "input", placeholder: "Your Nightscout secret", autocomplete: "off" %>
+    </label>
+    <span class="meta">
+      We pull in the last three months, so there is something to look at straight away.
+    </span>
+  </div>
+<% end %>

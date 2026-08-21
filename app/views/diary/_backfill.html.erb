@@ -1,0 +1,11 @@
+<%# While the first import runs the diary shows how far it has got, refreshing
+    itself until the readings land (PLAN §5.4). %>
+<div class="empty-panel stack stack-4" data-controller="poll"
+     data-poll-interval-value="3000" data-poll-url-value="<%= diary_path(window_params) %>">
+  <span class="page-title">Fetching your readings from Nightscout</span>
+  <span class="meta"><%= progress[:days].to_i %> of <%= progress[:target].to_i %> days so far.</span>
+  <%= stacked_bar [ [ progress[:days].to_i, "var(--green-500)" ],
+                    [ [ progress[:target].to_i - progress[:days].to_i, 0 ].max, "transparent" ] ],
+                  height: 10, label: "Import progress" %>
+  <span class="meta">You can leave this page. It keeps going without you.</span>
+</div>

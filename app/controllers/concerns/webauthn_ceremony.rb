@@ -1,0 +1,43 @@
+# Shared plumbing for the two WebAuthn ceremonies. The gem does the
+# cryptography; this only stashes the challenge and hands back plain JSON.
+module WebauthnCeremony
+  extend ActiveSupport::Concern
+
+  CHALLENGE_KEY = :webauthn_challenge
+
+  private
+
+  def creation_options(handle:, name:, exclude: [])
+    options = WebAuthn::Credential.options_for_create(
+      user: { id: handle, name: name.presence || "Diaberry", display_name: name.presence || "Diaberry" },
+      exclude: exclude,
+      authenticator_selection: { resident_key: "required", user_verification: "required" }
+    )
+    session[CHALLENGE_KEY] = options.challenge
+    options
+  end
+
+  def request_options
+    options = WebAuthn::Credential.options_for_get(user_verification: "required")
+    session[CHALLENGE_KEY] = options.challenge
+    options
+  end
+
+  def submitted_credential
+    payload = params[:credential]
+    return nil if payload.blank?
+    WebAuthn::Credential.from_create(JSON.parse(payload))
+  rescue JSON::ParserError, TypeError
+    nil
+  end
+
+  def submitted_assertion
+    payload = params[:credential]
+    return nil if payload.blank?
+    WebAuthn::Credential.from_get(JSON.parse(payload))
+  rescue JSON::ParserError, TypeError
+    nil
+  end
+
+  def stashed_challenge = session.delete(CHALLENGE_KEY)
+end

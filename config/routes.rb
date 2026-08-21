@@ -12,6 +12,10 @@ Rails.application.routes.draw do
     post :options, on: :collection
   end
 
+  # No web escape hatch: this link only exists if someone with SSH access ran
+  # bin/rails diaberry:recovery (PLAN §6.1).
+  get "recovery/:token" => "recoveries#show", as: :recovery
+
   resource  :diary, only: :show, controller: "diary"
   resources :days,  only: :show, param: :date, constraints: { date: /\d{4}-\d{2}-\d{2}/ }
 

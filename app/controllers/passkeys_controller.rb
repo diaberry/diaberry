@@ -1,0 +1,67 @@
+class PasskeysController < ApplicationController
+  include WebauthnCeremony
+
+  # Onboarding registers the very first passkey before an account exists.
+  allow_without_account only: :options
+  before_action :require_registration_context, only: :options
+
+  rate_limit to: 10, within: 1.minute, only: [ :options, :create ],
+             with: -> { head :too_many_requests }
+
+  def options
+    if Current.user
+      render json: creation_options(handle: Current.user.webauthn_id, name: Current.user.name,
+                                    exclude: Current.user.passkeys.pluck(:external_id))
+    else
+      render json: creation_options(handle: onboarding_state.webauthn_id,
+                                    name: onboarding_state.name.presence || "Diaberry")
+    end
+  end
+
+  def create
+    credential = submitted_credential
+    challenge = stashed_challenge
+    return redirect_back_with("That did not complete. Try again.") if credential.nil? || challenge.blank?
+
+    credential.verify(challenge)
+    Current.user.passkeys.create!(
+      external_id: credential.id,
+      public_key: credential.public_key,
+      sign_count: credential.sign_count,
+      nickname: Passkey.nickname_from(request.user_agent)
+    )
+    redirect_to profile_path, notice: "That device can open Diaberry now."
+  rescue WebAuthn::Error, ActiveRecord::RecordInvalid => e
+    Rails.logger.warn("Passkey registration refused: #{e.class}")
+    redirect_back_with("That passkey could not be added.")
+  end
+
+  def update
+    passkey.update(nickname: params.expect(passkey: [ :nickname ])[:nickname])
+    redirect_to profile_path
+  end
+
+  # Never leave the account with no way in.
+  def destroy
+    if Current.user.passkeys.count <= 1
+      redirect_back_with("This is your only passkey. Add another one first.")
+    else
+      passkey.destroy!
+      redirect_to profile_path, notice: "That passkey is gone."
+    end
+  end
+
+  private
+
+  def passkey = Current.user.passkeys.find(params[:id])
+
+  def onboarding_state = Onboarding::State.load(session)
+
+  def require_registration_context
+    head :forbidden unless Current.user || (User.none? && onboarding_state.ready_to_create?)
+  end
+
+  def redirect_back_with(message)
+    redirect_to(Current.user ? profile_path : onboarding_path(step: "done"), alert: message)
+  end
+end

@@ -3,7 +3,7 @@ namespace :dev do
   task seed_synthetic: :environment do
     abort "dev:seed_synthetic never runs in production." if Rails.env.production?
 
-    require "diaberry/synthetic_day"
+
 
     days = (ENV["DAYS"] || 120).to_i
     quiet = ENV["QUIET"].present?

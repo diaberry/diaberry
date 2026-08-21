@@ -2,6 +2,7 @@ ENV["RAILS_ENV"] ||= "test"
 require_relative "../config/environment"
 require "rails/test_help"
 require "webmock/minitest"
+require "webauthn/fake_client"
 
 # Diaberry never talks to the outside world in tests. Nightscout is stubbed
 # per test; anything unstubbed is a bug worth failing on.
@@ -12,6 +13,10 @@ module ActiveSupport
     parallelize(workers: :number_of_processors)
 
     fixtures :all
+
+    # The cache carries rate-limit counters and backfill progress; tests must
+    # not inherit either from the test before.
+    setup { Rails.cache.clear }
 
     # The one account, built the way onboarding builds it.
     def create_user(**overrides)
@@ -42,10 +47,61 @@ end
 
 module ActionDispatch
   class IntegrationTest
-    # Bypasses the passkey ceremony: puts a verified session in the jar.
+    # Everything here drives the real WebAuthn ceremonies through
+    # webauthn-ruby's fake authenticator. The app has no test-only sign-in
+    # route, so there is no back door to keep out of production.
+    def fake_authenticator
+      @fake_authenticator ||= WebAuthn::FakeClient.new(WebAuthn.configuration.allowed_origins.first)
+    end
+
+    # Walks the wizard and finishes it with a passkey; leaves you signed in.
+    def onboard!(name: "Mia Molvik", steps: {})
+      patch onboarding_path(step: "name"), params: { onboarding: { name: name } }
+      steps.each { |step, fields| patch onboarding_path(step: step), params: { onboarding: fields } }
+
+      patch onboarding_path(step: "done"),
+            params: { action_name: "create", credential: created_credential.to_json,
+                      onboarding: { timezone: "Europe/Oslo" } }
+      User.sole_user
+    end
+
+    # A user that already exists, plus a passkey the fake authenticator can use.
+    def create_user_with_passkey(**overrides)
+      user = create_user(**overrides)
+      credential = WebAuthn::Credential.from_create(raw_creation_credential)
+      user.passkeys.create!(external_id: credential.id, public_key: credential.public_key,
+                            sign_count: credential.sign_count, nickname: "Test device")
+      user
+    end
+
+    # The real sign-in ceremony: options, then a signed assertion.
+    def sign_in_with_passkey
+      post options_session_path
+      credential = fake_authenticator.get(challenge: response.parsed_body["challenge"])
+      post session_path, params: { credential: credential.to_json }
+    end
+
     def sign_in_as(user)
-      post session_path, params: { test_user_id: user.id }
-      follow_redirect! if response.redirect?
+      create_passkey_for(user) if user.passkeys.none?
+      sign_in_with_passkey
+    end
+
+    private
+
+    def created_credential
+      post options_passkeys_path
+      fake_authenticator.create(challenge: response.parsed_body["challenge"])
+    end
+
+    def raw_creation_credential
+      challenge = WebAuthn::Credential.options_for_create(user: { id: "x", name: "x" }).challenge
+      fake_authenticator.create(challenge: challenge)
+    end
+
+    def create_passkey_for(user)
+      credential = WebAuthn::Credential.from_create(raw_creation_credential)
+      user.passkeys.create!(external_id: credential.id, public_key: credential.public_key,
+                            sign_count: credential.sign_count, nickname: "Test device")
     end
   end
 end

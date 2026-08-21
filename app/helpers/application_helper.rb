@@ -33,6 +33,12 @@ module ApplicationHelper
            rounded: rounded, label: label
   end
 
+  # Formatting in a unit that is not the signed-in user's — onboarding has no
+  # user yet, and reports render in whatever the report was made with.
+  def glucose_in(mgdl, units, with_unit: false)
+    Glucose::Units.format(mgdl, units: units, with_unit: with_unit)
+  end
+
   def glucose(mgdl, with_unit: false)
     Glucose::Units.format(mgdl, units: Current.user&.units || Glucose::Units::MMOL, with_unit: with_unit)
   end

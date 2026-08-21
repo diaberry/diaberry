@@ -1,0 +1,27 @@
+<div class="onboard__foot">
+  <% if %w[welcome intro].include?(step) %>
+    <% if step == "welcome" %>
+      <%= button_to "Set up Diaberry", onboarding_path(step: "welcome"), method: :patch,
+            class: "pill pill--primary" %>
+    <% else %>
+      <%= link_to "Skip", onboarding_path(step: "name"), class: "link-button" %>
+    <% end %>
+  <% else %>
+    <%= button_to "Back", onboarding_path(step: step), method: :patch,
+          params: { action_name: "back" }, class: "link-button" %>
+
+    <div class="onboard__foot-right">
+      <% if %w[photo dob].include?(step) %>
+        <%= button_to "Skip for now", onboarding_path(step: step), method: :patch,
+              params: { action_name: "skip" }, class: "link-button" %>
+      <% end %>
+
+      <% if step == "done" %>
+        <%= render "onboarding/create_button", state: state %>
+      <% else %>
+        <%= submit_tag "Continue", form: "onboarding-step", class: "pill pill--primary",
+              data: { disable_with: "Continue" } %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

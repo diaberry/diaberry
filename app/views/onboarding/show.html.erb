@@ -1,18 +1,40 @@
-<% content_for :title, "Welcome" %>
-<div class="onboard onboard--welcome">
+<% content_for :title, @step == "welcome" ? "Welcome" : "Set up Diaberry" %>
+<div class="onboard <%= "onboard--welcome" if @step == "welcome" %>">
   <div class="onboard__inner">
-    <div class="onboard__card onboard__card--plain">
-      <div class="onboard__step onboard__step--plain">
-        <div class="onboard__hero">
-          <%= berry_mark(84) %>
-          <span>Diabetes data, made simple.</span>
-        </div>
+    <% unless @step == "welcome" %>
+      <%= berry_mark(76, ring: @state.progress(@step)) %>
+    <% end %>
+
+    <div class="onboard__card <%= "onboard__card--plain" if %w[welcome intro].include?(@step) %>">
+      <div class="onboard__step <%= "onboard__step--plain" if %w[welcome intro].include?(@step) %>">
+        <%= render "shared/flash" %>
+
+        <% unless %w[welcome intro].include?(@step) %>
+          <div class="onboard__head">
+            <h1><%= Onboarding::COPY.dig(@step, :title) %></h1>
+            <% if (blurb = Onboarding::COPY.dig(@step, :blurb)).present? %>
+              <p><%= blurb %></p>
+            <% end %>
+          </div>
+        <% end %>
+
+        <%= render "onboarding/steps/#{@step}", state: @state %>
       </div>
-      <div class="onboard__foot">
-        <button type="button" class="pill pill--primary">Set up Diaberry</button>
-      </div>
+
+      <% unless %w[welcome intro].include?(@step) %>
+        <div class="onboard__rule"></div>
+      <% end %>
+
+      <%= render "onboarding/footer", state: @state, step: @step %>
     </div>
-    <span class="onboard__signin">Been here before?
-      <%= link_to "Sign in with your passkey", new_session_path %></span>
+
+    <% if @step == "welcome" %>
+      <span class="onboard__signin">Been here before?
+        <%= link_to "Sign in with your passkey", new_session_path %></span>
+    <% end %>
   </div>
 </div>
+
+<% if @created %>
+  <%= render "onboarding/created", state: @state %>
+<% end %>

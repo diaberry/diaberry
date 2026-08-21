@@ -1,0 +1,77 @@
+require "application_system_test_case"
+
+class OnboardingFlowTest < ApplicationSystemTestCase
+  test "a fresh install onboards, registers a passkey and lands in the diary" do
+    with_virtual_authenticator do
+      onboard_in_browser
+
+      assert_text "You are in, Mia."
+      click_on "Open my diary"
+
+      assert_current_path root_path
+      assert_selector ".tabs a[aria-current=page]", text: "Diary"
+      assert_equal 1, Passkey.count
+      assert_equal "Mia Molvik", User.sole_user.name
+      assert_equal "t1", User.sole_user.diabetes_type
+    end
+  end
+
+  test "the second visit needs the passkey, and the passkey works" do
+    with_virtual_authenticator do
+      onboard_in_browser
+      assert_text "You are in, Mia."
+
+      click_on "Open my diary"
+      assert_current_path root_path
+
+      forget_this_browser
+      visit diary_path
+      assert_current_path new_session_path
+      assert_text "Welcome back."
+
+      click_on "Sign in with your passkey"
+
+      assert_current_path root_path
+    end
+  end
+
+  test "onboarding is gone once the account exists" do
+    with_virtual_authenticator do
+      onboard_in_browser
+      click_on "Open my diary"
+    end
+
+    visit onboarding_path
+
+    assert_no_text "Diabetes data, made simple."
+  end
+
+  test "the progress ring fills as the wizard advances" do
+    visit onboarding_path(step: "name")
+    first_dash = ring_progress
+
+    fill_in "onboarding[name]", with: "Mia Molvik"
+    click_on "Continue"
+    assert_selector "h1", text: "Make Diaberry yours."
+
+    assert_operator ring_progress, :>, first_dash
+  end
+
+  def ring_progress
+    find(".berry-ring circle:last-of-type")[:"stroke-dasharray"].split(" ").first.to_f
+  end
+
+  test "the target range preview recolours as the band moves" do
+    visit onboarding_path(step: "target")
+
+    assert_selector "#range-low", text: "3.9 mmol/L"
+    in_range_before = all("circle[fill*='green-500']").size
+
+    12.times do |i|
+      find("button[value='low_up']").click
+      assert_selector "#range-low", text: format("%.1f mmol/L", 4.0 + i * 0.1)
+    end
+
+    assert_operator all("circle[fill*='green-500']").size, :<, in_range_before
+  end
+end

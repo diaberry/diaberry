@@ -1,1 +1,39 @@
-<div class="card"><p class="page-title">Coming soon.</p></div>
+<% content_for :title, "Profile" %>
+<% content_for :header_left do %>
+  <%= link_to root_path, class: "pill" do %>
+    <span class="pill__chevron" aria-hidden="true">‹</span>Back to your data
+  <% end %>
+<% end %>
+
+<div class="layout layout--full">
+  <div class="card">
+    <div class="stack stack-6">
+      <div class="row row-wrap">
+        <%= avatar_for Current.user, size: 72 %>
+        <div class="stack stack-2">
+          <span class="page-title"><%= Current.user.name %></span>
+          <span class="meta"><%= [ age_chip, type_chip ].compact.join(" · ") %></span>
+        </div>
+        <span class="spacer"></span>
+        <%= button_to "Log out", session_path, method: :delete, class: "pill" %>
+      </div>
+
+      <%= render "shared/section_rule", label: "My passkeys" %>
+      <div class="stack stack-3">
+        <% Current.user.passkeys.recent.each do |passkey| %>
+          <div class="row">
+            <span><%= passkey.display_nickname %></span>
+            <span class="spacer"></span>
+            <span class="meta">
+              added <%= l passkey.created_at.to_date, format: "%-d %b %Y" %><%=
+                ", last used #{time_ago_in_words(passkey.last_used_at)} ago" if passkey.last_used_at %>
+            </span>
+          </div>
+        <% end %>
+        <%= render "profile/add_passkey" %>
+      </div>
+
+      <p class="meta">The rest of this page arrives with the profile screen.</p>
+    </div>
+  </div>
+</div>

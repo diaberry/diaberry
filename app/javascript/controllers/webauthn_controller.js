@@ -1,0 +1,134 @@
+import { Controller } from "@hotwired/stimulus"
+
+// Runs the two WebAuthn ceremonies. The server builds the options and does all
+// the cryptography; this controller only moves bytes between the browser's
+// authenticator and a hidden form field, then submits the form so Rails keeps
+// its CSRF token and Turbo redirect.
+export default class extends Controller {
+  static targets = ["button", "error", "form", "credential"]
+  static values = {
+    optionsUrl: String,
+    kind: { type: String, default: "create" },
+    pending: { type: String, default: "One moment…" }
+  }
+
+  async start(event) {
+    event.preventDefault()
+    if (!window.PublicKeyCredential) {
+      this.fail("This browser cannot use passkeys. Try Safari, Chrome or Edge.")
+      return
+    }
+
+    const label = this.hasButtonTarget ? this.buttonTarget.textContent : null
+    this.busy(true)
+
+    try {
+      const options = await this.fetchOptions()
+      const credential = this.kindValue === "create"
+        ? await navigator.credentials.create({ publicKey: this.decodeCreate(options) })
+        : await navigator.credentials.get({ publicKey: this.decodeGet(options) })
+
+      if (!credential) throw new Error("empty")
+
+      this.credentialTarget.value = JSON.stringify(this.encode(credential))
+      this.formTarget.requestSubmit()
+    } catch (error) {
+      this.busy(false, label)
+      this.fail(this.message(error))
+    }
+  }
+
+  async fetchOptions() {
+    const response = await fetch(this.optionsUrlValue, {
+      method: "POST",
+      headers: {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "X-CSRF-Token": document.querySelector("meta[name=csrf-token]")?.content || ""
+      }
+    })
+    if (!response.ok) throw new Error("options")
+    return await response.json()
+  }
+
+  busy(on, label) {
+    if (!this.hasButtonTarget) return
+    this.buttonTarget.disabled = on
+    if (on) this.buttonTarget.textContent = this.pendingValue
+    else if (label) this.buttonTarget.textContent = label
+  }
+
+  fail(text) {
+    if (!this.hasErrorTarget) return
+    this.errorTarget.textContent = text
+    this.errorTarget.hidden = false
+  }
+
+  message(error) {
+    if (error.name === "NotAllowedError") return "That was cancelled. Try again when you are ready."
+    if (error.name === "InvalidStateError") return "This device already has a passkey for Diaberry."
+    if (error.name === "SecurityError") return "Passkeys need the address you set as APP_ORIGIN."
+    return "That did not work. Try again."
+  }
+
+  // ---- encoding helpers -------------------------------------------------
+
+  decodeCreate(options) {
+    const publicKey = { ...options }
+    publicKey.challenge = this.fromBase64url(options.challenge)
+    publicKey.user = { ...options.user, id: this.fromBase64url(options.user.id) }
+    if (options.excludeCredentials) {
+      publicKey.excludeCredentials = options.excludeCredentials.map((credential) => (
+        { ...credential, id: this.fromBase64url(credential.id) }
+      ))
+    }
+    return publicKey
+  }
+
+  decodeGet(options) {
+    const publicKey = { ...options }
+    publicKey.challenge = this.fromBase64url(options.challenge)
+    if (options.allowCredentials) {
+      publicKey.allowCredentials = options.allowCredentials.map((credential) => (
+        { ...credential, id: this.fromBase64url(credential.id) }
+      ))
+    }
+    return publicKey
+  }
+
+  encode(credential) {
+    const response = credential.response
+    const encoded = {
+      id: credential.id,
+      rawId: this.toBase64url(credential.rawId),
+      type: credential.type,
+      clientExtensionResults: credential.getClientExtensionResults(),
+      response: { clientDataJSON: this.toBase64url(response.clientDataJSON) }
+    }
+
+    if (response.attestationObject) {
+      encoded.response.attestationObject = this.toBase64url(response.attestationObject)
+    } else {
+      encoded.response.authenticatorData = this.toBase64url(response.authenticatorData)
+      encoded.response.signature = this.toBase64url(response.signature)
+      encoded.response.userHandle = response.userHandle ? this.toBase64url(response.userHandle) : null
+    }
+
+    return encoded
+  }
+
+  fromBase64url(value) {
+    const padded = value.replace(/-/g, "+").replace(/_/g, "/")
+    const binary = atob(padded + "=".repeat((4 - padded.length % 4) % 4))
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+    return bytes
+  }
+
+  toBase64url(buffer) {
+    const bytes = new Uint8Array(buffer)
+    let binary = ""
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i])
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+  }
+}

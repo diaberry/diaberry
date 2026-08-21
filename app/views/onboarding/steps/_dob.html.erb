@@ -1,0 +1,12 @@
+<%= form_with url: onboarding_path(step: "dob"), method: :patch, id: "onboarding-step" do |form| %>
+  <fieldset class="fieldset row">
+    <legend class="visually-hidden">Date of birth</legend>
+    <%= text_field_tag "onboarding[dob_day]", state.dob_day, class: "input input--num",
+          placeholder: "DD", inputmode: "numeric", maxlength: 2, autofocus: true,
+          aria: { label: "Day" } %>
+    <%= text_field_tag "onboarding[dob_month]", state.dob_month, class: "input input--num",
+          placeholder: "MM", inputmode: "numeric", maxlength: 2, aria: { label: "Month" } %>
+    <%= text_field_tag "onboarding[dob_year]", state.dob_year, class: "input input--year",
+          placeholder: "YYYY", inputmode: "numeric", maxlength: 4, aria: { label: "Year" } %>
+  </fieldset>
+<% end %>

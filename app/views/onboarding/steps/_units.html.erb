@@ -1,0 +1,12 @@
+<%= form_with url: onboarding_path(step: "units", action_name: "stay"), method: :patch do %>
+  <div class="choice-grid">
+    <% Glucose::Units::ALL.each do |unit| %>
+      <%= button_tag type: "submit", name: "onboarding[units]", value: unit,
+            class: "choice", aria: { pressed: state.units == unit } do %>
+        <span><%= Glucose::Units.label(unit) %></span>
+        <span><%= unit == "mmol" ? "Most of Europe" : "Most of the US" %></span>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>
+<%= form_with url: onboarding_path(step: "units"), method: :patch, id: "onboarding-step" %>

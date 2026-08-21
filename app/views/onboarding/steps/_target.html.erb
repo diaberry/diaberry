@@ -1,0 +1,31 @@
+<div class="stack stack-6">
+  <%= form_with url: onboarding_path(step: "target", action_name: "stay"), method: :patch do %>
+    <div class="row row-wrap">
+      <span>Above</span>
+      <div class="stepper">
+        <%= button_tag "−", type: "submit", name: "onboarding[bump]", value: "low_down",
+              aria: { label: "Lower the bottom of your range" } %>
+        <span id="range-low"><%= glucose_in(state.low_mgdl, state.units, with_unit: true) %></span>
+        <%= button_tag "+", type: "submit", name: "onboarding[bump]", value: "low_up",
+              aria: { label: "Raise the bottom of your range" } %>
+      </div>
+      <span>and below</span>
+      <div class="stepper">
+        <%= button_tag "−", type: "submit", name: "onboarding[bump]", value: "high_down",
+              aria: { label: "Lower the top of your range" } %>
+        <span id="range-high"><%= glucose_in(state.high_mgdl, state.units, with_unit: true) %></span>
+        <%= button_tag "+", type: "submit", name: "onboarding[bump]", value: "high_up",
+              aria: { label: "Raise the top of your range" } %>
+      </div>
+    </div>
+  <% end %>
+
+  <%= render "shared/range_preview", low_mgdl: state.low_mgdl, high_mgdl: state.high_mgdl,
+        units: state.units %>
+
+  <span class="meta">
+    Most clinics start at
+    <%= state.mgdl? ? "70 to 180 mg/dL" : "3.9 to 10.0 mmol/L" %>. Yours can be different.
+  </span>
+</div>
+<%= form_with url: onboarding_path(step: "target"), method: :patch, id: "onboarding-step" %>

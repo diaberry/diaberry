@@ -1,0 +1,22 @@
+<div class="onboard__photo">
+  <% if (blob = state.photo) %>
+    <%= image_tag blob.variant(resize_to_fill: [ 192, 192 ]).processed.url,
+          class: "photo photo--96", alt: "Your photo" %>
+  <% else %>
+    <%= render "shared/initials_avatar", name: state.name.presence || "You", size: 96 %>
+  <% end %>
+
+  <div class="stack stack-3">
+    <span class="onboard__photo-note">
+      <%= blob ? "That is you in the corner from now on." : "Your initials do the job until you add one." %>
+    </span>
+    <%= form_with url: onboarding_path(step: "photo", action_name: "stay"), method: :patch do %>
+      <label class="pill">
+        <%= blob ? "Choose another" : "Add a photo" %>
+        <%= file_field_tag "onboarding[photo]", accept: "image/*", class: "visually-hidden",
+              data: { action: "change->auto-submit#submit" } %>
+      </label>
+    <% end %>
+  </div>
+</div>
+<%= form_with url: onboarding_path(step: "photo"), method: :patch, id: "onboarding-step" %>

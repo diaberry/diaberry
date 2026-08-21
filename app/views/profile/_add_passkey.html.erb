@@ -1,0 +1,12 @@
+<div data-controller="webauthn"
+     data-webauthn-options-url-value="<%= options_passkeys_path %>"
+     data-webauthn-kind-value="create"
+     data-webauthn-pending-value="Waiting for your device…">
+  <%= form_with url: passkeys_path, method: :post, data: { webauthn_target: "form" } do %>
+    <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
+    <%= button_tag "Add a passkey", type: "button", class: "pill",
+          data: { webauthn_target: "button", action: "webauthn#start" } %>
+  <% end %>
+  <p class="field-error" hidden data-webauthn-target="error" role="alert"></p>
+  <p class="meta">A second device is the only way back in if you lose this one.</p>
+</div>

@@ -1,0 +1,18 @@
+<%# The strip that recolours as the white target band moves. Labels live inside
+    the SVG so no inline CSS is needed. %>
+<% preview = Charts::RangePreview.for(low_mgdl: low_mgdl, high_mgdl: high_mgdl) %>
+<div class="range-preview">
+  <svg viewBox="0 0 <%= Charts::RangePreview::WIDTH %> <%= Charts::RangePreview::HEIGHT %>"
+       role="img" aria-label="A sample day, coloured by your range">
+    <rect x="0" y="6" width="<%= Charts::RangePreview::WIDTH %>" height="138" rx="10" fill="var(--tint-cool)"/>
+    <rect x="0" y="<%= preview.band_y %>" width="<%= Charts::RangePreview::WIDTH %>"
+          height="<%= preview.band_height %>" fill="var(--white)"/>
+    <% preview.points.each do |point| %>
+      <circle cx="<%= point.x %>" cy="<%= point.y %>" r="3" fill="<%= Glucose::Buckets.fill(point.bucket) %>"/>
+    <% end %>
+    <text x="10" y="<%= (preview.band_y + preview.band_height + 4).round(1) %>"
+          class="range-preview__tick"><%= glucose_in(low_mgdl, units) %></text>
+    <text x="10" y="<%= (preview.band_y - 6).round(1) %>"
+          class="range-preview__tick"><%= glucose_in(high_mgdl, units) %></text>
+  </svg>
+</div>
