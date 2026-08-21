@@ -50,6 +50,7 @@
 # Design reference and prototype tooling: not app code, and not wanted in the
 # image (AGENTS.md).
 /prototype
+/diaberry.icon
 /_ds
 /vendor/react*.js
 /*.dc.html

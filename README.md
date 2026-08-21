@@ -278,3 +278,26 @@ bin/rubocop && bin/brakeman
 
 `prototype/` holds the design prototype and is the source of truth for how
 things look. `PLAN.md` is the full specification this was built from.
+
+### The Apple home-screen icon
+
+`diaberry.icon` is the Icon Composer source for the Liquid Glass icon.
+`app/assets/images/apple-touch-icon.svg` is that composition flattened to a
+single image, and the committed 180×180 PNG beside it is what Safari links to.
+
+On iOS 26 and macOS Tahoe, a home-screen web app gets the Liquid Glass
+treatment only if an `apple-touch-icon` link is in the `<head>`; icons declared
+in `manifest.json` alone keep the default style. So the link is Apple's route
+in, and every other platform carries on using the manifest icons.
+
+A PWA can only supply one flat image, so the bundle's layers, translucency and
+specular highlights are deliberately not baked in — Apple applies its own. To
+change the icon, edit the SVG (or re-flatten the bundle) and re-render:
+
+```sh
+# any renderer will do; this uses the headless browser already on hand
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless \
+  --window-size=1024,1024 --screenshot=/tmp/icon.png \
+  file://$PWD/app/assets/images/apple-touch-icon.svg
+sips -Z 180 /tmp/icon.png --out app/assets/images/apple-touch-icon.png
+```

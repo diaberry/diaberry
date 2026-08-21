@@ -99,6 +99,41 @@ class SecurityTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Apple applies its Liquid Glass icon treatment to a home-screen web app only
+  # when an apple-touch-icon link is in the head; manifest icons alone get the
+  # default style.
+  test "the Apple home-screen icon is declared in the head, at the size Apple wants" do
+    get diary_path
+
+    assert_select "link[rel='apple-touch-icon'][sizes='180x180']", 1 do |links|
+      href = links.first["href"]
+      assert_match(/apple-touch-icon.*\.png\z/, href)
+    end
+    # -precomposed would opt out of the effects this is here to get
+    assert_select "link[rel='apple-touch-icon-precomposed']", 0
+  end
+
+  test "the Apple icon asset is a real 180 square PNG" do
+    path = Rails.root.join("app/assets/images/apple-touch-icon.png")
+    assert path.exist?, "the flattened Apple icon should be committed"
+
+    header = path.binread(24)
+    assert header.start_with?("\x89PNG".b), "should be a PNG"
+    width, height = header[16, 8].unpack("N2")
+    assert_equal [ 180, 180 ], [ width, height ]
+  end
+
+  test "the manifest still carries its own icons for everywhere else" do
+    get pwa_manifest_path(format: :json)
+
+    icons = JSON.parse(response.body)["icons"]
+    assert_equal 4, icons.length
+    assert_includes icons.map { it["sizes"] }, "512x512"
+    assert_includes icons.map { it["purpose"] }, "maskable"
+    assert icons.none? { it["src"].include?("apple-touch-icon") },
+           "the Apple icon is declared in the head, not the manifest"
+  end
+
   test "the app asks not to be indexed" do
     get diary_path
 

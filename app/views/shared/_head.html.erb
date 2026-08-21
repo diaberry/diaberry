@@ -17,7 +17,14 @@
 <%= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
 <link rel="icon" href="<%= asset_path("icon.svg") %>" type="image/svg+xml">
 <link rel="icon" href="<%= asset_path("icon-192.png") %>" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="<%= asset_path("icon-192.png") %>">
+
+<%# Apple only. On iOS 26 and macOS Tahoe the Liquid Glass icon treatment is
+    applied to a home-screen web app only when an apple-touch-icon link is
+    present in the head — icons declared in the manifest alone are left with
+    the default style. Everything else keeps using the manifest icons.
+    Plain apple-touch-icon, not -precomposed: precomposed opts out of the very
+    effects this is here to get. %>
+<link rel="apple-touch-icon" sizes="180x180" href="<%= asset_path("apple-touch-icon.png") %>">
 
 <%# Order matters: the token files define every variable app.css leans on. %>
 <%= stylesheet_link_tag "tokens/fonts", "tokens/colors", "tokens/typography",

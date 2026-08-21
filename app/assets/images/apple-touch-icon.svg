@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"
+     viewBox="0 0 1024 1024" role="img" aria-label="Diaberry">
+  <!-- Flattened from diaberry.icon (Icon Composer). Apple applies its own
+       Liquid Glass treatment to this single image, so the layers, translucency
+       and specular highlights from the bundle are deliberately not baked in.
+       Geometry is taken from icon.json: the star is 85.73% of the circle's
+       diameter, centred 11.04% right and 17.87% up of its radius. -->
+  <rect width="1024" height="1024" fill="#6BA077"/>
+  <circle cx="512.0" cy="512.0" r="419.8" fill="#FCF8F7"/>
+  <g transform="translate(198.41 92.53) scale(1.069656)">
+    <path d="M302.914 24.3162C313.448 -8.10536 359.316 -8.10544 369.85 24.3162L425.134 194.463C429.846 208.962 443.357 218.779 458.603 218.779H637.506C671.596 218.779 685.77 262.402 658.191 282.44L513.455 387.596C501.121 396.558 495.96 412.442 500.671 426.941L555.955 597.088C566.49 629.509 529.382 656.47 501.802 636.432L357.067 531.276C344.733 522.315 328.031 522.315 315.697 531.276L170.962 636.432C143.382 656.47 106.274 629.509 116.809 597.088L172.093 426.941C176.804 412.442 171.643 396.558 159.309 387.596L14.5736 282.44C-13.0059 262.402 1.16807 218.779 35.2582 218.779H214.161C229.407 218.779 242.918 208.962 247.63 194.463L302.914 24.3162Z" fill="#6BA077"/>
+  </g>
+</svg>
