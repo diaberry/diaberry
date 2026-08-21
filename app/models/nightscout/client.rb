@@ -1,11 +1,6 @@
 require "net/http"
 
 module Nightscout
-  Error = Class.new(StandardError)
-  Unauthorized = Class.new(Error)
-  Unreachable  = Class.new(Error)
-  BadResponse  = Class.new(Error)
-
   # One PORO around Net::HTTP. Nightscout API v1 is used throughout because it
   # is the one version every instance speaks, including Heroku-era ones
   # (PLAN §5.1).

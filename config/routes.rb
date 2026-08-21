@@ -12,6 +12,11 @@ Rails.application.routes.draw do
     post :options, on: :collection
   end
 
+  # Claiming an account that has no passkey at all. Both actions refuse unless
+  # Account.unclaimed? — see ClaimsController.
+  post "claim/options" => "claims#options", as: :claim_options
+  post "claim" => "claims#create", as: :claim
+
   # No web escape hatch: this link only exists if someone with SSH access ran
   # bin/rails diaberry:recovery (PLAN §6.1).
   get "recovery/:token" => "recoveries#show", as: :recovery

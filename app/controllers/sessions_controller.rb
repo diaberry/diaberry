@@ -12,6 +12,10 @@ class SessionsController < ApplicationController
   def new
     redirect_to onboarding_path and return if User.none?
     redirect_to root_path and return if signed_in?
+
+    # An account with no passkey has nothing to sign in with, so offer to
+    # register the first one rather than leaving the app unreachable.
+    @unclaimed = Account.unclaimed?
   end
 
   # Discoverable credentials, so the sign-in screen needs no username field:
@@ -46,11 +50,13 @@ class SessionsController < ApplicationController
 
   def reject(message)
     flash.now[:alert] = message
+    @unclaimed = Account.unclaimed?
     render :new, status: :unprocessable_entity
   end
 
   def render_rate_limited
     flash.now[:alert] = "Too many tries. Wait a minute and try again."
+    @unclaimed = Account.unclaimed?
     render :new, status: :too_many_requests
   end
 end

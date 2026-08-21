@@ -16,7 +16,7 @@ namespace :dev do
       units: "mmol",
       low_mgdl: 70.0,
       high_mgdl: 180.0,
-      timezone: ENV["TZ"].presence || Time.now.getlocal.zone.then { Time.zone.name } || "UTC"
+      timezone: local_timezone
     )
     Current.user = user
     Tag.seed_library!
@@ -114,8 +114,45 @@ namespace :dev do
     unless quiet
       puts "Seeded #{days} days: #{GlucoseReading.count} readings, " \
            "#{Treatment.count} treatments, #{DayStat.count} day stats."
-      puts "Sign in by running: bin/rails diaberry:recovery"
+      puts "Timezone: #{user.timezone}"
+      puts ""
+      if Account.unclaimed?
+        puts "This account has no passkey yet. Open http://localhost:3000 and choose"
+        puts "\"Set up a passkey\" — that claims it and signs you in."
+      else
+        puts "Open http://localhost:3000 and sign in with your passkey."
+      end
+      puts ""
+      puts "To walk the sign-up wizard from scratch instead: bin/rails dev:reset"
     end
+  end
+
+  desc "Empty the database so the onboarding wizard is reachable again"
+  task reset: :environment do
+    abort "dev:reset never runs in production." if Rails.env.production?
+
+    ActiveRecord::Base.transaction do
+      [ DayTag, Tag, DayStat, GlucoseReading, Treatment, BasalProfile,
+        Question, Appointment, Report, Passkey, NightscoutConnection, User ].each(&:delete_all)
+    end
+    ActiveStorage::Attachment.delete_all
+    ActiveStorage::Blob.delete_all
+    Rails.cache.delete(Nightscout::Backfill::PROGRESS_KEY)
+
+    puts "Cleared. Open http://localhost:3000 to run the sign-up wizard."
+  end
+
+  # The wizard reads this from the browser; a seed has to guess. An IANA name
+  # is what matters, because it decides where one day ends and the next begins.
+  def local_timezone
+    return ENV["TZ"] if ENV["TZ"].present? && ActiveSupport::TimeZone[ENV["TZ"]]
+
+    link = File.readlink("/etc/localtime") rescue nil
+    if link && (match = link.match(%r{zoneinfo/(?<zone>[A-Za-z]+/[A-Za-z_/-]+)\z}))
+      return match[:zone] if ActiveSupport::TimeZone[match[:zone]]
+    end
+
+    "UTC"
   end
 
   def seed_basal_profile(zone, from)

@@ -1,24 +1,37 @@
-<% content_for :title, "Sign in" %>
+<% content_for :title, @unclaimed ? "Finish setting up" : "Sign in" %>
 <div class="onboard onboard--welcome"
      data-controller="webauthn"
-     data-webauthn-options-url-value="<%= options_session_path %>"
-     data-webauthn-kind-value="get"
+     data-webauthn-options-url-value="<%= @unclaimed ? claim_options_path : options_session_path %>"
+     data-webauthn-kind-value="<%= @unclaimed ? "create" : "get" %>"
      data-webauthn-pending-value="Waiting for your device…">
   <div class="onboard__inner">
     <div class="onboard__card onboard__card--plain">
       <div class="onboard__step onboard__step--plain">
         <div class="onboard__hero">
           <%= berry_mark(84) %>
-          <span>Welcome back.</span>
+          <span><%= @unclaimed ? "One thing left." : "Welcome back." %></span>
         </div>
+        <% if @unclaimed %>
+          <p class="onboard__signin">
+            This Diaberry has your data but no passkey yet. Add one and it is yours.
+          </p>
+        <% end %>
         <%= render "shared/flash" %>
         <p class="field-error" hidden data-webauthn-target="error" role="alert"></p>
       </div>
       <div class="onboard__foot">
-        <%= form_with url: session_path, method: :post, data: { webauthn_target: "form" } do %>
-          <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
-          <%= button_tag "Sign in with your passkey", type: "button", class: "pill pill--primary",
-                data: { webauthn_target: "button", action: "webauthn#start" } %>
+        <% if @unclaimed %>
+          <%= form_with url: claim_path, method: :post, data: { webauthn_target: "form" } do %>
+            <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
+            <%= button_tag "Set up a passkey", type: "button", class: "pill pill--primary",
+                  data: { webauthn_target: "button", action: "webauthn#start" } %>
+          <% end %>
+        <% else %>
+          <%= form_with url: session_path, method: :post, data: { webauthn_target: "form" } do %>
+            <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
+            <%= button_tag "Sign in with your passkey", type: "button", class: "pill pill--primary",
+                  data: { webauthn_target: "button", action: "webauthn#start" } %>
+          <% end %>
         <% end %>
       </div>
     </div>

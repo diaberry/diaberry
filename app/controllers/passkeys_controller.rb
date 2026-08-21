@@ -1,7 +1,8 @@
 class PasskeysController < ApplicationController
   include WebauthnCeremony
 
-  # Onboarding registers the very first passkey before an account exists.
+  # Onboarding registers the very first passkey before an account exists; every
+  # other registration happens from inside a session.
   allow_without_account only: :options
   before_action :require_registration_context, only: :options
 
@@ -58,7 +59,9 @@ class PasskeysController < ApplicationController
   def onboarding_state = Onboarding::State.load(session)
 
   def require_registration_context
-    head :forbidden unless Current.user || (User.none? && onboarding_state.ready_to_create?)
+    return if Current.user
+    return if User.none? && onboarding_state.ready_to_create?
+    head :forbidden
   end
 
   def redirect_back_with(message)
