@@ -2,7 +2,7 @@
   "fill-specializations" : [
     {
       "value" : {
-        "solid" : "display-p3:0.41961,0.62745,0.46667,1.00000"
+        "solid" : "display-p3:0.00000,0.00000,0.00000,1.00000"
       }
     },
     {
@@ -14,6 +14,8 @@
   ],
   "groups" : [
     {
+      "blend-mode" : "normal",
+      "hidden" : false,
       "layers" : [
         {
           "fill-specializations" : [
@@ -40,8 +42,8 @@
           "position" : {
             "scale" : 1.5,
             "translation-in-points" : [
-              353,
-              129.5156219213933
+              271,
+              111.51562192139329
             ]
           }
         },
@@ -51,8 +53,8 @@
           "position" : {
             "scale" : 1.5,
             "translation-in-points" : [
-              204,
-              129
+              122,
+              111
             ]
           }
         }
