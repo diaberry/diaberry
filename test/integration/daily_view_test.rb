@@ -1,0 +1,207 @@
+require "test_helper"
+
+class DailyViewTest < ActionDispatch::IntegrationTest
+  setup do
+    @user = create_user_with_passkey(timezone: "UTC")
+    Current.user = @user
+    sign_in_with_passkey
+    travel_to Time.utc(2026, 8, 21, 12)
+    @date = Date.new(2026, 8, 18)
+    @midnight = @date.in_time_zone("UTC").beginning_of_day
+  end
+
+  teardown { travel_back }
+
+  def seed_day(readings: nil, treatments: [])
+    readings ||= (0...288).map { |i| [ i * 5, 90 + (i % 40) * 4 ] }
+    GlucoseReading.import(readings.map { |minute, value|
+      { measured_at: @midnight + minute.minutes, value_mgdl: value,
+        source_uid: "r#{minute}", day: @date }
+    })
+    Treatment.import(treatments) if treatments.any?
+    DayStat.recompute(@date, user: @user)
+  end
+
+  def bolus(minute, units, kind: "bolus")
+    { occurred_at: @midnight + minute.minutes, day: @date, kind: kind, insulin: units,
+      label: "Meal Bolus", source_uid: "b#{minute}" }
+  end
+
+  test "the three charts are drawn and share one time axis" do
+    seed_day(treatments: [ bolus(455, 6.0), bolus(760, 5.5) ])
+
+    get day_path(@date)
+
+    assert_response :success
+    assert_select ".chart", 3
+    assert_select ".chart-block__head span", text: /Glucose/
+    assert_select ".chart-block__head span", text: /Bolus/
+    assert_select ".chart-block__head span", text: /Basal rate/
+    # the same eight three-hourly gridlines on every chart
+    assert_select ".chart line[stroke='var(--border-hairline)']", 24
+    assert_select ".chart-hours span", 8
+    assert_select ".chart-hours span", text: "12 am"
+    assert_select ".chart-hours span", text: "9 pm"
+  end
+
+  test "one dot per reading, coloured by its bucket" do
+    seed_day(readings: [ [ 0, 40 ], [ 5, 60 ], [ 10, 120 ], [ 15, 200 ], [ 20, 300 ] ])
+
+    get day_path(@date)
+
+    assert_select ".chart--glucose circle[r='2.6']", 5
+    assert_select ".chart--glucose circle[fill='var(--green-500)']", 1
+    assert_select ".chart--glucose circle[fill='var(--violet-500)']", 1
+  end
+
+  test "the target band and its guides are labelled in the reader's unit" do
+    seed_day
+
+    get day_path(@date)
+
+    assert_select "text.chart__axis", text: "3.9"
+    assert_select "text.chart__axis", text: "10.0"
+    assert_select "text.chart__axis", text: "13.9"
+
+    @user.update!(units: "mgdl")
+    get day_path(@date)
+
+    assert_select "text.chart__axis", text: "70"
+    assert_select "text.chart__axis", text: "180"
+  end
+
+  test "the bolus chart counts the doses and totals the units" do
+    seed_day(treatments: [ bolus(455, 6.0), bolus(760, 5.5), bolus(900, 0.3, kind: "smb") ])
+
+    get day_path(@date)
+
+    assert_select ".chart-block__head b", text: "3 boluses · 11.8 U"
+    assert_select ".chart--bolus rect[fill='var(--blue-500)']", 3
+  end
+
+  test "a day with no boluses says so rather than drawing an empty axis" do
+    seed_day
+
+    get day_path(@date)
+
+    assert_select ".chart-block__head b", text: "no boluses"
+  end
+
+  test "the basal chart draws a step line and says how much was delivered" do
+    profile = BasalProfile.create!(starts_at: @midnight - 30.days, source_uid: "p1",
+                                  schedule: [ { "minutes" => 0, "rate" => 0.8 } ])
+    seed_day(treatments: [
+      { occurred_at: @midnight + 8.hours, day: @date, kind: "temp_basal", rate: 1.5,
+        duration_min: 120.0, automatic: true, source_uid: "tb1" }
+    ])
+
+    get day_path(@date)
+
+    assert profile.persisted?
+    assert_select ".chart--basal path[stroke='var(--blue-400)']"
+    assert_select ".chart--basal path[fill='var(--tint-cool-blue)']"
+    assert_select ".chart-block__head b", text: /U delivered/
+  end
+
+  test "the scrub is handed the samples it needs and nothing more" do
+    seed_day(readings: [ [ 0, 120 ], [ 5, 130 ] ], treatments: [ bolus(455, 6.0) ])
+
+    get day_path(@date)
+
+    assert_select ".day-charts[data-chart-scrub-readings-value=?]", "[[0,120],[5,130]]"
+    assert_select ".day-charts[data-chart-scrub-boluses-value=?]", "[[455,6.0]]"
+    assert_select ".day-charts[data-chart-scrub-unit-value=?]", "mmol/L"
+  end
+
+  test "the header steps a day at a time and never into the future" do
+    seed_day
+
+    get day_path(@date)
+
+    assert_select "a[rel=prev][href*=?]", (@date - 1).iso8601
+    assert_select "a[rel=next][href*=?]", (@date + 1).iso8601
+    assert_select "a", text: "Today"
+
+    get day_path(Current.today)
+    assert_select "a[rel=next]", 0
+    assert_select "a", text: "Today", count: 0
+  end
+
+  test "the day label reads today and yesterday by name" do
+    seed_day
+
+    get day_path(Current.today)
+    assert_select ".period__label--static", text: "Today"
+
+    get day_path(Current.today - 1)
+    assert_select ".period__label--static", text: "Yesterday"
+
+    get day_path(@date)
+    assert_select ".period__label--static", text: "Tue, 18 Aug"
+  end
+
+  test "back to the diary keeps the window you came from" do
+    seed_day
+
+    get day_path(@date, length: 90, start: "2026-06-01")
+
+    assert_select "a[href=?]", diary_path(length: 90, start: "2026-06-01")
+  end
+
+  test "the rail is computed for that one day" do
+    seed_day(readings: Array.new(20) { |i| [ i * 5, 120 ] },
+             treatments: [ bolus(455, 6.0) ])
+
+    get day_path(@date)
+
+    assert_select ".rail-tile__label", text: "Insulin that day"
+    assert_select ".rail-tile--tir .rail-tile__big b", text: "100"
+  end
+
+  test "a day the sensor missed says so" do
+    get day_path(@date)
+
+    assert_response :success
+    assert_select ".empty-panel .meta", text: /No readings landed/
+    assert_select ".chart", 0
+  end
+
+  test "tags for the day are shown" do
+    Tag.seed_library!
+    DayTag.create!(tag: Tag.find_by!(name: "Exercise"), day: @date)
+    seed_day
+
+    get day_path(@date)
+
+    assert_select ".day__tags .tag-chip span", text: "Exercise"
+  end
+
+  test "a day outside any stored data still renders" do
+    get day_path(Date.new(2020, 1, 1))
+
+    assert_response :success
+  end
+
+  test "a nonsense date is not found" do
+    get "/days/not-a-date"
+
+    assert_response :not_found
+  end
+
+  test "the daily view reads only that day" do
+    seed_day
+    GlucoseReading.import([ { measured_at: @midnight - 5.days, value_mgdl: 120,
+                              source_uid: "other", day: @date - 5 } ])
+
+    queries = []
+    subscription = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+      queries << payload[:sql] if payload[:name].to_s.exclude?("SCHEMA")
+    end
+    get day_path(@date)
+    ActiveSupport::Notifications.unsubscribe(subscription)
+
+    reading_queries = queries.grep(/FROM "glucose_readings"/)
+    assert_equal 1, reading_queries.length, "one bounded query, not a scan per chart"
+    assert_match(/"day" = /, reading_queries.first)
+  end
+end

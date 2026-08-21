@@ -88,4 +88,68 @@ class Charts::BasalPathTest < ActiveSupport::TestCase
     assert_in_delta 1.0, path.total_units, 0.0001
     assert_equal 0.0, path.segments.last.rate
   end
+
+  # ---- chart geometry (PLAN §8.3.3) --------------------------------------
+
+  test "the scale is 0 to 2.6 U/hr unless the day went higher" do
+    ordinary = Charts::BasalPath.new(DAY, timezone: "UTC", profile: @profile, temp_basals: [])
+    assert_equal 2.6, ordinary.scale
+
+    busy = Charts::BasalPath.new(DAY, timezone: "UTC", profile: @profile,
+                                 temp_basals: [ temp(0, 3.4, 60) ])
+    assert_equal 3.4, busy.scale
+  end
+
+  test "zero sits on the baseline and the scale at the top of the plot" do
+    path = Charts::BasalPath.new(DAY, timezone: "UTC", profile: @profile, temp_basals: [])
+
+    assert_equal Charts::BasalPath::BASELINE, path.y(0)
+    assert_in_delta Charts::BasalPath::BASELINE - Charts::BasalPath::FULL_HEIGHT,
+                    path.y(path.scale), 0.05
+    assert_operator path.y(1.0), :<, path.y(0.5)
+    # the label describes the height it is drawn at
+    assert_equal path.y(path.scale), path.axis_labels.first[:y]
+  end
+
+  test "a rate above the scale is pinned to the top rather than drawn outside" do
+    path = Charts::BasalPath.new(DAY, timezone: "UTC", profile: @profile, temp_basals: [])
+
+    assert_in_delta Charts::BasalPath::BASELINE - Charts::BasalPath::FULL_HEIGHT,
+                    path.y(99.0), 0.05
+  end
+
+  test "the step path holds each rate across its own span" do
+    path = Charts::BasalPath.new(DAY, timezone: "UTC", profile: @profile, temp_basals: [])
+    level = path.y(0.8)
+    second = path.y(1.2)
+
+    assert_equal "M 46.0 #{level} L 523.0 #{level} L 523.0 #{second} L 1000.0 #{second}",
+                 path.step_path
+  end
+
+  test "the area path closes the same line down to the baseline" do
+    path = Charts::BasalPath.new(DAY, timezone: "UTC", profile: @profile, temp_basals: [])
+
+    assert path.area_path.start_with?(path.step_path)
+    assert path.area_path.end_with?("L 1000 #{Charts::BasalPath::BASELINE} L 46.0 #{Charts::BasalPath::BASELINE} Z")
+  end
+
+  test "a day with no basal at all draws a flat line on the baseline" do
+    path = Charts::BasalPath.new(DAY, timezone: "UTC", profile: nil, temp_basals: [])
+
+    assert_equal 0.0, path.total_units
+    assert_equal "M 46.0 90.0 L 1000.0 90.0", path.step_path
+  end
+
+  test "the note says how much was delivered" do
+    path = Charts::BasalPath.new(DAY, timezone: "UTC", profile: @profile, temp_basals: [])
+
+    assert_equal "24.0 U delivered", path.note
+  end
+
+  test "samples carry the span and rate of each segment" do
+    path = Charts::BasalPath.new(DAY, timezone: "UTC", profile: @profile, temp_basals: [])
+
+    assert_equal [ [ 0, 720, 0.8 ], [ 720, 720, 1.2 ] ], path.samples
+  end
 end

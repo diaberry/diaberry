@@ -8,6 +8,13 @@ module Nightscout
 
     AUTOMATED_UPLOADERS = /openaps|loop|aaps|androidaps|trio/i
 
+    # Correction-shaped boluses: what an AID system calls its own micro-doses.
+    CORRECTION_EVENTS = [ "Correction Bolus", "Bolus", "SMB" ].freeze
+
+    # Closed loops cap their own micro-boluses at a couple of units. Anything
+    # bigger is a person deciding to eat, even if it came through the loop.
+    MAX_AUTOMATED_BOLUS_UNITS = 3.0
+
     class << self
       # Entries without an `sgv` (calibrations, finger sticks) are skipped.
       def reading(document, timezone:)
@@ -90,8 +97,12 @@ module Nightscout
         smb = document["isSMB"] || document["automatic"]
 
         return [ "smb", { automatic: true } ] if event.casecmp("smb").zero?
-        return [ "smb", { automatic: true } ] if BOLUS_EVENTS.include?(event) && truthy?(smb)
-        return [ "bolus", { automatic: false } ] if BOLUS_EVENTS.include?(event)
+
+        if BOLUS_EVENTS.include?(event)
+          return [ "smb", { automatic: true } ] if truthy?(smb)
+          return [ "smb", { automatic: true } ] if unflagged_micro_bolus?(document, event)
+          return [ "bolus", { automatic: false } ]
+        end
 
         if event.casecmp("temp basal").zero?
           return [ "temp_basal", { automatic: automated_uploader?(document) || truthy?(smb) } ]
@@ -107,6 +118,24 @@ module Nightscout
 
       def automated_uploader?(document)
         "#{document['enteredBy']} #{document['device']}".match?(AUTOMATED_UPLOADERS)
+      end
+
+      # Not every AID system flags its own micro-boluses. Trio, for one, uploads
+      # each of them as a plain "Correction Bolus" with no isSMB and no
+      # automatic — 40 a day, indistinguishable from a person correcting by
+      # hand unless you look at who entered it.
+      #
+      # A correction-shaped bolus, carrying no carbs, uploaded by a closed-loop
+      # system, is that system's own doing. A meal bolus carries carbs and stays
+      # manual; a person's own carb-free correction through the loop is read as
+      # automated, which only changes how it is drawn and which total it joins.
+      def unflagged_micro_bolus?(document, event)
+        return false unless automated_uploader?(document)
+        return false unless CORRECTION_EVENTS.any? { it.casecmp(event).zero? }
+        return false unless float(document["carbs"]).to_f.zero?
+
+        units = float(document["insulin"]).to_f
+        units.positive? && units <= MAX_AUTOMATED_BOLUS_UNITS
       end
 
       def truthy?(value) = [ true, "true", 1, "1" ].include?(value)

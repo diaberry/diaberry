@@ -1,0 +1,18 @@
+<%# Under 860px the readout is a sticky bar; above it, a floating tooltip. %>
+<div class="scrub-bar" data-chart-scrub-target="bar" data-action="click->chart-scrub#clear"
+     title="Tap to clear" hidden>
+  <span class="scrub-bar__time" data-chart-scrub-target="time"></span>
+  <span class="scrub-bar__value">
+    <b data-chart-scrub-target="glucose"></b>
+    <span class="scrub-bar__unit"><%= unit_label %></span>
+  </span>
+  <span class="spacer"></span>
+  <span class="scrub-bar__stat">
+    <span>bolus</span><b data-chart-scrub-target="bolusReadout">—</b>
+  </span>
+  <span class="scrub-bar__stat">
+    <span>basal</span><b data-chart-scrub-target="basalReadout">—</b>
+  </span>
+</div>
+
+<span class="scrub-hint" data-chart-scrub-target="hint">Drag across the charts to read your day.</span>

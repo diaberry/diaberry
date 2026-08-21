@@ -72,6 +72,68 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
     assert_equal 0.9, from_absolute[:rate]
   end
 
+  # Trio uploads every one of its micro-boluses as a plain "Correction Bolus"
+  # with no isSMB flag. Read literally that is 40 manual corrections a day.
+  test "a carb-free correction from a closed loop is that loop's own doing" do
+    row = treatment("_id" => "smb", "created_at" => "2026-08-18T08:00:00Z",
+                    "eventType" => "Correction Bolus", "insulin" => 0.55,
+                    "carbs" => 0, "enteredBy" => "Trio")
+
+    assert_equal "smb", row[:kind]
+    assert row[:automatic]
+  end
+
+  test "every closed-loop uploader is recognised, not just Trio" do
+    %w[openaps Loop AAPS AndroidAPS Trio].each do |uploader|
+      row = treatment("_id" => uploader, "created_at" => "2026-08-18T08:00:00Z",
+                      "eventType" => "Correction Bolus", "insulin" => 0.4,
+                      "enteredBy" => uploader)
+
+      assert_equal "smb", row[:kind], uploader
+    end
+  end
+
+  test "a meal bolus through the loop is still the person's own" do
+    row = treatment("_id" => "meal", "created_at" => "2026-08-18T08:00:00Z",
+                    "eventType" => "Meal Bolus", "insulin" => 6.5, "carbs" => 45,
+                    "enteredBy" => "Trio")
+
+    assert_equal "bolus", row[:kind]
+    assert_not row[:automatic]
+  end
+
+  # A closed loop caps its own doses at a couple of units, so a big one is a
+  # person deciding to eat even when the loop delivered it.
+  test "a large carb-free bolus through the loop is still the person's own" do
+    row = treatment("_id" => "big", "created_at" => "2026-08-18T08:00:00Z",
+                    "eventType" => "Correction Bolus", "insulin" => 7.5,
+                    "carbs" => 0, "enteredBy" => "Trio")
+
+    assert_equal "bolus", row[:kind]
+    assert_not row[:automatic]
+  end
+
+  test "the ceiling sits at three units" do
+    under = treatment("_id" => "u", "created_at" => "2026-08-18T08:00:00Z",
+                      "eventType" => "Correction Bolus", "insulin" => 3.0,
+                      "carbs" => 0, "enteredBy" => "Trio")
+    over = treatment("_id" => "o", "created_at" => "2026-08-18T08:00:00Z",
+                     "eventType" => "Correction Bolus", "insulin" => 3.1,
+                     "carbs" => 0, "enteredBy" => "Trio")
+
+    assert_equal "smb", under[:kind]
+    assert_equal "bolus", over[:kind]
+  end
+
+  test "a carb-free correction from a person stays manual" do
+    row = treatment("_id" => "hand", "created_at" => "2026-08-18T08:00:00Z",
+                    "eventType" => "Correction Bolus", "insulin" => 2.0,
+                    "enteredBy" => "Mia")
+
+    assert_equal "bolus", row[:kind]
+    assert_not row[:automatic]
+  end
+
   test "a temp basal from a loop uploader is automated" do
     %w[openaps loop AAPS AndroidAPS Trio].each do |uploader|
       row = treatment("_id" => uploader, "created_at" => "2026-08-18T08:00:00Z",

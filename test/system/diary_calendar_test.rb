@@ -57,7 +57,8 @@ class DiaryCalendarTest < ApplicationSystemTestCase
     target.click
 
     assert_current_path %r{/days/\d{4}-\d{2}-\d{2}}
-    assert_text "Back to your diary"
+    assert_selector ".day__title"
+    assert_selector "a.period__step[title='Back to your diary']"
     assert label.present?
   end
 

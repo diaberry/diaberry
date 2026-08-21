@@ -1,0 +1,24 @@
+<div class="chart-block">
+  <div class="chart-block__head">
+    <span>Bolus <b>units</b></span>
+    <b><%= bolus.note %></b>
+  </div>
+
+  <svg class="chart chart--bolus" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::BolusBars::HEIGHT %>"
+       role="img" aria-label="<%= bolus.note %>">
+    <rect x="46" y="8" width="954" height="92" fill="var(--tint-cool)"/>
+    <% Charts::DayGeometry.grid_lines.each do |x| %>
+      <line x1="<%= x %>" y1="8" x2="<%= x %>" y2="100" stroke="var(--border-hairline)" stroke-width="1"/>
+    <% end %>
+    <line x1="46" y1="100" x2="1000" y2="100" stroke="var(--warm-300)" stroke-width="1"/>
+
+    <% bolus.bars.each do |bar| %>
+      <rect x="<%= bar.x %>" y="<%= bar.y %>" width="<%= bar.width %>" height="<%= bar.height %>"
+            rx="1" fill="<%= bar.fill %>"/>
+    <% end %>
+
+    <% bolus.axis_labels.each do |label| %>
+      <text x="40" y="<%= label[:y] + 4 %>" class="chart__axis"><%= label[:label] %></text>
+    <% end %>
+  </svg>
+</div>

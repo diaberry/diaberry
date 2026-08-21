@@ -1,0 +1,7 @@
+<%# The day's tags. Adding and removing them is wired up with the rest of
+    tagging, so these are read-only for now. %>
+<div class="day__tags">
+  <% tags.each do |name| %>
+    <span class="tag-chip tag-chip--lg"><span><%= name %></span></span>
+  <% end %>
+</div>

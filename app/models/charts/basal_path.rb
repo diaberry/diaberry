@@ -33,6 +33,45 @@ module Charts
 
     def max_rate = segments.map(&:rate).max || 0.0
 
+    # ---- chart geometry (PLAN §8.3.3) -------------------------------------
+
+    HEIGHT = 110
+    TOP = 8
+    BASELINE = 90
+    FULL_HEIGHT = 78
+    DEFAULT_SCALE = 2.6
+
+    # 0 to 2.6 U/hr, raised if the day went above that.
+    def scale = [ DEFAULT_SCALE, max_rate ].max
+
+    def y(rate) = (BASELINE - [ rate / scale, 1.0 ].min * FULL_HEIGHT).round(1)
+
+    # A step line: hold each rate across its own span, then jump.
+    def step_path
+      return "" if segments.empty?
+      segments.each_with_index.map { |segment, index|
+        x0 = DayGeometry.x(segment.start_min)
+        x1 = DayGeometry.x(segment.end_min)
+        level = y(segment.rate)
+        "#{index.zero? ? 'M' : 'L'} #{x0} #{level} L #{x1} #{level}"
+      }.join(" ")
+    end
+
+    # The same line, closed down to the baseline, for the tint underneath.
+    def area_path
+      return "" if segments.empty?
+      "#{step_path} L #{DayGeometry::WIDTH} #{BASELINE} L #{DayGeometry.x(0)} #{BASELINE} Z"
+    end
+
+    # Labels sit at the height they actually describe, not at the plot edge.
+    def axis_labels
+      [ { y: y(scale), label: format("%.1f", scale) }, { y: BASELINE, label: "0" } ]
+    end
+
+    def note = "#{format('%.1f', total_units)} U delivered"
+
+    def samples = segments.map { [ it.start_min, it.len_min, it.rate ] }
+
     # Minutes of the day covered by an automated temp basal — the honest half
     # of "time in automated" (PLAN §4.7).
     def automated_minutes

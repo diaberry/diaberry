@@ -1,0 +1,22 @@
+<div class="chart-block">
+  <div class="chart-block__head">
+    <span>Basal rate <b>units per hour</b></span>
+    <b><%= basal.note %></b>
+  </div>
+
+  <svg class="chart chart--basal" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::BasalPath::HEIGHT %>"
+       role="img" aria-label="<%= basal.note %>">
+    <rect x="46" y="8" width="954" height="82" fill="var(--tint-cool)"/>
+    <% Charts::DayGeometry.grid_lines.each do |x| %>
+      <line x1="<%= x %>" y1="8" x2="<%= x %>" y2="90" stroke="var(--border-hairline)" stroke-width="1"/>
+    <% end %>
+
+    <path d="<%= basal.area_path %>" fill="var(--tint-cool-blue)"/>
+    <path d="<%= basal.step_path %>" fill="none" stroke="var(--blue-400)" stroke-width="1.6"/>
+    <line x1="46" y1="90" x2="1000" y2="90" stroke="var(--warm-300)" stroke-width="1"/>
+
+    <% basal.axis_labels.each do |label| %>
+      <text x="40" y="<%= label[:y] + 4 %>" class="chart__axis"><%= label[:label] %></text>
+    <% end %>
+  </svg>
+</div>

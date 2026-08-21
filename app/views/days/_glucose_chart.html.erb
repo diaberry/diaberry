@@ -1,0 +1,34 @@
+<div class="chart-block">
+  <div class="chart-block__head">
+    <span>Glucose <b><%= Glucose::Units.label(trace.units) %></b></span>
+    <div class="chart-legend">
+      <span>low</span>
+      <% trace.legend_dots.each do |fill| %>
+        <svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><circle cx="4.5" cy="4.5" r="4.5" fill="<%= fill %>"/></svg>
+      <% end %>
+      <span>high</span>
+    </div>
+  </div>
+
+  <svg class="chart chart--glucose" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::DayTrace::HEIGHT %>"
+       role="img" aria-label="Glucose through the day">
+    <rect x="46" y="8" width="954" height="196" fill="var(--tint-cool)"/>
+    <rect x="46" y="<%= trace.band_y %>" width="954" height="<%= trace.band_height %>" fill="var(--white)"/>
+
+    <% Charts::DayGeometry.grid_lines.each do |x| %>
+      <line x1="<%= x %>" y1="8" x2="<%= x %>" y2="204" stroke="var(--border-hairline)" stroke-width="1"/>
+    <% end %>
+
+    <% trace.guide_lines.each do |guide| %>
+      <line x1="46" y1="<%= guide[:y] %>" x2="1000" y2="<%= guide[:y] %>"
+            stroke="var(--green-200)" stroke-width="1" stroke-dasharray="2 4"/>
+      <text x="40" y="<%= guide[:y] + 4 %>" class="chart__axis"><%= guide[:label] %></text>
+    <% end %>
+
+    <% trace.points.each do |point| %>
+      <circle cx="<%= point.x %>" cy="<%= point.y %>" r="<%= Charts::DayTrace::DOT_RADIUS %>" fill="<%= point.fill %>"/>
+    <% end %>
+  </svg>
+
+  <%= render "days/hour_labels" %>
+</div>

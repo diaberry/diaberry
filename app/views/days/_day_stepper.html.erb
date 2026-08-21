@@ -1,0 +1,15 @@
+<%# ‹ day › — the same control as the diary's, stepping one day at a time. %>
+<div class="period">
+  <div class="period__pill">
+    <%= link_to "‹", day_path(previous_day, window_params), class: "period__step",
+          title: "The day before", rel: "prev" %>
+    <span class="period__label period__label--static"><%= day_label(date) %></span>
+    <% if next_day %>
+      <%= link_to "›", day_path(next_day, window_params), class: "period__step",
+            title: "The day after", rel: "next" %>
+    <% end %>
+  </div>
+  <% unless date == Current.today %>
+    <%= link_to "Today", day_path(Current.today, window_params), class: "pill" %>
+  <% end %>
+</div>
