@@ -1,0 +1,20 @@
+<%# One day in the phone grid: a ring for its time in range, a dot when tagged. %>
+<%= link_to diary_path(window_params.merge(selected: cell.date.iso8601)),
+      id: dom_id_for_dot(cell.date),
+      class: class_names("day-dot", "day-dot--today" => cell.today?,
+                         "day-dot--tagged" => cell.tagged?),
+      data: { tag_paint_target: "cell", day: cell.date.iso8601,
+              action: "pointerdown->tag-paint#paintStart click->tag-paint#paintCell" },
+      aria: { current: (selected == cell.date).to_s,
+              label: "#{cell.weekday_title}#{cell.data? ? ", #{cell.tir_label} in range" : ", no readings"}" } do %>
+  <span class="day-dot__month"><%= cell.month_label %></span>
+  <span class="day-dot__ring">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="15" fill="none" stroke="var(--warm-100)" stroke-width="3"/>
+      <circle cx="20" cy="20" r="15" fill="none" stroke-width="3" stroke-linecap="round"
+              class="<%= cell.ring_class %>" stroke-dasharray="<%= cell.ring_dash %>"/>
+    </svg>
+    <span class="day-dot__num"><%= cell.day_number %></span>
+  </span>
+  <span class="day-dot__tag"></span>
+<% end %>

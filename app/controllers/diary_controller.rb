@@ -8,6 +8,7 @@ class DiaryController < ApplicationController
     @selected = @calendar.selected(selected_date)
     @backfill = Nightscout::Backfill.progress
     @period = Diary::PeriodPicker.new(@window, params: params, today: Current.today)
+    @library = Tag.ordered.to_a
 
     # Data changes at most every twelve hours, so an unchanged diary comes back
     # as a 304 rather than a re-render (PLAN §11.6).

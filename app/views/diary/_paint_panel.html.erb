@@ -1,0 +1,18 @@
+<%# Arm one or more tags, then click or drag across days (PLAN §8.2.4). %>
+<div class="paint-panel" data-tag-paint-target="panel" hidden>
+  <div class="paint-panel__pills">
+    <div class="row row-wrap">
+      <% library.each do |tag| %>
+        <button type="button" class="chip chip--armable" aria-pressed="false"
+                data-tag-paint-target="arm" data-tag-id="<%= tag.id %>"
+                data-action="tag-paint#arm">
+          <span class="chip__dot" aria-hidden="true"></span><%= tag.name %>
+        </button>
+      <% end %>
+    </div>
+  </div>
+  <div class="paint-panel__foot">
+    <span class="meta" data-tag-paint-target="hint">Pick one or more tags.</span>
+    <button type="button" class="pill" data-action="tag-paint#exit">Done</button>
+  </div>
+</div>

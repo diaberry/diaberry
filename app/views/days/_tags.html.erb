@@ -1,7 +1,22 @@
-<%# The day's tags. Adding and removing them is wired up with the rest of
-    tagging, so these are read-only for now. %>
-<div class="day__tags">
+<%# The day's tags, with the pen that opens the same picker the diary uses. %>
+<div class="day__tags" id="<%= dom_id_for_day_tags(date) %>">
   <% tags.each do |name| %>
-    <span class="tag-chip tag-chip--lg"><span><%= name %></span></span>
+    <span class="tag-chip tag-chip--lg">
+      <span><%= name %></span>
+      <%= button_to "✕", day_tags_path(tag_form_params(date)), method: :delete,
+            params: { name: name }, class: "tag-chip__remove", form_class: "tag-chip__form",
+            aria: { label: "Take #{name} off this day" } %>
+    </span>
   <% end %>
+
+  <div class="day__tag-pen" data-controller="popover">
+    <button type="button" class="day__tag-button" data-action="popover#toggle"
+            aria-expanded="false" title="Tag this day">
+      <svg width="15" height="15" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+        <path d="M7.4 1.6 h5 v5 l-5.8 5.8 -5 -5 z" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
+        <circle cx="9.9" cy="4.1" r="0.85" fill="currentColor"/>
+      </svg>
+    </button>
+    <%= render "diary/tag_popover", date: date, tags: tags, library: library %>
+  </div>
 </div>

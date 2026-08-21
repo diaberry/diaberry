@@ -1,0 +1,38 @@
+<%# The card under the phone grid: whichever day was tapped. %>
+<div class="day-detail" id="day-detail">
+  <% if selected.nil? %>
+    <span class="empty-note">Tap a day to see it.</span>
+  <% else %>
+    <div class="stack stack-3">
+      <div class="day-detail__head">
+        <span><%= selected.detail_title %></span>
+        <b class="<%= selected.data? ? selected.tir_class.split.last : "" %>"><%= selected.tir_label %></b>
+      </div>
+      <%= stacked_bar selected.bar_segments, height: 9 %>
+      <div class="day-detail__rows">
+        <% selected.stat_rows.each do |row| %>
+          <div class="day-detail__row">
+            <span><%= row[:label] %></span><b><%= row[:value] %></b>
+          </div>
+        <% end %>
+      </div>
+
+      <div class="day-detail__tags">
+        <span class="meta">What was going on?</span>
+        <div class="popover__pills">
+          <% library.each do |tag| %>
+            <% on = selected.tags.include?(tag.name) %>
+            <%= button_to tag.name,
+                  day_tags_path(tag_form_params(selected.date, selected: selected.date)),
+                  method: on ? :delete : :post, params: { tag_id: tag.id },
+                  class: "chip chip--lg", form_class: "popover__pill-form",
+                  data: { tag_id: tag.id }, aria: { pressed: on } %>
+          <% end %>
+        </div>
+      </div>
+
+      <%= link_to "Open this day", day_path(selected.date, window_params),
+            class: "pill pill--primary pill--block" %>
+    </div>
+  <% end %>
+</div>

@@ -1,0 +1,50 @@
+<%# One square of the desktop grid.
+    The cell is a div with a stretched link inside rather than one big anchor,
+    so the tag chips and the + button are real buttons and not interactive
+    content nested in a link. %>
+<div class="day-cell <%= "day-cell--today" if cell.today? %> <%= "day-cell--empty" unless cell.data? %>"
+     id="<%= dom_id_for_cell(cell.date) %>" data-controller="popover"
+     data-tag-paint-target="cell" data-day="<%= cell.date.iso8601 %>"
+     data-action="pointerdown->tag-paint#paintStart click->tag-paint#paintCell
+                   pointerenter->tag-paint#paintOver">
+
+  <%= link_to day_path(cell.date, window_params), class: "day-cell__open",
+        aria: { label: "#{cell.weekday_title}#{cell.data? ? ", #{cell.tir_label} in range" : ", no readings"}" } do %><% end %>
+
+  <div class="day-cell__row">
+    <span class="day-cell__date"><%= cell.date_label %></span>
+  </div>
+
+  <div class="day-cell__tags">
+    <% cell.tags.each do |name| %>
+      <span class="tag-chip">
+        <span><%= name %></span>
+        <%= button_to "✕", day_tags_path(tag_form_params(cell.date)), method: :delete,
+              params: { name: name }, class: "tag-chip__remove", form_class: "tag-chip__form",
+              aria: { label: "Take #{name} off #{cell.weekday_title}" } %>
+      </span>
+    <% end %>
+
+    <div class="day-cell__tag-add">
+      <button type="button" class="day-cell__tag-button" data-action="popover#toggle"
+              aria-expanded="false" aria-label="Tag <%= cell.weekday_title %>">+</button>
+    </div>
+  </div>
+
+  <span class="spacer"></span>
+
+  <div class="day-cell__foot">
+    <span class="<%= cell.tir_class %>">
+      <%= cell.tir_label %><% if cell.tir_note %> <span><%= cell.tir_note %></span><% end %>
+    </span>
+    <%= stacked_bar cell.bar_segments, height: 9 %>
+  </div>
+
+  <% if cell.data? %>
+    <%= render "diary/day_tooltip", cell: cell %>
+  <% end %>
+
+  <%# A direct child of the cell, so it centres on the cell the way the
+      prototype's does rather than on the small + button. %>
+  <%= render "diary/tag_popover", date: cell.date, tags: cell.tags, library: library %>
+</div>

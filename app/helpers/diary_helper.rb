@@ -1,4 +1,15 @@
 module DiaryHelper
+  # Stable ids so a tag change can replace exactly the pieces that show tags.
+  def dom_id_for_cell(date) = "day-cell-#{date.iso8601}"
+  def dom_id_for_dot(date) = "day-dot-#{date.iso8601}"
+  def dom_id_for_day_tags(date) = "day-tags-#{date.iso8601}"
+
+  # The params every tag form carries, so the server can rebuild the cell it
+  # came from in the right window.
+  def tag_form_params(date, selected: nil)
+    { day: date.iso8601, selected: selected&.iso8601 }.compact.merge(@window.to_params)
+  end
+
   # Every link inside the period dialog carries the whole draft forward.
   def dialog_params(period, **overrides)
     {

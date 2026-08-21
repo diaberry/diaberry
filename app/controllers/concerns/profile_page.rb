@@ -11,6 +11,7 @@ module ProfilePage
     @connection ||= Current.user.nightscout_connection || Current.user.build_nightscout_connection
     @backfill = Nightscout::Backfill.progress
     @holdings = holdings
+    @library = Tag.ordered.to_a
   end
 
   # A count and a span, straight from the aggregates — cheap even with years of

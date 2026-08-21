@@ -325,6 +325,10 @@ body{
 @media (max-width:1199px){.day-cell{padding:11px 12px 13px;min-height:118px}}
 @media (max-width:639px){.day-cell{padding:8px 7px 10px;min-height:96px}}
 .day-cell:hover{background:var(--surface-hover)}
+.day-cell__open{position:absolute;inset:0;z-index:1;border-radius:var(--radius-card)}
+.day-cell__row,.day-cell__tags,.day-cell__foot{position:relative;z-index:2}
+.day-cell__tags{pointer-events:none}
+.day-cell__tags > *{pointer-events:auto}
 .day-cell--filler{background:transparent;border-color:transparent;cursor:default;animation:none}
 .day-cell--filler:hover{background:transparent}
 .day-cell--hovered{z-index:40}
@@ -350,13 +354,42 @@ body{
 .day-cell__tir--off{font-weight:var(--fw-semibold)}
 .day-cell__tir span{color:var(--ink-400);font-weight:var(--fw-regular)}
 
-/* tags are only offered while the cell is hovered or its popover is open */
-.day-cell .tag-chip button,.day-cell__tag-add{opacity:0;transition:opacity var(--dur-fast) var(--ease-out)}
-.day-cell:hover .tag-chip button,.day-cell:hover .day-cell__tag-add,
-.day-cell--tagging .tag-chip button,.day-cell--tagging .day-cell__tag-add{opacity:1}
-@media (hover:none){
-  .day-cell .tag-chip button,.day-cell__tag-add{opacity:1}
+/* Tag controls only appear while the cell is hovered or its picker is open. */
+.tag-chip__form{display:contents}
+.tag-chip__remove{
+  appearance:none;background:none;border:none;padding:0;cursor:pointer;
+  color:var(--ink-400);font-size:var(--fs-11);line-height:1;flex:none;
 }
+.tag-chip__remove:hover{color:var(--ink-700)}
+
+.day-cell__tag-button{
+  appearance:none;background:none;border:1px dashed var(--border-strong);
+  border-radius:var(--radius-xs);padding:1px 5px;cursor:pointer;
+  color:var(--ink-400);font-size:var(--fs-11);line-height:1.4;
+}
+.day-cell__tag-button:hover{color:var(--ink-700);border-color:var(--ink-300)}
+.day-cell__tag-add{position:relative}
+
+.day-cell .tag-chip__remove,.day-cell .day-cell__tag-add{
+  opacity:0;transition:opacity var(--dur-fast) var(--ease-out);
+}
+.day-cell:hover .tag-chip__remove,.day-cell:hover .day-cell__tag-add,
+.day-cell:focus-within .tag-chip__remove,.day-cell:focus-within .day-cell__tag-add{opacity:1}
+@media (hover:none){
+  .day-cell .tag-chip__remove,.day-cell .day-cell__tag-add{opacity:1}
+}
+
+/* The picker hangs below its cell, and above everything around it. */
+.day-cell > .popover{width:236px;z-index:70;top:calc(100% + 8px)}
+/* Seven weekday headings come first, so Mondays land on 7n+1 and Sundays on
+   7n. Those two columns hug an edge instead of centring, or they would spill
+   out of the card. */
+.calendar--desktop .day-cell:nth-child(7n+1) > .popover{left:0;transform:none}
+.calendar--desktop .day-cell:nth-child(7n) > .popover{left:auto;right:0;transform:none}
+.day-cell:has(.popover:not([hidden])){z-index:70}
+.day-cell__tags{z-index:5}
+.popover__pill-form{display:inline-block}
+.popover--right{left:auto;right:0;transform:none}
 
 .day-tip{
   position:absolute;left:50%;transform:translateX(-50%);width:236px;
@@ -434,8 +467,18 @@ body{
   border-top:var(--border-1) solid var(--border-hairline);padding:12px 20px 14px;
   display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);
 }
-.calendar--painting .day-cell{cursor:copy}
-.calendar--painting .day-cell:hover{box-shadow:0 0 0 2px var(--green-500)}
+/* Armed: every day is a target, and the one under the pointer says so. */
+.is-painting .day-cell,.is-painting .day-dot{cursor:copy}
+.is-painting .day-cell:hover{box-shadow:0 0 0 2px var(--green-500)}
+.is-painting .day-cell__open{pointer-events:none}
+.is-painting .day-cell .tag-chip__remove,.is-painting .day-cell .day-cell__tag-add{display:none}
+
+.chip--armable{display:inline-flex;align-items:center;gap:var(--space-2);padding:6px 14px 6px 10px}
+.chip__dot{
+  width:8px;height:8px;border-radius:var(--radius-pill);flex:none;
+  border:1.5px solid var(--ink-300);
+}
+.chip--armable[aria-pressed="true"] .chip__dot{border-color:rgba(255,255,255,.85)}
 
 /* ------------------------------------------------------ 7 popover, dialog */
 
@@ -838,9 +881,12 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .dialog__preview{font-size:var(--fs-16);color:var(--ink-800)}
 .dialog__foot .stack{gap:2px}
 
-/* The hover card is CSS-only: no controller needs to know about it. */
+/* The hover card is CSS-only: no controller needs to know about it. It gets
+   out of the way while the tag picker is open, or while paint mode is armed. */
 .day-tip{display:none}
 .day-cell:hover .day-tip,.day-cell:focus-visible .day-tip{display:block}
+.day-cell:has(.popover:not([hidden])) .day-tip{display:none !important}
+.is-painting .day-tip{display:none !important}
 .day-cell:hover,.day-cell:focus-visible{z-index:40}
 .day-cell{text-decoration:none;color:inherit}
 .day-cell:hover{color:inherit}
@@ -930,3 +976,15 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 @media (min-width:860px){
   .scrub-bar{display:none !important}
 }
+
+.tag-chip.is-armed{background:var(--coral-500);border-color:var(--coral-500);color:var(--white)}
+.tag-chip.is-armed .tag-chip__remove{color:var(--white)}
+
+.day__tag-pen{position:relative;display:flex;align-items:center}
+.day__tag-button{
+  appearance:none;background:none;border:none;padding:0;cursor:pointer;
+  display:flex;align-items:center;color:var(--ink-300);
+  transition:var(--transition-hover);
+}
+.day__tag-button:hover{color:var(--ink-600)}
+.day__tag-pen .popover{left:auto;right:0;transform:none;z-index:60}

@@ -12,7 +12,7 @@
         <%= link_to diary_path(window_params), class: "period__step", title: "Back to your diary" do %>‹<% end %>
         <span class="day__title"><%= l @date, format: "%A %-d %b" %></span>
         <span class="spacer"></span>
-        <%= render "days/tags", tags: @tags %>
+        <%= render "days/tags", date: @date, tags: @tags, library: @library %>
       </div>
 
       <% if @trace.any? %>

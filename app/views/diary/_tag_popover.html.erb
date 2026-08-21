@@ -1,0 +1,19 @@
+<%# "What was going on?" — the same picker on every surface. Each pill is its
+    own little form, so toggling needs no custom JavaScript. %>
+<div class="popover" data-popover-target="panel" hidden>
+  <span class="popover__title">What was going on?</span>
+  <div class="popover__pills">
+    <% library.each do |tag| %>
+      <% on = tags.include?(tag.name) %>
+      <%# data-tag-id is what paint mode reads to know whether a day already
+          carries an armed tag. %>
+      <%= button_to tag.name, day_tags_path(tag_form_params(date, selected: local_assigns[:selected])),
+            method: on ? :delete : :post, params: { tag_id: tag.id },
+            class: "chip", form_class: "popover__pill-form",
+            data: { tag_id: tag.id }, aria: { pressed: on } %>
+    <% end %>
+  </div>
+  <div class="popover__foot">
+    <button type="button" class="pill" data-action="popover#hide">Done</button>
+  </div>
+</div>

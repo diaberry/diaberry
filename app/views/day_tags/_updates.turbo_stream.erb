@@ -1,0 +1,24 @@
+<%# The cell in the desktop grid, the dot in the phone grid, the phone detail
+    card, and the daily view's own header — whichever of them is on screen. %>
+<% @days.each do |day| %>
+  <% cell = @cells[day] %>
+  <% next if cell.nil? %>
+
+  <%= turbo_stream.replace dom_id_for_cell(day) do %>
+    <%= render "diary/day_cell", cell: cell, library: @library %>
+  <% end %>
+
+  <%= turbo_stream.replace dom_id_for_dot(day) do %>
+    <%= render "diary/day_dot", cell: cell, selected: @selected_date %>
+  <% end %>
+
+  <%= turbo_stream.replace dom_id_for_day_tags(day) do %>
+    <%= render "days/tags", date: day, tags: cell.tags, library: @library %>
+  <% end %>
+<% end %>
+
+<% if (selected = @selected_date) && (cell = @cells[selected]) %>
+  <%= turbo_stream.replace "day-detail" do %>
+    <%= render "diary/day_detail", selected: cell, library: @library %>
+  <% end %>
+<% end %>

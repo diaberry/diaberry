@@ -1,0 +1,180 @@
+require "application_system_test_case"
+
+class TaggingTest < ApplicationSystemTestCase
+  setup do
+    @user = create_user(timezone: "UTC")
+    Current.user = @user
+    Tag.seed_library!
+    seed_days(20)
+    sign_in_through_recovery
+  end
+
+  def seed_days(count)
+    rows = []
+    (0...count).each do |back|
+      date = Current.today - back
+      midnight = date.in_time_zone("UTC").beginning_of_day
+      12.times { |i| rows << { measured_at: midnight + (i * 60).minutes, value_mgdl: 120,
+                               source_uid: "s-#{date}-#{i}", day: date } }
+    end
+    GlucoseReading.import(rows)
+    (0...count).each { DayStat.recompute(Current.today - it, user: @user) }
+  end
+
+  def sign_in_through_recovery
+    token = Rails.application.message_verifier(:passkey_recovery)
+                 .generate({ user_id: @user.id }, expires_in: 15.minutes)
+    visit "/recovery/#{token}"
+  end
+
+  def cell_for(date) = find("#day-cell-#{date.iso8601}")
+
+  test "a tag goes on a day from its own picker, and comes back off" do
+    visit diary_path
+    date = Current.today - 2
+
+    cell = cell_for(date)
+    cell.hover
+    cell.find(".day-cell__tag-button").click
+
+    assert_selector "#day-cell-#{date.iso8601} .popover", visible: true
+    within("#day-cell-#{date.iso8601} .popover") { click_on "Sick" }
+
+    assert_selector "#day-cell-#{date.iso8601} .tag-chip", text: "Sick"
+    assert_equal 1, DayTag.count
+
+    cell_for(date).hover
+    cell_for(date).find(".day-cell__tag-button").click
+    within("#day-cell-#{date.iso8601} .popover") { click_on "Sick" }
+
+    assert_no_selector "#day-cell-#{date.iso8601} .tag-chip", text: "Sick"
+    assert_equal 0, DayTag.count
+  end
+
+  test "the ✕ on a chip takes that tag off" do
+    date = Current.today - 3
+    DayTag.create!(tag: Tag.find_by!(name: "Travel"), day: date)
+    visit diary_path
+
+    cell = cell_for(date)
+    cell.hover
+    cell.find(".tag-chip__remove").click
+
+    assert_no_selector "#day-cell-#{date.iso8601} .tag-chip"
+    assert_equal 0, DayTag.count
+  end
+
+  # The M6 acceptance criterion: arm a tag, drag across days.
+  test "paint mode drags one tag across a run of days" do
+    visit diary_path
+
+    find(".pen-button").click
+    assert_selector ".paint-panel", visible: true
+    assert_text "Pick one or more tags."
+
+    find(".chip--armable", text: "Exercise").click
+    assert_text "Click or drag across days. Click again to take off."
+
+    days = [ Current.today - 4, Current.today - 3, Current.today - 2 ]
+    first = cell_for(days.first)
+
+    page.driver.browser.action
+        .move_to(first.native).click_and_hold
+        .move_to(cell_for(days.second).native)
+        .move_to(cell_for(days.third).native)
+        .release.perform
+
+    days.each do |day|
+      assert_selector "#day-cell-#{day.iso8601} .tag-chip", text: "Exercise"
+    end
+    assert_equal 3, DayTag.count
+  end
+
+  test "dragging only ever adds, so a slip cannot strip a fortnight" do
+    days = [ Current.today - 4, Current.today - 3 ]
+    days.each { DayTag.create!(tag: Tag.find_by!(name: "Sick"), day: it) }
+    visit diary_path
+
+    find(".pen-button").click
+    find(".chip--armable", text: "Sick").click
+
+    page.driver.browser.action
+        .move_to(cell_for(days.first).native).click_and_hold
+        .move_to(cell_for(days.second).native)
+        .release.perform
+
+    # the first day toggled off, the one dragged over kept its tag
+    assert_no_selector "#day-cell-#{days.first.iso8601} .tag-chip", text: "Sick"
+    assert_selector "#day-cell-#{days.second.iso8601} .tag-chip", text: "Sick"
+  end
+
+  test "paint mode arms more than one tag at a time" do
+    visit diary_path
+    find(".pen-button").click
+    find(".chip--armable", text: "Sick").click
+    find(".chip--armable", text: "Travel").click
+
+    date = Current.today - 5
+    cell_for(date).click
+
+    assert_selector "#day-cell-#{date.iso8601} .tag-chip", text: "Sick"
+    assert_selector "#day-cell-#{date.iso8601} .tag-chip", text: "Travel"
+  end
+
+  test "clicking a day opens it again once paint mode is done" do
+    visit diary_path
+    find(".pen-button").click
+    find(".chip--armable", text: "Sick").click
+    click_on "Done"
+
+    assert_no_selector ".paint-panel", visible: true
+
+    cell_for(Current.today - 2).click
+
+    assert_selector ".chart--glucose"
+  end
+
+  test "the phone detail card tags the day it is showing" do
+    resize_to PHONE
+    visit diary_path
+
+    date = Current.today - 2
+    find("#day-dot-#{date.iso8601}").click
+
+    within(".day-detail") { click_on "Hormones" }
+
+    assert_selector ".day-detail .chip[aria-pressed=true]", text: "Hormones"
+    assert_selector "#day-dot-#{date.iso8601}.day-dot--tagged"
+  end
+
+  test "the daily view tags the day it is showing" do
+    date = Current.today - 2
+    visit day_path(date)
+
+    find(".day__tag-button").click
+    within(".day__tags .popover") { click_on "Stress" }
+
+    assert_selector ".day__tags .tag-chip", text: "Stress"
+
+    find(".day__tags .tag-chip__remove").click
+
+    assert_no_selector ".day__tags .tag-chip"
+  end
+
+  test "a tag is added to the library and removed from it, twice-confirmed" do
+    visit profile_path
+
+    fill_in "tag[name]", with: "Night shift"
+    click_on "Add"
+
+    assert_selector ".tag-chip", text: "Night shift"
+
+    chip = find(".tag-chip", text: "Night shift")
+    chip.find(".tag-chip__remove").click
+
+    assert_selector ".tag-chip", text: "Really delete?"
+    find(".tag-chip.is-armed .tag-chip__remove").click
+
+    assert_no_selector ".tag-chip", text: "Night shift"
+  end
+end

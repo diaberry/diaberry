@@ -21,6 +21,8 @@
       <%= render "profile/nightscout", connection: @connection, error: @connection_error,
             backfill: @backfill, holdings: @holdings %>
 
+      <%= render "profile/tags", library: @library, error: @tag_error %>
+
       <div class="stack stack-4">
         <%= render "shared/section_rule", label: "My passkeys" %>
         <% Current.user.passkeys.recent.each do |passkey| %>
@@ -36,7 +38,7 @@
         <%= render "profile/add_passkey" %>
       </div>
 
-      <p class="meta">The rest of this page — target range, tags, export, danger zone —
+      <p class="meta">The rest of this page — target range, export, danger zone —
         arrives with the profile screen.</p>
     </div>
   </div>

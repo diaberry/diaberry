@@ -17,6 +17,7 @@ class DaysController < ApplicationController
                      insulin_label: "Insulin that day",
                      low: Current.user.low_mgdl, high: Current.user.high_mgdl)
     @tags = DayTag.names_by_day(@date..@date)[@date] || []
+    @library = Tag.ordered.to_a
 
     fresh_when etag: [ @date, @stat&.updated_at, DayTag.maximum(:updated_at),
                        Current.user.updated_at, readings.length ], public: false

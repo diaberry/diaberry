@@ -3,9 +3,22 @@
   <%= render "shared/period_control", window: @window %>
 <% end %>
 
-<div class="layout layout--stretch">
+<div class="layout layout--stretch"
+     data-controller="tag-paint"
+     data-tag-paint-create-url-value="<%= day_tags_path(window_params) %>"
+     data-tag-paint-destroy-url-value="<%= day_tags_path(window_params) %>">
   <div class="card" data-print="page">
-    <%= render "shared/tabs", active: :diary %>
+    <%= render "shared/tabs", active: :diary do %>
+      <button type="button" class="pen-button" data-tag-paint-target="pen"
+              data-action="tag-paint#toggle" aria-pressed="false" title="Tag several days">
+        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+          <path d="M7.4 1.6 h5 v5 l-5.8 5.8 -5 -5 z" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
+          <circle cx="9.9" cy="4.1" r="0.85" fill="currentColor"/>
+        </svg>
+      </button>
+    <% end %>
+
+    <%= render "diary/paint_panel", library: @library %>
 
     <div class="card__body">
       <% if importing? %>
@@ -13,8 +26,9 @@
       <% elsif !@calendar.any_data? %>
         <%= render "diary/no_readings" %>
       <% else %>
-        <%= render "diary/desktop_calendar", calendar: @calendar %>
-        <%= render "diary/phone_calendar", calendar: @calendar, selected: @selected %>
+        <%= render "diary/desktop_calendar", calendar: @calendar, library: @library %>
+        <%= render "diary/phone_calendar", calendar: @calendar, selected: @selected,
+              library: @library %>
       <% end %>
     </div>
   </div>
