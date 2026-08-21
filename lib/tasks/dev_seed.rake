@@ -142,17 +142,30 @@ namespace :dev do
     puts "Cleared. Open http://localhost:3000 to run the sign-up wizard."
   end
 
-  desc "Drop the synthetic readings but keep the account and its passkeys"
+  desc "Drop everything a seed or a test run left behind, keeping the account, its passkeys and its Nightscout connection"
   task clear_data: :environment do
     abort "dev:clear_data never runs in production." if Rails.env.production?
 
+    counts = {
+      readings: GlucoseReading.count, treatments: Treatment.count,
+      day_stats: DayStat.count, day_tags: DayTag.count,
+      questions: Question.count, appointments: Appointment.count, reports: Report.count
+    }
+
     ActiveRecord::Base.transaction do
-      [ DayStat, GlucoseReading, Treatment, BasalProfile, DayTag ].each(&:delete_all)
+      [ DayStat, GlucoseReading, Treatment, BasalProfile, DayTag,
+        Question, Appointment, Report ].each(&:delete_all)
+      # The default library, back the way onboarding leaves it.
+      Tag.delete_all
+      Tag.seed_library!
     end
     Rails.cache.delete(Nightscout::Backfill::PROGRESS_KEY)
 
-    puts "Readings cleared. Your account and passkeys are untouched."
-    puts "Connect a real Nightscout site from Profile, or reseed with dev:seed_synthetic."
+    counts.each { |what, n| puts format("  cleared %-13s %d", what, n) }
+    puts "  tag library restored: #{Tag.ordered.pluck(:name).join(', ')}"
+    puts ""
+    puts "Your account, passkeys and Nightscout connection are untouched."
+    puts "Press Refresh now in Profile to pull your own readings back in."
   end
 
   # The wizard reads this from the browser; a seed has to guess. An IANA name
