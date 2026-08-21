@@ -2,6 +2,8 @@ module Patterns
   # Your week: one bar per weekday, Monday first (PLAN §8.4.4).
   class WeekBars
     NAMES = %w[Mon Tue Wed Thu Fri Sat Sun].freeze
+    # The hour-by-hour filter labels its chips this short.
+    INITIALS = %w[M Tu W Th F Sa Su].freeze
 
     Bar = Struct.new(:label, :name, :tir, :days, :tone, keyword_init: true) do
       def any? = days.positive?

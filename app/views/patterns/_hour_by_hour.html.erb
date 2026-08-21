@@ -15,11 +15,12 @@
     <% end %>
     <span class="spacer"></span>
     <div class="row">
-      <% Patterns::WeekBars::NAMES.each_with_index do |name, index| %>
+      <% Patterns::WeekBars::INITIALS.each_with_index do |initial, index| %>
         <% on = weekdays.include?(index) %>
         <% next_days = on ? weekdays - [ index ] : weekdays + [ index ] %>
-        <%= link_to name, patterns_path(patterns_params(dows: next_days.presence || weekdays)),
-              class: "chip chip--soft chip--day", aria: { pressed: on } %>
+        <%= link_to initial, patterns_path(patterns_params(dows: next_days.presence || weekdays)),
+              class: "chip chip--soft chip--day", aria: { pressed: on },
+              title: Patterns::WeekBars::NAMES[index] %>
       <% end %>
     </div>
   </div>
@@ -41,6 +42,10 @@
           <text x="40" y="<%= guide[:y] + 4 %>" class="chart__axis"><%= guide[:label] %></text>
         <% end %>
 
+        <%# Follows the slot under the pointer, as on the day's charts. %>
+        <line class="chart-crosshair" data-hour-tooltip-target="crosshair"
+              x1="0" x2="0" y1="8" y2="344" stroke="var(--ink-300)" stroke-width="1" hidden/>
+
         <% chart.bars.each do |bar| %>
           <g data-hour-tooltip-target="slot"
              data-from="<%= bar.from_minute %>" data-to="<%= bar.to_minute %>"
@@ -49,10 +54,11 @@
              data-p0="<%= bar.percentiles[0].round %>" data-p100="<%= bar.percentiles[100].round %>">
             <% bar.layers.each do |layer| %>
               <rect x="<%= bar.x %>" y="<%= layer[:y] %>" width="<%= bar.width %>"
-                    height="<%= layer[:height] %>" rx="1" fill="<%= layer[:fill] %>"/>
+                    height="<%= layer[:height] %>" rx="2" fill="<%= layer[:fill] %>"
+                    opacity="<%= layer[:opacity] %>"/>
             <% end %>
             <rect x="<%= bar.median_x %>" y="<%= bar.median_y %>" width="<%= bar.median_width %>"
-                  height="<%= Charts::HourByHour::MEDIAN_THICKNESS %>" rx="1" fill="var(--green-600)"/>
+                  height="<%= Charts::HourByHour::MEDIAN_THICKNESS %>" rx="2" fill="var(--green-500)"/>
           </g>
         <% end %>
       </svg>

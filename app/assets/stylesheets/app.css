@@ -1129,16 +1129,22 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .part-tile__tir{font-size:26px;font-weight:var(--fw-semibold);line-height:1.2}
 .part-tile__note{font-size:var(--fs-13);color:var(--ink-500)}
 
-.week{display:flex;flex-direction:column;gap:6px}
-.week__pcts,.week__labels{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
-.week__pcts span,.week__labels span{text-align:center;font-size:var(--fs-13)}
-.week__pcts span{font-weight:var(--fw-semibold)}
-.week__labels span{color:var(--ink-400)}
-.week__chart{width:100%;height:120px;display:block}
-.week__fill--target{fill:var(--green-500)}
-.week__fill--low{fill:var(--coral-500)}
-.week__fill--high{fill:var(--violet-400)}
-.week__fill--none{fill:var(--warm-200)}
+/* Seven columns: the percentage, a 96px track, the day. The track and the fill
+   are rounded in CSS pixels — the old single stretched SVG turned an rx into an
+   ellipse, which is what made the bars look square-cornered. */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:end}
+.week__day{display:flex;flex-direction:column;align-items:center;gap:8px}
+.week__pct{font-size:var(--fs-13);color:var(--ink-500)}
+.week__label{font-size:var(--fs-13);color:var(--ink-400)}
+.week__track{
+  width:100%;height:96px;background:var(--tint-cool);border-radius:var(--radius-sm);
+  display:flex;align-items:flex-end;overflow:hidden;
+}
+.week__fill{display:block;width:100%}
+.week__fill--target{color:var(--green-500)}
+.week__fill--low{color:var(--coral-500)}
+.week__fill--high{color:var(--violet-400)}
+.week__fill--none{color:var(--warm-200)}
 
 .tag-row{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}
 .tag-row__days{font-size:var(--fs-13);color:var(--ink-400)}
@@ -1147,12 +1153,26 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .tag-row__other{font-size:var(--fs-13);color:var(--ink-500)}
 
 .chip--filter{background:var(--blob-butter);border-color:var(--butter-bar);color:var(--ink-700)}
-.chip--day{padding:5px 10px;min-width:36px;text-align:center}
+/* 34x30 with an 8px radius, the prototype's weekday filter. */
+.chip--day{
+  width:34px;height:30px;min-width:0;padding:0;border-radius:var(--radius-sm);
+  display:inline-flex;align-items:center;justify-content:center;
+}
 
 .hour-chart{position:relative}
 .hour-chart g{cursor:default}
-.chart-tip--slot{top:auto;bottom:calc(100% + 8px);transform:translate(-50%,0)}
-.chart-tip__spread{font-size:var(--fs-13);color:var(--ink-500)}
+/* Over the top of the plot, like every other chart card — it used to sit above
+   the whole block, on top of the weekday filter. */
+.chart-tip--slot{top:0;transform:translate(-50%,-8px)}
+.chart-tip--slot .chart-tip__value{color:var(--green-700)}
+.chart-tip__spread{font-size:var(--fs-13);color:var(--ink-400)}
+
+/* The prototype's quiet buttons: an outline pill that does not shout. */
+.pill--quiet{background:transparent;color:var(--ink-700)}
+.pill--quiet:hover{background:var(--surface-hover)}
+/* A textarea sitting on the tint rather than in a box. */
+.textarea--filled{background:var(--tint-cool);border-color:transparent}
+.textarea--filled:focus{background:var(--white);border-color:var(--green-200)}
 
 .rail-chip{position:relative;display:inline-flex;align-items:center;margin-left:var(--space-2)}
 .rail-chip__pill{

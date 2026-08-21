@@ -54,7 +54,10 @@ class ReportsTest < ActionDispatch::IntegrationTest
     get reports_path(sections: { "agp" => "1" })
 
     assert_select ".preset--on", 0
-    assert_select "details[open]"
+    # The panel opens with the page, and its toggle says so.
+    assert_select ".disclosure__body:not([hidden])"
+    assert_select "[data-disclosure-target=toggle][aria-expanded=true]",
+                  text: "Hide what is included"
   end
 
   test "the six sections can each be toggled" do

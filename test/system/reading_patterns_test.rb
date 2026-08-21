@@ -131,4 +131,20 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_text "Added to my questions"
     assert_equal 1, Question.count
   end
+  # The card sits over the plot and a line marks the slot, as on the day's
+  # charts. It used to float above the whole block, over the weekday filter.
+  test "hovering a slot marks it and reads it out" do
+    visit patterns_path
+    assert_selector ".hour-chart"
+
+    all(".hour-chart g[data-median]")[20].hover
+
+    assert_selector ".chart-tip--slot", visible: true
+    assert_no_selector ".hour-chart line.chart-crosshair[hidden]"
+    assert_match(/\d+:\d\d (am|pm) – \d+:\d\d (am|pm)/,
+                 find(".chart-tip--slot .chart-tip__time", visible: true).text)
+
+    find(".tabs a", match: :first).hover
+    assert_no_selector ".chart-tip--slot", visible: true
+  end
 end

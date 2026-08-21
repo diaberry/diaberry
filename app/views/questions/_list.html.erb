@@ -3,7 +3,10 @@
   <div class="row row-wrap">
     <span class="page-title">What I want to ask</span>
     <span class="spacer"></span>
-    <span class="meta"><%= questions.count { |question| !question.done } %> to ask</span>
+    <%# Blank when the list is empty: the prototype shows the count only when
+        there is something to count. %>
+    <% waiting = questions.count { |question| !question.done } %>
+    <span class="meta"><%= "#{waiting} to ask" if questions.any? %></span>
   </div>
 
   <div class="stack stack-2">
@@ -41,15 +44,15 @@
       </div>
     <% end %>
 
-    <% if questions.empty? %>
-      <span class="meta">Nothing on the list yet. Patterns can add to it, or write your own.</span>
-    <% end %>
   </div>
 
   <%= form_with url: questions_path, class: "row questions__add" do |form| %>
+    <%# autocomplete off: the browser was offering its own saved-values bubble
+        over the page. %>
     <%= text_field_tag "question[text]", nil, class: "input input--grow",
-          placeholder: "Something to ask", aria: { label: "A new question" } %>
-    <%= form.submit "Add", class: "pill" %>
+          placeholder: "Something you don't want to forget in the room",
+          autocomplete: "off", aria: { label: "A new question" } %>
+    <%= form.submit "Add", class: "pill pill--quiet" %>
   <% end %>
 
   <%= link_to "Add to reports", new_report_path(window_params.merge(visit: 1)),

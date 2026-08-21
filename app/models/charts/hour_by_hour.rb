@@ -75,15 +75,18 @@ module Charts
     # always there.
     def layers_for(slot)
       out = []
-      out << layer(slot.p(100), slot.p(0), "var(--violet-100)") if full?
-      out << layer(slot.p(90), slot.p(10), "var(--violet-200)")
-      out << layer(slot.p(75), slot.p(25), "var(--violet-300)")
+      # The prototype's three greens, palest outward: all readings, the middle
+      # 80%, the middle 50%.
+      out << layer(slot.p(100), slot.p(0), "var(--warm-200)", 0.55) if full?
+      out << layer(slot.p(90), slot.p(10), "var(--green-200)", 0.7)
+      out << layer(slot.p(75), slot.p(25), "var(--green-400)", 0.55)
       out
     end
 
-    def layer(top_value, bottom_value, fill)
+    def layer(top_value, bottom_value, fill, opacity)
       top = y(top_value)
-      { y: top, height: [ 1.0, (y(bottom_value) - top).round(1) ].max, fill: fill }
+      { y: top, height: [ 1.0, (y(bottom_value) - top).round(1) ].max, fill: fill,
+        opacity: opacity }
     end
   end
 end

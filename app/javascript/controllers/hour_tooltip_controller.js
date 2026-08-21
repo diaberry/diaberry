@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 // Reading a slot of the hour-by-hour chart: the half hour it covers, the
 // median, and how wide the usual spread was (PLAN §8.4.6).
 export default class extends Controller {
-  static targets = ["slot", "tip", "span", "median", "spread"]
+  static targets = ["slot", "tip", "span", "median", "spread", "crosshair"]
   static values = { mmol: { type: Boolean, default: true }, unit: String, full: Boolean }
 
   connect() {
@@ -30,14 +30,26 @@ export default class extends Controller {
       ? `lowest ${this.format(+data.p0)}, highest ${this.format(+data.p100)}`
       : `usually ${this.format(+data.p10)} to ${this.format(+data.p90)}`
 
+    const plot = slot.closest("svg")
     const box = slot.getBoundingClientRect()
-    const chart = this.element.getBoundingClientRect()
+    const chart = plot.getBoundingClientRect()
+    const centre = box.left + box.width / 2
+
     this.tipTarget.hidden = false
-    this.tipTarget.style.left = `${((box.left + box.width / 2 - chart.left) / chart.width) * 100}%`
+    this.tipTarget.style.left = `${((centre - chart.left) / chart.width) * 100}%`
+
+    if (this.hasCrosshairTarget) {
+      // In viewBox units, where the line lives.
+      const x = ((centre - chart.left) / chart.width) * plot.viewBox.baseVal.width
+      this.crosshairTarget.hidden = false
+      this.crosshairTarget.setAttribute("x1", x)
+      this.crosshairTarget.setAttribute("x2", x)
+    }
   }
 
   hide = () => {
     this.tipTarget.hidden = true
+    if (this.hasCrosshairTarget) this.crosshairTarget.hidden = true
   }
 
   format(mgdl) {

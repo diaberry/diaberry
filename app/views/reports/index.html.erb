@@ -7,9 +7,20 @@
   <div class="card" data-print="page">
     <%= render "shared/tabs", active: :reports %>
 
-    <div class="card__body stack stack-8">
+    <div class="card__body stack stack-8" data-controller="disclosure"
+         data-disclosure-open-label-value="Select what is included"
+         data-disclosure-close-label-value="Hide what is included">
       <div class="stack stack-4">
-        <span class="page-title">What do you need?</span>
+        <%# The toggle sits up here with the heading; its panel is below the
+            presets, which is where the prototype keeps both. %>
+        <div class="row row-wrap">
+          <span class="page-title">What do you need?</span>
+          <span class="spacer"></span>
+          <button type="button" class="link-button" data-action="disclosure#toggle"
+                  data-disclosure-target="toggle" aria-expanded="<%= @preset == "custom" %>">
+            <%= @preset == "custom" ? "Hide what is included" : "Select what is included" %>
+          </button>
+        </div>
 
         <div class="preset-grid">
           <%= link_to reports_path(builder_params(sections: Report::PRESETS["clinic"])),
@@ -31,9 +42,8 @@
         </div>
       </div>
 
-      <details class="disclosure" <%= "open" if @preset == "custom" %>>
-        <summary>Select what is included</summary>
-        <div class="stack stack-2 disclosure__body">
+      <div class="stack stack-2 disclosure__body" data-disclosure-target="panel"
+           <%= "hidden" unless @preset == "custom" %>>
           <% Report::SECTIONS.each do |section| %>
             <% on = @sections[section[:key]] %>
             <% blocked = section[:key] == "daily" && !@daily_allowed %>
@@ -55,9 +65,8 @@
                 <% end %>
               <% end %>
             </div>
-          <% end %>
-        </div>
-      </details>
+        <% end %>
+      </div>
 
       <%= form_with url: reports_path, class: "row row-wrap" do |form| %>
         <%= hidden_field_tag :length, @window.days %>

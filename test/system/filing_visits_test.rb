@@ -46,7 +46,8 @@ class FilingVisitsTest < ApplicationSystemTestCase
     click_on "Archive"
 
     assert_text "Filed. Your questions are cleared for next time."
-    assert_text "0 to ask"
+    # The list is empty again, so the count goes with it.
+    assert_no_selector ".meta", text: /to ask/
     assert_text "Last time"
     assert_text "Raise overnight basal by 0.1. Review in three months."
     assert_text "Visits I have filed"

@@ -35,7 +35,8 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".tabs a[aria-current=page]", text: "Appointments"
     assert_select ".page-title", text: "What I want to ask"
-    assert_select ".meta", text: "0 to ask"
+    # The count appears once there is something to count, as in the prototype.
+    assert_select ".meta", text: /to ask/, count: 0
     assert_select "textarea[name=agreed_text]"
     assert_select ".section-rule span", text: "Last time", count: 0
     assert_select ".section-rule span", text: "Visits I have filed", count: 0
@@ -56,6 +57,7 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
     assert question.reload.done
     get appointment_desk_path
     assert_select ".ask-row--done"
+    # Still counted, now as none left to ask.
     assert_select ".meta", text: "0 to ask"
 
     assert_difference "Question.count", -1 do
@@ -245,5 +247,12 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
     get appointment_desk_path
 
     assert_redirected_to new_session_path
+  end
+  # Chrome was offering its own saved-values bubble over the page.
+  test "the desk's fields do not ask the browser for suggestions" do
+    get appointment_desk_path
+
+    assert_select "input[name='question[text]'][autocomplete=off]"
+    assert_select "textarea[name=agreed_text][autocomplete=off]"
   end
 end

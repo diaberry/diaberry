@@ -54,6 +54,10 @@ class BuildingReportsTest < ApplicationSystemTestCase
     assert_selector ".preset--on .preset__title", text: "For me"
 
     find(".preset", text: "For my clinic").click
+    # Wait for the visit to land: clicking straight through would post the
+    # sections the previous page was holding.
+    assert_selector ".preset--on .preset__title", text: "For my clinic"
+
     click_on "Make report"
 
     assert_current_path %r{/reports/\d+}
@@ -67,7 +71,7 @@ class BuildingReportsTest < ApplicationSystemTestCase
   test "toggling a section off leaves it out of the document" do
     visit reports_path
 
-    find("summary", text: "Select what is included").click
+    click_on "Select what is included"
     within(".toggle-row", text: "My details") { find(".toggle").click }
 
     assert_selector ".toggle-row", text: "My details"
@@ -82,7 +86,7 @@ class BuildingReportsTest < ApplicationSystemTestCase
   test "the daily charts toggle is refused for a long period" do
     visit reports_path(length: 90)
 
-    find("summary", text: "Select what is included").click
+    click_on "Select what is included"
 
     assert_selector ".toggle-row--blocked", text: "Daily charts"
     assert_text "Only for periods of 31 days or fewer."
@@ -92,6 +96,8 @@ class BuildingReportsTest < ApplicationSystemTestCase
     visit reports_path
 
     find(".preset", text: "For me").click
+    assert_selector ".preset--on .preset__title", text: "For me"
+
     click_on "Make report"
 
     assert_text "My full record"

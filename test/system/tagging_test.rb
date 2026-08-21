@@ -186,6 +186,9 @@ class TaggingTest < ApplicationSystemTestCase
 
     date = Current.today - 2
     find("#day-dot-#{date.iso8601}").click
+    # Wait for the card to be showing that day: tagging before the visit lands
+    # puts the tag on whichever day the card still held.
+    assert_selector "#day-dot-#{date.iso8601}[aria-current=true]"
 
     within(".day-detail") { click_on "Hormones" }
 

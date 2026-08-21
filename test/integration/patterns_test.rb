@@ -39,7 +39,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".section-rule span", text: "Your day, in four parts"
     assert_select ".part-tile", 4
     assert_select ".section-rule span", text: "Your week"
-    assert_select ".week__chart"
+    assert_select ".week .week__track", 7
     assert_select ".section-rule span", text: "What your tags explain"
     assert_select ".section-rule span", text: "Hour by hour"
     assert_select ".hour-chart .chart"
@@ -63,9 +63,14 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     get patterns_path
 
-    assert_select ".week__labels span", 7
-    assert_select ".week__pcts span", text: "—", minimum: 1
-    assert_select "rect.week__fill--target", minimum: 1
+    assert_select ".week__label", 7
+    # A weekday with nothing in it shows no percentage at all, as the prototype
+    # does, and its bar keeps the empty tone.
+    assert_select "svg.week__fill--none", minimum: 1
+    assert_select ".week__day", 7 do |days|
+      assert days.any? { |day| day.css(".week__pct").text.strip.empty? }
+    end
+    assert_select "svg.week__fill--target", minimum: 1
   end
 
   test "tags explain themselves against the days they do not mark" do
@@ -137,7 +142,8 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     assert_select ".hour-chart g[data-median]", 48
     assert_select ".hour-chart g[data-from='0'][data-to='30']"
-    assert_select "rect[fill='var(--green-600)']", 48
+    # The medians, and only those: the layers behind them are paler greens.
+    assert_select ".hour-chart rect[fill='var(--green-500)']", 48
   end
 
   test "full range mode adds the outermost layer" do
@@ -160,7 +166,8 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select ".chip--day[aria-pressed=true]", 1
-    assert_select ".chip--day[aria-pressed=true]", text: "Mon"
+    # The chips are initials, with the day's name as their title.
+    assert_select ".chip--day[aria-pressed=true][title=?]", "Mon", text: "M"
   end
 
   test "turning off the last weekday chip is refused" do
@@ -240,5 +247,24 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select ".meta", text: /No readings in this period yet/
+  end
+  # The prototype's palette: three greens, palest outward, over a warm outline.
+  test "the hour-by-hour layers are the prototype's greens" do
+    seed(days_back(14), flat(120, every: 5))
+
+    get patterns_path(mode: "full")
+
+    assert_select ".hour-chart rect[fill='var(--warm-200)'][opacity='0.55']", minimum: 1
+    assert_select ".hour-chart rect[fill='var(--green-200)'][opacity='0.7']", 48
+    assert_select ".hour-chart rect[fill='var(--green-400)'][opacity='0.55']", 48
+    assert_select ".hour-chart rect[fill='var(--violet-300)']", 0
+  end
+
+  test "the hour chart carries a crosshair for the slot under the pointer" do
+    seed(days_back(14), flat(120, every: 5))
+
+    get patterns_path
+
+    assert_select ".hour-chart line.chart-crosshair[hidden]", 1
   end
 end
