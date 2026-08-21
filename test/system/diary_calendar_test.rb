@@ -285,4 +285,39 @@ class DiaryCalendarTest < ApplicationSystemTestCase
     assert_equal "dashed", boxes["buttonBorder"]
     assert_equal boxes["button"], boxes["wrap"], "the wrapper should hug the button"
   end
+  # A 90 day calendar is two and a half screens tall. The rail used to stretch
+  # to all of it, which left six tiles with a couple of hundred pixels of
+  # nothing inside each. It fills the column up to one screenful now and sticks
+  # there while the calendar scrolls past.
+  test "a long period does not stretch the rail past a screenful" do
+    visit diary_path(length: 90)
+    assert_selector ".rail-tile--tir"
+
+    sizes = page.evaluate_script(<<~JS)
+      (() => {
+        const h = s => Math.round(document.querySelector(s).getBoundingClientRect().height)
+        return { card: h('.card'), rail: h('.rail'), screen: window.innerHeight }
+      })()
+    JS
+
+    assert_operator sizes["card"], :>, sizes["screen"], "the calendar should be the long one"
+    assert_operator sizes["rail"], :<=, sizes["screen"]
+
+    page.execute_script("window.scrollTo(0, 900)")
+    assert_equal 16, page.evaluate_script(
+      "Math.round(document.querySelector('.rail').getBoundingClientRect().top)")
+  end
+
+  test "at a fortnight the rail still matches the calendar beside it" do
+    visit diary_path
+
+    sizes = page.evaluate_script(<<~JS)
+      (() => {
+        const h = s => Math.round(document.querySelector(s).getBoundingClientRect().height)
+        return { card: h('.card'), rail: h('.rail') }
+      })()
+    JS
+
+    assert_in_delta sizes["card"], sizes["rail"], 2
+  end
 end
