@@ -38,7 +38,13 @@ module Diary
 
     def day_number = @date.day.to_s
 
-    def weekday_title = "#{WEEKDAYS[(@date.wday + 6) % 7]} #{@date.day} #{MONTHS[@date.month - 1]}"
+    # The hover card says "Friday 21 Aug"; the phone detail card says
+    # "Friday, 21 Aug" — the prototype makes that distinction, so keep it.
+    def weekday_title = "#{weekday} #{@date.day} #{MONTHS[@date.month - 1]}"
+
+    def detail_title = "#{weekday}, #{@date.day} #{MONTHS[@date.month - 1]}"
+
+    def weekday = WEEKDAYS[(@date.wday + 6) % 7]
 
     def partial_note = today? ? "so far today" : nil
 

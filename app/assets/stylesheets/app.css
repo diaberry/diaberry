@@ -10,6 +10,13 @@
 
 *,*::before,*::after{box-sizing:border-box}
 
+/* Several components lay themselves out with flex, which would otherwise win
+   against the browser's own [hidden] rule. */
+[hidden]{display:none !important}
+
+/* Turbo frames are inline by default; the ones here are panels. */
+turbo-frame{display:block}
+
 body{
   min-height:100vh;
   background:var(--paper);
@@ -71,7 +78,10 @@ body{
   appearance:none;background:none;border:none;cursor:pointer;
   width:26px;height:26px;border-radius:var(--radius-pill);
   color:var(--ink-600);font-size:var(--fs-13);line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;
+  text-decoration:none;flex:none;
 }
+.period__step:hover{color:var(--ink-600)}
 .period__step:hover{background:var(--surface-hover)}
 .period__step[aria-disabled="true"],.period__step:disabled{color:var(--ink-200);cursor:default}
 .period__step[aria-disabled="true"]:hover,.period__step:disabled:hover{background:none}
@@ -81,7 +91,8 @@ body{
   font-family:var(--font-sans);font-size:var(--fs-13);
   color:var(--text-body);white-space:nowrap;
 }
-.period__label:hover{background:var(--surface-hover)}
+.period__label{text-decoration:none}
+.period__label:hover{background:var(--surface-hover);color:var(--text-body)}
 
 .avatar-button{
   appearance:none;background:none;border:none;padding:2px;margin-left:4px;
@@ -255,14 +266,17 @@ body{
 
 .chip{
   appearance:none;cursor:pointer;font-family:var(--font-sans);font-size:var(--fs-13);
+  display:inline-block;
   padding:5px 12px;border-radius:var(--radius-pill);white-space:nowrap;
   background:var(--white);color:var(--ink-700);
   border:var(--border-1) solid var(--border-strong);
   transition:var(--transition-hover);text-decoration:none;
 }
+.chip:hover{background:var(--surface-hover);color:var(--ink-700)}
 .chip[aria-pressed="true"],.chip--on{
   background:var(--green-500);color:var(--white);border-color:var(--green-500);
 }
+.chip[aria-pressed="true"]:hover{background:var(--green-700);color:var(--white)}
 .chip--lg{padding:7px 14px}
 .chip--soft[aria-pressed="true"]{
   background:var(--green-100);color:var(--green-800);border-color:var(--green-200);
@@ -373,6 +387,7 @@ body{
 .calendar-phone__head{font-size:var(--fs-11);color:var(--ink-400);text-align:center}
 .day-dot{
   appearance:none;background:transparent;border:none;border-radius:var(--radius-lg);
+  text-decoration:none;color:inherit;
   padding:3px 0 6px;cursor:pointer;display:flex;flex-direction:column;
   align-items:center;gap:2px;
   transition:transform .1s var(--ease-out),background-color var(--dur-fast) var(--ease-out);
@@ -380,6 +395,7 @@ body{
 }
 .day-dot:active{transform:scale(.92)}
 .day-dot[aria-current="true"]{background:var(--green-100);box-shadow:inset 0 0 0 1.5px var(--green-400)}
+.day-dot:hover{color:inherit}
 .day-dot__month{
   font-size:9px;letter-spacing:.08em;text-transform:uppercase;
   color:var(--ink-400);height:11px;line-height:11px;
@@ -459,8 +475,10 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .dialog__head span{font:var(--type-page-title);font-size:22px;color:var(--ink-800)}
 .dialog__close{
   appearance:none;background:none;border:none;cursor:pointer;
-  font-size:17px;color:var(--ink-400);padding:4px 6px;
+  font-size:17px;color:var(--ink-400);padding:4px 8px;
+  border-radius:var(--radius-pill);text-decoration:none;line-height:1.2;
 }
+.dialog__close:hover{background:var(--surface-hover);color:var(--ink-600)}
 .dialog__body{padding:0 24px 18px;display:flex;flex-direction:column;gap:var(--space-4)}
 .dialog__foot{
   border-top:var(--border-1) solid var(--border-hairline);padding:16px 24px 20px;
@@ -484,28 +502,32 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   min-width:150px;display:flex;flex-direction:column;
   animation:om-pop .15s var(--ease-out) both;
 }
-.menu__list button{
+.menu__list button,.menu__list a{
   appearance:none;border:none;background:none;cursor:pointer;text-align:left;
   font-family:var(--font-sans);font-size:14px;color:var(--ink-700);padding:7px 10px;
   border-radius:var(--radius-sm);display:flex;justify-content:space-between;gap:10px;
+  text-decoration:none;
 }
-.menu__list button:hover{background:var(--surface-hover)}
-.menu__list button[aria-current="true"]{font-weight:var(--fw-semibold)}
-.menu__list button i{color:var(--green-600);font-style:normal}
+.menu__list button:hover,.menu__list a:hover{background:var(--surface-hover);color:var(--ink-700)}
+.menu__list button[aria-current="true"],.menu__list a[aria-current="true"]{font-weight:var(--fw-semibold)}
+.menu__list button i,.menu__list a i{color:var(--green-600);font-style:normal}
 
 .mini-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
 .mini-calendar__head{font-size:var(--fs-11);color:var(--ink-400);text-align:center;padding-bottom:2px}
-.mini-calendar button{
+.mini-calendar button,.mini-calendar a{
   appearance:none;border:none;cursor:pointer;background:transparent;
   color:var(--ink-700);font-family:var(--font-sans);font-size:var(--fs-13);
   border-radius:var(--radius-sm);padding:7px 0;transition:var(--transition-hover);
+  text-align:center;text-decoration:none;display:block;
 }
-.mini-calendar button:hover:not(:disabled){background:var(--surface-hover)}
+.mini-calendar a:hover{background:var(--surface-hover);color:var(--ink-700)}
 .mini-calendar button:disabled{color:var(--ink-200);cursor:default}
-.mini-calendar button.is-today{font-weight:var(--fw-semibold)}
-.mini-calendar button.in-draft{background:var(--green-100)}
-.mini-calendar button.is-edge{background:var(--green-500);color:var(--white);border-radius:var(--radius-md)}
-.mini-calendar button.is-blank{visibility:hidden}
+.mini-calendar .is-today{font-weight:var(--fw-semibold)}
+.mini-calendar .in-draft{background:var(--green-100)}
+.mini-calendar .is-edge{
+  background:var(--green-500);color:var(--white);border-radius:var(--radius-md);
+}
+.mini-calendar a.is-edge:hover{background:var(--green-700);color:var(--white)}
 
 /* ----------------------------------------------------------- 8 forms/misc */
 

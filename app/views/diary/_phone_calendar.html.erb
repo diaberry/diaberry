@@ -36,7 +36,7 @@
     <% else %>
       <div class="stack stack-3">
         <div class="day-detail__head">
-          <span><%= selected.weekday_title %></span>
+          <span><%= selected.detail_title %></span>
           <b class="<%= selected.data? ? "tir--#{selected.data? && selected.tir >= 70 ? "target" : selected.stat.dominant_side}" : "" %>">
             <%= selected.tir_label %></b>
         </div>
