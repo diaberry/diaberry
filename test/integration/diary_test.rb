@@ -217,4 +217,45 @@ class DiaryTest < ActionDispatch::IntegrationTest
 
     assert_select ".meta", text: /Come back after 14 days/
   end
+  # A rounded rect inside a viewBox stretched by preserveAspectRatio="none" gets
+  # its radius stretched too, which turns every pill cap into a long ellipse.
+  # The shape belongs to CSS; the SVG only carries widths.
+  test "bars take their pill shape from CSS, never from an SVG radius" do
+    seed_day(Current.today, Array.new(20) { 120 })
+    get diary_path
+
+    assert_select ".bar > svg.bar-svg", minimum: 2, message: "every bar is wrapped"
+    assert_select "svg.bar-svg rect[rx]", 0
+    assert_select "svg.bar-svg [clip-path]", 0
+  end
+
+  test "a Time in range row draws its fill with a cap that cannot be stretched" do
+    seed_day(Current.today, Array.new(20) { 120 })
+    get diary_path
+
+    assert_select ".tir-row__track > svg.bar-svg", 5
+    assert_select ".tir-row__track line[vector-effect=?][stroke-linecap=?]",
+                  "non-scaling-stroke", "round", minimum: 1
+  end
+
+  test "the Time in range caret is the glyph the prototype uses" do
+    get diary_path
+
+    assert_select ".rail-tile__caret", text: "▾"
+  end
+
+  # The + adds a *second* tag, so an untagged day has none — the prototype gates
+  # it on the day already carrying one.
+  test "only a tagged day carries the + and its picker" do
+    today = Current.today
+    seed_day(today, Array.new(20) { 120 })
+    seed_day(today - 1, Array.new(20) { 120 }, tags: [ "Sick" ])
+
+    get diary_path
+
+    assert_select "##{"day-cell-#{today.iso8601}"} .day-cell__tag-button", 0
+    assert_select "##{"day-cell-#{today.iso8601}"} .popover", 0
+    assert_select "##{"day-cell-#{(today - 1).iso8601}"} .day-cell__tag-button", 1
+    assert_select "##{"day-cell-#{(today - 1).iso8601}"} .popover", 1
+  end
 end

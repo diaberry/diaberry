@@ -77,6 +77,9 @@ class TagLibraryTest < ActionDispatch::IntegrationTest
                               source_uid: "r1", day: day } ])
     DayStat.recompute(day, user: @user)
 
+    # A day only carries a picker once it carries a tag, so give it one.
+    DayTag.create!(day: day, tag: Tag.find_by!(name: "Travel"))
+
     sick = Tag.find_by!(name: "Sick")
     delete tag_path(sick)
 

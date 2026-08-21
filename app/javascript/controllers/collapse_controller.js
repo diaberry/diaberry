@@ -12,6 +12,7 @@ export default class extends Controller {
     this.collapsedTarget.hidden = !open
     this.expandedTarget.hidden = open
     if (this.hasToggleTarget) this.toggleTarget.setAttribute("aria-expanded", String(!open))
-    if (this.hasCaretTarget) this.caretTarget.textContent = open ? "⌄" : "⌃"
+    if (this.hasCaretTarget) // ▾ / ▴, the glyphs the prototype uses.
+    this.caretTarget.textContent = open ? "▾" : "▴"
   }
 }

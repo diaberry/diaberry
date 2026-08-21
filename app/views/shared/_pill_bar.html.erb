@@ -1,0 +1,15 @@
+<%# One proportional pill, rounded at both ends — the fill inside a Time in
+    range row. Drawn as a stroked line rather than a rect because the viewBox is
+    stretched horizontally: a non-scaling stroke keeps its round cap circular
+    where an `rx` would be pulled into an ellipse. The caps sit half a bar
+    height outside the line's ends; on the left that is clipped by the track,
+    which is rounded to the same radius, and on the right it makes the fill read
+    a few pixels long. %>
+<svg class="bar-svg" viewBox="0 0 100 <%= height %>" preserveAspectRatio="none"
+     height="<%= height %>" width="100%" aria-hidden="true">
+  <% if percent.positive? %>
+    <line x1="0" x2="<%= percent.round(3) %>" y1="<%= height / 2.0 %>" y2="<%= height / 2.0 %>"
+          stroke="<%= fill %>" stroke-width="<%= height %>" stroke-linecap="round"
+          vector-effect="non-scaling-stroke"/>
+  <% end %>
+</svg>

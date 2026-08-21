@@ -29,9 +29,23 @@ class TaggingTest < ApplicationSystemTestCase
 
   def cell_for(date) = find("#day-cell-#{date.iso8601}")
 
-  test "a tag goes on a day from its own picker, and comes back off" do
+  # The + on a cell adds *another* tag, so it only exists on a day that already
+  # carries one — as in the prototype. A day's first tag comes from paint mode or
+  # from the day itself.
+  test "an untagged day offers no picker of its own" do
     visit diary_path
     date = Current.today - 2
+
+    cell_for(date).hover
+
+    assert_no_selector "#day-cell-#{date.iso8601} .day-cell__tag-button"
+    assert_no_selector "#day-cell-#{date.iso8601} .popover", visible: :all
+  end
+
+  test "a second tag goes on a day from its own picker, and comes back off" do
+    date = Current.today - 2
+    DayTag.create!(tag: Tag.find_by!(name: "Travel"), day: date)
+    visit diary_path
 
     cell = cell_for(date)
     cell.hover
@@ -41,14 +55,15 @@ class TaggingTest < ApplicationSystemTestCase
     within("#day-cell-#{date.iso8601} .popover") { click_on "Sick" }
 
     assert_selector "#day-cell-#{date.iso8601} .tag-chip", text: "Sick"
-    assert_equal 1, DayTag.count
+    assert_equal 2, DayTag.count
 
     cell_for(date).hover
     cell_for(date).find(".day-cell__tag-button").click
     within("#day-cell-#{date.iso8601} .popover") { click_on "Sick" }
 
     assert_no_selector "#day-cell-#{date.iso8601} .tag-chip", text: "Sick"
-    assert_equal 0, DayTag.count
+    assert_selector "#day-cell-#{date.iso8601} .tag-chip", text: "Travel"
+    assert_equal 1, DayTag.count
   end
 
   test "the ✕ on a chip takes that tag off" do

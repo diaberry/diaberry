@@ -123,7 +123,7 @@ class ReadingPatternsTest < ApplicationSystemTestCase
   test "ask about this puts the question on the list" do
     visit patterns_path
 
-    ask = first(".insight__ask")
+    ask = all(".insight__ask").first
     skip "no insight offered a question for this data" if ask.nil?
 
     ask.click

@@ -1,20 +1,21 @@
-<%# Proportional stacked bar. SVG, so the geometry needs no inline CSS. %>
-<svg class="bar-svg" viewBox="0 0 100 <%= height %>" preserveAspectRatio="none"
-     height="<%= height %>" width="100%" role="<%= label ? "img" : "presentation" %>"
-     <%= label ? "aria-label=#{label.inspect}".html_safe : "aria-hidden=true".html_safe %>>
-  <rect x="0" y="0" width="100" height="<%= height %>" rx="<%= rounded ? height / 2.0 : 0 %>" fill="var(--warm-100)"/>
-  <% if total.positive? %>
-    <% x = 0.0 %>
-    <clipPath id="bar-clip-<%= bar_id = SecureRandom.hex(4) %>">
-      <rect x="0" y="0" width="100" height="<%= height %>" rx="<%= rounded ? height / 2.0 : 0 %>"/>
-    </clipPath>
-    <g clip-path="url(#bar-clip-<%= bar_id %>)">
+<%# Proportional stacked bar. Segment widths are SVG attributes because the CSP
+    has no unsafe-inline, but the rounding has to stay in CSS: the viewBox is
+    stretched by preserveAspectRatio="none", and an `rx` inside it stretches with
+    it, so a 5-unit radius on a 300px-wide bar draws a 15px-long ellipse instead
+    of a semicircle. The prototype rounds the container and leaves the segments
+    square, which is what the wrapper does here. %>
+<span class="bar bar--<%= height %><%= " bar--square" unless rounded %>">
+  <svg class="bar-svg" viewBox="0 0 100 <%= height %>" preserveAspectRatio="none"
+       height="<%= height %>" width="100%" role="<%= label ? "img" : "presentation" %>"
+       <%= label ? "aria-label=#{label.inspect}".html_safe : "aria-hidden=true".html_safe %>>
+    <% if total.positive? %>
+      <% x = 0.0 %>
       <% segments.each do |flex, fill| %>
         <% w = flex.to_f / total * 100 %>
         <% next if w <= 0 %>
         <rect x="<%= x.round(3) %>" y="0" width="<%= w.round(3) %>" height="<%= height %>" fill="<%= fill %>"/>
         <% x += w %>
       <% end %>
-    </g>
-  <% end %>
-</svg>
+    <% end %>
+  </svg>
+</span>

@@ -227,11 +227,12 @@ body{
 .tir-row__pct{font-size:var(--fs-20);font-weight:var(--fw-semibold);width:44px;text-align:right}
 .tir-row__sign{font-size:12px;color:var(--ink-400)}
 
-.bar{display:flex;border-radius:var(--radius-pill);overflow:hidden;background:var(--warm-100)}
+/* The pill shape lives here, not in the SVG: see shared/_stacked_bar. */
+.bar{display:block;width:100%;border-radius:var(--radius-pill);overflow:hidden;background:var(--warm-100)}
 .bar--9{height:9px;min-height:9px}
 .bar--10{height:10px}
 .bar--8{height:8px}
-.bar > span{transition:flex-grow .5s var(--ease-out)}
+.bar--square{border-radius:0}
 
 .legend{
   display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);
