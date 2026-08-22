@@ -157,21 +157,24 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     find(".tabs a", match: :first).hover
     assert_no_selector ".chart-tip--slot", visible: true
   end
-  test "a bar that is told to move has something to move with" do
-    visit patterns_path
-    assert_selector ".rail-tile--tir"
+  # These fields are sized for onboarding's page; inside a 260px popover the
+  # three of them came to 298 and the year hung out of the side.
+  test "the date of birth fits inside its popover" do
+    Current.user.update!(date_of_birth: Date.new(2001, 3, 14))
+    visit profile_path
 
-    declared = page.evaluate_script(<<~JS)
+    find(".chip-editor .chip", match: :first).click
+
+    fits = page.evaluate_script(<<~JS)
       (() => {
-        const svg = document.querySelector('.rail-tile--tir .bar-svg')
-        svg.classList.add('bar-svg--tween')
-        const rect = svg.querySelector('rect')
-        const s = getComputedStyle(rect)
-        return { duration: s.transitionDuration, property: s.transitionProperty }
+        const pop = document.querySelector(".chip-editor .popover").getBoundingClientRect()
+        const year = document.querySelector(".chip-editor .input--year").getBoundingClientRect()
+        return { popRight: pop.right, fieldRight: year.right, popLeft: pop.left,
+                 fieldLeft: document.querySelector(".chip-editor .input--num").getBoundingClientRect().left }
       })()
     JS
 
-    assert_match(/0\.5s/, declared["duration"])
-    assert_match(/width/, declared["property"])
+    assert_operator fits["fieldRight"], :<=, fits["popRight"]
+    assert_operator fits["fieldLeft"], :>=, fits["popLeft"]
   end
 end

@@ -295,19 +295,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".card__body.view-rise", 0
   end
 
-  test "the rail's insulin bar moves with its numbers, like Time in range" do
-    seed(days_back(14), flat(120))
-
-    get patterns_path
-
-    assert_select ".rail-tile--insulin .bar-svg[data-controller=?]", "bar-tween"
-    assert_select ".rail-tile--insulin .bar-svg[data-bar-tween-key-value=?]", "insulin"
-    assert_select ".rail-tile--tir .bar-svg[data-bar-tween-key-value=?]", "tir"
-  end
-  # The bar has to keep the same number of rects whatever the numbers are, or
-  # the tween cannot line the old geometry up with the new. Dropping the empty
-  # buckets is why Time in range never moved while insulin, which always has
-  # exactly two segments, always did.
+  # The bar keeps the same shape whatever the numbers are.
   test "the Time in range bar keeps a segment per bucket, empty or not" do
     # nothing below range at all, so two of the five buckets are zero
     seed(days_back(14), flat(120))

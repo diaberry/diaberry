@@ -19,7 +19,7 @@
         <b><%= rail.any? ? rail.tir : "—" %></b><span>% in target</span>
         <%= render "shared/rail_chip", chip: rail.chip(:tir) if rail.chips? %>
       </div>
-      <%= stacked_bar rail.tir_stack, height: 10, label: "Time in each range", tween: "tir" %>
+      <%= stacked_bar rail.tir_stack, height: 10, label: "Time in each range" %>
     </div>
 
     <div class="rail-tile__body" data-collapse-target="expanded" hidden>
@@ -54,7 +54,7 @@
       </span>
     </div>
     <%= stacked_bar [ [ rail.basal_flex, "var(--blue-400)" ], [ rail.bolus_flex, "var(--blue-500)" ] ],
-                    height: 8, label: "Basal against bolus", tween: "insulin" %>
+                    height: 8, label: "Basal against bolus" %>
     <div class="legend">
       <span><i class="legend--basal"></i>Basal <%= rail.basal_units %> U</span>
       <span><i class="legend--bolus"></i>Bolus <%= rail.bolus_units %> U</span>

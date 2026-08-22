@@ -148,32 +148,8 @@ class DiaryCalendarTest < ApplicationSystemTestCase
 
     assert_equal({ "body" => "none", "tir" => "none", "insulin" => "none", "cell" => "none" },
                  animations)
-    assert_no_selector ".rail-tile--tir .bar-svg--tween"
   end
 
-  # The prototype keeps its DOM between views, so the segments slide when the
-  # numbers change. Here every render is a new element, so the bar remembers
-  # where it was and starts from there — which comes to the same thing.
-  test "the Time in range bar slides when the numbers change, and only then" do
-    visit diary_path
-    assert_selector ".rail-tile--tir"
-    assert_no_selector ".rail-tile--tir .bar-svg--tween", visible: :all
-
-    # The same numbers again: nothing to slide.
-    visit diary_path
-    assert_selector ".rail-tile--tir"
-    assert_no_selector ".rail-tile--tir .bar-svg--tween", visible: :all
-
-    # A single day whose in-target share is not the window's.
-    window = Glucose::Aggregate.new(DayStat.where(day: (Current.today - 13)..Current.today).to_a, days: 14)
-    different = (1..13).map { Current.today - it }
-                       .find { (DayStat.find_by(day: it).pct_target - window.pct(:target)).abs > 1 }
-    skip "this data has no day that differs from its window" if different.nil?
-
-    visit day_path(different)
-
-    assert_selector ".rail-tile--tir .bar-svg--tween", visible: :all
-  end
   # The prototype renders inside a fixed 857px frame, which stretches its rows
   # about 22% past the 132px minimum in its own CSS: 162px at this width, and
   # the same at every window height. Tying ours to the viewport instead gave
@@ -308,19 +284,31 @@ class DiaryCalendarTest < ApplicationSystemTestCase
       "Math.round(document.querySelector('.rail').getBoundingClientRect().top)")
   end
 
-  # The rail is the same shape wherever you are and whatever period you pick:
-  # its own height, not the calendar's. Stretching it to the column made it a
-  # different object on the diary than on Patterns, and made it jump between
-  # a fortnight and three months.
-  test "the rail is the same height on the diary as on Patterns, at any period" do
-    heights = [ diary_path, diary_path(length: 90), patterns_path ].map do |path|
+  # The rail runs to the bottom of the card beside it — that alignment is most
+  # of what makes the two columns read as one page — and stops at a screenful
+  # when the card is taller than one, rather than growing tiles full of nothing.
+  test "the rail ends level with the card, and stops at a screenful" do
+    [ diary_path, patterns_path, appointment_desk_path ].each do |path|
       visit path
       assert_selector ".rail-tile--tir"
-      page.evaluate_script("Math.round(document.querySelector('.rail').getBoundingClientRect().height)")
-    end
 
-    assert_equal 1, heights.uniq.length, "rail heights differed: #{heights.inspect}"
+      box = page.evaluate_script(<<~JS)
+        (() => {
+          const b = s => { const r = document.querySelector(s).getBoundingClientRect()
+            return { top: Math.round(r.top), bottom: Math.round(r.bottom) } }
+          return { card: b(".card"), rail: b(".rail"), screen: window.innerHeight }
+        })()
+      JS
+
+      assert_equal box["card"]["top"], box["rail"]["top"], path
+      if box["card"]["bottom"] <= box["screen"]
+        assert_equal box["card"]["bottom"], box["rail"]["bottom"], path
+      else
+        assert_operator box["rail"]["bottom"] - box["rail"]["top"], :<=, box["screen"], path
+      end
+    end
   end
+
   # The mark is hidden on a phone, and its link has to go with it: leaving the
   # link in a two-column grid kept a third item and pushed the avatar down.
   test "on a phone the avatar sits on the same row as the period control" do
@@ -336,42 +324,5 @@ class DiaryCalendarTest < ApplicationSystemTestCase
 
     assert_in_delta tops["pill"], tops["avatar"], 4
     assert_no_selector ".app-header__mark", visible: true
-  end
-  # Going back to a page Turbo has cached renders the snapshot first, and that
-  # preview connects the same controllers. If it is allowed to remember what it
-  # is showing, the real render finds nothing changed and the bar jumps instead
-  # of sliding — which is why stepping back through the days animated and
-  # stepping forward again did not.
-  test "the rail's bar slides even on a page Turbo has cached" do
-    visit diary_path
-    assert_selector ".day-cell"
-
-    page.execute_script(<<~JS)
-      window.__runs = []
-      document.addEventListener("turbo:load", () => {
-        const rect = document.querySelector(".rail-tile--tir .bar-svg rect:nth-child(3)")
-        if (!rect) return
-        const run = []
-        window.__runs.push(run)
-        const tick = () => {
-          run.push(Math.round(rect.getBoundingClientRect().width))
-          if (run.length < 12) setTimeout(tick, 60)
-        }
-        tick()
-      })
-    JS
-
-    find(".calendar--desktop .day-cell:not(.day-cell--filler) .day-cell__open", match: :first).click
-    assert_selector ".chart--glucose"
-    find("a[rel=next]").click
-    assert_selector ".day__title"
-    find("a[rel=prev]").click # back to the one Turbo now has cached
-    assert_selector ".day__title"
-    sleep 1
-
-    runs = page.evaluate_script("window.__runs")
-    assert_operator runs.length, :>=, 2
-    assert_operator runs.last.uniq.length, :>, 1,
-                    "the bar sat still on the cached page: #{runs.last.inspect}"
   end
 end

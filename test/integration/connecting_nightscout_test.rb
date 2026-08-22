@@ -197,4 +197,16 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
 
     assert_select ".meta", text: /checks Nightscout every 12 hours/
   end
+  test "what is stored reads under the sentence about the sync" do
+    day = Current.today - 1
+    GlucoseReading.import([ { measured_at: day.in_time_zone("UTC").noon, value_mgdl: 120,
+                              source_uid: "order-1", day: day } ])
+    DayStat.recompute(day, user: @user)
+
+    get profile_path
+
+    body = response.body
+    assert_operator body.index("every 12 hours"), :<, body.index("Holding"),
+                    "the holdings line belongs under the one about the schedule"
+  end
 end

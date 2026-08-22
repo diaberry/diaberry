@@ -31,13 +31,11 @@ module ApplicationHelper
     render "shared/pill_bar", percent: percent.to_f.clamp(0, 100), fill: fill, height: height
   end
 
-  # `tween:` names a bar whose segments should slide when they change between
-  # one render and the next, the way the prototype's do.
-  def stacked_bar(segments, height: 9, rounded: true, label: nil, tween: nil)
+  def stacked_bar(segments, height: 9, rounded: true, label: nil)
     total = segments.sum { |s| s[0].to_f }
     render "shared/stacked_bar",
            segments: segments, total: total, height: height,
-           rounded: rounded, label: label, tween: tween
+           rounded: rounded, label: label
   end
 
   # Formatting in a unit that is not the signed-in user's — onboarding has no

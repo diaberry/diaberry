@@ -13,18 +13,6 @@
       <%= backfill[:target].to_i %> days so far.</span>
   <% end %>
 
-  <%# What is actually here, so "it imported" is never something you have to
-      take on trust. %>
-  <% if holdings[:days].positive? %>
-    <span class="meta">
-      Holding <%= number_with_delimiter holdings[:readings] %> readings across
-      <%= pluralize holdings[:days], "day" %>,
-      <%= l holdings[:first], format: "%-d %b %Y" %> to <%= l holdings[:last], format: "%-d %b %Y" %>.
-    </span>
-  <% elsif connection.persisted? %>
-    <span class="meta">No readings stored yet.</span>
-  <% end %>
-
   <%= form_with model: connection, url: nightscout_connection_path, method: :patch,
         scope: :nightscout_connection, class: "stack stack-3 profile__fields" do |form| %>
     <label class="field">
@@ -61,4 +49,16 @@
     Diaberry checks Nightscout every 12 hours on its own, and only ever reads:
     it never writes anything back.
   </span>
+
+  <%# What is actually here, so "it imported" is never something you have to
+      take on trust. %>
+  <% if holdings[:days].positive? %>
+    <span class="meta">
+      Holding <%= number_with_delimiter holdings[:readings] %> readings across
+      <%= pluralize holdings[:days], "day" %>,
+      <%= l holdings[:first], format: "%-d %b %Y" %> to <%= l holdings[:last], format: "%-d %b %Y" %>.
+    </span>
+  <% elsif connection.persisted? %>
+    <span class="meta">No readings stored yet.</span>
+  <% end %>
 </div>

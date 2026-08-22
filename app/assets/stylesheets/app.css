@@ -166,7 +166,7 @@ body{
 
 .layout{
   display:grid;grid-template-columns:minmax(0,1fr) 320px;
-  gap:var(--space-6);align-items:start;margin-top:10px;
+  gap:var(--space-6);align-items:stretch;margin-top:10px;
 }
 @media (max-width:1199px){.layout{grid-template-columns:minmax(0,1fr) 258px}}
 @media (max-width:859px){.layout{grid-template-columns:minmax(0,1fr)}}
@@ -184,10 +184,11 @@ body{
   display:flex;flex-direction:column;gap:10px;align-items:stretch;
   position:sticky;top:16px;
 }
-/* The rail is the same object on every screen and in every period: its own
-   height, stuck to the top. Letting it stretch to the column beside it made it
-   a different shape on the diary than on Patterns, and made it jump every time
-   the calendar grew from a fortnight to three months. */
+/* The rail runs to the bottom of the card beside it, on every screen — that
+   alignment is most of what makes the two columns look like one page. A three
+   month calendar is taller than six tiles have any use for, so it stops at a
+   screenful and sticks there while the rest scrolls past. */
+.layout .rail{height:100%;max-height:calc(100dvh - 32px)}
 @media (max-width:859px){
   .rail{
     display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
@@ -642,6 +643,10 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .input--lg{font-size:var(--fs-20);padding:16px 22px;max-width:400px}
 .input--num{width:82px;text-align:center;padding:16px 12px;font-size:var(--fs-20)}
 .input--year{width:110px;text-align:center;padding:16px 12px;font-size:var(--fs-20)}
+/* Onboarding has a page to spend on these; a popover has 228px inside it, and
+   82 + 82 + 110 plus gaps came to 298. */
+.popover .input--num{width:60px;padding:10px 8px;font-size:var(--fs-16)}
+.popover .input--year{width:78px;padding:10px 8px;font-size:var(--fs-16)}
 .input--error{border-color:var(--coral-500)}
 .field-error{font-size:var(--fs-13);color:var(--coral-500)}
 
