@@ -166,11 +166,20 @@ class ReadingADayTest < ApplicationSystemTestCase
   test "the insulin charts draw a crosshair you can see, with the card on it" do
     visit day_path(@date)
 
-    hover_at(".chart--basal", 0.5)
+    %w[bolus basal].each { |chart| assert_card_sits_on_its_line(chart) }
+  end
+
+  def assert_card_sits_on_its_line(chart)
+    if chart == "bolus"
+      minutes = Charts::BolusBars.new(Treatment.on(@date).chronological.to_a).bars.map(&:minute)
+      hover_at(".chart--bolus", (46 + (minutes.first / 1440.0) * 954) / 1000.0)
+    else
+      hover_at(".chart--basal", 0.5)
+    end
 
     measured = page.evaluate_script(<<~JS)
       (() => {
-        const block = document.querySelector("[data-chart='basal']")
+        const block = document.querySelector("[data-chart='#{chart}']")
         const line = block.querySelector('[data-chart-crosshair]')
         const svg = block.querySelector('svg.chart').getBoundingClientRect()
         const scale = svg.height / line.ownerSVGElement.viewBox.baseVal.height
@@ -180,8 +189,8 @@ class ReadingADayTest < ApplicationSystemTestCase
       })()
     JS
 
-    assert_operator measured["stroke"], :>, 1
+    assert_operator measured["stroke"], :>, 1, chart
     assert_in_delta measured["lineTop"], measured["tipBottom"], 3,
-                    "the card should sit on the line, not float above it"
+                    "the #{chart} card should sit on its line, not float above it"
   end
 end

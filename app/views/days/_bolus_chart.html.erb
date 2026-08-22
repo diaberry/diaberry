@@ -17,10 +17,8 @@
           stroke="var(--ink-300)" stroke-width="1" hidden/>
 
     <% bolus.bars.each do |bar| %>
-      <%# data-minute lets the tooltip find the bar it is pointing at and sit
-          just above it, the way the prototype's does. %>
       <rect x="<%= bar.x %>" y="<%= bar.y %>" width="<%= bar.width %>" height="<%= bar.height %>"
-            rx="1" fill="<%= bar.fill %>" data-minute="<%= bar.minute %>"/>
+            rx="1" fill="<%= bar.fill %>"/>
     <% end %>
 
     <% bolus.axis_labels.each do |label| %>

@@ -80,7 +80,7 @@ export default class extends Controller {
     }
     if (!best || distance > BOLUS_REACH) return null
     return { minute: best[0], time: this.clock(best[0]),
-             value: `${best[1].toFixed(2)} U`, tone: "bolus", hugBar: true }
+             value: `${best[1].toFixed(2)} U`, tone: "bolus" }
   }
 
   // Value first, then the stretch it covers — the prototype reads the rate as
@@ -111,8 +111,10 @@ export default class extends Controller {
     tip.hidden = false
     tip.style.left = `${(x / WIDTH) * 100}%`
     // Anchored to the plot, not to the block: the block also holds the heading,
-    // and on the glucose chart the hour labels.
-    tip.style.top = `${this.plotTop(block, plot) + this.barOffset(block, plot, readout)}px`
+    // and on the glucose chart the hour labels. The card meets the top of its
+    // own line, the same on all three charts — hugging the bar it names left the
+    // bolus card floating clear of the line.
+    tip.style.top = `${this.plotTop(block, plot)}px`
     tip.querySelector("[data-chart-tip-time]").textContent = readout.time
     const value = tip.querySelector("[data-chart-tip-value]")
     value.textContent = readout.value
@@ -130,15 +132,6 @@ export default class extends Controller {
 
   plotTop(block, plot) {
     return plot.getBoundingClientRect().top - block.getBoundingClientRect().top
-  }
-
-  // A bolus card sits just above its own bar rather than above the whole chart.
-  barOffset(block, plot, readout) {
-    if (!readout.hugBar) return 0
-    const bar = plot.querySelector(`rect[data-minute="${readout.minute}"]`)
-    if (!bar) return 0
-    const viewBox = plot.viewBox.baseVal.height
-    return (Number(bar.getAttribute("y")) / viewBox) * plot.getBoundingClientRect().height
   }
 
   minuteAt(event, block) {
