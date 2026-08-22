@@ -62,9 +62,16 @@ class DayStat < ApplicationRecord
       range_high_mgdl: high
     }
 
-    row = find_or_initialize_by(day: day)
-    row.update!(attributes.except(:day))
-    row
+    # Two writers can race to create the same day (a backfill window and a
+    # range-change recompute overlap on it); the unique index on day turns the
+    # loser's insert into RecordNotUnique, and the loser updates instead.
+    begin
+      row = find_or_initialize_by(day: day)
+      row.update!(attributes.except(:day))
+      row
+    rescue ActiveRecord::RecordNotUnique
+      find_by!(day: day).tap { it.update!(attributes.except(:day)) }
+    end
   end
 
   MINUTES_IN_DAY = 1440
