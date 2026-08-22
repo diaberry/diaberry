@@ -14,8 +14,8 @@
 --ink-800:#383B42;        /* app headings */
 --ink-700:#4A4E57;
 --ink-600:#5F6470;        /* body copy */
---ink-500:#7B7876;        /* warm grey, sidebar group labels */
---ink-400:#8C8A85;        /* tile labels, timestamps */
+--ink-500:#6F6C69;        /* warm grey, sidebar group labels */
+--ink-400:#747270;        /* tile labels, timestamps */
 --ink-300:#A9A6A0;
 --ink-200:#C6C2BC;
 
@@ -87,7 +87,7 @@
 --action-answer-hover:var(--violet-600);
 --focus-ring:var(--violet-300);
 /* initials-avatar palette — every person gets one, colour is stable per person */
---who-maroon:#8C3B3B;--who-navy:#3F4A8A;--who-orange:#D9762F;--who-purple:#6B4BA8;
---who-red:#B8413F;--who-brown:#8A6A4F;--who-green:#4A7A52;--who-grey:#8A8A8A;
---who-teal:#3F7C82;--who-olive:#C6C25B;--who-plum:#7A4A6A;--who-sky:#5F87B8;
+--who-maroon:#8C3B3B;--who-navy:#3F4A8A;--who-orange:#B45E1C;--who-purple:#6B4BA8;
+--who-red:#B8413F;--who-brown:#8A6A4F;--who-green:#4A7A52;--who-grey:#767676;
+--who-teal:#3F7C82;--who-olive:#C6C25B;--who-plum:#7A4A6A;--who-sky:#54799F;
 }

@@ -28,6 +28,10 @@ module Diaberry
     # Common ones are `templates`, `generators`, or `middleware`, for example.
     config.autoload_lib(ignore: %w[assets tasks])
 
+    # 66KB of CSS goes over the wire as 12KB. Thruster compresses in production
+    # too, but this way it is the app's own behaviour and not the proxy's.
+    config.middleware.use Rack::Deflater
+
     # Configuration for the application, engines, and railties goes here.
     #
     # These settings can be overridden in specific environments using the files

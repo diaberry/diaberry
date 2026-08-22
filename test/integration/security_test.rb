@@ -248,4 +248,34 @@ class SecurityTest < ActionDispatch::IntegrationTest
       assert_redirected_to new_session_path
     end
   end
+  # Turbo's progress bar injects a <style> element, which a bare style-src
+  # 'self' blocks and logs to the console. A nonce lets that one through
+  # without opening the door to 'unsafe-inline'.
+  test "inline styles need a nonce, and nothing else gets in" do
+    get diary_path
+
+    policy = response.headers["Content-Security-Policy"]
+    style = policy[/style-src ([^;]+)/, 1]
+
+    assert_match(/'self'/, style)
+    assert_match(/'nonce-[a-z0-9]+'/, style)
+    refute_match(/unsafe-inline/, policy)
+    assert_select "meta[name=csp-nonce]"
+  end
+
+  test "the page waits on two stylesheets, not eight" do
+    get diary_path
+
+    assert_select "link[rel=stylesheet]", 2
+    assert_select "link[rel=stylesheet][href*=?]", "tokens"
+    assert_select "link[rel=stylesheet][href*=?]", "app"
+  end
+
+  # default_url_options adds the window to every URL, and it was landing on the
+  # manifest too: a different URL per period, so never a cache hit.
+  test "the manifest is the same URL whatever period you are looking at" do
+    get diary_path(length: 90, start: (Date.current - 100).iso8601)
+
+    assert_select "link[rel=manifest][href=?]", "/manifest.json"
+  end
 end

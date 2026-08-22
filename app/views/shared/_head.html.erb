@@ -14,7 +14,10 @@
 <%= csrf_meta_tags %>
 <%= csp_meta_tag %>
 
-<%= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
+<%# The nils shed the window params default_url_options adds: the manifest is
+    the same document whatever period you are looking at, and a query string on
+    it is a cache miss on every visit. %>
+<%= tag.link rel: "manifest", href: pwa_manifest_path(format: :json, length: nil, start: nil) %>
 <%# One icon everywhere, rendered out of diaberry.icon at each size. Raster,
     not the vector it replaced: what Icon Composer draws — the lighting, the
     specular, the shading — has no SVG to come from. %>
@@ -30,10 +33,10 @@
     effects this is here to get. %>
 <link rel="apple-touch-icon" sizes="180x180" href="<%= asset_path("apple-touch-icon.png") %>">
 
-<%# Order matters: the token files define every variable app.css leans on. %>
-<%= stylesheet_link_tag "tokens/fonts", "tokens/colors", "tokens/typography",
-      "tokens/spacing", "tokens/shape", "tokens/motion", "tokens/base", "app",
-      "data-turbo-track": "reload" %>
+<%# tokens.css first: it defines every variable app.css leans on. It is the
+    seven token files concatenated by `bin/rails tokens:bundle`, because seven
+    render-blocking requests for 10KB is six too many. %>
+<%= stylesheet_link_tag "tokens", "app", "data-turbo-track": "reload" %>
 <%= javascript_importmap_tags %>
 
 <%= yield :head %>

@@ -279,6 +279,19 @@ bin/rubocop && bin/brakeman
 `prototype/` holds the design prototype and is the source of truth for how
 things look. `PLAN.md` is the full specification this was built from.
 
+### Design tokens
+
+The seven files under `app/assets/stylesheets/tokens/` are the design system's,
+and they are the ones to edit. The page links `tokens.css`, which is the seven
+concatenated:
+
+```sh
+bin/rails tokens:bundle
+```
+
+A test fails if the two drift apart. It is one file because seven
+render-blocking requests for 10KB is six too many.
+
 ### The Apple home-screen icon
 
 `diaberry.icon` is the Icon Composer source. `diaberry_icon.png` is what Icon

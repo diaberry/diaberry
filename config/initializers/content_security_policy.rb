@@ -19,8 +19,11 @@ Rails.application.configure do
     policy.report_uri "/csp-violation-report" if false
   end
 
-  # The importmap and Turbo's module shim are the only inline scripts; they
-  # carry this nonce.
+  # The importmap and Turbo's module shim are the only inline scripts, and
+  # Turbo's progress bar is the only inline style — a <style> element it injects
+  # on the first slow visit. They carry this nonce. A nonce is not
+  # 'unsafe-inline': nothing else inline is allowed, and the value changes with
+  # the session.
   config.content_security_policy_nonce_generator = ->(request) { request.session.id.to_s }
-  config.content_security_policy_nonce_directives = %w[script-src]
+  config.content_security_policy_nonce_directives = %w[script-src style-src]
 end

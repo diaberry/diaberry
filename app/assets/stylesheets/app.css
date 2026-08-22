@@ -803,6 +803,9 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
 /* ------------------------------------------------ initials avatar sizes */
 
+/* Every avatar colour carries white initials except this one: white on the pale
+   olive is 1.86:1, dark ink on it is 6.02:1. */
+.initials.who-olive{color:var(--ink-800)}
 .initials--24{width:24px;height:24px;font-size:9px}
 .initials--28{width:28px;height:28px;font-size:10px}
 .initials--34{width:34px;height:34px;font-size:12px}
