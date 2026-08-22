@@ -285,4 +285,30 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     get onboarding_path(step: "units")
     assert_select "h1", text: "How do you read your glucose?"
   end
+  # The year goes on every report next to the type, so the wizard asks for both.
+  test "the type step wants a type and a year" do
+    get onboarding_path(step: "type")
+    assert_select "select[name=?][required]", "onboarding[diagnosis_year]"
+    assert_select "select option", text: "Not sure", count: 0
+
+    patch onboarding_path(step: "type")
+    assert_response :unprocessable_entity
+    assert_select ".notice--alert"
+
+    patch onboarding_path(step: "type"), params: { action_name: "stay",
+                                                   onboarding: { diabetes_type: "t1" } }
+    follow_redirect!
+    patch onboarding_path(step: "type")
+    assert_response :unprocessable_entity, "a type on its own is not enough"
+
+    patch onboarding_path(step: "type"), params: { onboarding: { diagnosis_year: "2025" } }
+    assert_redirected_to onboarding_path(step: "units")
+  end
+
+  test "a refused step says what it is waiting for" do
+    patch onboarding_path(step: "dob"), params: { onboarding: { dob_day: "" } }
+
+    assert_response :unprocessable_entity
+    assert_select ".notice--alert", text: /date of birth/
+  end
 end

@@ -80,6 +80,8 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_selector "h1", text: "Which diabetes type you have?"
     find("button.choice", text: "Type 1").click
     assert_selector "button.choice[aria-pressed=true]", text: "Type 1"
+    # The year is asked for too, and Continue waits for it.
+    select "2025", from: "onboarding[diagnosis_year]"
     click_on "Continue"
 
     assert_selector "h1", text: "How do you read your glucose?"

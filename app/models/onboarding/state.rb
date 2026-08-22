@@ -88,9 +88,10 @@ module Onboarding
     def complete?(step)
       case step
       when "name" then name.present?
-      # Every report carries a date of birth, so the wizard asks for one rather
-      # than offering to move past it.
+      # Every report carries these, so the wizard asks for them rather than
+      # offering to move past them.
       when "dob" then date_of_birth.present?
+      when "type" then diabetes_type.present? && diagnosis_year.present?
       when "nightscout" then nightscout_url.present? && nightscout_status == "ok"
       else true
       end

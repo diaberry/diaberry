@@ -13,10 +13,12 @@
   <%= form_with url: onboarding_path(step: "type"), method: :patch, id: "onboarding-step" do %>
     <label class="field">
       <span>Diagnosed in</span>
+      <%# required, with an empty first option: the browser then stops Continue
+          and points at the field, the way the name step's input does. %>
       <%= select_tag "onboarding[diagnosis_year]",
-            options_for_select([ [ "Not sure", "" ] ] +
+            options_for_select([ [ "Choose a year", "" ] ] +
               (1930..Date.current.year).to_a.reverse.map { [ it.to_s, it ] }, state.diagnosis_year),
-            class: "menu__button" %>
+            class: "menu__button", required: true %>
     </label>
   <% end %>
 </div>

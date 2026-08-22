@@ -26,6 +26,12 @@ class OnboardingController < ApplicationController
 
   private
 
+  MISSING = {
+    "name" => "A name, so your reports have one on them.",
+    "dob"  => "A date of birth: every report carries one.",
+    "type" => "Your diabetes type and the year you were diagnosed."
+  }.freeze
+
   def requested_step
     step = params[:step].presence_in(Onboarding::State::STEPS) || "welcome"
     # You cannot skip ahead to the summary before there is anything to summarise.
@@ -36,7 +42,11 @@ class OnboardingController < ApplicationController
     return connect_nightscout if @step == "nightscout"
 
     ok = apply_step
-    return render :show, status: :unprocessable_entity unless ok && @state.complete?(@step)
+    unless ok && @state.complete?(@step)
+      # Otherwise Continue looks broken rather than refused.
+      flash.now[:alert] ||= MISSING.fetch(@step, "This one is needed before moving on.")
+      return render :show, status: :unprocessable_entity
+    end
     redirect_to_step(@state.next_step(@step))
   end
 
