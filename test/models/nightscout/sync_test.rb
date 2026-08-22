@@ -111,6 +111,23 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
     assert_requested request
   end
 
+  test "the capability probe runs once and its conclusions stick to the connection" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+
+    Nightscout::Sync.new(@connection).run
+    assert @connection.reload.capabilities.present?
+
+    WebMock.reset_executed_requests!
+    Nightscout::Sync.new(@connection).run
+
+    # Probe requests are the tiny-count ones (2 and 5); a remembered probe
+    # asks none of them.
+    assert_not_requested(:get, %r{#{URL}/api/v1/entries}) do |request|
+      request.uri.query.to_s.match?(/count=[25](&|\z)/)
+    end
+  end
+
   test "an unexpected crash marks the connection and re-raises for the job retry" do
     stub_request(:get, %r{#{URL}/api/v1/entries}).to_raise(RuntimeError.new("boom"))
 

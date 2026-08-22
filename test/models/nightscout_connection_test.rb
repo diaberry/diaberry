@@ -50,4 +50,21 @@ class NightscoutConnectionTest < ActiveSupport::TestCase
     connection.update!(status: "ok", last_synced_at: 2.hours.ago)
     assert_match(/last synced about 2 hours ago/, connection.status_line)
   end
+
+  test "a new address or secret forgets the cached capability probe" do
+    connection = @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok")
+    # The cache is only ever written the way Capabilities.for writes it.
+    remember = -> { connection.update_column(:capabilities, { "entries_path" => "/api/v1/entries.json" }) }
+
+    remember.call
+    connection.update!(status: "unreachable")
+    assert connection.reload.capabilities.present?, "an unrelated change keeps the cache"
+
+    connection.update!(url: "https://b.example.com")
+    assert_nil connection.reload.capabilities
+
+    remember.call
+    connection.update!(api_secret: "a-new-secret")
+    assert_nil connection.reload.capabilities
+  end
 end

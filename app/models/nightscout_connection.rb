@@ -12,6 +12,9 @@ class NightscoutConnection < ApplicationRecord
   validate  :url_is_http
 
   before_validation :normalize_url
+  # The cached probe conclusions describe one instance; a new address or
+  # secret may be a different one, so the next import probes afresh.
+  before_save { self.capabilities = nil if url_changed? || api_secret_changed? }
 
   def ok? = status == "ok"
 
@@ -51,7 +54,11 @@ class NightscoutConnection < ApplicationRecord
     return if url.blank?
     value = url.strip
     value = "https://#{value}" unless value.match?(%r{\Ahttps?://}i)
-    self.url = value.sub(%r{/+\z}, "")
+    value = value.sub(%r{/+\z}, "")
+    # Assigning an encrypted attribute marks it dirty even when the plaintext
+    # is identical — which would re-encrypt on every save and make url_changed?
+    # useless as a signal (the capabilities cache hangs off it).
+    self.url = value unless url == value
   end
 
   def url_is_http

@@ -22,7 +22,8 @@ module Nightscout
       @timezone = user&.timezone || "UTC"
       @client = client || Client.new(url: connection.url, secret: connection.api_secret,
                                      auth_kind: connection.auth_kind)
-      @capabilities = capabilities || Capabilities.detect(@client)
+      @capabilities = capabilities || Capabilities.for(connection, @client)
+      @client.entries_path = @capabilities.entries_path
       @touched_days = Set.new
       @oldest_seen = nil
       @readings_imported = 0

@@ -22,6 +22,27 @@ module Nightscout
 
     def self.detect(client) = new(client).tap(&:detect)
 
+    # The probe's four requests answer questions whose answers do not change —
+    # so they are asked once and remembered on the connection row. This also
+    # keeps a retry loop against a down server from spending a minute of
+    # timeouts on the probe before the real work even starts failing.
+    # Changing the URL or secret clears the cache (see NightscoutConnection).
+    def self.for(connection, client)
+      cached = connection&.capabilities
+      if cached.present?
+        client.entries_path = cached["entries_path"] if cached["entries_path"]
+        return assuming(entries_path: cached["entries_path"] || Client::ENTRIES_PATH,
+                        entry_dates_filtered: cached.fetch("entry_dates_filtered", true),
+                        treatment_dates_filtered: cached.fetch("treatment_dates_filtered", true))
+      end
+
+      detect(client).tap do |capabilities|
+        # An inconclusive probe (the server was down) must not be remembered as
+        # if it were the instance's real shape.
+        connection&.update_column(:capabilities, capabilities.to_h) if capabilities.conclusive?
+      end
+    end
+
     # For callers that already know what an instance supports — tests, and any
     # future place that wants to skip the probe.
     def self.assuming(entries_path: Client::ENTRIES_PATH, entry_dates_filtered: true,
@@ -38,10 +59,12 @@ module Nightscout
       @entries_path = Client::ENTRIES_PATH
       @entry_dates_filtered = true
       @treatment_dates_filtered = true
+      @conclusive = false
     end
 
     def entry_dates_filtered? = @entry_dates_filtered
     def treatment_dates_filtered? = @treatment_dates_filtered
+    def conclusive? = @conclusive
 
     def assume(entries_path:, entry_dates_filtered:, treatment_dates_filtered:)
       @entries_path = entries_path
@@ -64,6 +87,7 @@ module Nightscout
         @client.treatments(from: from, to: to, count: PROBE_COUNT)
       end
 
+      @conclusive = true
       self
     rescue Error => e
       Rails.logger.info("Nightscout capability probe inconclusive: #{e.class}")
