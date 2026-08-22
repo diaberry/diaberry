@@ -61,6 +61,9 @@ module Nightscout
       fail_with("unauthorized", e)
     rescue Error => e
       fail_with("unreachable", e)
+    rescue StandardError => e
+      fail_unexpected(e)
+      raise
     end
 
     private
@@ -81,6 +84,18 @@ module Nightscout
       @connection.update!(status: status, last_error: error.message)
       publish(state: "failed", days: 0, error: error.message)
       false
+    end
+
+    # A crash rather than a Nightscout answer. Publishing "failed" matters as
+    # much as the row note: it releases running?, so a scheduled sync stops
+    # standing aside and "Check again" works while the job waits to retry.
+    def fail_unexpected(error)
+      Rails.logger.error("Nightscout backfill crashed: #{error.class}: #{error.message}")
+      message = "The import hit a snag and will be retried. (#{error.class.name})"
+      @connection.update(status: "unreachable", last_error: message)
+      publish(state: "failed", days: 0, error: message)
+    rescue StandardError
+      nil
     end
 
     def publish(state:, days:, error: nil)

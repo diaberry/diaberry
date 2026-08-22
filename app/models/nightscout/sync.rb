@@ -27,6 +27,9 @@ module Nightscout
       record_failure("unauthorized", e)
     rescue Error => e
       record_failure("unreachable", e)
+    rescue StandardError => e
+      record_unexpected("sync", e)
+      raise
     end
 
     private
@@ -37,6 +40,17 @@ module Nightscout
       @connection.update!(status: status, last_error: error.message)
       Rails.logger.warn("Nightscout sync failed: #{error.message}")
       false
+    end
+
+    # Not a Nightscout answer but a bug or environment failure (a locked
+    # database, a killed process). Best-effort note on the connection row so
+    # the status dot goes orange, then the caller re-raises for the job retry.
+    def record_unexpected(doing, error)
+      Rails.logger.error("Nightscout #{doing} crashed: #{error.class}: #{error.message}")
+      @connection.update(status: "unreachable",
+                         last_error: "The last #{doing} hit a snag and will be retried. (#{error.class.name})")
+    rescue StandardError
+      nil
     end
   end
 end

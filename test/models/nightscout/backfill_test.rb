@@ -180,6 +180,18 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
     assert_equal before, GlucoseReading.count
   end
 
+  test "an unexpected crash publishes failed, marks the connection, and re-raises" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_raise(RuntimeError.new("boom"))
+
+    assert_raises(RuntimeError) { Nightscout::Backfill.new(@connection, capabilities: standard).run }
+
+    assert_equal "failed", Nightscout::Backfill.progress[:state]
+    assert_not Nightscout::Backfill.running?
+    @connection.reload
+    assert_equal "unreachable", @connection.status
+    assert_match(/will be retried/, @connection.last_error)
+  end
+
   private
 
   # A well-behaved instance: the general entries endpoint, working filters.

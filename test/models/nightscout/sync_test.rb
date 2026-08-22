@@ -111,6 +111,17 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
     assert_requested request
   end
 
+  test "an unexpected crash marks the connection and re-raises for the job retry" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_raise(RuntimeError.new("boom"))
+
+    assert_raises(RuntimeError) { Nightscout::Sync.new(@connection, capabilities: standard).run }
+
+    @connection.reload
+    assert_equal "unreachable", @connection.status
+    assert_match(/will be retried/, @connection.last_error)
+    assert_match(/RuntimeError/, @connection.last_error)
+  end
+
   private
 
   # A well-behaved instance: the general entries endpoint, working filters.

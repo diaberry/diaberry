@@ -5,8 +5,6 @@ class BackfillJob < ApplicationJob
   # rows, and both would hammer the same Nightscout instance.
   limits_concurrency to: 1, key: -> { "nightscout-backfill" }
 
-  discard_on ActiveJob::DeserializationError
-
   def perform
     connection = User.sole_user&.nightscout_connection
     return if connection.nil?
