@@ -57,28 +57,16 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     page.driver.browser.manage.delete_all_cookies
   end
 
-  # Chrome will not make a window narrower than about 500px on macOS, so
-  # resizing alone quietly ran every phone test at 500 there while CI got the
-  # real 390 — which is how a picker that opened off the left of the screen
-  # stayed hidden until it reached Linux. Below that floor the viewport is set
-  # directly instead, so the sizes above mean the same thing everywhere.
-  #
-  # The override is cleared again at any width Chrome can honour on its own,
-  # because it outranks a plain window resize: left in place, it would silently
-  # pin the viewport for every later resize in the same test.
-  # mobile: false on purpose — this is about width, not touch emulation.
-  CHROME_MIN_WINDOW_WIDTH = 500
-
+  # Note for anyone chasing a layout bug that only fails in CI: Chrome will not
+  # make a window narrower than about 500px on macOS, so PHONE below is a 500px
+  # viewport there and a real 390 on Linux. Driving the viewport directly with
+  # Emulation.setDeviceMetricsOverride does fix that, and was tried — it also
+  # made "Node with given id does not belong to the document" show up
+  # intermittently across unrelated tests, which is a worse problem than the one
+  # it solved. CI is the honest phone; check a failure there before assuming the
+  # local pass means anything.
   def resize_to(size)
-    width, height = size
-    page.driver.browser.manage.window.resize_to(width, height)
-
-    if width < CHROME_MIN_WINDOW_WIDTH
-      page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
-        width: width, height: height, deviceScaleFactor: 1, mobile: false)
-    else
-      page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
-    end
+    page.driver.browser.manage.window.resize_to(*size)
   end
 
   # Walks the wizard the way a person would.

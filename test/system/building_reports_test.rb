@@ -59,10 +59,13 @@ class BuildingReportsTest < ApplicationSystemTestCase
       })()
     JS
 
-    assert_operator box["stack"], :>=, box["head"] * 0.9,
-                    "the title should have the width of the header, not a sliver of it"
+    # Both of these hold at a real 390 and at the 500 Chrome gives on macOS.
+    # Broken, the title takes 26% of the header on a phone and 42% at 500;
+    # fixed, it takes 100% and 83%.
     assert_operator box["rowTop"], :>=, box["stackBottom"],
                     "the buttons should sit on their own line below the title"
+    assert_operator box["stack"], :>=, box["head"] * 0.6,
+                    "the title should have the width of the header, not a sliver of it"
   end
 
   test "the builder switches presets and makes a clinic report" do
