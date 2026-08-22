@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_21_120011) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_22_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -92,7 +92,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_21_120011) do
     t.datetime "updated_at", null: false
     t.index ["day"], name: "index_day_tags_on_day"
     t.index ["tag_id", "day"], name: "index_day_tags_on_tag_id_and_day", unique: true
-    t.index ["tag_id"], name: "index_day_tags_on_tag_id"
   end
 
   create_table "glucose_readings", force: :cascade do |t|
@@ -121,7 +120,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_21_120011) do
     t.datetime "updated_at", null: false
     t.text "url"
     t.integer "user_id", null: false
-    t.index ["user_id"], name: "index_nightscout_connections_on_user_id"
+    t.index ["user_id"], name: "index_nightscout_connections_on_user_id", unique: true
   end
 
   create_table "passkeys", force: :cascade do |t|
@@ -179,8 +178,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_21_120011) do
     t.string "source_uid", null: false
     t.datetime "updated_at", null: false
     t.index ["day", "occurred_at"], name: "index_treatments_on_day_and_occurred_at"
-    t.index ["occurred_at"], name: "index_treatments_on_occurred_at"
     t.index ["source_uid"], name: "index_treatments_on_source_uid", unique: true
+    t.check_constraint "kind IN ('bolus', 'smb', 'carbs', 'temp_basal', 'profile_basal', 'note', 'other')", name: "treatments_kind_is_known"
   end
 
   create_table "users", force: :cascade do |t|

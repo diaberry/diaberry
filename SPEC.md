@@ -130,9 +130,9 @@ day          date, indexed      — measured_at converted to the user's tz at in
 ### 3.5 `treatments`
 
 ```
-occurred_at   datetime, indexed — UTC
-day           date, indexed     — same denormalization as readings
-kind          string — enum: bolus | smb | carbs | temp_basal | profile_basal | note | other
+occurred_at   datetime — UTC; every reader filters on day first, so the composite index below is the only one it needs
+day           date, indexed (with occurred_at) — same denormalization as readings
+kind          string — enum: bolus | smb | carbs | temp_basal | profile_basal | note | other; CHECK-constrained, since rows arrive by upsert and skip validations
 insulin       float  (nullable) — units, for bolus/smb
 carbs         float  (nullable) — grams
 rate          float  (nullable) — U/hr, for temp_basal
@@ -712,7 +712,7 @@ Solid Queue runs inside Puma (`plugin :solid_queue` / `SOLID_QUEUE_IN_PUMA=true`
 3. **Exports stream.** CSV/JSON responses use an `Enumerator` body with `find_each(batch_size: 5000)`; memory stays flat exporting 5 years.
 4. **SQLite settings** (Rails 8 defaults + explicit): WAL, `synchronous = NORMAL`, `mmap_size` sized, busy timeout 5 s. Backfill upserts in batches of 500.
 5. **Report "Daily charts" capped at 31 days**; the profiles grid caps at 92 mini-SVGs (small, server-rendered — fine).
-6. **HTTP caching:** `Cache-Control: private, max-age=300` + ETags on diary/patterns HTML (data changes at most every 12 h); Solid Cache memoizes AGP slot computations keyed on `(window, range, max(updated_at))`.
+6. **HTTP caching:** ETags on diary/patterns HTML with `Cache-Control: private, no-cache, must-revalidate` — the browser revalidates every visit (a stored max-age could paint a signed-out person's health data from cache) and an unchanged page comes back as a 304 instead of a re-render (data changes at most every 12 h).
 7. **Perf test in CI** (§12): seed 5 years synthetic (~525k readings), assert diary + patterns + report render under a budget (e.g. < 500 ms each in the test env) and under 50 SQL queries.
 
 ---

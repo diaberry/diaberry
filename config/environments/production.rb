@@ -66,12 +66,11 @@ Rails.application.configure do
   # Only use :id for inspections in production.
   config.active_record.attributes_for_inspect = [ :id ]
 
-  # Enable DNS rebinding protection and other `Host` header attacks.
-  # config.hosts = [
-  #   "example.com",     # Allow requests from example.com
-  #   /.*\.example\.com/ # Allow requests from subdomains like `www.example.com`
-  # ]
-  #
-  # Skip DNS rebinding protection for the default health check endpoint.
-  # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  # DNS-rebinding protection, for free: the one legitimate host is already in
+  # APP_ORIGIN (it has to be — WebAuthn binds the passkeys to it).
+  if ENV["APP_ORIGIN"].present?
+    config.hosts = [ URI.parse(ENV["APP_ORIGIN"]).host ].compact
+    # kamal-proxy checks /up from inside the container, without the domain.
+    config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  end
 end
