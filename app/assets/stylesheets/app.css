@@ -1,6 +1,5 @@
 /* Diaberry — application styles.
-   Translated from the inline styles of prototype/dashboard.html and
-   prototype/onboarding.html. Tokens live in tokens/*.css; nothing here
+   Tokens live in tokens/*.css; nothing here
    invents a colour, radius or duration that is not a token.
    Organised: 1 reset/shell · 2 header · 3 tabs · 4 card + rail
    5 buttons/pills · 6 calendar · 7 popover/dialog · 8 forms
@@ -241,7 +240,7 @@ body{
 }
 .rail-tile--insulin .rail-tile__head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
 .rail-tile__body{padding-top:16px;display:flex;flex-direction:column;gap:var(--space-3)}
-/* Only the panel that arrives on a click rises. The prototype animates the
+/* Only the panel that arrives on a click rises. The design animates the
    collapsed body too, which on a server-rendered page means this one tile fades
    in on every load while the rest of the rail is simply there — odd enough that
    it reads as a bug. */
@@ -249,7 +248,7 @@ body{
   animation:om-rise var(--dur-base) var(--ease-out) both;
 }
 
-/* The prototype transitions the Time in range segments — and only those; the
+/* The design transitions the Time in range segments — and only those; the
    insulin bar and the calendar's bars never move — when the numbers change, not
    when the page arrives. Nothing animates on load; the bar-tween controller
    adds this class for one transition when it finds the segments have moved
@@ -258,10 +257,10 @@ body{
 .bar-svg--tween rect{
   transition:width .5s var(--ease-out),x .5s var(--ease-out);
 }
-/* The prototype's collapsed tile ends with a delta line that is always empty,
+/* The design's collapsed tile ends with a delta line that is always empty,
    which still leaves the flex gap under the bar. Without it this tile sits 12px
    shorter and the rail's flex distribution comes out different from the
-   prototype's — 136/97/121 against 149/88/122. */
+   design's — 136/97/121 against 149/88/122. */
 .rail-tile--tir [data-collapse-target="collapsed"]{padding-bottom:12px}
 .rail-tile__big{display:flex;align-items:baseline;gap:6px}
 .rail-tile__big b{font-size:38px;font-weight:var(--fw-semibold);color:var(--green-700);line-height:1}
@@ -381,7 +380,7 @@ body{
    off — is already in a laid-out grid, so replaying the entrance animation
    reads as the card blinking out and back. */
 .day-cell--quiet{animation:none}
-/* The prototype's cellMinH is 132/118/96, but it renders inside a fixed 857px
+/* The design's cellMinH is 132/118/96, but it renders inside a fixed 857px
    frame that stretches the grid's rows about 22% past it — measured 162 at 1440
    and 144 at 1100. Those rendered heights are the ones to match, so they are
    the minimum here and the viewport can still stretch them further. Taking the
@@ -836,7 +835,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .bar-svg{display:block;width:100%}
 
 .card__body{padding-top:18px}
-/* Arriving on a tab: the prototype rises its views in over .28s, which is what
+/* Arriving on a tab: the design rises its views in over .28s, which is what
    keeps moving between them from feeling like four separate pages. The diary is
    not in this — its cells rise one by one instead. */
 .view-rise{animation:om-rise .28s var(--ease-out) both}
@@ -904,7 +903,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
 /* -------------------------------------- calendar: which grid, which colour */
 
-/* The two real behaviour switches from the prototype live at 700px. */
+/* The two real behaviour switches from the design live at 700px. */
 .calendar--desktop{display:grid}
 .calendar-phone{display:none}
 @media (max-width:699px){
@@ -912,7 +911,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .calendar-phone{display:flex}
 }
 
-/* Cells rise in with a small stagger, as in the prototype. */
+/* Cells rise in with a small stagger, as in the design. */
 .calendar > .day-cell:nth-child(8){animation-delay:0ms}
 .calendar > .day-cell:nth-child(9){animation-delay:13ms}
 .calendar > .day-cell:nth-child(10){animation-delay:26ms}
@@ -997,7 +996,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .day__title{font:var(--type-question);font-size:22px;color:var(--ink-800)}
 .day__tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:flex-end}
 
-/* The prototype's month stepper inside a calendar dialog, and the back button
+/* The design's month stepper inside a calendar dialog, and the back button
    on a day, are bordered circles — not the bare glyphs of the header pill. */
 .month-step,.day__back{
   appearance:none;background:none;cursor:pointer;
@@ -1141,7 +1140,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 }
 
 /* PLAN §8.4 asks for a way to turn an insight into a question, and the
-   prototype computes the label but never draws it. So it goes inline and quiet
+   design computes the label but never draws it. So it goes inline and quiet
    rather than turning each row into a block. */
 .insight__ask-form{display:inline-flex}
 .insight__ask{font-size:var(--fs-13);color:var(--green-500)}
@@ -1183,7 +1182,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .tag-row__other{font-size:var(--fs-13);color:var(--ink-500)}
 
 .chip--filter{background:var(--blob-butter);border-color:var(--butter-bar);color:var(--ink-700)}
-/* 34x30 with an 8px radius, the prototype's weekday filter. */
+/* 34x30 with an 8px radius, the design's weekday filter. */
 .chip--day{
   width:34px;height:30px;min-width:0;padding:0;border-radius:var(--radius-sm);
   display:inline-flex;align-items:center;justify-content:center;
@@ -1202,7 +1201,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .field-row .input{font-size:var(--fs-16);padding:11px 18px;flex:1 1 auto;min-width:0}
 .field-row .pill{padding:11px 20px;font-size:var(--fs-15);flex:none}
 
-/* The prototype's quiet buttons: an outline pill that does not shout. */
+/* The design's quiet buttons: an outline pill that does not shout. */
 .pill--quiet{background:transparent;color:var(--ink-700)}
 .pill--quiet:hover{background:var(--surface-hover)}
 /* A textarea sitting on the tint rather than in a box. */

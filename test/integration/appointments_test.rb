@@ -35,7 +35,7 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".tabs a[aria-current=page]", text: "Appointments"
     assert_select ".page-title", text: "What I want to ask"
-    # The count appears once there is something to count, as in the prototype.
+    # The count appears once there is something to count, as in the design.
     assert_select ".meta", text: /to ask/, count: 0
     assert_select "textarea[name=agreed_text]"
     assert_select ".section-rule span", text: "Last time", count: 0

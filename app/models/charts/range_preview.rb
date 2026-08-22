@@ -1,7 +1,6 @@
 module Charts
-  # The recolouring strip behind the target-range steppers, ported from the
-  # prototype's `preview()`. A fixed seeded curve, so moving the band is the
-  # only thing that changes (PLAN §8.1 step 8).
+  # The recolouring strip behind the target-range steppers. A fixed seeded
+  # curve, so moving the band is the only thing that changes (PLAN §8.1 step 8).
   class RangePreview
     WIDTH = 560
     HEIGHT = 150

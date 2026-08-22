@@ -238,13 +238,13 @@ class DiaryTest < ActionDispatch::IntegrationTest
                   "non-scaling-stroke", "round", minimum: 1
   end
 
-  test "the Time in range caret is the glyph the prototype uses" do
+  test "the Time in range caret is the glyph the design uses" do
     get diary_path
 
     assert_select ".rail-tile__caret", text: "▾"
   end
 
-  # The + adds a *second* tag, so an untagged day has none — the prototype gates
+  # The + adds a *second* tag, so an untagged day has none — the design gates
   # it on the day already carrying one.
   test "only a tagged day carries the + and its picker" do
     today = Current.today

@@ -1,8 +1,7 @@
 module Diaberry
-  # The prototype's `rng()` — mulberry32 — reproduced exactly, so a synthetic
-  # day seeded with the same number looks the same in the app as it does in
-  # prototype/dashboard.html. JavaScript's 32-bit integer semantics are the
-  # whole reason this is not just Random.new(seed).
+  # Mulberry32, reproduced exactly from its JavaScript form, so a synthetic
+  # day seeded with the same number always looks the same. JavaScript's 32-bit
+  # integer semantics are the whole reason this is not just Random.new(seed).
   class SeededRandom
     MASK = 0xFFFFFFFF
 
@@ -18,7 +17,7 @@ module Diaberry
     end
     alias rand next_float
 
-    # The per-day seed the prototype uses: hash the day index.
+    # The per-day seed the design uses: hash the day index.
     def self.for_day(index)
       new(to_u32_class(imul_class(index, 2654435761)) ^ 0x9E37)
     end

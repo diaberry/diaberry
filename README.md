@@ -261,8 +261,7 @@ bin/rails server
 
 The synthetic seed writes real rows — readings, boluses, temp basals, tags — so
 every screen is developable without a live Nightscout. Its day generator is
-ported from the design prototype, PRNG included, so a given date produces the
-same day in both.
+deterministic, PRNG included, so a given date always produces the same day.
 
 The seed creates the account but no passkey. Open the app and choose **Set up a
 passkey** to claim it, or `bin/rails dev:reset` to empty everything and walk the
@@ -276,8 +275,8 @@ PERF=1 bin/rails test test/performance   # five years of data: render and export
 bin/rubocop && bin/brakeman
 ```
 
-`prototype/` holds the design prototype and is the source of truth for how
-things look. `PLAN.md` is the full specification this was built from.
+`PLAN.md` is the app's specification — schema, glucose math, security model,
+per-screen behavior. Code comments cite it by section (`PLAN §4.1`).
 
 ### Design tokens
 
@@ -294,9 +293,9 @@ render-blocking requests for 10KB is six too many.
 
 ### The Apple home-screen icon
 
-`diaberry.icon` is the Icon Composer source. `diaberry_icon.png` is what Icon
-Composer renders out of it, and `app/assets/images/apple-touch-icon.png` is that
-export at 512 square — which is what Safari links to.
+`diaberry.icon` is the Icon Composer source, and
+`app/assets/images/apple-touch-icon.png` is Icon Composer's render of it at
+512 square — which is what Safari links to.
 
 On iOS 26 and macOS Tahoe, a home-screen web app gets the Liquid Glass
 treatment only if an `apple-touch-icon` link is in the `<head>`; icons declared
@@ -310,9 +309,8 @@ Basecamp's PWA does the same thing — one `apple-touch-icon` link, one 512 PNG
 with the shading baked in — which is the closest thing to a reference
 implementation that exists.
 
-To change the icon: edit the bundle in Icon Composer, export over
-`diaberry_icon.png`, and re-run
+To change the icon: edit `diaberry.icon` in Icon Composer, export a PNG, and
 
 ```sh
-sips -Z 512 diaberry_icon.png --out app/assets/images/apple-touch-icon.png
+sips -Z 512 your-export.png --out app/assets/images/apple-touch-icon.png
 ```

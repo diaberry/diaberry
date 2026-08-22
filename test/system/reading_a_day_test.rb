@@ -103,7 +103,7 @@ class ReadingADayTest < ApplicationSystemTestCase
 
     assert_selector ".period__label", text: "Last month"
   end
-  # The prototype gives each chart its own crosshair and its own card, rather
+  # The design gives each chart its own crosshair and its own card, rather
   # than one readout for all three.
   test "each chart answers the pointer on its own" do
     visit day_path(@date)
@@ -127,7 +127,7 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_includes %w[vlow low target high vhigh], tone
   end
 
-  # Rate first, then the stretch it covers — the order the prototype reads it in.
+  # Rate first, then the stretch it covers — the order the design reads it in.
   test "the basal card names the rate and the span it holds for" do
     visit day_path(@date)
 

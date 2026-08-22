@@ -4,7 +4,7 @@ module Charts
   #
   # Automated micro-boluses are drawn, but thin and pale. An AID system emits
   # dozens a day, and giving each one a full bar buries the meal doses that the
-  # chart is there to show — the prototype leaves them out altogether, but they
+  # chart is there to show — the design leaves them out altogether, but they
   # are real insulin and belong somewhere.
   class BolusBars
     HEIGHT = 120

@@ -157,7 +157,7 @@ class FilingVisitsTest < ApplicationSystemTestCase
     assert_text "Write down what they said, or add a question first."
     assert_equal 0, Appointment.count
   end
-  # A 49px field beside a 33px button looked like a mistake; the prototype pads
+  # A 49px field beside a 33px button looked like a mistake; the design pads
   # them to the same height.
   test "the ask field and its button are the same size" do
     visit appointment_desk_path

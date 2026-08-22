@@ -1,7 +1,7 @@
 
 module Diaberry
-  # The prototype's `day()` archetype generator, ported for development seeds
-  # (PLAN §10.5). It emits real rows — readings, boluses, SMBs, temp basals —
+  # The day-archetype generator behind the development seeds (PLAN §10.5).
+  # It emits real rows — readings, boluses, SMBs, temp basals —
   # so every screen is developable and system-testable without Nightscout.
   #
   # Development and test only. The rake task refuses to run in production.
@@ -22,7 +22,7 @@ module Diaberry
     attr_reader :day, :kind, :readings, :doses, :basal, :meals, :sensor_pct, :auto_pct
 
     # `index` is the day's epoch-day number, so a given date always generates
-    # the same day — the prototype's caching behaviour.
+    # the same day.
     def initialize(day, index: nil, kind: nil)
       @day = day
       @index = index || day.to_time(:utc).to_i / 86_400

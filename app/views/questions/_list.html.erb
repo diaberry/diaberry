@@ -3,7 +3,7 @@
   <div class="row row-wrap">
     <span class="page-title">What I want to ask</span>
     <span class="spacer"></span>
-    <%# Blank when the list is empty: the prototype shows the count only when
+    <%# Blank when the list is empty: the design shows the count only when
         there is something to count. %>
     <% if questions.any? %>
       <span class="meta"><%= questions.count { |question| !question.done } %> to ask</span>

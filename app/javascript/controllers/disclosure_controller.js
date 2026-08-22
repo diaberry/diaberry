@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 // A panel opened from somewhere else on the page — the report builder's "Select
-// what is included", where the prototype puts the toggle in the heading row and
+// what is included", where the design puts the toggle in the heading row and
 // the panel below the presets.
 export default class extends Controller {
   static targets = ["panel", "toggle"]

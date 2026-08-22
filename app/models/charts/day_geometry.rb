@@ -20,7 +20,7 @@ module Charts
 
       def grid_lines = (0..7).map { x(it * GRID_STEP) }
 
-      # "7:05 am", the way the prototype's clock() writes it.
+      # "7:05 am", the way the design writes it.
       def clock(minute)
         hour = (minute / 60) % 24
         meridiem = hour < 12 ? "am" : "pm"

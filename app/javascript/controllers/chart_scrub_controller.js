@@ -2,7 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 
 // Reading a day. On a wide screen each chart answers the pointer on its own —
 // a crosshair inside its own plot and a card above it, which is what the
-// prototype does. Under 860px a drag across all three fills the sticky bar
+// design does. Under 860px a drag across all three fills the sticky bar
 // instead, the one real behaviour switch on this screen (PLAN §8.3).
 //
 // Every number shown was rendered into the page by the server. This never
@@ -13,7 +13,7 @@ const PLOT = WIDTH - GUTTER
 const MINUTES = 1440
 const BAR_LAYOUT_MAX = 860
 const BOLUS_WINDOW_MIN = 15
-// The prototype gives up on a dose more than 26 viewBox units from the pointer.
+// The design gives up on a dose more than 26 viewBox units from the pointer.
 const BOLUS_REACH = 26
 const VERY_LOW_MGDL = 54
 const VERY_HIGH_MGDL = 250
@@ -83,7 +83,7 @@ export default class extends Controller {
              value: `${best[1].toFixed(2)} U`, tone: "bolus" }
   }
 
-  // Value first, then the stretch it covers — the prototype reads the rate as
+  // Value first, then the stretch it covers — the design reads the rate as
   // the headline and the span as the detail.
   basalReadout(minute) {
     const segment = this.basalsValue.find(

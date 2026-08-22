@@ -5,7 +5,6 @@ inherit_gem:
 AllCops:
   TargetRubyVersion: 3.4
   Exclude:
-    - "prototype/**/*"
     - "db/schema.rb"
     - "db/*_schema.rb"
     - "vendor/**/*"

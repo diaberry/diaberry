@@ -1,6 +1,5 @@
 module Onboarding
-  # Every line of copy the wizard shows, kept in one place and taken verbatim
-  # from prototype/onboarding.html.
+  # Every line of copy the wizard shows, kept in one place.
   COPY = {
     "name" => {
       title: "What is your name?",

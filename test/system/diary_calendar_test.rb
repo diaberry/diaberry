@@ -150,11 +150,11 @@ class DiaryCalendarTest < ApplicationSystemTestCase
                  animations)
   end
 
-  # The prototype renders inside a fixed 857px frame, which stretches its rows
+  # The design renders inside a fixed 857px frame, which stretches its rows
   # about 22% past the 132px minimum in its own CSS: 162px at this width, and
   # the same at every window height. Tying ours to the viewport instead gave
   # anything from 132 to 200, so the rendered heights are the minimum here.
-  test "a calendar row is as tall as the prototype's, whatever the window" do
+  test "a calendar row is as tall as the design's, whatever the window" do
     row_height = -> do
       visit diary_path
       assert_selector ".day-cell"
@@ -214,7 +214,7 @@ class DiaryCalendarTest < ApplicationSystemTestCase
     assert_no_match(/period=1/, current_url)
   end
 
-  # The prototype tints the days a pick would cover, so you can see what "1 July"
+  # The design tints the days a pick would cover, so you can see what "1 July"
   # would mean before committing to it.
   test "hovering a day in the dialog previews the window it would pick" do
     visit diary_path(period: 1)
@@ -233,7 +233,7 @@ class DiaryCalendarTest < ApplicationSystemTestCase
     preview_from(2, 30)
   end
 
-  # The tint stops at the edge of the month on show, as the prototype's does:
+  # The tint stops at the edge of the month on show, as the design's does:
   # there are no cells past it to colour.
   def preview_from(index, span)
     days = all(".mini-calendar a, .mini-calendar button[disabled]")

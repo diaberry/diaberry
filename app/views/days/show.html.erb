@@ -10,7 +10,7 @@
     <div class="card__body view-rise stack stack-6 day">
       <div class="day__head">
         <%= link_to diary_path(window_params), class: "day__back", title: "Back to your diary" do %>‹<% end %>
-        <%# "Thursday, August 6" — the prototype's dayLongLabel. %>
+        <%# "Thursday, August 6" — the design's long date form. %>
         <span class="day__title"><%= l @date, format: "%A, %B %-d" %></span>
         <span class="spacer"></span>
         <%= render "days/tags", date: @date, tags: @tags, library: @library %>

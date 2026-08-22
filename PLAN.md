@@ -1,17 +1,7 @@
-# Diaberry — Implementation Plan
+# Diaberry — Specification
 
 **A self-hosted diabetes diary in Ruby on Rails + SQLite.**
-This document is the complete build specification. It is written so that an engineer (or Opus 5) can build the entire application from scratch without access to the author, using only this plan plus the HTML prototype in `prototype/` as the visual reference.
-
----
-
-## 0. How to use this plan
-
-- The prototype in `prototype/` (`onboarding.html`, `dashboard.html`, plus the design tokens under `prototype/_ds/.../tokens/`) is the **source of truth for look, copy, and interaction feel**. When this plan and the prototype disagree on visuals or microcopy, follow the prototype. When they disagree on *behavior or data*, follow this plan (the prototype runs on synthetic in-browser data; the real app runs on Nightscout data).
-- Sections 1–7 are architecture and conventions — read them fully before writing code.
-- Section 8 specifies every screen. Section 14 gives the build order with acceptance criteria per milestone. Build in milestone order; each milestone must end green (tests passing, feature demonstrable) before the next starts.
-- Copy the design token CSS files and the vendored Figtree font files out of `prototype/` into the Rails app (details in §7). Do not redraw the design from memory.
-- The prototype's data generator (`day()` archetypes in `dashboard.html`) is **not** ported to production — but it *is* ported to a development seed task so the app can be developed and demoed without a live Nightscout (§10.5).
+This document is the app's specification: architecture, schema, glucose math, the Nightscout protocol, the security model, and per-screen behavior. Code comments cite it by section ("PLAN §4.1"), so **section numbers are stable — never renumber them**. When the code and this document drift, update the document.
 
 ---
 
@@ -29,7 +19,7 @@ Diaberry is the simplest possible way for one person with diabetes to see their 
 4. **Never crash on volume.** The app must stay fast with 5+ years of CGM data (~500k readings). Every screen reads from bounded queries or pre-computed day aggregates (§11).
 5. **Health data is sensitive.** Passkey-only auth, application-level encryption of personal fields, TLS everywhere, encrypted backups (§6).
 6. **Mobile is a first-class citizen.** Responsive throughout, installable as a PWA on phone and desktop, landscape phone mode gives wider charts.
-7. **Future-proof means updatable.** Pinned gems, Dependabot, `bin/rails app:update` compatibility, CI running tests + Brakeman + RuboCop omakase on every push. No update button inside the app — updates happen by deploying (the prototype's "About this app / update" UI is intentionally dropped).
+7. **Future-proof means updatable.** Pinned gems, Dependabot, `bin/rails app:update` compatibility, CI running tests + Brakeman + RuboCop omakase on every push. No update button inside the app — updates happen by deploying.
 
 ---
 
@@ -43,9 +33,9 @@ Diaberry is the simplest possible way for one person with diabetes to see their 
 | Background jobs | Solid Queue (Puma plugin, in-process) | No Redis, no separate worker daemon; `SOLID_QUEUE_IN_PUMA=true` |
 | Cache | Solid Cache | Same reasoning |
 | Frontend | Hotwire (Turbo + Stimulus), importmap-rails, Propshaft | Zero build step |
-| Charts | Hand-computed inline SVG in ERB partials, math in POROs under `app/models/charts/` | Exactly what the prototype does; no chart library to age out |
-| CSS | Two hand-written files: `tokens.css` (copied from prototype) + `app.css` | The prototype uses inline styles; the app converts them into ~40 utility-ish component classes |
-| Fonts | Figtree, vendored woff2 (copy from `prototype/vendor/fonts/`) | No external font host; app works offline/air-gapped |
+| Charts | Hand-computed inline SVG in ERB partials, math in POROs under `app/models/charts/` | No chart library to age out |
+| CSS | Two hand-written files: `tokens.css` (the bundled design tokens) + `app.css` | ~40 utility-ish component classes; no CSS framework |
+| Fonts | Figtree, vendored woff2 in `app/assets/fonts/` | No external font host; app works offline/air-gapped |
 | Auth | `webauthn` gem (webauthn-ruby ~> 3.x), passkeys only | Explicit product requirement; no passwords exist anywhere |
 | HTTP client | `Net::HTTP` wrapped in one class (`Nightscout::Client`) | One API to talk to; a full HTTP gem is not warranted |
 | Image handling | Active Storage (local disk) + `image_processing` gem for avatar variants | Rails default |
@@ -201,7 +191,7 @@ day_tags:  tag_id references, day date; unique index on [tag_id, day]
 ```
 
 - Seeds create the default library: **Sick, Exercise, Travel, Hormones, Stress, Alcohol** (positions 1–6).
-- Deleting a tag destroys its `day_tags` (the prototype does the same).
+- Deleting a tag destroys its `day_tags`.
 
 ### 3.9 `questions` — the appointment to-do list
 
@@ -263,7 +253,7 @@ mgdl = round(mmol * 18.0182)   # display as integer, e.g. "140"
 
 ### 4.2 Range buckets
 
-Five buckets, matching the international consensus and the prototype (`bucket()`):
+Five buckets, matching the international consensus:
 
 | Bucket | Rule (mg/dL) | Color token | Text token |
 |---|---|---|---|
@@ -281,14 +271,14 @@ The coarse 3-segment bars (calendar cells) merge `vlow+low` → coral and `high+
 - **Average glucose** = mean of readings in window. Report goal: < 154 mg/dL (8.6 mmol).
 - **CV (variability)** = `sd / mean * 100`, rounded. Goal ≤ 36%.
 - **GMI** = `3.31 + 0.02392 × mean_mgdl` (%), 1 decimal. Goal < 7%.
-- **Deltas** = current window metric − previous window metric, where the previous window is the same number of days immediately before the current one (`epochs.map { it - length }` in the prototype).
+- **Deltas** = current window metric − previous window metric, where the previous window is the same number of days immediately before the current one.
 - Band goals on the report: vhigh < 5%, high < 25%, target ≥ 70%, low < 4%, vlow < 1%.
 
 ### 4.4 Time & days
 
 - A **day** is midnight-to-midnight in `user.timezone`.
 - Readings/treatments store UTC plus the denormalized `day` date column.
-- "Today" is partial: the calendar cell shows stats "so far" and pads the remainder of its bar with transparent space (prototype behavior).
+- "Today" is partial: the calendar cell shows stats "so far" and pads the remainder of its bar with transparent space.
 - Windows: **2 weeks (14), 1 month (30), 3 months (90)** ending today, or a custom start date + length picked in the period dialog. Window length is capped at 92 days everywhere.
 
 ### 4.5 AGP / percentile machinery
@@ -296,8 +286,8 @@ The coarse 3-segment bars (calendar cells) merge `vlow+low` → coral and `high+
 For patterns and reports, group a window's readings by time-of-day slot:
 
 - **Hour-by-hour chart:** 48 × 30-minute slots. Per slot compute p0, p10, p25, p50, p75, p90, p100. Layers: full range (p0–p100), middle 80% (p10–p90), middle 50% (p25–p75), median tick.
-- **AGP curve (report):** 96 × 15-minute slots, p5/p25/p50/p75/p95, drawn as smooth cubic-bezier bands + median line (port `rCurve`'s `smooth()` from the prototype).
-- One indexed SQL fetch per window: `SELECT measured_at, value_mgdl FROM glucose_readings WHERE day BETWEEN ? AND ?` (≤ ~26k rows for 90 days), sliced in Ruby. Quantile helper = linear interpolation (`quantile(sorted, p)` in the prototype).
+- **AGP curve (report):** 96 × 15-minute slots, p5/p25/p50/p75/p95, drawn as smooth cubic-bezier bands + median line (`Charts::Agp`).
+- One indexed SQL fetch per window: `SELECT measured_at, value_mgdl FROM glucose_readings WHERE day BETWEEN ? AND ?` (≤ ~26k rows for 90 days), sliced in Ruby. Quantile helper = linear interpolation.
 
 ### 4.6 Sensor wear
 
@@ -381,7 +371,7 @@ Entries with no `sgv` (calibrations, `mbg`) are skipped.
 
 1. Start from the active `basal_profiles.schedule` → step function over the day.
 2. Overlay `temp_basal` treatments (their `rate` for `duration_min`).
-3. Result: ordered segments `[{start_min, len_min, rate}]` — same shape the prototype's `dd.basal` uses. `basal_units = Σ rate × len/60`. Implemented in `Charts::BasalPath.segments_for(day)`; also used by `DayStat.recompute`.
+3. Result: ordered segments `[{start_min, len_min, rate}]`. `basal_units = Σ rate × len/60`. Implemented in `Charts::BasalPath.segments_for(day)`; also used by `DayStat.recompute`.
 
 ---
 
@@ -456,20 +446,20 @@ The design answer Diaberry gives instead: **the server is the user's own.** Data
 
 ### 7.1 Design tokens & CSS
 
-- Copy `prototype/_ds/.../tokens/{colors,typography,spacing,shape,motion,fonts,base}.css` into `app/assets/stylesheets/tokens/` and the Figtree woff2 files into `app/assets/fonts/` (fix the `@font-face` URLs). These tokens (paper `#FBF8F7`, ink scale, green-500 `#6BA076` primary, coral/violet range colors, butter tag chips, radius/shadow scale) **are** Diaberry's visual identity.
-- Write `app/assets/stylesheets/app.css` by translating the prototype's inline styles into components: `.card`, `.pill-button`, `.rail-tile`, `.day-cell`, `.tag-chip`, `.section-rule`, `.popover`, `.dialog`, `.tir-bar`, `.report-*`, etc. Keep it one file, organized by screen, ~semantic class names. No utility framework.
-- The `SectionRule` and `InitialsAvatar` components from the prototype's design-system bundle are re-implemented as tiny ERB partials (`shared/_section_rule.html.erb`, `shared/_initials_avatar.html.erb` — initials from the first two words of the name, background from the `--who-*` palette hashed on the name).
-- Light theme only, deliberately (the prototype has no dark mode). `<meta name="theme-color" content="#FBF8F7">`.
+- The design tokens `{colors,typography,spacing,shape,motion,fonts,base}.css` live in `app/assets/stylesheets/tokens/` and are the files to edit; `bin/rails tokens:bundle` concatenates them into the single `tokens.css` the page links (a test fails when the two drift). The Figtree woff2 files live in `app/assets/fonts/`. These tokens (paper `#FBF8F7`, ink scale, green-500 `#6BA076` primary, coral/violet range colors, butter tag chips, radius/shadow scale) **are** Diaberry's visual identity.
+- `app/assets/stylesheets/app.css` holds the components: `.card`, `.pill-button`, `.rail-tile`, `.day-cell`, `.tag-chip`, `.section-rule`, `.popover`, `.dialog`, `.tir-bar`, `.report-*`, etc. Keep it one file, organized by screen, ~semantic class names. No utility framework.
+- `SectionRule` and `InitialsAvatar` are tiny ERB partials (`shared/_section_rule.html.erb`, `shared/_initials_avatar.html.erb` — initials from the first two words of the name, background from the `--who-*` palette hashed on the name).
+- Light theme only, deliberately. `<meta name="theme-color" content="#FBF8F7">`.
 
 ### 7.2 Layout shell
 
-One application layout matching `dashboard.html`:
+One application layout:
 
 - Header grid: left = period pill (‹ label ›) + "Today" button when in the past (hidden on Profile; replaced by "‹ Back to your data" there); center = berry logo (≥700px only); right = avatar button → Profile.
 - Below: the Tabs strip — **Diary · Patterns · Appointments · Reports** (Turbo visits, `aria-current` styling; horizontally scrollable with a right-edge fade under 700px) with the bulk-tag pen button pinned top-right on Diary ≥ 700px.
 - Content card (`.card`, radius-page, shadow-card) + right rail (`320px`, `258px` under 1200px, stacked full-width grid under 860px; sticky top otherwise).
 - Footer berry logo on phones (<700px).
-- Viewport breakpoints used by the prototype and kept: **480, 520, 560, 600, 640, 700, 860, 1160, 1200** — implement as CSS media queries (the prototype's `vw` state becomes plain CSS; the two real *behavior* switches — phone calendar vs desktop calendar, tooltip vs scrub — key off 700px and 860px).
+- Viewport breakpoints: **480, 520, 560, 600, 640, 700, 860, 1160, 1200** — plain CSS media queries. The two real *behavior* switches — phone calendar vs desktop calendar, tooltip vs scrub — key off 700px and 860px.
 
 ### 7.3 JavaScript budget
 
@@ -485,7 +475,7 @@ Stimulus controllers only, each small and testable:
 | `chart-scrub` | daily view | pointer/touch → nearest sample; desktop: floating tooltip + guide line; <860px: sticky readout bar (time, glucose, bolus, basal), tap to clear |
 | `hour-tooltip` | patterns | slot hover → median + spread tooltip |
 | `collapse` | rail TIR card | collapsed big-number ⇄ expanded 5-row breakdown |
-| `confirm-twice` | archive/report/tag deletes | first click swaps ✕ → "Really delete?", second submits (prototype pattern) |
+| `confirm-twice` | archive/report/tag deletes | first click swaps ✕ → "Really delete?", second submits |
 | `auto-submit` | report toggles, dow chips, export span, units | submit form on change (Turbo) |
 | `avatar-preview` | onboarding, profile | file input → instant preview |
 | `poll` | backfill progress | refresh a Turbo frame every 3 s until done |
@@ -496,7 +486,7 @@ No other JS. Charts are server-rendered SVG; hover/scrub controllers only *read*
 
 Use Rails 8's built-in `app/views/pwa/`:
 
-- `manifest.json.erb`: name "Diaberry", short_name "Diaberry", `display: standalone`, `background_color/theme_color: #FBF8F7`, start_url `/`, berry icon rendered to PNG at 192/512 + maskable variants (generate once from the prototype's SVG logo, commit the PNGs).
+- `manifest.json.erb`: name "Diaberry", short_name "Diaberry", `display: standalone`, `background_color/theme_color: #FBF8F7`, start_url `/`, berry icon rendered to PNG at 192/512 + maskable variants (committed under `app/assets/images/`).
 - `service_worker.js`: cache-first for `/assets/*` (immutable digests), network-only for HTML/data, plus a tiny offline fallback page ("Diaberry needs a connection to your server"). No data caching in the SW — health data stays off client disk beyond normal page lifetime.
 - `apple-mobile-web-app-capable` / status-bar meta for iOS; the app is installable on iOS/Android/macOS/Windows from the browser menu.
 
@@ -540,9 +530,9 @@ resource  :account, only: [:destroy]
 resources :tags, only: [:create, :destroy]
 ```
 
-Window params are shared by diary/patterns/reports-builder: `length` ∈ {14,30,90} (default 14) and optional `start=YYYY-MM-DD`; absent `start` means "ending today". A `WindowParams` concern resolves them into a `Window` value object (`start_date, end_date, days, label, previous`) with the prototype's labeling rules ("Last 2 weeks" / "Last month" / "Last 3 months" when ending today; "4 – 17 Aug" style otherwise; year appended when not current).
+Window params are shared by diary/patterns/reports-builder: `length` ∈ {14,30,90} (default 14) and optional `start=YYYY-MM-DD`; absent `start` means "ending today". A `WindowParams` concern resolves them into a `Window` value object (`start_date, end_date, days, label, previous`) with the labeling rules ("Last 2 weeks" / "Last month" / "Last 3 months" when ending today; "4 – 17 Aug" style otherwise; year appended when not current).
 
-### 8.1 Onboarding (`onboarding.html` is the reference)
+### 8.1 Onboarding
 
 Single controller, step machine, state accumulated in `session[:onboarding]` until the final step creates everything in one transaction. Card-centered layout, berry logo above with a progress ring (`stroke-dasharray` proportional to step index), animated line-by-line intro.
 
@@ -553,15 +543,15 @@ Steps (Back link bottom-left from step 3 on; Continue disabled until valid; Ente
 3. **Name** — *"What is your name?" / "So your reports have your name on them."* Pill input. Required.
 4. **Photo** — *"Make Diaberry yours."* InitialsAvatar preview until a file is chosen (direct-upload blob, attached at create). Skippable ("Skip for now").
 5. **Date of birth** — *"When were you born?" / "Your clinic always asks."* DD/MM/YYYY inputs, validated as a real past date. Skippable.
-6. **Type** — *"Which type do you have?"* Choice cards: **Type 1, Type 2, LADA, Gestational, Something else** → plus a *"Diagnosed in"* year select (optional). (The prototype's 4 options are extended per product owner note.)
+6. **Type** — *"Which type do you have?"* Choice cards: **Type 1, Type 2, LADA, Gestational, Something else** → plus a *"Diagnosed in"* year select (optional).
 7. **Units** — *"How do you read your sugar?"* mmol/L ⇄ mg/dL choice cards. Everything after re-renders in the chosen unit.
-8. **Target range** — *"What is your range?"* Two −/+ steppers (low: 3.0–5.6 mmol bounds, high: 7.0–13.9, min gap 1.0; mg/dL equivalents) over the live SVG preview strip that recolors its dots as the white band moves (port `preview()` with a fixed seeded curve). Hint: *"Most clinics start at 3.9 to 10.0 mmol/L. Yours can be different."*
+8. **Target range** — *"What is your range?"* Two −/+ steppers (low: 3.0–5.6 mmol bounds, high: 7.0–13.9, min gap 1.0; mg/dL equivalents) over the live SVG preview strip that recolors its dots as the white band moves (a fixed seeded curve). Hint: *"Most clinics start at 3.9 to 10.0 mmol/L. Yours can be different."*
 9. **Nightscout** — *"Where are your readings?"* URL + API secret fields, note *"We pull in the last three months, so there is something to look at straight away."* On Continue: run the connect probe (§5.3) inline; show field-level errors on failure. URL required; secret optional (open Nightscout instances exist).
 10. **Done** — summary card (Name / Born / Diabetes / Units / Target range / Nightscout host) + primary button **Create account with a passkey** → WebAuthn create ceremony → transaction: create User (timezone from a hidden field filled by JS `Intl.DateTimeFormat().resolvedOptions().timeZone`), Passkey, NightscoutConnection, seed default tags, enqueue BackfillJob → success dialog (*"You are in, {first name}." / "Your readings are on their way in from Nightscout…"*) → **Open my diary** → `/diary`, which shows backfill progress until first data lands.
 
 Passkey ceremony failure (user cancels, no platform authenticator): stay on step 10 with a plain-words error and a retry button; nothing is created without a passkey.
 
-### 8.2 Diary — calendar view (`view: basics` in the prototype)
+### 8.2 Diary — calendar view
 
 `DiaryController#show`. Data: `DayStat` rows + `day_tags` for the window; **no raw readings**.
 
@@ -597,7 +587,7 @@ Same window control as the diary. Reads raw readings for the window (≤ 92 days
 4. **Your week:** 7 bars (Mon…Sun), height = TIR% for that weekday across the window, colored by the same rule; % above each bar.
 5. **What your tags explain:** for every tag used in the window: chip + "{n} days", **TIR on tagged days** vs "{x}% on the other days", colored green/orange by direction, and the **Hide these days / Show these days** toggle → updates `hide[]`. Empty state: *"Tag a few days in your diary and this is where you will see what they explain."*
 6. **Hour by hour:** mode pills **Usual range** (p10–90 + p25–75 + median) / **Full range** (adds p0–100 layer); Mon–Sun toggle chips filter which weekdays feed the slots (at least one always on). 48-slot layered bar chart per §4.5 with target band, axis labels at low/high/13.9. Hover/touch tooltip per slot: time span, median (bold green), "usually X to Y" or "lowest X, highest Y". Footnote "{period} in view".
-7. **Right rail with delta chips (§8.6):** on this tab each tile shows its ± chip vs the previous window, hover/tap opens the explainer tooltip with the recommendation text (port `chipCore` copy: "+4 against the 2 weeks before, when it was 68%. Better. Aim for 70% or more." etc.).
+7. **Right rail with delta chips (§8.6):** on this tab each tile shows its ± chip vs the previous window, hover/tap opens the explainer tooltip with the recommendation text ("+4 against the 2 weeks before, when it was 68%. Better. Aim for 70% or more." etc.).
 
 ### 8.5 Appointments
 
@@ -628,7 +618,7 @@ Delta chips (Patterns only): ±value pill, green/butter/grey by better/worse/neu
 **Builder (`/reports`, the "What do you need?" screen):**
 
 - Two preset cards: **For my clinic** — *"My details up front, only the graphs clinicians actually ask for, and my questions from Appointments."* → sections {ident ✓, agp ✓, trends ✓, visit ✓, basics ✗, daily ✗}. **For me** — *"Every chart, plus each day on its own page. Just the numbers."* → {ident ✗, agp ✓, trends ✓, basics ✓, daily ✓, visit ✗}. A card highlights when the toggles exactly match it.
-- *"Select what is included"* disclosure → six toggle rows (title + note, exactly the prototype's `printMeta` copy): My details / Glucose profile / Diary / Daily charts / Patterns / My questions.
+- *"Select what is included"* disclosure → six toggle rows (title + note): My details / Glucose profile / Diary / Daily charts / Patterns / My questions.
 - Window control reuses the shared period params. **Guardrail: the "Daily charts" section is only offered for windows ≤ 31 days** (toggle disabled with a note otherwise).
 - **Make report** (disabled at zero sections) → creates the `Report` (title by preset match: "Clinic visit summary" / "My full record" / joined section titles; freezes `questions_snapshot`) → redirects to the viewer.
 - **Reports I have made** — list rows (title, "{period} · made {date}") with Open + confirm-twice delete.
@@ -647,7 +637,7 @@ Delta chips (Patterns only): ±value pill, green/butter/grey by better/worse/neu
 10. **What I want to ask** (`visit`): checkbox squares + `questions_snapshot` lines.
 11. Footer: "Generated by Diaberry · {date}" + title.
 
-**Print CSS:** port the prototype's `data-print` attribute scheme exactly — `@page margin 14mm`, white background, hide app chrome (`[data-print=hide]`), unbox the card (`[data-print=page]`), show print-only logo (`[data-print=only]`), `[data-print=break]` page-break avoidance, no animations.
+**Print CSS:** the `data-print` attribute scheme — `@page margin 14mm`, white background, hide app chrome (`[data-print=hide]`), unbox the card (`[data-print=page]`), show print-only logo (`[data-print=only]`), `[data-print=break]` page-break avoidance, no animations.
 
 ### 8.8 Profile
 
@@ -669,9 +659,9 @@ Log out → `/session/new` (passkey sign-in, single button + berry).
 
 ## 9. Insights catalogue
 
-`Insights::Engine.for(window, hidden_tags:)` runs every rule, collects candidates `{rank:, dot:, title:, body:, ask: (nullable)}`, returns the **top 3 by rank**. All copy is plain-words, second person, no jargon — match the prototype's voice. Percent/window figures are always the *filtered* window (hidden tags excluded).
+`Insights::Engine.for(window, hidden_tags:)` runs every rule, collects candidates `{rank:, dot:, title:, body:, ask: (nullable)}`, returns the **top 3 by rank**. All copy is plain-words, second person, no jargon. Percent/window figures are always the *filtered* window (hidden tags excluded).
 
-Ported from the prototype (keep the exact copy patterns):
+The core five rules (keep the exact copy patterns):
 
 | # | Rule | Fires when | Copy | rank |
 |---|---|---|---|---|
@@ -681,7 +671,7 @@ Ported from the prototype (keep the exact copy patterns):
 | 4 | Toughest weekday | worst weekday TIR is ≥ 8 pts under the average of the others (weekday needs ≥ 2 days of data) | "Fridays are your toughest day." / "{x}% in range, against {y}% otherwise." + ask | `40 + gap` |
 | 5 | Period-over-period | \|ΔTIR\| ≥ 5 vs previous window | "Better/Worse than the period before." / "{prev}% → {cur}% in range." + ask when worse | `30 + |Δ|` |
 
-New rules (product owner asked for more; add these, same shape):
+Eight further rules, same shape:
 
 | # | Rule | Fires when | Copy | rank |
 |---|---|---|---|---|
@@ -711,7 +701,7 @@ Unit-test every rule against hand-built reading fixtures (§12).
 
 Solid Queue runs inside Puma (`plugin :solid_queue` / `SOLID_QUEUE_IN_PUMA=true`) — one process on the VPS, no separate worker.
 
-**10.5 Development seeds.** Port the prototype's day-archetype generator (`day()` with steady/high/lows/rocky/tight/verylow kinds, seeded RNG, meals→boluses, temp-basal segments) into `lib/tasks/dev_seed.rake` (`bin/rails dev:seed_synthetic DAYS=120`). It writes real `glucose_readings`/`treatments`/`basal_profiles` rows and recomputes `day_stats`, so every screen is developable and system-testable without Nightscout. Never available in production.
+**10.5 Development seeds.** A day-archetype generator (steady/high/lows/rocky/tight/verylow kinds, seeded RNG, meals→boluses, temp-basal segments) lives in `lib/diaberry/synthetic_day.rb`, driven by `lib/tasks/dev_seed.rake` (`bin/rails dev:seed_synthetic DAYS=120`). It writes real `glucose_readings`/`treatments`/`basal_profiles` rows and recomputes `day_stats`, so every screen is developable and system-testable without Nightscout. Never available in production.
 
 ---
 
@@ -773,54 +763,11 @@ README covers: restoring, storing `master.key` + the age private key somewhere t
 
 ---
 
-## 14. Build order — milestones & acceptance criteria
-
-Each milestone = branch, tests green, demoable. Estimated shape, not schedule.
-
-**M0 — Skeleton.** `rails new diaberry --css=none --javascript=importmap` (SQLite default); copy tokens CSS + fonts from the prototype; application layout with header/tabs/card/rail scaffolding and dummy content; PWA manifest + SW; CI pipeline.
-✓ App boots, installs as PWA, layout matches prototype at 360/768/1440 px widths.
-
-**M1 — Domain.** All migrations (§3), models, validations, `Glucose::*` math POROs, `Window`, `DayStat.recompute`, default-tag seeds, synthetic dev seed task (§10.5).
-✓ Unit tests for §4 math pass; `dev:seed_synthetic` fills 120 days and `DayStat` rows are correct.
-
-**M2 — Nightscout.** Client, auth detection, probe, Backfill + Sync jobs, recurring schedule, connection status surface.
-✓ WebMock suite green; against a real Nightscout (manual check) 90 days import in one run; re-running sync adds nothing.
-
-**M3 — Auth + onboarding.** WebAuthn registration/login, session gate, recovery task, full onboarding wizard ending in account creation + backfill kickoff + progress screen.
-✓ System test: fresh DB → onboard → land in diary; second visit requires passkey; onboarding unreachable after.
-
-**M4 — Diary calendar.** Desktop grid, phone grid + detail card, tooltips, period dialog + window stepping, right rail (no chips), empty/backfill states.
-✓ System tests for navigation + both layouts; 5-year seed renders < budget.
-
-**M5 — Daily view.** Three charts from real rows, desktop tooltips, mobile scrub bar, day stepping via header.
-✓ Chart coordinates unit-tested (`Charts::*` given fixed inputs produce expected paths/points).
-
-**M6 — Tags.** Day tag popovers (both layouts), bulk paint mode, profile tag management, tag data flowing into calendar cells + daily header.
-✓ Paint-drag system test; deleting a tag clears its day_tags.
-
-**M7 — Patterns.** Insights engine + all 13 rules, four-parts, your-week, tags-explain + hide-days filtering, hour-by-hour with modes/dow chips/tooltips, rail delta chips.
-✓ Every rule unit-tested; hide-days changes the rail numbers in a system test.
-
-**M8 — Appointments.** Questions CRUD/reorder/check, ask-about-this integration from Patterns, archive flow, past-visit view with editable "agreed", archive list.
-✓ Round-trip system test; snapshot numbers are frozen (change data, snapshot unchanged).
-
-**M9 — Reports.** Builder (presets, toggles, guardrails), Report model, viewer with all sections, print stylesheet, saved list + delete.
-✓ Section toggles ⇄ rendered sections property test; print CSS visually verified (headless print-to-PDF in a system test).
-
-**M10 — Profile + export + erase.** Everything in §8.8 incl. streaming exports, passkey management, refresh-now, delete account.
-✓ Export of 5-year seed streams (constant memory); erase leaves empty DB; add-second-passkey then login with it.
-
-**M11 — Hardening & ship.** ARE on all 🔒 columns (do this before real data exists — it's cheapest now, so actually implement in M1 and *verify* here), CSP, force_ssl, rate limits, Brakeman clean, perf CI job, Kamal config, backup script, README (install / update / backup / restore / recovery / security posture incl. §6.4 statement).
-✓ Fresh VPS → `kamal setup` → onboard → data flowing, TLS A-grade, backup restores.
-
----
-
-## 15. Explicitly out of scope / not ported from the prototype
+## 14. Explicitly out of scope
 
 - **Multi-user anything** — one account, by design and by guard.
 - **In-app update button** ("Version 2.5.0 is ready") — replaced by deploy-based updates.
-- **"Shares" list** in the prototype's profile state (Dr. Ingrid / Jonas rows) — sharing is Nightscout's job.
-- **Prototype navigation chrome** (`proto-nav.js`, PROTOTYPE pill).
+- **Sharing/viewer lists** — sharing is Nightscout's job.
 - **Synthetic data in production** — the generator lives only in the dev seed task.
 - **Writing anything back to Nightscout** — Diaberry is strictly read-only toward Nightscout.
 - **Alarms/notifications** — Nightscout's job; Diaberry is the reflective layer, not the real-time one.
@@ -829,4 +776,4 @@ Each milestone = branch, tests green, demoable. Estimated shape, not schedule.
 
 ---
 
-*End of plan. Build order starts at M0; the prototype in `prototype/` answers any visual question this document doesn't.*
+*End of specification.*

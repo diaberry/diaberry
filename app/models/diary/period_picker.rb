@@ -26,7 +26,7 @@ module Diary
     def draft_end = [ draft_start + (draft_length - 1), @today ].min
 
     # A draft that reaches today becomes a plain "last N days" window, the way
-    # the prototype's Save behaves — otherwise it keeps its own first day.
+    # the design's Save behaves — otherwise it keeps its own first day.
     def draft_window
       if draft_ends_today?
         Window.new(end_date: @today, days: draft_length, today: @today)

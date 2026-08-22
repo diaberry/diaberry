@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Hovering a day in the period dialog shows what picking it would cover: the
-// window's own length, starting there. The prototype holds a hoverEnd in its
+// window's own length, starting there. The design holds a hoverEnd in its
 // state and tints every cell in [hover, hover + span); here it is a class on
 // the cells that follow the one under the pointer.
 export default class extends Controller {

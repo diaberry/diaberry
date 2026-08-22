@@ -47,15 +47,7 @@
 /.dockerignore
 /Dockerfile*
 
-# Design reference and prototype tooling: not app code, and not wanted in the
-# image (AGENTS.md).
-/prototype
+# Reference material and design sources: not app code, not wanted in the image.
 /diaberry.icon
-/_ds
-/vendor/react*.js
-/*.dc.html
-/support.js
-/build-prototype.mjs
 /PLAN.md
 /AGENTS.md
-/diaberry_icon.png

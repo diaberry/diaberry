@@ -30,7 +30,7 @@
       <% end %>
 
       <%# The + adds another tag, so it belongs only to a day that already has
-          one — the prototype gates it on `hasTag`, and on hover, which is CSS
+          one — the design gates it on `hasTag`, and on hover, which is CSS
           here. A day's first tag comes from paint mode or from the day itself. %>
       <div class="day-cell__tag-add">
         <button type="button" class="day-cell__tag-button" data-action="popover#toggle"
@@ -53,7 +53,7 @@
   <% end %>
 
   <%# A direct child of the cell, so it centres on the cell the way the
-      prototype's does rather than on the small + button. Rendered only where
+      design's does rather than on the small + button. Rendered only where
       there is a + to open it. %>
   <% if cell.tags.any? %>
     <%= render "diary/tag_popover", date: cell.date, tags: cell.tags, library: library %>

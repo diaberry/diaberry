@@ -141,7 +141,7 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select ".period__label", text: "Tue, 18 Aug"
   end
 
-  # The prototype opens the same calendar dialog from a day's label, without the
+  # The design opens the same calendar dialog from a day's label, without the
   # period parts: no length chips, no Save, and tapping a day goes there.
   test "the day label opens a picker that jumps to another day" do
     seed_day

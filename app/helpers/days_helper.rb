@@ -1,5 +1,5 @@
 module DaysHelper
-  # "Today", "Yesterday", or "Tue, 18 Aug" — the prototype's own labelling for
+  # "Today", "Yesterday", or "Tue, 18 Aug" — the design's own labelling for
   # a single day.
   def day_label(date)
     return "Today" if date == Current.today

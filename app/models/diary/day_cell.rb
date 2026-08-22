@@ -39,7 +39,7 @@ module Diary
     def day_number = @date.day.to_s
 
     # The hover card says "Friday 21 Aug"; the phone detail card says
-    # "Friday, 21 Aug" — the prototype makes that distinction, so keep it.
+    # "Friday, 21 Aug" — the design makes that distinction, so keep it.
     def weekday_title = "#{weekday} #{@date.day} #{MONTHS[@date.month - 1]}"
 
     def detail_title = "#{weekday}, #{@date.day} #{MONTHS[@date.month - 1]}"

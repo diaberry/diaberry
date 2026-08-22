@@ -30,7 +30,7 @@ class TaggingTest < ApplicationSystemTestCase
   def cell_for(date) = find("#day-cell-#{date.iso8601}")
 
   # The + on a cell adds *another* tag, so it only exists on a day that already
-  # carries one — as in the prototype. A day's first tag comes from paint mode or
+  # carries one — as in the design. A day's first tag comes from paint mode or
   # from the day itself.
   test "an untagged day offers no picker of its own" do
     visit diary_path
@@ -97,7 +97,7 @@ class TaggingTest < ApplicationSystemTestCase
       "getComputedStyle(document.querySelector('#day-cell-#{date.iso8601}')).animationName")
   end
 
-  # The prototype hovers every cell, filler days included.
+  # The design hovers every cell, filler days included.
   test "a day outside the window still answers the pointer" do
     visit diary_path
 

@@ -1,4 +1,4 @@
-# The initials + colour rule from the prototype's InitialsAvatar: initials are
+# The initials + colour rule from the design's InitialsAvatar: initials are
 # the first letter of the first and last word, the colour is a stable hash of
 # the name over the --who-* palette (PLAN §7.1).
 module Avatar

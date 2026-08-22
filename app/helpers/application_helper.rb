@@ -1,5 +1,5 @@
 module ApplicationHelper
-  # The berry: a green disc with a paper-coloured star, from the prototype.
+  # The berry: a green disc with a paper-coloured star, from the design.
   # `from_ring` makes the progress ring travel from the step before rather than
   # appearing at its new length.
   def berry_mark(size = 38, ring: nil, from_ring: nil)
