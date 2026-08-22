@@ -284,28 +284,33 @@ class DiaryCalendarTest < ApplicationSystemTestCase
       "Math.round(document.querySelector('.rail').getBoundingClientRect().top)")
   end
 
-  # The rail runs to the bottom of the card beside it — that alignment is most
-  # of what makes the two columns read as one page — and stops at a screenful
-  # when the card is taller than one, rather than growing tiles full of nothing.
-  test "the rail ends level with the card, and stops at a screenful" do
-    [ diary_path, patterns_path, appointment_desk_path ].each do |path|
+  # Two columns that end together, and end in the same place wherever you are:
+  # a short page grows to a screenful rather than leaving the rail hanging, and
+  # a long one lets the rail stop there. Nothing jumps as you change tab or
+  # period.
+  test "the rail ends in the same place on every screen and every period" do
+    paths = [ diary_path, diary_path(length: 90), patterns_path,
+              appointment_desk_path, reports_path ]
+
+    boxes = paths.map do |path|
       visit path
       assert_selector ".rail-tile--tir"
-
-      box = page.evaluate_script(<<~JS)
+      page.evaluate_script(<<~JS)
         (() => {
           const b = s => { const r = document.querySelector(s).getBoundingClientRect()
             return { top: Math.round(r.top), bottom: Math.round(r.bottom) } }
           return { card: b(".card"), rail: b(".rail"), screen: window.innerHeight }
         })()
       JS
+    end
 
-      assert_equal box["card"]["top"], box["rail"]["top"], path
-      if box["card"]["bottom"] <= box["screen"]
-        assert_equal box["card"]["bottom"], box["rail"]["bottom"], path
-      else
-        assert_operator box["rail"]["bottom"] - box["rail"]["top"], :<=, box["screen"], path
-      end
+    rails = boxes.map { [ it["rail"]["top"], it["rail"]["bottom"] ] }
+    assert_equal 1, rails.uniq.length, "the rail moved between screens: #{rails.inspect}"
+
+    boxes.each_with_index do |box, index|
+      # and where the page is short, the card comes down to meet it
+      next if box["card"]["bottom"] > box["screen"]
+      assert_equal box["card"]["bottom"], box["rail"]["bottom"], paths[index]
     end
   end
 

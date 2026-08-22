@@ -164,6 +164,9 @@ body{
 
 /* --------------------------------------------------------- 4 card + rail */
 
+/* A screenful, less the header above it and a little air below. */
+:root{--page-fill:calc(100dvh - 130px)}
+
 .layout{
   display:grid;grid-template-columns:minmax(0,1fr) 320px;
   gap:var(--space-6);align-items:stretch;margin-top:10px;
@@ -184,11 +187,13 @@ body{
   display:flex;flex-direction:column;gap:10px;align-items:stretch;
   position:sticky;top:16px;
 }
-/* The rail runs to the bottom of the card beside it, on every screen — that
-   alignment is most of what makes the two columns look like one page. A three
-   month calendar is taller than six tiles have any use for, so it stops at a
-   screenful and sticks there while the rest scrolls past. */
-.layout .rail{height:100%;max-height:calc(100dvh - 32px)}
+/* Two columns that end together, and in the same place on every screen: a
+   short page grows to a screenful rather than leaving the rail hanging, and a
+   long one lets the rail stop there and stick while the rest scrolls past. The
+   rail is then the same height on the diary, Patterns, the desk and Reports,
+   so nothing jumps as you move between them. */
+.layout > .card{min-height:var(--page-fill)}
+.layout .rail{height:100%;max-height:var(--page-fill)}
 @media (max-width:859px){
   .rail{
     display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
