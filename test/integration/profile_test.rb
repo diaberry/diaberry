@@ -215,6 +215,18 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_match(/,120,mg\/dL\z/, response.body.lines.second.strip)
   end
 
+  test "the CSV is chronological even though the backfill imported newest-first" do
+    # The backfill walks backwards, so ids descend as time ascends — an
+    # id-ordered export would come out jumbled.
+    seed_a_day(Current.today - 3, value: 130)
+    seed_a_day(Current.today - 5, value: 140)
+
+    get csv_export_path(span: "14")
+
+    dates_and_times = response.body.lines.drop(1).map { it.split(",").first(2).join(" ") }
+    assert_equal dates_and_times.sort, dates_and_times
+  end
+
   test "the span decides how far back the export reaches" do
     seed_a_day(Current.today - 200, value: 200)
 

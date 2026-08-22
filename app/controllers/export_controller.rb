@@ -7,10 +7,13 @@ class ExportController < ApplicationController
   BATCH = 5_000
 
   def csv
+    # Resolved once, not once per row — a five-year export is half a million
+    # rows, and each of these lookups is loop-invariant.
+    zone = ActiveSupport::TimeZone[Current.user.timezone]
     stream("csv", "text/csv") do |out|
       out << "date,time,glucose,unit\n"
       each_reading do |reading|
-        local = reading.measured_at.in_time_zone(Current.user.timezone)
+        local = reading.measured_at.in_time_zone(zone)
         out << "#{local.to_date.iso8601},#{local.strftime('%H:%M')}," \
                "#{Glucose::Units.format(reading.value_mgdl, units: units)},#{unit_label}\n"
       end
@@ -24,9 +27,11 @@ class ExportController < ApplicationController
       out << %({"exported_at":#{Time.current.iso8601.to_json},)
       out << %("app":"Diaberry #{Diaberry::VERSION}",)
       out << %("profile":#{profile_json},)
-      write_collection(out, "readings", scope: readings) { |reading| reading_json(reading) }
+      write_collection(out, "readings", scope: readings,
+                                        cursor: [ :day, :measured_at, :id ]) { |reading| reading_json(reading) }
       out << ","
-      write_collection(out, "treatments", scope: treatments) { |row| treatment_json(row) }
+      write_collection(out, "treatments", scope: treatments,
+                                          cursor: [ :day, :occurred_at, :id ]) { |row| treatment_json(row) }
       out << ","
       out << %("tags":#{tags_json},)
       out << %("questions":#{questions_json},)
@@ -51,8 +56,8 @@ class ExportController < ApplicationController
     self.response_body = Enumerator.new { |out| yield(out) }
   end
 
-  def units = Current.user.units
-  def unit_label = Glucose::Units.label(units)
+  def units = @units ||= Current.user.units
+  def unit_label = @unit_label ||= Glucose::Units.label(units)
 
   def span = params[:span].presence_in(SPANS.keys) || "90"
 
@@ -61,23 +66,28 @@ class ExportController < ApplicationController
     Current.today - (span.to_i - 1)
   end
 
+  # Batching walks the cursor columns, so the cursor IS the output order — a
+  # scoped .order would be silently discarded by find_each. (day, time, id)
+  # keeps the file chronological and rides each table's (day, time) index;
+  # id order would come out in import order, which the backfill wrote
+  # newest-window-first.
   def readings
-    scope = GlucoseReading.order(:measured_at)
-    from ? scope.where(day: from..) : scope
+    from ? GlucoseReading.where(day: from..) : GlucoseReading.all
   end
 
   def treatments
-    scope = Treatment.order(:occurred_at)
-    from ? scope.where(day: from..) : scope
+    from ? Treatment.where(day: from..) : Treatment.all
   end
 
-  def each_reading(&block) = readings.find_each(batch_size: BATCH, order: :asc, &block)
+  def each_reading(&block)
+    readings.find_each(batch_size: BATCH, cursor: [ :day, :measured_at, :id ], order: :asc, &block)
+  end
 
   # Written a batch at a time so the response never holds the whole set.
-  def write_collection(out, key, scope:)
+  def write_collection(out, key, scope:, cursor:)
     out << %("#{key}":[)
     first = true
-    scope.find_each(batch_size: BATCH, order: :asc) do |record|
+    scope.find_each(batch_size: BATCH, cursor: cursor, order: :asc) do |record|
       out << "," unless first
       first = false
       out << yield(record)
@@ -116,9 +126,13 @@ class ExportController < ApplicationController
     }.to_json
   end
 
+  # One query, and bounded to the requested span like readings and treatments —
+  # a two-week export should not carry five years of tag days.
   def tags_json
+    scope = from ? DayTag.where(day: from..) : DayTag.all
+    days_by_tag = scope.joins(:tag).order(:day).pluck("tags.name", :day).group_by(&:first)
     Tag.ordered.map do |tag|
-      { name: tag.name, days: tag.day_tags.order(:day).pluck(:day).map(&:iso8601) }
+      { name: tag.name, days: (days_by_tag[tag.name] || []).map { it.last.iso8601 } }
     end.to_json
   end
 
