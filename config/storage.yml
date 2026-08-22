@@ -2,9 +2,12 @@ test:
   service: Disk
   root: <%= Rails.root.join("tmp/storage") %>
 
+# Uploaded files live under storage/files — NOT bare storage/, where the
+# SQLite databases and storage/backups sit. bin/backup and bin/restore copy
+# exactly this directory (SPEC §13.3); moving it breaks both.
 local:
   service: Disk
-  root: <%= Rails.root.join("storage") %>
+  root: <%= Rails.root.join("storage/files") %>
 
 # Use bin/rails credentials:edit to set the AWS secrets (as aws:access_key_id|secret_access_key)
 # amazon:
