@@ -1,6 +1,6 @@
-<section class="profile-panel stack stack-4">
-  <h2 class="profile-panel__title">The units I use</h2>
-    <%= form_with model: Current.user, url: profile_path, method: :patch, class: "row row-wrap",
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "The units I use" %>
+  <%= form_with model: Current.user, url: profile_path, method: :patch, class: "row row-wrap",
         data: { controller: "auto-submit" } do |form| %>
     <% Glucose::Units::ALL.each do |unit| %>
       <%= form.radio_button :units, unit, class: "visually-hidden", id: "units-#{unit}",
@@ -11,4 +11,4 @@
     <% end %>
     <span class="meta">Changing this only changes what you read. Nothing stored moves.</span>
   <% end %>
-</section>
+</div>

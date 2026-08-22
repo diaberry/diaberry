@@ -341,4 +341,11 @@ class ReportsTest < ActionDispatch::IntegrationTest
     # default_url_options carries the window, so match the path alone.
     assert_select "a.day__back[href^=?]", "/reports"
   end
+  test "the builder does not narrate what it is about to make" do
+    get reports_path
+
+    # It is a submit input, so its text is a value.
+    assert_select "input.pill--primary[value=?]", "Make report"
+    assert_select ".meta", text: /section/, count: 0
+  end
 end

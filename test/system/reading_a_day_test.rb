@@ -161,4 +161,27 @@ class ReadingADayTest < ApplicationSystemTestCase
     page.driver.browser.action
         .move_to(chart.native, (width * (fraction - 0.5)).to_i, 0).perform
   end
+  # The insulin plots are short, so the same hairline the glucose chart uses is
+  # almost invisible against them, and the card floated clear of its own line.
+  test "the insulin charts draw a crosshair you can see, with the card on it" do
+    visit day_path(@date)
+
+    hover_at(".chart--basal", 0.5)
+
+    measured = page.evaluate_script(<<~JS)
+      (() => {
+        const block = document.querySelector("[data-chart='basal']")
+        const line = block.querySelector('[data-chart-crosshair]')
+        const svg = block.querySelector('svg.chart').getBoundingClientRect()
+        const scale = svg.height / line.ownerSVGElement.viewBox.baseVal.height
+        return { stroke: parseFloat(getComputedStyle(line).strokeWidth),
+                 tipBottom: block.querySelector('[data-chart-tip]').getBoundingClientRect().bottom,
+                 lineTop: svg.top + 8 * scale }
+      })()
+    JS
+
+    assert_operator measured["stroke"], :>, 1
+    assert_in_delta measured["lineTop"], measured["tipBottom"], 3,
+                    "the card should sit on the line, not float above it"
+  end
 end

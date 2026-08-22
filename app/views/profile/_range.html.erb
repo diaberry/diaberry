@@ -1,8 +1,8 @@
 <%# My target range. Typed in the user's own unit, stored as mg/dL, and every
     aggregate is rebuilt afterwards (PLAN §8.8.2). %>
-<section class="profile-panel stack stack-4">
-  <h2 class="profile-panel__title">My target range</h2>
-  
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "My target range" %>
+
   <%= form_with model: user, url: profile_path, method: :patch, class: "stack stack-4",
         data: { controller: "auto-submit" } do |form| %>
     <div class="row row-wrap">
@@ -31,4 +31,4 @@
     <%= button_to "Reset to default", profile_path, method: :patch,
           params: { user: { reset_range: "1" } }, class: "link-button" %>
   </div>
-</section>
+</div>

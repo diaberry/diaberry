@@ -1,6 +1,6 @@
-<section class="profile-panel stack stack-4">
-  <h2 class="profile-panel__title">My passkeys</h2>
-  
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "My passkeys" %>
+
   <div class="stack stack-2">
     <% passkeys.each do |passkey| %>
       <div class="passkey-row" data-controller="inline-edit confirm-twice">
@@ -32,4 +32,4 @@
   </div>
 
   <%= render "profile/add_passkey" %>
-</section>
+</div>

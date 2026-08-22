@@ -157,4 +157,18 @@ class FilingVisitsTest < ApplicationSystemTestCase
     assert_text "Write down what they said, or add a question first."
     assert_equal 0, Appointment.count
   end
+  # A 49px field beside a 33px button looked like a mistake; the prototype pads
+  # them to the same height.
+  test "the ask field and its button are the same size" do
+    visit appointment_desk_path
+
+    heights = page.evaluate_script(<<~JS)
+      (() => {
+        const h = s => document.querySelector(s).getBoundingClientRect().height
+        return { input: h('.questions__add .input'), add: h('.questions__add .pill') }
+      })()
+    JS
+
+    assert_in_delta heights["input"], heights["add"], 2
+  end
 end

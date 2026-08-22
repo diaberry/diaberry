@@ -961,31 +961,11 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
 .profile__fields{max-width:440px}
 
-/* The settings screen: panels on the tint, two across when there is room. One
-   heading each, no rules — nine full-width hairlines read as noise. */
-.profile-grid{
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));
-  gap:var(--space-4);align-items:start;
-}
-.profile-panel{
-  background:var(--tint-cool);border-radius:var(--radius-card);padding:20px 22px;
-}
-/* Inside a panel, a form row has to give: an input at its natural width pushed
-   the button out through the side. */
-.profile-panel .row > .input{flex:1 1 auto;min-width:0}
-.profile-panel .row > .pill{flex:none}
 /* The status line wraps inside itself rather than pushing the dot onto its own
-   line, with the dot sitting against the first line of it. */
-.profile-panel .status-row{align-items:flex-start;flex-wrap:nowrap}
-.profile-panel .status-row .status-dot{margin-top:7px}
-.profile-panel .status-row > span:last-child{min-width:0}
-
-.profile-panel__title{
-  font:var(--type-section);font-size:var(--fs-15);color:var(--ink-700);
-  margin:0;font-weight:var(--fw-regular);
-}
-/* The one that can undo everything stands apart, and full width. */
-.profile-panel--danger{margin-top:var(--space-4);background:var(--blob-butter)}
+   line, with the dot against the first line of it. */
+.status-row{align-items:flex-start;flex-wrap:nowrap}
+.status-row .status-dot{margin-top:7px}
+.status-row > span:last-child{min-width:0}
 
 .status-dot[data-status="ok"]{background:var(--green-500)}
 .status-dot[data-status="unverified"]{background:var(--ink-300)}
@@ -1046,6 +1026,9 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 /* Each chart carries its own, positioned against its own block. */
 .chart-block{position:relative}
 .chart-crosshair{pointer-events:none}
+/* The insulin plots are a fifth the height of the glucose one, so the same
+   hairline reads as almost nothing against them. */
+.chart--bolus .chart-crosshair,.chart--basal .chart-crosshair{stroke-width:1.6}
 .chart-tip{
   position:absolute;top:0;transform:translate(-50%,-8px);z-index:20;
   display:flex;flex-direction:column;
@@ -1055,8 +1038,10 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 }
 /* The insulin charts are short, so their cards sit clear of the plot. Basal
    reads value first, then the stretch it covers. */
-.chart-tip--bolus{transform:translate(-50%,calc(-100% - 8px))}
-.chart-tip--basal{transform:translate(-50%,calc(-100% - 8px));flex-direction:column-reverse}
+/* Sitting on the top of the plot, so the card and its line are one thing: the
+   line starts 8px down, which is where the card's bottom edge lands. */
+.chart-tip--bolus{transform:translate(-50%,calc(-100% + 8px))}
+.chart-tip--basal{transform:translate(-50%,calc(-100% + 8px));flex-direction:column-reverse}
 .chart-tip__time{font-size:var(--fs-13);color:var(--ink-400)}
 .chart-tip__value{font-size:var(--fs-18);font-weight:var(--fw-semibold);color:var(--ink-800)}
 .chart-tip__value[data-tone="vlow"]{color:color-mix(in oklab, var(--coral-500) 82%, #3B2A22)}
@@ -1192,6 +1177,11 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .chart-tip--slot{top:0;transform:translate(-50%,-8px)}
 .chart-tip--slot .chart-tip__value{color:var(--green-700)}
 .chart-tip__spread{font-size:var(--fs-13);color:var(--ink-400)}
+
+/* The ask row: 16px in an 11x18 field, and a button padded to match — ours was
+   a 49px input beside a 33px pill. */
+.questions__add .input{font-size:var(--fs-16);padding:11px 18px;flex:1 1 auto;min-width:0}
+.questions__add .pill{padding:11px 20px;font-size:var(--fs-15);flex:none}
 
 /* The prototype's quiet buttons: an outline pill that does not shout. */
 .pill--quiet{background:transparent;color:var(--ink-700)}

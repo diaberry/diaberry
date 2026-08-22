@@ -1,7 +1,7 @@
 <%# My tags: the library every day picker draws from. %>
-<section class="profile-panel stack stack-4">
-  <h2 class="profile-panel__title">My tags</h2>
-  
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "My tags" %>
+
   <div class="row row-wrap">
     <% library.each do |tag| %>
       <span class="tag-chip tag-chip--lg" data-controller="confirm-twice">
@@ -26,4 +26,4 @@
     <span class="field-error" role="alert"><%= error %></span>
   <% end %>
   <span class="meta">Removing a tag takes it off every day it was on.</span>
-</section>
+</div>

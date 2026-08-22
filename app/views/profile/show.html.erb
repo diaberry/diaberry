@@ -5,22 +5,19 @@
   <% end %>
 <% end %>
 
-<%# Panels rather than one long column ruled into nine: the settings screen has
-    no prototype to follow, and a hairline under every heading read as noise. %>
 <div class="layout layout--full">
   <div class="card">
-    <div class="profile-grid">
+    <div class="stack stack-8">
       <%= render "profile/identity", user: Current.user, error: @profile_error %>
-      <%= render "profile/nightscout", connection: @connection, error: @connection_error,
-            backfill: @backfill, holdings: @holdings %>
       <%= render "profile/range", user: Current.user %>
       <%= render "profile/units", user: Current.user %>
       <%= render "profile/tags", library: @library, error: @tag_error %>
+      <%= render "profile/nightscout", connection: @connection, error: @connection_error,
+            backfill: @backfill, holdings: @holdings %>
       <%= render "profile/passkeys", passkeys: Current.user.passkeys.recent %>
       <%= render "profile/export", holdings: @holdings %>
       <%= render "profile/about" %>
+      <%= render "profile/danger" %>
     </div>
-
-    <%= render "profile/danger" %>
   </div>
 </div>

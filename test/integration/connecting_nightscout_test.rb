@@ -13,7 +13,7 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
     get profile_path
 
     assert_response :success
-    assert_select ".profile-panel__title", text: "Where my data comes from"
+    assert_select ".section-rule span", text: "Where my data comes from"
     assert_select "span", text: "No Nightscout site yet."
     assert_select "input[name='nightscout_connection[url]']"
     assert_select "input[type=submit][value=Connect]"
@@ -148,7 +148,7 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
   test "profile says how much history is actually stored" do
     get profile_path
     assert_select "span", text: /No readings stored yet\./, count: 0
-    assert_select ".profile-panel__title", text: "Where my data comes from"
+    assert_select ".section-rule span", text: "Where my data comes from"
 
     day = Current.today - 1
     GlucoseReading.import([ { measured_at: day.in_time_zone("UTC").noon, value_mgdl: 120,
@@ -195,6 +195,6 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
   test "the profile says how often the sync runs on its own" do
     get profile_path
 
-    assert_select ".profile-panel", text: /checks Nightscout every 12 hours/
+    assert_select ".meta", text: /checks Nightscout every 12 hours/
   end
 end

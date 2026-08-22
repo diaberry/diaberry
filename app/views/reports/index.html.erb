@@ -76,7 +76,6 @@
         <% end %>
         <%= form.submit "Make report", class: "pill pill--primary pill--sm",
               disabled: @sections.values.none? %>
-        <span class="meta"><%= @window.label.downcase %> · <%= pluralize @sections.values.count(true), "section" %></span>
       <% end %>
 
       <% if @made.any? %>

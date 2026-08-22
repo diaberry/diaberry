@@ -1,8 +1,8 @@
 <%# Taking your data with you. Both formats stream, so five years is no
     heavier on the server than a fortnight (PLAN §8.8.6). %>
-<section class="profile-panel stack stack-4">
-  <h2 class="profile-panel__title">Export my data</h2>
-  
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "Export my data" %>
+
   <div class="row row-wrap">
     <% ExportController::SPANS.each do |value, label| %>
       <%= link_to label, profile_path(span: value), class: "chip",
@@ -21,4 +21,4 @@
     treatments, tags, questions, visits and reports. Neither one carries your
     Nightscout secret or your passkeys.
   </span>
-</section>
+</div>
