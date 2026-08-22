@@ -291,7 +291,7 @@ For patterns and reports, group a window's readings by time-of-day slot:
 
 ### 4.6 Sensor wear
 
-Detect the sensor interval per day as the median gap between consecutive readings (typically 5 min; some sensors 1 or 15). `expected_count = 1440 / interval_min`, `sensor_pct = min(100, readings * 100 / expected)`. Below 85% ⇒ show the "these numbers cover only part of the period" note; below 70% ⇒ report goal flag.
+Detect the sensor interval per day as the median gap between consecutive readings (typically 5 min; some sensors 1 or 15). `expected_count = minutes_in_that_local_day / interval_min` — 1440, except the DST switch days' 1380/1500 (`Diaberry::DayLength`) — and `sensor_pct = min(100, readings * 100 / expected)`. Below 85% ⇒ show the "these numbers cover only part of the period" note; below 70% ⇒ report goal flag.
 
 ### 4.7 Time in automated
 

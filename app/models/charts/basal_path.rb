@@ -3,7 +3,11 @@ module Charts
   # overlay temp basals, hand back run-length-encoded segments. Used by the
   # daily chart and by DayStat.recompute for `basal_units`.
   class BasalPath
-    MINUTES = 1440
+    # The nominal day, and the day the chart draws (00:00–24:00). The math
+    # runs over the day's REAL minute count — 1380 or 1500 on the DST switch
+    # days — so basal_units and time-in-automated stay honest there; only the
+    # drawing clamps to this.
+    NOMINAL_MINUTES = 1440
 
     Segment = Struct.new(:start_min, :len_min, :rate, keyword_init: true) do
       def end_min = start_min + len_min
@@ -21,6 +25,7 @@ module Charts
     def initialize(day, timezone: Current.timezone, profile: UNSET, temp_basals: UNSET)
       @day = day
       @timezone = timezone
+      @day_minutes = Diaberry::DayLength.minutes(day, timezone)
       @profile = profile == UNSET ? BasalProfile.active_on(day, timezone) : profile
       @temp_basals = temp_basals == UNSET ? default_temp_basals : Array(temp_basals)
     end
@@ -46,12 +51,14 @@ module Charts
 
     def y(rate) = (BASELINE - [ rate / scale, 1.0 ].min * FULL_HEIGHT).round(1)
 
-    # A step line: hold each rate across its own span, then jump.
+    # A step line: hold each rate across its own span, then jump. The chart's
+    # axis is the nominal 00:00–24:00, so a fall-back day's extra hour draws
+    # compressed against the right edge rather than past it.
     def step_path
       return "" if segments.empty?
       segments.each_with_index.map { |segment, index|
-        x0 = DayGeometry.x(segment.start_min)
-        x1 = DayGeometry.x(segment.end_min)
+        x0 = DayGeometry.x([ segment.start_min, NOMINAL_MINUTES ].min)
+        x1 = DayGeometry.x([ segment.end_min, NOMINAL_MINUTES ].min)
         level = y(segment.rate)
         "#{index.zero? ? 'M' : 'L'} #{x0} #{level} L #{x1} #{level}"
       }.join(" ")
@@ -75,7 +82,7 @@ module Charts
     # Minutes of the day covered by an automated temp basal — the honest half
     # of "time in automated" (SPEC §4.7).
     def automated_minutes
-      covered = Array.new(MINUTES, false)
+      covered = Array.new(@day_minutes, false)
       @temp_basals.select(&:automatic).each do |tb|
         each_covered_minute(tb) { |m| covered[m] = true }
       end
@@ -91,7 +98,7 @@ module Charts
     end
 
     def minute_rates
-      rates = Array.new(MINUTES) { |m| scheduled_rate(m) }
+      rates = Array.new(@day_minutes) { |m| scheduled_rate(m) }
       @temp_basals.each do |tb|
         rate = tb.rate
         next if rate.nil?
@@ -102,7 +109,16 @@ module Charts
 
     def scheduled_rate(minute)
       return 0.0 if @profile.nil?
-      @profile.rate_at(minute)
+      @profile.rate_at(wall_minute(minute))
+    end
+
+    # The schedule speaks wall-clock minutes. On an ordinary day elapsed and
+    # wall time agree; on a DST switch day they drift apart at the transition,
+    # and only the two odd days a year pay for the zone lookups.
+    def wall_minute(minute)
+      return minute if @day_minutes == NOMINAL_MINUTES
+      local = midnight + minute.minutes # TimeWithZone arithmetic is DST-aware
+      local.hour * 60 + local.min
     end
 
     def each_covered_minute(treatment)
@@ -110,13 +126,14 @@ module Charts
       length = (treatment.duration_min || 0).round
       return if length <= 0
       (start_min...(start_min + length)).each do |m|
-        yield m if m >= 0 && m < MINUTES
+        yield m if m >= 0 && m < @day_minutes
       end
     end
 
+    def midnight = @midnight ||= @day.in_time_zone(@timezone).beginning_of_day
+
     # Negative for a temp basal that began yesterday and runs into this day.
     def minutes_from_midnight(time)
-      midnight = @day.in_time_zone(@timezone).beginning_of_day
       ((time - midnight) / 60).floor
     end
 
@@ -129,7 +146,7 @@ module Charts
         out << Segment.new(start_min: start, len_min: i - start, rate: rates[start])
         start = i
       end
-      out << Segment.new(start_min: start, len_min: MINUTES - start, rate: rates[start])
+      out << Segment.new(start_min: start, len_min: rates.length - start, rate: rates[start])
       out
     end
   end

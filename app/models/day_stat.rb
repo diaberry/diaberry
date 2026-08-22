@@ -74,16 +74,15 @@ class DayStat < ApplicationRecord
     end
   end
 
-  MINUTES_IN_DAY = 1440
-
   # Today is only partly over, so its expectations are only partly due: sensor
   # wear and time in automated are measured against the minutes that have
-  # actually passed (SPEC §4.4).
+  # actually passed (SPEC §4.4). A finished day is measured against the
+  # minutes it really had — 1380 or 1500 on the DST switch days.
   def self.minutes_elapsed(day, timezone)
     zone = ActiveSupport::TimeZone[timezone] || Time.zone
     now = Time.current.in_time_zone(zone)
-    return MINUTES_IN_DAY unless now.to_date == day
-    [ now.hour * 60 + now.min, 1 ].max
+    return Diaberry::DayLength.minutes(day, zone) unless now.to_date == day
+    [ ((now - now.beginning_of_day) / 60).round, 1 ].max
   end
 
   # The sensor's own cadence, as the median gap between samples. Most CGMs
@@ -97,7 +96,7 @@ class DayStat < ApplicationRecord
     median.clamp(1, 60)
   end
 
-  def self.automated_pct(basal, treatments, minutes_of_day = MINUTES_IN_DAY)
+  def self.automated_pct(basal, treatments, minutes_of_day)
     smbs = treatments.count { it.kind == "smb" }
     return nil if !basal.any_automated? && smbs.zero?
     covered = basal.automated_minutes

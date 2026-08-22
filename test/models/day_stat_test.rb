@@ -148,4 +148,22 @@ class DayStatTest < ActiveSupport::TestCase
     stat.pct_low = 30.0
     assert_equal :low, stat.dominant_side
   end
+
+  test "the DST switch days expect exactly the samples they have room for" do
+    @user.update!(timezone: "Europe/Oslo")
+    fall_back = Date.new(2026, 10, 25)      # 1500 minutes
+    spring_forward = Date.new(2026, 3, 29)  # 1380 minutes
+
+    [ [ fall_back, 300 ], [ spring_forward, 276 ] ].each do |day, expected|
+      midnight = day.in_time_zone("Europe/Oslo").beginning_of_day
+      GlucoseReading.import((0...12).map { |i|
+        { measured_at: midnight + (i * 5).minutes, value_mgdl: 120,
+          source_uid: "dst-#{day}-#{i}", day: day }
+      })
+
+      stat = DayStat.recompute(day, user: @user)
+
+      assert_equal expected, stat.expected_count, "#{day} should expect #{expected} five-minute samples"
+    end
+  end
 end

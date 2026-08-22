@@ -113,7 +113,9 @@ module Diary
 
     def elapsed_share
       return 1.0 unless today? && @minutes_elapsed
-      (@minutes_elapsed.to_f / DayStat::MINUTES_IN_DAY).clamp(0.05, 1.0)
+      # The nominal day is enough for a visual proportion; the clamp absorbs
+      # the two DST days.
+      (@minutes_elapsed.to_f / 1440).clamp(0.05, 1.0)
     end
 
     def percent(value) = value.nil? ? "—" : "#{value.round(1)}%"

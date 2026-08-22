@@ -152,4 +152,40 @@ class Charts::BasalPathTest < ActiveSupport::TestCase
 
     assert_equal [ [ 0, 720, 0.8 ], [ 720, 720, 1.2 ] ], path.samples
   end
+
+  # ---- the two odd days a year -------------------------------------------
+
+  FLAT = -> { BasalProfile.new(schedule: [ { "minutes" => 0, "rate" => 1.0 } ]) }
+
+  test "the fall-back day delivers twenty-five hours of basal" do
+    # Oslo leaves summer time on 25 Oct 2026: the day has 1500 minutes.
+    path = Charts::BasalPath.new(Date.new(2026, 10, 25), timezone: "Europe/Oslo",
+                                 profile: FLAT.call, temp_basals: [])
+
+    assert_in_delta 25.0, path.total_units, 0.001
+    # The chart still spans 00:00–24:00: nothing draws past the right edge.
+    assert path.step_path.split.select { it.match?(/\A[\d.]+\z/) }
+              .each_slice(2).all? { |x, _| x.to_f <= Charts::DayGeometry::WIDTH }
+  end
+
+  test "the spring-forward day delivers twenty-three" do
+    # Oslo enters summer time on 29 Mar 2026: the day has 1380 minutes.
+    path = Charts::BasalPath.new(Date.new(2026, 3, 29), timezone: "Europe/Oslo",
+                                 profile: FLAT.call, temp_basals: [])
+
+    assert_in_delta 23.0, path.total_units, 0.001
+  end
+
+  test "the schedule is read in wall-clock time across a transition" do
+    # 0.5 U/h until 04:00 wall clock, 2.0 U/h after. On the fall-back day the
+    # elapsed hour count to 04:00 is five, not four — 02:00–03:00 happens
+    # twice, at the old rate.
+    profile = BasalProfile.new(schedule: [ { "minutes" => 0, "rate" => 0.5 },
+                                           { "minutes" => 240, "rate" => 2.0 } ])
+    path = Charts::BasalPath.new(Date.new(2026, 10, 25), timezone: "Europe/Oslo",
+                                 profile: profile, temp_basals: [])
+
+    # 5 wall... elapsed hours at 0.5 + 20 at 2.0
+    assert_in_delta (5 * 0.5) + (20 * 2.0), path.total_units, 0.001
+  end
 end
