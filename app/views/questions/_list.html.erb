@@ -50,7 +50,7 @@
     </div>
   <% end %>
 
-  <%= form_with url: questions_path, class: "row questions__add" do |form| %>
+  <%= form_with url: questions_path, class: "row field-row questions__add" do |form| %>
     <%# autocomplete off: the browser was offering its own saved-values bubble
         over the page. %>
     <%= text_field_tag "question[text]", nil, class: "input input--grow",

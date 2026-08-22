@@ -1190,10 +1190,10 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .chart-tip--slot .chart-tip__value{color:var(--green-700)}
 .chart-tip__spread{font-size:var(--fs-13);color:var(--ink-400)}
 
-/* The ask row: 16px in an 11x18 field, and a button padded to match — ours was
-   a 49px input beside a 33px pill. */
-.questions__add .input{font-size:var(--fs-16);padding:11px 18px;flex:1 1 auto;min-width:0}
-.questions__add .pill{padding:11px 20px;font-size:var(--fs-15);flex:none}
+/* A field with a button beside it: 16px in an 11x18 field, and a button padded
+   to match. Left alone it is a 49px input against a 33px pill. */
+.field-row .input{font-size:var(--fs-16);padding:11px 18px;flex:1 1 auto;min-width:0}
+.field-row .pill{padding:11px 20px;font-size:var(--fs-15);flex:none}
 
 /* The prototype's quiet buttons: an outline pill that does not shout. */
 .pill--quiet{background:transparent;color:var(--ink-700)}

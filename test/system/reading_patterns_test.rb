@@ -177,4 +177,20 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_operator fits["fieldRight"], :<=, fits["popRight"]
     assert_operator fits["fieldLeft"], :>=, fits["popLeft"]
   end
+  # The same treatment the ask field got: a field and the button beside it are
+  # one height, not 49px against 33.
+  test "the tag field and its button match, in settings too" do
+    visit profile_path
+
+    heights = page.evaluate_script(<<~JS)
+      (() => {
+        const row = [...document.querySelectorAll(".field-row")]
+          .find(r => r.querySelector("input[name='tag[name]']"))
+        const h = e => e.getBoundingClientRect().height
+        return { input: h(row.querySelector(".input")), add: h(row.querySelector(".pill")) }
+      })()
+    JS
+
+    assert_in_delta heights["input"], heights["add"], 2
+  end
 end
