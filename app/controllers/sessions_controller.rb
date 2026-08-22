@@ -4,7 +4,6 @@ class SessionsController < ApplicationController
   layout "plain"
 
   allow_without_session
-  skip_forgery_protection only: :destroy, if: -> { false } # keep CSRF everywhere
 
   rate_limit to: 10, within: 1.minute, only: [ :options, :create ],
              with: -> { render_rate_limited }

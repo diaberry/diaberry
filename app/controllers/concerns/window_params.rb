@@ -13,8 +13,4 @@ module WindowParams
   def load_period
     @period = Diary::PeriodPicker.new(@window, params: params, today: Current.today)
   end
-
-  def window_query(**overrides)
-    @window.to_params.merge(overrides)
-  end
 end

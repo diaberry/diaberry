@@ -22,10 +22,6 @@ module ApplicationHelper
     @window.to_params
   end
 
-  def tag_query(**overrides)
-    window_params.merge(overrides)
-  end
-
   # A stacked proportional bar, drawn as SVG so no inline CSS is needed.
   # `segments` is an array of [flex, fill] pairs.
   # One proportional pill: a single fill, rounded at both ends.
@@ -59,11 +55,6 @@ module ApplicationHelper
 
   def unit_label
     Glucose::Units.label(Current.user&.units || Glucose::Units::MMOL)
-  end
-
-  def units_1dp(value)
-    return "—" if value.nil?
-    format("%.1f", value)
   end
 
   def pct(value, precision: 0)

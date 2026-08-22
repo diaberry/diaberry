@@ -64,13 +64,9 @@ class Window
   def previous
     Window.new(end_date: start_date - 1, days: @days, today: @today)
   end
+  alias previous_page previous
 
-  def next
-    Window.new(start_date: end_date + 1, days: @days, today: @today)
-  end
-
-  def previous_page = Window.new(end_date: start_date - 1, days: @days, today: @today)
-
+  # nil at today: there is no page forward from the present.
   def next_page
     return nil if current?
     Window.new(start_date: end_date + 1, days: @days, today: @today)

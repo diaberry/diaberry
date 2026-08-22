@@ -17,10 +17,6 @@ class Tag < ApplicationRecord
     end
   end
 
-  def days_in(window)
-    day_tags.where(day: window.dates).count
-  end
-
   private
 
   def squish_name
