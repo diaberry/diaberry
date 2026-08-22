@@ -147,4 +147,21 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     find(".tabs a", match: :first).hover
     assert_no_selector ".chart-tip--slot", visible: true
   end
+  test "a bar that is told to move has something to move with" do
+    visit patterns_path
+    assert_selector ".rail-tile--tir"
+
+    declared = page.evaluate_script(<<~JS)
+      (() => {
+        const svg = document.querySelector('.rail-tile--tir .bar-svg')
+        svg.classList.add('bar-svg--tween')
+        const rect = svg.querySelector('rect')
+        const s = getComputedStyle(rect)
+        return { duration: s.transitionDuration, property: s.transitionProperty }
+      })()
+    JS
+
+    assert_match(/0\.5s/, declared["duration"])
+    assert_match(/width/, declared["property"])
+  end
 end

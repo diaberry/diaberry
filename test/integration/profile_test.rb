@@ -318,4 +318,9 @@ class ProfileTest < ActionDispatch::IntegrationTest
     patch profile_path, params: { user: { name: "Hacker" } }
     assert_redirected_to new_session_path
   end
+  test "the profile arrives the same way the other screens do" do
+    get profile_path
+
+    assert_select ".view-rise"
+  end
 end

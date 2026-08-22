@@ -11,9 +11,13 @@
        <%= label ? "aria-label=#{label.inspect}".html_safe : "aria-hidden=true".html_safe %>>
     <% if total.positive? %>
       <% x = 0.0 %>
+      <%# Every segment, including the empty ones. A bar that dropped its zero
+          buckets had a different number of rects from one render to the next,
+          and the tween could not line the old geometry up with the new — which
+          is why Time in range never moved while the two-segment insulin bar
+          always did. %>
       <% segments.each do |flex, fill| %>
-        <% w = flex.to_f / total * 100 %>
-        <% next if w <= 0 %>
+        <% w = [ flex.to_f / total * 100, 0.0 ].max %>
         <rect x="<%= x.round(3) %>" y="0" width="<%= w.round(3) %>" height="<%= height %>" fill="<%= fill %>"/>
         <% x += w %>
       <% end %>
