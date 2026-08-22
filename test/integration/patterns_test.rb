@@ -305,4 +305,36 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".rail-tile--tir .bar-svg rect", 5
     assert_select ".rail-tile--tir .bar-svg rect[width=?]", "0.0", minimum: 1
   end
+
+  test "patterns revalidates to a 304 while nothing has changed" do
+    seed(days_back(14), flat(120))
+
+    get patterns_path
+    assert_response :success
+    etag = response.headers["ETag"]
+    assert etag.present?
+
+    get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :not_modified
+
+    # New data breaks the match: the reader must never see a stale page.
+    # (The clock moves first — frozen test time would give the rewritten
+    # day_stat the same updated_at, which a real 12-hourly sync never does.)
+    travel 1.hour
+    seed([ TODAY ], flat(200))
+    get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :success
+  end
+
+  test "adding a question breaks the patterns etag, so Ask links stay honest" do
+    seed(days_back(14), flat(200))
+
+    get patterns_path
+    etag = response.headers["ETag"]
+
+    Question.create!(text: "Why am I high in the afternoon?")
+
+    get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :success
+  end
 end

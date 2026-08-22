@@ -9,9 +9,19 @@ class PatternsController < ApplicationController
     @library = Tag.ordered.to_a
     @hidden_tags = hidden_tags
     @hidden_days = days_hidden_by_tags
+
+    # This is the one routine screen that scans raw readings, and the browser
+    # revalidates on every visit (never_store_health_data) — so an ETag turns
+    # each unchanged revisit into a 304 instead of a 26k-row scan (SPEC §11.6).
+    # Questions are in the key because "Ask about this" flips to "Added".
+    return unless stale?(etag: [ @window.to_params, unfiltered_stats.filter_map(&:updated_at).max,
+                                 DayTag.maximum(:updated_at), Question.maximum(:updated_at),
+                                 Current.user.updated_at, @hidden_tags, selected_weekdays,
+                                 params[:mode].to_s, @period.open? ],
+                          public: false)
+
     @dates = @window.to_a - @hidden_days
-    @stats = DayStat.between(@window.start_date, @window.end_date)
-                    .where.not(day: @hidden_days).to_a
+    @stats = unfiltered_stats.reject { @hidden_days.include?(it.day) }
 
     @context = build_context
     @insights = Insights::Engine.for(@context)
@@ -45,6 +55,8 @@ class PatternsController < ApplicationController
     DayTag.joins(:tag).where(day: @window.dates, tags: { name: @hidden_tags }).distinct.pluck(:day)
   end
 
+  # Also the source for @stats — one day_stats query serves both the filtered
+  # sections and "What your tags explain".
   def unfiltered_stats
     @unfiltered_stats ||= DayStat.between(@window.start_date, @window.end_date).to_a
   end
