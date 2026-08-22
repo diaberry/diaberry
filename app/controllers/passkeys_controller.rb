@@ -48,7 +48,11 @@ class PasskeysController < ApplicationController
       redirect_back_with("This is your only passkey. Add another one first.")
     else
       passkey.destroy!
-      redirect_to profile_path, notice: "That passkey is gone."
+      # Removing a passkey looked like revoking access but did not revoke
+      # anything: the device it belonged to stayed signed in for the rest of
+      # its thirty days (SPEC §6.1).
+      revoke_other_sessions!(Current.user)
+      redirect_to profile_path, notice: "That passkey is gone, and every other device is signed out."
     end
   end
 

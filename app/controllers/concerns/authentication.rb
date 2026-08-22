@@ -31,16 +31,26 @@ module Authentication
 
   def authenticated_user
     return nil if session[:user_id].blank?
-    return nil if session_expired?
-    User.find_by(id: session[:user_id])
+
+    since = authenticated_since
+    return nil if since.nil? || since < SESSION_MAX_AGE.ago
+
+    user = User.find_by(id: session[:user_id])
+    return nil if user.nil? || revoked?(user, since)
+    user
   end
 
-  def session_expired?
-    authenticated_at = session[:authenticated_at]
-    return true if authenticated_at.blank?
-    Time.zone.parse(authenticated_at.to_s) < SESSION_MAX_AGE.ago
+  def authenticated_since
+    Time.zone.parse(session[:authenticated_at].to_s)
   rescue ArgumentError, TypeError
-    true
+    nil
+  end
+
+  # An encrypted cookie cannot be cancelled one device at a time, so removing a
+  # passkey moves a line on the user instead: every session that authenticated
+  # before it is refused from the next request onwards (SPEC §6.1).
+  def revoked?(user, since)
+    user.sessions_valid_from.present? && since < user.sessions_valid_from
   end
 
   def require_account
@@ -56,13 +66,22 @@ module Authentication
   def sign_in(user)
     reset_session
     session[:user_id] = user.id
-    session[:authenticated_at] = Time.current.iso8601
+    session[:authenticated_at] = Time.current.iso8601(6)
     Current.user = user
   end
 
   def sign_out
     reset_session
     Current.user = nil
+  end
+
+  # Cuts every session but the one making the request — which has just proved
+  # itself, and is the device in the owner's hand. The surviving session is
+  # stamped with the value the database actually kept, so it can never land a
+  # rounded microsecond on the wrong side of its own cutoff.
+  def revoke_other_sessions!(user)
+    user.update!(sessions_valid_from: Time.current)
+    session[:authenticated_at] = user.sessions_valid_from.iso8601(6)
   end
 
   def signed_in? = Current.user.present?
