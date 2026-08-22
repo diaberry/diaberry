@@ -226,4 +226,24 @@ class TaggingTest < ApplicationSystemTestCase
 
     assert_no_selector ".tag-chip", text: "Night shift"
   end
+  # The pen sits at the right edge of the card, so its picker has to open back
+  # into the page — centred on the button it ran off the side of a phone.
+  test "the day's tag picker stays on screen on a phone" do
+    resize_to PHONE
+    date = Current.today - 2
+    DayTag.create!(tag: Tag.find_by!(name: "Travel"), day: date)
+    visit day_path(date)
+
+    find(".day__tag-button").click
+
+    box = page.evaluate_script(<<~JS)
+      (() => {
+        const p = document.querySelector('.day__tag-pen .popover').getBoundingClientRect()
+        return { left: p.left, right: p.right, width: window.innerWidth }
+      })()
+    JS
+
+    assert_operator box["left"], :>=, 0
+    assert_operator box["right"], :<=, box["width"]
+  end
 end

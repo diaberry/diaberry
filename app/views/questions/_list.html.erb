@@ -5,12 +5,16 @@
     <span class="spacer"></span>
     <%# Blank when the list is empty: the prototype shows the count only when
         there is something to count. %>
-    <% waiting = questions.count { |question| !question.done } %>
-    <span class="meta"><%= "#{waiting} to ask" if questions.any? %></span>
+    <% if questions.any? %>
+      <span class="meta"><%= questions.count { |question| !question.done } %> to ask</span>
+    <% end %>
   </div>
 
-  <div class="stack stack-2">
-    <% questions.each_with_index do |question, index| %>
+  <%# Only when there are any: an empty column child still takes a gap, which is
+      what put all that air between the heading and the field. %>
+  <% if questions.any? %>
+    <div class="stack stack-2">
+      <% questions.each_with_index do |question, index| %>
       <div class="ask-row <%= "ask-row--done" if question.done %>">
         <%= button_to question_path(question), method: :patch,
               params: { question: { done: !question.done } },
@@ -42,15 +46,15 @@
               class: "ask-row__remove", form_class: "ask-row__form",
               aria: { label: "Remove this question" } %>
       </div>
-    <% end %>
-
-  </div>
+      <% end %>
+    </div>
+  <% end %>
 
   <%= form_with url: questions_path, class: "row questions__add" do |form| %>
     <%# autocomplete off: the browser was offering its own saved-values bubble
         over the page. %>
     <%= text_field_tag "question[text]", nil, class: "input input--grow",
-          placeholder: "Something you don't want to forget in the room",
+          placeholder: "Add question for your clinician",
           autocomplete: "off", aria: { label: "A new question" } %>
     <%= form.submit "Add", class: "pill pill--quiet" %>
   <% end %>

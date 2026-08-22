@@ -1,6 +1,6 @@
 <%# Writing down what was said, then freezing the whole thing. %>
 <div class="stack stack-4" id="after-visit">
-  <%= render "shared/section_rule", label: "After the visit" %>
+  <%= render "shared/section_rule", label: "After the clinic visit" %>
 
   <%= form_with url: appointments_path, class: "stack stack-3" do |form| %>
     <%= hidden_field_tag :length, @window.days %>

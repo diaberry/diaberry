@@ -57,8 +57,12 @@ body{
   padding:20px 0 14px;
 }
 @media (max-width:699px){
+  /* Two columns, so the mark's link has to go with the mark — leaving it in
+     place kept a third grid item and pushed the avatar onto its own row. */
   .app-header{grid-template-columns:1fr auto;gap:var(--space-3)}
-  .app-header .berry-mark{display:none}
+  /* Scoped, because the base rule for the link comes later in the file and
+     would otherwise win on equal specificity. */
+  .app-header .app-header__mark{display:none}
 }
 .app-header__left{display:flex;align-items:center;gap:10px;font-size:var(--fs-15)}
 .app-header__mark{display:flex;align-items:center;text-decoration:none}
@@ -448,6 +452,9 @@ body{
 .day-cell__tags{z-index:5}
 .popover__pill-form{display:inline-block}
 .popover--right{left:auto;right:0;transform:none}
+/* The pen sits at the right edge of the card, so its picker opens back into the
+   page rather than off the side of a phone. */
+.day__tag-pen > .popover{left:auto;right:0;transform:none}
 
 .day-tip{
   position:absolute;left:50%;transform:translateX(-50%);width:236px;

@@ -320,4 +320,20 @@ class DiaryCalendarTest < ApplicationSystemTestCase
 
     assert_in_delta sizes["card"], sizes["rail"], 2
   end
+  # The mark is hidden on a phone, and its link has to go with it: leaving the
+  # link in a two-column grid kept a third item and pushed the avatar down.
+  test "on a phone the avatar sits on the same row as the period control" do
+    resize_to PHONE
+    visit diary_path
+
+    tops = page.evaluate_script(<<~JS)
+      (() => {
+        const top = s => Math.round(document.querySelector(s).getBoundingClientRect().top)
+        return { pill: top('.period'), avatar: top('.avatar-button') }
+      })()
+    JS
+
+    assert_in_delta tops["pill"], tops["avatar"], 4
+    assert_no_selector ".app-header__mark", visible: true
+  end
 end

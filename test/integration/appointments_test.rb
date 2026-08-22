@@ -255,4 +255,18 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
     assert_select "input[name='question[text]'][autocomplete=off]"
     assert_select "textarea[name=agreed_text][autocomplete=off]"
   end
+  test "the desk says what it wants in the words we chose" do
+    get appointment_desk_path
+
+    assert_select "input[name='question[text]'][placeholder=?]", "Add question for your clinician"
+    assert_select ".section-rule span", text: "After the clinic visit"
+  end
+
+  # An empty column child still takes a gap, which left a hole between the
+  # heading and the field.
+  test "an empty list leaves nothing behind" do
+    get appointment_desk_path
+
+    assert_select "#questions .stack-2", 0
+  end
 end
