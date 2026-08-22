@@ -4,6 +4,16 @@
 # and recreated between test runs. Don't rely on the data there!
 
 Rails.application.configure do
+  # Fixed, public encryption keys for the test suite. They are safe to commit
+  # precisely because they protect nothing: the test database is rebuilt on
+  # every run and never holds a real reading. Setting them here rather than in
+  # credentials means CI needs no secret at all, so config/master.key — which
+  # unlocks actual health data — never has to leave the machine that made it
+  # (SPEC §6.3). A fresh clone can run `bin/rails test` with nothing to set up.
+  config.active_record.encryption.primary_key = "test-suite-primary-key-not-secret"
+  config.active_record.encryption.deterministic_key = "test-suite-determin-key-not-secret"
+  config.active_record.encryption.key_derivation_salt = "test-suite-derivation-salt-not-sec"
+
   # Settings specified here will take precedence over those in config/application.rb.
 
   # While tests run files are not watched, reloading is not necessary.
