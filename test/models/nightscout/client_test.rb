@@ -158,6 +158,56 @@ class Nightscout::ClientTest < ActiveSupport::TestCase
     assert_equal "ok", Nightscout::Client.new(url: URL).status["status"]
   end
 
+  test "a redirect is followed to its target, not re-requested at the source" do
+    stub_request(:get, "http://mia-cgm.example.com/api/v1/status.json")
+      .to_return(status: 301, headers: { "Location" => "#{URL}/api/v1/status.json" })
+    upgraded = stub_request(:get, "#{URL}/api/v1/status.json")
+                 .to_return(body: '{"status":"ok"}', headers: json)
+
+    status = Nightscout::Client.new(url: "http://mia-cgm.example.com").status
+
+    assert_equal "ok", status["status"]
+    assert_requested upgraded
+  end
+
+  test "a redirect to another path on the host is followed there" do
+    stub_request(:get, "#{URL}/api/v1/status.json")
+      .to_return(status: 302, headers: { "Location" => "/api/v1/status" })
+    moved = stub_request(:get, "#{URL}/api/v1/status")
+              .to_return(body: '{"status":"ok"}', headers: json)
+
+    assert_equal "ok", Nightscout::Client.new(url: URL).status["status"]
+    assert_requested moved
+  end
+
+  test "a redirect that downgrades https to http is refused" do
+    stub_request(:get, "#{URL}/api/v1/status.json")
+      .to_return(status: 301, headers: { "Location" => "http://mia-cgm.example.com/api/v1/status.json" })
+
+    error = assert_raises(Nightscout::BadResponse) { Nightscout::Client.new(url: URL).status }
+    assert_match(/somewhere else/, error.message)
+  end
+
+  test "a redirect that never resolves gives up after the limit" do
+    stub_request(:get, "#{URL}/api/v1/status.json")
+      .to_return(status: 301, headers: { "Location" => "#{URL}/api/v1/status.json" })
+
+    error = assert_raises(Nightscout::BadResponse) { Nightscout::Client.new(url: URL).status }
+    assert_match(/too many times/, error.message)
+  end
+
+  test "a connection reset mid-request is unreachable, not a crash" do
+    stub_request(:get, %r{#{URL}}).to_raise(Errno::ECONNRESET)
+
+    assert_raises(Nightscout::Unreachable) { Nightscout::Client.new(url: URL).status }
+  end
+
+  test "a truncated response body is unreachable, not a crash" do
+    stub_request(:get, %r{#{URL}}).to_raise(EOFError)
+
+    assert_raises(Nightscout::Unreachable) { Nightscout::Client.new(url: URL).status }
+  end
+
   test "a trailing slash on the URL does not double up" do
     request = stub_request(:get, "#{URL}/api/v1/status.json").to_return(body: "{}", headers: json)
 

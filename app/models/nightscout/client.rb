@@ -77,7 +77,10 @@ module Nightscout
     end
 
     def get(path, query = {}, redirects_left: MAX_REDIRECTS)
-      uri = build_uri(path, query)
+      fetch(build_uri(path, query), redirects_left:)
+    end
+
+    def fetch(uri, redirects_left:)
       response = perform(uri)
 
       case response
@@ -85,20 +88,24 @@ module Nightscout
       when Net::HTTPUnauthorized, Net::HTTPForbidden
         raise Unauthorized, "Nightscout said the secret is wrong."
       when Net::HTTPRedirection
-        follow(response, path, query, redirects_left)
+        follow(response, uri, redirects_left)
       when Net::HTTPNotFound
-        raise BadResponse, "Nightscout does not answer at #{path}."
+        raise BadResponse, "Nightscout does not answer at #{uri.path}."
       else
         raise BadResponse, "Nightscout answered #{response.code}."
       end
     end
 
-    def follow(response, path, query, redirects_left)
+    def follow(response, uri, redirects_left)
       raise BadResponse, "Nightscout redirected too many times." if redirects_left <= 0
-      target = URI.parse(response["location"].to_s)
-      # The sync never follows a redirect off the configured host (SPEC §6.5).
-      raise BadResponse, "Nightscout redirected somewhere else." if target.host && target.host != host
-      get(path, query, redirects_left: redirects_left - 1)
+      target = uri.merge(response["location"].to_s)
+      # The sync never follows a redirect off the configured host (SPEC §6.5),
+      # and never downgrades to plaintext — the secret rides on the request.
+      raise BadResponse, "Nightscout redirected somewhere else." if target.host != host
+      raise BadResponse, "Nightscout redirected somewhere else." if uri.scheme == "https" && target.scheme != "https"
+      fetch(target, redirects_left: redirects_left - 1)
+    rescue URI::Error
+      raise BadResponse, "Nightscout redirected somewhere unreadable."
     end
 
     def perform(uri)
@@ -107,8 +114,13 @@ module Nightscout
       http.open_timeout = TIMEOUT
       http.read_timeout = TIMEOUT
       http.request(build_request(uri))
-    rescue Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ETIMEDOUT, SocketError,
-           Net::OpenTimeout, Net::ReadTimeout, OpenSSL::SSL::SSLError => e
+    # The parent classes, deliberately: SystemCallError is every Errno
+    # (ECONNREFUSED, ECONNRESET, EPIPE, EHOSTUNREACH, ENETDOWN, ...), IOError
+    # covers EOFError, Timeout::Error covers both Net timeouts, and
+    # Net::ProtocolError covers a garbled status line. A year of real networks
+    # produces all of them, and every one means the same thing here.
+    rescue SystemCallError, SocketError, IOError, Timeout::Error,
+           OpenSSL::OpenSSLError, Net::ProtocolError => e
       raise Unreachable, "That address didn't answer. (#{e.class.name.demodulize})"
     end
 
