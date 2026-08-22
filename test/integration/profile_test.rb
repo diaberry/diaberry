@@ -323,4 +323,13 @@ class ProfileTest < ActionDispatch::IntegrationTest
 
     assert_select ".view-rise"
   end
+  # "Not sure" is a real answer: the chip says the type and stops there.
+  test "a type with no year says only the type" do
+    @user.update!(diabetes_type: "t1", diagnosis_year: nil)
+
+    get profile_path
+
+    assert_select ".chip-editor .chip", text: "Type 1"
+    assert_select ".chip-editor .chip", text: /diagnosed/, count: 0
+  end
 end

@@ -1,11 +1,11 @@
 # The one and only account. Diaberry is single-account by construction: a
 # before_create guard makes a second row impossible (PLAN §3.1).
 class User < ApplicationRecord
-  DIABETES_TYPES = %w[t1 t2 lada gestational other].freeze
+  DIABETES_TYPES = %w[t1 t2 lada gestational].freeze
 
   TYPE_LABELS = {
     "t1" => "Type 1", "t2" => "Type 2", "lada" => "LADA",
-    "gestational" => "Gestational", "other" => "Something else"
+    "gestational" => "Gestational"
   }.freeze
 
   has_many :passkeys, dependent: :destroy

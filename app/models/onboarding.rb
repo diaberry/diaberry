@@ -12,14 +12,14 @@ module Onboarding
     },
     "dob" => {
       title: "When were you born?",
-      blurb: "Your clinic always asks. Now you have it written down."
+      blurb: "Will be used only for generating reports for your clinic."
     },
     "type" => {
-      title: "Which type do you have?",
+      title: "Which diabetes type you have?",
       blurb: "It changes what we show you."
     },
     "units" => {
-      title: "How do you read your sugar?",
+      title: "How do you read your glucose?",
       blurb: "Pick the one your meter shows."
     },
     "target" => {

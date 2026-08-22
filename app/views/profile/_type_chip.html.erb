@@ -4,7 +4,7 @@
   </button>
 
   <div class="popover popover--left" data-popover-target="panel" hidden>
-    <span class="popover__title">Which type do you have?</span>
+    <span class="popover__title">Which diabetes type you have?</span>
     <%= form_with model: user, url: profile_path, method: :patch, class: "stack stack-3" do |form| %>
       <div class="popover__pills">
         <% User::DIABETES_TYPES.each do |type| %>

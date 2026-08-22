@@ -7,11 +7,17 @@
       <%= link_to "Skip", onboarding_path(step: "name"), class: "link-button" %>
     <% end %>
   <% else %>
-    <%= button_to "Back", onboarding_path(step: step), method: :patch,
-          params: { action_name: "back" }, class: "link-button" %>
+    <%# The first question has nowhere to go back to: the step before it is the
+        intro, which moves itself on again the moment it loads. %>
+    <% if step == "name" %>
+      <span></span>
+    <% else %>
+      <%= button_to "Back", onboarding_path(step: step), method: :patch,
+            params: { action_name: "back" }, class: "link-button" %>
+    <% end %>
 
     <div class="onboard__foot-right">
-      <% if %w[photo dob].include?(step) %>
+      <% if step == "photo" %>
         <%= button_to "Skip for now", onboarding_path(step: step), method: :patch,
               params: { action_name: "skip" }, class: "link-button" %>
       <% end %>

@@ -225,4 +225,64 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
     assert_no_match(/<animate/, response.body)
   end
+  # form_with without a block emits the opening tag and nothing else. Three
+  # steps did that for the form Continue posts, so the footer was parsed inside
+  # it and the Back button's own form — a form inside a form — was dropped by
+  # the parser. Back did nothing at all on those steps.
+  test "every step closes the forms it opens" do
+    Onboarding::State::STEPS.each do |step|
+      get onboarding_path(step: step)
+
+      opened = response.body.scan("<form").length
+      closed = response.body.scan("</form>").length
+      assert_equal opened, closed, "#{step} leaves a form open"
+    end
+  end
+
+  test "the Back button belongs to a form of its own, on every step it appears" do
+    %w[photo dob type units target nightscout].each do |step|
+      get onboarding_path(step: step)
+
+      assert_select "form.button_to button", text: "Back", count: 1, message: step
+    end
+  end
+
+  test "the first question has nothing to go back to" do
+    get onboarding_path(step: "name")
+
+    assert_select "button", text: "Back", count: 0
+  end
+
+  # Reports carry a date of birth, so the wizard asks rather than offering to
+  # move past it.
+  test "the date of birth cannot be skipped" do
+    get onboarding_path(step: "dob")
+    assert_select "button", text: "Skip for now", count: 0
+
+    patch onboarding_path(step: "dob"), params: { onboarding: { dob_day: "", dob_month: "",
+                                                                dob_year: "" } }
+
+    assert_response :unprocessable_entity
+    assert_select "h1", text: "When were you born?"
+  end
+
+  test "a date of birth carries the wizard on" do
+    patch onboarding_path(step: "dob"),
+          params: { onboarding: { dob_day: "14", dob_month: "3", dob_year: "2001" } }
+
+    assert_redirected_to onboarding_path(step: "type")
+  end
+
+  test "the questions read the way we want them to" do
+    get onboarding_path(step: "dob")
+    assert_select "p", text: "Will be used only for generating reports for your clinic."
+
+    get onboarding_path(step: "type")
+    assert_select "h1", text: "Which diabetes type you have?"
+    assert_select ".choice span", text: "Something else", count: 0
+    assert_select ".choice", 4
+
+    get onboarding_path(step: "units")
+    assert_select "h1", text: "How do you read your glucose?"
+  end
 end

@@ -9,4 +9,9 @@
     <% end %>
   </div>
 <% end %>
-<%= form_with url: onboarding_path(step: "units"), method: :patch, id: "onboarding-step" %>
+<%# Continue posts this one, through the form attribute on the button. With a
+    block so it closes: without one, form_with emits the opening tag alone, and
+    everything after it — the footer, and the Back button's own form — is parsed
+    inside it. %>
+<%= form_with url: onboarding_path(step: "units"), method: :patch,
+      id: "onboarding-step" do %><% end %>

@@ -70,15 +70,19 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_selector "h1", text: "Make Diaberry yours."
     click_on "Skip for now"
 
+    # A date of birth is required now: every report carries one.
     assert_selector "h1", text: "When were you born?"
-    click_on "Skip for now"
+    fill_in "onboarding[dob_day]", with: "14"
+    fill_in "onboarding[dob_month]", with: "3"
+    fill_in "onboarding[dob_year]", with: "2001"
+    click_on "Continue"
 
-    assert_selector "h1", text: "Which type do you have?"
+    assert_selector "h1", text: "Which diabetes type you have?"
     find("button.choice", text: "Type 1").click
     assert_selector "button.choice[aria-pressed=true]", text: "Type 1"
     click_on "Continue"
 
-    assert_selector "h1", text: "How do you read your sugar?"
+    assert_selector "h1", text: "How do you read your glucose?"
     find("button.choice", text: "mmol/L").click
     assert_selector "button.choice[aria-pressed=true]", text: "mmol/L"
     click_on "Continue"
