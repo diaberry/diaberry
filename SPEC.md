@@ -125,7 +125,7 @@ day          date, indexed      — measured_at converted to the user's tz at in
 
 - Composite index on `(day, measured_at)`.
 - Inserted only via `upsert_all(..., unique_by: :source_uid)` — sync is idempotent.
-- **`day` denormalization rule:** if the user changes timezone (rare; only via console), a rake task rewrites `day` for all rows. Not a UI feature.
+- **`day` denormalization rule:** if the user changes timezone (rare; only via console), `bin/rails 'diaberry:timezone[Europe/Oslo]'` rewrites `day` for all rows and rebuilds every `day_stats` aggregate (`Diaberry::TimezoneChange`). Not a UI feature.
 
 ### 3.5 `treatments`
 
