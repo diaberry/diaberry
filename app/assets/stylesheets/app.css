@@ -1327,6 +1327,15 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
 .report{max-width:900px;margin:0 auto}
 .report__head{display:flex;align-items:flex-start;gap:var(--space-3);padding-bottom:20px}
+/* Save as PDF and Print are pills: they hold their width and will not shrink,
+   so on a phone they squeezed the title into a 90px column and broke it over
+   three lines. Give them the whole of their own line instead — flex-basis 100%
+   is what forces the wrap, since the title beside them would otherwise keep
+   shrinking to its longest word rather than pushing anything down. */
+@media (max-width:699px){
+  .report__head{flex-wrap:wrap}
+  .report__head > .row{flex:1 0 100%}
+}
 .report__mark{display:none;align-items:center;gap:10px;padding-bottom:18px}
 .report__mark span{font-size:var(--fs-18);color:var(--ink-800)}
 .report__body{display:flex;flex-direction:column;gap:34px}

@@ -39,6 +39,32 @@ class BuildingReportsTest < ApplicationSystemTestCase
     (0...count).each { DayStat.recompute(Current.today - it, user: @user) }
   end
 
+  # Save as PDF and Print are pills, so they hold their width and never shrink.
+  # On a phone that left the title a 90px column and broke "Clinic visit
+  # summary" over three lines, with the dates below it in a ribbon.
+  test "the report header gives the title its own room on a phone" do
+    report = Report.create!(title: "Clinic visit summary", preset: "clinic",
+                            sections: Report::PRESETS["clinic"],
+                            period_start: Current.today - 13, period_end: Current.today)
+    resize_to PHONE
+    visit report_path(report)
+
+    box = page.evaluate_script(<<~JS)
+      (() => {
+        const head  = document.querySelector('.report__head').getBoundingClientRect()
+        const stack = document.querySelector('.report__head .stack').getBoundingClientRect()
+        const row   = document.querySelector('.report__head .row').getBoundingClientRect()
+        return { head: head.width, stack: stack.width,
+                 rowTop: row.top, stackBottom: stack.bottom }
+      })()
+    JS
+
+    assert_operator box["stack"], :>=, box["head"] * 0.9,
+                    "the title should have the width of the header, not a sliver of it"
+    assert_operator box["rowTop"], :>=, box["stackBottom"],
+                    "the buttons should sit on their own line below the title"
+  end
+
   test "the builder switches presets and makes a clinic report" do
     visit reports_path
 
