@@ -27,7 +27,7 @@ module Reports
 
     def readings
       @readings ||= GlucoseReading.between(window.start_date, window.end_date)
-                                  .order(:measured_at)
+                                  .order(:day, :measured_at)
                                   .pluck(:measured_at, :day, :value_mgdl)
                                   .map do |at, day, value|
         local = at.in_time_zone(@user.timezone)
@@ -134,12 +134,23 @@ module Reports
 
     def tags_by_day = @tags_by_day ||= DayTag.names_by_day(window.dates)
 
+    # The scheduled-basal snapshot each day page draws under its temp basals.
+    # One query for the whole report; the table holds one row per profile
+    # change, so it stays tiny for life.
+    def basal_profile_for(date)
+      cutoff = date.in_time_zone(@user.timezone).end_of_day
+      basal_profiles.reverse_each.find { it.starts_at <= cutoff } || basal_profiles.first
+    end
+
     private
+
+    def basal_profiles = @basal_profiles ||= BasalProfile.chronological.to_a
 
     def insight_context
       Insights::Context.new(window: window, dates: window.to_a, stats: stats, low: low,
                             high: high, units: units, timezone: @user.timezone,
-                            previous: Glucose::Aggregate.for_window(window.previous))
+                            previous: Glucose::Aggregate.for_window(window.previous),
+                            readings: readings)
     end
 
     def goal_met?(key, percent)

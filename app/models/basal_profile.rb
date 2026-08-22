@@ -9,12 +9,18 @@ class BasalProfile < ApplicationRecord
     where(starts_at: ..cutoff).order(starts_at: :desc).first || order(:starts_at).first
   end
 
+  # Memoized: BasalPath asks rate_at for all 1440 minutes of a day, and the
+  # schedule never changes under an instance (rows arrive by upsert).
   def steps
-    Array(schedule).map { |s| { minutes: s["minutes"].to_i, rate: s["rate"].to_f } }
-                   .sort_by { it[:minutes] }
+    @steps ||= Array(schedule).map { |s| { minutes: s["minutes"].to_i, rate: s["rate"].to_f } }
+                              .sort_by { it[:minutes] }
   end
 
   def rate_at(minute)
-    steps.reverse.find { it[:minutes] <= minute }&.fetch(:rate) || steps.first&.fetch(:rate) || 0.0
+    descending_steps.find { it[:minutes] <= minute }&.fetch(:rate) || steps.first&.fetch(:rate) || 0.0
   end
+
+  private
+
+  def descending_steps = @descending_steps ||= steps.reverse
 end

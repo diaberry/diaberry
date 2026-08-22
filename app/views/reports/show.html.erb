@@ -42,7 +42,7 @@
         <%= render "reports/metrics", document: document %>
         <%= render "reports/insulin", document: document %>
 
-        <% if document.insights.any? %>
+        <% if @report.on?("trends") && document.insights.any? %>
           <%= render "reports/insights", insights: document.insights %>
         <% end %>
 

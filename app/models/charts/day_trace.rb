@@ -26,14 +26,13 @@ module Charts
     end
 
     def points
-      @points ||= @readings.map do |reading|
-        minute = minute_of(reading)
+      @points ||= minute_values.map do |minute, value|
         Point.new(
           x: DayGeometry.x(minute),
-          y: y(reading.value_mgdl),
-          fill: Glucose::Buckets.fill(Glucose::Buckets.classify(reading.value_mgdl, low: @low, high: @high)),
+          y: y(value),
+          fill: Glucose::Buckets.fill(Glucose::Buckets.classify(value, low: @low, high: @high)),
           minute: minute,
-          value_mgdl: reading.value_mgdl
+          value_mgdl: value
         )
       end
     end
@@ -63,9 +62,18 @@ module Charts
 
     private
 
-    def minute_of(reading)
-      local = reading.measured_at.in_time_zone(@timezone)
-      local.hour * 60 + local.min
+    # Readings arrive as records (the daily view) or as the report document's
+    # {minute:, value:} hashes, whose minute is already localized — reuse it
+    # rather than paying for thousands of zone conversions per report.
+    def minute_values
+      @readings.map do |reading|
+        if reading.is_a?(Hash)
+          [ reading[:minute], reading[:value] ]
+        else
+          local = reading.measured_at.in_time_zone(@timezone)
+          [ local.hour * 60 + local.min, reading.value_mgdl ]
+        end
+      end
     end
   end
 end

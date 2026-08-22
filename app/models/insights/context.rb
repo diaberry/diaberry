@@ -14,8 +14,11 @@ module Insights
 
     attr_reader :window, :dates, :low, :high, :units, :timezone
 
+    # `readings` is optional: a caller that already loaded the window's
+    # readings in this shape (the report document) hands them over instead of
+    # paying for the same 26k-row scan twice.
     def initialize(window:, dates:, stats:, low:, high:, units:, timezone: Current.timezone,
-                   previous: nil)
+                   previous: nil, readings: nil)
       @window = window
       @dates = Array(dates)
       @stats = Array(stats)
@@ -24,6 +27,7 @@ module Insights
       @units = units
       @timezone = timezone
       @previous = previous
+      @readings = readings
     end
 
     def aggregate = @aggregate ||= Glucose::Aggregate.new(@stats, days: @dates.length)
@@ -44,7 +48,9 @@ module Insights
     def readings
       @readings ||= begin
         return [] if @dates.empty?
-        GlucoseReading.where(day: @dates).order(:measured_at)
+        # (day, measured_at) is the covering index's own order — the same
+        # ordering, since day is measured_at bucketed, but without a sort.
+        GlucoseReading.where(day: @dates).order(:day, :measured_at)
                       .pluck(:measured_at, :day, :value_mgdl)
                       .map do |at, day, value|
           local = at.in_time_zone(@timezone)
@@ -56,8 +62,11 @@ module Insights
     def boluses
       @boluses ||= begin
         return [] if @dates.empty?
-        Treatment.where(day: @dates, kind: "bolus").where.not(insulin: nil)
-                 .order(:occurred_at).pluck(:occurred_at, :insulin)
+        # BOLUS_KINDS, not "bolus" alone: on a looping pump SMBs are insulin
+        # too, and day_stats already counts them — the rules must see the same
+        # insulin story the diary shows.
+        Treatment.where(day: @dates, kind: Treatment::BOLUS_KINDS).where.not(insulin: nil)
+                 .order(:day, :occurred_at).pluck(:occurred_at, :insulin)
                  .map { |at, units| { at: at, units: units } }
       end
     end

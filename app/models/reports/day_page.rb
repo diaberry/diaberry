@@ -35,14 +35,15 @@ module Reports
     def tags = @document.tags_by_day[date] || []
 
     def trace
-      @trace ||= Charts::DayTrace.new(reading_records, low: @document.low,
-                                      high: @document.high, units: units)
+      @trace ||= Charts::DayTrace.new(@document.readings_by_day[date] || [],
+                                      low: @document.low, high: @document.high, units: units)
     end
 
     def bolus = @bolus ||= Charts::BolusBars.new(treatments)
 
     def basal
-      @basal ||= Charts::BasalPath.new(date, temp_basals: treatments.select { it.kind == "temp_basal" })
+      @basal ||= Charts::BasalPath.new(date, temp_basals: treatments.select { it.kind == "temp_basal" },
+                                       profile: @document.basal_profile_for(date))
     end
 
     private
@@ -50,13 +51,5 @@ module Reports
     def units = @document.units
 
     def treatments = @treatments ||= (@document.treatments_by_day[date] || [])
-
-    # The trace works from records; the document holds plain hashes, so make the
-    # smallest possible stand-ins rather than querying the day again.
-    def reading_records
-      @reading_records ||= (@document.readings_by_day[date] || []).map do |reading|
-        GlucoseReading.new(measured_at: reading[:at], value_mgdl: reading[:value], day: date)
-      end
-    end
   end
 end

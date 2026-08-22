@@ -261,6 +261,14 @@ class ReportsTest < ActionDispatch::IntegrationTest
     assert_select ".insight__ask-form", 0
   end
 
+  test "turning the trends section off actually removes it" do
+    post reports_path, params: { length: 14, sections: { "daily" => "1" } }
+
+    get report_path(Report.sole)
+
+    assert_select ".section-rule span", { text: "What stands out", count: 0 }
+  end
+
   test "the questions section prints the frozen list with boxes to tick" do
     Question.create!(text: "Ask about mornings")
     post reports_path, params: { length: 14, sections: { "visit" => "1" } }
