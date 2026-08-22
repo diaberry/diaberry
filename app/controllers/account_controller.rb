@@ -1,5 +1,5 @@
 # Deleting the account. There is one way to do it and it cannot be undone, so
-# the word has to be typed out (PLAN §8.8.9).
+# the word has to be typed out (SPEC §8.8.9).
 class AccountController < ApplicationController
   CONFIRMATION = "DELETE".freeze
 

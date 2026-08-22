@@ -1,7 +1,7 @@
 Rails.application.routes.draw do
   root "diary#show"
 
-  # Onboarding is the only reachable surface until an account exists (PLAN §6.1).
+  # Onboarding is the only reachable surface until an account exists (SPEC §6.1).
   resource :onboarding, only: [ :show, :update ], controller: "onboarding"
 
   resource :session, only: [ :new, :create, :destroy ] do
@@ -18,7 +18,7 @@ Rails.application.routes.draw do
   post "claim" => "claims#create", as: :claim
 
   # No web escape hatch: this link only exists if someone with SSH access ran
-  # bin/rails diaberry:recovery (PLAN §6.1).
+  # bin/rails diaberry:recovery (SPEC §6.1).
   get "recovery/:token" => "recoveries#show", as: :recovery
 
   resource  :diary, only: :show, controller: "diary"

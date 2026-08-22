@@ -1,5 +1,5 @@
 module Nightscout
-  # Nightscout documents in, Diaberry rows out (PLAN §5.6). Everything the UI
+  # Nightscout documents in, Diaberry rows out (SPEC §5.6). Everything the UI
   # does not understand is still kept in `raw`, so a later version can read it.
   module Mapper
     BOLUS_EVENTS = [

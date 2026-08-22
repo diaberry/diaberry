@@ -3,7 +3,7 @@ class DaysController < ApplicationController
   before_action :load_day
 
   # Reads raw readings, treatments and the basal series for this one day only
-  # (PLAN §8.3) — the only screen that touches the readings table for a day.
+  # (SPEC §8.3) — the only screen that touches the readings table for a day.
   def show
     readings = GlucoseReading.on(@date).chronological.to_a
     treatments = Treatment.on(@date).chronological.to_a

@@ -2,7 +2,7 @@ require "test_helper"
 
 # The export has to stay flat in memory whatever it covers: five years is about
 # half a million readings, and buffering that would be hundreds of megabytes
-# (PLAN §11.3).
+# (SPEC §11.3).
 #
 # The integration harness collapses a streaming body into a string, so these
 # walk the raw Rack body instead — which is what a real server does.

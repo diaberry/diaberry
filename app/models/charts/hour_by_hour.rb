@@ -1,5 +1,5 @@
 module Charts
-  # The layered percentile chart on Patterns (PLAN §8.4.6): the full range
+  # The layered percentile chart on Patterns (SPEC §8.4.6): the full range
   # behind, the middle 80% over that, the middle 50% over that, and a median
   # tick on top.
   class HourByHour

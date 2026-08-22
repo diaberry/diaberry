@@ -1,5 +1,5 @@
 # One CGM sample. The big table: five years is roughly half a million rows,
-# so nothing here is ever loaded without a bounded `day` filter (PLAN §11).
+# so nothing here is ever loaded without a bounded `day` filter (SPEC §11).
 class GlucoseReading < ApplicationRecord
   scope :on,      ->(date) { where(day: date) }
   scope :between, ->(from, to) { where(day: from..to) }

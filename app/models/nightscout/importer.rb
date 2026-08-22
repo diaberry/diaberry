@@ -3,7 +3,7 @@ module Nightscout
   # by whichever route that instance actually supports, map the documents to
   # rows, upsert them, and remember which days need their aggregate rebuilt.
   class Importer
-    PAUSE = 0.2 # deliberately gentle on both servers (PLAN §5.4)
+    PAUSE = 0.2 # deliberately gentle on both servers (SPEC §5.4)
     MAX_PAGES = 40
 
     # When an instance ignores date filters, one large page is the only way to

@@ -1,5 +1,5 @@
 module Charts
-  # One day as a thumbnail, for the report's weekday grid (PLAN §8.7.8). The
+  # One day as a thumbnail, for the report's weekday grid (SPEC §8.7.8). The
   # line is broken into coloured runs so a dip below range reads as coral even
   # at this size.
   class MiniProfile

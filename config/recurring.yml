@@ -1,5 +1,5 @@
 # Diaberry syncs on a slow schedule on purpose: Nightscout is the real-time
-# layer, this is the reflective one (PLAN §5.5, §10).
+# layer, this is the reflective one (SPEC §5.5, §10).
 production: &schedule
   nightscout_sync:
     class: SyncNightscoutJob

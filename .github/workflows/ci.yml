@@ -90,7 +90,7 @@ jobs:
           if-no-files-found: ignore
 
   # The perf guardrail: five years of synthetic data must still render fast
-  # (PLAN §11.7). Nightly, because seeding half a million readings is slow.
+  # (SPEC §11.7). Nightly, because seeding half a million readings is slow.
   perf:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest

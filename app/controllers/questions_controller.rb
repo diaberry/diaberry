@@ -1,5 +1,5 @@
 # The appointment to-do list. Patterns adds to it with "Ask about this"; the
-# desk is where it is worked through (PLAN §8.5).
+# desk is where it is worked through (SPEC §8.5).
 class QuestionsController < ApplicationController
   include AppointmentDesk
 

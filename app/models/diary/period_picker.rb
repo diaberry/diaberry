@@ -1,5 +1,5 @@
 module Diary
-  # The period dialog (PLAN §8.2.1). It carries a draft: the length chips and
+  # The period dialog (SPEC §8.2.1). It carries a draft: the length chips and
   # the mini-calendar change the draft, Save turns the draft into the window.
   class PeriodPicker
     include MonthGrid

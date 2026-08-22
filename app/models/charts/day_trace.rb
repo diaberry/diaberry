@@ -1,6 +1,6 @@
 module Charts
   # The glucose chart for one day: a dot per reading, coloured by its bucket,
-  # over a white target band (PLAN §8.3.1).
+  # over a white target band (SPEC §8.3.1).
   class DayTrace
     HEIGHT = 220
     TOP = 8

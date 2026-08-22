@@ -1,5 +1,5 @@
 # The one and only account. Diaberry is single-account by construction: a
-# before_create guard makes a second row impossible (PLAN §3.1).
+# before_create guard makes a second row impossible (SPEC §3.1).
 class User < ApplicationRecord
   DIABETES_TYPES = %w[t1 t2 lada gestational].freeze
 

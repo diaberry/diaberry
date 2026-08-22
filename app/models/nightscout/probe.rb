@@ -1,6 +1,6 @@
 module Nightscout
   # The connect-time probe used by onboarding and by Profile's Connect button
-  # (PLAN §5.3): verify the URL and secret, then look for any data at all.
+  # (SPEC §5.3): verify the URL and secret, then look for any data at all.
   class Probe
     Result = Struct.new(:ok, :status, :auth_kind, :error, :empty_source, :timezone,
                         keyword_init: true) do

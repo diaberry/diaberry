@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A nightly backup of everything Diaberry holds (PLAN §13.3).
+# A nightly backup of everything Diaberry holds (SPEC §13.3).
 #
 #   BACKUP_PUBKEY=age1... bin/backup
 #

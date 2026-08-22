@@ -1,6 +1,6 @@
 # One row per day that has data — the read model behind every multi-day
 # screen. Raw readings are only ever queried for a single day or a bounded
-# percentile window (PLAN §3.7, §11).
+# percentile window (SPEC §3.7, §11).
 class DayStat < ApplicationRecord
   DEFAULT_INTERVAL_MIN = 5
   SENSOR_PARTIAL_BELOW = 85.0
@@ -71,7 +71,7 @@ class DayStat < ApplicationRecord
 
   # Today is only partly over, so its expectations are only partly due: sensor
   # wear and time in automated are measured against the minutes that have
-  # actually passed (PLAN §4.4).
+  # actually passed (SPEC §4.4).
   def self.minutes_elapsed(day, timezone)
     zone = ActiveSupport::TimeZone[timezone] || Time.zone
     now = Time.current.in_time_zone(zone)

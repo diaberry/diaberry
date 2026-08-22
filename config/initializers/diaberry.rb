@@ -1,5 +1,5 @@
 module Diaberry
-  # The tab strip, in order (PLAN §7.2).
+  # The tab strip, in order (SPEC §7.2).
   TABS = [
     { key: :diary,        label: "Diary",        path: :diary_path },
     { key: :patterns,     label: "Patterns",     path: :patterns_path },

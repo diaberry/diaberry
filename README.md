@@ -275,8 +275,8 @@ PERF=1 bin/rails test test/performance   # five years of data: render and export
 bin/rubocop && bin/brakeman
 ```
 
-`PLAN.md` is the app's specification — schema, glucose math, security model,
-per-screen behavior. Code comments cite it by section (`PLAN §4.1`).
+`SPEC.md` is the app's specification — schema, glucose math, security model,
+per-screen behavior. Code comments cite it by section (`SPEC §4.1`).
 
 ### Design tokens
 

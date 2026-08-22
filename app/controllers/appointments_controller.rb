@@ -1,5 +1,5 @@
 # Archived visits. Creating one freezes the numbers; after that only the "what
-# we agreed" note can change (PLAN §8.5).
+# we agreed" note can change (SPEC §8.5).
 class AppointmentsController < ApplicationController
   before_action :load_window, only: :create
   before_action :load_appointment, only: [ :show, :update, :destroy ]

@@ -1,6 +1,6 @@
 module Diary
   # One square of the calendar. Everything it needs comes from a `day_stats`
-  # row plus that day's tags — no raw readings (PLAN §8.2).
+  # row plus that day's tags — no raw readings (SPEC §8.2).
   class DayCell
     MONTHS = Window::MONTHS
     WEEKDAYS = %w[Monday Tuesday Wednesday Thursday Friday Saturday Sunday].freeze

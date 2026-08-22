@@ -3,7 +3,7 @@ require "net/http"
 module Nightscout
   # One PORO around Net::HTTP. Nightscout API v1 is used throughout because it
   # is the one version every instance speaks, including Heroku-era ones
-  # (PLAN §5.1).
+  # (SPEC §5.1).
   class Client
     TIMEOUT = 15
     PAGE_SIZE = 1000
@@ -67,7 +67,7 @@ module Nightscout
     end
 
     # On a 401 the other scheme is tried once, and whichever worked is kept
-    # (PLAN §5.2).
+    # (SPEC §5.2).
     def try_status
       status
     rescue Unauthorized
@@ -96,7 +96,7 @@ module Nightscout
     def follow(response, path, query, redirects_left)
       raise BadResponse, "Nightscout redirected too many times." if redirects_left <= 0
       target = URI.parse(response["location"].to_s)
-      # The sync never follows a redirect off the configured host (PLAN §6.5).
+      # The sync never follows a redirect off the configured host (SPEC §6.5).
       raise BadResponse, "Nightscout redirected somewhere else." if target.host && target.host != host
       get(path, query, redirects_left: redirects_left - 1)
     end

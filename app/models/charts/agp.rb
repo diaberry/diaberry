@@ -1,6 +1,6 @@
 module Charts
   # The ambulatory glucose profile: one average day drawn as smooth percentile
-  # bands (PLAN §4.5, §8.7.7). 96 quarter-hour slots, p5/p25/p50/p75/p95.
+  # bands (SPEC §4.5, §8.7.7). 96 quarter-hour slots, p5/p25/p50/p75/p95.
   class Agp
     HEIGHT = 360
     TOP = 8

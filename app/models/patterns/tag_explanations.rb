@@ -1,5 +1,5 @@
 module Patterns
-  # What your tags explain (PLAN §8.4.5): for each tag used in the window, how
+  # What your tags explain (SPEC §8.4.5): for each tag used in the window, how
   # the days it marks compare with the days it does not.
   #
   # Computed over the unfiltered window on purpose — hiding a tag's days and

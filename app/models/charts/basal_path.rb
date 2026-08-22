@@ -1,5 +1,5 @@
 module Charts
-  # The basal series for one day (PLAN §5.7): start from the scheduled profile,
+  # The basal series for one day (SPEC §5.7): start from the scheduled profile,
   # overlay temp basals, hand back run-length-encoded segments. Used by the
   # daily chart and by DayStat.recompute for `basal_units`.
   class BasalPath
@@ -33,7 +33,7 @@ module Charts
 
     def max_rate = segments.map(&:rate).max || 0.0
 
-    # ---- chart geometry (PLAN §8.3.3) -------------------------------------
+    # ---- chart geometry (SPEC §8.3.3) -------------------------------------
 
     HEIGHT = 110
     TOP = 8
@@ -73,7 +73,7 @@ module Charts
     def samples = segments.map { [ it.start_min, it.len_min, it.rate ] }
 
     # Minutes of the day covered by an automated temp basal — the honest half
-    # of "time in automated" (PLAN §4.7).
+    # of "time in automated" (SPEC §4.7).
     def automated_minutes
       covered = Array.new(MINUTES, false)
       @temp_basals.select(&:automatic).each do |tb|

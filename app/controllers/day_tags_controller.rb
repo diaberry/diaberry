@@ -1,5 +1,5 @@
 # Putting tags on days. One day at a time from a cell's popover, or many at
-# once from paint mode (PLAN §8.2.3, §8.2.4).
+# once from paint mode (SPEC §8.2.3, §8.2.4).
 class DayTagsController < ApplicationController
   before_action :load_window
   before_action :load_days

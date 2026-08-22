@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Reading a slot of the hour-by-hour chart: the half hour it covers, the
-// median, and how wide the usual spread was (PLAN §8.4.6).
+// median, and how wide the usual spread was (SPEC §8.4.6).
 export default class extends Controller {
   static targets = ["slot", "tip", "span", "median", "spread", "crosshair"]
   static values = { mmol: { type: Boolean, default: true }, unit: String, full: Boolean }

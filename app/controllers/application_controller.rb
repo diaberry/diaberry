@@ -8,7 +8,7 @@ class ApplicationController < ActionController::Base
 
   private
 
-  # PLAN §11.6 asks for private, max-age=300 on the data screens. A stored
+  # SPEC §11.6 asks for private, max-age=300 on the data screens. A stored
   # max-age means a browser will paint a signed-out person's diary from its own
   # cache — unacceptable for health data — so this asks for revalidation
   # instead. ETags still turn an unchanged page into a 304, which is where the
@@ -18,7 +18,7 @@ class ApplicationController < ActionController::Base
     expires_in 0, public: false, must_revalidate: true
   end
 
-  # Diary, Patterns and the report builder all share one window (PLAN §8.0).
+  # Diary, Patterns and the report builder all share one window (SPEC §8.0).
   def default_url_options
     return {} unless @window
     @window.to_params.symbolize_keys

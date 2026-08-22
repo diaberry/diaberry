@@ -1,5 +1,5 @@
 /* Figtree, vendored. No external font host — the app works air-gapped
-   (PLAN §2, §6.2). Files live in app/assets/fonts; Propshaft rewrites
+   (SPEC §2, §6.2). Files live in app/assets/fonts; Propshaft rewrites
    these url() references to digested paths. */
 
 /* latin-ext */

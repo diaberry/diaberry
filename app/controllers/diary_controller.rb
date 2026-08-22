@@ -11,7 +11,7 @@ class DiaryController < ApplicationController
     @library = Tag.ordered.to_a
 
     # Data changes at most every twelve hours, so an unchanged diary comes back
-    # as a 304 rather than a re-render (PLAN §11.6).
+    # as a 304 rather than a re-render (SPEC §11.6).
     fresh_when etag: [ @window.to_params, latest_stat_change, DayTag.maximum(:updated_at),
                        Current.user.updated_at, @selected&.date, @period.open?, @backfill ],
                public: false

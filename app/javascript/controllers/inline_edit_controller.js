@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Click the text, edit it in place. Enter or moving away commits; Escape puts
-// it back the way it was (PLAN §8.5).
+// it back the way it was (SPEC §8.5).
 const HIDDEN = "is-hidden"
 
 export default class extends Controller {

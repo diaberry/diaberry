@@ -2,7 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 
 // Tagging many days at once. Arm one or more tags, then click a day to toggle
 // them, or press and drag to add them across a run of days. Dragging only ever
-// adds, so a slip of the hand cannot strip a fortnight of tags (PLAN §8.2.4).
+// adds, so a slip of the hand cannot strip a fortnight of tags (SPEC §8.2.4).
 //
 // Requests go one day at a time and each completes on its own; the server
 // answers with a Turbo Stream that replaces just that cell.

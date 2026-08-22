@@ -1,4 +1,4 @@
-# The shared right rail (PLAN §8.6). Diary passes a window, the daily view
+# The shared right rail (SPEC §8.6). Diary passes a window, the daily view
 # passes one day, Patterns passes a filtered window plus delta chips.
 class Rail
   attr_reader :aggregate, :units
@@ -50,7 +50,7 @@ class Rail
 
   def any? = aggregate.any?
 
-  # Delta chips are a Patterns-only affordance (PLAN §8.6).
+  # Delta chips are a Patterns-only affordance (SPEC §8.6).
   def chips? = @previous.present? && @previous.any?
 
   def chip(key)

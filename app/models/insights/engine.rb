@@ -1,5 +1,5 @@
 module Insights
-  # Runs every rule, keeps the best three (PLAN §9).
+  # Runs every rule, keeps the best three (SPEC §9).
   class Engine
     LIMIT = 3
 
@@ -30,7 +30,7 @@ module Insights
     end
 
     # Two insights that say the same thing about lows would be one insight said
-    # twice, so a group keeps only its best (PLAN §9).
+    # twice, so a group keeps only its best (SPEC §9).
     def deduplicated
       grouped, ungrouped = candidates.partition { it.group.present? }
       best_of_each = grouped.group_by(&:group).values.map { |group| group.max_by(&:rank) }

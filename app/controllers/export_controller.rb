@@ -1,5 +1,5 @@
 # Taking your data with you. Both formats stream: memory stays flat whether the
-# export covers a fortnight or five years (PLAN §8.8.6, §11.3).
+# export covers a fortnight or five years (SPEC §8.8.6, §11.3).
 class ExportController < ApplicationController
   SPANS = { "14" => "2 weeks", "30" => "1 month", "90" => "3 months",
             "180" => "6 months", "365" => "12 months", "all" => "Everything" }.freeze

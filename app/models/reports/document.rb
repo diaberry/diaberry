@@ -1,7 +1,7 @@
 module Reports
   # Everything a report renders, gathered once. Reports store the period and
   # the section toggles, never rendered output — the charts are drawn from the
-  # database when the report is opened (PLAN §3.11).
+  # database when the report is opened (SPEC §3.11).
   class Document
     def initialize(report, user: Current.user)
       @report = report

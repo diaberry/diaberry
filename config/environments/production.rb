@@ -30,7 +30,7 @@ Rails.application.configure do
   config.assume_ssl = true
 
   # Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
-  # Health data never travels in the clear. HSTS comes with this (PLAN §6.2).
+  # Health data never travels in the clear. HSTS comes with this (SPEC §6.2).
   config.force_ssl = true
 
   # Skip http-to-https redirect for the default health check endpoint.

@@ -1,8 +1,8 @@
 require "test_helper"
 
-# The security posture, asserted rather than assumed (PLAN §6).
+# The security posture, asserted rather than assumed (SPEC §6).
 class SecurityTest < ActionDispatch::IntegrationTest
-  # Every 🔒 column in PLAN §3, and a value that would be unmistakable in the
+  # Every 🔒 column in SPEC §3, and a value that would be unmistakable in the
   # raw bytes if it were not encrypted.
   ENCRYPTED_COLUMNS = {
     "users" => { name: "Encrypted Name Marker", date_of_birth: nil },
@@ -57,7 +57,7 @@ class SecurityTest < ActionDispatch::IntegrationTest
   end
 
   test "glucose readings are deliberately not column-encrypted" do
-    # PLAN §6.3: encrypting half a million rows would break the SQL that makes
+    # SPEC §6.3: encrypting half a million rows would break the SQL that makes
     # the app fast, for little gain once the identifying fields are sealed.
     day = Date.current
     GlucoseReading.import([ { measured_at: Time.current, value_mgdl: 137,

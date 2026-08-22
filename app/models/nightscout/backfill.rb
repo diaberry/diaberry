@@ -1,6 +1,6 @@
 module Nightscout
   # The initial import: walk backwards from now in 7-day windows until 90 days
-  # are covered, or until the source plainly has nothing older (PLAN §5.4).
+  # are covered, or until the source plainly has nothing older (SPEC §5.4).
   class Backfill
     WINDOW_DAYS = 7
     TARGET_DAYS = 90

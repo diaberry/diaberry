@@ -2,7 +2,7 @@ require "test_helper"
 
 # Five years of CGM data is roughly half a million readings. Every screen has
 # to stay fast with that on disk, which is the whole reason `day_stats` exists
-# (PLAN §11). Slow to set up, so it runs when PERF is set — nightly in CI.
+# (SPEC §11). Slow to set up, so it runs when PERF is set — nightly in CI.
 class RenderBudgetTest < ActionDispatch::IntegrationTest
   YEARS = 5
   DAYS = YEARS * 365

@@ -1,5 +1,5 @@
 # A bounded run of days. Every multi-day screen is driven by one of these
-# (PLAN §4.4, §8.0). Windows are capped at 92 days so no screen can ever ask
+# (SPEC §4.4, §8.0). Windows are capped at 92 days so no screen can ever ask
 # the database for an unbounded range.
 class Window
   MAX_DAYS = 92

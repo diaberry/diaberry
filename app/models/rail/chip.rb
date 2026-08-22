@@ -1,6 +1,6 @@
 class Rail
   # A delta chip: this period against the one before, with the recommendation
-  # spelled out. Patterns only (PLAN §8.6).
+  # spelled out. Patterns only (SPEC §8.6).
   class Chip
     DEFINITIONS = {
       tir: { precision: 0, good_up: true, unit: "%", goal: "Aim for 70% or more." },

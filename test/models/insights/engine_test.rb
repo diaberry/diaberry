@@ -46,7 +46,7 @@ class Insights::EngineTest < ActiveSupport::TestCase
   end
 
   test "every rule in the catalogue is registered" do
-    # PLAN §9 lists thirteen.
+    # SPEC §9 lists thirteen.
     assert_equal 13, Insights::Engine::RULES.length
     assert_equal Insights::Engine::RULES.uniq.length, Insights::Engine::RULES.length
   end

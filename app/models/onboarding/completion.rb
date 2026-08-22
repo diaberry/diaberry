@@ -1,7 +1,7 @@
 module Onboarding
   # The last step: everything the wizard collected becomes an account, a
   # passkey, a Nightscout connection and the default tag library — in one
-  # transaction, so a failed passkey leaves nothing behind (PLAN §8.1).
+  # transaction, so a failed passkey leaves nothing behind (SPEC §8.1).
   class Completion
     Result = Struct.new(:user, :error, keyword_init: true) do
       def ok? = user.present?
@@ -80,7 +80,7 @@ module Onboarding
       )
     end
 
-    # The browser's own zone, with Nightscout's as a fallback (PLAN §4.4).
+    # The browser's own zone, with Nightscout's as a fallback (SPEC §4.4).
     def resolved_timezone
       [ @state.timezone, @state.nightscout_timezone ].compact_blank.find do |zone|
         ActiveSupport::TimeZone[zone].present?

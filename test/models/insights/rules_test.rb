@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Every rule in PLAN §9, with a case that fires it and a near miss that must
+# Every rule in SPEC §9, with a case that fires it and a near miss that must
 # not. The fixtures are hand-built so the numbers in the copy are checkable.
 class Insights::RulesTest < ActiveSupport::TestCase
   LOW = 70.0

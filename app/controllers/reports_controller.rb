@@ -4,7 +4,7 @@ class ReportsController < ApplicationController
   before_action :load_report, only: [ :show, :destroy ]
 
   # The builder and the list of reports already made live on the same screen
-  # (PLAN §8.7). `new` is the same screen, reached from Appointments with the
+  # (SPEC §8.7). `new` is the same screen, reached from Appointments with the
   # visit section already on.
   def index
     @sections = requested_sections

@@ -1,5 +1,5 @@
 # The month grid behind both calendar dialogs: the diary's "Which period?" and
-# a day's "Pick a day" (PLAN §8.2.1, §8.3). The grid, the month and year menus
+# a day's "Pick a day" (SPEC §8.2.1, §8.3). The grid, the month and year menus
 # and the month stepper are the same in each; what differs is the anchor day and
 # which cells are lit, so those are left to the including class.
 module MonthGrid

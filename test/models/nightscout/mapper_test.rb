@@ -28,7 +28,7 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
     assert_equal Time.utc(2026, 8, 18, 10), row[:measured_at]
   end
 
-  # PLAN §5.6, one case per row of the mapping table.
+  # SPEC §5.6, one case per row of the mapping table.
   test "meal, correction, snack and combo boluses all map to bolus" do
     [ "Meal Bolus", "Bolus", "Correction Bolus", "Snack Bolus", "Combo Bolus" ].each do |event|
       row = treatment("_id" => event, "created_at" => "2026-08-18T08:00:00Z",

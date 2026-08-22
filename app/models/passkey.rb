@@ -9,7 +9,7 @@ class Passkey < ApplicationRecord
   def display_nickname = nickname.presence || "Passkey"
 
   # "MacBook", "iPhone" — a plain-words guess from the user agent, editable
-  # afterwards (PLAN §6.1).
+  # afterwards (SPEC §6.1).
   def self.nickname_from(user_agent)
     ua = user_agent.to_s
     case ua

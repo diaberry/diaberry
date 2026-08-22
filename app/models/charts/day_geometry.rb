@@ -1,7 +1,7 @@
 module Charts
   # The horizontal axis every daily chart shares: 00:00 on the left, 24:00 on
   # the right, a 46-unit gutter for the axis labels, gridlines every three
-  # hours (PLAN §8.3).
+  # hours (SPEC §8.3).
   module DayGeometry
     WIDTH = 1000
     GUTTER = 46

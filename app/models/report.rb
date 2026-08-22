@@ -1,5 +1,5 @@
 # Reports store the period and the section toggles, never rendered output:
-# charts re-render from the database when the report is opened (PLAN §3.11).
+# charts re-render from the database when the report is opened (SPEC §3.11).
 class Report < ApplicationRecord
   SECTIONS = [
     { key: "ident",  title: "My details",     note: "Your name, date of birth and the period these numbers cover." },
@@ -20,7 +20,7 @@ class Report < ApplicationRecord
   PRESET_TITLES = { "clinic" => "Clinic visit summary", "me" => "My full record" }.freeze
 
   # "Daily charts" is only offered for short periods — a 90-day report with a
-  # page per day is not a document anyone reads (PLAN §8.7).
+  # page per day is not a document anyone reads (SPEC §8.7).
   DAILY_MAX_DAYS = 31
 
   encrypts :questions_snapshot

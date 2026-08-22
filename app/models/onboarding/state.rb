@@ -1,6 +1,6 @@
 module Onboarding
   # Everything the wizard has collected so far, held in the session until the
-  # last step creates the account in one transaction (PLAN §8.1).
+  # last step creates the account in one transaction (SPEC §8.1).
   class State
     SESSION_KEY = "onboarding".freeze
 

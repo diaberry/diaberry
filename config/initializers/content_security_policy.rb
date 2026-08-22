@@ -1,6 +1,6 @@
 # Nothing external is ever loaded: fonts, JavaScript and images are all
 # vendored, so the policy can stay at 'self' with no escape hatches
-# (PLAN §6.2). Inline geometry lives in SVG attributes, not in CSS, which is
+# (SPEC §6.2). Inline geometry lives in SVG attributes, not in CSS, which is
 # what lets style-src stay free of 'unsafe-inline'.
 Rails.application.configure do
   config.content_security_policy do |policy|

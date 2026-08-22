@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Saves a textarea a moment after typing stops, so a note written after a
-// clinic visit is never lost to a closed tab (PLAN §8.5).
+// clinic visit is never lost to a closed tab (SPEC §8.5).
 export default class extends Controller {
   static targets = ["form", "status"]
   static values = { delay: { type: Number, default: 800 } }

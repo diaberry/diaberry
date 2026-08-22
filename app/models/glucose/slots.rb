@@ -1,6 +1,6 @@
 module Glucose
   # Readings grouped by time of day, so a whole window can be read as one
-  # average day (PLAN §4.5). One indexed query, sliced in Ruby.
+  # average day (SPEC §4.5). One indexed query, sliced in Ruby.
   #
   # 48 half-hour slots for the hour-by-hour chart; 96 quarter-hour slots for
   # the report's AGP curve.

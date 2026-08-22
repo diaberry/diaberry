@@ -1,6 +1,6 @@
 # The initials + colour rule from the design's InitialsAvatar: initials are
 # the first letter of the first and last word, the colour is a stable hash of
-# the name over the --who-* palette (PLAN §7.1).
+# the name over the --who-* palette (SPEC §7.1).
 module Avatar
   PALETTE = %w[
     who-maroon who-navy who-orange who-purple who-red who-brown

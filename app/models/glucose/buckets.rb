@@ -1,5 +1,5 @@
 module Glucose
-  # The five range buckets of the international consensus (PLAN §4.2).
+  # The five range buckets of the international consensus (SPEC §4.2).
   # Thresholds are mg/dL; 54 is 3.0 mmol/L and 250 is 13.9 mmol/L.
   module Buckets
     VERY_LOW_MGDL  = 54

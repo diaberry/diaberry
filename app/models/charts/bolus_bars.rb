@@ -1,6 +1,6 @@
 module Charts
   # The bolus chart: one bar per dose, height against the day's largest
-  # (PLAN §8.3.2).
+  # (SPEC §8.3.2).
   #
   # Automated micro-boluses are drawn, but thin and pale. An AID system emits
   # dozens a day, and giving each one a full bar buries the meal doses that the

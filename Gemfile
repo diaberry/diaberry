@@ -40,7 +40,7 @@ gem "thruster", require: false
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
 gem "image_processing", "~> 1.14"
 
-# Passkeys are the only way into Diaberry — no passwords exist anywhere (PLAN §6.1)
+# Passkeys are the only way into Diaberry — no passwords exist anywhere (SPEC §6.1)
 gem "webauthn", "~> 3.4"
 
 group :development, :test do

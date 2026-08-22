@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 // Reading a day. On a wide screen each chart answers the pointer on its own —
 // a crosshair inside its own plot and a card above it, which is what the
 // design does. Under 860px a drag across all three fills the sticky bar
-// instead, the one real behaviour switch on this screen (PLAN §8.3).
+// instead, the one real behaviour switch on this screen (SPEC §8.3).
 //
 // Every number shown was rendered into the page by the server. This never
 // fetches anything.

@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Fills a hidden field with the browser's IANA timezone, which is what decides
-// where one day ends and the next begins (PLAN §4.4).
+// where one day ends and the next begins (SPEC §4.4).
 export default class extends Controller {
   static targets = ["field"]
 

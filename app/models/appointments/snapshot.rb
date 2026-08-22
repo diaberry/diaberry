@@ -1,5 +1,5 @@
 module Appointments
-  # The numbers an archived visit freezes (PLAN §8.5). Once written they never
+  # The numbers an archived visit freezes (SPEC §8.5). Once written they never
   # change, which is the whole point: next year you can see what you actually
   # brought to the clinic.
   class Snapshot

@@ -1,5 +1,5 @@
 # One server, one container, one SQLite file. Diaberry is built for exactly one
-# person on exactly one machine (PLAN §13.1).
+# person on exactly one machine (SPEC §13.1).
 service: diaberry
 image: <%= ENV.fetch("DIABERRY_IMAGE", "diaberry/diaberry") %>
 

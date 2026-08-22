@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts a backup back (PLAN §13.3).
+# Puts a backup back (SPEC §13.3).
 #
 #   bin/restore storage/backups/diaberry-2026-08-21.tar.age
 #

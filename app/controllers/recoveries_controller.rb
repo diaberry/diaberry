@@ -1,6 +1,6 @@
 # The one way back in when every passkey is gone. The link is printed by
 # `bin/rails diaberry:recovery` on the server, is good for fifteen minutes, and
-# lands on the profile page so a new passkey can be registered (PLAN §6.1).
+# lands on the profile page so a new passkey can be registered (SPEC §6.1).
 class RecoveriesController < ApplicationController
   allow_without_session
 

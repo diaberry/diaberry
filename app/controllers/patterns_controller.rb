@@ -4,7 +4,7 @@ class PatternsController < ApplicationController
 
   # Reads the window's raw readings once (≤ 92 days, index-served by `day`) plus
   # its day_stats. Everything except "What your tags explain" is computed over
-  # the filtered set of days (PLAN §8.4).
+  # the filtered set of days (SPEC §8.4).
   def show
     @library = Tag.ordered.to_a
     @hidden_tags = hidden_tags

@@ -1,4 +1,4 @@
-# The routing gate (PLAN §6.1): no account -> onboarding, account but no
+# The routing gate (SPEC §6.1): no account -> onboarding, account but no
 # session -> the passkey sign-in screen, and onboarding disappears once an
 # account exists.
 module Authentication

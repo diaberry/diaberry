@@ -1,7 +1,7 @@
 class NightscoutConnectionController < ApplicationController
   include ProfilePage
 
-  # Saving a Nightscout site re-runs the connect probe (PLAN §5.3), so a wrong
+  # Saving a Nightscout site re-runs the connect probe (SPEC §5.3), so a wrong
   # address or secret is reported here rather than discovered by a silent job
   # twelve hours later.
   def update
@@ -42,7 +42,7 @@ class NightscoutConnectionController < ApplicationController
   end
 
   # "Check again" on the empty diary, and "Refresh now" in Profile. Both only
-  # ever enqueue work; the status dot reports what happened (PLAN §8.8).
+  # ever enqueue work; the status dot reports what happened (SPEC §8.8).
   def refresh
     connection = Current.user.nightscout_connection
     if connection.nil?

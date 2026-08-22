@@ -1,5 +1,5 @@
 module Glucose
-  # Aggregation math over a list of mg/dL values (PLAN §4.3).
+  # Aggregation math over a list of mg/dL values (SPEC §4.3).
   class Stats
     GMI_INTERCEPT = 3.31
     GMI_SLOPE     = 0.02392

@@ -1139,7 +1139,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .insights--panel .insight__body{flex-direction:column;align-items:flex-start}
 }
 
-/* PLAN §8.4 asks for a way to turn an insight into a question, and the
+/* SPEC §8.4 asks for a way to turn an insight into a question, and the
    design computes the label but never draws it. So it goes inline and quiet
    rather than turning each row into a block. */
 .insight__ask-form{display:inline-flex}

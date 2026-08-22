@@ -1,6 +1,6 @@
 module Reports
   # One day in the "Day by day" section: its numbers beside the three charts
-  # the daily view draws (PLAN §8.7.9).
+  # the daily view draws (SPEC §8.7.9).
   class DayPage
     def initialize(stat, document)
       @stat = stat

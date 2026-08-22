@@ -19,7 +19,7 @@ class SessionsController < ApplicationController
   end
 
   # Discoverable credentials, so the sign-in screen needs no username field:
-  # one button, "Sign in with your passkey" (PLAN §6.1).
+  # one button, "Sign in with your passkey" (SPEC §6.1).
   def options
     render json: request_options
   end

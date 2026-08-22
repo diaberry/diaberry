@@ -1,7 +1,7 @@
 require "test_helper"
 
 # The synthetic seed is what makes every screen developable without a live
-# Nightscout, so it is worth a test of its own (PLAN §10.5).
+# Nightscout, so it is worth a test of its own (SPEC §10.5).
 class DevSeedTest < ActiveSupport::TestCase
   test "the seed task fills whole days and the aggregates agree with the rows" do
     require "rake"

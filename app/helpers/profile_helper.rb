@@ -1,6 +1,6 @@
 module ProfileHelper
   # The range selects step by a tenth of a mmol, or a whole mg/dL, inside the
-  # bounds from PLAN §8.1.
+  # bounds from SPEC §8.1.
   def range_options(edge, user)
     bounds = edge == :low ? Glucose::Units.low_bounds_mgdl : Glucose::Units.high_bounds_mgdl
     step = Glucose::Units.step_mgdl(user.units)

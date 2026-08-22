@@ -1,6 +1,6 @@
 module Glucose
   # A window's numbers, built from `day_stats` rows only — never from raw
-  # readings (PLAN §11.2). The pooled standard deviation is exact: each day
+  # readings (SPEC §11.2). The pooled standard deviation is exact: each day
   # stores the population SD of its own readings, so the variance of the whole
   # window can be recovered from the per-day means and SDs.
   class Aggregate
@@ -79,7 +79,7 @@ module Glucose
     end
 
     # NULL across the whole window means the tile is hidden: an MDI user never
-    # sees a bogus 0% (PLAN §4.7).
+    # sees a bogus 0% (SPEC §4.7).
     def automated?
       @stats.any? { it.auto_pct.present? }
     end

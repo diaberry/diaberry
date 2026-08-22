@@ -7,7 +7,7 @@ class ProfileController < ApplicationController
   end
 
   # Every section of the profile submits here; each one sends only its own
-  # fields (PLAN §8.8).
+  # fields (SPEC §8.8).
   def update
     attributes = profile_params
     return refuse if @profile_error.present?

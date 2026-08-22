@@ -1,5 +1,5 @@
 module Patterns
-  # Your day in four parts (PLAN §8.4.3).
+  # Your day in four parts (SPEC §8.4.3).
   class DayParts
     PARTS = [
       { label: "Night", from: 0, to: 6, hours: "12 am – 6 am" },

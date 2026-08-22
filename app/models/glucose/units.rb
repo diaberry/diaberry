@@ -12,7 +12,7 @@ module Glucose
 
     LABELS = { MMOL => "mmol/L", MGDL => "mg/dL" }.freeze
 
-    # Target-range bounds, from PLAN §8.1, expressed in mmol/L.
+    # Target-range bounds, from SPEC §8.1, expressed in mmol/L.
     LOW_BOUNDS  = (3.0..5.6).freeze
     HIGH_BOUNDS = (7.0..13.9).freeze
     MIN_GAP_MMOL = 1.0

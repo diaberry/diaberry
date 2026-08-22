@@ -23,7 +23,7 @@ module Account
     ].freeze
 
     # Removes the account and every day of data in it, then reclaims the space
-    # so the file on disk no longer holds what was deleted (PLAN §6.5).
+    # so the file on disk no longer holds what was deleted (SPEC §6.5).
     def erase!
       ActiveRecord::Base.transaction do
         ActiveStorage::Attachment.find_each(&:purge)

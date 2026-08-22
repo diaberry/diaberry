@@ -89,7 +89,7 @@ class Charts::BasalPathTest < ActiveSupport::TestCase
     assert_equal 0.0, path.segments.last.rate
   end
 
-  # ---- chart geometry (PLAN §8.3.3) --------------------------------------
+  # ---- chart geometry (SPEC §8.3.3) --------------------------------------
 
   test "the scale is 0 to 2.6 U/hr unless the day went higher" do
     ordinary = Charts::BasalPath.new(DAY, timezone: "UTC", profile: @profile, temp_basals: [])

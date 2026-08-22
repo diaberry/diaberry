@@ -1,6 +1,6 @@
 // Diaberry's service worker. Assets are cache-first because Propshaft gives
 // them immutable digests; HTML and data are never cached — health data does
-// not sit on client disk beyond the normal page lifetime (PLAN §7.4).
+// not sit on client disk beyond the normal page lifetime (SPEC §7.4).
 
 const ASSET_CACHE = "diaberry-assets-v1";
 const OFFLINE_URL = "/offline.html";

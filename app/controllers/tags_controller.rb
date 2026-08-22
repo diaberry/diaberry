@@ -1,4 +1,4 @@
-# The tag library itself (PLAN §8.8.3). Removing a tag takes it off every day
+# The tag library itself (SPEC §8.8.3). Removing a tag takes it off every day
 # it was ever on, which the confirmation says out loud.
 class TagsController < ApplicationController
   include ProfilePage

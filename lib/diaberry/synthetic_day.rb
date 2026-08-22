@@ -1,6 +1,6 @@
 
 module Diaberry
-  # The day-archetype generator behind the development seeds (PLAN §10.5).
+  # The day-archetype generator behind the development seeds (SPEC §10.5).
   # It emits real rows — readings, boluses, SMBs, temp basals —
   # so every screen is developable and system-testable without Nightscout.
   #

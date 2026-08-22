@@ -1,5 +1,5 @@
 # Recomputes the aggregate rows that no longer match the user's target range,
-# in batches at low priority. Screens tolerate briefly-stale rows (PLAN §3.7).
+# in batches at low priority. Screens tolerate briefly-stale rows (SPEC §3.7).
 class RecomputeDayStatsJob < ApplicationJob
   queue_as :low
 

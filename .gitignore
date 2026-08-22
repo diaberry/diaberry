@@ -41,5 +41,5 @@
 /.github/.keep
 
 # Ignore master key for decrypting credentials and more. This is the crown
-# jewel: it must be backed up somewhere that is not the server (PLAN §6.3).
+# jewel: it must be backed up somewhere that is not the server (SPEC §6.3).
 /config/master.key

@@ -176,7 +176,7 @@ class OnboardingController < ApplicationController
   end
 
   # Continue on the Nightscout step probes the instance inline, so the user
-  # finds out here rather than after the account exists (PLAN §5.3).
+  # finds out here rather than after the account exists (SPEC §5.3).
   def connect_nightscout
     apply_nightscout_fields
     if @state.nightscout_url.blank?
@@ -229,7 +229,7 @@ class OnboardingController < ApplicationController
     @state = Onboarding::State.load(session)
   end
 
-  # Onboarding is unreachable the moment an account exists (PLAN §6.1) — except
+  # Onboarding is unreachable the moment an account exists (SPEC §6.1) — except
   # for the success dialog, which the freshly signed-in user still needs.
   def refuse_once_an_account_exists
     return unless User.exists?

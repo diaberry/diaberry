@@ -1,5 +1,5 @@
 module Patterns
-  # Your week: one bar per weekday, Monday first (PLAN §8.4.4).
+  # Your week: one bar per weekday, Monday first (SPEC §8.4.4).
   class WeekBars
     NAMES = %w[Mon Tue Wed Thu Fri Sat Sun].freeze
     # The hour-by-hour filter labels its chips this short.

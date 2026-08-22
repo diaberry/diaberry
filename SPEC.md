@@ -1,7 +1,7 @@
 # Diaberry — Specification
 
 **A self-hosted diabetes diary in Ruby on Rails + SQLite.**
-This document is the app's specification: architecture, schema, glucose math, the Nightscout protocol, the security model, and per-screen behavior. Code comments cite it by section ("PLAN §4.1"), so **section numbers are stable — never renumber them**. When the code and this document drift, update the document.
+This document is the app's specification: architecture, schema, glucose math, the Nightscout protocol, the security model, and per-screen behavior. Code comments cite it by section ("SPEC §4.1"), so **section numbers are stable — never renumber them**. When the code and this document drift, update the document.
 
 ---
 
