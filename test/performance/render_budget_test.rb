@@ -51,6 +51,33 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
     puts "  one day: #{(elapsed * 1000).round} ms, #{queries} queries"
   end
 
+  # Patterns is the only routine screen that reads raw rows — 26k of them at
+  # ninety days. SPEC §11.7 names it, so it is measured.
+  test "patterns renders a ninety-day window inside the budget" do
+    elapsed, queries = measure { get patterns_path(length: 90) }
+
+    assert_response :success
+    assert_operator elapsed, :<, RENDER_BUDGET, "patterns took #{(elapsed * 1000).round} ms"
+    assert_operator queries, :<, QUERY_BUDGET, "patterns ran #{queries} queries"
+    puts "  patterns (90 days): #{(elapsed * 1000).round} ms, #{queries} queries"
+  end
+
+  # The heaviest page in the app: a month of day pages, each with three charts,
+  # plus the AGP over the window. This is where per-day queries would hide.
+  test "a full 31-day daily report renders inside the budget" do
+    report = Report.create!(title: "My full record", preset: "me", period_start: Current.today - 30,
+                            period_end: Current.today,
+                            sections: { "ident" => false, "agp" => true, "basics" => true,
+                                        "daily" => true, "trends" => true, "visit" => false })
+
+    elapsed, queries = measure { get report_path(report) }
+
+    assert_response :success
+    assert_operator elapsed, :<, 2 * RENDER_BUDGET, "the report took #{(elapsed * 1000).round} ms"
+    assert_operator queries, :<, QUERY_BUDGET, "the report ran #{queries} queries"
+    puts "  daily report (31 days): #{(elapsed * 1000).round} ms, #{queries} queries"
+  end
+
   private
 
   def measure

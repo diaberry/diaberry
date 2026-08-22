@@ -3,9 +3,10 @@ module Appointments
   # change, which is the whole point: next year you can see what you actually
   # brought to the clinic.
   class Snapshot
-    def initialize(window, user: Current.user)
+    def initialize(window, user: Current.user, aggregate: nil)
       @window = window
       @user = user
+      @aggregate = aggregate
     end
 
     def period_label = @window.label
@@ -24,6 +25,8 @@ module Appointments
 
     private
 
+    # A caller that already computed the window's aggregate (the desk shares
+    # one with its rail) hands it in through the constructor.
     def aggregate = @aggregate ||= Glucose::Aggregate.for_window(@window)
 
     def percent(value) = value.nil? ? "—" : "#{value.round}%"
