@@ -190,6 +190,32 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_select "form[enctype=?]", "multipart/form-data"
   end
 
+  # The photo route is open before an account exists, so a bad upload must be
+  # refused before any blob lands on disk — not at account creation.
+  test "a file that is not an image is refused before any blob is written" do
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia M" } }
+    file = Rack::Test::UploadedFile.new(Rails.root.join("README.md"), "text/markdown")
+
+    assert_no_difference "ActiveStorage::Blob.count" do
+      patch onboarding_path(step: "photo"),
+            params: { action_name: "stay", onboarding: { photo: file } }
+    end
+
+    assert_response :unprocessable_entity
+    assert_match(/does not look like a photo/, response.body)
+  end
+
+  test "a stray string in the photo field is refused, not a crash" do
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia M" } }
+
+    assert_no_difference "ActiveStorage::Blob.count" do
+      patch onboarding_path(step: "photo"),
+            params: { action_name: "stay", onboarding: { photo: "not-a-file" } }
+    end
+
+    assert_response :unprocessable_entity
+  end
+
   # Resizing wants libvips on the machine, which a plain bundle install does not
   # bring. Without it the page served the original rather than falling over.
   test "a photo still shows where nothing can resize it" do

@@ -50,9 +50,14 @@ class OnboardingController < ApplicationController
     redirect_to_step(@state.next_step(@step))
   end
 
+  # A refused field (a bad date, a rejected photo) renders in place — its
+  # flash.now would not survive the redirect.
   def apply_and_stay
-    apply_step
-    redirect_to_step(@step)
+    if apply_step
+      redirect_to_step(@step)
+    else
+      render :show, status: :unprocessable_entity
+    end
   end
 
   # Skipping a step forgets whatever half-answer it holds.
@@ -91,13 +96,28 @@ class OnboardingController < ApplicationController
 
   def field(name) = params.dig(:onboarding, name)
 
+  # This route is reachable before any account exists, so a bad upload must be
+  # refused BEFORE the blob is written to disk — the model validation on User
+  # only runs at account creation, after the bytes have already landed.
+  # Without the size gate, the open setup window is a way to fill a small
+  # VPS's disk.
   def attach_photo
     file = field(:photo)
     return true if file.blank?
+    unless file.respond_to?(:open) && file.content_type.to_s.start_with?("image/")
+      return refuse_photo("That does not look like a photo. A JPG or PNG works.")
+    end
+    return refuse_photo("That photo is larger than 5 MB. A smaller one, please.") if file.size > 5.megabytes
+
     blob = ActiveStorage::Blob.create_and_upload!(io: file.open, filename: file.original_filename,
                                                  content_type: file.content_type)
     @state.photo_signed_id = blob.signed_id
     true
+  end
+
+  def refuse_photo(message)
+    flash.now[:alert] = message
+    false
   end
 
   def apply_dob

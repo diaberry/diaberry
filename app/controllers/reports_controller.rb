@@ -57,7 +57,9 @@ class ReportsController < ApplicationController
   def requested_sections
     return Report::PRESETS.fetch("clinic").dup if params[:sections].blank? && params[:visit].blank?
 
-    given = params[:sections].presence || {}
+    # ?sections[]=x arrives as an Array, whose [] takes integers — anything
+    # that is not the expected hash counts as nothing toggled.
+    given = params[:sections].is_a?(ActionController::Parameters) ? params[:sections] : {}
     sections = Report::SECTION_KEYS.index_with { given[it].present? }
     sections["visit"] = true if params[:visit].present?
     sections = Report::PRESETS.fetch("clinic").merge("visit" => true) if sections.values.none?

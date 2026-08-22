@@ -261,6 +261,12 @@ class ReportsTest < ActionDispatch::IntegrationTest
     assert_select ".insight__ask-form", 0
   end
 
+  test "sections as an array is nothing toggled, not a crash" do
+    get reports_path(sections: [ "agp" ])
+
+    assert_response :success
+  end
+
   test "turning the trends section off actually removes it" do
     post reports_path, params: { length: 14, sections: { "daily" => "1" } }
 

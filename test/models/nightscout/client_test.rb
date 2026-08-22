@@ -208,6 +208,14 @@ class Nightscout::ClientTest < ActiveSupport::TestCase
     assert_raises(Nightscout::Unreachable) { Nightscout::Client.new(url: URL).status }
   end
 
+  test "a body past the size cap is refused, not swallowed whole" do
+    stub_request(:get, %r{#{URL}})
+      .to_return(body: "[#{'1,' * 12_000_000}1]", headers: json) # ~24 MB
+
+    error = assert_raises(Nightscout::BadResponse) { Nightscout::Client.new(url: URL).status }
+    assert_match(/more than 20 MB/, error.message)
+  end
+
   test "a trailing slash on the URL does not double up" do
     request = stub_request(:get, "#{URL}/api/v1/status.json").to_return(body: "{}", headers: json)
 

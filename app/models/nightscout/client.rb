@@ -9,6 +9,12 @@ module Nightscout
     PAGE_SIZE = 1000
     MAX_REDIRECTS = 2
 
+    # Some Nightscout builds ignore `count` and return the whole collection —
+    # potentially years of entries in one body. Read in chunks and refuse past
+    # this, rather than parsing a few hundred MB of JSON inside the one Puma
+    # process a 512 MB VPS has (SPEC §11).
+    MAX_BODY_BYTES = 20 * 1024 * 1024
+
     # The general entries endpoint is preferred; the sgv-typed one is a
     # fallback for instances where it is the only one that answers
     # (see Capabilities).
@@ -81,10 +87,10 @@ module Nightscout
     end
 
     def fetch(uri, redirects_left:)
-      response = perform(uri)
+      response, body = perform(uri)
 
       case response
-      when Net::HTTPSuccess          then parse(response.body)
+      when Net::HTTPSuccess          then parse(body)
       when Net::HTTPUnauthorized, Net::HTTPForbidden
         raise Unauthorized, "Nightscout said the secret is wrong."
       when Net::HTTPRedirection
@@ -113,7 +119,16 @@ module Nightscout
       http.use_ssl = uri.scheme == "https"
       http.open_timeout = TIMEOUT
       http.read_timeout = TIMEOUT
-      http.request(build_request(uri))
+      body = +""
+      response = http.request(build_request(uri)) do |res|
+        res.read_body do |chunk|
+          body << chunk
+          if body.bytesize > MAX_BODY_BYTES
+            raise BadResponse, "Nightscout sent more than #{MAX_BODY_BYTES / 1_048_576} MB in one answer."
+          end
+        end
+      end
+      [ response, body ]
     # The parent classes, deliberately: SystemCallError is every Errno
     # (ECONNREFUSED, ECONNRESET, EPIPE, EHOSTUNREACH, ENETDOWN, ...), IOError
     # covers EOFError, Timeout::Error covers both Net timeouts, and
