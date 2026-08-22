@@ -7,7 +7,7 @@
 <span class="bar bar--<%= height %><%= " bar--square" unless rounded %>">
   <svg class="bar-svg" viewBox="0 0 100 <%= height %>" preserveAspectRatio="none"
        height="<%= height %>" width="100%" role="<%= label ? "img" : "presentation" %>"
-       <%= label ? "aria-label=#{label.inspect}".html_safe : "aria-hidden=true".html_safe %>>
+       <%= tag.attributes(label ? { "aria-label" => label } : { "aria-hidden" => true }) %>>
     <% if total.positive? %>
       <% x = 0.0 %>
       <%# Every segment, including the empty ones, so the bar is the same shape

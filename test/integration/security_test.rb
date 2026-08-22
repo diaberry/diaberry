@@ -143,6 +143,22 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert_select "meta[name=robots][content*=noindex]"
   end
 
+  # ---- escaping --------------------------------------------------------
+
+  # SPEC §6.5. `"title=#{name.inspect}".html_safe` looks like quoting and is
+  # not: inspect escapes a double quote the Ruby way, as \", and HTML has never
+  # heard of a backslash — it reads the quote as the end of the attribute and
+  # takes whatever follows as more attributes. tag.attributes escapes for HTML.
+  test "nothing in app marks a string html_safe" do
+    globs = [ Rails.root.join("app/**/*.rb"), Rails.root.join("app/**/*.erb") ]
+    offenders = Dir[*globs].select do |path|
+      File.read(path).match?(/html_safe|<%==|\braw\(/)
+    end
+
+    assert_empty offenders.map { it.delete_prefix("#{Rails.root}/") },
+                 "build varying attributes with tag.attributes, which escapes for HTML"
+  end
+
   # ---- rate limiting ---------------------------------------------------
 
   test "sign-in attempts are rate limited" do
