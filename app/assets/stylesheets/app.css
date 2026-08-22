@@ -117,6 +117,10 @@ body{
 .photo{
   flex:0 0 auto;border-radius:var(--radius-pill);display:block;
   background-color:var(--warm-100);background-size:cover;background-position:center;
+  /* The <img> itself has to be cropped, not squashed: a square variant makes
+     that moot, but where the machine cannot resize one the original arrives at
+     whatever shape the camera gave it. */
+  object-fit:cover;object-position:center;
 }
 
 /* ----------------------------------------------------------------- 3 tabs */

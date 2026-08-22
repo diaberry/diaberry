@@ -113,4 +113,38 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     visit onboarding_path(step: "name")
     assert_selector "h1", text: "What is your name?"
   end
+  # A portrait photo in a round 96px frame has to be cropped, not squashed.
+  # Where the machine can build a square variant this is moot; where it cannot,
+  # the original arrives at the camera's aspect and object-fit does the work.
+  test "an uploaded photo is cropped to its frame, not stretched" do
+    visit onboarding_path(step: "name")
+    fill_in "onboarding[name]", with: "Mia M"
+    click_on "Continue"
+    assert_selector "h1", text: "Make Diaberry yours."
+
+    # From the temp directory, not the project: on macOS the browser is not
+    # allowed to read the files under ~/Desktop, and the upload fails inside
+    # Chrome with "the requested file could not be read".
+    attach_file "onboarding[photo]", readable_copy_of("app/assets/images/icon-512.png"),
+                make_visible: true
+    assert_selector "img.photo--96"
+
+    shown = page.evaluate_script(<<~JS)
+      (() => {
+        const img = document.querySelector("img.photo--96")
+        const s = getComputedStyle(img)
+        const r = img.getBoundingClientRect()
+        return { fit: s.objectFit, width: Math.round(r.width), height: Math.round(r.height) }
+      })()
+    JS
+
+    assert_equal "cover", shown["fit"]
+    assert_equal shown["width"], shown["height"]
+  end
+
+  def readable_copy_of(path)
+    copy = File.join(Dir.tmpdir, "diaberry-#{File.basename(path)}")
+    FileUtils.cp(Rails.root.join(path), copy)
+    copy
+  end
 end
