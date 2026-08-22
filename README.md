@@ -48,17 +48,68 @@ export DIABERRY_DOMAIN=diaberry.example.com
 export DIABERRY_REGISTRY_USER=your-user
 export KAMAL_REGISTRY_PASSWORD=...
 export RAILS_MASTER_KEY=$(cat config/master.key)
+export BACKUP_PUBKEY=age1...          # see Backups; the public half only
 
 bin/kamal setup
+bin/kamal setup-link                  # prints the link that opens the wizard
 ```
 
 That builds the image, pushes it, starts one container running Puma with Solid
-Queue inside it, and gets a Let's Encrypt certificate. Then open
-`https://diaberry.example.com` and walk the six questions.
+Queue inside it, and gets a Let's Encrypt certificate. Then open the link
+`setup-link` printed and walk the six questions.
+
+**Why a link and not just the address.** Until you answer those questions there
+is no passkey, so the wizard would let *anyone* set the account up — and your
+hostname is public the moment its certificate is issued, because Let's Encrypt
+publishes every certificate to the Certificate Transparency logs and bots watch
+them. Before the link is opened, strangers get a closed door. The link is good
+for fifteen minutes and opens the wizard for half an hour; run `setup-link`
+again if you need another.
 
 `APP_ORIGIN` is set from `DIABERRY_DOMAIN`. **Changing it later invalidates every
 passkey**, because WebAuthn binds credentials to an origin. Pick the address you
 intend to keep.
+
+### On a tailnet (no public address)
+
+If the server has no public IP — or you simply never want one — deploy with the
+Tailscale destination instead:
+
+```sh
+export DIABERRY_DOMAIN=diaberry.your-tailnet.ts.net   # the machine's MagicDNS name
+export DIABERRY_HOST=100.x.y.z                        # its Tailscale IP
+
+bin/kamal setup -d tailscale
+bin/kamal setup-link -d tailscale
+```
+
+Then, on the server, once:
+
+```sh
+tailscale serve --bg 80
+```
+
+**Why the extra step.** Two things break on a machine the internet cannot
+reach, and they look like one failure:
+
+1. `kamal-proxy` gets its certificate from Let's Encrypt, which proves you own
+   the name by connecting to port 443 **from the public internet**. It can't,
+   so there is no certificate.
+2. Browsers refuse the passkey API on anything but `https://`. No certificate
+   means no passkeys, which means no way in even if the app is running.
+
+`config/deploy.tailscale.yml` hands the certificate to Tailscale, which issues a
+real one for your `.ts.net` name through its own DNS. It also binds `kamal-proxy`
+to loopback, so Tailscale's terminator is the only route in — nothing listens on
+a public interface even if your provider attaches one later.
+
+You need **MagicDNS and HTTPS certificates enabled** for the tailnet (Tailscale
+admin console → DNS). And check `tailscale serve --help`: the syntax changed
+around v1.60, and older builds want
+`tailscale serve https / http://127.0.0.1:80`.
+
+Everything else is the same. `APP_ORIGIN` still comes from `DIABERRY_DOMAIN`, and
+it is still permanent — every passkey is bound to it.
 
 ### Without Docker
 
@@ -69,6 +120,12 @@ bundle install
 RAILS_ENV=production bin/rails db:prepare assets:precompile
 RAILS_ENV=production SOLID_QUEUE_IN_PUMA=true APP_ORIGIN=https://your.domain \
   bin/thrust bin/rails server
+```
+
+The wizard is gated here too, so print the link before you open the app:
+
+```sh
+RAILS_ENV=production APP_ORIGIN=https://your.domain bin/rails diaberry:setup_link
 ```
 
 A systemd unit and an nginx snippet:
@@ -115,15 +172,21 @@ setup and stored on your device.
 **Register a second device.** It is the only way back in if you lose the first.
 Profile → My passkeys → Add a passkey.
 
+Removing a passkey signs out every other device at the same time, so if one is
+lost or stolen, deleting its passkey really does cut it off. The device you are
+holding stays signed in.
+
 If every passkey is gone, run this on the server over SSH:
 
 ```sh
 bin/kamal recovery          # or: bin/rails diaberry:recovery
 ```
 
-It prints a single-use link, good for fifteen minutes, that opens the
-add-a-passkey ceremony and nothing else. There is deliberately no way to do this
-from the web — that would be a back door.
+It prints a link that is good for fifteen minutes and **works exactly once** —
+opening it spends it, and running the task again cancels any older link still
+sitting in your scrollback. It signs you in as you, so add a passkey straight
+away. There is deliberately no way to do this from the web; the task needs SSH,
+which is already total access to the machine, so it widens nothing.
 
 ---
 
@@ -164,11 +227,27 @@ tars it with the uploaded files, encrypts it to your age key, and keeps 30 days.
 Copy `storage/backups/` off the box with rclone, scp or restic — the archives are
 encrypted, so wherever they land is fine.
 
-A cron line:
+**Without `BACKUP_PUBKEY` it refuses to run.** A backup script whose failure mode
+is a silent, readable copy of your entire medical history is not one worth
+having, so it stops and tells you the two commands above. If you genuinely want
+a plaintext archive, `BACKUP_ALLOW_PLAINTEXT=1` says so out loud.
+
+On the Kamal path, `BACKUP_PUBKEY` is passed into the container by
+`config/deploy.yml` (it is the *public* half — there is nothing there to hide),
+and `age` ships in the image, so:
+
+```sh
+bin/kamal backup
+```
+
+On a bare-metal install, a cron line:
 
 ```
 15 3 * * * cd /srv/diaberry && BACKUP_PUBKEY=age1... bin/backup >> log/backup.log 2>&1
 ```
+
+Either way the archive lands in `storage/backups/` — on the same disk as the
+database. Copying it off the box is the half that makes it a backup.
 
 ### Restoring
 
@@ -224,9 +303,15 @@ are protected instead by file permissions, by the disk the server runs on
 
 **In use.** Passkeys only. No passwords exist to phish or reuse. Sessions are
 encrypted cookies, `Secure`, `HttpOnly`, `SameSite=Lax`, and expire absolutely
-after 30 days. Rate limits on every sign-in and passkey endpoint. Authenticated
-pages are revalidated rather than stored, so a signed-out browser cannot paint
-your diary from its own cache.
+after 30 days. Removing a passkey cuts every other session immediately. Rate
+limits on every sign-in and passkey endpoint, and the setup wizard needs a link
+minted over SSH before it will open at all.
+
+Authenticated pages are marked `private, must-revalidate`: the browser must ask
+before showing one again, so it cannot paint your diary after you have signed
+out. It may still keep the page in its own on-disk cache, which matters if the
+machine itself is lost — that is what full-disk encryption on your laptop is
+for.
 
 **Nothing is sent anywhere.** No analytics, no CDNs, no telemetry, no error
 reporting. The only outbound requests Diaberry ever makes are to the Nightscout
@@ -245,6 +330,38 @@ The answer Diaberry gives instead is that **the server is yours**. Your data
 never touches a third party. Combined with TLS in transit, encrypted identifying
 fields and encrypted backups at rest, and passkey-gated access in use, that is
 the strongest honest posture available without destroying the product.
+
+### What "encrypted at rest" does not cover
+
+`RAILS_MASTER_KEY` unlocks the credentials that unlock your encrypted fields,
+and it lives in the environment of a container running on the same machine as
+the database it decrypts. It has to — the server cannot work out your time in
+range without reading your numbers.
+
+So the encryption protects you against someone who gets the disk **without** the
+key: a stolen or decommissioned volume, or a backup that leaks. It does not
+protect you against anyone who can act as the server. On a VPS, the parties who
+could realistically take the disk — root on the box, or your hosting provider
+taking a volume or memory snapshot — take the key in the same motion.
+
+|                                             |          |
+|---------------------------------------------|----------|
+| A stranger on the internet                  | No       |
+| Someone who steals the powered-off disk     | No       |
+| Someone who gets hold of your backups       | No       |
+| Anyone with root on the server              | **Yes**  |
+| Your hosting provider                       | **Yes**  |
+
+Putting the server on a tailnet removes the first row completely — there is no
+public address to find — but it changes nothing below it. It is still someone
+else's machine.
+
+The encrypted off-box backups are the one control that still holds against the
+last row. If you want to remove that row entirely, run Diaberry on hardware you
+physically own — it needs 512 MB of RAM, so a mini PC or a Raspberry Pi behind
+your own router will do — and reach it over Tailscale or WireGuard instead of a
+public domain. Then there is no provider, and no public certificate announcing
+the hostname either.
 
 If you need a provider who genuinely cannot read your data, you need a different
 architecture than this one.

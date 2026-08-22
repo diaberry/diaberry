@@ -402,13 +402,27 @@ end
 
 **Session rules:** Rails encrypted cookie session; `SameSite=Lax`, `Secure`, `HttpOnly`; absolute re-auth after 30 days (store `authenticated_at`, require fresh passkey after expiry). Log out = `reset_session`.
 
+**Revocation.** An encrypted cookie cannot be cancelled one device at a time, so removing a passkey moves a line instead: `users.sessions_valid_from`. Every session whose `authenticated_at` predates it is refused from the next request onwards. The session doing the removing is restamped, because the device in your hand has just proved itself and bouncing it would be theatre. Without this, "remove this passkey" looked like revoking access while the device it belonged to stayed signed in for the rest of its thirty days.
+
 **Rate limiting:** Rails 8 built-in — `rate_limit to: 10, within: 1.minute` on `SessionsController` and `PasskeysController` option/verify endpoints.
 
 **Routing gate (ApplicationController):**
 - `User.none?` → everything redirects to `/onboarding` (the only reachable surface).
 - User exists, no session → redirect to `/session/new`. Onboarding routes 404 once a user exists.
 
-**Recovery (all passkeys lost):** no web escape hatch (that would be a backdoor). Ship `bin/rails diaberry:recovery` — run on the server over SSH, it prints a single-use, 15-minute signed URL (`Rails.application.message_verifier`) that opens the "add a passkey" ceremony. Document it in the README. Multiple passkeys are the primary mitigation: onboarding's success dialog and the Profile security section both encourage registering a second device.
+**The setup gate.** Onboarding and the claim flow are the two doors that open without a passkey, and until an account exists both stand open to whoever asks. On a public address that is a race the owner can lose: between the deploy finishing and the six questions being answered, the first stranger to arrive owns the account — and the hostname is not a secret, because Let's Encrypt publishes every certificate it signs to the public Certificate Transparency logs, which are scanned continuously.
+
+So in production (`Diaberry.gated_setup`, on when `Rails.env.production?`) both doors stay shut. `bin/rails diaberry:setup_link` prints a 15-minute signed URL over SSH; opening it puts a 30-minute window in the session, and `SetupAuthorization` lets Onboarding and Claims through only while that window is open, or once `Current.user` is set. A stranger gets `setup/closed` and a 403. Development and test are never gated — the wizard is the front door you build against.
+
+Deleting the account opens the same window on the way out (`AccountController#destroy`): you were signed in a moment before, which is proof enough to walk the wizard again without an SSH round trip.
+
+The setup link is deliberately **not** single-use, unlike recovery: it opens a door onto an empty app, and the account can only be created once, so the first browser to finish is the only one that can.
+
+**Recovery (all passkeys lost):** no web escape hatch (that would be a backdoor). Ship `bin/rails diaberry:recovery` — run on the server over SSH, it prints a single-use, 15-minute signed URL (`Rails.application.message_verifier`) that signs you in so a passkey can be registered. Document it in the README.
+
+Single-use is enforced, not just described: `Recovery.mint` writes a nonce to `users.recovery_nonce` and signs it into the token; `Recovery.spend` requires the two to match and clears the column. So the link works exactly once, and minting a new one cancels any older one still sitting in a terminal. This matters because the URL lands in scrollback, shell history and sometimes a screenshot.
+
+What it grants is an ordinary session, not a restricted one — the honest description, and what the task now prints. That is not a widening of the trust boundary: anyone who can run the task already has SSH, which is total access. A restricted "passkey ceremony only" session would be machinery bought for nothing. Multiple passkeys are the primary mitigation: onboarding's success dialog and the Profile security section both encourage registering a second device.
 
 ### 6.2 Transport encryption
 
@@ -420,7 +434,7 @@ end
 
 - **Application-level:** Active Record Encryption (`bin/rails db:encryption:init`, keys in Rails credentials) on every 🔒 column in §3: name, date_of_birth, Nightscout url + api_secret, question text, appointment questions/agreed text, report question snapshots. These are the fields that turn "someone's CGM numbers" into "this identified person's medical record". Non-deterministic encryption everywhere (nothing encrypted is queried by equality).
 - **Glucose readings themselves are not column-encrypted** — encrypting 500k rows would break the SQL aggregation that makes the app fast, for little gain once the identifying fields are sealed. The database file is protected by:
-  - file permissions `0600`, app runs as an unprivileged user;
+  - file permissions `0600`, app runs as an unprivileged user — enforced by `umask 0077` in `bin/docker-entrypoint`, which also tightens files written before it was in place, so an upgrade fixes an existing install;
   - the VPS disk (recommend LUKS/encrypted volume in the README);
   - **encrypted backups**: nightly cron `sqlite3 .backup` piped through `age` to an off-box location (§13.3).
 - `config/master.key` is the crown jewel: never in git, backed up separately from the database backups (README instructions).
@@ -431,11 +445,16 @@ True E2EE (server never able to read data) is **not compatible** with this produ
 
 The design answer Diaberry gives instead: **the server is the user's own.** Data never touches a third party; combined with TLS (in transit), ARE on identifying fields + encrypted disk and backups (at rest), and passkey-gated access (in use), this is the strongest posture available without destroying the product. State this in the README's security section so the guarantee is never oversold.
 
+**And state the ceiling with it.** `RAILS_MASTER_KEY` decrypts the credentials that hold the ARE keys, and on a single-box deployment it lives in the environment of a container running on the same machine as the database it decrypts. It has to: the app cannot compute time in range without reading the numbers. So column encryption defends against someone who obtains the disk *without* the key — a stolen or decommissioned volume, a leaked backup — and not against anyone who can act as the server. On a VPS the parties who can realistically take the disk (root, or the hosting provider taking a volume or memory snapshot) take the key in the same motion.
+
+The accurate sentence, and the one the README must carry: *encrypted against a stolen disk and against leaked backups; not encrypted against the hosting provider or anyone with root.* The encrypted off-box backups in §13.3 are the one control that still holds against the provider. Running on hardware the user physically owns is the only way to remove that party altogether, and the README should say so rather than implying a VPS achieves it.
+
 ### 6.5 Hygiene checklist
 
 - Brakeman + `bundle audit` in CI; Dependabot weekly.
 - No third-party analytics, no CDNs, no telemetry. Ever.
-- Avatar uploads validated (content-type image/*, ≤ 5 MB) and served through Active Storage redirects.
+- Avatar uploads validated (content-type image/*, ≤ 5 MB) and served through Active Storage redirects. The onboarding photo step is rate limited (10/minute) and replaces rather than accumulates: it writes a blob before any account exists, and a 512 MB VPS has little disk to spare. The rest of the wizard is deliberately not limited — nudging a target range is forty taps of a button.
+- No `html_safe` anywhere in `app/`. Attributes that vary are built with `tag.attributes`, which escapes for HTML; `String#inspect` does not (it writes `\"`, which HTML reads as the end of the attribute) and must never be used to quote one.
 - Nightscout URL validated http(s), and the sync job never follows redirects off the configured host.
 - Logs filter `api_secret`, WebAuthn payloads, and all 🔒 params (`config.filter_parameters`).
 - Delete account = destroy user, passkeys, connection, **all** tables' rows, Active Storage blobs, then `VACUUM` — inside one console-safe method `Account.erase!` used by the controller (§8.7.8).
@@ -738,6 +757,8 @@ CI (GitHub Actions, the Rails 8 generated workflow extended): rubocop-rails-omak
 
 The Rails-generated `Dockerfile` + `config/deploy.yml`: single server, `kamal-proxy` with Let's Encrypt (`proxy: ssl: true, host: diaberry.example.com`), one container running Puma+Thruster with Solid Queue in-process. Persistent volume mounted at `/rails/storage` (SQLite files + Active Storage). Secrets (`RAILS_MASTER_KEY`, `APP_ORIGIN`) via `.kamal/secrets`.
 
+**Tailnet variant** (`config/deploy.tailscale.yml`, `kamal … -d tailscale`). A server with no public address cannot use the Let's Encrypt path: the challenge needs port 443 reachable from the internet. Going without TLS is not an alternative either — the passkey API is refused outside a secure context, so no certificate means no sign-in at all. The destination file turns `proxy.ssl` off and lets Tailscale hold a real certificate for the machine's MagicDNS name, and pins `proxy.run.bind_ips` to loopback so Tailscale's terminator is the only route in. `assume_ssl` already tells Rails the scheme unconditionally, so nothing depends on the proxy forwarding `X-Forwarded-Proto`.
+
 ### 13.2 Documented alternative — bare systemd
 
 For users who won't run Docker: README section with a systemd unit (`bin/thrust bin/rails server`), Ruby via mise/rbenv, and a caddy/nginx snippet. Keep it a doc, not code.
@@ -751,6 +772,10 @@ sqlite3 storage/production.sqlite3 ".backup /tmp/diaberry.bak"
 tar c /tmp/diaberry.bak storage/files | age -r $BACKUP_PUBKEY > backups/diaberry-$(date +%F).tar.age
 # then rclone/scp off-box; keep 30 days
 ```
+
+`age` is installed in the runtime image and `BACKUP_PUBKEY` is passed through `env.clear` in `config/deploy.yml` — it is a public key, so there is nothing there to hide. Both are load-bearing: without them `kamal backup` runs the script in a container that cannot encrypt.
+
+**`bin/backup` refuses to write a plaintext archive.** With no `BACKUP_PUBKEY` it exits non-zero and prints the two commands that fix it; `BACKUP_ALLOW_PLAINTEXT=1` is the deliberate, loud escape hatch. A backup script whose failure mode is a silent readable copy of every reading is the one failure mode it must not have. If `age` fails mid-pipe the partial `.age` file is removed, because a truncated archive that looks like a backup is worse than no backup.
 
 README covers: restoring, storing `master.key` + the age private key somewhere that isn't the server.
 
