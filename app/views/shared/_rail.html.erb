@@ -54,7 +54,7 @@
       </span>
     </div>
     <%= stacked_bar [ [ rail.basal_flex, "var(--blue-400)" ], [ rail.bolus_flex, "var(--blue-500)" ] ],
-                    height: 8, label: "Basal against bolus" %>
+                    height: 8, label: "Basal against bolus", tween: "insulin" %>
     <div class="legend">
       <span><i class="legend--basal"></i>Basal <%= rail.basal_units %> U</span>
       <span><i class="legend--bolus"></i>Bolus <%= rail.bolus_units %> U</span>

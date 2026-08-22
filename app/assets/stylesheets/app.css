@@ -168,17 +168,6 @@ body{
   display:grid;grid-template-columns:minmax(0,1fr) 320px;
   gap:var(--space-6);align-items:start;margin-top:10px;
 }
-.layout--stretch{align-items:stretch}
-
-/* The rail stretches to the column beside it, so the calendar's height carries
-   it — no viewport stretch. Tying the grid to the viewport instead made a row
-   anything from 132 to 200 depending on the window, while the prototype's is
-   the same 162 at every window size. */
-@media (max-width:859px){
-  /* Stacked: the rail sits under the calendar and takes its own height, as in
-     the prototype, where railHeight is auto once the columns collapse. */
-  .layout--stretch .rail{height:auto}
-}
 @media (max-width:1199px){.layout{grid-template-columns:minmax(0,1fr) 258px}}
 @media (max-width:859px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:559px){.layout{gap:var(--space-3)}}
@@ -195,11 +184,10 @@ body{
   display:flex;flex-direction:column;gap:10px;align-items:stretch;
   position:sticky;top:16px;
 }
-/* The rail fills the column beside it, but a 30 or 90 day calendar is far
-   taller than six tiles have any use for — stretching all the way left them
-   with acres of nothing inside. One screenful is the limit, and past that the
-   rail sticks while the calendar scrolls under it. */
-.layout--stretch .rail{height:100%;max-height:calc(100dvh - 32px)}
+/* The rail is the same object on every screen and in every period: its own
+   height, stuck to the top. Letting it stretch to the column beside it made it
+   a different shape on the diary than on Patterns, and made it jump every time
+   the calendar grew from a fortnight to three months. */
 @media (max-width:859px){
   .rail{
     display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
@@ -834,6 +822,10 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .bar-svg{display:block;width:100%}
 
 .card__body{padding-top:18px}
+/* Arriving on a tab: the prototype rises its views in over .28s, which is what
+   keeps moving between them from feeling like four separate pages. The diary is
+   not in this — its cells rise one by one instead. */
+.view-rise{animation:om-rise .28s var(--ease-out) both}
 
 /* -------------------------------------------------- onboarding details */
 

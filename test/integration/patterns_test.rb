@@ -277,4 +277,31 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#hour-by-hour .hour-chart"
     assert_select "turbo-frame#hour-by-hour .chip--day", 7
   end
+  # The prototype rises each view in as you move between tabs; the diary is out
+  # of it, because its cells rise one by one instead.
+  test "a tab view rises in, and the diary does not" do
+    seed(days_back(14), flat(120))
+
+    get patterns_path
+    assert_select ".card__body.view-rise"
+
+    get appointment_desk_path
+    assert_select ".card__body.view-rise"
+
+    get reports_path
+    assert_select ".card__body.view-rise"
+
+    get diary_path
+    assert_select ".card__body.view-rise", 0
+  end
+
+  test "the rail's insulin bar moves with its numbers, like Time in range" do
+    seed(days_back(14), flat(120))
+
+    get patterns_path
+
+    assert_select ".rail-tile--insulin .bar-svg[data-controller=?]", "bar-tween"
+    assert_select ".rail-tile--insulin .bar-svg[data-bar-tween-key-value=?]", "insulin"
+    assert_select ".rail-tile--tir .bar-svg[data-bar-tween-key-value=?]", "tir"
+  end
 end

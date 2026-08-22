@@ -7,7 +7,7 @@
   <div class="card" data-print="page">
     <%= render "shared/tabs", active: :diary %>
 
-    <div class="card__body stack stack-6 day">
+    <div class="card__body view-rise stack stack-6 day">
       <div class="day__head">
         <%= link_to diary_path(window_params), class: "day__back", title: "Back to your diary" do %>‹<% end %>
         <%# "Thursday, August 6" — the prototype's dayLongLabel. %>

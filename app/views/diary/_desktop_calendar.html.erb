@@ -8,7 +8,8 @@
     <% if cell.filler? %>
       <div class="day-cell day-cell--filler" aria-hidden="true"></div>
     <% else %>
-      <%= render "diary/day_cell", cell: cell, library: library %>
+      <%= render "diary/day_cell", cell: cell, library: library,
+            animate: local_assigns.fetch(:animate, true) %>
     <% end %>
   <% end %>
 </div>

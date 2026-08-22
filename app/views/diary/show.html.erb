@@ -3,7 +3,7 @@
   <%= render "shared/period_control", window: @window %>
 <% end %>
 
-<div class="layout layout--stretch"
+<div class="layout"
      data-controller="tag-paint"
      data-tag-paint-create-url-value="<%= day_tags_path(window_params) %>"
      data-tag-paint-destroy-url-value="<%= day_tags_path(window_params) %>">
@@ -26,7 +26,11 @@
       <% elsif !@calendar.any_data? %>
         <%= render "diary/no_readings" %>
       <% else %>
-        <%= render "diary/desktop_calendar", calendar: @calendar, library: @library %>
+        <%# animate: only on a visit that is really arriving. Opening the period
+            dialog re-renders the page behind it, and the grid fading in under a
+            dialog you have not answered yet reads as though something changed. %>
+        <%= render "diary/desktop_calendar", calendar: @calendar, library: @library,
+              animate: !@period.open? %>
         <%= render "diary/phone_calendar", calendar: @calendar, selected: @selected,
               library: @library %>
       <% end %>

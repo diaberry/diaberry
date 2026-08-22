@@ -308,17 +308,18 @@ class DiaryCalendarTest < ApplicationSystemTestCase
       "Math.round(document.querySelector('.rail').getBoundingClientRect().top)")
   end
 
-  test "at a fortnight the rail still matches the calendar beside it" do
-    visit diary_path
+  # The rail is the same shape wherever you are and whatever period you pick:
+  # its own height, not the calendar's. Stretching it to the column made it a
+  # different object on the diary than on Patterns, and made it jump between
+  # a fortnight and three months.
+  test "the rail is the same height on the diary as on Patterns, at any period" do
+    heights = [ diary_path, diary_path(length: 90), patterns_path ].map do |path|
+      visit path
+      assert_selector ".rail-tile--tir"
+      page.evaluate_script("Math.round(document.querySelector('.rail').getBoundingClientRect().height)")
+    end
 
-    sizes = page.evaluate_script(<<~JS)
-      (() => {
-        const h = s => Math.round(document.querySelector(s).getBoundingClientRect().height)
-        return { card: h('.card'), rail: h('.rail') }
-      })()
-    JS
-
-    assert_in_delta sizes["card"], sizes["rail"], 2
+    assert_equal 1, heights.uniq.length, "rail heights differed: #{heights.inspect}"
   end
   # The mark is hidden on a phone, and its link has to go with it: leaving the
   # link in a two-column grid kept a third item and pushed the avatar down.

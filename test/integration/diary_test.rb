@@ -258,4 +258,16 @@ class DiaryTest < ActionDispatch::IntegrationTest
     assert_select "##{"day-cell-#{(today - 1).iso8601}"} .day-cell__tag-button", 1
     assert_select "##{"day-cell-#{(today - 1).iso8601}"} .popover", 1
   end
+  # Opening the period dialog re-renders the page behind it. The grid fading in
+  # under a dialog you have not answered yet reads as though something changed.
+  test "the calendar does not re-animate behind the period dialog" do
+    (0..13).each { |back| seed_day(Current.today - back, Array.new(20) { 120 }) }
+
+    get diary_path
+    assert_select ".day-cell--quiet", 0
+
+    get diary_path(period: 1)
+    assert_select ".calendar--desktop .day-cell:not(.day-cell--filler)", 14
+    assert_select ".day-cell--quiet", 14
+  end
 end
