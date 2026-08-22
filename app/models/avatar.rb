@@ -8,6 +8,28 @@ module Avatar
   ].freeze
 
   class << self
+    # Resizing an uploaded photo needs libvips (or ImageMagick) on the machine,
+    # not only the gems that talk to it. The Docker image installs libvips; a
+    # laptop that has only run `bundle install` may not have it, and a missing
+    # library should not take the page down — the original is served instead.
+    def resizes?
+      return @resizes unless @resizes.nil?
+
+      @resizes =
+        begin
+          case ActiveStorage.variant_processor
+          when :vips        then require("vips") || true
+          when :mini_magick then require("mini_magick") && MiniMagick.cli_version.present?
+          else false
+          end
+        rescue LoadError, StandardError
+          false
+        end
+    end
+
+    # For tests, which need to see both sides of that.
+    def forget_resizing! = @resizes = nil
+
     def initials(name)
       parts = name.to_s.strip.split(/\s+/).reject(&:empty?)
       return "?" if parts.empty?

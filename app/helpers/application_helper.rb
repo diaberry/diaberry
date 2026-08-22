@@ -1,13 +1,15 @@
 module ApplicationHelper
   # The berry: a green disc with a paper-coloured star, from the prototype.
-  def berry_mark(size = 38, ring: nil)
-    render "shared/berry", size: size, ring: ring
+  # `from_ring` makes the progress ring travel from the step before rather than
+  # appearing at its new length.
+  def berry_mark(size = 38, ring: nil, from_ring: nil)
+    render "shared/berry", size: size, ring: ring, from_ring: from_ring
   end
 
   def avatar_for(user, size: 34, decorative: false)
     name = user&.name.presence || "You"
     if user&.avatar&.attached?
-      image_tag user.avatar.variant(resize_to_fill: [ size * 2, size * 2 ]),
+      image_tag photo_at(user.avatar, size),
                 class: "photo photo--#{size}", alt: "", aria: { hidden: true }
     else
       render "shared/initials_avatar", name: name, size: size, decorative: decorative
@@ -36,6 +38,13 @@ module ApplicationHelper
     render "shared/stacked_bar",
            segments: segments, total: total, height: height,
            rounded: rounded, label: label
+  end
+
+  # A square variant where the machine can make one, the original where it
+  # cannot (see Avatar.resizes?).
+  def photo_at(attachment_or_blob, size)
+    return attachment_or_blob unless Avatar.resizes?
+    attachment_or_blob.variant(resize_to_fill: [ size * 2, size * 2 ])
   end
 
   # Formatting in a unit that is not the signed-in user's — onboarding has no

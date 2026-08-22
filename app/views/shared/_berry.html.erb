@@ -1,4 +1,9 @@
-<%# The Diaberry mark. `ring` (0.0–1.0) draws the onboarding progress ring. %>
+<%# The Diaberry mark. `ring` (0.0–1.0) draws the onboarding progress ring, and
+    `from_ring` is where it was on the step before, so it travels rather than
+    jumps. The animation is SVG's own: a CSS transition has nothing to go from
+    when every step is a new page, and a keyframe with a computed value would
+    need an inline style, which the CSP refuses. %>
+<% circumference = (2 * Math::PI * 27).round(1) %>
 <span class="berry-mark" title="Diaberry">
   <% if ring %>
     <svg width="<%= size %>" height="<%= size %>" viewBox="0 0 76 76" fill="none"
@@ -11,7 +16,15 @@
       <circle cx="38" cy="38" r="27" fill="none" stroke="var(--warm-200)" stroke-width="3"/>
       <circle cx="38" cy="38" r="27" fill="none" stroke="var(--green-500)" stroke-width="3"
               stroke-linecap="round" transform="rotate(-90 38 38)"
-              stroke-dasharray="<%= (2 * Math::PI * 27 * ring).round(1) %> <%= (2 * Math::PI * 27).round(1) %>"/>
+              stroke-dasharray="<%= (circumference * ring).round(1) %> <%= circumference %>">
+        <% travelled = local_assigns[:from_ring] %>
+        <% if travelled && travelled != ring %>
+          <animate attributeName="stroke-dasharray" dur="0.45s" fill="freeze"
+                   calcMode="spline" keyTimes="0;1" keySplines="0.22 0.61 0.36 1"
+                   from="<%= (circumference * travelled).round(1) %> <%= circumference %>"
+                   to="<%= (circumference * ring).round(1) %> <%= circumference %>"/>
+        <% end %>
+      </circle>
     </svg>
   <% else %>
     <svg width="<%= size %>" height="<%= size %>" viewBox="0 0 36 36" fill="none"

@@ -848,12 +848,15 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 }
 
 /* The three intro lines each hold the stage for a moment, then hand over. */
-.onboard__intro-line-1{animation-delay:0s}
-.onboard__intro-line-2{animation-delay:1.7s}
-.onboard__intro-line-3{animation-delay:3.4s}
+/* Scoped past `.onboard__intro span`, which sets the animation shorthand: the
+   shorthand resets animation-delay, and at (0,1,1) it outranked a bare class.
+   All three lines were starting together, on top of each other. */
+.onboard__intro .onboard__intro-line-1{animation-delay:0s}
+.onboard__intro .onboard__intro-line-2{animation-delay:1.7s}
+.onboard__intro .onboard__intro-line-3{animation-delay:3.4s}
 @media (prefers-reduced-motion:reduce){
   .onboard__intro span{opacity:0}
-  .onboard__intro-line-1{opacity:1}
+  .onboard__intro .onboard__intro-line-1{opacity:1}
 }
 
 .dialog__panel--padded{padding:36px 38px;align-items:flex-start}

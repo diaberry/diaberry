@@ -2,7 +2,8 @@
 <div class="onboard <%= "onboard--welcome" if @step == "welcome" %>">
   <div class="onboard__inner">
     <% unless @step == "welcome" %>
-      <%= berry_mark(76, ring: @state.progress(@step)) %>
+      <%= berry_mark(76, ring: @state.progress(@step),
+            from_ring: @state.progress(@state.previous_step(@step))) %>
     <% end %>
 
     <div class="onboard__card <%= "onboard__card--plain" if %w[welcome intro].include?(@step) %>">
@@ -28,10 +29,6 @@
       <%= render "onboarding/footer", state: @state, step: @step %>
     </div>
 
-    <% if @step == "welcome" %>
-      <span class="onboard__signin">Been here before?
-        <%= link_to "Sign in with your passkey", new_session_path %></span>
-    <% end %>
   </div>
 </div>
 

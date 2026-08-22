@@ -1,7 +1,6 @@
 <div class="onboard__photo">
   <% if (blob = state.photo) %>
-    <%= image_tag blob.variant(resize_to_fill: [ 192, 192 ]).processed.url,
-          class: "photo photo--96", alt: "Your photo" %>
+    <%= image_tag photo_at(blob, 96), class: "photo photo--96", alt: "Your photo" %>
   <% else %>
     <%= render "shared/initials_avatar", name: state.name.presence || "You", size: 96 %>
   <% end %>
@@ -10,8 +9,10 @@
     <span class="onboard__photo-note">
       <%= blob ? "That is you in the corner from now on." : "Your initials do the job until you add one." %>
     </span>
+    <%# multipart: file_field_tag is not the builder's own field, so the form
+        does not work out for itself that it is carrying a file. %>
     <%= form_with url: onboarding_path(step: "photo", action_name: "stay"), method: :patch,
-          data: { controller: "auto-submit" } do %>
+          html: { multipart: true }, data: { controller: "auto-submit" } do %>
       <label class="pill">
         <%= blob ? "Choose another" : "Add a photo" %>
         <%= file_field_tag "onboarding[photo]", accept: "image/*", class: "visually-hidden",

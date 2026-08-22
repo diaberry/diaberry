@@ -1,12 +1,15 @@
 require "test_helper"
 
 class OnboardingTest < ActionDispatch::IntegrationTest
-  test "the welcome step offers the setup button and a way back in" do
+  # No "been here before" link: onboarding only exists while there is no
+  # account, and the sign-in screen sends you straight back here when there is
+  # none — so the link went in a circle.
+  test "the welcome step offers the setup button, and nothing to sign in with" do
     get onboarding_path
 
     assert_response :success
     assert_select "span", text: "Diabetes data, made simple."
-    assert_select "a[href=?]", new_session_path, text: "Sign in with your passkey"
+    assert_select "a[href=?]", new_session_path, 0
   end
 
   test "each step remembers what the one before collected" do
@@ -168,5 +171,58 @@ class OnboardingTest < ActionDispatch::IntegrationTest
       .to_return(body: [ { "store" => { "D" => { "timezone" => "Europe/Oslo" } } } ].to_json, headers: json)
     stub_request(:get, %r{https://mia-cgm.example.com/api/v1/entries})
       .to_return(body: [ { "_id" => "a", "date" => 1_755_000_000_000, "sgv" => 120 } ].to_json, headers: json)
+  end
+  # A photo has to survive the step it is chosen on. file_field_tag is not the
+  # builder's own field, so the form did not know it was carrying a file and
+  # went up without an enctype.
+  test "a photo chosen on the photo step is kept and shown" do
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia M" } }
+    photo = Rack::Test::UploadedFile.new(Rails.root.join("app/assets/images/icon-192.png"),
+                                         "image/png")
+
+    assert_difference "ActiveStorage::Blob.count", 1 do
+      patch onboarding_path(step: "photo"),
+            params: { action_name: "stay", onboarding: { photo: photo } }
+    end
+
+    follow_redirect!
+    assert_select "img.photo--96"
+    assert_select "form[enctype=?]", "multipart/form-data"
+  end
+
+  # Resizing wants libvips on the machine, which a plain bundle install does not
+  # bring. Without it the page served the original rather than falling over.
+  test "a photo still shows where nothing can resize it" do
+    Avatar.singleton_class.alias_method :real_resizes?, :resizes?
+    Avatar.define_singleton_method(:resizes?) { false }
+
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia M" } }
+    patch onboarding_path(step: "photo"), params: { action_name: "stay", onboarding: {
+      photo: Rack::Test::UploadedFile.new(Rails.root.join("app/assets/images/icon-192.png"),
+                                          "image/png") } }
+
+    follow_redirect!
+
+    assert_response :success
+    assert_select "img.photo--96"
+  ensure
+    Avatar.define_singleton_method(:resizes?) { real_resizes? }
+  end
+
+  # The ring travels from where the step before left it rather than appearing at
+  # its new length. SVG's own animation: every step is a new page, so a CSS
+  # transition has nothing to go from.
+  test "the progress ring is told where it is coming from" do
+    get onboarding_path(step: "units")
+
+    assert_select ".berry-ring circle[stroke-dasharray]"
+    assert_match(/<animate attributeName="stroke-dasharray"/, response.body)
+    assert_match(/from="72\.7 169\.6"\s+to="96\.9 169\.6"/m, response.body)
+  end
+
+  test "the first step has nothing to animate from" do
+    get onboarding_path(step: "name")
+
+    assert_no_match(/<animate/, response.body)
   end
 end

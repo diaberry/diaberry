@@ -87,4 +87,30 @@ class OnboardingFlowTest < ApplicationSystemTestCase
 
     assert_operator all("circle[fill*='green-500']").size, :<, in_range_before
   end
+  # The three lines take turns. `.onboard__intro span` sets the animation
+  # shorthand, which resets animation-delay, and at (0,1,1) it outranked the
+  # bare per-line classes — so all three started together, on top of each other.
+  # Their delays are the thing to check: sampling the fades races the wizard,
+  # which moves itself on at 5.6s.
+  test "the intro's lines take turns rather than starting together" do
+    visit onboarding_path(step: "intro")
+    assert_selector ".onboard__intro"
+
+    lines = page.evaluate_script(<<~JS)
+      [...document.querySelectorAll(".onboard__intro span")].map(s => {
+        const c = getComputedStyle(s)
+        return { delay: c.animationDelay, duration: c.animationDuration, name: c.animationName }
+      })
+    JS
+
+    assert_equal %w[0s 1.7s 3.4s], lines.map { it["delay"] }
+    assert_equal [ "ob-line" ] * 3, lines.map { it["name"] }
+    # 1.9s each, 1.7s apart: only the cross-fade overlaps.
+    assert_equal [ "1.9s" ] * 3, lines.map { it["duration"] }
+
+    # Leave deliberately: the intro moves the wizard on by itself, and a timer
+    # left pending navigates whichever test runs next.
+    visit onboarding_path(step: "name")
+    assert_selector "h1", text: "What is your name?"
+  end
 end
