@@ -32,9 +32,13 @@ ENV RAILS_ENV="production" \
 # Throw-away build stage to reduce size of final image
 FROM base AS build
 
-# Install packages needed to build gems
+# Install packages needed to build gems. libssl-dev is required by the openssl
+# gem, which arrives through webauthn -> cose -> openssl-signature_algorithm:
+# without the headers its native extension cannot configure and the whole
+# bundle install fails (SPEC §6.1 — passkeys are the only way in, so this is
+# not an optional dependency).
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential git libvips libyaml-dev pkg-config && \
+    apt-get install --no-install-recommends -y build-essential git libvips libyaml-dev libssl-dev pkg-config && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 # Install application gems
