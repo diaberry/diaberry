@@ -27,5 +27,4 @@ module ProfileHelper
       "From #{l from, format: '%-d %b %Y'} to #{l holdings[:last], format: '%-d %b %Y'}."
     end
   end
-
 end
