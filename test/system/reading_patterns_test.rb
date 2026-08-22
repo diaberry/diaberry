@@ -33,12 +33,6 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     @sick_days.each { DayTag.create!(tag: Tag.find_by!(name: "Sick"), day: it) }
   end
 
-  def sign_in_through_recovery
-    token = Rails.application.message_verifier(:passkey_recovery)
-                 .generate({ user_id: @user.id }, expires_in: 15.minutes)
-    visit "/recovery/#{token}"
-  end
-
   test "the tab shows every section" do
     visit patterns_path
 

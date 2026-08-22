@@ -21,12 +21,6 @@ class TaggingTest < ApplicationSystemTestCase
     (0...count).each { DayStat.recompute(Current.today - it, user: @user) }
   end
 
-  def sign_in_through_recovery
-    token = Rails.application.message_verifier(:passkey_recovery)
-                 .generate({ user_id: @user.id }, expires_in: 15.minutes)
-    visit "/recovery/#{token}"
-  end
-
   def cell_for(date) = find("#day-cell-#{date.iso8601}")
 
   # The + on a cell adds *another* tag, so it only exists on a day that already

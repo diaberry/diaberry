@@ -23,12 +23,6 @@ class FilingVisitsTest < ApplicationSystemTestCase
     (0...14).each { DayStat.recompute(Current.today - it, user: @user) }
   end
 
-  def sign_in_through_recovery
-    token = Rails.application.message_verifier(:passkey_recovery)
-                 .generate({ user_id: @user.id }, expires_in: 15.minutes)
-    visit "/recovery/#{token}"
-  end
-
   # The M8 acceptance criterion: the whole round trip.
   test "a visit goes from questions to filed to reopened" do
     visit appointment_desk_path

@@ -4,8 +4,7 @@ namespace :diaberry do
     user = User.sole_user
     abort "There is no account yet — open the app and set one up." if user.nil?
 
-    token = Rails.application.message_verifier(:passkey_recovery)
-                 .generate({ user_id: user.id }, expires_in: 15.minutes)
+    token = Recovery.mint(user)
     origin = ENV.fetch("APP_ORIGIN") { "http://localhost:3000" }
 
     puts ""
@@ -13,7 +12,8 @@ namespace :diaberry do
     puts ""
     puts "  #{origin}/recovery/#{token}"
     puts ""
-    puts "It signs you in long enough to register a passkey, and nothing else."
+    puts "It works once. Opening it signs you in on that device, so add a"
+    puts "passkey straight away — and running this again cancels this link."
     puts ""
   end
 end

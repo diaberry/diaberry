@@ -29,12 +29,6 @@ class ReadingADayTest < ApplicationSystemTestCase
     DayStat.recompute(@date, user: @user)
   end
 
-  def sign_in_through_recovery
-    token = Rails.application.message_verifier(:passkey_recovery)
-                 .generate({ user_id: @user.id }, expires_in: 15.minutes)
-    visit "/recovery/#{token}"
-  end
-
   test "the three charts render and a hover reads a value out" do
     visit day_path(@date)
 

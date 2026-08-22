@@ -39,12 +39,6 @@ class BuildingReportsTest < ApplicationSystemTestCase
     (0...count).each { DayStat.recompute(Current.today - it, user: @user) }
   end
 
-  def sign_in_through_recovery
-    token = Rails.application.message_verifier(:passkey_recovery)
-                 .generate({ user_id: @user.id }, expires_in: 15.minutes)
-    visit "/recovery/#{token}"
-  end
-
   test "the builder switches presets and makes a clinic report" do
     visit reports_path
 

@@ -32,12 +32,6 @@ class ManagingProfileTest < ApplicationSystemTestCase
     DayStat.recompute(date, user: @user)
   end
 
-  def sign_in_through_recovery
-    token = Rails.application.message_verifier(:passkey_recovery)
-                 .generate({ user_id: @user.id }, expires_in: 15.minutes)
-    visit "/recovery/#{token}"
-  end
-
   test "the name is edited in place" do
     visit profile_path
 

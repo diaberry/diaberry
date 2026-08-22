@@ -46,6 +46,13 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     authenticator&.remove!
   end
 
+  # The recovery link is the only sign-in that needs no authenticator. Minted
+  # the way the server mints it, so these tests walk the real single-use path
+  # instead of a hand-rolled token beside it (SPEC §6.1).
+  def sign_in_through_recovery(user = @user)
+    visit "/recovery/#{Recovery.mint(user)}"
+  end
+
   def forget_this_browser
     page.driver.browser.manage.delete_all_cookies
   end

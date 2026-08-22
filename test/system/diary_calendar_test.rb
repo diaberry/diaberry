@@ -28,13 +28,6 @@ class DiaryCalendarTest < ApplicationSystemTestCase
     DayTag.create!(tag: Tag.find_by!(name: "Sick"), day: today - 2)
   end
 
-  # The recovery link is the only sign-in that needs no authenticator.
-  def sign_in_through_recovery
-    token = Rails.application.message_verifier(:passkey_recovery)
-                 .generate({ user_id: @user.id }, expires_in: 15.minutes)
-    visit "/recovery/#{token}"
-  end
-
   test "the desktop calendar shows a fortnight, and hovering a day raises its card" do
     resize_to DESKTOP
     visit diary_path
