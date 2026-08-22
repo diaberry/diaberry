@@ -274,7 +274,8 @@ bin/kamal deploy
 Migrations run on boot. There is no update button in the app, on purpose:
 updates happen when you deploy. The version is shown in Profile → About.
 
-Dependabot opens weekly pull requests for gems and actions. CI runs
+Dependabot opens a pull request when a dependency has a known security
+advisory, not for every routine version bump. CI runs
 rubocop-rails-omakase, Brakeman, bundler-audit, importmap audit, the test suite
 and the system tests; the render and export budgets run nightly. Let it go green
 before you deploy.

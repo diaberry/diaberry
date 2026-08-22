@@ -9,7 +9,7 @@ jobs:
   scan_ruby:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: .ruby-version
@@ -20,7 +20,7 @@ jobs:
   audit_gems:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: .ruby-version
@@ -31,7 +31,7 @@ jobs:
   scan_js:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: .ruby-version
@@ -42,7 +42,7 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: .ruby-version
@@ -55,7 +55,7 @@ jobs:
     env:
       RAILS_ENV: test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install packages
         run: sudo apt-get update --yes && sudo apt-get install --yes build-essential git libyaml-dev pkg-config libvips
       - uses: ruby/setup-ruby@v1
@@ -70,7 +70,7 @@ jobs:
     env:
       RAILS_ENV: test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install packages
         run: sudo apt-get update --yes && sudo apt-get install --yes build-essential git libyaml-dev pkg-config libvips google-chrome-stable
       - uses: ruby/setup-ruby@v1
@@ -80,7 +80,7 @@ jobs:
       - name: Run system tests
         run: bin/rails db:test:prepare test:system
       - name: Keep screenshots from failed system tests
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: screenshots
@@ -97,7 +97,7 @@ jobs:
       RAILS_ENV: test
       PERF: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install packages
         run: sudo apt-get update --yes && sudo apt-get install --yes build-essential git libyaml-dev pkg-config libvips
       - uses: ruby/setup-ruby@v1

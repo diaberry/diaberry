@@ -19,7 +19,7 @@ Diaberry is the simplest possible way for one person with diabetes to see their 
 4. **Never crash on volume.** The app must stay fast with 5+ years of CGM data (~500k readings). Every screen reads from bounded queries or pre-computed day aggregates (§11).
 5. **Health data is sensitive.** Passkey-only auth, application-level encryption of personal fields, TLS everywhere, encrypted backups (§6).
 6. **Mobile is a first-class citizen.** Responsive throughout, installable as a PWA on phone and desktop, landscape phone mode gives wider charts.
-7. **Future-proof means updatable.** Pinned gems, Dependabot, `bin/rails app:update` compatibility, CI running tests + Brakeman + RuboCop omakase on every push. No update button inside the app — updates happen by deploying.
+7. **Future-proof means updatable.** Pinned gems, Dependabot security updates, `bin/rails app:update` compatibility, CI running tests + Brakeman + RuboCop omakase on every push. No update button inside the app — updates happen by deploying.
 
 ---
 
@@ -451,7 +451,7 @@ The accurate sentence, and the one the README must carry: *encrypted against a s
 
 ### 6.5 Hygiene checklist
 
-- Brakeman + `bundle audit` in CI; Dependabot weekly.
+- Brakeman + `bundle audit` + `importmap audit` in CI, on every push and every pull request — which is what actually catches a dependency with a known advisory. Dependabot's *version* updates are off: a weekly pull request for every routine bump is noise on a one-person project, and the audits above already fail the build for anything with a CVE. Dependabot's *security* updates stay enabled at the repository, so a real vulnerability still opens a pull request on its own.
 - No third-party analytics, no CDNs, no telemetry. Ever.
 - Avatar uploads validated (content-type image/*, ≤ 5 MB) and served through Active Storage redirects. The onboarding photo step is rate limited (10/minute) and replaces rather than accumulates: it writes a blob before any account exists, and a 512 MB VPS has little disk to spare. The rest of the wizard is deliberately not limited — nudging a target range is forty taps of a button.
 - No `html_safe` anywhere in `app/`. Attributes that vary are built with `tag.attributes`, which escapes for HTML; `String#inspect` does not (it writes `\"`, which HTML reads as the end of the attribute) and must never be used to quote one.
@@ -783,7 +783,7 @@ README covers: restoring, storing `master.key` + the age private key somewhere t
 
 - `VERSION` file displayed in Profile → About.
 - README "Updating" section: `git pull && bin/kamal deploy` (or the systemd equivalent); migrations run automatically via the Docker entrypoint.
-- Dependabot weekly on bundler + GitHub Actions; CI must be green before deploying.
+- Dependabot security updates on bundler + GitHub Actions (version updates off — see §6.5); CI must be green before deploying.
 - Stay on Rails defaults so `bin/rails app:update` stays trivial at each upgrade; no monkey-patches, no private-API use — this is a standing rule for all future code.
 
 ---
