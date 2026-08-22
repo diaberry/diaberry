@@ -159,6 +159,18 @@ class SecurityTest < ActionDispatch::IntegrationTest
                  "build varying attributes with tag.attributes, which escapes for HTML"
   end
 
+  # ---- on-disk permissions ---------------------------------------------
+
+  # SPEC §6.3 claims the database is 0600. SQLite creates it with whatever the
+  # umask allows, and the default leaves it readable by every account on the
+  # machine, so the entrypoint is the only thing making that sentence true.
+  test "the container entrypoint keeps health data off other accounts" do
+    entrypoint = Rails.root.join("bin/docker-entrypoint").read
+
+    assert_match(/^umask 0077$/, entrypoint)
+    assert_match(/chmod 0600/, entrypoint, "files written before the umask must be tightened too")
+  end
+
   # ---- rate limiting ---------------------------------------------------
 
   test "sign-in attempts are rate limited" do

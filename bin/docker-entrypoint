@@ -1,5 +1,21 @@
 #!/bin/bash -e
 
+# The database, the WAL beside it and every uploaded file hold health data.
+# SQLite creates them with whatever the umask allows, and the default leaves
+# them readable by every account on the machine — which SPEC §6.3 says they are
+# not. This is the one place that can set it for the whole process tree.
+umask 0077
+
+# Files written before this was in place keep their old, laxer mode, so an
+# upgrade tightens them too. Never let this stop the app from booting.
+tighten() {
+  chmod 0700 "${1}" 2>/dev/null || true
+  find "${1}" -type f -exec chmod 0600 {} + 2>/dev/null || true
+}
+if [ -d /rails/storage ]; then
+  tighten /rails/storage
+fi
+
 # If running the rails server then create or migrate existing database
 if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
   ./bin/rails db:prepare
