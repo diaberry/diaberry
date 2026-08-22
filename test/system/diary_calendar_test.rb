@@ -337,4 +337,41 @@ class DiaryCalendarTest < ApplicationSystemTestCase
     assert_in_delta tops["pill"], tops["avatar"], 4
     assert_no_selector ".app-header__mark", visible: true
   end
+  # Going back to a page Turbo has cached renders the snapshot first, and that
+  # preview connects the same controllers. If it is allowed to remember what it
+  # is showing, the real render finds nothing changed and the bar jumps instead
+  # of sliding — which is why stepping back through the days animated and
+  # stepping forward again did not.
+  test "the rail's bar slides even on a page Turbo has cached" do
+    visit diary_path
+    assert_selector ".day-cell"
+
+    page.execute_script(<<~JS)
+      window.__runs = []
+      document.addEventListener("turbo:load", () => {
+        const rect = document.querySelector(".rail-tile--tir .bar-svg rect:nth-child(3)")
+        if (!rect) return
+        const run = []
+        window.__runs.push(run)
+        const tick = () => {
+          run.push(Math.round(rect.getBoundingClientRect().width))
+          if (run.length < 12) setTimeout(tick, 60)
+        }
+        tick()
+      })
+    JS
+
+    find(".calendar--desktop .day-cell:not(.day-cell--filler) .day-cell__open", match: :first).click
+    assert_selector ".chart--glucose"
+    find("a[rel=next]").click
+    assert_selector ".day__title"
+    find("a[rel=prev]").click # back to the one Turbo now has cached
+    assert_selector ".day__title"
+    sleep 1
+
+    runs = page.evaluate_script("window.__runs")
+    assert_operator runs.length, :>=, 2
+    assert_operator runs.last.uniq.length, :>, 1,
+                    "the bar sat still on the cached page: #{runs.last.inspect}"
+  end
 end

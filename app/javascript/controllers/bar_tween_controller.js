@@ -9,6 +9,13 @@ export default class extends Controller {
   static values = { key: String }
 
   connect() {
+    // Turbo renders a cached snapshot first when you go back to a page you have
+    // already seen. That preview connects this controller too, and if it is
+    // allowed to remember what it is showing, the real render that follows finds
+    // nothing has changed and the bar jumps. The preview neither moves nor
+    // remembers; the render behind it does both.
+    if (document.documentElement.hasAttribute("data-turbo-preview")) return
+
     const target = this.geometry
     const previous = this.remembered
     this.remember(target)

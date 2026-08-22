@@ -123,14 +123,24 @@ class ReadingPatternsTest < ApplicationSystemTestCase
   test "ask about this puts the question on the list" do
     visit patterns_path
 
-    ask = all(".insight__ask").first
-    skip "no insight offered a question for this data" if ask.nil?
+    skip "no insight offered a question for this data" if all(".insight__ask").empty?
 
-    ask.click
+    # Turbo can swap the document out between resolving the button and pressing
+    # it, which the shared browser makes likelier the longer the suite runs.
+    attempts = 0
+    begin
+      click_on "Ask about this", match: :first
+    rescue Selenium::WebDriver::Error::StaleElementReferenceError,
+           Selenium::WebDriver::Error::UnknownError
+      raise if (attempts += 1) > 3
+      sleep 0.25
+      retry
+    end
 
     assert_text "Added to my questions"
     assert_equal 1, Question.count
   end
+
   # The card sits over the plot and a line marks the slot, as on the day's
   # charts. It used to float above the whole block, over the weekday filter.
   test "hovering a slot marks it and reads it out" do
