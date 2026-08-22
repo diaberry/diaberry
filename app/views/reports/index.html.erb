@@ -106,3 +106,5 @@
   <%= render "shared/rail", rail: Rail.new(Glucose::Aggregate.for_window(@window),
         units: Current.user.units, low: Current.user.low_mgdl, high: Current.user.high_mgdl) %>
 </div>
+
+<%= render "shared/period_dialog", period: @period, window: @window %>

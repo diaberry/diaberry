@@ -111,4 +111,36 @@ class PeriodDialogTest < ActionDispatch::IntegrationTest
 
     assert_select "a.app-header__mark[href=?]", "/"
   end
+  # The dialog used to be the diary's alone, so there was no way to change the
+  # period from any other screen.
+  test "every screen that shows the period control can open the dialog" do
+    [ diary_path(period: 1), patterns_path(period: 1),
+      appointment_desk_path(period: 1), reports_path(period: 1) ].each do |path|
+      get path
+
+      assert_response :success
+      assert_select "dialog[open] .mini-calendar", 1, "no dialog on #{path}"
+    end
+  end
+
+  test "the dialog keeps you on the screen that opened it" do
+    get patterns_path(period: 1)
+
+    assert_select ".dialog__close[href^=?]", "/patterns"
+    assert_select ".mini-calendar a[href^=?]", "/patterns", minimum: 1
+    assert_select ".dialog__foot a[href^=?]", "/patterns", minimum: 2
+  end
+
+  test "the dialog carries the screen's other state along" do
+    get reports_path(period: 1, sections: { "agp" => "1" })
+
+    assert_select ".mini-calendar a[href*=?]", "sections", minimum: 1
+  end
+
+  test "the desk lives at /appointment" do
+    assert_equal "/appointment", appointment_desk_path
+
+    get "/appointment"
+    assert_response :success
+  end
 end

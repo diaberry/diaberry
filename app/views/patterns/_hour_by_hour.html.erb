@@ -1,5 +1,10 @@
 <%# The layered percentile chart (PLAN §8.4.6). Hovering a slot reads out what
-    is usual at that time of day. %>
+    is usual at that time of day.
+
+    Wrapped in a frame: the mode pills and the weekday filter only change this
+    section, and a whole-page visit would throw you back to the top of a long
+    page every time you turned a day off. %>
+<%= turbo_frame_tag "hour-by-hour" do %>
 <div class="stack stack-4" data-controller="hour-tooltip"
      data-hour-tooltip-unit-value="<%= unit_label %>"
      data-hour-tooltip-mmol-value="<%= (!Glucose::Units.mgdl?(Current.user.units)).to_s %>"
@@ -76,3 +81,4 @@
     <span class="meta">No readings on the weekdays you picked.</span>
   <% end %>
 </div>
+<% end %>

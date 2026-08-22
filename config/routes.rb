@@ -30,7 +30,9 @@ Rails.application.routes.draw do
 
   resource :patterns, only: :show, controller: "patterns"
 
-  resource  :appointment_desk, only: :show, controller: "appointment_desk"
+  # /appointment reads better than /appointment_desk; the helper keeps the
+  # longer name because `appointment_path` already belongs to a filed visit.
+  get "appointment" => "appointment_desk#show", as: :appointment_desk
   resources :questions, only: [ :create, :update, :destroy ] do
     patch :move, on: :member
   end

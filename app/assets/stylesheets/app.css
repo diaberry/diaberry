@@ -961,6 +961,32 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
 .profile__fields{max-width:440px}
 
+/* The settings screen: panels on the tint, two across when there is room. One
+   heading each, no rules — nine full-width hairlines read as noise. */
+.profile-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));
+  gap:var(--space-4);align-items:start;
+}
+.profile-panel{
+  background:var(--tint-cool);border-radius:var(--radius-card);padding:20px 22px;
+}
+/* Inside a panel, a form row has to give: an input at its natural width pushed
+   the button out through the side. */
+.profile-panel .row > .input{flex:1 1 auto;min-width:0}
+.profile-panel .row > .pill{flex:none}
+/* The status line wraps inside itself rather than pushing the dot onto its own
+   line, with the dot sitting against the first line of it. */
+.profile-panel .status-row{align-items:flex-start;flex-wrap:nowrap}
+.profile-panel .status-row .status-dot{margin-top:7px}
+.profile-panel .status-row > span:last-child{min-width:0}
+
+.profile-panel__title{
+  font:var(--type-section);font-size:var(--fs-15);color:var(--ink-700);
+  margin:0;font-weight:var(--fw-regular);
+}
+/* The one that can undo everything stands apart, and full width. */
+.profile-panel--danger{margin-top:var(--space-4);background:var(--blob-butter)}
+
 .status-dot[data-status="ok"]{background:var(--green-500)}
 .status-dot[data-status="unverified"]{background:var(--ink-300)}
 .status-dot[data-status="unauthorized"],

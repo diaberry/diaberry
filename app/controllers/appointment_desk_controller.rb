@@ -4,6 +4,7 @@ class AppointmentDeskController < ApplicationController
   include AppointmentDesk
 
   before_action :load_window
+  before_action :load_period
   before_action :load_desk
 
   def show

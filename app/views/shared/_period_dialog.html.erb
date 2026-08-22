@@ -1,19 +1,21 @@
-<%# The period dialog. Everything inside is a link that re-renders the frame,
-    so the draft lives in the URL and nothing needs client-side state. %>
+<%# The period dialog, shared by every screen that shows the period control.
+    Everything inside is a link that re-renders the frame, so the draft lives in
+    the URL and nothing needs client-side state — and url_for keeps it on the
+    screen that opened it rather than sending you back to the diary. %>
 <dialog class="dialog" data-controller="dialog" data-action="click->dialog#backdrop"
         <%= "open" if period.open? %>>
   <div class="dialog__wrap">
     <%= turbo_frame_tag "period-dialog", class: "dialog__panel" do %>
       <div class="dialog__head">
         <span><%= period.title %></span>
-        <%= link_to "✕", diary_path(window.to_params), class: "dialog__close",
+        <%= link_to "✕", url_for(window.to_params), class: "dialog__close",
               data: { turbo_frame: "_top" }, aria: { label: "Close" } %>
       </div>
 
       <div class="dialog__body">
         <div class="row">
           <% period.length_options.each do |option| %>
-            <%= link_to option[:label], diary_path(dialog_params(period, draft_length: option[:length])),
+            <%= link_to option[:label], url_for(dialog_params(period, draft_length: option[:length])),
                   class: "chip", aria: { pressed: option[:current] } %>
           <% end %>
         </div>
@@ -26,7 +28,7 @@
                     aria-expanded="false"><%= period.month_label %><i aria-hidden="true">▾</i></button>
             <div class="menu__list" data-popover-target="panel" hidden>
               <% period.months.each do |month| %>
-                <%= link_to diary_path(dialog_params(period, cal: month[:month].strftime("%Y-%m"))),
+                <%= link_to url_for(dialog_params(period, cal: month[:month].strftime("%Y-%m"))),
                       aria: { current: month[:current].to_s } do %>
                   <%= month[:label] %><i aria-hidden="true"><%= "✓" if month[:current] %></i>
                 <% end %>
@@ -39,7 +41,7 @@
                     aria-expanded="false"><%= period.year_label %><i aria-hidden="true">▾</i></button>
             <div class="menu__list" data-popover-target="panel" hidden>
               <% period.years.each do |year| %>
-                <%= link_to diary_path(dialog_params(period, cal: year[:month].strftime("%Y-%m"))),
+                <%= link_to url_for(dialog_params(period, cal: year[:month].strftime("%Y-%m"))),
                       aria: { current: year[:current].to_s } do %>
                   <%= year[:label] %><i aria-hidden="true"><%= "✓" if year[:current] %></i>
                 <% end %>
@@ -48,9 +50,9 @@
           </div>
 
           <span class="spacer"></span>
-          <%= link_to "‹", diary_path(dialog_params(period, cal: period.previous_month.strftime("%Y-%m"))),
+          <%= link_to "‹", url_for(dialog_params(period, cal: period.previous_month.strftime("%Y-%m"))),
                 class: "month-step", aria: { label: "Earlier month" } %>
-          <%= link_to "›", diary_path(dialog_params(period, cal: period.next_month.strftime("%Y-%m"))),
+          <%= link_to "›", url_for(dialog_params(period, cal: period.next_month.strftime("%Y-%m"))),
                 class: "month-step", aria: { label: "Later month" } %>
         </div>
 
@@ -69,7 +71,7 @@
               <button type="button" class="<%= cell.state %>" disabled><%= cell.label %></button>
             <% else %>
               <%= link_to cell.label,
-                    diary_path(dialog_params(period, draft_start: cell.date.iso8601,
+                    url_for(dialog_params(period, draft_start: cell.date.iso8601,
                                              cal: cell.date.strftime("%Y-%m"))),
                     class: cell.state %>
             <% end %>
@@ -83,9 +85,9 @@
           <span class="meta"><%= period.preview_note %></span>
         </div>
         <div class="row">
-          <%= link_to "Cancel", diary_path(window.to_params), class: "pill",
+          <%= link_to "Cancel", url_for(window.to_params), class: "pill",
                 data: { turbo_frame: "_top" } %>
-          <%= link_to "Save", diary_path(period.draft_window.to_params), class: "pill pill--primary pill--sm",
+          <%= link_to "Save", url_for(period.draft_window.to_params), class: "pill pill--primary pill--sm",
                 data: { turbo_frame: "_top" } %>
         </div>
       </div>

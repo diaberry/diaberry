@@ -29,10 +29,13 @@ class ProfileTest < ActionDispatch::IntegrationTest
     get profile_path
 
     assert_response :success
-    [ "My target range", "The units I use", "My tags", "Where my data comes from",
+    # Panels with a heading each, not a ladder of ruled sections.
+    [ "Me", "My target range", "The units I use", "My tags", "Where my data comes from",
       "My passkeys", "Export my data", "About this app", "Danger zone" ].each do |heading|
-      assert_select ".section-rule span", text: heading
+      assert_select ".profile-panel__title", text: heading
     end
+    assert_select ".profile-grid .profile-panel", 8
+    assert_select ".profile-panel--danger", 1
     assert_select ".page-title", text: "Mia Molvik"
   end
 

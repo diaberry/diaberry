@@ -1,5 +1,6 @@
 class PatternsController < ApplicationController
   before_action :load_window
+  before_action :load_period
 
   # Reads the window's raw readings once (≤ 92 days, index-served by `day`) plus
   # its day_stats. Everything except "What your tags explain" is computed over

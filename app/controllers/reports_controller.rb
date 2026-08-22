@@ -1,5 +1,6 @@
 class ReportsController < ApplicationController
   before_action :load_window
+  before_action :load_period
   before_action :load_report, only: [ :show, :destroy ]
 
   # The builder and the list of reports already made live on the same screen

@@ -1,10 +1,12 @@
 <% content_for :title, @report.title %>
+<%# Nothing in the header but the mark: a report is for reading. %>
+<% content_for :bare_header, true %>
 <% document = @document %>
 
 <div class="layout layout--full">
   <div class="card report" data-print="page">
     <div class="report__head" data-print="hide">
-      <%= link_to reports_path, class: "period__step", title: "Back to reports" do %>‹<% end %>
+      <%= link_to reports_path, class: "day__back", title: "Back to reports" do %>‹<% end %>
       <div class="stack">
         <span class="page-title"><%= @report.title %></span>
         <span class="meta">

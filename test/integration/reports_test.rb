@@ -331,4 +331,14 @@ class ReportsTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to new_session_path
   end
+  # A report is for reading: nothing in the header but the mark.
+  test "a report hides the avatar and keeps a proper way back" do
+    post reports_path, params: { length: 14, sections: { "ident" => "1", "agp" => "1" } }
+    follow_redirect! if response.redirect?
+
+    assert_select ".avatar-button", 0
+    assert_select ".app-header__mark", 1
+    # default_url_options carries the window, so match the path alone.
+    assert_select "a.day__back[href^=?]", "/reports"
+  end
 end

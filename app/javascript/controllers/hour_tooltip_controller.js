@@ -41,7 +41,8 @@ export default class extends Controller {
     if (this.hasCrosshairTarget) {
       // In viewBox units, where the line lives.
       const x = ((centre - chart.left) / chart.width) * plot.viewBox.baseVal.width
-      this.crosshairTarget.hidden = false
+      // The attribute, not the property: SVG elements do not have `hidden`.
+      this.crosshairTarget.removeAttribute("hidden")
       this.crosshairTarget.setAttribute("x1", x)
       this.crosshairTarget.setAttribute("x2", x)
     }
@@ -49,7 +50,7 @@ export default class extends Controller {
 
   hide = () => {
     this.tipTarget.hidden = true
-    if (this.hasCrosshairTarget) this.crosshairTarget.hidden = true
+    if (this.hasCrosshairTarget) this.crosshairTarget.setAttribute("hidden", "")
   }
 
   format(mgdl) {

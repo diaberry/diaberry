@@ -1,5 +1,6 @@
 class DiaryController < ApplicationController
   before_action :load_window
+  before_action :load_period
 
   def show
     @calendar = Diary::Calendar.for(@window)
@@ -7,7 +8,6 @@ class DiaryController < ApplicationController
                      low: Current.user.low_mgdl, high: Current.user.high_mgdl)
     @selected = @calendar.selected(selected_date)
     @backfill = Nightscout::Backfill.progress
-    @period = Diary::PeriodPicker.new(@window, params: params, today: Current.today)
     @library = Tag.ordered.to_a
 
     # Data changes at most every twelve hours, so an unchanged diary comes back

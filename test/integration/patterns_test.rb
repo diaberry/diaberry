@@ -267,4 +267,14 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     assert_select ".hour-chart line.chart-crosshair[hidden]", 1
   end
+  # The filters update the section in place: a whole-page visit threw you back
+  # to the top of a long page every time a weekday went off.
+  test "the hour-by-hour section is its own frame" do
+    seed(days_back(14), flat(120, every: 5))
+
+    get patterns_path
+
+    assert_select "turbo-frame#hour-by-hour .hour-chart"
+    assert_select "turbo-frame#hour-by-hour .chip--day", 7
+  end
 end

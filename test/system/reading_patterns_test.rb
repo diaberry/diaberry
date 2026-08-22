@@ -140,7 +140,7 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     all(".hour-chart g[data-median]")[20].hover
 
     assert_selector ".chart-tip--slot", visible: true
-    assert_no_selector ".hour-chart line.chart-crosshair[hidden]"
+    assert_no_selector ".hour-chart line.chart-crosshair[hidden]", visible: :all
     assert_match(/\d+:\d\d (am|pm) – \d+:\d\d (am|pm)/,
                  find(".chart-tip--slot .chart-tip__time", visible: true).text)
 

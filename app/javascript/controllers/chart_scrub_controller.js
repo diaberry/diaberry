@@ -101,7 +101,10 @@ export default class extends Controller {
     const plot = block.querySelector("svg.chart")
     const x = this.plotX(readout.minute)
 
-    crosshair.hidden = false
+    // An SVG element does not implement the hidden property — assigning to it
+    // just sets a stray JS field and leaves the attribute, and [hidden] in CSS
+    // keeps the line invisible. The attribute is the thing to move.
+    crosshair.removeAttribute("hidden")
     crosshair.setAttribute("x1", x)
     crosshair.setAttribute("x2", x)
 
@@ -117,7 +120,7 @@ export default class extends Controller {
   }
 
   hide(block) {
-    block.querySelector("[data-chart-crosshair]").hidden = true
+    block.querySelector("[data-chart-crosshair]").setAttribute("hidden", "")
     block.querySelector("[data-chart-tip]").hidden = true
   }
 

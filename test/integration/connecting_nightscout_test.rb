@@ -13,7 +13,7 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
     get profile_path
 
     assert_response :success
-    assert_select ".section-rule span", text: "Where my data comes from"
+    assert_select ".profile-panel__title", text: "Where my data comes from"
     assert_select "span", text: "No Nightscout site yet."
     assert_select "input[name='nightscout_connection[url]']"
     assert_select "input[type=submit][value=Connect]"
@@ -148,7 +148,7 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
   test "profile says how much history is actually stored" do
     get profile_path
     assert_select "span", text: /No readings stored yet\./, count: 0
-    assert_select ".section-rule span", text: "Where my data comes from"
+    assert_select ".profile-panel__title", text: "Where my data comes from"
 
     day = Current.today - 1
     GlucoseReading.import([ { measured_at: day.in_time_zone("UTC").noon, value_mgdl: 120,
@@ -189,5 +189,12 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
       .to_return(body: [ { "store" => { "D" => { "timezone" => "Europe/Oslo" } } } ].to_json, headers: json)
     stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: entries.to_json, headers: json)
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+  end
+  # config/recurring.yml runs the sync every 12 hours; the screen should say so
+  # rather than leaving you to guess.
+  test "the profile says how often the sync runs on its own" do
+    get profile_path
+
+    assert_select ".profile-panel", text: /checks Nightscout every 12 hours/
   end
 end

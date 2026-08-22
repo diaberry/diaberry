@@ -1,9 +1,9 @@
 <%# Where my data comes from (PLAN §8.8.4). Saving re-runs the probe, so a
     wrong address or secret is answered here and now. %>
-<div class="stack stack-4">
-  <%= render "shared/section_rule", label: "Where my data comes from" %>
-
-  <div class="row row-wrap">
+<section class="profile-panel stack stack-4">
+  <h2 class="profile-panel__title">Where my data comes from</h2>
+  
+  <div class="row status-row">
     <span class="status-dot" data-status="<%= connection.persisted? ? connection.status : "unverified" %>"></span>
     <span><%= connection.persisted? ? connection.status_line : "No Nightscout site yet." %></span>
   </div>
@@ -58,6 +58,7 @@
   <% end %>
 
   <span class="meta">
-    Diaberry only ever reads from Nightscout. It never writes anything back.
+    Diaberry checks Nightscout every 12 hours on its own, and only ever reads:
+    it never writes anything back.
   </span>
-</div>
+</section>

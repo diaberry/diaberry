@@ -46,7 +46,9 @@ class ReadingADayTest < ApplicationSystemTestCase
     find(".chart--glucose").hover
 
     assert_selector "[data-chart='glucose'] .chart-tip", visible: true
-    assert_no_selector "[data-chart='glucose'] .chart-crosshair[hidden]"
+    # visible: :all, or an invisible line would satisfy this by not being there.
+    assert_no_selector "[data-chart='glucose'] .chart-crosshair[hidden]", visible: :all
+    assert_selector "[data-chart='glucose'] .chart-crosshair", visible: :all
     assert_match(/\d+:\d\d (am|pm)/, find(".chart-tip__time", visible: true).text)
     assert_match(/\d/, find(".chart-tip__value", visible: true).text)
   end

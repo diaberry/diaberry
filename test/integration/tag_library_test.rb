@@ -12,7 +12,7 @@ class TagLibraryTest < ActionDispatch::IntegrationTest
     get profile_path
 
     assert_response :success
-    assert_select ".section-rule span", text: "My tags"
+    assert_select ".profile-panel__title", text: "My tags"
     assert_select ".tag-chip span", text: "Sick"
     assert_select "input[name='tag[name]']"
     assert_select "span", text: /Removing a tag takes it off every day/
