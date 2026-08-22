@@ -8,6 +8,12 @@ default: &default
   adapter: sqlite3
   max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
   timeout: 5000
+  # Merged over the adapter's DEFAULT_PRAGMAS (WAL, synchronous=NORMAL,
+  # foreign_keys=ON, journal_size_limit, cache_size), which must stay in
+  # force — SPEC §11.4. Never override configure_connection to add pragmas.
+  pragmas:
+    mmap_size: 268435456 # 256MB
+    temp_store: MEMORY
 
 development:
   <<: *default
