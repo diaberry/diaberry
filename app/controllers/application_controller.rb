@@ -1,5 +1,6 @@
 class ApplicationController < ActionController::Base
   include Authentication
+  include SetupAuthorization
   include WindowParams
 
   allow_browser versions: :modern

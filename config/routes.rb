@@ -21,6 +21,11 @@ Rails.application.routes.draw do
   # bin/rails diaberry:recovery (SPEC §6.1).
   get "recovery/:token" => "recoveries#show", as: :recovery
 
+  # The same idea for a server nobody has claimed yet: on a gated deployment
+  # the wizard and the claim flow stay shut until someone with SSH runs
+  # bin/rails diaberry:setup_link (SPEC §6.1).
+  get "setup/:token" => "setup#show", as: :setup
+
   resource  :diary, only: :show, controller: "diary"
   resources :days,  only: :show, param: :date, constraints: { date: /\d{4}-\d{2}-\d{2}/ }
 

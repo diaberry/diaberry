@@ -4,8 +4,20 @@ class OnboardingController < ApplicationController
   layout "plain"
 
   allow_without_account
+
+  # Outermost: a stranger on a gated deployment learns nothing about whether
+  # there is an account here to find.
+  before_action :require_setup_authorization
   before_action :refuse_once_an_account_exists
   before_action :load_state
+
+  # Only the upload is worth limiting. It writes a blob to disk before any
+  # account exists, and a small VPS has little disk to spare (SPEC §6.5) — but
+  # nudging a target range is forty taps of a button, not an attack, so the
+  # rest of the wizard is left alone.
+  rate_limit to: 10, within: 1.minute,
+             if: -> { params.dig(:onboarding, :photo).present? },
+             with: -> { head :too_many_requests }
 
   def show
     @step = requested_step
@@ -63,7 +75,7 @@ class OnboardingController < ApplicationController
   # Skipping a step forgets whatever half-answer it holds.
   def skip_step
     case @step
-    when "photo" then @state.photo_signed_id = nil
+    when "photo" then forget_photo
     when "dob"   then @state.dob_day = @state.dob_month = @state.dob_year = nil
     end
     @state.save(session)
@@ -109,10 +121,19 @@ class OnboardingController < ApplicationController
     end
     return refuse_photo("That photo is larger than 5 MB. A smaller one, please.") if file.size > 5.megabytes
 
+    # A second upload replaces the first rather than stacking up behind the
+    # nightly sweep of unattached blobs.
+    forget_photo
+
     blob = ActiveStorage::Blob.create_and_upload!(io: file.open, filename: file.original_filename,
                                                  content_type: file.content_type)
     @state.photo_signed_id = blob.signed_id
     true
+  end
+
+  def forget_photo
+    @state.photo&.purge_later
+    @state.photo_signed_id = nil
   end
 
   def refuse_photo(message)

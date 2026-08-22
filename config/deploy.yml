@@ -49,6 +49,8 @@ aliases:
   shell: app exec --interactive --reuse "bash"
   logs: app logs -f
   dbc: app exec --interactive --reuse "bin/rails dbconsole"
+  # Prints the link that opens the setup wizard on a fresh, gated deployment.
+  setup-link: app exec --reuse "bin/rails diaberry:setup_link"
   # Prints a single-use link that opens the add-a-passkey ceremony.
   recovery: app exec --reuse "bin/rails diaberry:recovery"
   backup: app exec --reuse "bin/backup"

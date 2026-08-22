@@ -11,6 +11,9 @@ class AccountController < ApplicationController
 
     Account.erase!
     reset_session
+    # You were signed in a moment ago, which is proof enough to walk the wizard
+    # again — no SSH round trip to start over (SPEC §6.1).
+    allow_setup!
     redirect_to onboarding_path, notice: "Everything is gone. Diaberry is empty again."
   end
 end

@@ -14,7 +14,7 @@ class SessionsController < ApplicationController
 
     # An account with no passkey has nothing to sign in with, so offer to
     # register the first one rather than leaving the app unreachable.
-    @unclaimed = Account.unclaimed?
+    @unclaimed = claimable?
   end
 
   # Discoverable credentials, so the sign-in screen needs no username field:
@@ -49,13 +49,17 @@ class SessionsController < ApplicationController
 
   def reject(message)
     flash.now[:alert] = message
-    @unclaimed = Account.unclaimed?
+    @unclaimed = claimable?
     render :new, status: :unprocessable_entity
   end
 
   def render_rate_limited
     flash.now[:alert] = "Too many tries. Wait a minute and try again."
-    @unclaimed = Account.unclaimed?
+    @unclaimed = claimable?
     render :new, status: :too_many_requests
   end
+
+  # Offering a button that ClaimsController would refuse helps nobody: on a
+  # gated deployment the first passkey needs a setup link too (SPEC §6.1).
+  def claimable? = Account.unclaimed? && setup_authorized?
 end

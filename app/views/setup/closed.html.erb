@@ -1,0 +1,18 @@
+<% content_for :title, "Not set up yet" %>
+<div class="onboard onboard--welcome">
+  <div class="onboard__inner">
+    <div class="onboard__card onboard__card--plain">
+      <div class="onboard__step onboard__step--plain">
+        <div class="onboard__hero">
+          <%= berry_mark(84) %>
+          <span>Not set up yet.</span>
+        </div>
+        <p class="onboard__signin">
+          Setting this Diaberry up needs a link from the machine it runs on.
+          Open a terminal there and run <code>bin/kamal setup-link</code>.
+        </p>
+        <%= render "shared/flash" %>
+      </div>
+    </div>
+  </div>
+</div>

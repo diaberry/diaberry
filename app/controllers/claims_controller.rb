@@ -7,6 +7,7 @@ class ClaimsController < ApplicationController
 
   allow_without_session
 
+  before_action :require_setup_authorization
   before_action :require_unclaimed_account
 
   rate_limit to: 10, within: 1.minute, with: -> { head :too_many_requests }

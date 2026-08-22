@@ -205,6 +205,60 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_match(/does not look like a photo/, response.body)
   end
 
+  # The wizard is reachable before an account exists, so the one step that
+  # writes bytes to disk gets a ceiling of its own (SPEC §6.5).
+  test "uploading photos over and over is rate limited" do
+    11.times do
+      patch onboarding_path(step: "photo"), params: { action_name: "stay", onboarding: {
+        photo: Rack::Test::UploadedFile.new(Rails.root.join("app/assets/images/icon-192.png"),
+                                            "image/png")
+      } }
+    end
+
+    assert_response :too_many_requests
+  end
+
+  # Nudging the target range is forty taps of a button; it must not be mistaken
+  # for an attack.
+  test "the rest of the wizard is not rate limited" do
+    40.times do
+      patch onboarding_path(step: "target"), params: { onboarding: { bump: "high_down" },
+                                                       action_name: "stay" }
+    end
+
+    assert_response :redirect
+  end
+
+  # Choosing a second photo used to leave the first one on disk until the
+  # nightly sweep of unattached blobs.
+  test "a replaced photo does not linger on disk" do
+    photo = -> {
+      Rack::Test::UploadedFile.new(Rails.root.join("app/assets/images/icon-192.png"), "image/png")
+    }
+
+    patch onboarding_path(step: "photo"), params: { action_name: "stay",
+                                                    onboarding: { photo: photo.call } }
+    first = ActiveStorage::Blob.last
+
+    assert_enqueued_with job: ActiveStorage::PurgeJob do
+      patch onboarding_path(step: "photo"), params: { action_name: "stay",
+                                                      onboarding: { photo: photo.call } }
+    end
+
+    assert_not_equal first.id, ActiveStorage::Blob.last.id
+  end
+
+  test "skipping the photo step lets go of the one already chosen" do
+    patch onboarding_path(step: "photo"), params: { action_name: "stay", onboarding: {
+      photo: Rack::Test::UploadedFile.new(Rails.root.join("app/assets/images/icon-192.png"),
+                                          "image/png")
+    } }
+
+    assert_enqueued_with job: ActiveStorage::PurgeJob do
+      patch onboarding_path(step: "photo"), params: { action_name: "skip" }
+    end
+  end
+
   test "a stray string in the photo field is refused, not a crash" do
     patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia M" } }
 
