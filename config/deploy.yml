@@ -36,6 +36,10 @@ env:
     APP_ORIGIN: https://<%= ENV.fetch("DIABERRY_DOMAIN", "diaberry.example.com") %>
     WEB_CONCURRENCY: 1
     RAILS_MAX_THREADS: 5
+    # The public half of your age backup key. It belongs in `clear` precisely
+    # because it is public — there is nothing here to keep secret, and without
+    # it `kamal backup` cannot encrypt what it writes (SPEC §13.3).
+    BACKUP_PUBKEY: "<%= ENV.fetch('BACKUP_PUBKEY', '') %>"
   secret:
     - RAILS_MASTER_KEY
 
