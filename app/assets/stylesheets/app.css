@@ -973,7 +973,12 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
 .day__head{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}
 .day__title{font:var(--type-question);font-size:22px;color:var(--ink-800)}
-.day__tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:flex-end}
+/* flex:1 so that when the head wraps on a phone — back button, long date and
+   tags no longer fitting on one line — this row still spans the width it
+   landed on. Sized to its content instead, it sits at the left of that line,
+   and the pen with it; the picker is anchored to the pen's right edge and is
+   236px wide, so it would open off the left of the screen. */
+.day__tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:flex-end;flex:1}
 
 /* The design's month stepper inside a calendar dialog, and the back button
    on a day, are bordered circles — not the bare glyphs of the header pill. */
