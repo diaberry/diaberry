@@ -628,6 +628,11 @@ port_problem() { # $1 port -> reason it can't be used, or 1 if it can
   case "$1" in
     ''|*[!0-9]*) echo "that isn't a number"; return 0 ;;
   esac
+  # The port the current diaberry container publishes is never taken:
+  # this very install replaces that container, freeing it.
+  if docker port "$CONTAINER" 80 2>/dev/null | grep -q ":$1\$"; then
+    return 1
+  fi
   if holder="$(port_taken_by "$1")"; then
     if [ -n "$holder" ]; then
       echo "something already uses it ($holder)"
