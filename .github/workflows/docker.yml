@@ -59,3 +59,53 @@ jobs:
             org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # The installer, taken at its word: localhost mode, non-interactive,
+  # against the :edge that was just pushed. It must say Hooray, serve
+  # /up, mint a setup link that answers, report itself current, and
+  # survive a re-run without duplicating anything.
+  install_test:
+    needs: edge
+    runs-on: ubuntu-latest
+    permissions:
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install in localhost mode
+        run: |
+          sudo DOCKER_CONFIG="$HOME/.docker" script/install \
+            --mode=local --port=3000 --yes --channel=edge | tee install.log
+          grep -q "Hooray" install.log
+
+      - name: The app answers, and so does the setup link
+        run: |
+          curl -fsS -o /dev/null http://127.0.0.1:3000/up
+          link=$(grep -o 'http[^ ]*/setup/[^ ]*' install.log | head -1)
+          test -n "$link"
+          curl -fsSL -o /dev/null "$link"
+
+      - name: The setup link is in the log, as promised
+        run: docker logs diaberry 2>&1 | grep -q "/setup/"
+
+      - name: The updater sees an already-current install
+        run: sudo DOCKER_CONFIG="$HOME/.docker" diaberry-update | grep -q "already current"
+
+      - name: Re-running the installer duplicates nothing
+        run: |
+          sudo DOCKER_CONFIG="$HOME/.docker" script/install \
+            --mode=local --port=3000 --yes --channel=edge | grep -q "already installed"
+          test "$(docker ps -q --filter name=diaberry | wc -l)" = "1"
+
+      - name: Uninstall keeps the data volume
+        run: |
+          sudo diaberry-uninstall --yes
+          docker volume inspect diaberry_storage >/dev/null

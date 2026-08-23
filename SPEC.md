@@ -470,7 +470,7 @@ What it grants is an ordinary session, not a restricted one — the honest descr
 ### 6.2 Transport encryption
 
 - TLS terminated by Thruster (Let's Encrypt, automatic) or by a reverse proxy the user already runs — Kamal setup covers both (§13).
-- `config.force_ssl = true` (HSTS included) in production. `config.assume_ssl = true` behind a proxy.
+- `config.force_ssl = true` (HSTS included) in production. `config.assume_ssl = true` behind a proxy. One exception: an `APP_ORIGIN` that is explicitly `http://` — the installer's localhost/eval mode — turns both off, because with SSL assumed the app generates `https://` redirects onto a port serving plain http. Passkeys still work there (browsers treat localhost as a secure context), and passkeys are also why no non-localhost origin should ever be plain http.
 - Strict Content-Security-Policy: `default-src 'self'`, no external hosts at all (fonts and JS are vendored). This is cheap to keep because nothing external is ever loaded.
 
 ### 6.3 Encryption at rest

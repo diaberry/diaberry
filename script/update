@@ -1,0 +1,266 @@
+#!/bin/bash
+# diaberry-update — keeps a Diaberry install current, from the host.
+#
+# The app itself never phones anywhere (SPEC §6.5); checking for updates
+# is the operator's business, so it happens here, beside the container.
+# Installed by script/install as /usr/local/bin/diaberry-update and run
+# by a daily timer. One run:
+#
+#   1. pull the channel tag; same image as running -> note it, done
+#   2. new image -> consistent pre-update snapshot FIRST (never update
+#      without a way back; if the snapshot fails, the update is skipped)
+#   3. recreate the container from the new image, same env, same flags
+#   4. healthy -> prune the old image; not healthy -> put the old one
+#      back and try again tomorrow
+#
+# It writes storage/updater/status.json after every run, which is the
+# only bridge into the app: written from outside, read locally, no
+# network (SPEC §13.4).
+#
+#   diaberry-update              check and apply now
+#   diaberry-update --status     what happened last, and when it runs
+#   diaberry-update --off        stop the daily timer (--on undoes it)
+#   diaberry-update --rollback   put yesterday's version and data back
+#   diaberry-update --channel    show the channel; add stable|edge to change
+set -euo pipefail
+
+CONTAINER=diaberry
+
+find_conf() {
+  for dir in /etc/diaberry "$HOME/.config/diaberry"; do
+    if [ -f "$dir/install.conf" ]; then
+      CONF_DIR="$dir"
+      return 0
+    fi
+  done
+  echo "No Diaberry install found (no install.conf in /etc/diaberry" >&2
+  echo "or ~/.config/diaberry). Run the installer first." >&2
+  exit 1
+}
+
+find_conf
+# shellcheck source=/dev/null
+. "$CONF_DIR/install.conf"
+: "${DIABERRY_IMAGE:?install.conf is missing DIABERRY_IMAGE}"
+: "${DIABERRY_CHANNEL:=stable}"
+: "${DIABERRY_RUN_ARGS:?install.conf is missing DIABERRY_RUN_ARGS}"
+: "${DIABERRY_ENV_FILE:?install.conf is missing DIABERRY_ENV_FILE}"
+: "${DIABERRY_VOLUME:=diaberry_storage}"
+PREV_FILE="$CONF_DIR/previous-image"
+
+# A custom --image=ref with its own tag is followed verbatim (forks);
+# the official image gets the channel tag.
+image_ref() {
+  case "${DIABERRY_IMAGE##*/}" in
+    *:*) echo "$DIABERRY_IMAGE" ;;
+    *)   echo "$DIABERRY_IMAGE:$DIABERRY_CHANNEL" ;;
+  esac
+}
+
+running_version() {
+  docker exec "$CONTAINER" cat VERSION 2>/dev/null | tr -d '[:space:]' || echo unknown
+}
+
+image_version() {
+  docker run --rm --entrypoint cat "$1" VERSION 2>/dev/null | tr -d '[:space:]' || echo unknown
+}
+
+# {checked_at, running_version, result, detail} — SPEC §13.4. Written
+# into the data volume through the container; if no container is
+# running there is nowhere to write, and that is fine.
+write_status() {
+  result="$1"
+  # Deleting the quote and backslash characters, not escaping one.
+  # shellcheck disable=SC1003
+  detail="$(echo "$2" | tr -d '"\\' | tr '\n' ' ')"
+  printf '{"checked_at":"%s","running_version":"%s","result":"%s","detail":"%s"}\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(running_version)" "$result" "$detail" |
+    docker exec -i "$CONTAINER" sh -c \
+      'umask 0077; mkdir -p storage/updater; cat > storage/updater/status.json' \
+    2>/dev/null || true
+}
+
+start_container() { # image-or-id
+  # RUN_ARGS is a recorded list of flags, split on purpose.
+  # shellcheck disable=SC2086
+  docker run -d --name "$CONTAINER" --restart unless-stopped \
+    -v "$DIABERRY_VOLUME":/rails/storage \
+    --env-file "$DIABERRY_ENV_FILE" \
+    $DIABERRY_RUN_ARGS "$1" >/dev/null
+}
+
+wait_healthy() { # seconds
+  waited=0
+  while [ "$waited" -lt "$1" ]; do
+    if docker exec "$CONTAINER" curl -fsS -o /dev/null http://localhost/up 2>/dev/null; then
+      return 0
+    fi
+    sleep 3
+    waited=$((waited + 3))
+  done
+  return 1
+}
+
+# The consistent snapshot that makes the update reversible. Encrypted
+# and complete when a backup key exists; a plain in-volume sqlite3
+# .backup of each database otherwise. Kept until the next successful
+# update.
+pre_update_snapshot() {
+  pubkey="$(sed -n 's/^BACKUP_PUBKEY=//p' "$DIABERRY_ENV_FILE" | head -1)"
+  if [ -n "$pubkey" ]; then
+    docker exec -e BACKUP_PUBKEY="$pubkey" "$CONTAINER" bin/backup >/dev/null
+  fi
+  docker exec "$CONTAINER" sh -c '
+    umask 0077
+    mkdir -p storage/pre-update
+    for db in storage/*.sqlite3; do
+      [ -f "$db" ] || continue
+      sqlite3 "$db" ".backup storage/pre-update/$(basename "$db")"
+    done'
+}
+
+timer_cmd() { # off|on
+  if command -v systemctl >/dev/null 2>&1 && [ -d /etc/systemd/system ]; then
+    if [ "$1" = off ]; then
+      systemctl disable --now diaberry-update.timer >/dev/null 2>&1 || true
+    else
+      systemctl enable --now diaberry-update.timer >/dev/null 2>&1 || true
+    fi
+  elif [ -f "$HOME/Library/LaunchAgents/com.diaberry.update.plist" ]; then
+    if [ "$1" = off ]; then
+      launchctl unload "$HOME/Library/LaunchAgents/com.diaberry.update.plist" 2>/dev/null || true
+    else
+      launchctl load "$HOME/Library/LaunchAgents/com.diaberry.update.plist" 2>/dev/null || true
+    fi
+  fi
+}
+
+timer_state() {
+  if command -v systemctl >/dev/null 2>&1 && [ -d /etc/systemd/system ]; then
+    if systemctl is-enabled diaberry-update.timer >/dev/null 2>&1; then
+      echo "daily (systemd timer)"
+    else
+      echo "off"
+    fi
+  elif launchctl list 2>/dev/null | grep -q com.diaberry.update; then
+    echo "daily (launchd)"
+  else
+    echo "off"
+  fi
+}
+
+cmd_status() {
+  echo ""
+  echo "  Channel:   $DIABERRY_CHANNEL ($(image_ref))"
+  echo "  Running:   Diaberry $(running_version)"
+  echo "  Automatic: $(timer_state)"
+  echo ""
+  echo "  Last run:"
+  docker exec "$CONTAINER" cat storage/updater/status.json 2>/dev/null |
+    sed 's/^/    /' || echo "    (none yet)"
+  echo ""
+}
+
+cmd_rollback() {
+  [ -f "$PREV_FILE" ] || { echo "Nothing recorded to roll back to." >&2; exit 1; }
+  prev="$(cat "$PREV_FILE")"
+  echo ""
+  echo "  This recreates the previous Diaberry and restores the"
+  echo "  pre-update database snapshot. Anything entered since the"
+  echo "  update is lost."
+  echo ""
+  printf "  Type yes to continue: "
+  read -r answer </dev/tty
+  [ "$answer" = "yes" ] || { echo "Left alone."; exit 0; }
+
+  docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  docker run --rm -v "$DIABERRY_VOLUME":/rails/storage --entrypoint sh "$prev" -c '
+    for db in storage/pre-update/*.sqlite3; do
+      [ -f "$db" ] || continue
+      name=$(basename "$db")
+      cp "$db" "storage/$name"
+      rm -f "storage/$name-wal" "storage/$name-shm"
+    done'
+  start_container "$prev"
+  if wait_healthy 90; then
+    write_status "up_to_date" "rolled back by hand"
+    echo "  Rolled back and healthy."
+  else
+    echo "  Rolled back, but not healthy yet: docker logs $CONTAINER" >&2
+    exit 1
+  fi
+}
+
+cmd_update() {
+  ref="$(image_ref)"
+  docker pull "$ref" >/dev/null
+  new_id="$(docker inspect --format '{{.Id}}' "$ref")"
+  cur_id="$(docker inspect --format '{{.Image}}' "$CONTAINER" 2>/dev/null || true)"
+
+  if [ -z "$cur_id" ]; then
+    echo "No $CONTAINER container is running — re-run the installer." >&2
+    exit 1
+  fi
+
+  if [ "$new_id" = "$cur_id" ]; then
+    write_status "up_to_date" ""
+    echo "Diaberry $(running_version) — already current on $DIABERRY_CHANNEL."
+    return 0
+  fi
+
+  old_version="$(running_version)"
+  new_version="$(image_version "$ref")"
+  echo "Updating Diaberry $old_version -> $new_version ($DIABERRY_CHANNEL)."
+
+  if ! pre_update_snapshot; then
+    write_status "update_failed" "pre-update snapshot failed; update skipped"
+    echo "The pre-update snapshot failed, so nothing was touched." >&2
+    echo "Details: docker logs $CONTAINER" >&2
+    exit 1
+  fi
+
+  echo "$cur_id" > "$PREV_FILE"
+  docker rm -f "$CONTAINER" >/dev/null
+  start_container "$ref"
+
+  if wait_healthy 90; then
+    docker image rm "$cur_id" >/dev/null 2>&1 || true
+    write_status "updated_from" "$old_version"
+    echo "Updated to Diaberry $new_version and healthy."
+  else
+    tail="$(docker logs --tail 20 "$CONTAINER" 2>&1 || true)"
+    docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+    start_container "$cur_id"
+    wait_healthy 90 || true
+    write_status "update_failed" "update to $new_version failed; $tail"
+    echo "The update to $new_version did not come up healthy." >&2
+    echo "The previous version is back and your pre-update snapshot" >&2
+    echo "is kept. Tomorrow's run tries again. Details: docker logs $CONTAINER" >&2
+    exit 1
+  fi
+}
+
+case "${1:-}" in
+  "")          cmd_update ;;
+  --status)    cmd_status ;;
+  --off)       timer_cmd off; echo "Automatic updates are off. diaberry-update --on undoes this." ;;
+  --on)        timer_cmd on; echo "Automatic updates are on: daily, quietly." ;;
+  --rollback)  cmd_rollback ;;
+  --channel)
+    if [ -n "${2:-}" ]; then
+      case "$2" in
+        stable|edge) ;;
+        *) echo "Channels are stable or edge." >&2; exit 1 ;;
+      esac
+      sed -i.bak "s/^DIABERRY_CHANNEL=.*/DIABERRY_CHANNEL=\"$2\"/" "$CONF_DIR/install.conf" &&
+        rm -f "$CONF_DIR/install.conf.bak"
+      echo "Channel set to $2 — applied on the next update run."
+    else
+      echo "$DIABERRY_CHANNEL"
+    fi
+    ;;
+  *)
+    echo "Usage: diaberry-update [--status|--on|--off|--rollback|--channel [stable|edge]]" >&2
+    exit 1
+    ;;
+esac

@@ -39,6 +39,13 @@ jobs:
       - name: Scan for security vulnerabilities in pinned JavaScript
         run: bin/importmap audit
 
+  lint_shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Shellcheck the installer, updater and hooks
+        run: shellcheck script/install script/update script/backup script/uninstall docker/hooks/*
+
   lint:
     runs-on: ubuntu-latest
     steps:

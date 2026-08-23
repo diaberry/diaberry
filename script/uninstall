@@ -1,0 +1,83 @@
+#!/bin/bash
+# diaberry-uninstall — removes the container, the timers and the
+# helper scripts. Your data volume is kept unless you say so, in so
+# many words.
+set -euo pipefail
+
+CONTAINER=diaberry
+VOLUME=diaberry_storage
+PURGE=false
+YES=false
+
+for arg in "$@"; do
+  case "$arg" in
+    --purge-data) PURGE=true ;;
+    --yes)        YES=true ;;
+    *) echo "Usage: diaberry-uninstall [--purge-data] [--yes]" >&2; exit 1 ;;
+  esac
+done
+
+confirm() { # prompt
+  if [ "$YES" = true ]; then
+    return 0
+  fi
+  printf "%s [y/N] " "$1"
+  read -r answer </dev/tty
+  case "$answer" in
+    y|Y|yes) return 0 ;;
+    *)       return 1 ;;
+  esac
+}
+
+confirm "Remove Diaberry from this machine?" || { echo "Left alone."; exit 0; }
+
+# Timers first, so nothing recreates what we are removing.
+if command -v systemctl >/dev/null 2>&1 && [ -d /etc/systemd/system ]; then
+  for unit in diaberry-update diaberry-backup; do
+    systemctl disable --now "$unit.timer" >/dev/null 2>&1 || true
+    rm -f "/etc/systemd/system/$unit.timer" "/etc/systemd/system/$unit.service"
+  done
+  systemctl daemon-reload >/dev/null 2>&1 || true
+fi
+for plist in "$HOME"/Library/LaunchAgents/com.diaberry.*.plist; do
+  [ -f "$plist" ] || continue
+  launchctl unload "$plist" 2>/dev/null || true
+  rm -f "$plist"
+done
+
+docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+
+for dir in /usr/local/bin "$HOME/.local/bin"; do
+  rm -f "$dir/diaberry-update" "$dir/diaberry-backup" "$dir/diaberry-uninstall" 2>/dev/null || true
+done
+
+for dir in /etc/diaberry "$HOME/.config/diaberry"; do
+  [ -d "$dir" ] || continue
+  rm -rf "$dir"
+done
+
+echo ""
+echo "  Diaberry is uninstalled."
+
+if [ "$PURGE" = true ]; then
+  echo ""
+  echo "  --purge-data deletes the volume '$VOLUME': every reading,"
+  echo "  every note, every backup inside it. There is no undo."
+  echo ""
+  printf "  Type delete-my-data to confirm: "
+  read -r answer </dev/tty
+  if [ "$answer" = "delete-my-data" ]; then
+    docker volume rm "$VOLUME" >/dev/null
+    echo ""
+    echo "  Gone."
+  else
+    echo ""
+    echo "  Kept. The volume '$VOLUME' still holds your data."
+  fi
+else
+  echo ""
+  echo "  Your data is kept in the Docker volume '$VOLUME'."
+  echo "  Re-running the installer finds it again; deleting it for"
+  echo "  good is: diaberry-uninstall --purge-data"
+fi
+echo ""

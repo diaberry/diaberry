@@ -1,0 +1,859 @@
+#!/bin/bash
+# The Diaberry installer. One command, two questions, about a minute:
+#
+#   curl -fsSL https://raw.githubusercontent.com/diaberry/diaberry/main/script/install | sudo bash
+#
+# Re-running it is always safe: an installed machine gets a small
+# maintenance menu, an interrupted install resumes where it left off,
+# and nothing is ever duplicated. Non-interactive use (CI, automation)
+# passes the answers as flags:
+#
+#   --mode=public|tailscale|local --domain=… [--port=…]
+#   [--image=…] [--channel=stable|edge] [--no-auto-update] [--yes]
+#
+# Plain bash, runs under bash 3.2 (macOS ships it), no dependencies
+# beyond curl and docker.
+set -euo pipefail
+
+IMAGE_DEFAULT="ghcr.io/diaberry/diaberry"
+RAW_BASE="https://raw.githubusercontent.com/diaberry/diaberry/main/script"
+CONTAINER=diaberry
+VOLUME=diaberry_storage
+TAILSCALE_PORT=8385
+
+MODE=""
+DOMAIN=""
+PORT=""
+IMAGE="$IMAGE_DEFAULT"
+CHANNEL=stable
+AUTO_UPDATE=true
+ASSUME_YES=false
+
+usage() {
+  echo "Usage: install [--mode=public|tailscale|local] [--domain=…]"
+  echo "  [--port=…] [--image=…] [--channel=stable|edge]"
+  echo "  [--no-auto-update] [--yes]"
+}
+
+for arg in "$@"; do
+  case "$arg" in
+    --mode=*)         MODE="${arg#*=}" ;;
+    --domain=*)       DOMAIN="${arg#*=}" ;;
+    --port=*)         PORT="${arg#*=}" ;;
+    --image=*)        IMAGE="${arg#*=}" ;;
+    --channel=*)      CHANNEL="${arg#*=}" ;;
+    --no-auto-update) AUTO_UPDATE=false ;;
+    --yes)            ASSUME_YES=true ;;
+    --help|-h)        usage; exit 0 ;;
+    *) echo "Unknown flag: $arg" >&2; usage >&2; exit 1 ;;
+  esac
+done
+
+case "$CHANNEL" in stable|edge) ;; *)
+  echo "Channels are stable or edge." >&2; exit 1 ;;
+esac
+if [ -n "$MODE" ]; then
+  case "$MODE" in public|tailscale|local) ;; *)
+    echo "Modes are public, tailscale or local." >&2; usage >&2; exit 1 ;;
+  esac
+fi
+
+# ---------------------------------------------------------------- terminal
+
+# `curl | bash` means stdin is the script, so every prompt reads from
+# the terminal itself. No terminal and no flags means no way to ask.
+INTERACTIVE=false
+if { exec 3</dev/tty; } 2>/dev/null; then
+  INTERACTIVE=true
+fi
+
+GREEN=""
+RESET=""
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && command -v tput >/dev/null 2>&1; then
+  if [ "$(tput colors 2>/dev/null || echo 0)" -ge 8 ]; then
+    GREEN="$(printf '\033[32m')"
+    RESET="$(printf '\033[0m')"
+  fi
+fi
+
+UNICODE=false
+if [ -t 1 ]; then
+  case "${LC_ALL:-}${LC_CTYPE:-}${LANG:-}" in
+    *[Uu][Tt][Ff]*8*) UNICODE=true ;;
+  esac
+fi
+if [ "$UNICODE" = true ]; then
+  OK="✓"; NO="✗"; DOT="●"
+else
+  OK="*"; NO="x"; DOT="*"
+fi
+
+ask() { # $1 prompt, $2 default -> REPLY
+  printf '%s' "$1" >/dev/tty
+  IFS= read -r REPLY <&3 || REPLY=""
+  [ -n "$REPLY" ] || REPLY="$2"
+}
+
+confirm() { # $1 prompt (already ends with [Y/n]) -> 0 yes / 1 no
+  if [ "$ASSUME_YES" = true ]; then
+    return 0
+  fi
+  ask "$1 " "y"
+  case "$REPLY" in y|Y|yes|Yes) return 0 ;; *) return 1 ;; esac
+}
+
+need_flags() {
+  echo ""
+  echo "  There is no terminal to ask questions on. Pass the answers"
+  echo "  as flags instead:"
+  echo ""
+  echo "    --mode=public|tailscale|local --domain=… [--port=…]"
+  echo "    [--no-auto-update] [--yes]"
+  echo ""
+  exit 1
+}
+
+# ------------------------------------------------------------ failure block
+
+STEP="checking this machine"
+WHY="something in the first checks failed"
+ERRLOG="$(mktemp "${TMPDIR:-/tmp}/diaberry-install.XXXXXX")"
+CREATED_CONTAINER=false
+
+step() { # $1 step name, $2 one-sentence translation of failure
+  STEP="$1"
+  WHY="$2"
+}
+
+on_error() {
+  first="$(head -n 1 "$ERRLOG" 2>/dev/null || true)"
+  [ -n "$first" ] || first="(the command gave no error text)"
+  if [ "$CREATED_CONTAINER" = true ]; then
+    docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  fi
+  echo ""
+  echo "  $NO That didn't work: $WHY"
+  echo ""
+  echo "  What I was doing:   $STEP"
+  echo "  What said no:       $first"
+  echo ""
+  echo "  Nothing half-installed has been left behind. Fix the above"
+  echo "  and run the same command again — the installer resumes."
+  echo ""
+  echo "  Stuck? https://github.com/diaberry/diaberry/issues"
+  echo ""
+}
+trap on_error ERR
+
+# ----------------------------------------------------------------- helpers
+
+OS="$(uname -s)"
+ARCH="$(uname -m)"
+if [ "$OS" = "Darwin" ]; then
+  OS_NAME="macOS"
+  CONF_DIR="$HOME/.config/diaberry"
+  # Display text, not a path — the tilde is for the reader.
+  # shellcheck disable=SC2088
+  ENV_WHERE="~/.config/diaberry/env — mode 0600"
+else
+  OS_NAME="$OS"
+  CONF_DIR="/etc/diaberry"
+  ENV_WHERE="/etc/diaberry/env — root-only, mode 0600"
+fi
+ENV_FILE="$CONF_DIR/env"
+CONF_FILE="$CONF_DIR/install.conf"
+
+if [ "$OS" != "Darwin" ]; then
+  BIN_DIR="/usr/local/bin"
+elif [ -w /usr/local/bin ]; then
+  BIN_DIR="/usr/local/bin"
+else
+  BIN_DIR="$HOME/.local/bin"
+fi
+
+image_ref() {
+  case "${IMAGE##*/}" in
+    *:*) echo "$IMAGE" ;;
+    *)   echo "$IMAGE:$CHANNEL" ;;
+  esac
+}
+
+image_version() {
+  docker run --rm --entrypoint cat "$1" VERSION 2>/dev/null |
+    tr -d '[:space:]' || echo ""
+}
+
+container_exists()  { docker inspect "$CONTAINER" >/dev/null 2>&1; }
+container_running() {
+  [ "$(docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" = "true" ]
+}
+
+setup_link() {
+  docker exec "$CONTAINER" bin/rails diaberry:setup_link 2>/dev/null |
+    grep -o 'http[^ ]*/setup/[^ ]*' | head -1
+}
+
+app_origin() {
+  sed -n 's/^APP_ORIGIN=//p' "$ENV_FILE" 2>/dev/null | head -1
+}
+
+wait_up() { # $1 seconds
+  waited=0
+  while [ "$waited" -lt "$1" ]; do
+    if docker exec "$CONTAINER" curl -fsS -o /dev/null http://localhost/up 2>/dev/null; then
+      return 0
+    fi
+    sleep 2
+    waited=$((waited + 2))
+  done
+  return 1
+}
+
+# ------------------------------------------------------------------ banner
+
+banner() {
+  echo ""
+  if [ "$UNICODE" = true ]; then
+    while IFS= read -r line; do
+      printf '%s%s%s\n' "$GREEN" "$line" "$RESET"
+    done <<'MARK'
+         ▄▄▄▄▄▄▄▄▄▄▄
+      ▄███████████████▄
+    ▄██████████▀▀███████▄
+  ▄███████████▀  ▀████████▄
+ ▄████████████    █████████▄
+ ████▀▀▀▀▀▀▀▀      ▀▀▀▀▀▀▀▀█
+ █████▄                  ▄██
+ ████████▄            ▄█████
+ ██████████          ███████
+ █████████▀          ▀██████
+  ████████    ▄██▄    █████
+   ▀█████▀ ▄████████▄ ▀██▀
+     ▀█████████████████▀
+       ▀▀███████████▀▀
+MARK
+    echo ""
+  else
+    echo "  $DOT Diaberry"
+  fi
+  echo "  Diaberry — diabetes made simple"
+  echo ""
+  echo "  Installing takes about a minute and asks two questions."
+  echo ""
+}
+
+# --------------------------------------------------------------- reinstall
+
+maintenance_menu() {
+  version="$(docker exec "$CONTAINER" cat VERSION 2>/dev/null | tr -d '[:space:]')"
+  [ -n "$version" ] || version="?"
+  echo ""
+  echo "  Diaberry $version is already installed here and running."
+  echo ""
+  echo "    1) Update it now"
+  echo "    2) Show the setup / sign-in address"
+  echo "    3) Show backup status"
+  echo "    4) Uninstall (your data volume is kept unless you say so)"
+  echo ""
+  ask "  Choose [1/2/3/4], or Ctrl-C to leave it alone: " ""
+  case "$REPLY" in
+    1)
+      if command -v diaberry-update >/dev/null 2>&1; then
+        exec diaberry-update
+      else
+        exec "$BIN_DIR/diaberry-update"
+      fi
+      ;;
+    2)
+      link="$(setup_link || true)"
+      echo ""
+      if [ -n "$link" ]; then
+        echo "  Open this on the device you want it set up with:"
+        echo ""
+        echo "      $link"
+      else
+        echo "  This Diaberry is already claimed. Sign in at:"
+        echo ""
+        echo "      $(app_origin)"
+      fi
+      echo ""
+      ;;
+    3)
+      echo ""
+      if grep -q '^BACKUP_PUBKEY=' "$ENV_FILE" 2>/dev/null; then
+        echo "  Backups are set up. The most recent archives:"
+        echo ""
+        docker exec "$CONTAINER" sh -c \
+          'ls -lh storage/backups 2>/dev/null | tail -5' |
+          sed 's/^/    /' || echo "    (none yet)"
+      else
+        echo "  No backup key yet. Run diaberry-backup once — it prints"
+        echo "  a recovery key a single time; keep it somewhere that is"
+        echo "  not this server."
+      fi
+      echo ""
+      ;;
+    4)
+      if command -v diaberry-uninstall >/dev/null 2>&1; then
+        exec diaberry-uninstall
+      else
+        exec "$BIN_DIR/diaberry-uninstall"
+      fi
+      ;;
+    *)
+      echo ""
+      echo "  Left alone."
+      echo ""
+      ;;
+  esac
+  exit 0
+}
+
+# ---------------------------------------------------------------- preflight
+
+preflight() {
+  echo "  Checking this machine"
+  echo ""
+
+  if [ "$OS" != "Darwin" ] && [ "$(id -u)" -ne 0 ]; then
+    echo "    $NO I need root to set up services and $CONF_DIR."
+    echo ""
+    echo "  Run the same command again with sudo in front of bash."
+    echo ""
+    exit 1
+  fi
+  echo "    $OK $OS_NAME, $ARCH"
+
+  if ! command -v docker >/dev/null 2>&1; then
+    if [ "$OS" = "Darwin" ]; then
+      echo "    $NO Docker isn't installed yet — it is the only thing"
+      echo "      Diaberry needs. On a Mac, install OrbStack"
+      echo "      (orbstack.dev) or Docker Desktop, start it once,"
+      echo "      and you are ready."
+      echo ""
+      echo "  Run this installer again afterwards — it picks up where"
+      echo "  it left off."
+      echo ""
+      exit 0
+    fi
+    echo "    $NO Docker isn't installed yet — it is the only thing"
+    echo "      Diaberry needs."
+    echo ""
+    if [ "$INTERACTIVE" = false ] && [ "$ASSUME_YES" = false ]; then
+      need_flags
+    fi
+    if confirm "  Install it now using Docker's own script (get.docker.com)? [Y/n]"; then
+      echo ""
+      step "installing Docker" "Docker's install script failed"
+      curl -fsSL https://get.docker.com 2>"$ERRLOG" | sh
+      echo ""
+    else
+      echo ""
+      echo "  Install Docker, then run the same command again — the"
+      echo "  installer resumes."
+      echo ""
+      exit 0
+    fi
+  fi
+
+  step "talking to Docker" "Docker is installed but not answering"
+  if ! docker info >/dev/null 2>"$ERRLOG"; then
+    if [ "$OS" = "Darwin" ]; then
+      echo "    $NO Docker is installed but not running. Start OrbStack"
+      echo "      or Docker Desktop, then run this installer again —"
+      echo "      it picks up where it left off."
+      echo ""
+      exit 0
+    fi
+    echo "    $NO Docker is installed but not running."
+    echo ""
+    echo "  Start it and run the same command again:"
+    echo ""
+    echo "      systemctl start docker"
+    echo ""
+    exit 1
+  fi
+  docker_version="$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo "?")"
+  echo "    $OK Docker $docker_version is installed and running"
+}
+
+port_taken_by() { # $1 port -> process name or empty; 1 if free
+  if command -v ss >/dev/null 2>&1; then
+    line="$(ss -ltnp 2>/dev/null | awk -v p=":$1" '$4 ~ p"$" {print; exit}')"
+    [ -n "$line" ] || return 1
+    echo "$line" | sed -n 's/.*users:(("\([^"]*\)".*/\1/p'
+  elif command -v lsof >/dev/null 2>&1; then
+    lsof -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | awk 'NR==2 {print $1}'
+    [ -n "$(lsof -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | awk 'NR==2')" ] || return 1
+  else
+    return 1
+  fi
+}
+
+check_public_ports() {
+  for p in 80 443; do
+    if holder="$(port_taken_by "$p")"; then
+      echo ""
+      if [ -n "$holder" ]; then
+        echo "    $NO Port $p is taken by $holder. Diaberry needs both"
+      else
+        echo "    $NO Port $p is taken. Diaberry needs both"
+      fi
+      echo "      80 and 443 for its certificate."
+      echo ""
+      echo "  Stop whatever holds it, then run the same command again."
+      echo ""
+      exit 1
+    fi
+  done
+  echo "    $OK Ports 80 and 443 are free"
+}
+
+# ---------------------------------------------------------------- questions
+
+ask_mode() {
+  [ -n "$MODE" ] && return 0
+  if [ "$INTERACTIVE" = false ]; then
+    need_flags
+  fi
+  echo ""
+  echo "  How will you reach Diaberry?"
+  echo ""
+  echo "    1) On a public domain   You have a DNS name pointing here."
+  echo "    2) Over Tailscale       Private to your tailnet. Nothing"
+  echo "                            public at all — the safest default."
+  echo "    3) Just this machine    Trying it out on localhost."
+  echo ""
+  ask "  Choose [1/2/3]: " "2"
+  case "$REPLY" in
+    1) MODE=public ;;
+    3) MODE=local ;;
+    *) MODE=tailscale ;;
+  esac
+}
+
+domain_points_here() { # best effort; 0 verified, 1 could not decide
+  command -v getent >/dev/null 2>&1 || return 1
+  resolved="$(getent ahosts "$DOMAIN" 2>/dev/null | awk '{print $1}' | sort -u)"
+  [ -n "$resolved" ] || return 1
+  if command -v ip >/dev/null 2>&1; then
+    mine="$(ip -o addr 2>/dev/null | awk '{print $4}' | cut -d/ -f1)"
+  else
+    mine="$(ifconfig 2>/dev/null | sed -n 's/.*inet6\{0,1\} \([0-9a-f.:]*\).*/\1/p')"
+  fi
+  [ -n "$mine" ] || return 1
+  for addr in $resolved; do
+    case " $mine " in *" $addr "*) return 0 ;; esac
+  done
+  return 1
+}
+
+ask_public() {
+  if [ -z "$DOMAIN" ]; then
+    if [ "$INTERACTIVE" = false ]; then
+      need_flags
+    fi
+    echo ""
+    echo "  What is the domain? It must already point at this machine."
+    echo ""
+    ask "  > " ""
+    DOMAIN="$REPLY"
+    [ -n "$DOMAIN" ] || { echo ""; echo "  A public install needs a domain."; exit 1; }
+  fi
+  echo ""
+  if domain_points_here; then
+    echo "    $OK $DOMAIN points here"
+  else
+    echo "    $DOT couldn't verify from here — continuing; Let's"
+    echo "      Encrypt will refuse loudly if DNS is wrong"
+  fi
+  echo ""
+  echo "  One thing before we continue: passkeys are bound to this"
+  echo "  exact address, permanently. Changing it later invalidates"
+  echo "  every passkey. Pick the address you intend to keep."
+  echo ""
+  if ! confirm "  Use https://$DOMAIN — yes? [Y/n]"; then
+    echo ""
+    echo "  Nothing was changed. Run the same command again with the"
+    echo "  address you intend to keep."
+    echo ""
+    exit 0
+  fi
+  ORIGIN="https://$DOMAIN"
+  RUN_ARGS="-p 80:80 -p 443:443"
+}
+
+ask_tailscale() {
+  step "reading tailscale status" "tailscale is not installed or not up"
+  if ! command -v tailscale >/dev/null 2>&1 ||
+     ! status_json="$(tailscale status --json --peers=false 2>"$ERRLOG")"; then
+    echo ""
+    echo "  Tailscale isn't up on this machine yet — Diaberry needs it"
+    echo "  to be, in this mode. These two commands fix it:"
+    echo ""
+    echo "      curl -fsSL https://tailscale.com/install.sh | sh"
+    echo "      tailscale up"
+    echo ""
+    echo "  Run this installer again afterwards — it picks up where"
+    echo "  it left off."
+    echo ""
+    exit 0
+  fi
+  name="$(echo "$status_json" |
+    sed -n 's/.*"DNSName": *"\([^"]*\)".*/\1/p' | head -1 | sed 's/\.$//')"
+  if [ -z "$name" ]; then
+    echo ""
+    echo "  Tailscale is up but has no MagicDNS name for this machine."
+    echo "  Turn on MagicDNS: Tailscale admin console → DNS."
+    echo ""
+    exit 0
+  fi
+  echo ""
+  echo "  This machine's tailnet name is $name."
+  echo ""
+  echo "  One thing before we continue: passkeys are bound to this"
+  echo "  exact address, permanently. Changing it later invalidates"
+  echo "  every passkey. Pick the address you intend to keep."
+  echo ""
+  if ! confirm "  Use https://$name — yes? [Y/n]"; then
+    echo ""
+    echo "  Nothing was changed. Run the same command again when the"
+    echo "  name is the one you intend to keep."
+    echo ""
+    exit 0
+  fi
+  [ -n "$PORT" ] || PORT="$TAILSCALE_PORT"
+  ORIGIN="https://$name"
+  RUN_ARGS="-p 127.0.0.1:$PORT:80"
+}
+
+ask_local() {
+  if [ -z "$PORT" ]; then
+    if [ "$INTERACTIVE" = true ]; then
+      echo ""
+      ask "  Which port? [3000] " "3000"
+      PORT="$REPLY"
+    else
+      PORT=3000
+    fi
+  fi
+  echo ""
+  echo "  Passkeys work on localhost — browsers treat it as secure."
+  ORIGIN="http://localhost:$PORT"
+  RUN_ARGS="-p 127.0.0.1:$PORT:80"
+}
+
+# ----------------------------------------------------------------- the work
+
+write_env() {
+  umask 077
+  mkdir -p "$CONF_DIR"
+  secret=""
+  pubkey=""
+  if [ -f "$ENV_FILE" ]; then
+    secret="$(sed -n 's/^SECRET_KEY_BASE=//p' "$ENV_FILE" | head -1)"
+    pubkey="$(sed -n 's/^BACKUP_PUBKEY=//p' "$ENV_FILE" | head -1)"
+  fi
+  if [ -n "$secret" ]; then
+    echo "    $OK Found your encryption secret from last time"
+    echo "      (kept in $ENV_WHERE)"
+  else
+    step "generating the encryption secret" "no way to make random bytes"
+    secret="$(openssl rand -hex 64 2>"$ERRLOG" ||
+      head -c 64 /dev/urandom | LC_ALL=C od -An -vtx1 | tr -d ' \n')"
+    echo "    $OK Generated your encryption secret"
+    echo "      (kept in $ENV_WHERE)"
+  fi
+  {
+    echo "SECRET_KEY_BASE=$secret"
+    echo "APP_ORIGIN=$ORIGIN"
+    echo "SOLID_QUEUE_IN_PUMA=true"
+    echo "WEB_CONCURRENCY=1"
+    echo "RAILS_MAX_THREADS=5"
+    if [ "$MODE" = "public" ]; then
+      echo "TLS_DOMAIN=$DOMAIN"
+    fi
+    if [ "$MODE" = "tailscale" ]; then
+      echo "DIABERRY_GATED_SETUP=false"
+    fi
+    if [ -n "$pubkey" ]; then
+      echo "BACKUP_PUBKEY=$pubkey"
+    fi
+  } > "$ENV_FILE"
+  chmod 0600 "$ENV_FILE"
+
+  {
+    echo "DIABERRY_IMAGE=\"$IMAGE\""
+    echo "DIABERRY_CHANNEL=\"$CHANNEL\""
+    echo "DIABERRY_MODE=\"$MODE\""
+    echo "DIABERRY_RUN_ARGS=\"$RUN_ARGS\""
+    echo "DIABERRY_ENV_FILE=\"$ENV_FILE\""
+    echo "DIABERRY_VOLUME=\"$VOLUME\""
+  } > "$CONF_FILE"
+  chmod 0600 "$CONF_FILE"
+}
+
+pull_image() {
+  ref="$(image_ref)"
+  step "downloading Diaberry" "the image could not be downloaded"
+  echo ""
+  if ! docker pull "$ref" 2>"$ERRLOG"; then
+    # A copy already on this machine (docker load, an earlier pull)
+    # is a fine way to receive a privately distributed build.
+    if docker image inspect "$ref" >/dev/null 2>&1; then
+      echo "    $DOT couldn't reach the registry — using the copy"
+      echo "      already on this machine"
+      version="$(image_version "$ref")"
+      [ -n "$version" ] || version="?"
+      echo "    $OK Found Diaberry $version"
+      return 0
+    fi
+    if grep -qi "denied\|unauthorized\|authentication" "$ERRLOG"; then
+      echo ""
+      echo "  $NO This build of Diaberry is privately distributed, and"
+      echo "    this machine is not signed in to download it. Whoever"
+      echo "    gave you the installer has a download token; then:"
+      echo ""
+      echo "      echo TOKEN | docker login ghcr.io -u USER --password-stdin"
+      echo ""
+      echo "  Run the same command again afterwards — the installer"
+      echo "  resumes."
+      echo ""
+      exit 1
+    fi
+    false  # hand the original error to the failure block
+  fi
+  echo ""
+  version="$(image_version "$ref")"
+  [ -n "$version" ] || version="?"
+  echo "    $OK Downloaded Diaberry $version"
+}
+
+start_app() {
+  step "creating the data volume" "Docker could not make the volume"
+  docker volume create "$VOLUME" >/dev/null 2>"$ERRLOG"
+
+  step "starting the app" "the app could not be started"
+  if container_exists; then
+    docker rm -f "$CONTAINER" >/dev/null 2>"$ERRLOG"
+  fi
+  CREATED_CONTAINER=true
+  # RUN_ARGS is a recorded list of flags, split on purpose.
+  # shellcheck disable=SC2086
+  docker run -d --name "$CONTAINER" --restart unless-stopped \
+    -v "$VOLUME":/rails/storage \
+    --env-file "$ENV_FILE" \
+    $RUN_ARGS "$(image_ref)" >/dev/null 2>"$ERRLOG"
+  echo "    $OK Started. Your data lives in one place: the Docker"
+  echo "      volume \`$VOLUME\`."
+
+  step "waiting for the first health check" "the app never answered its health check"
+  if ! wait_up 90; then
+    docker logs "$CONTAINER" --tail 20 2>&1 | tail -20 > "$ERRLOG" || true
+    echo ""
+    echo "  The last lines of its log:"
+    echo ""
+    docker logs "$CONTAINER" --tail 20 2>&1 | sed 's/^/    /' || true
+    false
+  fi
+  CREATED_CONTAINER=false  # healthy: from here on it is an install, not debris
+  echo "    $OK Healthy — answered its first check"
+}
+
+serve_tailnet() {
+  [ "$MODE" = "tailscale" ] || return 0
+  step "asking tailscale to serve it" "tailscale serve refused"
+  if ! tailscale serve --bg "$PORT" >/dev/null 2>"$ERRLOG"; then
+    echo ""
+    echo "  $NO tailscale serve said no. If it mentioned certificates,"
+    echo "    the switch is: Tailscale admin console → DNS → HTTPS"
+    echo "    certificates. Turn it on, then run:"
+    echo ""
+    echo "      tailscale serve --bg $PORT"
+    echo ""
+    echo "  (Older tailscale builds want: tailscale serve https /"
+    echo "  http://127.0.0.1:$PORT — check tailscale serve --help.)"
+    echo ""
+    exit 1
+  fi
+  echo "    $OK Serving on your tailnet with a real certificate"
+}
+
+install_helper() { # $1 source name, $2 installed name
+  src_dir=""
+  if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+    src_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  fi
+  if [ -n "$src_dir" ] && [ -f "$src_dir/$1" ]; then
+    cp "$src_dir/$1" "$BIN_DIR/$2"
+  else
+    if ! curl -fsSL "$RAW_BASE/$1" -o "$BIN_DIR/$2" 2>"$ERRLOG"; then
+      echo ""
+      echo "  $NO Could not fetch the $2 script. If this build is"
+      echo "    privately distributed, copy the whole script folder"
+      echo "    next to the installer and run it again."
+      echo ""
+      exit 1
+    fi
+  fi
+  chmod 0755 "$BIN_DIR/$2"
+}
+
+install_timers() {
+  step "installing the helper scripts" "the helper scripts could not be installed"
+  mkdir -p "$BIN_DIR"
+  install_helper update diaberry-update
+  install_helper backup diaberry-backup
+  install_helper uninstall diaberry-uninstall
+
+  # Random minutes in the small hours, picked once — kind to the
+  # registry, and the seconds of downtime land while you sleep.
+  update_min=$((RANDOM % 60))
+  backup_min=$((RANDOM % 60))
+
+  if [ "$OS" = "Darwin" ]; then
+    step "installing the launchd jobs" "launchd would not take the jobs"
+    mkdir -p "$HOME/Library/LaunchAgents"
+    for job in update backup; do
+      if [ "$job" = "update" ] && [ "$AUTO_UPDATE" = false ]; then
+        continue
+      fi
+      if [ "$job" = "update" ]; then
+        minute=$update_min; hour=4
+      else
+        minute=$backup_min; hour=3
+      fi
+      plist="$HOME/Library/LaunchAgents/com.diaberry.$job.plist"
+      cat > "$plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.diaberry.$job</string>
+  <key>ProgramArguments</key>
+  <array><string>$BIN_DIR/diaberry-$job</string></array>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>$hour</integer>
+        <key>Minute</key><integer>$minute</integer></dict>
+</dict></plist>
+PLIST
+      launchctl unload "$plist" 2>/dev/null || true
+      launchctl load "$plist" 2>"$ERRLOG"
+    done
+  elif command -v systemctl >/dev/null 2>&1 && [ -d /etc/systemd/system ]; then
+    step "installing the systemd timers" "systemd would not take the timers"
+    for job in update backup; do
+      if [ "$job" = "update" ] && [ "$AUTO_UPDATE" = false ]; then
+        continue
+      fi
+      if [ "$job" = "update" ]; then
+        minute=$update_min; hour=4
+      else
+        minute=$backup_min; hour=3
+      fi
+      cat > "/etc/systemd/system/diaberry-$job.service" <<UNIT
+[Unit]
+Description=Diaberry $job
+
+[Service]
+Type=oneshot
+ExecStart=$BIN_DIR/diaberry-$job
+UNIT
+      cat > "/etc/systemd/system/diaberry-$job.timer" <<UNIT
+[Unit]
+Description=Diaberry nightly $job
+
+[Timer]
+OnCalendar=*-*-* 0$hour:$(printf '%02d' "$minute"):00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+    done
+    systemctl daemon-reload 2>"$ERRLOG"
+    systemctl enable --now diaberry-backup.timer >/dev/null 2>"$ERRLOG"
+    if [ "$AUTO_UPDATE" = true ]; then
+      systemctl enable --now diaberry-update.timer >/dev/null 2>"$ERRLOG"
+    fi
+  fi
+
+  if [ "$AUTO_UPDATE" = true ]; then
+    echo "    $OK Automatic updates on: daily, quietly"
+    echo "      (turn off any time: diaberry-update --off)"
+  else
+    echo "    $OK Automatic updates off, as asked"
+    echo "      (turn on any time: diaberry-update --on)"
+  fi
+}
+
+finish() {
+  step "printing the setup link" "the app would not mint a setup link"
+  link="$(setup_link || true)"
+  echo ""
+  echo "  ──────────────────────────────────────────────────────"
+  echo ""
+  echo "  Hooray — Diaberry is running."
+  echo ""
+  if [ -n "$link" ]; then
+    echo "  Open this on the device you want it set up with. The"
+    echo "  wizard inside asks six questions and takes two minutes:"
+    echo ""
+    echo "      $link"
+  else
+    echo "  Open it on the device you want it set up with:"
+    echo ""
+    echo "      $ORIGIN"
+  fi
+  echo ""
+  echo "  ──────────────────────────────────────────────────────"
+  echo ""
+  echo "  Worth doing soon:"
+  echo ""
+  echo "    · Add a second passkey (Profile → My passkeys). It is"
+  echo "      the only way back in if you lose the first device."
+  echo "    · Run \`diaberry-backup\` once. It prints a recovery key"
+  echo "      a single time — keep it somewhere that is not this"
+  echo "      server."
+  echo ""
+  echo "  Lost this link? It stays in the log until the account"
+  echo "  is claimed:  docker logs diaberry"
+  echo ""
+  if [ "$BIN_DIR" = "$HOME/.local/bin" ]; then
+    echo "  (The diaberry-* commands were put in ~/.local/bin — add"
+    echo "  it to your PATH if your shell does not know them.)"
+    echo ""
+  fi
+}
+
+# -------------------------------------------------------------------- main
+
+if container_running && [ -f "$CONF_FILE" ]; then
+  if [ "$INTERACTIVE" = true ]; then
+    maintenance_menu
+  else
+    echo "Diaberry is already installed and running here."
+    link="$(setup_link || true)"
+    [ -n "$link" ] && echo "Setup link: $link"
+    exit 0
+  fi
+fi
+
+banner
+preflight
+ask_mode
+
+case "$MODE" in
+  public)    ask_public; echo ""; check_public_ports ;;
+  tailscale) ask_tailscale ;;
+  local)     ask_local ;;
+esac
+
+echo ""
+echo "  Setting up"
+echo ""
+write_env
+pull_image
+start_app
+serve_tailnet
+install_timers
+finish

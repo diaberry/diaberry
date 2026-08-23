@@ -24,14 +24,19 @@ Rails.application.configure do
   # Store uploaded files on the local file system (see config/storage.yml for options).
   config.active_storage.service = :local
 
-  # Assume all access to the app is happening through a SSL-terminating reverse proxy.
-  # TLS is terminated by kamal-proxy (or whatever proxy the host already runs),
-  # so Rails is told the request arrived over HTTPS.
-  config.assume_ssl = true
-
-  # Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
-  # Health data never travels in the clear. HSTS comes with this (SPEC §6.2).
-  config.force_ssl = true
+  # TLS is terminated in front of the app (Thruster with TLS_DOMAIN,
+  # kamal-proxy, or tailscale serve), so Rails is told requests arrived over
+  # HTTPS and insists they do — health data never travels in the clear, and
+  # HSTS comes with force_ssl (SPEC §6.2). The one exception is an APP_ORIGIN
+  # that is explicitly plain http: the installer's just-this-machine mode.
+  # Passkeys still work there because browsers treat localhost as a secure
+  # context — and they are also why nothing beyond localhost should ever be
+  # plain http. With SSL assumed unconditionally, that mode generated
+  # https:// redirects onto a port serving plain http, which no browser can
+  # follow.
+  plain_http = ENV["APP_ORIGIN"].to_s.start_with?("http://")
+  config.assume_ssl = !plain_http
+  config.force_ssl = !plain_http
 
   # Skip http-to-https redirect for the default health check endpoint.
   # config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }

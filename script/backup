@@ -1,0 +1,75 @@
+#!/bin/bash
+# diaberry-backup — the host-side wrapper around the container's
+# bin/backup. Installed by script/install as /usr/local/bin/diaberry-backup
+# and run nightly by a timer.
+#
+# The first interactive run generates an age keypair inside the
+# container, prints the PRIVATE key exactly once, and keeps only the
+# public half. Until that has happened, the nightly timer does nothing
+# but say so — bin/backup refuses plaintext, and a key nobody saw is a
+# key nobody can restore with (SPEC §13.3).
+set -euo pipefail
+
+CONTAINER=diaberry
+
+find_conf() {
+  for dir in /etc/diaberry "$HOME/.config/diaberry"; do
+    if [ -f "$dir/install.conf" ]; then
+      CONF_DIR="$dir"
+      return 0
+    fi
+  done
+  echo "No Diaberry install found (no install.conf in /etc/diaberry" >&2
+  echo "or ~/.config/diaberry). Run the installer first." >&2
+  exit 1
+}
+
+find_conf
+# shellcheck source=/dev/null
+. "$CONF_DIR/install.conf"
+: "${DIABERRY_ENV_FILE:?install.conf is missing DIABERRY_ENV_FILE}"
+
+pubkey="$(sed -n 's/^BACKUP_PUBKEY=//p' "$DIABERRY_ENV_FILE" | head -1)"
+
+if [ -z "$pubkey" ]; then
+  # The private key is printed exactly once, so it must land in front
+  # of a person — never in a timer's journal. Existence of /dev/tty is
+  # not enough (the node is always there); only opening it proves a
+  # terminal is attached.
+  if ! { exec 3</dev/tty; } 2>/dev/null; then
+    echo "No backup key yet — run diaberry-backup once by hand to make one."
+    exit 0
+  fi
+
+  keypair="$(docker exec "$CONTAINER" age-keygen 2>/dev/null)"
+  private="$(echo "$keypair" | grep '^AGE-SECRET-KEY-')"
+  pubkey="$(echo "$keypair" | sed -n 's/^# public key: //p')"
+
+  if [ -z "$private" ] || [ -z "$pubkey" ]; then
+    echo "Could not generate a backup key inside the container." >&2
+    echo "Is Diaberry running? docker logs $CONTAINER" >&2
+    exit 1
+  fi
+
+  echo ""
+  echo "  Your backup recovery key, shown this once:"
+  echo ""
+  echo "      $private"
+  echo ""
+  echo "  Save it in your password manager — it is not stored here."
+  echo "  Without it, no backup this makes can ever be opened. Only"
+  echo "  the public half stays on this machine."
+  echo ""
+
+  umask 077
+  echo "BACKUP_PUBKEY=$pubkey" >> "$DIABERRY_ENV_FILE"
+fi
+
+docker exec -e BACKUP_PUBKEY="$pubkey" "$CONTAINER" bin/backup
+
+echo ""
+echo "  The archive lives inside the Docker volume, on this machine's"
+echo "  disk. Copying it somewhere else is the half that makes it a"
+echo "  backup — rclone, scp and restic all work; the file is"
+echo "  encrypted, so wherever it lands is fine."
+echo ""
