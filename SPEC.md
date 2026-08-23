@@ -802,7 +802,7 @@ Rails defaults: Minitest, fixtures, parallel tests.
 - **System (Capybara + headless Chrome):** onboarding happy path (fake client for the passkey); diary calendar navigation + period dialog; tagging a day + paint mode; daily scrub renders; patterns hide-days flow; appointment archive round-trip; report build → open → sections match toggles; profile range change updates diary colors.
 - **Perf test** per §11.7 (tagged `slow`, runs in CI nightly if too heavy for every push).
 
-CI (GitHub Actions, the Rails 8 generated workflow extended): rubocop-rails-omakase, brakeman, bundler-audit, importmap audit, test, system test.
+CI (GitHub Actions, the Rails 8 generated workflow extended): rubocop-rails-omakase, brakeman, bundler-audit, importmap audit, test, system test — on pull requests and on pushes to `main` and `dev`. Two more workflows hang off it: `docker.yml` builds the official image after every CI-green push to dev, and `promote.yml` is the manually-dispatched release (§13.4).
 
 ---
 
@@ -832,11 +832,15 @@ tar c /tmp/diaberry.bak storage/files | age -r $BACKUP_PUBKEY > backups/diaberry
 
 **`bin/backup` refuses to write a plaintext archive.** With no `BACKUP_PUBKEY` it exits non-zero and prints the two commands that fix it; `BACKUP_ALLOW_PLAINTEXT=1` is the deliberate, loud escape hatch. A backup script whose failure mode is a silent readable copy of every reading is the one failure mode it must not have. If `age` fails mid-pipe the partial `.age` file is removed, because a truncated archive that looks like a backup is worse than no backup.
 
+The image also carries **`/hooks/pre-backup` and `/hooks/post-restore`** for hosts that back up the data volume by copying it. (ONCE calls them by contract — verified against its source: it mounts the app volume at both `/storage` and `/rails/storage` and executes the hooks inside the container, so no path shims are needed.) `pre-backup` writes consistent `sqlite3 .backup` snapshots of every database into `storage/snapshots/`, so a volume copy always contains a database guaranteed to open even if the live file was mid-write; `post-restore` runs `db:prepare`. The Dockerfile also declares a `HEALTHCHECK` against `/up`, so a plain `docker run` reports healthy/unhealthy with no orchestrator involved.
+
 README covers: restoring, storing the boot secret (`SECRET_KEY_BASE`; `master.key` on legacy installs) + the age private key somewhere that isn't the server.
 
 ### 13.4 Updating (the future-proofing contract)
 
 - `VERSION` file displayed in Profile → About.
+- **Official image + channels.** Every CI-green push to `dev` builds `ghcr.io/diaberry/diaberry:edge` (linux/amd64 + linux/arm64, pushed with `GITHUB_TOKEN`, the source commit stamped into the `org.opencontainers.image.revision` label). Releasing is the manually-dispatched Promote workflow: it refuses unless `:edge` was built from dev HEAD (which also proves CI was green for it), tags `v<VERSION>`, **fast-forwards** main to that commit — never a merge commit, never a cherry-pick, so main is always an ancestor of dev — and retags the same digest as `:<version>` (immutable) and `:stable`. Never a rebuild: stable is byte-for-byte the image that ran on edge. `VERSION` is bumped as the last commit on dev before promoting, and Promote refuses to ship one version from two different commits.
+- **`:stable` means safe to apply unattended**: migrations forward-only, idempotent, never needing a manual step — a release that needs a human is not a release this project ships.
 - README "Updating" section: `git pull && bin/kamal deploy` (or the systemd equivalent); migrations run automatically via the Docker entrypoint.
 - Dependabot security updates on bundler + GitHub Actions (version updates off — see §6.5); CI must be green before deploying.
 - Stay on Rails defaults so `bin/rails app:update` stays trivial at each upgrade; no monkey-patches, no private-API use — this is a standing rule for all future code.

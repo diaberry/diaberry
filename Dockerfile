@@ -75,8 +75,19 @@ USER 1000:1000
 COPY --chown=rails:rails --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
 COPY --chown=rails:rails --from=build /rails /rails
 
+# Backup and restore hooks, executed inside the container by the host
+# (ONCE does this by contract; SPEC §13.3): pre-backup writes consistent
+# SQLite snapshots into the volume, post-restore runs db:prepare.
+COPY --chmod=0755 docker/hooks /hooks
+
 # Entrypoint prepares the database.
 ENTRYPOINT ["/rails/bin/docker-entrypoint"]
+
+# The image reports its own health: plain `docker run` gets a healthy/
+# unhealthy state with no orchestrator involved, and hosts that watch
+# container health (ONCE among them) get it for free.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD curl -fsS http://localhost/up || exit 1
 
 # Start server via Thruster by default, this can be overwritten at runtime
 EXPOSE 80

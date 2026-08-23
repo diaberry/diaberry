@@ -1,0 +1,8 @@
+#!/bin/bash -e
+# Run inside a fresh container after the data volume is restored from a
+# backup, before the app serves (SPEC §13.3) — ONCE calls it by contract.
+# db:prepare brings a database from an older backup up to the running code's
+# schema. The entrypoint does the same on boot, but the contract wants the
+# restored data ready before anything else touches it.
+cd /rails
+./bin/rails db:prepare

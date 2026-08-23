@@ -1,0 +1,17 @@
+#!/bin/bash -e
+# Run inside the container just before a host copies the data volume — ONCE
+# calls it by contract, and anything else may too (SPEC §13.3). A live SQLite
+# file can be mid-write, so the copied file alone might not open; .backup
+# takes a consistent snapshot even under writes. The snapshots ride along
+# inside the volume, so every volume copy contains a database guaranteed to
+# be readable. storage/snapshots/ is the thing to reach for if the live file
+# will not open after a restore.
+umask 0077
+
+storage=/rails/storage
+mkdir -p "${storage}/snapshots"
+
+for db in "${storage}"/*.sqlite3; do
+  [ -f "$db" ] || continue
+  sqlite3 "$db" ".backup '${storage}/snapshots/$(basename "$db")'"
+done

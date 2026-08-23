@@ -1,0 +1,94 @@
+# The release ritual (SPEC §13.4, README "Releasing"). Run by hand when the
+# :edge image has proven itself. It refuses unless :edge is the build of dev
+# HEAD, then tags v<VERSION>, fast-forwards main, and retags the very digest
+# that ran on edge as :<VERSION> and :stable — never a rebuild, so stable is
+# byte for byte what was tested. Bump the VERSION file in the last commit you
+# want shipped; this workflow refuses to ship a version twice.
+name: Promote
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Promote dev HEAD to main and :edge to :stable
+        run: |
+          set -euo pipefail
+          head_sha=$(git rev-parse HEAD)
+
+          # :edge must be the image built from this exact commit. The Docker
+          # workflow only builds after CI passes and stamps the source commit
+          # into the revision label, so this one check also proves CI was
+          # green for what is about to ship.
+          digest=$(docker buildx imagetools inspect "$IMAGE:edge" --format '{{json .Manifest}}' | jq -r '.digest')
+          revision=$(docker buildx imagetools inspect "$IMAGE:edge" --format '{{json .}}' \
+            | jq -r '[.. | objects | .["org.opencontainers.image.revision"]? // empty] | first // empty')
+          if [ -z "$digest" ] || [ -z "$revision" ]; then
+            echo "Could not read :edge from $IMAGE — has the Docker workflow ever run?" >&2
+            exit 1
+          fi
+          if [ "$revision" != "$head_sha" ]; then
+            echo "Refusing: :edge was built from $revision, but dev HEAD is $head_sha." >&2
+            echo "Push to dev, let CI and the Docker workflow finish, then promote." >&2
+            exit 1
+          fi
+
+          version=$(tr -d '[:space:]' < VERSION)
+          if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Refusing: VERSION file holds '$version', not a version." >&2
+            exit 1
+          fi
+
+          # Re-running after a partial failure is fine; shipping the same
+          # version from a different commit is not.
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            if [ "$(git rev-parse "v$version^{commit}")" != "$head_sha" ]; then
+              echo "Refusing: v$version already exists on another commit. Bump VERSION on dev first." >&2
+              exit 1
+            fi
+            echo "v$version already tags this commit — resuming."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "v$version" -m "Diaberry $version" "$head_sha"
+            git push origin "v$version"
+          fi
+
+          # Fast-forward only, and structurally so: an un-forced push cannot
+          # move main any other way (SPEC §13.4).
+          git fetch origin main
+          if ! git merge-base --is-ancestor origin/main "$head_sha"; then
+            echo "Refusing: main is not an ancestor of dev HEAD — that should be impossible" >&2
+            echo "under the fast-forward rule. Untangle it by hand before promoting." >&2
+            exit 1
+          fi
+          git push origin "$head_sha:refs/heads/main"
+
+          # The digest that ran on edge becomes the release — a retag, never
+          # a rebuild.
+          docker buildx imagetools create \
+            -t "$IMAGE:$version" \
+            -t "$IMAGE:stable" \
+            "$IMAGE@$digest"
+
+          echo "Shipped: $IMAGE:$version and :stable now point at $digest," \
+               "main is at $head_sha (v$version)."

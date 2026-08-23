@@ -442,6 +442,40 @@ bin/rubocop && bin/brakeman
 `SPEC.md` is the app's specification — schema, glucose math, security model,
 per-screen behavior. Code comments cite it by section (`SPEC §4.1`).
 
+### Releasing
+
+Two branches, two image tags, one rule.
+
+`dev` is the workshop: commit and break things freely. Every CI-green push
+auto-builds the official image for amd64 and arm64 and pushes it to
+`ghcr.io/diaberry/diaberry:edge` — the channel the maintainer's own install
+follows, so experiments hurt their author first.
+
+`main` is the shipped truth. Nothing is committed to it directly and nothing
+is ever cherry-picked onto it: promotion moves main forward to the tested
+dev commit, whole, by fast-forward only. Under that rule main is always an
+ancestor of dev, the branches cannot drift, and a visitor reading main reads
+exactly the code `:stable` users run. A feature that is not ready stays in
+an unmerged PR to dev — that is the only holding-back mechanism.
+
+To ship:
+
+1. Bump `VERSION` in the last commit you want shipped, and push to dev.
+2. Let CI go green; `:edge` publishes itself, and an edge-channel install
+   picks it up overnight.
+3. When it has proven itself, run the **Promote** workflow (Actions →
+   Promote → Run workflow, or `gh workflow run promote.yml`). It refuses
+   unless `:edge` was built from dev HEAD, tags `v<VERSION>`, fast-forwards
+   main, and retags the very digest that ran on edge as `:<VERSION>` and
+   `:stable` — a retag, never a rebuild, so stable is byte for byte what
+   was tested.
+
+`:stable` is a promise, not a default: it means **safe to apply
+unattended**. Migrations run on boot and must stay forward-only, idempotent
+and free of manual steps — a release that needs a human is not a release
+this project can ship. `:<version>` tags are immutable; `:edge` and
+`:stable` move.
+
 ### Design tokens
 
 The seven files under `app/assets/stylesheets/tokens/` are the design system's,

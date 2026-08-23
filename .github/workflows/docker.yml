@@ -1,0 +1,57 @@
+# Every CI-green push to dev becomes the :edge image (SPEC §13.4). the maintainer's
+# own install follows edge, so by the time a digest is promoted to :stable it
+# has already run against real data for days. Versions and :stable are never
+# built here — promote.yml retags the tested digest, byte for byte.
+name: Docker
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [dev]
+
+# A newer push supersedes an older one still building; :edge only moves
+# forward.
+concurrency:
+  group: docker-edge
+  cancel-in-progress: true
+
+jobs:
+  edge:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # provenance is off so the pushed artifact is a plain manifest list —
+      # promote.yml reads the revision label out of it to prove :edge was
+      # built from the commit being promoted.
+      - name: Build and push :edge (amd64 + arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: false
+          tags: ghcr.io/${{ github.repository }}:edge
+          labels: |
+            org.opencontainers.image.title=Diaberry
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
