@@ -810,21 +810,26 @@ serve_tailnet() {
 }
 
 install_helper() { # $1 source name, $2 installed name
+  # A local copy first (running from a checkout), then the copy baked
+  # into the image itself — docker is already signed in, so this works
+  # for privately distributed builds too — and the repo only as a
+  # last resort.
   src_dir=""
   if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
     src_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   fi
   if [ -n "$src_dir" ] && [ -f "$src_dir/$1" ]; then
     cp "$src_dir/$1" "$BIN_DIR/$2"
+  elif docker cp "$CONTAINER:/rails/script/$1" "$BIN_DIR/$2" >/dev/null 2>"$ERRLOG"; then
+    :
+  elif curl -fsSL "$RAW_BASE/$1" -o "$BIN_DIR/$2" 2>"$ERRLOG"; then
+    :
   else
-    if ! curl -fsSL "$RAW_BASE/$1" -o "$BIN_DIR/$2" 2>"$ERRLOG"; then
-      echo ""
-      echo "  $NO Could not fetch the $2 script. If this build is"
-      echo "    privately distributed, copy the whole script folder"
-      echo "    next to the installer and run it again."
-      echo ""
-      exit 1
-    fi
+    echo ""
+    echo "  $NO Could not get the $2 script — not from the running"
+    echo "    container, and not from the repository."
+    echo ""
+    exit 1
   fi
   chmod 0755 "$BIN_DIR/$2"
 }
@@ -832,9 +837,11 @@ install_helper() { # $1 source name, $2 installed name
 install_timers() {
   step "installing the helper scripts" "the helper scripts could not be installed"
   mkdir -p "$BIN_DIR"
-  install_helper update diaberry-update
+  # diaberry-update goes last: its presence is how a re-run tells a
+  # finished install from one that died half-way (see the menu gate).
   install_helper backup diaberry-backup
   install_helper uninstall diaberry-uninstall
+  install_helper update diaberry-update
 
   # Random minutes in the small hours, picked once — kind to the
   # registry, and the seconds of downtime land while you sleep.
@@ -957,7 +964,13 @@ finish() {
 
 # -------------------------------------------------------------------- main
 
-if container_running && [ -f "$CONF_FILE" ]; then
+# A running container alone is not a finished install — the one-liner
+# once died between starting the app and installing the helpers, and
+# then greeted the re-run with the maintenance menu instead of
+# finishing the job. The update helper is installed last, so its
+# presence is what "installed" means.
+if container_running && [ -f "$CONF_FILE" ] &&
+   { command -v diaberry-update >/dev/null 2>&1 || [ -x "$BIN_DIR/diaberry-update" ]; }; then
   if [ "$INTERACTIVE" = true ]; then
     maintenance_menu
   else
