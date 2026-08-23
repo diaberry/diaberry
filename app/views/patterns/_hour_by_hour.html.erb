@@ -31,7 +31,11 @@
   </div>
 
   <% if chart.any? %>
-    <div class="hour-chart">
+    <%# A finger reads this chart the way it reads the day's: drag, and the slot
+        under it answers. touch-action leaves the vertical drag to the page. %>
+    <div class="hour-chart"
+         data-action="touchstart->hour-tooltip#scrub touchmove->hour-tooltip#scrub
+                      touchend->hour-tooltip#hide touchcancel->hour-tooltip#hide">
       <svg class="chart" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::HourByHour::HEIGHT %>"
            preserveAspectRatio="none"
            role="img" aria-label="Glucose by time of day, median and spread">

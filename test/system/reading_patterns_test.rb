@@ -151,6 +151,23 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     find(".tabs a", match: :first).hover
     assert_no_selector ".chart-tip--slot", visible: true
   end
+
+  # A finger enters nothing: the first touch captures the pointer, so every
+  # later move belongs to the slot the drag started in and pointerenter fires
+  # once. On a phone the chart is read by looking up the slot under the finger,
+  # and the card that answers is a bar across the top of the plot.
+  test "on a phone a finger dragging the hour chart reads a slot out" do
+    resize_to PHONE
+    visit patterns_path
+    assert_selector ".hour-chart"
+
+    drag_across(".hour-chart", 0.62)
+
+    tip = find(".chart-tip--slot", visible: true)
+    assert_match(/\d+:\d\d (am|pm) – \d+:\d\d (am|pm)/, tip.find(".chart-tip__time").text)
+    assert_match(/\d/, tip.find(".chart-tip__value").text)
+  end
+
   # These fields are sized for onboarding's page; inside a 260px popover the
   # three of them came to 298 and the year hung out of the side.
   test "the date of birth fits inside its popover" do
@@ -186,5 +203,27 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     JS
 
     assert_in_delta heights["input"], heights["add"], 2
+  end
+
+  private
+
+  # One finger, put down inside the element and moved along it. Synthesized in
+  # the page rather than driven through the browser: Chrome only sends touch
+  # events with device emulation on, and turning that on made unrelated tests
+  # fail at random (see resize_to).
+  def drag_across(selector, fraction)
+    page.execute_script(<<~JS, selector, fraction)
+      const target = document.querySelector(arguments[0])
+      const box = target.getBoundingClientRect()
+      const clientX = box.left + box.width * arguments[1]
+      const clientY = box.top + box.height / 2
+      const touch = new Touch({ identifier: 1, target, clientX, clientY })
+      for (const kind of ["touchstart", "touchmove"]) {
+        target.dispatchEvent(new TouchEvent(kind, {
+          touches: [ touch ], targetTouches: [ touch ], changedTouches: [ touch ],
+          bubbles: true, cancelable: true
+        }))
+      }
+    JS
   end
 end

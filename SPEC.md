@@ -494,7 +494,7 @@ Stimulus controllers only, each small and testable:
 | `calendar-jump` | period picker | length chips, month/year menus, mini-calendar draft selection + preview label, Save submits GET params |
 | `tag-paint` | diary calendar | arm tags, click/drag over day cells, batches POST/DELETE to `/day_tags`, exit on Done |
 | `chart-scrub` | daily view | pointer/touch → nearest sample; desktop: floating tooltip + guide line; <860px: sticky readout bar (time, glucose, bolus, basal), tap to clear |
-| `hour-tooltip` | patterns | slot hover → median + spread tooltip |
+| `hour-tooltip` | patterns | slot hover → median + spread tooltip; on touch, the slot under the finger (a finger enters nothing, so `pointerenter` cannot answer a drag) |
 | `collapse` | rail TIR card | collapsed big-number ⇄ expanded 5-row breakdown |
 | `confirm-twice` | archive/report/tag deletes | first click writes "Really delete?" into the row's ask slot and arms the ✕, second submits |
 | `auto-submit` | report toggles, dow chips, export span, units | submit form on change (Turbo) |
@@ -615,7 +615,7 @@ Same window control as the diary. Reads raw readings for the window (≤ 92 days
 3. **Your day, in four parts:** Night 12 am–6 am, Morning 6–12, Afternoon 12–6, Evening 6–12. Tile per part: label, hours, big TIR% (green ≥70, else coral/violet by dominant excursion, butter background when off-target), note "mostly in range" / "runs low" / "runs high".
 4. **Your week:** 7 bars (Mon…Sun), height = TIR% for that weekday across the window, colored by the same rule; % above each bar.
 5. **What your tags explain:** for every tag used in the window: chip + "{n} days", **TIR on tagged days** vs "{x}% on the other days", colored green/orange by direction, and the **Hide these days / Show these days** toggle → updates `hide[]`. Empty state: *"Tag a few days in your diary and this is where you will see what they explain."*
-6. **Hour by hour:** mode pills **Usual range** (p10–90 + p25–75 + median) / **Full range** (adds p0–100 layer); Mon–Sun toggle chips filter which weekdays feed the slots (at least one always on). 48-slot layered bar chart per §4.5 with target band, axis labels at low/high/13.9. Hover/touch tooltip per slot: time span, median (bold green), "usually X to Y" or "lowest X, highest Y". Footnote "{period} in view".
+6. **Hour by hour:** mode pills **Usual range** (p10–90 + p25–75 + median) / **Full range** (adds p0–100 layer); Mon–Sun toggle chips filter which weekdays feed the slots (at least one always on). 48-slot layered bar chart per §4.5 with target band, axis labels at low/high/13.9 (2.2× taller and label-free on a phone, per §8.3). Hovering a slot opens the card above it: time span, median (bold green), "usually X to Y" or "lowest X, highest Y". Dragging a finger across it does the same by looking up the slot under the finger, and under 860px that card is a bar across the top of the plot rather than a floating one — laid over the plot, so the chart does not move out from under the finger reading it. Footnote "{period} in view".
 7. **Right rail with delta chips (§8.6):** on this tab each tile shows its ± chip vs the previous window, hover/tap opens the explainer tooltip with the recommendation text ("+4 against the 2 weeks before, when it was 68%. Better. Aim for 70% or more." etc.).
 
 ### 8.5 Appointments

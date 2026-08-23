@@ -1244,6 +1244,26 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .chart-tip--slot .chart-tip__value{color:var(--green-700)}
 .chart-tip__spread{font-size:var(--fs-13);color:var(--ink-400)}
 
+/* The phone's readout for this chart. The day has a sticky bar because a card
+   floating over a 320px plot has nowhere to be — this is that bar, laid over
+   the top of the plot rather than above it so the chart does not jump down and
+   out from under the finger reading it. Every other .chart-tip stays hidden
+   below 860px; this one is the only readout the chart has on a phone. */
+@media (max-width:859px){
+  /* The bar reads across the top of the plot, in a band kept clear for it, so
+     nothing it says is said over the bars it is describing. */
+  .hour-chart{touch-action:pan-y;padding-top:32px}
+  .hour-chart .chart-tip--slot{
+    display:flex;flex-direction:row;align-items:baseline;gap:8px;flex-wrap:wrap;
+    left:0;right:0;top:0;transform:none;white-space:normal;
+    border:none;box-shadow:none;background:var(--tint-cool);
+    border-radius:var(--radius-card);padding:5px 10px;
+  }
+  .hour-chart .chart-tip__time{font-size:var(--fs-11)}
+  .hour-chart .chart-tip__value{font-size:var(--fs-15)}
+  .hour-chart .chart-tip__spread{font-size:var(--fs-11);margin-left:auto}
+}
+
 /* A field with a button beside it: 16px in an 11x18 field, and a button padded
    to match. Left alone it is a 49px input against a 33px pill. */
 .field-row .input{font-size:var(--fs-16);padding:11px 18px;flex:1 1 auto;min-width:0}
