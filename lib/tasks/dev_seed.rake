@@ -133,7 +133,8 @@ namespace :dev do
 
     ActiveRecord::Base.transaction do
       [ DayTag, Tag, DayStat, GlucoseReading, Treatment, BasalProfile,
-        Question, Appointment, Report, Passkey, NightscoutConnection, User ].each(&:delete_all)
+        Question, Appointment, Report, Device, Passkey, NightscoutConnection,
+        User ].each(&:delete_all)
     end
     ActiveStorage::Attachment.delete_all
     ActiveStorage::Blob.delete_all
