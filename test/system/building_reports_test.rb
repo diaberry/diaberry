@@ -182,7 +182,10 @@ class BuildingReportsTest < ApplicationSystemTestCase
 
     visit reports_path
     find(".archive-row__remove").click
-    assert_text "Really delete?"
+    # The same slot, in the same place, as a filed visit's — see the twin of
+    # this assertion in FilingVisitsTest.
+    assert_selector ".archive-row.is-armed .archive-row__ask", text: "Really delete?"
+    assert_no_selector ".archive-row.is-armed .archive-row__period", visible: true
     find(".archive-row.is-armed .archive-row__remove").click
 
     assert_text "That report is gone."

@@ -1258,7 +1258,20 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .archive-row__date{font-size:var(--fs-15);color:var(--ink-800)}
 .archive-row__period{font-size:var(--fs-13);color:var(--ink-400)}
 .archive-row__tir{margin-left:auto;font-size:var(--fs-13);color:var(--ink-600)}
-.archive-row.is-armed .archive-row__tir{color:var(--coral-500);font-weight:var(--fw-semibold)}
+/* The two-step delete asks in the same place on a filed visit and on a report:
+   at the right end of the row, next to the ✕ that will do it. The question
+   takes over from the row's detail line rather than sitting beside it, so the
+   row keeps its height and reads as one thing being asked. It is the same slot
+   in both markups — the label the confirm-twice controller writes into — and
+   empty otherwise, which is what :empty is for. */
+.archive-row__ask{
+  margin-left:auto;font-size:var(--fs-13);
+  color:var(--coral-500);font-weight:var(--fw-semibold);white-space:nowrap;
+}
+.archive-row__ask:empty{display:none}
+.archive-row.is-armed .archive-row__period,
+.archive-row.is-armed .archive-row__tir{display:none}
+.archive-row.is-armed .archive-row__remove{color:var(--coral-500)}
 .archive-row__remove{
   appearance:none;background:none;border:none;padding:6px 8px;cursor:pointer;
   color:var(--ink-300);font-size:var(--fs-13);flex:none;

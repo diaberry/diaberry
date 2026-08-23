@@ -103,6 +103,24 @@ class FilingVisitsTest < ApplicationSystemTestCase
     assert_equal [ "Second", "First" ], Question.ordered.map(&:text)
   end
 
+  # A filed visit and a made report are deleted the same way: the ✕ arms, the
+  # row asks at its right end in place of its detail line, and the second click
+  # does it. The twin of this assertion is in BuildingReportsTest.
+  test "a filed visit is deleted in two clicks, the way a report is" do
+    visit appointment_desk_path
+    fill_in "agreed_text", with: "Filed."
+    click_on "Archive"
+
+    find(".archive-row__remove").click
+
+    assert_selector ".archive-row.is-armed .archive-row__ask", text: "Really delete?"
+    assert_no_selector ".archive-row.is-armed .archive-row__tir", visible: true
+    find(".archive-row.is-armed .archive-row__remove").click
+
+    assert_no_selector ".archive-row"
+    assert_equal 0, Appointment.count
+  end
+
   test "the agreed note on a filed visit saves itself" do
     visit appointment_desk_path
     fill_in "agreed_text", with: "Initial note."

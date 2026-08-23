@@ -494,7 +494,7 @@ Stimulus controllers only, each small and testable:
 | `chart-scrub` | daily view | pointer/touch → nearest sample; desktop: floating tooltip + guide line; <860px: sticky readout bar (time, glucose, bolus, basal), tap to clear |
 | `hour-tooltip` | patterns | slot hover → median + spread tooltip |
 | `collapse` | rail TIR card | collapsed big-number ⇄ expanded 5-row breakdown |
-| `confirm-twice` | archive/report/tag deletes | first click swaps ✕ → "Really delete?", second submits |
+| `confirm-twice` | archive/report/tag deletes | first click writes "Really delete?" into the row's ask slot and arms the ✕, second submits |
 | `auto-submit` | report toggles, dow chips, export span, units | submit form on change (Turbo) |
 | `avatar-preview` | onboarding, profile | file input → instant preview |
 | `poll` | backfill progress | refresh a Turbo frame every 3 s until done |
@@ -615,7 +615,7 @@ Same window control as the diary. Reads raw readings for the window (≤ 92 days
 - **What I want to ask** — count badge ("{n} to ask"), list of questions: checkbox (✓ strikes through), inline click-to-edit (Enter/blur commits, Esc cancels), ↑ reorder, ✕ remove. Add row: pill input + Add (Enter works). *"Add to reports"* link → report builder with the visit section on.
 - **Last time** — only when an archive exists: latest appointment's date, "What they said" text, and its questions each with an **Ask again** link (re-adds to the open list; label flips to "On my list").
 - **After the visit** — textarea (*"What did they say? Write it down before you forget."*) + **Archive** button (enabled when there's text or open questions). Archive = `POST /appointments`: freezes `visited_on = today`, current window's `period_label`, `stats_snapshot` (TIR, avg, insulin/day, variability, sensor wear), `questions_text`, `agreed_text`; then clears the questions list and the textarea.
-- **Archive list** — rows: date · period · "{tir}% in range", click to open, ✕ with confirm-twice delete.
+- **Archive list** — rows: date · period · "{tir}% in range", click to open, ✕ with confirm-twice delete. Armed, the row's detail gives way to a coral **"Really delete?"** at its right end and the ✕ turns coral — the same slot, in the same place, as a made report's row (§8.7).
 
 **Past-visit view (`/appointments/:id`):** Back button, *"You saw them on {date}"*, note that the numbers are frozen, snapshot stat tiles, "What I asked" (read-only), "What we agreed" — an **editable** textarea that autosaves (debounced PATCH).
 
@@ -640,7 +640,7 @@ Delta chips (Patterns only): ±value pill, green/butter/grey by better/worse/neu
 - *"Select what is included"* disclosure → six toggle rows (title + note): My details / Glucose profile / Diary / Daily charts / Patterns / My questions.
 - Window control reuses the shared period params. **Guardrail: the "Daily charts" section is only offered for windows ≤ 31 days** (toggle disabled with a note otherwise).
 - **Make report** (disabled at zero sections) → creates the `Report` (title by preset match: "Clinic visit summary" / "My full record" / joined section titles; freezes `questions_snapshot`) → redirects to the viewer.
-- **Reports I have made** — list rows (title, "{period} · made {date}") with Open + confirm-twice delete.
+- **Reports I have made** — list rows (title, "{period} · made {date}") with Open + confirm-twice delete, armed exactly as a filed visit's row is (§8.5).
 
 **Viewer (`/reports/:id`):** full-width page (rail hidden). Sections in order, each behind its toggle:
 

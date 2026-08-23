@@ -7,9 +7,10 @@
         <%= link_to appointment_path(visit), class: "archive-row__open" do %>
           <span class="archive-row__date"><%= l visit.visited_on, format: "%-d %b %Y" %></span>
           <span class="archive-row__period"><%= visit.period_label %></span>
-          <span class="archive-row__tir" data-confirm-twice-target="label">
-            <%= visit.tir_stat || "—" %> in range
-          </span>
+          <span class="archive-row__tir"><%= visit.tir_stat || "—" %> in range</span>
+          <%# Empty until the ✕ is armed: the same slot, in the same place, on
+              both this row and a report's. %>
+          <span class="archive-row__ask" data-confirm-twice-target="label"></span>
         <% end %>
         <%= button_to "✕", appointment_path(visit), method: :delete,
               class: "archive-row__remove", form_class: "ask-row__form",
