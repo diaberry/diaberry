@@ -33,6 +33,7 @@
   <% if chart.any? %>
     <div class="hour-chart">
       <svg class="chart" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::HourByHour::HEIGHT %>"
+           preserveAspectRatio="none"
            role="img" aria-label="Glucose by time of day, median and spread">
         <rect x="46" y="8" width="954" height="336" fill="var(--tint-cool)"/>
         <rect x="46" y="<%= chart.band_y %>" width="954" height="<%= chart.band_height %>" fill="var(--white)"/>

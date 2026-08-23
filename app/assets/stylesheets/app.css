@@ -1098,6 +1098,43 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .scrub-bar{display:none !important}
 }
 
+/* ------------------------------------------------ the phone's charts */
+
+/* An SVG that keeps its proportions gets as tall as it is wide, and a phone
+   gives these plots about 320px of width: the day's glucose was 71px high and
+   its basal 35px, a day squeezed into a ribbon with nowhere to put a finger.
+   Below 700px each plot is stretched to 2.2x its drawn height — every other
+   rule in this block follows from that one number.
+   aspect-ratio does the stretching rather than a fixed height, so the factor is
+   the same on a 320px phone and a 690px tablet and the counter-scale below is
+   exact at both. It needs preserveAspectRatio="none" on the element to have any
+   effect; with the height left to the viewBox, as it is above 700px, the
+   attribute changes nothing. */
+@media (max-width:699px){
+  .day-charts .chart--glucose{aspect-ratio:1000/484}  /* 220 x 2.2 */
+  .day-charts .chart--bolus{aspect-ratio:1000/264}    /* 120 x 2.2 */
+  .day-charts .chart--basal{aspect-ratio:1000/242}    /* 110 x 2.2 */
+  .hour-chart .chart{aspect-ratio:1000/792}           /* 360 x 2.2 */
+
+  /* A stretched circle is an egg. Each dot is scaled back about its own centre,
+     which leaves it where it was and round again — the trace gains the height,
+     not the dots. */
+  .day-charts .chart--glucose circle{
+    transform:scaleY(calc(1 / 2.2));
+    transform-box:fill-box;transform-origin:center;
+  }
+  /* The basal step is the one stroked path here, and a non-uniform scale makes
+     its horizontal runs three times the weight of its risers. A stroke that
+     does not scale is one width all the way round. */
+  .day-charts .chart--basal path[stroke]{vector-effect:non-scaling-stroke;stroke-width:1.2}
+
+  /* 12 units of type inside a 320px-wide viewBox is under 4px tall, which no
+     stretch was ever going to rescue. The numbers leave the phone charts and
+     the scrub bar answers instead — which is how you read a value on a phone
+     anyway (SPEC §8.3). The report's charts keep theirs: it is a document. */
+  .day-charts .chart__axis,.hour-chart .chart__axis{display:none}
+}
+
 .tag-chip.is-armed{background:var(--coral-500);border-color:var(--coral-500);color:var(--white)}
 .tag-chip.is-armed .tag-chip__remove{color:var(--white)}
 
@@ -1486,3 +1523,37 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 /* The preview strip is drawn at 560 units wide; letting it stretch past that
    scales its axis labels up with it. */
 .range-preview{max-width:560px}
+
+/* -------------------------------------------------- 17 a short viewport */
+/* A phone held sideways is 390px tall, and the chrome above the content was
+   drawn for a screen twice that: header, tabs, a heading and a hint came to
+   295px of the 390, so the first chart started below the fold on a screen wide
+   enough to draw it well. Everything vertical tightens on a short viewport —
+   the mark goes, the paddings and the rhythm come in, the type steps down one
+   size — which puts the glucose plot back on the first screen. Keyed to the
+   height alone: a short desktop window has the same problem. */
+@media (max-height:560px){
+  .app-header{padding:8px 0 6px}
+  .app-header .app-header__mark{display:none}
+  .card{padding:16px 22px 22px}
+  .card__body{padding-top:10px}
+  .tabs a{padding:0 2px 6px;font-size:var(--fs-15)}
+  .tabs{gap:var(--space-6)}
+  .stack-8{gap:var(--space-5)}
+  .stack-6{gap:var(--space-4)}
+  .day__title{font-size:var(--fs-18)}
+  .day-charts__stack{gap:16px}
+  .chart-block{gap:var(--space-1)}
+  /* Sideways a phone is 844px wide, and a chart that keeps its proportions is
+     then 172px tall — three of them are two and a half screens of scrolling.
+     They lie down instead: the same drawing, squat, so the whole glucose plot
+     is on the first screen. Under a fifth of a squash, which the axis numbers
+     wear and the dots do not show. */
+  .day-charts .chart--glucose{aspect-ratio:1000/180}
+  .day-charts .chart--bolus{aspect-ratio:1000/100}
+  .day-charts .chart--basal{aspect-ratio:1000/92}
+  .hour-chart .chart{aspect-ratio:1000/300}
+  /* The card no longer has to reach a screenful: on a screen this short that is
+     most of the scroll spent on one empty white box. */
+  .layout > .card{min-height:0}
+}

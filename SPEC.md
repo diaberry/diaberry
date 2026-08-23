@@ -479,6 +479,7 @@ One application layout:
 - Content card (`.card`, radius-page, shadow-card) + right rail (`320px`, `258px` under 1200px, stacked full-width grid under 860px; sticky top otherwise).
 - Footer berry logo on phones (<700px).
 - Viewport breakpoints: **480, 520, 560, 600, 640, 700, 860, 1160, 1200** — plain CSS media queries. The two real *behavior* switches — phone calendar vs desktop calendar, tooltip vs scrub — key off 700px and 860px.
+- One **height** query, at 560px, for a phone held sideways (and for any short window): the berry goes, the paddings and the vertical rhythm come in, the type steps down a size, the content card stops reaching for a screenful, and the day's charts lie down (§8.3). Without it the chrome above the charts came to 295px of a 390px-tall viewport.
 - Anything centred in the viewport is measured in `dvh`, not `vh`: an iOS home-screen app counts the status bar in `100vh` but starts the page below it, so the welcome card sat half a status bar low. `vh` stays first as the fallback, and the welcome screen pads by `env(safe-area-inset-*)` so its centre is the middle of what you can see.
 
 ### 7.3 JavaScript budget
@@ -593,7 +594,15 @@ Three stacked, time-aligned SVG charts (x = 00:00–24:00, gridlines every 3 h, 
 2. **Bolus** (1000×120): baseline, one bar per manual bolus/SMB-visible dose (width 7, height ∝ units against the day max, min 2), axis labels max/0, header note "{n} boluses · {units} U".
 3. **Basal rate** (1000×110): step path + area fill from the §5.7 segments, axis 0–2.6 U/h (raise the scale if any segment exceeds it), note "{units} U delivered".
 
-Interactions: desktop ≥860px — per-chart hover tooltip + vertical guide (glucose: time + colored value; bolus: nearest bar within 26px, time + units; basal: rate + segment span). Under 860px — the **scrub**: touch-drag anywhere across the chart stack shows a sticky readout bar above (time · glucose colored by bucket · bolus within ±15 min · basal rate), tap the bar to clear; hint text *"Drag across the charts to read your day."* until first use. Landscape phones simply get the wider viewport (no special mode — the responsive layout is the feature).
+Interactions: desktop ≥860px — per-chart hover tooltip + vertical guide (glucose: time + colored value; bolus: nearest bar within 26px, time + units; basal: rate + segment span). Under 860px — the **scrub**: touch-drag anywhere across the chart stack shows a sticky readout bar above (time · glucose colored by bucket · bolus within ±15 min · basal rate), tap the bar to clear; hint text *"Drag across the charts to read your day."* until first use.
+
+**How tall a chart is.** An SVG that keeps its viewBox proportions is as tall as the screen is wide, which on a phone made the glucose plot 71px and the basal 35px — a day squeezed into a ribbon, with no room for a finger. So each plot carries `preserveAspectRatio="none"` and CSS gives it an `aspect-ratio` where the shape of the screen calls for one:
+
+- **Under 700px:** 2.2× the drawn height (glucose 1000×484, bolus 1000×264, basal 1000×242). The dots are scaled back about their own centres so the trace gains the height and the dots stay round; the basal step gets a non-scaling stroke so its runs and its risers are one weight. The axis numbers are dropped — 12 viewBox units is under 4px on a phone whatever the height — and the scrub bar is the phone's readout for a value.
+- **Shorter than 560px (a phone on its side):** laid down instead — glucose 1000×180, bolus 1000×100, basal 1000×92 — so the whole glucose plot is on the first screen. The axis numbers stay; a fifth of a squash is something type can wear.
+- **Otherwise:** the viewBox decides, and `preserveAspectRatio` changes nothing.
+
+The report's charts are never restretched: a document is read at the width it prints at.
 
 Right rail: same tiles, computed for this single day ("Insulin that day").
 

@@ -12,7 +12,7 @@
   </div>
 
   <svg class="chart chart--glucose" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::DayTrace::HEIGHT %>"
-       role="img" aria-label="Glucose through the day">
+       preserveAspectRatio="none" role="img" aria-label="Glucose through the day">
     <rect x="46" y="8" width="954" height="196" fill="var(--tint-cool)"/>
     <rect x="46" y="<%= trace.band_y %>" width="954" height="<%= trace.band_height %>" fill="var(--white)"/>
 

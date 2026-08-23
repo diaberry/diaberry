@@ -6,6 +6,10 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   DESKTOP = [ 1440, 1000 ].freeze
   TABLET  = [ 768, 1000 ].freeze
   PHONE   = [ 390, 844 ].freeze
+  # The same phone on its side. The window is taller than the 420 asked for once
+  # Chrome's own chrome is deducted, so tests here assert what a short viewport
+  # does rather than where a particular pixel lands.
+  PHONE_SIDEWAYS = [ 844, 420 ].freeze
 
   # WebAuthn binds credentials to an origin, and an RP ID has to be a domain
   # name — so the test server answers on localhost at a fixed port.

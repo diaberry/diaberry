@@ -71,6 +71,45 @@ class ReadingADayTest < ApplicationSystemTestCase
     within(".scrub-bar") { assert_match(/\d+:\d\d (am|pm)/, find(".scrub-bar__time").text) }
   end
 
+  # A chart that keeps its proportions is 71px tall on a phone: a day squeezed
+  # into a ribbon, with no room to put a finger. It is stretched below 700px,
+  # and the dots are scaled back so the trace gains the height, not the dots.
+  test "on a phone the charts are tall enough to read and to drag on" do
+    resize_to PHONE
+    visit day_path(@date)
+
+    shape = page.evaluate_script(<<~JS)
+      (() => {
+        const plot = document.querySelector('.chart--glucose').getBoundingClientRect()
+        const dot = document.querySelector('.chart--glucose circle').getBoundingClientRect()
+        return { ratio: plot.height / plot.width, dot: dot.width / dot.height }
+      })()
+    JS
+
+    assert_operator shape["ratio"], :>=, 0.4,
+                    "the phone's glucose chart should be tall, not a ribbon"
+    assert_in_delta 1.0, shape["dot"], 0.15, "a stretched dot should still be round"
+  end
+
+  # Sideways the same phone is 390px tall, and the chrome above the charts came
+  # to 295 of it. On a short viewport the charts lie down instead.
+  test "a short viewport gets squat charts and no berry" do
+    resize_to PHONE_SIDEWAYS
+    visit day_path(@date)
+
+    assert_no_selector ".app-header__mark", visible: true
+
+    ratio = page.evaluate_script(<<~JS)
+      (() => {
+        const plot = document.querySelector('.chart--glucose').getBoundingClientRect()
+        return plot.height / plot.width
+      })()
+    JS
+
+    # 0.18 laid down against the 0.22 the viewBox draws.
+    assert_operator ratio, :<=, 0.20, "a short viewport should lay the chart down"
+  end
+
   # The head always wraps on a phone. The tag row takes the line under the date
   # rather than hanging off the right of it.
   test "on a phone the day's tags take their own line" do

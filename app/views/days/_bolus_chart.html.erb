@@ -6,7 +6,7 @@
   </div>
 
   <svg class="chart chart--bolus" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::BolusBars::HEIGHT %>"
-       role="img" aria-label="<%= bolus.note %>">
+       preserveAspectRatio="none" role="img" aria-label="<%= bolus.note %>">
     <rect x="46" y="8" width="954" height="92" fill="var(--tint-cool)"/>
     <% Charts::DayGeometry.grid_lines.each do |x| %>
       <line x1="<%= x %>" y1="8" x2="<%= x %>" y2="100" stroke="var(--border-hairline)" stroke-width="1"/>
