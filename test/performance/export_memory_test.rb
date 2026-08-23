@@ -17,7 +17,6 @@ class ExportMemoryTest < ActionDispatch::IntegrationTest
     @user = create_user_with_passkey(timezone: "UTC")
     Current.user = @user
     sign_in_with_passkey
-    @cookie = session_cookie
     seed_five_years
   end
 
@@ -86,9 +85,15 @@ class ExportMemoryTest < ActionDispatch::IntegrationTest
   end
 
   # Calls the app through Rack so the body arrives as the Enumerator the
-  # controller built, rather than as a buffered string.
+  # controller built, rather than as a buffered string. Exports are POSTs that
+  # carry a fresh WebAuthn assertion (SPEC §6.1), so each walk mints a proof
+  # first and sends the session cookie now holding its challenge.
   def walk(path, &block)
-    env = Rack::MockRequest.env_for("http://www.example.com#{path}", "HTTP_COOKIE" => @cookie)
+    proof = passkey_proof
+    env = Rack::MockRequest.env_for("http://www.example.com#{path}",
+                                    method: "POST",
+                                    params: { credential: proof },
+                                    "HTTP_COOKIE" => session_cookie)
     status, _headers, body = Rails.application.call(env)
 
     assert_equal 200, status, "the export should have been served"
