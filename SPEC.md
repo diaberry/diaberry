@@ -98,6 +98,23 @@ nickname      string          — "MacBook", "iPhone" — user-editable
 last_used_at  datetime
 ```
 
+### 3.2b `devices` — one row per sign-in
+
+```
+user_id           references
+passkey_id        references (nullable) — which credential opened it; null for a recovery link
+token             string, unique  — the only thing the session cookie carries
+name              string          — "iPhone", "Mac", from the user agent
+browser           string          — "Safari", "Chrome", "Home screen app" (nullable)
+ip_address        text   🔒       — the address the sign-in came from
+user_agent        text   🔒       — the whole string, kept for the two guesses above
+authenticated_at  datetime        — when the passkey was proved; the thirty days run from here
+last_seen_at      datetime        — touched at most every 5 minutes (Device::SEEN_EVERY)
+```
+
+- One row per sign-in, not per machine: Safari and the home-screen app on the same phone are two sessions, and the user agent is what tells them apart in the list.
+- `Device` is deliberately not called `Session`, so that `session[...]` (the cookie) and the row are never confused in the same file. See §6.1.
+
 ### 3.3 `nightscout_connections` — one row
 
 ```
@@ -228,6 +245,7 @@ questions_snapshot text 🔒 — frozen copy of open questions at creation (for 
 
 ```
 User 1—n Passkey
+User 1—n Device        (Passkey 1—n Device, dependent: :destroy)
 User 1—1 NightscoutConnection
 GlucoseReading, Treatment, BasalProfile, DayStat, Tag/DayTag,
 Question, Appointment, Report — all global (single-user app, no user_id needed
@@ -398,11 +416,24 @@ end
 
 **Login (`/session/new`):**
 1. `POST /session/options` → `options_for_get(user_verification: "required")` — discoverable-credential flow, no username field on the login screen: one button, *"Sign in with your passkey"*.
-2. `navigator.credentials.get()` → `POST /session` → verify signature + sign_count against the stored `Passkey` → `session[:user_id] = user.id`, `last_used_at` touched.
+2. `navigator.credentials.get()` → `POST /session` → verify signature + sign_count against the stored `Passkey` → open a `Device` for this sign-in and put its token in the cookie, `last_used_at` touched.
 
-**Session rules:** Rails encrypted cookie session; `SameSite=Lax`, `Secure`, `HttpOnly`; absolute re-auth after 30 days (store `authenticated_at`, require fresh passkey after expiry). Log out = `reset_session`.
+**Session rules.** A session is a `devices` row (§3.2b) plus its token in the Rails encrypted cookie; `SameSite=Lax`, `Secure`, `HttpOnly`, and — the part that is easy to leave out — **`expire_after`**, set from `Diaberry::SESSION_MAX_AGE` in `config/initializers/session_store.rb`. Rails' default writes the session cookie with no `Expires`, which makes it a browser-session cookie: discarded when the window closes, and on iOS every time the system evicts a home-screen web app. Thirty days of server-side session were unreachable for exactly that reason — the proof was thrown away first, and every open asked for the passkey again.
 
-**Revocation.** An encrypted cookie cannot be cancelled one device at a time, so removing a passkey moves a line instead: `users.sessions_valid_from`. Every session whose `authenticated_at` predates it is refused from the next request onwards. The session doing the removing is restamped, because the device in your hand has just proved itself and bouncing it would be theatre. Without this, "remove this passkey" looked like revoking access while the device it belonged to stayed signed in for the rest of its thirty days.
+Two gates, one duration, and both are needed:
+
+- The **cookie's** expiry, so the browser keeps it across restarts rather than for the afternoon.
+- The **row's** `authenticated_at`, checked on every request against `Device::MAX_AGE` (the same constant). This is the one that decides: a cookie copied out of a browser and replayed gets nowhere, and the row it names is deleted on the spot.
+
+`Current.device` holds the row for the request, beside `Current.user`. Log out destroys its own row and calls `reset_session`; every other device is untouched. `CleanupJob` deletes rows past thirty days so the list never claims a device is signed in when it is not.
+
+**Revocation.** Deleting the row *is* the revocation: the cookie on that device still decrypts, but the gate it names is gone, so its next request is refused. Three ways in:
+
+- **Profile → "Devices signed in"** (§8.8): every session with what it was read with, the address it came from, and when it last asked for a page, `· this device` on the one you are holding, and **Revoke** on the others (two-click confirm, as everywhere else). This is the answer to "my Mac was stolen, sign it out from my phone".
+- **"Sign out my other devices"** — everything but the device in your hand, which has just proved itself.
+- **Removing a passkey** ends the sessions that credential opened, and only those — `Passkey has_many :devices, dependent: :destroy`. The device doing the removing is detached from the credential first rather than bounced. Note what this cannot do: an iCloud Keychain passkey is *one* credential synced across your devices, so removing it takes your own access with it. Against a stolen device the levers are the two above, plus Apple's own (erase the device / remove it from the Apple ID), which is the only thing that takes the synced credential away.
+
+There is no `users.sessions_valid_from` any more. It was a single line that cut every other session at once and only ever moved as a side effect of deleting a passkey; the table replaces it with something a person can look at.
 
 **Rate limiting:** Rails 8 built-in — `rate_limit to: 10, within: 1.minute` on `SessionsController` and `PasskeysController` option/verify endpoints.
 
@@ -677,6 +708,7 @@ Sections top to bottom (all inline-editable, Turbo-submitting):
 3. **My tags:** chip list with ✕ (confirm-twice; warns it removes the tag from every day) + add input.
 4. **Where my data comes from:** status dot + line ("Connected to Nightscout, last synced 2 hours ago" / error message), URL + secret fields with **Save/Connect** (re-runs probe §5.3), and a **Refresh now** button → `POST /nightscout_connection/refresh` (enqueues sync; button shows "Refreshing…" via Turbo until the job bumps `last_synced_at`).
 5. **My passkeys:** list (nickname, added date, last used) + rename, remove (blocked at one remaining), **Add a passkey** — encourages a second device.
+5b. **Devices signed in:** one row per session (§3.2b, §6.1) — device name, `· this device` on the current one, and beneath it *"{browser} · {address} · Active {when}"*. **Revoke** (confirm-twice) on every row but this one, and **Sign out my other devices** below the list when there is more than one. Deliberately no city: turning an address into a place needs either a request to somebody else's server or a geo database in the repo, and this app ships neither (§2, §7.4) — on a tailnet or a home LAN the address is the more useful half anyway. Revoking is `DELETE /devices/:id`; the whole list but you is `DELETE /devices`.
 6. **Export my data:** span chips (2 weeks / 1 month / 3 months / 6 months / 12 months / Everything) + range preview; **Download CSV** (glucose readings: `date,time,glucose,unit` in display units — streamed with `find_each`, never buffered) and **Download JSON** (full portability: profile minus secrets, readings, treatments, tags, day_tags, questions, appointments, reports metadata — streamed).
 7. **About this app:** "Diaberry {version from a VERSION file}" — no update button (updates = deploy).
 8. **The units I use:** mmol/L ⇄ mg/dL radios; changing re-renders everything (stored data untouched) and triggers no recompute (buckets are mg/dL-canonical; only *labels* change — note: `range_*` guards in `day_stats` compare mg/dL values, so unit change alone is free).

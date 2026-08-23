@@ -15,6 +15,7 @@
       <%= render "profile/nightscout", connection: @connection, error: @connection_error,
             backfill: @backfill, holdings: @holdings %>
       <%= render "profile/passkeys", passkeys: Current.user.passkeys.recent %>
+      <%= render "profile/devices", devices: @devices %>
       <%= render "profile/export", holdings: @holdings %>
       <%= render "profile/about" %>
       <%= render "profile/danger" %>

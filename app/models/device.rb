@@ -1,0 +1,56 @@
+# One signed-in device: the server's half of a session. The cookie carries the
+# token and nothing else, so a session can be listed, named, and cancelled on
+# its own — which is what "sign my stolen Mac out from my phone" needs
+# (SPEC §6.1).
+#
+# `session` in a controller is still the cookie. This is the row.
+class Device < ApplicationRecord
+  belongs_to :user
+  belongs_to :passkey, optional: true
+
+  # The address and the agent are personal, and nothing is ever looked up by
+  # either, so both are encrypted (SPEC §6.3).
+  encrypts :ip_address
+  encrypts :user_agent
+
+  has_secure_token :token
+
+  # A sign-in is worth thirty days, wherever the cookie says it expires — the
+  # cookie is a ticket, this is the gate (SPEC §6.1).
+  MAX_AGE = Diaberry::SESSION_MAX_AGE
+
+  # A write per request would be a write per page view. Five minutes is close
+  # enough for "Active 2 hours ago" and turns a busy afternoon into a handful
+  # of updates.
+  SEEN_EVERY = 5.minutes
+
+  # Anything under this reads as now rather than as a number of minutes.
+  ACTIVE_NOW = 2.minutes
+
+  validates :name, presence: true
+
+  scope :recent, -> { order(last_seen_at: :desc) }
+  scope :expired, -> { where(authenticated_at: ...MAX_AGE.ago) }
+
+  # Everything the row knows about the request that opened it. Kept in one
+  # place because two controllers sign in (a passkey, and a recovery link).
+  def self.open!(user:, request:, passkey: nil)
+    agent = request.user_agent
+    create!(
+      user: user, passkey: passkey,
+      name: DeviceName.device(agent), browser: DeviceName.browser(agent),
+      ip_address: request.remote_ip, user_agent: agent,
+      authenticated_at: Time.current, last_seen_at: Time.current
+    )
+  end
+
+  def expired? = authenticated_at < MAX_AGE.ago
+
+  # Only when it would say something new.
+  def seen!
+    return if last_seen_at > SEEN_EVERY.ago
+    update_column(:last_seen_at, Time.current)
+  end
+
+  def active_now? = last_seen_at > ACTIVE_NOW.ago
+end

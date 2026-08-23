@@ -1541,6 +1541,23 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 }
 .passkey-row__name span{font-size:var(--fs-15);color:var(--ink-800);cursor:text}
 
+/* A signed-in device: what it is on the first line, what it was read with and
+   when it last asked for a page on the second, and the way out on the right.
+   The same hairline rows as the passkeys above it, since they are read as one
+   pair of lists. */
+.device-row{
+  display:flex;align-items:center;gap:var(--space-3);padding:10px 0;
+  border-bottom:var(--border-1) solid var(--border-hairline);
+}
+.device-row__what{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.device-row__name{font-size:var(--fs-15);color:var(--ink-800)}
+.device-row__here{color:var(--ink-400)}
+.device-row__where{font-size:var(--fs-13);color:var(--ink-400);overflow-wrap:anywhere}
+.device-row__form{display:contents}
+.device-row.is-armed .pill{
+  background:var(--coral-500);border-color:var(--coral-500);color:var(--white);
+}
+
 .pill--danger{
   background:var(--coral-500);border-color:var(--coral-500);color:var(--white);
 }

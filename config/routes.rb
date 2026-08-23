@@ -12,6 +12,15 @@ Rails.application.routes.draw do
     post :options, on: :collection
   end
 
+  # The devices signed in, and signing one — or all the others — out. Not
+  # `resources :sessions`, which would collide with the singular `session_path`
+  # above; and "device" is the word the profile page uses (SPEC §6.1).
+  resources :devices, only: [ :destroy ] do
+    # as: "" names it `devices_path`, which `only: [ :destroy ]` does not
+    # generate on its own.
+    delete "", on: :collection, action: :destroy_others, as: ""
+  end
+
   # Claiming an account that has no passkey at all. Both actions refuse unless
   # Account.unclaimed? — see ClaimsController.
   post "claim/options" => "claims#options", as: :claim_options

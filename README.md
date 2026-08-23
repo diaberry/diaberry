@@ -302,11 +302,27 @@ every screen fast, for little gain once the identifying fields are sealed. They
 are protected instead by file permissions, by the disk the server runs on
 (use an encrypted volume), and by encrypted backups.
 
-**In use.** Passkeys only. No passwords exist to phish or reuse. Sessions are
-encrypted cookies, `Secure`, `HttpOnly`, `SameSite=Lax`, and expire absolutely
-after 30 days. Removing a passkey cuts every other session immediately. Rate
-limits on every sign-in and passkey endpoint, and the setup wizard needs a link
-minted over SSH before it will open at all.
+**In use.** Passkeys only. No passwords exist to phish or reuse. A sign-in lasts
+30 days: the cookie is `Secure`, `HttpOnly`, `SameSite=Lax` and carries nothing
+but a token, and the session it names is a row the server can see and delete.
+
+**If a device is lost or stolen.** Profile → **Devices signed in** lists every
+session — what it was read with, the address it came from, when it last asked
+for a page — with **Revoke** on each one and **Sign out my other devices** under
+the list. Revoking takes effect on that device's very next request, whatever its
+cookie says. Removing a passkey signs out the sessions that credential opened,
+and only those.
+
+One honest limit, and it is worth knowing before you need it: a passkey stored
+in iCloud Keychain is *one* credential shared across all your Apple devices, not
+one per device. Deleting it locks you out too, and a new one syncs straight back
+to the missing device. So the order that actually works is: **revoke the device
+here first, then erase it or remove it from your Apple ID** — the second step is
+the only one that takes the synced passkey away, and Diaberry cannot do it for
+you.
+
+Rate limits on every sign-in and passkey endpoint, and the setup wizard needs a
+link minted over SSH before it will open at all.
 
 Authenticated pages are marked `private, must-revalidate`: the browser must ask
 before showing one again, so it cannot paint your diary after you have signed

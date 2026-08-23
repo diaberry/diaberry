@@ -106,6 +106,28 @@ class ManagingProfileTest < ApplicationSystemTestCase
     assert_selector ".passkey-row__name span", text: "Studio Mac"
   end
 
+  # The list a person reads when a device goes missing: this one marked, the
+  # others revocable, and Revoke asking once before it does it (SPEC §6.1).
+  test "the devices list marks this browser and revokes another in two clicks" do
+    other = Device.create!(user: @user, name: "Windows PC", browser: "Edge",
+                           ip_address: "203.0.113.7",
+                           authenticated_at: 3.days.ago, last_seen_at: 2.hours.ago)
+    visit profile_path
+
+    assert_selector ".device-row", count: 2
+    assert_selector ".device-row__here", text: "this device"
+    within(".device-row", text: "Windows PC") do
+      assert_text "Edge · 203.0.113.7 · Active 2 hours ago"
+      click_on "Revoke"
+      assert_selector "button", text: "Really?"
+      click_on "Really?"
+    end
+
+    assert_text "Windows PC is signed out."
+    assert_selector ".device-row", count: 1
+    assert_not Device.exists?(other.id)
+  end
+
   test "the export span changes what the buttons will fetch" do
     visit profile_path
 

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_22_120003) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_23_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -92,6 +92,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_22_120003) do
     t.datetime "updated_at", null: false
     t.index ["day"], name: "index_day_tags_on_day"
     t.index ["tag_id", "day"], name: "index_day_tags_on_tag_id_and_day", unique: true
+  end
+
+  create_table "devices", force: :cascade do |t|
+    t.datetime "authenticated_at", null: false
+    t.string "browser"
+    t.datetime "created_at", null: false
+    t.text "ip_address"
+    t.datetime "last_seen_at", null: false
+    t.string "name", null: false
+    t.integer "passkey_id"
+    t.string "token", null: false
+    t.datetime "updated_at", null: false
+    t.text "user_agent"
+    t.integer "user_id", null: false
+    t.index ["last_seen_at"], name: "index_devices_on_last_seen_at"
+    t.index ["passkey_id"], name: "index_devices_on_passkey_id"
+    t.index ["token"], name: "index_devices_on_token", unique: true
+    t.index ["user_id"], name: "index_devices_on_user_id"
   end
 
   create_table "glucose_readings", force: :cascade do |t|
@@ -193,7 +211,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_22_120003) do
     t.float "low_mgdl", default: 70.0, null: false
     t.text "name"
     t.string "recovery_nonce"
-    t.datetime "sessions_valid_from"
     t.string "timezone", default: "UTC", null: false
     t.string "units", default: "mmol", null: false
     t.datetime "updated_at", null: false
@@ -204,6 +221,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_22_120003) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "day_tags", "tags"
+  add_foreign_key "devices", "passkeys", on_delete: :cascade
+  add_foreign_key "devices", "users"
   add_foreign_key "nightscout_connections", "users"
   add_foreign_key "passkeys", "users"
 end

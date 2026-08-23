@@ -74,11 +74,15 @@ module ActionDispatch
       user
     end
 
-    # The real sign-in ceremony: options, then a signed assertion.
-    def sign_in_with_passkey
-      post options_session_path
-      credential = fake_authenticator.get(challenge: response.parsed_body["challenge"])
-      post session_path, params: { credential: credential.to_json }
+    # The real sign-in ceremony: options, then a signed assertion. `on:` takes
+    # another integration session, which is another cookie jar — the only way to
+    # test two devices signed in at once, and the same passkey can sign both in
+    # because a synced passkey really is one credential on two machines
+    # (SPEC §6.1).
+    def sign_in_with_passkey(on: integration_session, headers: {})
+      on.post options_session_path, headers: headers
+      credential = fake_authenticator.get(challenge: on.response.parsed_body["challenge"])
+      on.post session_path, params: { credential: credential.to_json }, headers: headers
     end
 
     def sign_in_as(user)

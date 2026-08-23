@@ -1,10 +1,15 @@
 # The routing gate (SPEC §6.1): no account -> onboarding, account but no
 # session -> the passkey sign-in screen, and onboarding disappears once an
 # account exists.
+#
+# A session is a `Device` row plus a token in the cookie. The row is what
+# decides: it can be listed in Profile, and deleted from another device, which
+# is what a session made only of cookie could never be. `session` below is
+# always the cookie; `Current.device` is always the row.
 module Authentication
   extend ActiveSupport::Concern
 
-  SESSION_MAX_AGE = 30.days
+  TOKEN_KEY = :device_token
 
   included do
     before_action :load_current_user
@@ -26,31 +31,27 @@ module Authentication
   private
 
   def load_current_user
-    Current.user = authenticated_user
+    Current.device = authenticated_device
+    Current.user = Current.device&.user
   end
 
-  def authenticated_user
-    return nil if session[:user_id].blank?
+  # The row is the gate, so a cookie that outlived its thirty days buys nothing,
+  # and one whose row has been deleted from another device stops working on this
+  # request rather than at some expiry.
+  def authenticated_device
+    token = session[TOKEN_KEY].presence
+    return nil if token.nil?
 
-    since = authenticated_since
-    return nil if since.nil? || since < SESSION_MAX_AGE.ago
+    device = Device.find_by(token: token)
+    return nil if device.nil?
 
-    user = User.find_by(id: session[:user_id])
-    return nil if user.nil? || revoked?(user, since)
-    user
-  end
+    if device.expired?
+      device.destroy
+      return nil
+    end
 
-  def authenticated_since
-    Time.zone.parse(session[:authenticated_at].to_s)
-  rescue ArgumentError, TypeError
-    nil
-  end
-
-  # An encrypted cookie cannot be cancelled one device at a time, so removing a
-  # passkey moves a line on the user instead: every session that authenticated
-  # before it is refused from the next request onwards (SPEC §6.1).
-  def revoked?(user, since)
-    user.sessions_valid_from.present? && since < user.sessions_valid_from
+    device.seen!
+    device
   end
 
   def require_account
@@ -63,25 +64,26 @@ module Authentication
     redirect_to new_session_path
   end
 
-  def sign_in(user)
+  # Every way in comes through here: the passkey ceremony, the claim of an
+  # unclaimed account, and the recovery link (which has no passkey to name).
+  def sign_in(user, passkey: nil)
     reset_session
-    session[:user_id] = user.id
-    session[:authenticated_at] = Time.current.iso8601(6)
+    device = Device.open!(user: user, request: request, passkey: passkey)
+    session[TOKEN_KEY] = device.token
+    Current.device = device
     Current.user = user
   end
 
   def sign_out
+    Current.device&.destroy
     reset_session
+    Current.device = nil
     Current.user = nil
   end
 
-  # Cuts every session but the one making the request — which has just proved
-  # itself, and is the device in the owner's hand. The surviving session is
-  # stamped with the value the database actually kept, so it can never land a
-  # rounded microsecond on the wrong side of its own cutoff.
-  def revoke_other_sessions!(user)
-    user.update!(sessions_valid_from: Time.current)
-    session[:authenticated_at] = user.sessions_valid_from.iso8601(6)
+  # Everything but the device in your hand, which has just proved itself.
+  def revoke_other_devices!(user)
+    user.devices.where.not(id: Current.device&.id).destroy_all
   end
 
   def signed_in? = Current.user.present?

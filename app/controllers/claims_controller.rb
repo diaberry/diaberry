@@ -22,13 +22,13 @@ class ClaimsController < ApplicationController
     return refuse("That did not complete. Try again.") if credential.nil? || challenge.blank?
 
     credential.verify(challenge)
-    user.passkeys.create!(
+    passkey = user.passkeys.create!(
       external_id: credential.id,
       public_key: credential.public_key,
       sign_count: credential.sign_count,
       nickname: Passkey.nickname_from(request.user_agent)
     )
-    sign_in(user)
+    sign_in(user, passkey: passkey)
     redirect_to root_path, notice: "You are set up. This device can open Diaberry now."
   rescue WebAuthn::Error, ActiveRecord::RecordInvalid => e
     Rails.logger.warn("Account claim refused: #{e.class}")

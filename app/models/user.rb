@@ -9,6 +9,7 @@ class User < ApplicationRecord
   }.freeze
 
   has_many :passkeys, dependent: :destroy
+  has_many :devices, dependent: :destroy
   has_one  :nightscout_connection, dependent: :destroy
   has_one_attached :avatar
 

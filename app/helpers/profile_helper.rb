@@ -14,6 +14,33 @@ module ProfileHelper
     values.uniq.map { [ "#{it} #{Glucose::Units.label(user.units)}", it ] }
   end
 
+  # "Safari · 100.64.0.3 · Active 2 hours ago" — what a device was read with,
+  # where from, and when it last asked for a page. There is no city here on
+  # purpose: turning an address into a place needs either a request to somebody
+  # else's server or a geo database in the repo, and this app makes neither
+  # (SPEC §6.1, §7.4). On a tailnet or a home LAN the address is the more useful
+  # half anyway.
+  def device_line(device)
+    [ device.browser, device.ip_address, device_seen(device) ].compact_blank.join(" · ")
+  end
+
+  # "Active now", "Active 20 minutes ago", "Active 3 days ago". Its own words
+  # rather than time_ago_in_words, which says "about 2 hours" — an approximation
+  # about an approximation, in the one list where a person is reading the times
+  # closely.
+  def device_seen(device)
+    return "Active now" if device.active_now?
+
+    ago = Time.current - device.last_seen_at
+    unit, size =
+      case ago
+      when ...1.hour then [ "minute", 1.minute ]
+      when ...1.day  then [ "hour", 1.hour ]
+      else                [ "day", 1.day ]
+      end
+    "Active #{pluralize([ (ago / size).floor, 1 ].max, unit)} ago"
+  end
+
   def export_span = params[:span].presence_in(ExportController::SPANS.keys) || "90"
 
   def export_range_sentence(holdings)

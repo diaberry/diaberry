@@ -2,6 +2,9 @@
 # still gates access (SPEC §3.1, §6.1).
 class Current < ActiveSupport::CurrentAttributes
   attribute :user
+  # The Device row this request arrived with — the server's half of the session
+  # (SPEC §6.1). Nil on the surfaces that need no session at all.
+  attribute :device
 
   def self.timezone
     user&.timezone.presence || "UTC"

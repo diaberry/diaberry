@@ -1,0 +1,37 @@
+<%# Where this account is signed in, and how to end one of them from another
+    device (SPEC §6.1, §8.8). A row is a Device: one sign-in, not one machine —
+    Safari and the home-screen app on the same phone are two. %>
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "Devices signed in" %>
+
+  <div class="stack stack-2">
+    <% devices.each do |device| %>
+      <% here = device.id == Current.device&.id %>
+      <div class="device-row" data-controller="confirm-twice"
+           data-confirm-twice-question-value="Really?">
+        <div class="device-row__what">
+          <span class="device-row__name">
+            <%= device.name %><% if here %><span class="device-row__here"> · this device</span><% end %>
+          </span>
+          <span class="device-row__where"><%= device_line(device) %></span>
+        </div>
+
+        <% unless here %>
+          <%= button_to "Revoke", device_path(device), method: :delete, class: "pill pill--sm",
+                form_class: "device-row__form",
+                data: { confirm_twice_target: "button label", action: "confirm-twice#guard" },
+                aria: { label: "Sign #{device.name} out" } %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+
+  <% if devices.length > 1 %>
+    <div class="row row-wrap">
+      <%= button_to "Sign out my other devices", devices_path, method: :delete, class: "pill" %>
+      <span class="meta">
+        Each one needs your passkey again. Your passkeys stay as they are.
+      </span>
+    </div>
+  <% end %>
+</div>

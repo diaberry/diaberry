@@ -255,7 +255,7 @@ class OnboardingController < ApplicationController
 
     if result.ok?
       Onboarding::State.clear(session)
-      sign_in(result.user)
+      sign_in(result.user, passkey: result.passkey)
       redirect_to onboarding_path(step: "done", created: 1)
     else
       flash.now[:alert] = result.error

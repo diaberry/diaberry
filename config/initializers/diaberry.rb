@@ -9,6 +9,13 @@ module Diaberry
 
   VERSION = Rails.root.join("VERSION").then { |f| f.exist? ? f.read.strip : "0.0.0" }
 
+  # How long one sign-in is worth (SPEC §6.1). Read in two places that must
+  # agree: the cookie's own expiry, set in config/initializers/session_store.rb,
+  # and Device::MAX_AGE, which is what actually decides on every request. The
+  # cookie is a ticket; the row is the gate. Defined here because an initializer
+  # cannot reach into app/ at boot.
+  SESSION_MAX_AGE = 30.days
+
   # Whether the setup wizard and the claim flow need a link minted over SSH
   # (SPEC §6.1). On in production, where the address is public and a stranger
   # could otherwise answer the six questions first; off everywhere else, where

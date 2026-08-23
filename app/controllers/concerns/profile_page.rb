@@ -12,6 +12,7 @@ module ProfilePage
     @backfill = Nightscout::Backfill.progress
     @holdings = holdings
     @library = Tag.ordered.to_a
+    @devices = Current.user.devices.recent.to_a
     @preview_readings = yesterdays_readings
   end
 

@@ -7,6 +7,11 @@ class CleanupJob < ApplicationJob
   def perform
     prune_finished_jobs
     prune_failed_jobs
+    # A device row past its thirty days is refused on sight and deleted by the
+    # request that presents it — but a device nobody opens again would sit in
+    # "Devices signed in" for ever, claiming to be signed in when it is not
+    # (SPEC §6.1).
+    Device.expired.delete_all
     ActiveStorage::Blob.unattached.where(created_at: ..1.day.ago).find_each(&:purge_later)
   end
 

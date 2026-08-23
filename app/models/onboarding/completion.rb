@@ -3,7 +3,9 @@ module Onboarding
   # passkey, a Nightscout connection and the default tag library — in one
   # transaction, so a failed passkey leaves nothing behind (SPEC §8.1).
   class Completion
-    Result = Struct.new(:user, :error, keyword_init: true) do
+    # The passkey travels with the user so the session the controller opens can
+    # say which credential opened it (SPEC §6.1).
+    Result = Struct.new(:user, :passkey, :error, keyword_init: true) do
       def ok? = user.present?
     end
 
@@ -21,16 +23,17 @@ module Onboarding
       @credential.verify(@challenge)
 
       user = nil
+      passkey = nil
       ActiveRecord::Base.transaction do
         user = create_user
         attach_photo(user)
-        create_passkey(user)
+        passkey = create_passkey(user)
         create_connection(user)
         Tag.seed_library!
       end
 
       BackfillJob.perform_later if user.nightscout_connection.present?
-      Result.new(user: user)
+      Result.new(user: user, passkey: passkey)
     rescue WebAuthn::Error => e
       Rails.logger.warn("Onboarding passkey refused: #{e.class}")
       Result.new(error: "That passkey could not be verified. Try again.")

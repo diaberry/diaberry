@@ -47,16 +47,23 @@ class PasskeysController < ApplicationController
     if Current.user.passkeys.count <= 1
       redirect_back_with("This is your only passkey. Add another one first.")
     else
+      # Removing a passkey ends the sessions it opened — that is the association's
+      # `dependent: :destroy` doing it, so it is exact rather than "everything
+      # else". The device in your hand is detached first: it has just proved
+      # itself, and bouncing it would be theatre (SPEC §6.1).
+      Current.device&.update!(passkey: nil) if Current.device&.passkey_id == passkey.id
+      signed_out = passkey.devices.count
       passkey.destroy!
-      # Removing a passkey looked like revoking access but did not revoke
-      # anything: the device it belonged to stayed signed in for the rest of
-      # its thirty days (SPEC §6.1).
-      revoke_other_sessions!(Current.user)
-      redirect_to profile_path, notice: "That passkey is gone, and every other device is signed out."
+      redirect_to profile_path, notice: destroyed_notice(signed_out)
     end
   end
 
   private
+
+  def destroyed_notice(signed_out)
+    return "That passkey is gone." if signed_out.zero?
+    "That passkey is gone, and #{helpers.pluralize(signed_out, 'device')} signed in with it."
+  end
 
   def passkey = Current.user.passkeys.find(params[:id])
 

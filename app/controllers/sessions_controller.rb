@@ -33,7 +33,7 @@ class SessionsController < ApplicationController
 
     assertion.verify(challenge, public_key: passkey.public_key, sign_count: passkey.sign_count)
     passkey.update!(sign_count: assertion.sign_count, last_used_at: Time.current)
-    sign_in(passkey.user)
+    sign_in(passkey.user, passkey: passkey)
     redirect_to root_path
   rescue WebAuthn::Error => e
     Rails.logger.warn("Passkey sign-in refused: #{e.class}")

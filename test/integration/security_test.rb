@@ -11,7 +11,8 @@ class SecurityTest < ActionDispatch::IntegrationTest
     "questions" => { text: "encrypted question marker" },
     "appointments" => { questions_text: "encrypted asked marker",
                         agreed_text: "encrypted agreed marker" },
-    "reports" => { questions_snapshot: "encrypted snapshot marker" }
+    "reports" => { questions_snapshot: "encrypted snapshot marker" },
+    "devices" => { ip_address: "203.0.113.199", user_agent: "EncryptedAgentMarker/1.0" }
   }.freeze
 
   setup do
@@ -30,6 +31,7 @@ class SecurityTest < ActionDispatch::IntegrationTest
     Report.create!(title: "R", preset: "clinic", sections: Report::PRESETS["clinic"],
                    period_start: Date.current - 13, period_end: Date.current,
                    questions_snapshot: ENCRYPTED_COLUMNS["reports"][:questions_snapshot])
+    Device.sole.update!(**ENCRYPTED_COLUMNS["devices"])
 
     ENCRYPTED_COLUMNS.each do |table, columns|
       raw = ActiveRecord::Base.connection.select_one(
@@ -271,7 +273,7 @@ class SecurityTest < ActionDispatch::IntegrationTest
     get diary_path
     assert_response :success
 
-    travel Authentication::SESSION_MAX_AGE + 1.day do
+    travel Diaberry::SESSION_MAX_AGE + 1.day do
       get diary_path
       assert_redirected_to new_session_path
     end
