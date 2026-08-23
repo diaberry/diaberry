@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 # check=error=true
 
-# This Dockerfile is designed for production, not development. Use with Kamal or build'n'run by hand:
+# This Dockerfile is designed for production, not development. The install
+# script runs the published image; building and running by hand is:
 # docker build -t diaberry .
 # docker run -d -p 80:80 -e SECRET_KEY_BASE=<output of `openssl rand -hex 64`> --name diaberry diaberry
 

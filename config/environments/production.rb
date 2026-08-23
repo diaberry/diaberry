@@ -25,7 +25,7 @@ Rails.application.configure do
   config.active_storage.service = :local
 
   # TLS is terminated in front of the app (Thruster with TLS_DOMAIN,
-  # kamal-proxy, or tailscale serve), so Rails is told requests arrived over
+  # tailscale serve, or a reverse proxy), so Rails is told requests arrived over
   # HTTPS and insists they do — health data never travels in the clear, and
   # HSTS comes with force_ssl (SPEC §6.2). The one exception is an APP_ORIGIN
   # that is explicitly plain http: the installer's just-this-machine mode.
@@ -75,7 +75,7 @@ Rails.application.configure do
   # APP_ORIGIN (it has to be — WebAuthn binds the passkeys to it).
   if ENV["APP_ORIGIN"].present?
     config.hosts = [ URI.parse(ENV["APP_ORIGIN"]).host ].compact
-    # kamal-proxy checks /up from inside the container, without the domain.
+    # The image's own HEALTHCHECK hits /up from inside, without the domain.
     config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
   end
 end

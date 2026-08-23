@@ -25,91 +25,72 @@ screen works on a phone; it installs as a PWA.
 
 ## Requirements
 
-- A small VPS or home server. 512 MB of RAM is enough.
-- A domain name pointing at it, for TLS.
-- Docker on the server (for the Kamal path), or Ruby 3.4 and a reverse proxy.
+- A small VPS or home server. 512 MB of RAM is enough. A Mac works too.
+- A domain name pointing at it, **or** Tailscale — or neither, on localhost.
+- Docker. On Linux the installer offers to install it for you.
 - An existing Nightscout instance. Diaberry only ever **reads** from it.
 
 ---
 
 ## Install
 
-### With Kamal (recommended)
+One command, two questions, about a minute:
 
 ```sh
-git clone <your fork> diaberry && cd diaberry
-
-# One secret boots the app; the keys that encrypt your data are derived
-# from it. Generate it once and keep a copy somewhere that is not this
-# server — your backups are unreadable without it.
-export SECRET_KEY_BASE=$(openssl rand -hex 64)
-
-export DIABERRY_HOST=203.0.113.10
-export DIABERRY_DOMAIN=diaberry.example.com
-export DIABERRY_REGISTRY_USER=your-user
-export KAMAL_REGISTRY_PASSWORD=...
-export BACKUP_PUBKEY=age1...          # see Backups; the public half only
-
-bin/kamal setup
-bin/kamal setup-link                  # prints the link that opens the wizard
+curl -fsSL https://raw.githubusercontent.com/diaberry/diaberry/main/script/install | sudo bash
 ```
 
-That builds the image, pushes it, starts one container running Puma with Solid
-Queue inside it, and gets a Let's Encrypt certificate. Then open the link
-`setup-link` printed and walk the six questions.
+(On a Mac, leave off the `sudo`.) The installer checks the machine and
+asks how you will reach Diaberry:
 
-**Why a link and not just the address.** Until you answer those questions there
-is no passkey, so the wizard would let *anyone* set the account up — and your
-hostname is public the moment its certificate is issued, because Let's Encrypt
-publishes every certificate to the Certificate Transparency logs and bots watch
-them. Before the link is opened, strangers get a closed door. The link is good
-for fifteen minutes and opens the wizard for half an hour; run `setup-link`
-again if you need another.
+1. **On a public domain** — you have a DNS name pointing at this server.
+   One container gets its own Let's Encrypt certificate; no proxy to set
+   up. It needs ports 80 and 443 to itself.
+2. **Over Tailscale** — private to your tailnet, nothing public at all;
+   the safest default. Needs MagicDNS and HTTPS certificates enabled for
+   the tailnet (Tailscale admin console → DNS). Because there is no
+   public address — and no Certificate Transparency entry announcing
+   one — the setup wizard is not link-gated in this mode. (If
+   `tailscale serve` complains, its syntax changed around v1.60;
+   `tailscale serve --help` shows what your build wants.)
+3. **Just this machine** — trying it out on localhost. Passkeys work
+   there; browsers treat localhost as a secure context.
 
-`APP_ORIGIN` is set from `DIABERRY_DOMAIN`. **Changing it later invalidates every
-passkey**, because WebAuthn binds credentials to an origin. Pick the address you
-intend to keep.
+The address you confirm is permanent: **changing it later invalidates
+every passkey**, because WebAuthn binds credentials to an origin. Pick
+the one you intend to keep.
 
-### On a tailnet (no public address)
+The installer then generates your one secret, starts Diaberry, waits for
+it to answer, turns on daily automatic updates and nightly backups, and
+prints the link that opens the six-question wizard. Everything the
+install *is* lives in three places: the container (disposable), the env
+file (`/etc/diaberry/env`, or `~/.config/diaberry/env` on a Mac — your
+secret), and the Docker volume `diaberry_storage` (your data).
 
-If the server has no public IP — or you simply never want one — deploy with the
-Tailscale destination instead:
+**Why a link and not just the address.** Until the six questions are
+answered there is no passkey, so the wizard would let *anyone* set the
+account up — and a public hostname is not a secret, because Let's Encrypt
+publishes every certificate to the Certificate Transparency logs and bots
+watch them. Before the link is opened, strangers get a closed door. The
+link stays good until the account is claimed, and it also waits in the
+server log: `docker logs diaberry`.
+
+**While this repository is private**, the one-liner above cannot fetch
+anything and the image cannot be pulled anonymously. Private
+distribution instead: copy the `script/` folder to the machine, sign
+docker in with the download token you were given
+(`echo TOKEN | docker login ghcr.io -u USER --password-stdin`), and run
+`sudo script/install`. Everything after that is identical.
+
+### From source (forks)
+
+Build your own image and hand it to the same installer — the updater
+then follows *your* image:
 
 ```sh
-export DIABERRY_DOMAIN=diaberry.your-tailnet.ts.net   # the machine's MagicDNS name
-export DIABERRY_HOST=100.x.y.z                        # its Tailscale IP
-
-bin/kamal setup -d tailscale
-bin/kamal setup-link -d tailscale
+docker build -t you/diaberry:latest .
+sudo script/install --image=you/diaberry:latest
 ```
-
-Then, on the server, once:
-
-```sh
-tailscale serve --bg 80
-```
-
-**Why the extra step.** Two things break on a machine the internet cannot
-reach, and they look like one failure:
-
-1. `kamal-proxy` gets its certificate from Let's Encrypt, which proves you own
-   the name by connecting to port 443 **from the public internet**. It can't,
-   so there is no certificate.
-2. Browsers refuse the passkey API on anything but `https://`. No certificate
-   means no passkeys, which means no way in even if the app is running.
-
-`config/deploy.tailscale.yml` hands the certificate to Tailscale, which issues a
-real one for your `.ts.net` name through its own DNS. It also binds `kamal-proxy`
-to loopback, so Tailscale's terminator is the only route in — nothing listens on
-a public interface even if your provider attaches one later.
-
-You need **MagicDNS and HTTPS certificates enabled** for the tailnet (Tailscale
-admin console → DNS). And check `tailscale serve --help`: the syntax changed
-around v1.60, and older builds want
-`tailscale serve https / http://127.0.0.1:80`.
-
-Everything else is the same. `APP_ORIGIN` still comes from `DIABERRY_DOMAIN`, and
-it is still permanent — every passkey is bound to it.
 
 ### Without Docker
 
@@ -180,7 +161,7 @@ holding stays signed in.
 If every passkey is gone, run this on the server over SSH:
 
 ```sh
-bin/kamal recovery          # or: bin/rails diaberry:recovery
+docker exec diaberry bin/rails diaberry:recovery
 ```
 
 It prints a link that is good for fifteen minutes and **works exactly once** —
@@ -211,51 +192,56 @@ page and slicing it locally.
 
 ## Backups
 
-Everything lives in one directory: `storage/`. The database, the uploaded
-avatar, and the backups themselves.
+Everything lives in one place: the `diaberry_storage` volume. The
+database, the uploaded avatar, and the backups themselves.
+
+The installer sets up a nightly backup timer. What it needs from you is
+one interactive run, once:
 
 ```sh
-# once
-age-keygen -o ~/diaberry-backup.key            # keep this OFF the server
-export BACKUP_PUBKEY=age1...                   # the public half
-
-# nightly
-bin/backup
+diaberry-backup
 ```
 
-`bin/backup` takes a consistent SQLite snapshot (safe while the app is running),
-tars it with the uploaded files, encrypts it to your age key, and keeps 30 days.
-Copy `storage/backups/` off the box with rclone, scp or restic — the archives are
-encrypted, so wherever they land is fine.
+The first run generates an encryption keypair and prints the **recovery
+key a single time** — save it in your password manager; it is not stored
+on the server, and no backup can ever be opened without it. From then on
+the nightly timer takes a consistent SQLite snapshot (safe while the app
+is running), tars it with the uploaded files, encrypts it, and keeps 30
+days.
 
-**Without `BACKUP_PUBKEY` it refuses to run.** A backup script whose failure mode
-is a silent, readable copy of your entire medical history is not one worth
-having, so it stops and tells you the two commands above. If you genuinely want
-a plaintext archive, `BACKUP_ALLOW_PLAINTEXT=1` says so out loud.
-
-On the Kamal path, `BACKUP_PUBKEY` is passed into the container by
-`config/deploy.yml` (it is the *public* half — there is nothing there to hide),
-and `age` ships in the image, so:
+**Without a key the backup refuses to run.** A backup script whose
+failure mode is a silent, readable copy of your entire medical history is
+not one worth having. If you genuinely want a plaintext archive,
+`BACKUP_ALLOW_PLAINTEXT=1` on the underlying `bin/backup` says so out
+loud:
 
 ```sh
-bin/kamal backup
+docker exec -e BACKUP_ALLOW_PLAINTEXT=1 diaberry bin/backup
 ```
 
-On a bare-metal install, a cron line:
+The archives land inside the volume, on the same disk as the database.
+Copying them off the box is the half that makes them a backup — rclone,
+scp or restic; they are encrypted, so wherever they land is fine:
 
+```sh
+docker cp diaberry:/rails/storage/backups ./diaberry-backups
 ```
-15 3 * * * cd /srv/diaberry && BACKUP_PUBKEY=age1... bin/backup >> log/backup.log 2>&1
-```
-
-Either way the archive lands in `storage/backups/` — on the same disk as the
-database. Copying it off the box is the half that makes it a backup.
 
 ### Restoring
 
+Put the recovery key you saved into a file first — one
+`AGE-SECRET-KEY-…` line, here called `~/diaberry-backup.key`. Then stop
+the app, run the restore against the volume, and start it again:
+
 ```sh
-bin/kamal app stop
-BACKUP_IDENTITY=~/diaberry-backup.key bin/restore storage/backups/diaberry-2026-08-21.tar.age
-bin/kamal app boot
+docker stop diaberry
+docker run --rm \
+  -v diaberry_storage:/rails/storage \
+  -v ~/diaberry-backup.key:/tmp/backup.key:ro \
+  -e BACKUP_IDENTITY=/tmp/backup.key \
+  --entrypoint bin/restore \
+  ghcr.io/diaberry/diaberry:stable storage/backups/diaberry-2026-08-21.tar.age
+docker start diaberry
 ```
 
 The archive does **not** contain your `SECRET_KEY_BASE` (nor, on an install
@@ -268,13 +254,25 @@ backups.
 
 ## Updating
 
+Installs made by the install script update themselves: a daily timer
+pulls the release channel, and on a new version takes a consistent
+pre-update snapshot **first** — no snapshot, no update — then swaps the
+container, waits for it to answer, and puts the old version back by
+itself if the new one does not. You do nothing, and Profile → About
+tells you the truth about what happened last, read from a local file the
+updater writes — the app itself never checks anything over the network.
+
 ```sh
-git pull
-bin/kamal deploy
+diaberry-update --status      # what happened last, and when it runs
+diaberry-update               # check and apply right now
+diaberry-update --off         # opt out of automatic updates (--on undoes it)
+diaberry-update --rollback    # yesterday's version and data, after a confirm
+diaberry-update --channel     # stable (the default) or edge
 ```
 
-Migrations run on boot. There is no update button in the app, on purpose:
-updates happen when you deploy. The version is shown in Profile → About.
+`stable` means releases judged safe to apply unattended; `edge` is every
+green commit, the maintainer's own channel (see Releasing). Migrations
+run on boot. There is no update button in the app, on purpose.
 
 ### Leaving the master key behind
 
@@ -284,10 +282,15 @@ They keep working as they are — the credentials keys always win while they
 are present. To move such an install onto the one-secret scheme:
 
 ```sh
+# In a container, prefix each command with: docker exec [-e …] diaberry
 bin/backup                                        # first, always
 export SECRET_KEY_BASE=$(openssl rand -hex 64)    # the app's one secret from now on
 bin/rails diaberry:rotate_keys
 ```
+
+(In a container that means adding `SECRET_KEY_BASE` to the container's
+environment — the installer's env file, or your `docker run` flags — and
+then `docker exec diaberry bin/rails diaberry:rotate_keys`.)
 
 The task re-encrypts every encrypted column, in one transaction, with keys
 derived from `SECRET_KEY_BASE` — it refuses to run without that variable set,
@@ -493,6 +496,10 @@ ruleset bypassing the repository admin role. Until that secret exists,
 Promote uses the default token, which an unprotected main accepts.
 Fine-grained tokens expire after at most a year; when Promote fails asking
 for the token, mint a new one and update the secret.
+
+The image is also ONCE-compatible (port 80, `/up`, data in the mounted
+storage volume, boots from an injected `SECRET_KEY_BASE`, backup and
+restore hooks), if you already run ONCE.
 
 ### Design tokens
 

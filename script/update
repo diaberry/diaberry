@@ -65,19 +65,37 @@ image_version() {
   docker run --rm --entrypoint cat "$1" VERSION 2>/dev/null | tr -d '[:space:]' || echo unknown
 }
 
-# {checked_at, running_version, result, detail} — SPEC §13.4. Written
-# into the data volume through the container; if no container is
-# running there is nowhere to write, and that is fine.
-write_status() {
+# {checked_at, running_version, result, detail, updated_epoch} —
+# SPEC §13.4. Written into the data volume through the container; if no
+# container is running there is nowhere to write, and that is fine.
+write_status() { # result detail [updated_epoch]
   result="$1"
   # Deleting the quote and backslash characters, not escaping one.
   # shellcheck disable=SC1003
   detail="$(echo "$2" | tr -d '"\\' | tr '\n' ' ')"
-  printf '{"checked_at":"%s","running_version":"%s","result":"%s","detail":"%s"}\n' \
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(running_version)" "$result" "$detail" |
+  epoch="${3:-0}"
+  printf '{"checked_at":"%s","running_version":"%s","result":"%s","detail":"%s","updated_epoch":%s}\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(running_version)" "$result" "$detail" "$epoch" |
     docker exec -i "$CONTAINER" sh -c \
       'umask 0077; mkdir -p storage/updater; cat > storage/updater/status.json' \
     2>/dev/null || true
+}
+
+# A quiet no-op day still keeps "updated from X" on show for three days
+# after an update — proof of value arriving over time, not one night's
+# footnote.
+write_up_to_date() {
+  old="$(docker exec "$CONTAINER" cat storage/updater/status.json 2>/dev/null || true)"
+  old_result="$(echo "$old" | sed -n 's/.*"result":"\([^"]*\)".*/\1/p')"
+  old_detail="$(echo "$old" | sed -n 's/.*"detail":"\([^"]*\)".*/\1/p')"
+  old_epoch="$(echo "$old" | sed -n 's/.*"updated_epoch":\([0-9][0-9]*\).*/\1/p')"
+  now="$(date +%s)"
+  if [ "$old_result" = "updated_from" ] && [ -n "$old_epoch" ] &&
+     [ $((now - old_epoch)) -lt 259200 ]; then
+    write_status "updated_from" "$old_detail" "$old_epoch"
+  else
+    write_status "up_to_date" ""
+  fi
 }
 
 start_container() { # image-or-id
@@ -203,7 +221,7 @@ cmd_update() {
   fi
 
   if [ "$new_id" = "$cur_id" ]; then
-    write_status "up_to_date" ""
+    write_up_to_date
     echo "Diaberry $(running_version) — already current on $DIABERRY_CHANNEL."
     return 0
   fi
@@ -225,7 +243,7 @@ cmd_update() {
 
   if wait_healthy 90; then
     docker image rm "$cur_id" >/dev/null 2>&1 || true
-    write_status "updated_from" "$old_version"
+    write_status "updated_from" "$old_version" "$(date +%s)"
     echo "Updated to Diaberry $new_version and healthy."
   else
     tail="$(docker logs --tail 20 "$CONTAINER" 2>&1 || true)"

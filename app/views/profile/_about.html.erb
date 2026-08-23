@@ -1,7 +1,7 @@
 <div class="stack stack-4">
   <%= render "shared/section_rule", label: "About this app" %>
   <span class="meta">
-    Diaberry <%= Diaberry::VERSION %>. Updates arrive when you deploy —
-    there is no update button, on purpose.
+    Diaberry <%= Diaberry::VERSION %>. <%= Updater::Status.read.line %>
+    There is no update button, on purpose.
   </span>
 </div>

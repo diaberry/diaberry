@@ -35,7 +35,7 @@ class SetupGateTest < ActionDispatch::IntegrationTest
 
       assert_response :forbidden
       assert_select "span", text: "Not set up yet."
-      assert_select "code", text: "bin/kamal setup-link"
+      assert_select "code", text: "docker logs diaberry"
     end
   end
 

@@ -1,0 +1,22 @@
+# Upgrading notes
+
+## Installs made before the single-secret boot
+
+Older installs keep their encryption keys in Rails credentials, unlocked
+by `RAILS_MASTER_KEY` and `config/master.key`. They keep working exactly
+as they are — the credentials keys always win while they are present.
+
+To move onto the one-secret scheme (one env var, no credentials, no
+master key), follow the README section **"Leaving the master key
+behind"**: back up, set `SECRET_KEY_BASE`, run
+`bin/rails diaberry:rotate_keys`, then remove `RAILS_MASTER_KEY` and the
+master key file and restart. The task refuses to run in a way that could
+strand your data, and running it twice is harmless.
+
+## Installs made with Kamal, or a plain `docker run`
+
+Nothing breaks: the container keeps running and the volume keeps your
+data. To adopt the official image, the automatic updates and the nightly
+backups, run the install script on the same machine — it finds the
+existing `diaberry_storage` volume and carries on with your data. Do the
+key rotation above first if you still deploy with `RAILS_MASTER_KEY`.
