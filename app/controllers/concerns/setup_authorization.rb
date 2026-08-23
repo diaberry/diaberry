@@ -18,13 +18,9 @@ module SetupAuthorization
 
   SESSION_KEY = "setup_allowed_until".freeze
 
-  # A different verifier purpose from :passkey_recovery, so neither link can
-  # ever be spent as the other.
-  TOKEN_PURPOSE = :onboarding_setup
-
-  # The link is good for fifteen minutes; the window it opens lasts long enough
-  # to read six questions without hurrying.
-  TOKEN_MAX_AGE = 15.minutes
+  # The link itself (SetupLink) stays valid until the account is claimed;
+  # the window it opens lasts long enough to read six questions without
+  # hurrying.
   WINDOW = 30.minutes
 
   private

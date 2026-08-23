@@ -14,10 +14,30 @@ class SingleSecretBootTest < ActiveSupport::TestCase
     raise "derivation salt not derived from SECRET_KEY_BASE" unless config.key_derivation_salt == derived[:key_derivation_salt]
     ciphertext = ActiveRecord::Encryption.encryptor.encrypt("canary")
     raise "round trip failed" unless ActiveRecord::Encryption.encryptor.decrypt(ciphertext) == "canary"
+    # SSL is forced except for an explicitly plain-http APP_ORIGIN — the
+    # installer's localhost mode (SPEC §6.2). Which world this boot is in
+    # comes from the env the test set.
+    expected_ssl = !ENV["APP_ORIGIN"].to_s.start_with?("http://")
+    raise "force_ssl should be \#{expected_ssl}" unless Rails.application.config.force_ssl == expected_ssl
+    raise "assume_ssl should be \#{expected_ssl}" unless Rails.application.config.assume_ssl == expected_ssl
+    # The env override the installer uses in tailscale mode (SPEC §6.1).
+    expected_gate = ENV["DIABERRY_GATED_SETUP"] != "false"
+    raise "gated_setup should be \#{expected_gate}" unless Diaberry.gated_setup == expected_gate
     puts "SINGLE_SECRET_BOOT_OK"
   RUBY
 
   test "production boots with only SECRET_KEY_BASE and encrypts with keys derived from it" do
+    assert_boot_check
+  end
+
+  test "a plain-http localhost APP_ORIGIN turns SSL enforcement off, https keeps it on" do
+    assert_boot_check("APP_ORIGIN" => "http://localhost:3000",
+                      "DIABERRY_GATED_SETUP" => "false")
+  end
+
+  private
+
+  def assert_boot_check(extra_env = {})
     Dir.mktmpdir("diaberry-boot") do |dir|
       copy_fresh_clone_into dir
 
@@ -29,17 +49,15 @@ class SingleSecretBootTest < ActiveSupport::TestCase
           "BUNDLE_GEMFILE" => File.join(dir, "Gemfile"),
           "SOLID_QUEUE_IN_PUMA" => nil,
           "APP_ORIGIN" => nil
-        },
+        }.merge(extra_env),
         [ RbConfig.ruby, "bin/rails", "runner", CHECK ],
         chdir: dir, err: [ :child, :out ], &:read
       )
 
       assert_includes output, "SINGLE_SECRET_BOOT_OK",
-                      "production did not boot from SECRET_KEY_BASE alone:\n#{output}"
+                      "production did not boot as expected:\n#{output}"
     end
   end
-
-  private
 
   def copy_fresh_clone_into(dir)
     files = IO.popen(%w[git ls-files --cached --others --exclude-standard], chdir: Rails.root.to_s, &:read).split("\n")

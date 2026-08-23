@@ -97,8 +97,7 @@ class RecoveryTest < ActionDispatch::IntegrationTest
   # A setup link opens an empty app; a recovery link opens someone's record.
   # Different verifier purposes keep them from ever being swapped.
   test "a setup link is not a recovery link" do
-    setup_link = Rails.application.message_verifier(SetupAuthorization::TOKEN_PURPOSE)
-                      .generate({ minted_at: Time.current.iso8601 }, expires_in: 15.minutes)
+    setup_link = SetupLink.token
 
     get recovery_path(setup_link)
 

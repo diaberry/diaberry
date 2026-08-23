@@ -19,6 +19,14 @@ module Diaberry
   # Whether the setup wizard and the claim flow need a link minted over SSH
   # (SPEC §6.1). On in production, where the address is public and a stranger
   # could otherwise answer the six questions first; off everywhere else, where
-  # the wizard is the front door you develop against.
-  mattr_accessor :gated_setup, default: Rails.env.production?
+  # the wizard is the front door you develop against. DIABERRY_GATED_SETUP
+  # overrides: the installer sets it to false in tailscale mode, where there
+  # is no public address and no Certificate Transparency entry — a link there
+  # is ceremony without threat.
+  mattr_accessor :gated_setup, default:
+    if ENV["DIABERRY_GATED_SETUP"].present?
+      ENV["DIABERRY_GATED_SETUP"] != "false"
+    else
+      Rails.env.production?
+    end
 end

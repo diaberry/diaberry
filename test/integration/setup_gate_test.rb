@@ -13,9 +13,8 @@ class SetupGateTest < ActionDispatch::IntegrationTest
     Diaberry.gated_setup = was
   end
 
-  def setup_token(expires_in: SetupAuthorization::TOKEN_MAX_AGE)
-    Rails.application.message_verifier(SetupAuthorization::TOKEN_PURPOSE)
-         .generate({ minted_at: Time.current.iso8601 }, expires_in: expires_in)
+  def setup_token
+    SetupLink.token
   end
 
   # ---- ungated, which is how you develop ---------------------------------
@@ -113,16 +112,33 @@ class SetupGateTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "an expired setup link is refused" do
+  # The link's deadline is the claim, not a clock: scrollback cannot go
+  # stale while the app is still an empty door (SPEC §6.1).
+  test "a setup link outlives any clock while the account is unclaimed" do
     gated do
-      stale = setup_token
+      old = setup_token
 
-      travel 16.minutes do
-        get setup_path(stale)
+      travel 1.year do
+        get setup_path(old)
 
-        assert_response :unprocessable_entity
-        assert_select "span", text: "Not set up yet."
+        assert_redirected_to onboarding_path
       end
+    end
+  end
+
+  test "every setup link dies the moment the account is claimed" do
+    minted_before = setup_token
+
+    gated do
+      get setup_path(setup_token)
+      onboard!
+
+      reset!
+      get setup_path(minted_before)
+
+      assert_redirected_to new_session_path
+      get onboarding_path
+      assert_response :forbidden
     end
   end
 

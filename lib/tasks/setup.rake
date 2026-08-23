@@ -5,17 +5,14 @@ namespace :diaberry do
       abort "This Diaberry is already set up. To add a device, run bin/rails diaberry:recovery."
     end
 
-    token = Rails.application.message_verifier(SetupAuthorization::TOKEN_PURPOSE)
-                 .generate({ minted_at: Time.current.iso8601 },
-                           expires_in: SetupAuthorization::TOKEN_MAX_AGE)
-    origin = ENV.fetch("APP_ORIGIN") { "http://localhost:3000" }
-
     puts ""
-    puts "Open this within 15 minutes, on the device you want to set up:"
+    puts "Open this on the device you want to set up:"
     puts ""
-    puts "  #{origin}/setup/#{token}"
+    puts "  #{SetupLink.url}"
     puts ""
-    puts "It opens the wizard for half an hour. Until someone walks it, this"
+    puts "It opens the wizard for half an hour, and the link itself stays"
+    puts "good until the account is claimed — it is also printed in the"
+    puts "server log on every boot. Until someone walks the wizard, this"
     puts "Diaberry shows strangers nothing but a closed door."
     puts ""
   end
