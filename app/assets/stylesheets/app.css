@@ -996,6 +996,14 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
    and the pen with it; the picker is anchored to the pen's right edge and is
    236px wide, so it would open off the left of the screen. */
 .day__tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:flex-end;flex:1}
+/* On a phone the head always wraps, and a tag row hanging off the right of the
+   second line reads as something that fell off the first. It takes the line
+   instead, under the date it belongs to, and the chips run from the left with
+   the pen after them — so the picker opens from the pen's left edge here,
+   which is the side with room on it. */
+@media (max-width:699px){
+  .day__tags{flex:1 0 100%;justify-content:flex-start}
+}
 
 /* The design's month stepper inside a calendar dialog, and the back button
    on a day, are bordered circles — not the bare glyphs of the header pill. */
@@ -1101,6 +1109,12 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 }
 .day__tag-button:hover{color:var(--ink-600)}
 .day__tag-pen .popover{left:auto;right:0;transform:none;z-index:60}
+/* Below 700px the pen sits at the left of its own line (see .day__tags), so the
+   picker opens from that edge. After the rule it overrides, not before it:
+   a media query buys no specificity. */
+@media (max-width:699px){
+  .day__tag-pen > .popover,.day__tag-pen .popover{left:0;right:auto}
+}
 
 /* ------------------------------------------------------- 13 patterns */
 

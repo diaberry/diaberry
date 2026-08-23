@@ -71,6 +71,31 @@ class ReadingADayTest < ApplicationSystemTestCase
     within(".scrub-bar") { assert_match(/\d+:\d\d (am|pm)/, find(".scrub-bar__time").text) }
   end
 
+  # The head always wraps on a phone. The tag row takes the line under the date
+  # rather than hanging off the right of it.
+  test "on a phone the day's tags take their own line" do
+    resize_to PHONE
+    visit day_path(@date)
+
+    box = page.evaluate_script(<<~JS)
+      (() => {
+        const head = document.querySelector('.day__head').getBoundingClientRect()
+        const title = document.querySelector('.day__title').getBoundingClientRect()
+        const tags = document.querySelector('.day__tags').getBoundingClientRect()
+        const pen = document.querySelector('.day__tag-button').getBoundingClientRect()
+        return { headLeft: head.left, headWidth: head.width, titleBottom: title.bottom,
+                 tagsTop: tags.top, tagsWidth: tags.width, penLeft: pen.left }
+      })()
+    JS
+
+    assert_operator box["tagsTop"], :>=, box["titleBottom"],
+                    "the tag row should sit below the date, not beside it"
+    assert_in_delta box["headWidth"], box["tagsWidth"], 1,
+                    "the tag row should have the whole line"
+    assert_operator box["penLeft"], :<=, box["headLeft"] + box["headWidth"] / 2,
+                    "the chips and the pen should read from the left"
+  end
+
   test "the header walks from day to day and back to the diary" do
     visit day_path(@date)
 

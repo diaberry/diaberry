@@ -585,7 +585,7 @@ Passkey ceremony failure (user cancels, no platform authenticator): stay on step
 
 ### 8.3 Daily view (`/days/:date`)
 
-Reads raw `glucose_readings`, `treatments`, and the basal series **for that one day only**. Header: ‹ back to diary (preserving window params), *"{Weekday}, {Month} {D}"*, right-aligned tag chips (removable) + tag-pen button opening the same tag popover.
+Reads raw `glucose_readings`, `treatments`, and the basal series **for that one day only**. Header: ‹ back to diary (preserving window params), *"{Weekday}, {Month} {D}"*, right-aligned tag chips (removable) + tag-pen button opening the same tag popover. Under 700px the head always wraps, so the tag row takes the whole of the line under the date and reads from the left, with the picker opening from the pen's left edge.
 
 Three stacked, time-aligned SVG charts (x = 00:00–24:00, gridlines every 3 h, hour labels 12 am…9 pm):
 

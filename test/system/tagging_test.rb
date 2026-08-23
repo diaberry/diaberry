@@ -222,8 +222,9 @@ class TaggingTest < ApplicationSystemTestCase
 
     assert_no_selector ".tag-chip", text: "Night shift"
   end
-  # The pen sits at the right edge of the card, so its picker has to open back
-  # into the page — centred on the button it ran off the side of a phone.
+  # The picker has to open back into the page from wherever the pen is: at the
+  # right edge of the card on a wide screen, and at the left of its own line on
+  # a phone. Centred on the button, it ran off the side of a phone.
   test "the day's tag picker stays on screen on a phone" do
     resize_to PHONE
     date = Current.today - 2
