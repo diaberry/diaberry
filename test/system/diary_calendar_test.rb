@@ -307,6 +307,31 @@ class DiaryCalendarTest < ApplicationSystemTestCase
     end
   end
 
+  # The other half of "two columns that end together": the rail was capped at a
+  # screenful to stop it hanging below a long card. On a phone it is under the
+  # card, and on a small one its own tiles are taller than that cap — they
+  # spilled out of the bottom of it and the footer mark landed on them.
+  test "on a small phone the rail is as tall as the tiles in it" do
+    resize_to [ 390, 620 ]
+    visit diary_path
+    assert_selector ".rail-tile--tir"
+
+    box = page.evaluate_script(<<~JS)
+      (() => {
+        const rail = document.querySelector('.rail').getBoundingClientRect()
+        const tiles = [ ...document.querySelectorAll('.rail > *') ]
+        const last = tiles[tiles.length - 1].getBoundingClientRect()
+        const mark = document.querySelector('.footer-mark').getBoundingClientRect()
+        return { railBottom: rail.bottom, tileBottom: last.bottom, markTop: mark.top }
+      })()
+    JS
+
+    assert_operator box["railBottom"], :>=, box["tileBottom"] - 1,
+                    "the rail should be as tall as the tiles inside it"
+    assert_operator box["markTop"], :>=, box["tileBottom"] - 1,
+                    "the footer mark should sit below the last tile, not on it"
+  end
+
   # The mark is hidden on a phone, and its link has to go with it: leaving the
   # link in a two-column grid kept a third item and pushed the avatar down.
   test "on a phone the avatar sits on the same row as the period control" do

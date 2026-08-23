@@ -91,6 +91,26 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_in_delta 1.0, shape["dot"], 0.15, "a stretched dot should still be round"
   end
 
+  # On a phone the rail is under the card, not beside it, so the card stretching
+  # to a screenful is white space rather than a column ending level with
+  # another. A day with no readings in it is where that showed most.
+  test "on a phone the card ends where its content does" do
+    resize_to PHONE
+    visit day_path(@date - 30)
+    assert_text "No readings landed on this day."
+
+    slack = page.evaluate_script(<<~JS)
+      (() => {
+        const card = document.querySelector('.layout > .card').getBoundingClientRect()
+        const body = document.querySelector('.card__body').getBoundingClientRect()
+        return card.bottom - body.bottom
+      })()
+    JS
+
+    # The card's own padding, and nothing else.
+    assert_operator slack, :<=, 60, "the card should end at its content, not at a screenful"
+  end
+
   # Sideways the same phone is 390px tall, and the chrome above the charts came
   # to 295 of it. On a short viewport the charts lie down instead.
   test "a short viewport gets squat charts and no berry" do

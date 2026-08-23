@@ -203,8 +203,17 @@ body{
 @media (max-width:859px){
   .rail{
     display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
-    position:static;height:auto;
+    position:static;
   }
+  /* Both of those are about two columns ending level, and here there is only
+     one: the rail is under the card, not beside it. Left in place the card
+     stretched to a screenful whatever it held — the diary on a phone is a row
+     of day dots and one open day, so it ended with a few hundred pixels of
+     empty white — and the rail's cap was a height its own tiles could exceed
+     on a short phone, with the footer mark landing on top of them.
+     Written long, not as `.rail`, to outrank the two rules above. */
+  .layout > .card{min-height:0}
+  .layout .rail{height:auto;max-height:none}
 }
 
 .rail-tile{
