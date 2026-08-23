@@ -2,13 +2,17 @@
 # own install follows edge, so by the time a digest is promoted to :stable it
 # has already run against real data for days. Versions and :stable are never
 # built here — promote.yml retags the tested digest, byte for byte.
+#
+# Until the dev branch exists (fine while one person builds in private),
+# main is the workshop and CI-green pushes to it publish :edge the same way.
+# The day dev is created, work moves there and nothing here changes.
 name: Docker
 
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-    branches: [dev]
+    branches: [dev, main]
 
 # A newer push supersedes an older one still building; :edge only moves
 # forward.

@@ -19,28 +19,17 @@ jobs:
     env:
       IMAGE: ghcr.io/${{ github.repository }}
     steps:
-      # main is protected, and on a personal account GitHub cannot put its
-      # own Actions app on the ruleset bypass list — so promote pushes with
-      # PROMOTE_TOKEN, a fine-grained PAT of the repo owner (Contents:
-      # read/write on this repo only), and the ruleset bypasses the admin
-      # role. Fine-grained tokens expire; fail with the fix, not a 403.
-      - name: Check the promote key
-        env:
-          PROMOTE_TOKEN: ${{ secrets.PROMOTE_TOKEN }}
-        run: |
-          if [ -z "$PROMOTE_TOKEN" ]; then
-            echo "The PROMOTE_TOKEN secret is missing or expired." >&2
-            echo "Create a fine-grained personal access token (Contents: read and write," >&2
-            echo "this repository only) and save it as the PROMOTE_TOKEN repository secret." >&2
-            echo "See README, 'Releasing'." >&2
-            exit 1
-          fi
-
+      # While main is unprotected (rulesets are not enforced on a free-plan
+      # private repo), the default token pushes the fast-forward just fine.
+      # The day main gets a real ruleset, set the PROMOTE_TOKEN secret — a
+      # fine-grained PAT of the repo owner (Contents: read/write, this repo
+      # only) — and it is used instead, because a personal account cannot
+      # put GitHub's own Actions app on a bypass list (README, "Releasing").
       - uses: actions/checkout@v7
         with:
           ref: dev
           fetch-depth: 0
-          token: ${{ secrets.PROMOTE_TOKEN }}
+          token: ${{ secrets.PROMOTE_TOKEN != '' && secrets.PROMOTE_TOKEN || github.token }}
 
       - uses: docker/login-action@v3
         with:
