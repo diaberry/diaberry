@@ -1,0 +1,16 @@
+#!/bin/bash
+# diaberry-stop — pauses Diaberry without losing anything: the app
+# stops answering, the data stays put, and diaberry-start resumes it.
+# While it is paused the nightly update and backup runs simply fail
+# quietly and try again the next night after it is started.
+set -euo pipefail
+
+CONTAINER=diaberry
+
+if [ "$(docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" != "true" ]; then
+  echo "Diaberry isn't running. diaberry-start starts it."
+  exit 0
+fi
+
+docker stop "$CONTAINER" >/dev/null
+echo "Diaberry is paused — your data stays put. diaberry-start resumes it."

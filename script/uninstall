@@ -1,8 +1,8 @@
 #!/bin/bash
 # diaberry-uninstall — removes the container, the timers and the
-# helper scripts. Your data volume and your encryption secret are
-# kept, together, unless you say so in so many words: the secret is
-# the key to the data, so they only ever leave as a pair.
+# helper scripts, then asks — in so many words — whether your data,
+# your encryption secret and the downloaded app should go too. The
+# secret is the key to the data, so they only ever leave as a pair.
 set -euo pipefail
 
 CONTAINER=diaberry
@@ -18,17 +18,51 @@ for arg in "$@"; do
   esac
 done
 
+# Read the image reference while the config still exists — it is what
+# --purge-data deletes along with the data.
+IMAGE_REF=""
+for dir in /etc/diaberry "$HOME/.config/diaberry"; do
+  if [ -f "$dir/install.conf" ]; then
+    # shellcheck source=/dev/null
+    . "$dir/install.conf"
+    break
+  fi
+done
+if [ -n "${DIABERRY_IMAGE:-}" ]; then
+  case "${DIABERRY_IMAGE##*/}" in
+    *:*) IMAGE_REF="$DIABERRY_IMAGE" ;;
+    *)   IMAGE_REF="$DIABERRY_IMAGE:${DIABERRY_CHANNEL:-stable}" ;;
+  esac
+fi
+
+if [ "$(uname -s)" = "Darwin" ]; then
+  CONF_DIR="$HOME/.config/diaberry"
+else
+  CONF_DIR="/etc/diaberry"
+fi
+
+TTY_OK=false
+if { exec 3</dev/tty; } 2>/dev/null; then
+  TTY_OK=true
+fi
+
 confirm() { # prompt
   if [ "$YES" = true ]; then
     return 0
   fi
   printf "%s [y/N] " "$1"
-  read -r answer </dev/tty
+  IFS= read -r answer <&3
   case "$answer" in
     y|Y|yes) return 0 ;;
     *)       return 1 ;;
   esac
 }
+
+if [ "$TTY_OK" = false ] && [ "$YES" = false ]; then
+  echo "No terminal to confirm on. Pass --yes (and --purge-data to" >&2
+  echo "also delete the data) to uninstall without questions." >&2
+  exit 1
+fi
 
 confirm "Remove Diaberry from this machine?" || { echo "Left alone."; exit 0; }
 
@@ -49,53 +83,52 @@ done
 docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 
 for dir in /usr/local/bin "$HOME/.local/bin"; do
-  rm -f "$dir/diaberry-update" "$dir/diaberry-backup" "$dir/diaberry-uninstall" 2>/dev/null || true
+  for cmd in update backup stop start uninstall; do
+    rm -f "$dir/diaberry-$cmd" 2>/dev/null || true
+  done
 done
 
-if [ "$(uname -s)" = "Darwin" ]; then
-  CONF_DIR="$HOME/.config/diaberry"
-else
-  CONF_DIR="/etc/diaberry"
-fi
-
-# The config folder holds SECRET_KEY_BASE — the key to the encrypted
-# fields in the kept data. It lives and dies with the volume: keeping
-# the data but deleting the key would make a later reinstall find a
-# database it can never fully read.
-purge_data() {
-  echo ""
-  echo "  This deletes the volume '$VOLUME' and your encryption secret:"
-  echo "  every reading, every note, every backup inside it. There is"
-  echo "  no undo."
-  echo ""
-  printf "  Type delete-my-data to confirm: "
-  read -r answer </dev/tty
-  if [ "$answer" = "delete-my-data" ]; then
-    docker volume rm "$VOLUME" >/dev/null 2>&1 || true
-    rm -rf /etc/diaberry "$HOME/.config/diaberry" 2>/dev/null || true
-    echo ""
-    echo "  Diaberry is uninstalled and your data is gone."
-    echo ""
-    exit 0
+purge_everything() {
+  docker volume rm "$VOLUME" >/dev/null 2>&1 || true
+  rm -rf /etc/diaberry "$HOME/.config/diaberry" 2>/dev/null || true
+  if [ -n "$IMAGE_REF" ]; then
+    docker image rm "$IMAGE_REF" >/dev/null 2>&1 || true
   fi
   echo ""
-  echo "  Kept."
+  echo "  Diaberry is uninstalled and your data is gone."
+  echo ""
+  exit 0
 }
 
-if [ "$PURGE" = true ]; then
-  purge_data
+# --purge-data --yes is the unattended full wipe; anything else gets
+# the question, and deleting data always takes the phrase, not a "y".
+if [ "$PURGE" = true ] && [ "$YES" = true ]; then
+  purge_everything
 fi
 
 echo ""
-echo "  Diaberry is uninstalled. Two things are kept, so a reinstall"
+echo "  Diaberry is uninstalled. Three things are kept, so a reinstall"
 echo "  finds you exactly as you were:"
 echo ""
 echo "    · your data       Docker volume '$VOLUME'"
 echo "    · your secret     $CONF_DIR"
+echo "    · the app itself  the downloaded Docker image"
 echo ""
-echo "  This command has just removed itself along with the rest, so"
-echo "  deleting those for good is two ordinary commands:"
+echo "  Deleting them too means every reading, every note and every"
+echo "  backup on this machine — there is no undo."
+echo ""
+printf "  Type delete-my-data to delete them, or press Enter to keep them: "
+IFS= read -r answer <&3
+if [ "$answer" = "delete-my-data" ]; then
+  purge_everything
+fi
+
+echo ""
+echo "  Kept. Deleting them later, by hand, is:"
 echo ""
 echo "      docker volume rm $VOLUME"
 echo "      rm -rf $CONF_DIR"
+if [ -n "$IMAGE_REF" ]; then
+  echo "      docker image rm $IMAGE_REF"
+fi
 echo ""

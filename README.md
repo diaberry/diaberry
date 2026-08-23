@@ -312,6 +312,37 @@ before you deploy.
 
 ---
 
+## Pausing it
+
+Diaberry is built to run around the clock on a small server, but it does
+not have to. To stop it while the machine does something else, and to
+bring it back:
+
+```sh
+diaberry-stop
+diaberry-start
+```
+
+Nothing is lost while it is paused — the data sits in its volume, and
+syncing simply catches up on return. A nightly update or backup that
+finds the app paused fails quietly and runs again the next night it is
+awake. (On a Mac, the nightly timers also only run while you are logged
+in.)
+
+---
+
+## Uninstalling
+
+Run `diaberry-uninstall`, or re-run the installer and pick Uninstall
+from its menu. It removes the app, the timers and the `diaberry-*`
+commands, then asks — in so many words — whether your data should go
+too. Your data, your encryption secret and the downloaded image are
+kept unless you type `delete-my-data`, so a reinstall finds you exactly
+as you were. Unattended, `diaberry-uninstall --purge-data --yes`
+deletes everything without questions.
+
+---
+
 ## Security: what is actually true
 
 Being precise about this matters more than sounding reassuring.

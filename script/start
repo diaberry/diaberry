@@ -1,0 +1,45 @@
+#!/bin/bash
+# diaberry-start — resumes a Diaberry paused by diaberry-stop.
+set -euo pipefail
+
+CONTAINER=diaberry
+
+find_conf() {
+  for dir in /etc/diaberry "$HOME/.config/diaberry"; do
+    if [ -f "$dir/install.conf" ]; then
+      CONF_DIR="$dir"
+      return 0
+    fi
+  done
+  echo "No Diaberry install found (no install.conf in /etc/diaberry" >&2
+  echo "or ~/.config/diaberry). Run the installer first." >&2
+  exit 1
+}
+
+find_conf
+# shellcheck source=/dev/null
+. "$CONF_DIR/install.conf"
+: "${DIABERRY_ENV_FILE:?install.conf is missing DIABERRY_ENV_FILE}"
+
+origin="$(sed -n 's/^APP_ORIGIN=//p' "$DIABERRY_ENV_FILE" | head -1)"
+
+if [ "$(docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" = "true" ]; then
+  echo "Diaberry is already running: $origin"
+  exit 0
+fi
+
+docker start "$CONTAINER" >/dev/null
+
+waited=0
+while [ "$waited" -lt 60 ]; do
+  if docker exec "$CONTAINER" curl -fsS -o /dev/null http://localhost/up 2>/dev/null; then
+    echo "Diaberry is back: $origin"
+    exit 0
+  fi
+  sleep 2
+  waited=$((waited + 2))
+done
+
+echo "Started, but not answering yet — give it a moment, then check:" >&2
+echo "  docker logs $CONTAINER" >&2
+exit 1

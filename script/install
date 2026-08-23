@@ -845,6 +845,8 @@ install_timers() {
   # diaberry-update goes last: its presence is how a re-run tells a
   # finished install from one that died half-way (see the menu gate).
   install_helper backup diaberry-backup
+  install_helper stop diaberry-stop
+  install_helper start diaberry-start
   install_helper uninstall diaberry-uninstall
   install_helper update diaberry-update
 
