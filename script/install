@@ -309,6 +309,37 @@ maintenance_menu() {
   exit 0
 }
 
+# ---------------------------------------------------------- docker on a Mac
+
+mac_docker_app() { # which Docker this Mac has -> name; 1 for none found
+  if command -v colima >/dev/null 2>&1; then
+    echo "colima"
+  elif [ -d /Applications/OrbStack.app ] || [ -d "$HOME/Applications/OrbStack.app" ]; then
+    echo "OrbStack"
+  elif [ -d /Applications/Docker.app ] || [ -d "$HOME/Applications/Docker.app" ]; then
+    echo "Docker Desktop"
+  else
+    return 1
+  fi
+}
+
+mac_start_docker() { # $1 app name -> 0 once docker answers
+  case "$1" in
+    colima)           colima start >/dev/null 2>&1 || true ;;
+    OrbStack)         open -a OrbStack 2>/dev/null || true ;;
+    "Docker Desktop") open -a Docker 2>/dev/null || true ;;
+  esac
+  waited=0
+  while [ "$waited" -lt 120 ]; do
+    if docker info >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 3
+    waited=$((waited + 3))
+  done
+  return 1
+}
+
 # ---------------------------------------------------------------- preflight
 
 preflight() {
@@ -327,51 +358,84 @@ preflight() {
   if ! command -v docker >/dev/null 2>&1; then
     if [ "$OS" = "Darwin" ]; then
       echo "    $NO Docker isn't installed yet — it is the only thing"
-      echo "      Diaberry needs. On a Mac, install OrbStack"
-      echo "      (orbstack.dev) or Docker Desktop, start it once,"
-      echo "      and you are ready."
+      echo "      Diaberry needs."
       echo ""
-      echo "  Run this installer again afterwards — it picks up where"
-      echo "  it left off."
-      echo ""
-      exit 0
-    fi
-    echo "    $NO Docker isn't installed yet — it is the only thing"
-    echo "      Diaberry needs."
-    echo ""
-    if [ "$INTERACTIVE" = false ] && [ "$ASSUME_YES" = false ]; then
-      need_flags
-    fi
-    if confirm "  Install it now using Docker's own script (get.docker.com)? [Y/n]"; then
-      echo ""
-      step "installing Docker" "Docker's install script failed"
-      curl -fsSL https://get.docker.com 2>"$ERRLOG" | sh
-      echo ""
+      if command -v brew >/dev/null 2>&1 && [ "$INTERACTIVE" = true ] &&
+         confirm "  Install OrbStack now with Homebrew? It is what runs Docker on a Mac. [Y/n]"; then
+        echo ""
+        step "installing OrbStack" "Homebrew could not install OrbStack"
+        brew install --cask orbstack 2>"$ERRLOG"
+        echo ""
+        echo "    $OK OrbStack installed — starting it (the first start"
+        echo "      can take a minute)"
+        if ! mac_start_docker "OrbStack"; then
+          echo ""
+          echo "  OrbStack didn't come up by itself. Open it once from"
+          echo "  your Applications folder, then run this installer"
+          echo "  again — it picks up where it left off."
+          echo ""
+          exit 0
+        fi
+      else
+        echo "  On a Mac, install OrbStack (orbstack.dev) or Docker"
+        echo "  Desktop, open it once, and run this installer again —"
+        echo "  it picks up where it left off."
+        echo ""
+        exit 0
+      fi
     else
+      echo "    $NO Docker isn't installed yet — it is the only thing"
+      echo "      Diaberry needs."
       echo ""
-      echo "  Install Docker, then run the same command again — the"
-      echo "  installer resumes."
-      echo ""
-      exit 0
+      if [ "$INTERACTIVE" = false ] && [ "$ASSUME_YES" = false ]; then
+        need_flags
+      fi
+      if confirm "  Install it now using Docker's own script (get.docker.com)? [Y/n]"; then
+        echo ""
+        step "installing Docker" "Docker's install script failed"
+        curl -fsSL https://get.docker.com 2>"$ERRLOG" | sh
+        echo ""
+      else
+        echo ""
+        echo "  Install Docker, then run the same command again — the"
+        echo "  installer resumes."
+        echo ""
+        exit 0
+      fi
     fi
   fi
 
   step "talking to Docker" "Docker is installed but not answering"
   if ! docker info >/dev/null 2>"$ERRLOG"; then
     if [ "$OS" = "Darwin" ]; then
-      echo "    $NO Docker is installed but not running. Start OrbStack"
-      echo "      or Docker Desktop, then run this installer again —"
-      echo "      it picks up where it left off."
+      if app="$(mac_docker_app)"; then
+        echo "    $DOT Docker isn't running — starting $app for you"
+        echo "      (this can take a minute)"
+        if ! mac_start_docker "$app"; then
+          echo ""
+          echo "  $NO $app didn't answer within two minutes. Start it"
+          echo "    yourself and wait for it to settle, then run this"
+          echo "    installer again — it picks up where it left off."
+          echo ""
+          exit 0
+        fi
+      else
+        echo "    $NO Docker is installed but not running, and I couldn't"
+        echo "      find what runs it on this Mac. Start OrbStack or"
+        echo "      Docker Desktop, then run this installer again — it"
+        echo "      picks up where it left off."
+        echo ""
+        exit 0
+      fi
+    else
+      echo "    $NO Docker is installed but not running."
       echo ""
-      exit 0
+      echo "  Start it and run the same command again:"
+      echo ""
+      echo "      systemctl start docker"
+      echo ""
+      exit 1
     fi
-    echo "    $NO Docker is installed but not running."
-    echo ""
-    echo "  Start it and run the same command again:"
-    echo ""
-    echo "      systemctl start docker"
-    echo ""
-    exit 1
   fi
   docker_version="$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo "?")"
   echo "    $OK Docker $docker_version is installed and running"
@@ -417,12 +481,22 @@ ask_mode() {
     need_flags
   fi
   echo ""
-  echo "  How will you reach Diaberry?"
+  echo "  How will you open Diaberry once it is running?"
   echo ""
-  echo "    1) On a public domain   You have a DNS name pointing here."
-  echo "    2) Over Tailscale       Private to your tailnet. Nothing"
-  echo "                            public at all — the safest default."
-  echo "    3) Just this machine    Trying it out on localhost."
+  echo "    1) On a public domain"
+  echo "       You own a web address (like diaberry.example.com) and"
+  echo "       have already pointed it at this machine. You will open"
+  echo "       Diaberry from anywhere, at https://your-domain."
+  echo ""
+  echo "    2) Over Tailscale — the safest default"
+  echo "       Tailscale (tailscale.com) is a free app that makes a"
+  echo "       private network out of your own devices. Only they can"
+  echo "       see Diaberry; nothing is on the public internet. The"
+  echo "       address will look like https://machine.tailnet.ts.net."
+  echo ""
+  echo "    3) Just this machine"
+  echo "       Trying it out. You will open Diaberry in a browser on"
+  echo "       this computer, at an address like http://localhost:3000."
   echo ""
   ask "  Choose [1/2/3]: " "2"
   case "$REPLY" in
@@ -454,12 +528,20 @@ ask_public() {
       need_flags
     fi
     echo ""
-    echo "  What is the domain? It must already point at this machine."
+    echo "  Type the domain — just the name, like diaberry.example.com,"
+    echo "  no https:// in front. It must already point at this machine:"
+    echo "  that is an A record with this server's IP, set up wherever"
+    echo "  you bought the domain."
     echo ""
     ask "  > " ""
     DOMAIN="$REPLY"
     [ -n "$DOMAIN" ] || { echo ""; echo "  A public install needs a domain."; exit 1; }
   fi
+  # Forgive a pasted URL: strip the scheme, any path, a trailing dot.
+  DOMAIN="${DOMAIN#https://}"
+  DOMAIN="${DOMAIN#http://}"
+  DOMAIN="${DOMAIN%%/*}"
+  DOMAIN="${DOMAIN%.}"
   echo ""
   if domain_points_here; then
     echo "    $OK $DOMAIN points here"
@@ -530,6 +612,10 @@ ask_tailscale() {
 ask_local() {
   if [ -z "$PORT" ]; then
     if [ "$INTERACTIVE" = true ]; then
+      echo ""
+      echo "  A port is the number at the end of a local address, as in"
+      echo "  http://localhost:3000. The usual 3000 is fine unless"
+      echo "  something on this machine already uses it."
       echo ""
       ask "  Which port? [3000] " "3000"
       PORT="$REPLY"

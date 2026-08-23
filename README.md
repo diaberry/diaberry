@@ -27,7 +27,10 @@ screen works on a phone; it installs as a PWA.
 
 - A small VPS or home server. 512 MB of RAM is enough. A Mac works too.
 - A domain name pointing at it, **or** Tailscale — or neither, on localhost.
-- Docker. On Linux the installer offers to install it for you.
+- Docker. The installer offers to install it for you — on Linux with
+  Docker's own script, on a Mac with Homebrew (OrbStack) — and if it is
+  merely not running, starts it for you (colima, OrbStack or Docker
+  Desktop, whichever this Mac has).
 - An existing Nightscout instance. Diaberry only ever **reads** from it.
 
 ---
