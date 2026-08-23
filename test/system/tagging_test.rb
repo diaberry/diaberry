@@ -95,8 +95,10 @@ class TaggingTest < ApplicationSystemTestCase
   test "a day outside the window still answers the pointer" do
     visit diary_path
 
-    filler = first(".day-cell--filler")
-    skip "this window starts on a Monday" if filler.nil?
+    # minimum: 0, or Capybara raises before the guard below can skip: this
+    # window has no filler cells at all when it happens to start on a Monday,
+    # which it did on 10 August 2026.
+    skip "this window starts on a Monday" if first(".day-cell--filler", minimum: 0).nil?
 
     assert_equal "default", page.evaluate_script(
       "getComputedStyle(document.querySelector('.day-cell--filler')).cursor")
