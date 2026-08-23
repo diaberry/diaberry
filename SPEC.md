@@ -433,6 +433,18 @@ Two gates, one duration, and both are needed:
 - **"Sign out my other devices"** — everything but the device in your hand, which has just proved itself.
 - **Removing a passkey** ends the sessions that credential opened, and only those — `Passkey has_many :devices, dependent: :destroy`. The device doing the removing is detached from the credential first rather than bounced. Note what this cannot do: an iCloud Keychain passkey is *one* credential synced across your devices, so removing it takes your own access with it. Against a stolen device the levers are the two above, plus Apple's own (erase the device / remove it from the Apple ID), which is the only thing that takes the synced credential away.
 
+**A fresh passkey for the three irreversible things** (`FreshPasskey`). A thirty-day session means someone holding an unlocked, signed-in device could read your glucose — bad, and bounded — but must not be able to walk off with the archive, remove a way in, or erase the account. Each of those three requires a WebAuthn assertion submitted *with* the request, verified exactly as a sign-in is:
+
+| Action | Route | How the proof arrives |
+|---|---|---|
+| Download CSV / JSON | `POST /export/csv`, `POST /export/json` | Each button is a form wrapped in the `webauthn` controller (`kind: get`), `data-turbo="false"` so the browser takes the file. POST rather than GET, because a signed link is not something a browser can be asked to produce. |
+| Remove a passkey | `DELETE /passkeys/:id` | The ✕ runs the ceremony and then submits. The ceremony *is* the confirmation here — a stronger "are you sure" than clicking twice, so this is the one destructive row in the app without confirm-twice. |
+| Delete the account | `DELETE /account` | The dialog keeps the typed DELETE and adds the ceremony to the same submit. |
+
+Not gated, deliberately: **adding** a passkey (after a recovery sign-in there may be no credential to prove with, and gating it would make the account unrecoverable), signing devices out (a nuisance at worst — you sign back in), and the Nightscout connection (Diaberry only ever reads *from* Nightscout, and the secret is never rendered).
+
+The proof is per-request rather than a window of freshness stamped on the session: a window means the client cannot know whether to ask, so it either asks every time anyway or the server refuses a request it invited. The challenge is spent on use, so an assertion cannot be replayed. `PasskeysController#destroy` asks inside the action, not in a `before_action`, so the refusal that has nothing to do with identity — *this is your only passkey* — does not ask for a fingerprint first.
+
 There is no `users.sessions_valid_from` any more. It was a single line that cut every other session at once and only ever moved as a side effect of deleting a passkey; the table replaces it with something a person can look at.
 
 **Rate limiting:** Rails 8 built-in — `rate_limit to: 10, within: 1.minute` on `SessionsController` and `PasskeysController` option/verify endpoints.
@@ -709,10 +721,10 @@ Sections top to bottom (all inline-editable, Turbo-submitting):
 4. **Where my data comes from:** status dot + line ("Connected to Nightscout, last synced 2 hours ago" / error message), URL + secret fields with **Save/Connect** (re-runs probe §5.3), and a **Refresh now** button → `POST /nightscout_connection/refresh` (enqueues sync; button shows "Refreshing…" via Turbo until the job bumps `last_synced_at`).
 5. **My passkeys:** list (nickname, added date, last used) + rename, remove (blocked at one remaining), **Add a passkey** — encourages a second device.
 5b. **Devices signed in:** one row per session (§3.2b, §6.1) — device name, `· this device` on the current one, and beneath it *"{browser} · {address} · Active {when}"*. **Revoke** (confirm-twice) on every row but this one, and **Sign out my other devices** below the list when there is more than one. Deliberately no city: turning an address into a place needs either a request to somebody else's server or a geo database in the repo, and this app ships neither (§2, §7.4) — on a tailnet or a home LAN the address is the more useful half anyway. Revoking is `DELETE /devices/:id`; the whole list but you is `DELETE /devices`.
-6. **Export my data:** span chips (2 weeks / 1 month / 3 months / 6 months / 12 months / Everything) + range preview; **Download CSV** (glucose readings: `date,time,glucose,unit` in display units — streamed with `find_each`, never buffered) and **Download JSON** (full portability: profile minus secrets, readings, treatments, tags, day_tags, questions, appointments, reports metadata — streamed).
+6. **Export my data:** span chips (2 weeks / 1 month / 3 months / 6 months / 12 months / Everything) + range preview; **Download CSV** (glucose readings: `date,time,glucose,unit` in display units — streamed with `find_each`, never buffered) and **Download JSON** (full portability: profile minus secrets, readings, treatments, tags, day_tags, questions, appointments, reports metadata — streamed). Both are POSTs carrying a fresh passkey assertion (§6.1): *"Your device will ask before either one downloads."*
 7. **About this app:** "Diaberry {version from a VERSION file}" — no update button (updates = deploy).
 8. **The units I use:** mmol/L ⇄ mg/dL radios; changing re-renders everything (stored data untouched) and triggers no recompute (buckets are mg/dL-canonical; only *labels* change — note: `range_*` guards in `day_stats` compare mg/dL values, so unit change alone is free).
-9. **Danger zone:** *"This removes your account and every day of data in it. It cannot be undone."* + **Delete your account** → dialog requiring the word DELETE typed → `Account.erase!` → redirect to onboarding welcome.
+9. **Danger zone:** *"This removes your account and every day of data in it. It cannot be undone."* + **Delete your account** → dialog requiring the word DELETE typed *and* a fresh passkey (§6.1) → `Account.erase!` → redirect to onboarding welcome.
 
 Log out → `/session/new` (passkey sign-in, single button + berry).
 

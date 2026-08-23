@@ -1,5 +1,10 @@
 <%# Taking your data with you. Both formats stream, so five years is no
-    heavier on the server than a fortnight (SPEC §8.8.6). %>
+    heavier on the server than a fortnight (SPEC §8.8.6).
+
+    Each download is a POST carrying a fresh passkey assertion: the archive is
+    everything Diaberry holds, and a signed-in device someone else is holding
+    should not be able to walk off with it (SPEC §6.1). data-turbo="false" so
+    the browser takes the file rather than Turbo trying to render it. %>
 <div class="stack stack-4">
   <%= render "shared/section_rule", label: "Export my data" %>
 
@@ -13,12 +18,26 @@
   <span class="meta"><%= export_range_sentence(holdings) %></span>
 
   <div class="row row-wrap">
-    <%= link_to "Download CSV", csv_export_path(span: export_span), class: "pill", download: true %>
-    <%= link_to "Download JSON", json_export_path(span: export_span), class: "pill", download: true %>
+    <% { "CSV" => csv_export_path(span: export_span),
+         "JSON" => json_export_path(span: export_span) }.each do |label, path| %>
+      <div data-controller="webauthn"
+           data-webauthn-options-url-value="<%= options_session_path %>"
+           data-webauthn-kind-value="get"
+           data-webauthn-pending-value="Waiting for your device…">
+        <%= form_with url: path, method: :post,
+              data: { webauthn_target: "form", turbo: false } do %>
+          <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
+          <%= button_tag "Download #{label}", type: "button", class: "pill",
+                data: { webauthn_target: "button", action: "webauthn#start" } %>
+        <% end %>
+        <p class="field-error" hidden data-webauthn-target="error" role="alert"></p>
+      </div>
+    <% end %>
   </div>
   <span class="meta">
-    The CSV is your readings, in <%= unit_label %>. The JSON is everything else too —
-    treatments, tags, questions, visits and reports. Neither one carries your
-    Nightscout secret or your passkeys.
+    Your device will ask before either one downloads. The CSV is your readings,
+    in <%= unit_label %>. The JSON is everything else too — treatments, tags,
+    questions, visits and reports. Neither one carries your Nightscout secret or
+    your passkeys.
   </span>
 </div>

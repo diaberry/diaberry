@@ -84,7 +84,7 @@ class SessionRevocationTest < ActionDispatch::IntegrationTest
     other_device = Device.create!(user: @user, passkey: second, name: "Windows PC",
                                   authenticated_at: Time.current, last_seen_at: Time.current)
 
-    delete passkey_path(second)
+    delete passkey_path(second), params: { credential: passkey_proof }
 
     assert_redirected_to profile_path
     assert_not Device.exists?(other_device.id), "the credential's own sessions should end with it"
@@ -97,7 +97,7 @@ class SessionRevocationTest < ActionDispatch::IntegrationTest
   test "removing the passkey you are signed in with keeps you signed in" do
     add_second_passkey
 
-    delete passkey_path(@user.passkeys.first)
+    delete passkey_path(@user.passkeys.first), params: { credential: passkey_proof }
 
     assert_redirected_to profile_path
     get diary_path
@@ -107,7 +107,7 @@ class SessionRevocationTest < ActionDispatch::IntegrationTest
   end
 
   test "a refused attempt to remove the last passkey signs nobody out" do
-    delete passkey_path(@user.passkeys.first)
+    delete passkey_path(@user.passkeys.first), params: { credential: passkey_proof }
 
     assert_equal 1, @user.passkeys.count
     assert_equal 2, @user.devices.count

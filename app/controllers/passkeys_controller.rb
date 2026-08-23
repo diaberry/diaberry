@@ -9,6 +9,13 @@ class PasskeysController < ApplicationController
   rate_limit to: 10, within: 1.minute, only: [ :options, :create ],
              with: -> { head :too_many_requests }
 
+  # Removing a way in needs the device in your hand: it is the one action here
+  # that can leave the owner outside and someone else inside (SPEC §6.1). Asked
+  # for inside the action rather than as a before_action, so that the refusal
+  # that has nothing to do with identity — this is your only passkey — does not
+  # ask for a fingerprint first.
+  include FreshPasskey
+
   def options
     if Current.user
       render json: creation_options(handle: Current.user.webauthn_id, name: Current.user.name,
@@ -46,6 +53,8 @@ class PasskeysController < ApplicationController
   def destroy
     if Current.user.passkeys.count <= 1
       redirect_back_with("This is your only passkey. Add another one first.")
+    elsif !proved_by_passkey?
+      redirect_back_with("That needs your passkey. Try it again and confirm with your device.")
     else
       # Removing a passkey ends the sessions it opened — that is the association's
       # `dependent: :destroy` doing it, so it is exact rather than "everything

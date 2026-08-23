@@ -3,7 +3,14 @@
 
   <div class="stack stack-2">
     <% passkeys.each do |passkey| %>
-      <div class="passkey-row" data-controller="inline-edit confirm-twice">
+      <%# The ceremony is the confirmation here: removing a way in asks the
+          device in your hand to prove itself, which is a stronger "are you
+          sure" than clicking twice, and it is what the server requires
+          (SPEC §6.1). %>
+      <div class="passkey-row" data-controller="inline-edit webauthn"
+           data-webauthn-options-url-value="<%= options_session_path %>"
+           data-webauthn-kind-value="get"
+           data-webauthn-pending-value="Waiting…">
         <%= form_with model: passkey, url: passkey_path(passkey), method: :patch,
               class: "passkey-row__name", data: { inline_edit_target: "form" } do |form| %>
           <span data-inline-edit-target="label" data-action="click->inline-edit#start"
@@ -16,16 +23,19 @@
         <% end %>
 
         <span class="spacer"></span>
-        <span class="meta" data-confirm-twice-target="label">
+        <span class="meta">
           added <%= l passkey.created_at.to_date, format: "%-d %b %Y" %><%=
             ", last used #{time_ago_in_words(passkey.last_used_at)} ago" if passkey.last_used_at %>
         </span>
 
         <% if passkeys.length > 1 %>
-          <%= button_to "✕", passkey_path(passkey), method: :delete,
-                class: "archive-row__remove", form_class: "ask-row__form",
-                data: { confirm_twice_target: "button", action: "confirm-twice#guard" },
-                aria: { label: "Remove #{passkey.display_nickname}" } %>
+          <%= form_with url: passkey_path(passkey), method: :delete,
+                class: "ask-row__form", data: { webauthn_target: "form" } do %>
+            <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
+            <%= button_tag "✕", type: "button", class: "archive-row__remove",
+                  data: { webauthn_target: "button", action: "webauthn#start" },
+                  aria: { label: "Remove #{passkey.display_nickname}" } %>
+          <% end %>
         <% end %>
       </div>
     <% end %>

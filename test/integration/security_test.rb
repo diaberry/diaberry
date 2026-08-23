@@ -257,13 +257,16 @@ class SecurityTest < ActionDispatch::IntegrationTest
     delete session_path
 
     [ diary_path, patterns_path, appointment_desk_path, reports_path, profile_path,
-      day_path(Date.current), csv_export_path, json_export_path ].each do |path|
+      day_path(Date.current) ].each do |path|
       get path
       assert_redirected_to new_session_path, "#{path} must not be reachable"
     end
 
+    # The gate comes before the fresh-passkey check: a stranger is turned away
+    # for having no session, not asked to prove whose device this is.
     [ [ :post, questions_path ], [ :post, day_tags_path ], [ :post, tags_path ],
-      [ :patch, profile_path ], [ :delete, account_path ] ].each do |verb, path|
+      [ :patch, profile_path ], [ :delete, account_path ],
+      [ :post, csv_export_path ], [ :post, json_export_path ] ].each do |verb, path|
       send(verb, path)
       assert_redirected_to new_session_path, "#{verb.upcase} #{path} must not be reachable"
     end

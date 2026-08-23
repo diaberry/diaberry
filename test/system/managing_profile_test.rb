@@ -128,31 +128,62 @@ class ManagingProfileTest < ApplicationSystemTestCase
     assert_not Device.exists?(other.id)
   end
 
+  # The downloads are POSTs now, because each one carries a fresh assertion
+  # (SPEC §6.1) — so the span rides on the form, not on an href.
   test "the export span changes what the buttons will fetch" do
     visit profile_path
 
     click_on "2 weeks"
 
     assert_selector ".chip[aria-pressed=true]", text: "2 weeks"
-    assert_selector "a[href*='span=14']", text: "Download CSV"
+    assert_selector "form[action*='span=14'] button", text: "Download CSV"
   end
 
-  test "deleting the account needs the word typed, then empties everything" do
-    visit profile_path
+  # The word says you meant it, the passkey says it is you, and the order of the
+  # two refusals matters: the ceremony runs first, then the server checks the
+  # word (SPEC §6.1).
+  test "deleting the account needs the word typed and the device in your hand" do
+    with_virtual_authenticator do
+      visit profile_path
+      # A credential this browser can actually sign with — the setup's passkey
+      # exists only in the database.
+      click_on "Add a passkey"
+      assert_selector ".passkey-row", count: 2
 
-    click_on "Delete your account"
-    assert_selector "dialog[open] .dialog__head span", text: "Delete everything?"
+      click_on "Delete your account"
+      assert_selector "dialog[open] .dialog__head span", text: "Delete everything?"
+      click_on "Delete everything"
 
-    click_on "Delete everything"
-    assert_text "Type DELETE to confirm."
-    assert_equal 1, User.count
+      assert_text "Type DELETE to confirm."
+      assert_equal 1, User.count
 
-    click_on "Delete your account"
-    fill_in "confirm", with: "DELETE"
-    click_on "Delete everything"
+      click_on "Delete your account"
+      fill_in "confirm", with: "DELETE"
+      click_on "Delete everything"
 
-    assert_text "Diabetes data, made simple."
-    assert_equal 0, User.count
-    assert_equal 0, GlucoseReading.count
+      assert_text "Diabetes data, made simple."
+      assert_equal 0, User.count
+      assert_equal 0, GlucoseReading.count
+    end
+  end
+
+  # Removing a way in is the other action a stolen, unlocked, signed-in device
+  # must not be able to take on the strength of its session alone.
+  test "removing a passkey asks the device to prove itself" do
+    @user.passkeys.sole.update!(nickname: "Old laptop")
+
+    with_virtual_authenticator do
+      visit profile_path
+      click_on "Add a passkey"
+      assert_selector ".passkey-row", count: 2
+
+      # The one from setup, which exists in the database but not in this
+      # browser's authenticator — proved with the credential just added.
+      within(".passkey-row", text: "Old laptop") { click_on "✕" }
+
+      assert_text "That passkey is gone"
+      assert_selector ".passkey-row", count: 1
+      assert_equal 1, Passkey.count
+    end
   end
 end

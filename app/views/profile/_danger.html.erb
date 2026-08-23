@@ -17,19 +17,29 @@
             <button type="button" class="dialog__close" data-action="dialog#close"
                     aria-label="Close">✕</button>
           </div>
-          <%= form_with url: account_path, method: :delete, class: "stack stack-3 dialog__body" do %>
-            <span class="meta">
-              Your account, your readings, your tags, your questions, your visits and your
-              reports. All of it, for good. Type DELETE to confirm.
-            </span>
-            <%= text_field_tag :confirm, nil, class: "input", placeholder: "DELETE",
-                  autocomplete: "off", aria: { label: "Type DELETE" } %>
-            <div class="row">
-              <button type="button" class="pill" data-action="dialog#close">Cancel</button>
-              <span class="spacer"></span>
-              <%= submit_tag "Delete everything", class: "pill pill--danger" %>
-            </div>
-          <% end %>
+          <%# The word says you meant it; the passkey says it is you (SPEC §6.1). %>
+          <div data-controller="webauthn"
+               data-webauthn-options-url-value="<%= options_session_path %>"
+               data-webauthn-kind-value="get"
+               data-webauthn-pending-value="Waiting for your device…">
+            <%= form_with url: account_path, method: :delete, class: "stack stack-3 dialog__body",
+                  data: { webauthn_target: "form" } do %>
+              <span class="meta">
+                Your account, your readings, your tags, your questions, your visits and your
+                reports. All of it, for good. Type DELETE to confirm, then your device will ask.
+              </span>
+              <%= text_field_tag :confirm, nil, class: "input", placeholder: "DELETE",
+                    autocomplete: "off", aria: { label: "Type DELETE" } %>
+              <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
+              <div class="row">
+                <button type="button" class="pill" data-action="dialog#close">Cancel</button>
+                <span class="spacer"></span>
+                <%= button_tag "Delete everything", type: "button", class: "pill pill--danger",
+                      data: { webauthn_target: "button", action: "webauthn#start" } %>
+              </div>
+            <% end %>
+            <p class="field-error" hidden data-webauthn-target="error" role="alert"></p>
+          </div>
         </div>
       </div>
     </dialog>

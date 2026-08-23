@@ -184,18 +184,18 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_select ".passkey-row .archive-row__remove", 2
 
     assert_difference "Passkey.count", -1 do
-      delete passkey_path(@user.passkeys.first)
+      delete passkey_path(@user.passkeys.first), params: { credential: passkey_proof }
     end
 
     assert_no_difference "Passkey.count" do
-      delete passkey_path(@user.passkeys.first)
+      delete passkey_path(@user.passkeys.first), params: { credential: passkey_proof }
     end
   end
 
   # ---- export ----------------------------------------------------------
 
   test "the CSV holds the readings in the reader's own unit" do
-    get csv_export_path(span: "14")
+    post csv_export_path(span: "14"), params: { credential: passkey_proof }
 
     assert_response :success
     assert_equal "text/csv", response.media_type
@@ -210,7 +210,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
   test "the CSV follows the unit the user reads" do
     @user.update!(units: "mgdl")
 
-    get csv_export_path(span: "14")
+    post csv_export_path(span: "14"), params: { credential: passkey_proof }
 
     assert_match(/,120,mg\/dL\z/, response.body.lines.second.strip)
   end
@@ -221,7 +221,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
     seed_a_day(Current.today - 3, value: 130)
     seed_a_day(Current.today - 5, value: 140)
 
-    get csv_export_path(span: "14")
+    post csv_export_path(span: "14"), params: { credential: passkey_proof }
 
     dates_and_times = response.body.lines.drop(1).map { it.split(",").first(2).join(" ") }
     assert_equal dates_and_times.sort, dates_and_times
@@ -230,10 +230,10 @@ class ProfileTest < ActionDispatch::IntegrationTest
   test "the span decides how far back the export reaches" do
     seed_a_day(Current.today - 200, value: 200)
 
-    get csv_export_path(span: "14")
+    post csv_export_path(span: "14"), params: { credential: passkey_proof }
     assert_equal 49, response.body.lines.length
 
-    get csv_export_path(span: "all")
+    post csv_export_path(span: "all"), params: { credential: passkey_proof }
     assert_equal 97, response.body.lines.length
     assert_match(/diaberry-everything/, response.headers["Content-Disposition"])
   end
@@ -250,7 +250,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
                    sections: Report::PRESETS["clinic"], period_start: Current.today - 13,
                    period_end: Current.today)
 
-    get json_export_path(span: "all")
+    post json_export_path(span: "all"), params: { credential: passkey_proof }
 
     assert_response :success
     assert_equal "application/json", response.media_type
@@ -276,10 +276,10 @@ class ProfileTest < ActionDispatch::IntegrationTest
     GlucoseReading.delete_all
     Treatment.delete_all
 
-    get json_export_path(span: "all")
+    post json_export_path(span: "all"), params: { credential: passkey_proof }
     assert_equal [], JSON.parse(response.body)["readings"]
 
-    get csv_export_path(span: "all")
+    post csv_export_path(span: "all"), params: { credential: passkey_proof }
     assert_equal "date,time,glucose,unit\n", response.body
   end
 
@@ -287,7 +287,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
 
   test "deleting the account needs the word typed" do
     assert_no_difference "User.count" do
-      delete account_path, params: { confirm: "delete" }
+      delete account_path, params: { confirm: "delete", credential: passkey_proof }
     end
 
     assert_redirected_to profile_path
@@ -304,7 +304,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
                    period_start: Current.today - 13, period_end: Current.today)
     BasalProfile.create!(starts_at: 1.day.ago, source_uid: "p", schedule: [])
 
-    delete account_path, params: { confirm: "DELETE" }
+    delete account_path, params: { confirm: "DELETE", credential: passkey_proof }
 
     assert_redirected_to onboarding_path
     [ User, Passkey, NightscoutConnection, GlucoseReading, Treatment, BasalProfile,
@@ -315,7 +315,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
   end
 
   test "after deleting, the app is back to onboarding" do
-    delete account_path, params: { confirm: "DELETE" }
+    delete account_path, params: { confirm: "DELETE", credential: passkey_proof }
 
     get diary_path
     assert_redirected_to onboarding_path

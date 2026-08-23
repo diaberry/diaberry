@@ -85,6 +85,15 @@ module ActionDispatch
       on.post session_path, params: { credential: credential.to_json }, headers: headers
     end
 
+    # One fresh assertion, for the actions that need the device in your hand as
+    # well as a session: the archive, removing a passkey, erasing the account
+    # (SPEC §6.1). Call it immediately before the request it signs — it uses the
+    # options endpoint, which stashes the challenge in the session.
+    def passkey_proof
+      post options_session_path
+      fake_authenticator.get(challenge: response.parsed_body["challenge"]).to_json
+    end
+
     def sign_in_as(user)
       create_passkey_for(user) if user.passkeys.none?
       sign_in_with_passkey

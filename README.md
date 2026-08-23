@@ -321,6 +321,11 @@ here first, then erase it or remove it from your Apple ID** — the second step 
 the only one that takes the synced passkey away, and Diaberry cannot do it for
 you.
 
+**Three things ask for your passkey again**, even on a device that is already
+signed in: downloading your data, removing a passkey, and deleting your
+account. Someone holding your unlocked phone can look at your glucose; they
+cannot walk off with five years of it, lock you out, or wipe you.
+
 Rate limits on every sign-in and passkey endpoint, and the setup wizard needs a
 link minted over SSH before it will open at all.
 

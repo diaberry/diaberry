@@ -140,7 +140,7 @@ class PasskeySessionTest < ActionDispatch::IntegrationTest
   test "the only passkey cannot be removed" do
     onboard!
 
-    delete passkey_path(Passkey.sole)
+    delete passkey_path(Passkey.sole), params: { credential: passkey_proof }
 
     assert_equal 1, Passkey.count
     assert_match(/only passkey/, flash[:alert])

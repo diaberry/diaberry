@@ -1,6 +1,12 @@
 # Deleting the account. There is one way to do it and it cannot be undone, so
 # the word has to be typed out (SPEC §8.8.9).
 class AccountController < ApplicationController
+  include FreshPasskey
+
+  # The word typed out says you meant it; the passkey says it is you
+  # (SPEC §6.1).
+  before_action :require_fresh_passkey
+
   CONFIRMATION = "DELETE".freeze
 
   def destroy

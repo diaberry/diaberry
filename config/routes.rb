@@ -58,9 +58,11 @@ Rails.application.routes.draw do
   resource :nightscout_connection, only: [ :update ], controller: "nightscout_connection" do
     post :refresh
   end
+  # POST, not GET: each download carries a fresh WebAuthn assertion, and a
+  # signed link is not a thing a browser can be asked to produce (SPEC §6.1).
   resource :export, only: [], controller: "export" do
-    get :csv
-    get :json
+    post :csv
+    post :json
   end
   resource :account, only: [ :destroy ], controller: "account"
   resources :tags, only: [ :create, :destroy ]

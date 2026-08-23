@@ -182,7 +182,7 @@ class SetupGateTest < ActionDispatch::IntegrationTest
     sign_in_with_passkey
 
     gated do
-      delete account_path, params: { confirm: "DELETE" }
+      delete account_path, params: { confirm: "DELETE", credential: passkey_proof }
       assert_redirected_to onboarding_path
 
       follow_redirect!
@@ -196,7 +196,7 @@ class SetupGateTest < ActionDispatch::IntegrationTest
     sign_in_with_passkey
 
     gated do
-      delete account_path, params: { confirm: "DELETE" }
+      delete account_path, params: { confirm: "DELETE", credential: passkey_proof }
 
       # A different browser: no window in its session.
       reset!
