@@ -476,6 +476,14 @@ and free of manual steps — a release that needs a human is not a release
 this project can ship. `:<version>` tags are immutable; `:edge` and
 `:stable` move.
 
+One-time setup, because main is protected and a personal account cannot put
+GitHub's own Actions app on a ruleset's bypass list: Promote pushes with
+`PROMOTE_TOKEN`, a fine-grained personal access token (Contents: read and
+write, this repository only) saved as a repository secret, and the ruleset
+bypasses the repository admin role. Fine-grained tokens expire after at
+most a year; when Promote fails asking for the token, mint a new one and
+update the secret.
+
 ### Design tokens
 
 The seven files under `app/assets/stylesheets/tokens/` are the design system's,
