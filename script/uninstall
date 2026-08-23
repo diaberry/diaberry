@@ -1,7 +1,8 @@
 #!/bin/bash
 # diaberry-uninstall — removes the container, the timers and the
-# helper scripts. Your data volume is kept unless you say so, in so
-# many words.
+# helper scripts. Your data volume and your encryption secret are
+# kept, together, unless you say so in so many words: the secret is
+# the key to the data, so they only ever leave as a pair.
 set -euo pipefail
 
 CONTAINER=diaberry
@@ -51,33 +52,50 @@ for dir in /usr/local/bin "$HOME/.local/bin"; do
   rm -f "$dir/diaberry-update" "$dir/diaberry-backup" "$dir/diaberry-uninstall" 2>/dev/null || true
 done
 
-for dir in /etc/diaberry "$HOME/.config/diaberry"; do
-  [ -d "$dir" ] || continue
-  rm -rf "$dir"
-done
+if [ "$(uname -s)" = "Darwin" ]; then
+  CONF_DIR="$HOME/.config/diaberry"
+else
+  CONF_DIR="/etc/diaberry"
+fi
 
-echo ""
-echo "  Diaberry is uninstalled."
-
-if [ "$PURGE" = true ]; then
+# The config folder holds SECRET_KEY_BASE — the key to the encrypted
+# fields in the kept data. It lives and dies with the volume: keeping
+# the data but deleting the key would make a later reinstall find a
+# database it can never fully read.
+purge_data() {
   echo ""
-  echo "  --purge-data deletes the volume '$VOLUME': every reading,"
-  echo "  every note, every backup inside it. There is no undo."
+  echo "  This deletes the volume '$VOLUME' and your encryption secret:"
+  echo "  every reading, every note, every backup inside it. There is"
+  echo "  no undo."
   echo ""
   printf "  Type delete-my-data to confirm: "
   read -r answer </dev/tty
   if [ "$answer" = "delete-my-data" ]; then
-    docker volume rm "$VOLUME" >/dev/null
+    docker volume rm "$VOLUME" >/dev/null 2>&1 || true
+    rm -rf /etc/diaberry "$HOME/.config/diaberry" 2>/dev/null || true
     echo ""
-    echo "  Gone."
-  else
+    echo "  Diaberry is uninstalled and your data is gone."
     echo ""
-    echo "  Kept. The volume '$VOLUME' still holds your data."
+    exit 0
   fi
-else
   echo ""
-  echo "  Your data is kept in the Docker volume '$VOLUME'."
-  echo "  Re-running the installer finds it again; deleting it for"
-  echo "  good is: diaberry-uninstall --purge-data"
+  echo "  Kept."
+}
+
+if [ "$PURGE" = true ]; then
+  purge_data
 fi
+
+echo ""
+echo "  Diaberry is uninstalled. Two things are kept, so a reinstall"
+echo "  finds you exactly as you were:"
+echo ""
+echo "    · your data       Docker volume '$VOLUME'"
+echo "    · your secret     $CONF_DIR"
+echo ""
+echo "  This command has just removed itself along with the rest, so"
+echo "  deleting those for good is two ordinary commands:"
+echo ""
+echo "      docker volume rm $VOLUME"
+echo "      rm -rf $CONF_DIR"
 echo ""
