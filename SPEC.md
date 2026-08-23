@@ -479,6 +479,7 @@ One application layout:
 - Content card (`.card`, radius-page, shadow-card) + right rail (`320px`, `258px` under 1200px, stacked full-width grid under 860px; sticky top otherwise).
 - Footer berry logo on phones (<700px).
 - Viewport breakpoints: **480, 520, 560, 600, 640, 700, 860, 1160, 1200** — plain CSS media queries. The two real *behavior* switches — phone calendar vs desktop calendar, tooltip vs scrub — key off 700px and 860px.
+- Anything centred in the viewport is measured in `dvh`, not `vh`: an iOS home-screen app counts the status bar in `100vh` but starts the page below it, so the welcome card sat half a status bar low. `vh` stays first as the fallback, and the welcome screen pads by `env(safe-area-inset-*)` so its centre is the middle of what you can see.
 
 ### 7.3 JavaScript budget
 

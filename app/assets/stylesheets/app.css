@@ -18,7 +18,12 @@
 turbo-frame{display:block}
 
 body{
+  /* dvh, not vh: on iOS a home-screen app measures 100vh against the whole
+     display while the page itself starts below the status bar, so anything
+     centred in it sits half a status bar too low. vh stays as the fallback for
+     anything that has not heard of the dynamic viewport. */
   min-height:100vh;
+  min-height:100dvh;
   background:var(--paper);
   font-family:var(--font-sans);
   color:var(--ink-600);
@@ -686,10 +691,22 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 /* ------------------------------------------------------- 9 onboarding */
 
 .onboard{
-  min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  min-height:100vh;min-height:100dvh;
+  display:flex;flex-direction:column;align-items:center;
   padding:56px 24px 80px;justify-content:flex-start;
 }
-.onboard--welcome{padding:24px;justify-content:center}
+/* The welcome card is the one screen centred in the viewport rather than laid
+   out from the top, so it is the one that shows what vh gets wrong on a phone:
+   with the status bar counted in the height but not in the page, the card
+   landed half a status bar below the middle. dvh measures what you can
+   actually see, and the safe-area padding keeps the centre between the status
+   bar and the home indicator instead of between the edges of the glass. */
+.onboard--welcome{
+  justify-content:center;
+  padding:
+    calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right))
+    calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
+}
 .onboard__inner{
   position:relative;display:flex;flex-direction:column;align-items:center;
   gap:26px;width:100%;max-width:620px;
