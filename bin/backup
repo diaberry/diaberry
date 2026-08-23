@@ -6,8 +6,9 @@
 # Writes storage/backups/diaberry-YYYY-MM-DD.tar.age and keeps 30 days. The
 # archive is encrypted to your age public key, so the backup is safe to copy
 # anywhere — but it cannot be read without the matching private key, and it
-# does NOT contain config/master.key. Keep that, and the age private key,
-# somewhere that is not the server.
+# does NOT contain your boot secret (SECRET_KEY_BASE, or config/master.key on
+# a legacy install). Keep that, and the age private key, somewhere that is
+# not the server.
 #
 # Without BACKUP_PUBKEY this refuses to run. A silent plaintext copy of every
 # reading and every note is the one failure mode a backup script must not

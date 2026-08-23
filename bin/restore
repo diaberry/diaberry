@@ -51,4 +51,5 @@ if [ -d "${work}/files" ]; then
 fi
 
 echo "Restored ${archive} into ${database}."
-echo "You still need config/master.key from your own records — the backup does not carry it."
+echo "You still need your boot secret from your own records — SECRET_KEY_BASE, or"
+echo "config/master.key on a legacy install. The backup does not carry it."

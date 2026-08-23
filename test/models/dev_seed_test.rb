@@ -55,14 +55,4 @@ class DevSeedTest < ActiveSupport::TestCase
       assert_operator values.length, :>, 200, "#{kind} produced too few readings"
     end
   end
-
-  private
-
-  def with_env(values)
-    previous = values.keys.index_with { ENV[it] }
-    values.each { |key, value| ENV[key] = value }
-    yield
-  ensure
-    previous.each { |key, value| ENV[key] = value }
-  end
 end

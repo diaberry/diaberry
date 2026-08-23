@@ -475,12 +475,13 @@ What it grants is an ordinary session, not a restricted one — the honest descr
 
 ### 6.3 Encryption at rest
 
-- **Application-level:** Active Record Encryption (`bin/rails db:encryption:init`, keys in Rails credentials) on every 🔒 column in §3: name, date_of_birth, Nightscout url + api_secret, question text, appointment questions/agreed text, report question snapshots. These are the fields that turn "someone's CGM numbers" into "this identified person's medical record". Non-deterministic encryption everywhere (nothing encrypted is queried by equality).
+- **Application-level:** Active Record Encryption on every 🔒 column in §3: name, date_of_birth, Nightscout url + api_secret, question text, appointment questions/agreed text, report question snapshots. These are the fields that turn "someone's CGM numbers" into "this identified person's medical record". Non-deterministic encryption everywhere (nothing encrypted is queried by equality).
+- **Keys are derived from `SECRET_KEY_BASE`** (`config/initializers/active_record_encryption.rb`): the three ARE secrets come from `ActiveSupport::KeyGenerator` over `secret_key_base` — SHA-256, 1000 iterations, fixed per-key salt strings, hex-encoded — so one injected env var is the entire key ceremony. The derivation is permanent: a golden test pins its exact output, because any drift orphans every 🔒 column ever written. Keys set explicitly still win: the test suite pins public throwaway keys, and the **legacy path** — keys in Rails credentials from `bin/rails db:encryption:init`, unlocked by `RAILS_MASTER_KEY`/`config/master.key` — keeps booting installs that predate the derived scheme. `bin/rails diaberry:rotate_keys` re-encrypts every 🔒 column onto the derived keys so such an install can drop the credentials and the master key; it refuses to run unless `SECRET_KEY_BASE` is explicitly in the environment, so the keys can never be quietly derived from a secret that lives inside the credentials file being retired.
 - **Glucose readings themselves are not column-encrypted** — encrypting 500k rows would break the SQL aggregation that makes the app fast, for little gain once the identifying fields are sealed. The database file is protected by:
   - file permissions `0600`, app runs as an unprivileged user — enforced by `umask 0077` in `bin/docker-entrypoint`, which also tightens files written before it was in place, so an upgrade fixes an existing install;
   - the VPS disk (recommend LUKS/encrypted volume in the README);
   - **encrypted backups**: nightly cron `sqlite3 .backup` piped through `age` to an off-box location (§13.3).
-- `config/master.key` is the crown jewel: never in git, backed up separately from the database backups (README instructions).
+- `SECRET_KEY_BASE` is the crown jewel (on legacy installs, `config/master.key`): never in git, never in the backups, backed up separately from them (README instructions).
 
 ### 6.4 End-to-end encryption — honest assessment (decision)
 
@@ -488,7 +489,7 @@ True E2EE (server never able to read data) is **not compatible** with this produ
 
 The design answer Diaberry gives instead: **the server is the user's own.** Data never touches a third party; combined with TLS (in transit), ARE on identifying fields + encrypted disk and backups (at rest), and passkey-gated access (in use), this is the strongest posture available without destroying the product. State this in the README's security section so the guarantee is never oversold.
 
-**And state the ceiling with it.** `RAILS_MASTER_KEY` decrypts the credentials that hold the ARE keys, and on a single-box deployment it lives in the environment of a container running on the same machine as the database it decrypts. It has to: the app cannot compute time in range without reading the numbers. So column encryption defends against someone who obtains the disk *without* the key — a stolen or decommissioned volume, a leaked backup — and not against anyone who can act as the server. On a VPS the parties who can realistically take the disk (root, or the hosting provider taking a volume or memory snapshot) take the key in the same motion.
+**And state the ceiling with it.** `SECRET_KEY_BASE` derives the ARE keys (on installs predating the derived scheme, `RAILS_MASTER_KEY` decrypts the credentials that hold them), and on a single-box deployment it lives in the environment of a container running on the same machine as the database it decrypts. It has to: the app cannot compute time in range without reading the numbers. So column encryption defends against someone who obtains the disk *without* the key — a stolen or decommissioned volume, a leaked backup — and not against anyone who can act as the server. On a VPS the parties who can realistically take the disk (root, or the hosting provider taking a volume or memory snapshot) take the key in the same motion.
 
 The accurate sentence, and the one the README must carry: *encrypted against a stolen disk and against leaked backups; not encrypted against the hosting provider or anyone with root.* The encrypted off-box backups in §13.3 are the one control that still holds against the provider. Running on hardware the user physically owns is the only way to remove that party altogether, and the README should say so rather than implying a VPS achieves it.
 
@@ -809,7 +810,7 @@ CI (GitHub Actions, the Rails 8 generated workflow extended): rubocop-rails-omak
 
 ### 13.1 Primary path — Kamal 2 to a VPS
 
-The Rails-generated `Dockerfile` + `config/deploy.yml`: single server, `kamal-proxy` with Let's Encrypt (`proxy: ssl: true, host: diaberry.example.com`), one container running Puma+Thruster with Solid Queue in-process. Persistent volume mounted at `/rails/storage` (SQLite files + Active Storage). Secrets (`RAILS_MASTER_KEY`, `APP_ORIGIN`) via `.kamal/secrets`.
+The Rails-generated `Dockerfile` + `config/deploy.yml`: single server, `kamal-proxy` with Let's Encrypt (`proxy: ssl: true, host: diaberry.example.com`), one container running Puma+Thruster with Solid Queue in-process. Persistent volume mounted at `/rails/storage` (SQLite files + Active Storage). Secrets (`SECRET_KEY_BASE` — or `RAILS_MASTER_KEY` on installs predating the derived keys, §6.3) via `.kamal/secrets`.
 
 **Tailnet variant** (`config/deploy.tailscale.yml`, `kamal … -d tailscale`). A server with no public address cannot use the Let's Encrypt path: the challenge needs port 443 reachable from the internet. Going without TLS is not an alternative either — the passkey API is refused outside a secure context, so no certificate means no sign-in at all. The destination file turns `proxy.ssl` off and lets Tailscale hold a real certificate for the machine's MagicDNS name, and pins `proxy.run.bind_ips` to loopback so Tailscale's terminator is the only route in. `assume_ssl` already tells Rails the scheme unconditionally, so nothing depends on the proxy forwarding `X-Forwarded-Proto`.
 
@@ -831,7 +832,7 @@ tar c /tmp/diaberry.bak storage/files | age -r $BACKUP_PUBKEY > backups/diaberry
 
 **`bin/backup` refuses to write a plaintext archive.** With no `BACKUP_PUBKEY` it exits non-zero and prints the two commands that fix it; `BACKUP_ALLOW_PLAINTEXT=1` is the deliberate, loud escape hatch. A backup script whose failure mode is a silent readable copy of every reading is the one failure mode it must not have. If `age` fails mid-pipe the partial `.age` file is removed, because a truncated archive that looks like a backup is worse than no backup.
 
-README covers: restoring, storing `master.key` + the age private key somewhere that isn't the server.
+README covers: restoring, storing the boot secret (`SECRET_KEY_BASE`; `master.key` on legacy installs) + the age private key somewhere that isn't the server.
 
 ### 13.4 Updating (the future-proofing contract)
 

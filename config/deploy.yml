@@ -40,8 +40,18 @@ env:
     # because it is public — there is nothing here to keep secret, and without
     # it `kamal backup` cannot encrypt what it writes (SPEC §13.3).
     BACKUP_PUBKEY: "<%= ENV.fetch('BACKUP_PUBKEY', '') %>"
+  # One secret boots the app: the column-encryption keys are derived from
+  # SECRET_KEY_BASE (SPEC §6.3). RAILS_MASTER_KEY is the legacy credentials
+  # path, kept until `bin/rails diaberry:rotate_keys` retires it. Each is
+  # passed through only when your shell actually has it — an empty secret in
+  # the container breaks the boot, where an absent one falls through cleanly.
+<%- boot_secrets = %w[SECRET_KEY_BASE RAILS_MASTER_KEY].reject { |key| ENV[key].to_s.empty? } -%>
+<%- unless boot_secrets.empty? -%>
   secret:
-    - RAILS_MASTER_KEY
+<%- boot_secrets.each do |key| -%>
+    - <%= key %>
+<%- end -%>
+<%- end -%>
 
 # The database, the uploaded avatar and the backups all live here. This is the
 # one directory to back up.

@@ -39,15 +39,15 @@ screen works on a phone; it installs as a PWA.
 ```sh
 git clone <your fork> diaberry && cd diaberry
 
-# Generate the keys that encrypt your data. Keep config/master.key safe.
-bin/rails credentials:edit          # paste the output of db:encryption:init
-bin/rails db:encryption:init
+# One secret boots the app; the keys that encrypt your data are derived
+# from it. Generate it once and keep a copy somewhere that is not this
+# server — your backups are unreadable without it.
+export SECRET_KEY_BASE=$(openssl rand -hex 64)
 
 export DIABERRY_HOST=203.0.113.10
 export DIABERRY_DOMAIN=diaberry.example.com
 export DIABERRY_REGISTRY_USER=your-user
 export KAMAL_REGISTRY_PASSWORD=...
-export RAILS_MASTER_KEY=$(cat config/master.key)
 export BACKUP_PUBKEY=age1...          # see Backups; the public half only
 
 bin/kamal setup
@@ -117,6 +117,7 @@ Diaberry is an ordinary Rails 8 app. Install Ruby 3.4 with mise or rbenv, then:
 
 ```sh
 bundle install
+export SECRET_KEY_BASE=$(openssl rand -hex 64)   # keep a copy off this machine
 RAILS_ENV=production bin/rails db:prepare assets:precompile
 RAILS_ENV=production SOLID_QUEUE_IN_PUMA=true APP_ORIGIN=https://your.domain \
   bin/thrust bin/rails server
@@ -143,7 +144,7 @@ WorkingDirectory=/srv/diaberry
 Environment=RAILS_ENV=production
 Environment=SOLID_QUEUE_IN_PUMA=true
 Environment=APP_ORIGIN=https://diaberry.example.com
-EnvironmentFile=/srv/diaberry/.env      # RAILS_MASTER_KEY lives here, mode 0600
+EnvironmentFile=/srv/diaberry/.env      # SECRET_KEY_BASE lives here, mode 0600
 ExecStart=/srv/diaberry/bin/thrust /srv/diaberry/bin/rails server
 Restart=on-failure
 
@@ -257,10 +258,11 @@ BACKUP_IDENTITY=~/diaberry-backup.key bin/restore storage/backups/diaberry-2026-
 bin/kamal app boot
 ```
 
-The archive does **not** contain `config/master.key`. Without that key the
-restored database is unreadable — your name, date of birth and Nightscout secret
-stay encrypted. Keep the master key and the age private key somewhere that is
-neither the server nor the backups.
+The archive does **not** contain your `SECRET_KEY_BASE` (nor, on an install
+predating it, `config/master.key`). Without that secret the restored database
+is unreadable — your name, date of birth and Nightscout secret stay encrypted.
+Keep it, and the age private key, somewhere that is neither the server nor the
+backups.
 
 ---
 
@@ -273,6 +275,28 @@ bin/kamal deploy
 
 Migrations run on boot. There is no update button in the app, on purpose:
 updates happen when you deploy. The version is shown in Profile → About.
+
+### Leaving the master key behind
+
+Installs made before the single-secret boot keep their encryption keys in
+Rails credentials, unlocked by `RAILS_MASTER_KEY` and `config/master.key`.
+They keep working as they are — the credentials keys always win while they
+are present. To move such an install onto the one-secret scheme:
+
+```sh
+bin/backup                                        # first, always
+export SECRET_KEY_BASE=$(openssl rand -hex 64)    # the app's one secret from now on
+bin/rails diaberry:rotate_keys
+```
+
+The task re-encrypts every encrypted column, in one transaction, with keys
+derived from `SECRET_KEY_BASE` — it refuses to run without that variable set,
+so the new keys can never silently depend on the credentials you are retiring.
+Then finish what it tells you to: remove `RAILS_MASTER_KEY` from the app's
+environment, move `config/master.key` off the server, and restart. From then
+on `SECRET_KEY_BASE` is the value your backups are useless without — keep it
+somewhere that is neither the server nor the backups, exactly as you kept the
+master key.
 
 Dependabot opens a pull request when a dependency has a known security
 advisory, not for every routine version bump. CI runs
@@ -355,10 +379,11 @@ the strongest honest posture available without destroying the product.
 
 ### What "encrypted at rest" does not cover
 
-`RAILS_MASTER_KEY` unlocks the credentials that unlock your encrypted fields,
-and it lives in the environment of a container running on the same machine as
-the database it decrypts. It has to — the server cannot work out your time in
-range without reading your numbers.
+`SECRET_KEY_BASE` derives the keys that unlock your encrypted fields (on an
+install predating it, `RAILS_MASTER_KEY` unlocks the credentials that hold
+them), and it lives in the environment of a container running on the same
+machine as the database it decrypts. It has to — the server cannot work out
+your time in range without reading your numbers.
 
 So the encryption protects you against someone who gets the disk **without** the
 key: a stolen or decommissioned volume, or a backup that leaks. It does not

@@ -42,6 +42,15 @@ module ActiveSupport
     def travel_to_reference_day(&block)
       travel_to Time.utc(2026, 8, 19, 15, 30), &block
     end
+
+    # Rake tasks read ENV; tests must put back whatever was there before.
+    def with_env(values)
+      previous = values.keys.index_with { ENV[it] }
+      values.each { |key, value| ENV[key] = value }
+      yield
+    ensure
+      previous.each { |key, value| ENV[key] = value }
+    end
   end
 end
 
