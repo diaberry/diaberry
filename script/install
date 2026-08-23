@@ -604,24 +604,68 @@ ask_tailscale() {
     echo ""
     exit 0
   fi
-  [ -n "$PORT" ] || PORT="$TAILSCALE_PORT"
+  if [ -z "$PORT" ]; then
+    # This port is internal — tailscale proxies to it and nobody types
+    # it — so a busy one just means quietly taking the next.
+    PORT="$TAILSCALE_PORT"
+    while port_problem "$PORT" >/dev/null; do
+      PORT=$((PORT + 1))
+    done
+  elif problem="$(port_problem "$PORT")"; then
+    echo ""
+    echo "    $NO Port $PORT won't work — $problem."
+    echo ""
+    echo "  Run the same command again with a free one, or without"
+    echo "  --port at all — Diaberry then picks one itself."
+    echo ""
+    exit 1
+  fi
   ORIGIN="https://$name"
   RUN_ARGS="-p 127.0.0.1:$PORT:80"
 }
 
+port_problem() { # $1 port -> reason it can't be used, or 1 if it can
+  case "$1" in
+    ''|*[!0-9]*) echo "that isn't a number"; return 0 ;;
+  esac
+  if holder="$(port_taken_by "$1")"; then
+    if [ -n "$holder" ]; then
+      echo "something already uses it ($holder)"
+    else
+      echo "something already uses it"
+    fi
+    return 0
+  fi
+  return 1
+}
+
 ask_local() {
-  if [ -z "$PORT" ]; then
-    if [ "$INTERACTIVE" = true ]; then
-      echo ""
-      echo "  A port is the number at the end of a local address, as in"
-      echo "  http://localhost:3000. The usual 3000 is fine unless"
-      echo "  something on this machine already uses it."
+  if [ -z "$PORT" ] && [ "$INTERACTIVE" = true ]; then
+    echo ""
+    echo "  A port is the number at the end of a local address, as in"
+    echo "  http://localhost:3000. The usual 3000 is fine unless"
+    echo "  something on this machine already uses it."
+    while :; do
       echo ""
       ask "  Which port? [3000] " "3000"
       PORT="$REPLY"
-    else
-      PORT=3000
-    fi
+      problem="$(port_problem "$PORT")" || break
+      echo ""
+      echo "    $NO Port $PORT won't work — $problem."
+      echo "      Try another; 3001 is usually free."
+    done
+  fi
+  [ -n "$PORT" ] || PORT=3000
+  # A port given by flag, or the silent default, gets the same check.
+  if problem="$(port_problem "$PORT")"; then
+    echo ""
+    echo "    $NO Port $PORT won't work — $problem."
+    echo ""
+    echo "  Run the same command again with a free one, for example:"
+    echo ""
+    echo "      --port=3001"
+    echo ""
+    exit 1
   fi
   echo ""
   echo "  Passkeys work on localhost — browsers treat it as secure."
