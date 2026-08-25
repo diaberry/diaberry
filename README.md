@@ -157,6 +157,14 @@ setup and stored on your device.
 **Register a second device.** It is the only way back in if you lose the first.
 Profile → My passkeys → Add a passkey.
 
+On a desktop browser Diaberry offers to put itself on your phone — a small card
+in the bottom-left corner, and the same thing permanently in Profile. Scanning
+its QR code opens nothing but this server's own address; nothing is sent
+anywhere and the code is drawn on your own machine. The card asks three times —
+a week apart, then a fortnight — and then never again on that browser. Both it
+and the Profile section disappear once you have a second passkey, on the
+reasoning that you have evidently already done it.
+
 Removing a passkey signs out every other device at the same time, so if one is
 lost or stolen, deleting its passkey really does cut it off. The device you are
 holding stays signed in.

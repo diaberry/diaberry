@@ -67,6 +67,10 @@ Rails.application.routes.draw do
   resource :account, only: [ :destroy ], controller: "account"
   resources :tags, only: [ :create, :destroy ]
 
+  # The X on the install banner. A DELETE, because dismissing it removes
+  # something (SPEC §7.5); the cadence it writes lives in a cookie, not a row.
+  resource :install_banner, only: [ :destroy ], controller: "install_banner"
+
   # PWA
   get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
   get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker

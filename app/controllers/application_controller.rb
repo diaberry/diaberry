@@ -19,6 +19,13 @@ class ApplicationController < ActionController::Base
     expires_in 0, public: false, must_revalidate: true
   end
 
+  # The install banner is drawn by the layout, so it rides on pages that answer
+  # with an ETag — and its state lives in a cookie and in the passkey count,
+  # neither of which any of those etags would otherwise notice. Without this,
+  # dismissing it is answered with a 304 and the browser paints the page that
+  # still had the banner in it (SPEC §7.5, §11.6).
+  def install_banner_state = helpers.show_install_banner?
+
   # Diary, Patterns and the report builder all share one window (SPEC §8.0).
   def default_url_options
     return {} unless @window

@@ -39,6 +39,11 @@ gem "image_processing", "~> 1.14"
 # Passkeys are the only way into Diaberry — no passwords exist anywhere (SPEC §6.1)
 gem "webauthn", "~> 3.4"
 
+# Draws the "add Diaberry to your phone" QR as inline SVG, server-side. Pure
+# Ruby, and the alternative was a CDN image service or a JS library — both of
+# which the CSP and the no-external-requests rule forbid outright (SPEC §2, §6.2)
+gem "rqrcode", "~> 3.1"
+
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"

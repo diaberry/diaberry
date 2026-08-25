@@ -1,0 +1,29 @@
+<%# The floating prompt, bottom-left (SPEC §7.5). Bottom-left rather than the
+    usual bottom-right corner: the right rail lives over there, and a card
+    floating on top of it fights the one thing the screen is for.
+
+    Desktop only — CSS hides it under 860px, where "add this to your phone" is
+    being read on the phone. %>
+<div class="install-prompt install-banner" data-controller="dialog" data-print="hide">
+  <div class="install-banner__row">
+    <span class="install-prompt__badge install-prompt__badge--sm">
+      <%= render "shared/install_phone", width: 15 %>
+    </span>
+
+    <div class="install-banner__copy">
+      <span class="install-banner__title">Add Diaberry to your phone</span>
+      <span class="install-banner__note">One scan, and it sits on your home screen.</span>
+    </div>
+
+    <%= button_to install_banner_path, method: :delete, class: "install-banner__close",
+          form_class: "install-banner__close-form",
+          title: "Close", aria: { label: "Hide this" } do %>
+      ✕
+    <% end %>
+  </div>
+
+  <button type="button" class="pill pill--primary pill--sm install-prompt__cta"
+          data-action="dialog#open">Show me how</button>
+
+  <%= render "shared/install_dialog" %>
+</div>

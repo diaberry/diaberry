@@ -48,10 +48,13 @@ Diaberry is the simplest possible way for one person with diabetes to see their 
 ```ruby
 gem "webauthn", "~> 3.4"
 gem "image_processing", "~> 1.14"
+gem "rqrcode", "~> 3.1"          # the install QR, drawn server-side as SVG (§7.5)
 group :development, :test do
   gem "webmock"
 end
 ```
+
+`rqrcode` is pure Ruby and earns its place by removing two things that would otherwise be needed: an outbound request to a QR image service carrying this server's address, and a client-side library the CSP would have to be widened for (§6.2).
 
 **Application structure conventions:**
 
@@ -555,6 +558,31 @@ Use Rails 8's built-in `app/views/pwa/`:
 - `service_worker.js`: cache-first for `/assets/*` (immutable digests), network-only for HTML/data, plus a tiny offline fallback page ("Diaberry needs a connection to your server"). No data caching in the SW — health data stays off client disk beyond normal page lifetime.
 - `apple-mobile-web-app-capable` / status-bar meta for iOS; the app is installable on iOS/Android/macOS/Windows from the browser menu.
 
+### 7.5 "Add Diaberry to your phone"
+
+§7.4 makes the app installable; nothing told anyone it was. Two surfaces do, both desktop-only — the prompt is aimed at the desktop browser reading it, and "add this to your phone" makes no sense read on the phone (hidden by CSS under 860px, the same breakpoint as the rest of the phone layout, §7.2).
+
+1. **A floating banner**, bottom-left of the viewport, on every screen the app layout draws except the profile. Bottom-**left** deliberately: the right rail lives on the other side and a card over it fights the screen it sits on. Phone icon, "Add Diaberry to your phone", "One scan, and it sits on your home screen.", an ✕, and a **Show me how** pill.
+2. **A permanent section in the profile**, same words, no ✕. One page, one prompt — the profile shows the section and never the banner.
+
+Both open the same dialog: an iPhone/Android switch, the QR, "Scan with your phone's camera, or open {host} if you're already on it.", and the three steps for that platform.
+
+**The QR** encodes nothing but `request.base_url` — the origin the browser already loaded — and is drawn on the server as inline SVG (`Install::QrCode`, one `<path>` of merged horizontal runs plus the four-module quiet zone a scanner needs). Same reasoning as the charts: an image service would be an outbound request carrying this server's address, and a JS library would need a script the CSP does not allow (§6.2). Memoized per URL in the process.
+
+**The dismissal cadence** applies to the banner only, and lives in a signed, httponly, permanent cookie (`install_banner` → `{count, show_after}`), not a column:
+
+| ✕ | comes back |
+|---|---|
+| 1st | after 7 days |
+| 2nd | after 14 days |
+| 3rd | never on that browser |
+
+Three asks and then silence. A cookie is per-browser, which is right here: a second desktop deserves its own three chances, and a cleared cookie jar is not something to punish anyone for. An unreadable cookie is read as "never dismissed" — a garbled cookie should not silence a prompt for good. The settings section is unaffected by all of this, so the way onto a phone is never fully lost.
+
+**The kill switch.** Both surfaces disappear for good once `Current.user.passkeys.count >= 2`, checked server-side on render, cookie or no cookie. A second passkey is exactly "the user enrolled on another device". Not the `devices` table: that is one row per sign-in (§3.2b), and Safari plus the home-screen app on the same phone are already two of them.
+
+Because the banner is drawn by the layout, it rides on pages that answer with an ETag — and neither the cookie nor the passkey count would otherwise move one. Both are in the ETag on diary, patterns and the daily view (§11.6); without that, dismissing it is answered with a 304 and the browser paints the page that still had the banner in it.
+
 ---
 
 ## 8. Screens & features
@@ -725,6 +753,7 @@ Sections top to bottom (all inline-editable, Turbo-submitting):
 6. **Export my data:** span chips (2 weeks / 1 month / 3 months / 6 months / 12 months / Everything) + range preview; **Download CSV** (glucose readings: `date,time,glucose,unit` in display units — streamed with `find_each`, never buffered) and **Download JSON** (full portability: profile minus secrets, readings, treatments, tags, day_tags, questions, appointments, reports metadata — streamed). Both are POSTs carrying a fresh passkey assertion (§6.1): *"Your device will ask before either one downloads."*
 7. **About this app:** "Diaberry {version from a VERSION file}" — no update button, and no update *check* either: the app never phones anywhere (§6.5). Instead it reads `storage/updater/status.json`, written into the volume by the host-side updater after every run (`{checked_at, running_version, result: up_to_date|updated_from|update_failed, detail, updated_epoch}` — §13.4), and renders one honest sentence via `Updater::Status`: up to date and when it last checked; "updated from x.y.z" for a few days after an update; a failed update and that it retries tonight; or, with no file at all (a manual `docker run` install), that updates are manual here. A garbled file is tolerated silently.
 8. **The units I use:** mmol/L ⇄ mg/dL radios; changing re-renders everything (stored data untouched) and triggers no recompute (buckets are mg/dL-canonical; only *labels* change — note: `range_*` guards in `day_stats` compare mg/dL values, so unit change alone is free).
+8b. **Diaberry on your phone:** the permanent install section (§7.5) — phone icon, "Add Diaberry to your phone", **Show me how**. No dismiss. Gone once a second passkey exists.
 9. **Danger zone:** *"This removes your account and every day of data in it. It cannot be undone."* + **Delete your account** → dialog requiring the word DELETE typed *and* a fresh passkey (§6.1) → `Account.erase!` → redirect to onboarding welcome.
 
 Log out → `/session/new` (passkey sign-in, single button + berry).
@@ -786,7 +815,7 @@ Solid Queue runs inside Puma (`plugin :solid_queue` / `SOLID_QUEUE_IN_PUMA=true`
 3. **Exports stream.** CSV/JSON responses use an `Enumerator` body with `find_each(batch_size: 5000)`; memory stays flat exporting 5 years.
 4. **SQLite settings** (Rails 8 defaults + explicit): WAL, `synchronous = NORMAL`, `mmap_size` sized, busy timeout 5 s. Backfill upserts in batches of 500.
 5. **Report "Daily charts" capped at 31 days**; the profiles grid caps at 92 mini-SVGs (small, server-rendered — fine).
-6. **HTTP caching:** ETags on diary/patterns HTML with `Cache-Control: private, no-cache, must-revalidate` — the browser revalidates every visit (a stored max-age could paint a signed-out person's health data from cache) and an unchanged page comes back as a 304 instead of a re-render (data changes at most every 12 h).
+6. **HTTP caching:** ETags on diary/patterns HTML with `Cache-Control: private, no-cache, must-revalidate` — the browser revalidates every visit (a stored max-age could paint a signed-out person's health data from cache) and an unchanged page comes back as a 304 instead of a re-render (data changes at most every 12 h). Anything the page renders that is **not** a row those etags already watch has to be in the key too, or a 304 answers with the version before it changed: today that is the install banner's cookie-and-passkey state (§7.5).
 7. **Perf test in CI** (§12): seed 5 years synthetic (~525k readings), assert diary + patterns + report render under a budget (e.g. < 500 ms each in the test env) and under 50 SQL queries.
 
 ---
@@ -795,11 +824,11 @@ Solid Queue runs inside Puma (`plugin :solid_queue` / `SOLID_QUEUE_IN_PUMA=true`
 
 Rails defaults: Minitest, fixtures, parallel tests.
 
-- **Unit:** `Glucose::Units` conversions/formatting (both units, edge values); `Glucose::Buckets` boundaries (54/low/high/250 exactly); `Glucose::Stats` (avg/sd/cv/gmi vs hand-computed values); quantile interpolation; `Window` labeling (all the "Last 2 weeks"/"4 – 17 Aug"/year-suffix cases); every insight rule (fixture readings that fire it, and near-misses that must not); treatment field mapping table (§5.6, one test per row); basal series assembly (profile + overlapping temps).
+- **Unit:** `Glucose::Units` conversions/formatting (both units, edge values); `Glucose::Buckets` boundaries (54/low/high/250 exactly); `Glucose::Stats` (avg/sd/cv/gmi vs hand-computed values); quantile interpolation; `Window` labeling (all the "Last 2 weeks"/"4 – 17 Aug"/year-suffix cases); every insight rule (fixture readings that fire it, and near-misses that must not); treatment field mapping table (§5.6, one test per row); basal series assembly (profile + overlapping temps); the install banner's 7 → 14 → never cadence and a garbled cookie (§7.5).
 - **Nightscout client:** WebMock — auth scheme detection + 401 fallback, paging, empty source, timeouts, malformed JSON.
 - **Jobs:** backfill window-walking + early stop; sync idempotency (run twice, row counts identical); day_stats recompute correctness; range-change staleness.
-- **Controllers/integration:** auth gate (no user → onboarding; no session → login; onboarding 404s once user exists); WebAuthn ceremonies using `WebAuthn::FakeClient`; day_tags batch create/destroy; export streaming headers; account erase leaves zero rows.
-- **System (Capybara + headless Chrome):** onboarding happy path (fake client for the passkey); diary calendar navigation + period dialog; tagging a day + paint mode; daily scrub renders; patterns hide-days flow; appointment archive round-trip; report build → open → sections match toggles; profile range change updates diary colors.
+- **Controllers/integration:** auth gate (no user → onboarding; no session → login; onboarding 404s once user exists); WebAuthn ceremonies using `WebAuthn::FakeClient`; day_tags batch create/destroy; export streaming headers; account erase leaves zero rows; the ETags that would otherwise answer 304 with a dismissed banner still on it (§11.6).
+- **System (Capybara + headless Chrome):** onboarding happy path (fake client for the passkey); diary calendar navigation + period dialog; tagging a day + paint mode; daily scrub renders; patterns hide-days flow; appointment archive round-trip; report build → open → sections match toggles; profile range change updates diary colors; the install banner in its corner, its platform tabs switching with no JavaScript, and both surfaces going when a second passkey arrives.
 - **Perf test** per §11.7 (tagged `slow`, runs in CI nightly if too heavy for every push).
 
 CI (GitHub Actions, the Rails 8 generated workflow extended): rubocop-rails-omakase, brakeman, bundler-audit, importmap audit, test, system test — on pull requests and on pushes to `main` and `dev`. Two more workflows hang off it: `docker.yml` builds the official image after every CI-green push to dev, and `promote.yml` is the manually-dispatched release (§13.4).

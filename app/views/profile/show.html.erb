@@ -16,6 +16,7 @@
             backfill: @backfill, holdings: @holdings %>
       <%= render "profile/passkeys", passkeys: Current.user.passkeys.recent %>
       <%= render "profile/devices", devices: @devices %>
+      <%= render "profile/install" if show_install_section? %>
       <%= render "profile/export", holdings: @holdings %>
       <%= render "profile/about" %>
       <%= render "profile/danger" %>

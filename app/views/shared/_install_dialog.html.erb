@@ -1,0 +1,57 @@
+<%# The QR and the two sets of instructions (SPEC §7.5). Opened by "Show me how"
+    from either the floating banner or the profile section — only ever one of
+    them on a page, which is what lets the platform radios use fixed ids.
+
+    The platform switch is two radio buttons and a `:has()` rule, not a Stimulus
+    controller: it is a choice with no consequences beyond which three lines are
+    on screen, and the JS budget is for behaviour that earns it (SPEC §7.3). %>
+<dialog class="dialog dialog--install" data-dialog-target="panel"
+        data-action="click->dialog#backdrop">
+  <div class="dialog__wrap">
+    <div class="dialog__panel install-dialog">
+      <div class="install-dialog__head">
+        <span class="install-dialog__title">Add Diaberry to your phone</span>
+
+        <div class="install-platform">
+          <input type="radio" name="install-platform" id="install-ios"
+                 class="visually-hidden" checked>
+          <input type="radio" name="install-platform" id="install-android"
+                 class="visually-hidden">
+
+          <div class="install-platform__tabs">
+            <label for="install-ios">iPhone</label>
+            <label for="install-android">Android</label>
+          </div>
+
+          <% qr = install_qr %>
+          <svg class="install-qr" width="176" height="176"
+               viewBox="0 0 <%= qr.size %> <%= qr.size %>" shape-rendering="crispEdges"
+               role="img" aria-label="A QR code for <%= qr.url %>">
+            <rect width="<%= qr.size %>" height="<%= qr.size %>" fill="var(--white)"/>
+            <path d="<%= qr.path %>" fill="var(--ink-800)"/>
+          </svg>
+
+          <span class="install-dialog__scan">
+            Scan with your phone's camera, or open <%= URI(qr.url).host %>
+            if you're already on it.
+          </span>
+
+          <ol class="install-steps" data-platform="ios">
+            <li>Tap the Share icon in Safari's toolbar</li>
+            <li>Choose "Add to Home Screen"</li>
+            <li>Tap Add. Diaberry opens like any app</li>
+          </ol>
+          <ol class="install-steps" data-platform="android">
+            <li>Tap the ⋮ menu in Chrome's toolbar</li>
+            <li>Choose "Add to Home screen"</li>
+            <li>Tap Add. Diaberry opens like any app</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="install-dialog__foot">
+        <button type="button" class="pill pill--sm" data-action="dialog#close">Done</button>
+      </div>
+    </div>
+  </div>
+</dialog>

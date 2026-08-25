@@ -7,6 +7,7 @@ class BuildingReportsTest < ApplicationSystemTestCase
     Tag.seed_library!
     seed_days(14)
     Question.create!(text: "Should we change my overnight basal?")
+    enrol_a_second_device
     sign_in_through_recovery
   end
 

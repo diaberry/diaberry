@@ -1,0 +1,99 @@
+require "application_system_test_case"
+
+# The one surface with a single passkey behind it, so the prompt is alive
+# (SPEC §7.5).
+class InstallOnPhoneTest < ApplicationSystemTestCase
+  setup do
+    @user = create_user(timezone: "UTC")
+    Current.user = @user
+    sign_in_through_recovery
+  end
+
+  test "the banner floats bottom-left and opens the QR" do
+    visit diary_path
+
+    assert_selector ".install-banner", text: "Add Diaberry to your phone"
+
+    corner = page.evaluate_script(<<~JS)
+      (() => {
+        const box = document.querySelector('.install-banner').getBoundingClientRect()
+        return { left: box.left, fromBottom: window.innerHeight - box.bottom }
+      })()
+    JS
+
+    assert_in_delta 24, corner["left"], 2, "the banner belongs in the left corner"
+    assert_operator corner["fromBottom"], :<=, 32, "and in the bottom one"
+    assert_operator corner["fromBottom"], :>=, 8
+
+    click_on "Show me how"
+
+    assert_selector ".install-dialog", visible: true
+    assert_selector ".install-qr", visible: true
+    assert_text "Scan with your phone's camera"
+  end
+
+  test "the platform tabs swap the instructions with no JavaScript" do
+    visit diary_path
+    click_on "Show me how"
+
+    assert_selector ".install-steps[data-platform='ios']", visible: true
+    assert_no_selector ".install-steps[data-platform='android']", visible: true
+    assert_text "Tap the Share icon in Safari's toolbar"
+
+    find(".install-platform__tabs label", text: "Android").click
+
+    assert_selector ".install-steps[data-platform='android']", visible: true
+    assert_no_selector ".install-steps[data-platform='ios']", visible: true
+    assert_text "Tap the ⋮ menu in Chrome's toolbar"
+  end
+
+  test "Done closes it and the banner is still there" do
+    visit diary_path
+    click_on "Show me how"
+    assert_selector ".install-dialog", visible: true
+
+    click_on "Done"
+
+    assert_no_selector ".install-dialog", visible: true
+    assert_selector ".install-banner"
+  end
+
+  test "the X sends it away and it does not come back today" do
+    visit diary_path
+    find(".install-banner__close").click
+
+    assert_no_selector ".install-banner"
+
+    visit patterns_path
+    assert_no_selector ".install-banner"
+  end
+
+  # "Add this to your phone" makes no sense read on the phone.
+  test "there is no banner on a phone" do
+    resize_to PHONE
+    visit diary_path
+
+    assert_no_selector ".install-banner", visible: true
+  end
+
+  test "the profile carries a section with no way to dismiss it" do
+    visit profile_path
+
+    assert_selector ".install-section", text: "Add Diaberry to your phone"
+    assert_no_selector ".install-banner", visible: true
+    assert_no_selector ".install-section .install-banner__close"
+
+    click_on "Show me how"
+    assert_selector ".install-qr", visible: true
+  end
+
+  test "a second device ends both of them" do
+    enrol_a_second_device
+
+    visit diary_path
+    assert_no_selector ".install-banner", visible: :all
+
+    visit profile_path
+    assert_no_selector ".install-section", visible: :all
+  end
+end

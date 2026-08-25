@@ -57,6 +57,38 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     visit "/recovery/#{Recovery.mint(user)}"
   end
 
+  # The install prompt is a fixed card in the bottom-left corner of every data
+  # screen, and on a 1440x1000 window it lands over the bolus chart (SPEC §7.5).
+  # Both of its surfaces go for good once a second passkey says the app is
+  # already on another device, so a test about something else asks for that
+  # rather than clicking a card away it never wanted — and it exercises the real
+  # kill switch while it is there.
+  #
+  # Two passkeys is what "already on another device" means. Recovery sign-in
+  # leaves an account with none of them — that is what recovery is for — so
+  # this tops the account up rather than assuming a first one is there.
+  def enrol_a_second_device(user = @user)
+    add_a_passkey(user, "Laptop") if user.passkeys.none?
+    add_a_passkey(user, "Phone")
+  end
+
+  def add_a_passkey(user, nickname)
+    challenge = WebAuthn::Credential.options_for_create(user: { id: "x", name: "x" }).challenge
+    raw = WebAuthn::FakeClient.new(Capybara.app_host).create(challenge: challenge)
+    credential = WebAuthn::Credential.from_create(raw)
+
+    user.passkeys.create!(external_id: credential.id, public_key: credential.public_key,
+                          sign_count: credential.sign_count, nickname: nickname)
+  end
+
+  # Capybara's own `hover` goes to the middle of an element and takes no
+  # arguments; reading a curve needs a particular point on it. Offsets are from
+  # the centre, the way Selenium measures them.
+  def hover_offset(selector, x:, y: 0)
+    element = find(selector)
+    page.driver.browser.action.move_to(element.native, x, y).perform
+  end
+
   def forget_this_browser
     page.driver.browser.manage.delete_all_cookies
   end

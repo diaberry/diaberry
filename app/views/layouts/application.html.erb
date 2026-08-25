@@ -8,5 +8,8 @@
       <%= yield %>
       <%= render "shared/footer_mark" %>
     </div>
+    <% if show_install_banner? %>
+      <%= render "shared/install_banner" %>
+    <% end %>
   </body>
 </html>

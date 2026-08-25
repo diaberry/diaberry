@@ -6,6 +6,7 @@ class DiaryCalendarTest < ApplicationSystemTestCase
     Current.user = @user
     Tag.seed_library!
     seed_days(40)
+    enrol_a_second_device
     sign_in_through_recovery
   end
 
