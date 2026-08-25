@@ -39,6 +39,9 @@ class ExportController < ApplicationController
       write_collection(out, "treatments", scope: treatments,
                                           cursor: [ :day, :occurred_at, :id ]) { |row| treatment_json(row) }
       out << ","
+      write_collection(out, "on_board_samples", scope: on_board_samples,
+                                                cursor: [ :day, :sampled_at, :id ]) { |row| on_board_json(row) }
+      out << ","
       out << %("tags":#{tags_json},)
       out << %("questions":#{questions_json},)
       out << %("appointments":#{appointments_json},)
@@ -85,6 +88,10 @@ class ExportController < ApplicationController
     from ? Treatment.where(day: from..) : Treatment.all
   end
 
+  def on_board_samples
+    from ? OnBoardSample.where(day: from..) : OnBoardSample.all
+  end
+
   def each_reading(&block)
     readings.find_each(batch_size: BATCH, cursor: [ :day, :measured_at, :id ], order: :asc, &block)
   end
@@ -117,6 +124,17 @@ class ExportController < ApplicationController
       occurred_at: row.occurred_at.iso8601, day: row.day.iso8601, kind: row.kind,
       insulin: row.insulin, carbs: row.carbs, rate: row.rate,
       duration_min: row.duration_min, automatic: row.automatic, label: row.label
+    }.to_json
+  end
+
+  # What the loop said was on board, as it said it — including the negative
+  # IOB no reconstruction could produce (SPEC §5.8). Full portability means
+  # this leaves with everything else.
+  def on_board_json(row)
+    {
+      sampled_at: row.sampled_at.iso8601, day: row.day.iso8601,
+      iob: row.iob, basal_iob: row.basal_iob, bolus_iob: row.bolus_iob,
+      cob: row.cob, device: row.device
     }.to_json
   end
 

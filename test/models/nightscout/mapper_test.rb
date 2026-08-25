@@ -5,6 +5,26 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
 
   def reading(document) = Nightscout::Mapper.reading(document, timezone: TZ)
   def treatment(document) = Nightscout::Mapper.treatment(document, timezone: TZ)
+  def on_board(document) = Nightscout::Mapper.on_board_sample(document, timezone: TZ)
+
+  # The verified shape, trimmed from a real Trio document off the owner's
+  # instance (NIGHTSCOUT-DATA.md §4). The forecasts and the free-text `reason`
+  # are the bulk of the real thing and none of Diaberry's business.
+  def trio_document(**overrides)
+    {
+      "_id" => "68ac1f2e9a1b3c4d5e6f7a8b", "device" => "Trio",
+      "created_at" => "2026-08-25T13:57:31.211Z", "mills" => 1_787_666_251_211,
+      "openaps" => {
+        "iob" => { "iob" => -0.412, "basaliob" => -0.688, "bolusiob" => 0.276,
+                   "timestamp" => "2026-08-25T13:57:30Z" },
+        "suggested" => { "IOB" => -0.41, "COB" => 0, "timestamp" => "2026-08-25T13:57:30Z" },
+        "enacted" => { "IOB" => -0.41, "COB" => 0 },
+        "cob" => 0
+      },
+      "pump" => { "reservoir" => 112.5, "battery" => { "percent" => 80 } },
+      "uploader" => { "battery" => 67 }
+    }.merge(overrides)
+  end
 
   test "an sgv entry becomes a reading, with the day taken in the user's timezone" do
     # 2026-08-18 22:30 UTC is already the 19th in Oslo
@@ -201,5 +221,119 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
 
   test "a profile with no basal array is skipped" do
     assert_nil Nightscout::Mapper.basal_profile("store" => { "Default" => {} })
+  end
+
+  # ---- devicestatus (SPEC §5.8), one case per row of the mapping table ----
+
+  test "a devicestatus document becomes a sample of what the loop had on board" do
+    row = on_board(trio_document)
+
+    assert_equal Time.utc(2026, 8, 25, 13, 57, 31, 211_000), row[:sampled_at]
+    assert_equal Date.new(2026, 8, 25), row[:day]
+    assert_in_delta(-0.412, row[:iob], 0.0001)
+    assert_in_delta(-0.688, row[:basal_iob], 0.0001)
+    assert_in_delta 0.276, row[:bolus_iob], 0.0001
+    assert_in_delta 0.0, row[:cob], 0.0001
+    assert_equal "Trio", row[:device]
+    assert_equal "68ac1f2e9a1b3c4d5e6f7a8b", row[:source_uid]
+  end
+
+  test "the day is taken in the user's timezone, like every other row" do
+    # 22:30 UTC is already tomorrow in Oslo.
+    row = on_board(trio_document("created_at" => "2026-08-25T22:30:00Z"))
+
+    assert_equal Date.new(2026, 8, 26), row[:day]
+  end
+
+  test "mills and date stand in for a missing created_at" do
+    # An epoch in milliseconds, so the fraction is a float rather than exact.
+    expected = Time.utc(2026, 8, 25, 13, 57, 31, 211_000)
+
+    row = on_board(trio_document.except("created_at"))
+    assert_in_delta expected.to_f, row[:sampled_at].to_f, 0.001
+
+    row = on_board(trio_document.except("created_at", "mills")
+                                .merge("date" => 1_787_666_251_211))
+    assert_in_delta expected.to_f, row[:sampled_at].to_f, 0.001
+  end
+
+  test "a document with no timestamp at all is skipped" do
+    assert_nil on_board(trio_document.except("created_at", "mills"))
+  end
+
+  # `iob.iob` is the state; suggested and enacted are two decisions taken at
+  # two moments and disagree in 43% of documents (NIGHTSCOUT-DATA.md §4).
+  test "the net figure is read off iob.iob, not off suggested or enacted" do
+    row = on_board(trio_document("openaps" => {
+      "iob" => { "iob" => 1.5 },
+      "suggested" => { "IOB" => 9.9 },
+      "enacted" => { "IOB" => 8.8 }
+    }))
+
+    assert_in_delta 1.5, row[:iob], 0.0001
+  end
+
+  # Unverified — NIGHTSCOUT-DATA.md §10. Read from Loop's documented upload
+  # format; the code path exists so an iOS Loop user is not left with nothing.
+  test "the Loop shape is read where openaps is absent" do
+    row = on_board("_id" => "loop-1", "device" => "loop://iPhone",
+                   "created_at" => "2026-08-25T13:57:31Z",
+                   "loop" => { "iob" => { "iob" => 2.4 }, "cob" => { "cob" => 31.0 } })
+
+    assert_in_delta 2.4, row[:iob], 0.0001
+    assert_in_delta 31.0, row[:cob], 0.0001
+    assert_nil row[:basal_iob]
+    assert_equal "loop://iPhone", row[:device]
+  end
+
+  # Unverified — NIGHTSCOUT-DATA.md §10. Some OpenAPS rigs upload the block as
+  # an array of forecast points, index 0 being now.
+  test "an array-form openaps.iob is read at index zero" do
+    row = on_board(trio_document("openaps" => {
+      "iob" => [ { "iob" => 3.1, "basaliob" => 0.4 }, { "iob" => 2.8 } ]
+    }))
+
+    assert_in_delta 3.1, row[:iob], 0.0001
+    assert_in_delta 0.4, row[:basal_iob], 0.0001
+  end
+
+  # A pump reporting its reservoir, or an uploader its battery, is not a
+  # statement that no insulin is on board.
+  test "a document carrying no insulin on board is skipped, not stored as zero" do
+    assert_nil on_board("_id" => "pump-only", "created_at" => "2026-08-25T13:57:31Z",
+                        "pump" => { "reservoir" => 112.5 },
+                        "uploader" => { "battery" => 67 })
+    assert_nil on_board(trio_document("openaps" => { "suggested" => { "IOB" => 1.2 } }))
+  end
+
+  test "carbs on board fall back through suggested, enacted and the top level" do
+    from_suggested = on_board(trio_document("openaps" => {
+      "iob" => { "iob" => 1.0 }, "suggested" => { "COB" => 12 },
+      "enacted" => { "COB" => 7 }, "cob" => 3
+    }))
+    assert_in_delta 12.0, from_suggested[:cob], 0.0001
+
+    from_enacted = on_board(trio_document("openaps" => {
+      "iob" => { "iob" => 1.0 }, "enacted" => { "COB" => 7 }, "cob" => 3
+    }))
+    assert_in_delta 7.0, from_enacted[:cob], 0.0001
+
+    from_top = on_board(trio_document("openaps" => { "iob" => { "iob" => 1.0 }, "cob" => 3 }))
+    assert_in_delta 3.0, from_top[:cob], 0.0001
+  end
+
+  test "carbs on board stay nil when the document says nothing about them" do
+    row = on_board(trio_document("openaps" => { "iob" => { "iob" => 1.0 } }))
+
+    assert_nil row[:cob]
+    assert_in_delta 1.0, row[:iob], 0.0001
+  end
+
+  test "identifier stands in for a missing _id, and a timestamp for neither" do
+    row = on_board(trio_document.except("_id").merge("identifier" => "v3-id"))
+    assert_equal "v3-id", row[:source_uid]
+
+    row = on_board(trio_document.except("_id"))
+    assert_equal "ds-1787666251211", row[:source_uid]
   end
 end

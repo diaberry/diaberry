@@ -36,6 +36,12 @@ module Nightscout
 
         found = @importer.import_entries(from: window_start, to: window_end)
         found += @importer.import_treatments(from: window_start, to: window_end)
+        # Deliberately not counted towards `found`. devicestatus is kept for
+        # about a month on the instances seen so far (NIGHTSCOUT-DATA.md §8),
+        # so every window past that comes back empty in one request — which is
+        # a statement about retention, not about whether the day had data. The
+        # early stop stays a question about readings and treatments.
+        @importer.import_on_board(from: window_start, to: window_end)
 
         # A window counts as having data if Nightscout held anything for it —
         # readings or treatments. Judging on readings alone would stop the walk

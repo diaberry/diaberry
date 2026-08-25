@@ -18,8 +18,14 @@ module Diaberry
     Reading = Struct.new(:minute, :mmol)
     Dose    = Struct.new(:minute, :units, :kind, :label)
     Basal   = Struct.new(:minute, :length, :rate, :automatic)
+    # What a loop would have uploaded to `devicestatus` (SPEC §5.8). A fixture
+    # generator, not a model: nothing in `app/` computes insulin or carbs on
+    # board, and this exists so the fourth daily chart is developable and
+    # system-testable without a Nightscout to sync from.
+    Sample  = Struct.new(:minute, :iob, :basal_iob, :bolus_iob, :cob)
 
-    attr_reader :day, :kind, :readings, :doses, :basal, :meals, :sensor_pct, :auto_pct
+    attr_reader :day, :kind, :readings, :doses, :basal, :meals, :on_board,
+                :sensor_pct, :auto_pct
 
     # `index` is the day's epoch-day number, so a given date always generates
     # the same day.
@@ -73,6 +79,48 @@ module Diaberry
         end
       thin_readings!
       mark_automated_basal!
+      @on_board = build_on_board
+    end
+
+    # A loop's own IOB/COB, at its own five-minute cadence. Shaped so the lane
+    # has every case it has to draw:
+    #
+    # - decaying bumps after each dose, which is the ordinary picture;
+    # - a **negative** stretch where the loop zero-temps, since the net figure
+    #   goes below zero about a quarter of a real day (NIGHTSCOUT-DATA.md §4)
+    #   and no local arithmetic could ever produce it;
+    # - one twenty-minute silence on a "rocky" day, so the gap rendering is
+    #   exercised rather than assumed.
+    def build_on_board
+      zero_temp_from = 120 + (r * 240).floor
+      zero_temp_to = zero_temp_from + 90 + (r * 90).floor
+      # On the grid, so the silence is a whole number of missed reports.
+      silence_from = @kind == "rocky" ? 600 + (r * 80).floor * INTERVAL_MIN : nil
+
+      (0...MINUTES).step(INTERVAL_MIN).filter_map do |m|
+        next if silence_from && m >= silence_from && m < silence_from + 20
+
+        bolus = @doses.sum { |dose| dose.units * decay(m - dose.minute, 240) }
+        cob = @meals.sum { |meal| meal[:carbs] * decay(m - meal[:minute], 180) }
+        # The temp-basal component: negative while the loop holds delivery
+        # back, mildly positive while it runs above the schedule.
+        basal = if m >= zero_temp_from && m < zero_temp_to
+          -(0.35 + (zero_temp_to - m) / 240.0)
+        else
+          0.12 * Math.sin(m.to_f / 180.0) - 0.04
+        end
+        basal += (r - 0.5) * 0.06
+
+        Sample.new(m, (basal + bolus).round(3), basal.round(3),
+                   bolus.round(3), cob.round(2))
+      end
+    end
+
+    # Enough of a curve to look like insulin clearing; the real numbers come
+    # from the loop, and this is a seed.
+    def decay(elapsed, window)
+      return 0.0 unless elapsed.between?(0, window)
+      (1.0 - elapsed.to_f / window)**1.3
     end
 
     def build_meals

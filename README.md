@@ -1,8 +1,8 @@
 # Diaberry
 
 A self-hosted diabetes diary. It connects to your existing Nightscout, pulls
-readings and treatments on a slow schedule, and turns them into a diary, a set
-of patterns worth noticing, and clinic-grade reports.
+readings, treatments and your loop's status on a slow schedule, and turns them
+into a diary, a set of patterns worth noticing, and clinic-grade reports.
 
 It is built for **exactly one person on exactly one machine**. There is no
 sign-up for a second account, no multi-tenancy, and nothing leaves your server.
@@ -24,10 +24,18 @@ screen works on a phone; it installs as a PWA.
 If you log carbohydrates, Diaberry counts them: grams a day in the right rail,
 and a chart of insulin and carbs still on board beside your day. It turns itself
 on when it sees carbs in your last fortnight, and Profile → Carbohydrates
-settles it either way for good. The on-board numbers are Diaberry's own
-arithmetic over the doses it has stored, using standard four-hour insulin and
-three-hour carb curves — they describe a day you have already had, and they are
-not a dose. Your pump or loop is the only thing that knows what is in you now.
+settles it either way for good.
+
+The on-board numbers are your loop's own — the figures Trio, AAPS, iAPS or Loop
+uploaded to Nightscout and dosed on at the time, not something Diaberry works
+out for itself. So they are the numbers your pump app showed you, including the
+ones below zero: an hour where your loop held insulin back reads as a debt, and
+where it was switched off or your phone was out of range the line simply stops
+rather than pretending. If you inject rather than loop, there is nothing to
+draw, and the chart is not there at all.
+
+They describe a day you have already had, and they are not a dose. Your pump or
+loop is the only thing that knows what is in you now.
 
 ---
 
@@ -201,6 +209,13 @@ there and then rather than discovered by a silent job twelve hours later.
 
 The first import walks back 90 days. After that it syncs every twelve hours,
 plus whenever you press **Refresh now**. Diaberry never writes to Nightscout.
+
+Your loop's status is the one thing that first import cannot reach far back
+into: Nightscout keeps it for about a month, where it keeps readings and
+treatments for much longer. Diaberry holds on to every sample it has ever
+fetched, so from the day you install it the record is complete — it is only the
+days before that where the on-board chart may be missing. Nothing else is
+affected; those days keep their glucose, their boluses and their basal.
 
 Nightscout instances vary more than their docs suggest. Diaberry probes yours
 once and adapts: which entries endpoint actually returns data, and whether the

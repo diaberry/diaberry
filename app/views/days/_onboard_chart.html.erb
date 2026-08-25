@@ -1,6 +1,6 @@
-<%# Insulin and carbs still working, across the day (SPEC §8.3.4). Retrospective:
-    it draws the treatments that were stored, exactly as the glucose trace does,
-    and never asks the server for a live number. %>
+<%# Insulin and carbs still working, across the day (SPEC §8.3.4). The loop's
+    own figures as it uploaded them (SPEC §5.8), retrospective like the glucose
+    trace beside it, and never a live number asked for now. %>
 <div class="chart-block" data-chart="onboard"
      data-action="pointermove->chart-scrub#hover pointerleave->chart-scrub#leave">
   <div class="chart-block__head">
@@ -26,7 +26,11 @@
     <% end %>
     <path d="<%= onboard.insulin_path %>" fill="none" stroke="var(--blue-500)" stroke-width="2"/>
 
-    <line x1="46" y1="92" x2="1000" y2="92" stroke="var(--warm-300)" stroke-width="1"/>
+    <%# Zero, not the floor: the loop's net IOB goes below it on a day it held
+        delivery back, and both series are measured from this line. On a day
+        that never went negative it sits on the baseline, where it always was. %>
+    <line x1="46" y1="<%= onboard.zero_y %>" x2="1000" y2="<%= onboard.zero_y %>"
+          stroke="var(--warm-300)" stroke-width="1"/>
 
     <line class="chart-crosshair" data-chart-crosshair x1="0" x2="0" y1="8" y2="92"
           stroke="var(--ink-300)" stroke-width="1" hidden/>

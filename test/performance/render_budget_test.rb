@@ -142,5 +142,28 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
       Treatment.insert_all(treatments)
     end
     day_stats.each_slice(500) { DayStat.insert_all(it) }
+    seed_on_board_for(today - 401, today - 400)
+  end
+
+  # The loop's own samples, at the cadence a real one uploads them: two
+  # documents per five-minute cycle, ~551 a day (NIGHTSCOUT-DATA.md §4). Only
+  # around the day the budget is measured on — the lane reads one day plus the
+  # tail of the one before, never more, so seeding five years of them would
+  # measure the seed rather than the query (SPEC §11.2).
+  def seed_on_board_for(*dates)
+    rows = dates.flat_map do |date|
+      midnight = date.in_time_zone("UTC").beginning_of_day
+      (0...288).flat_map do |i|
+        minute = i * INTERVAL_MIN
+        iob = minute.between?(180, 300) ? -0.45 : 1.4 + Math.sin(minute / 180.0)
+        [ 0, 4 ].map do |offset|
+          { sampled_at: midnight + minute.minutes + offset.seconds, day: date,
+            iob: iob.round(3), basal_iob: -0.2, bolus_iob: 1.6, cob: 12.0,
+            device: "Trio", source_uid: "ps-#{date}-#{minute}-#{offset}",
+            created_at: Time.current, updated_at: Time.current }
+        end
+      end
+    end
+    rows.each_slice(1000) { OnBoardSample.insert_all(it) }
   end
 end

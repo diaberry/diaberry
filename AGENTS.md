@@ -13,6 +13,7 @@ Diaberry is a self-hosted, single-account diabetes diary: Ruby on Rails 8 + SQLi
 - **Omakase Rails only.** Hotwire, importmap, Propshaft, Solid Queue/Cache, Minitest. The Gemfile beyond Rails defaults is deliberately tiny (SPEC §2); no new gems without a strong reason stated in the commit message. No monkey-patches, no private-API use — `bin/rails app:update` must stay trivial.
 - **No external network dependencies in the shipped app.** Fonts are vendored in `app/assets/fonts/`, no CDNs, strict CSP (SPEC §6). The only outbound requests are to the user's Nightscout.
 - **Glucose is stored canonically in mg/dL**; all display conversion goes through `Glucose::Units` (SPEC §4.1). Never format a glucose value inline.
+- **IOB and COB are the loop's own numbers**, synced from Nightscout's `devicestatus` into `on_board_samples` (SPEC §5.8, §3.6b); never compute them locally. A day with no samples draws no on-board lane — there is no fallback formula, and reintroducing one would be a regression, not a feature.
 - **Multi-day screens read the `day_stats` aggregate table, never raw readings** (SPEC §11). Raw readings are queried only for a single day or a ≤92-day percentile window. The app must stay fast with 5+ years of data.
 - **Health data: every field is sensitive by default.** Encrypted columns are marked 🔒 in SPEC §3 (Active Record Encryption). Logs filter secrets and 🔒 params.
 - **Develop against synthetic data**: `bin/rails dev:seed_synthetic DAYS=120`. Never require a live Nightscout to work on the app.

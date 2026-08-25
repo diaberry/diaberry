@@ -22,6 +22,7 @@ module Diaberry
       @user.update!(timezone: @timezone)
       rebucket(GlucoseReading, :measured_at)
       rebucket(Treatment, :occurred_at)
+      rebucket(OnBoardSample, :sampled_at)
       rebuild_day_stats
       say "Done. The diary now lives in #{@timezone}."
       true

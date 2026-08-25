@@ -163,7 +163,8 @@ reads). ≈**278/day**. Range seen 78–259 mg/dL.
 
 `GET /api/v1/devicestatus.json?count=N[&find[created_at][$gte]=<ISO Z>]`
 
-The richest collection, and the only one Diaberry does not sync. Uploader:
+The richest collection, and — since this probe — the source of the on-board
+chart's numbers (SPEC §5.8). Uploader:
 `"Trio"` (OpenAPS-derived). **Filtering works here** (§2).
 
 ### Where IOB and COB live
@@ -186,7 +187,7 @@ The richest collection, and the only one Diaberry does not sync. Uploader:
 retrospective chart, `openaps.iob.iob` is the honest series — it is the state,
 not a decision.
 
-### Why this beats the local reconstruction
+### Why this beat the local reconstruction
 
 ```
 |basaliob|  mean 0.36 U, max 1.21    -> 17% of IOB magnitude
@@ -194,10 +195,12 @@ not a decision.
 net IOB negative in 829/3000 samples  (27% of the time)
 ```
 
-Diaberry's `Insulin::OnBoard` sums boluses and SMBs only, over a fixed 240-min
-curve. It **cannot produce a negative value**, so for roughly a quarter of the
-day it is structurally wrong — a zero-temp stretch reads as smooth decay where
-the loop shows insulin debt.
+These three lines are why Diaberry now syncs this collection (§7). The
+reconstruction they were measured against summed boluses and SMBs only, over a
+fixed 240-minute curve, and **could not produce a negative value at all** — so
+for roughly a quarter of the day it was structurally wrong, not approximately
+right: a zero-temp stretch read as smooth decay where the loop showed insulin
+debt. It has since been deleted.
 
 ### Everything else in the document
 
@@ -288,8 +291,9 @@ note          6
 `MAX_AUTOMATED_BOLUS_UNITS` (3.0 U) is above every SMB seen. **No change needed.**
 
 Note for §7: since all 186.4 U of bolus insulin is SMB and `Treatment::BOLUS_KINDS`
-includes `smb`, `Insulin::OnBoard` already captures the whole of `bolusiob`. Its
-gap against the loop is *only* the basal component.
+includes `smb`, the reconstruction that once drew the on-board chart was already
+capturing the whole of `bolusiob`. Its gap against the loop was *only* the basal
+component — and that gap alone was enough to make it wrong 27% of the time.
 
 ⚠️ **`basalOrigin: "Manual"`** appears on loop-set temp basals. Do not read it
 as "the user did this".
@@ -356,27 +360,39 @@ answers with nothing, which is correctly read as "filtered".
 cgm-remote-monitor they are the documented, working interface, and dropping them
 would turn every sync into a full-collection download.
 
-### The IOB/COB hybrid (the original question)
+### IOB and COB — what was built
 
-Confirmed viable, and confirmed to *need* the fallback:
+The original question was whether to *hybridise*: the loop's uploaded figures
+where they exist, a local reconstruction where they do not. The answer was no.
 
-| | uploaded (`devicestatus`) | local (`Insulin::OnBoard`) |
+| | uploaded (`devicestatus`) | the local reconstruction |
 |---|---|---|
-| accuracy | the loop's own number | reconstruction, no basal component |
+| accuracy | the loop's own number | no basal component |
 | negative IOB | yes, 27% of samples | impossible |
 | availability | **~28 days only** | any day with treatments |
 | non-loop users | nothing | works |
 | volume | ~551 docs/day | free |
 
-**Retention forces the hybrid.** `devicestatus` holds ~28 days; beyond that only
-the reconstruction can answer. A day-level flag recording which source produced
-a day's series, surfaced in the chart, keeps that honest.
+Read as a fallback, that last column looks like a reason to keep it. Read as a
+*number on a chart*, it is not: two lines that mean different things, drawn the
+same way, with only a flag to tell them apart. The reconstruction is wrong in a
+direction it can never signal — it cannot go below zero, so a quarter of every
+day silently reads as smooth decay. Falling back to it past the retention edge
+would have made the chart's meaning depend on the date.
 
-Storage sketch, if implemented: one narrow row per sample —
-`(occurred_at, day, iob, basal_iob, bolus_iob, cob)` — indexed on `day` like
-`glucose_readings`, downsampled to 5 min (halving the ~551/day to ~288/day, in
-line with SPEC §11). Do **not** store `predBGs`; it is 40–47 floats per document
-and Diaberry has nothing to do with a forecast.
+**What was built instead** (SPEC §5.8, §3.6b): sync `devicestatus`, store one
+narrow row per document, draw the lane from those rows, and on a day with none
+draw **no lane at all**. Retention is accepted rather than papered over —
+Diaberry keeps every sample it has ever fetched, so from install day onward the
+history is complete, and only the first backfill is limited by what the server
+still holds.
+
+The storage sketch this section used to carry is now the real table. Two things
+it got wrong, worth recording: the timestamp is **not** a usable key (§4 — the
+loop uploads in bursts and identical timestamps carry distinct `_id`s), and
+5-minute downsampling at import was dropped, because it makes the overlapping
+re-sync non-deterministic for no saving worth having. The one thing it got right
+stands: do **not** store `predBGs`.
 
 ---
 

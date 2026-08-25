@@ -70,6 +70,7 @@ class NightscoutJobsTest < ActiveJob::TestCase
     stub_request(:get, %r{#{URL}/api/v1/status.json}).to_return(body: "{}", headers: json)
     stub_request(:get, %r{#{URL}/api/v1/profile.json}).to_return(body: "[]", headers: json)
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(body: "[]", headers: json)
     stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: entries.to_json, headers: json)
   end
 end

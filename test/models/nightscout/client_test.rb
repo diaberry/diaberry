@@ -117,6 +117,50 @@ class Nightscout::ClientTest < ActiveSupport::TestCase
     assert_requested request
   end
 
+  test "devicestatus is filtered on an ISO timestamp like treatments" do
+    from = Time.utc(2026, 8, 1)
+    to = Time.utc(2026, 8, 8)
+    request = stub_request(:get, "#{URL}/api/v1/devicestatus.json")
+                .with(query: { "find[created_at][$gte]" => from.iso8601,
+                               "find[created_at][$lt]" => to.iso8601,
+                               "count" => "1000" })
+                .to_return(body: "[]", headers: json)
+
+    Nightscout::Client.new(url: URL).devicestatus(from: from, to: to)
+
+    assert_requested request
+  end
+
+  # Nocturne parses only the Z form; an offset like +00:00 is ignored, and an
+  # ignored filter answers with the newest documents and a 200 that looks like
+  # success (NIGHTSCOUT-DATA.md §2).
+  test "the devicestatus window is stamped in the Z form both servers read" do
+    from = Time.utc(2026, 8, 1, 6, 30)
+    to = Time.utc(2026, 8, 8, 6, 30)
+    request = stub_request(:get, "#{URL}/api/v1/devicestatus.json")
+                .with(query: { "find[created_at][$gte]" => "2026-08-01T06:30:00Z",
+                               "find[created_at][$lt]" => "2026-08-08T06:30:00Z",
+                               "count" => "1000" })
+                .to_return(body: "[]", headers: json)
+
+    # A zone-carrying time, which is what a window boundary actually is: it
+    # still has to leave as UTC with a Z on the end.
+    Nightscout::Client.new(url: URL).devicestatus(from: from.in_time_zone("Europe/Oslo"),
+                                                  to: to.in_time_zone("Europe/Oslo"))
+
+    assert_requested request
+  end
+
+  test "devicestatus with nil bounds leaves the dates off the query entirely" do
+    request = stub_request(:get, "#{URL}/api/v1/devicestatus.json")
+                .with(query: { "count" => "10" })
+                .to_return(body: "[]", headers: json)
+
+    Nightscout::Client.new(url: URL).devicestatus(from: nil, to: nil, count: 10)
+
+    assert_requested request
+  end
+
   test "a refused connection reads as unreachable" do
     stub_request(:get, %r{#{URL}}).to_raise(Errno::ECONNREFUSED)
 

@@ -13,8 +13,9 @@ class DaysController < ApplicationController
                                   high: Current.user.high_mgdl, units: units)
     @bolus = Charts::BolusBars.new(treatments)
     @basal = Charts::BasalPath.new(@date, temp_basals: treatments.select { it.kind == "temp_basal" })
-    # This one reads yesterday too: a dose given at 22:00 is still working at
-    # 01:00. Still a single day's worth of rows, so it stays inside §11's rule
+    # What the loop said was on board, its own numbers (SPEC §5.8). Reads the
+    # tail of yesterday too, so the 00:00 grid point has a neighbour. Still a
+    # single day's worth of rows on one index, so it stays inside §11's rule
     # against multi-day raw reads.
     @onboard = Charts::OnBoardLane.new(@date, carbs: Current.user.counts_carbs?)
     @rail = Rail.new(Glucose::Aggregate.new([ @stat ].compact, days: 1), units: units,
@@ -28,9 +29,13 @@ class DaysController < ApplicationController
     # otherwise opening the dialog can be answered with the page without it.
     # The carbs preference can be derived rather than stored, so a sync that
     # brings in the first meal changes the rail without touching the user row.
+    # The on-board lane is the same shape of problem: `day_stats` knows nothing
+    # about it, so a sync that lands the loop's first samples for this day would
+    # otherwise be answered with the version that had no lane. Its etag reuses
+    # the rows already loaded and costs no query.
     fresh_when etag: [ @date, @stat&.updated_at, DayTag.maximum(:updated_at),
                        Current.user.updated_at, Current.user.counts_carbs?,
-                       readings.length, install_banner_state,
+                       readings.length, @onboard.etag, install_banner_state,
                        params[:pick], params[:cal] ], public: false
   end
 

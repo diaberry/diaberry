@@ -17,6 +17,7 @@ module Nightscout
 
       @importer.import_entries(from: from, to: to)
       @importer.import_treatments(from: from, to: to)
+      @importer.import_on_board(from: from, to: to)
       @importer.import_basal_profiles
       @importer.recompute_touched_days
 

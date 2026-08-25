@@ -27,6 +27,7 @@ class Nightscout::NocturneInstanceTest < ActiveSupport::TestCase
 
     @entries = build_entries
     @treatments = build_treatments
+    @device_status = build_device_status
     @oldest = Time.at(@entries.last["date"] / 1000.0).utc
     stub_the_instance
   end
@@ -90,7 +91,7 @@ class Nightscout::NocturneInstanceTest < ActiveSupport::TestCase
     assert_operator Treatment.where(kind: "smb").count, :>, 0
     assert_equal Treatment.temp_basals.count, Treatment.temp_basals.where(automatic: true).count
 
-    carbs = Treatment.carb_entries
+    carbs = Treatment.where(kind: "carbs")
     assert_equal 1, carbs.count
     assert_in_delta 10.0, carbs.sum(:carbs), 0.001
   end
@@ -106,6 +107,47 @@ class Nightscout::NocturneInstanceTest < ActiveSupport::TestCase
 
     assert_no_match(/nocturne/i, code,
                     "server support belongs in the capability probe, not in a branch")
+  end
+
+  # devicestatus is the one collection this server does filter, and the only
+  # one where a window means what it says (NIGHTSCOUT-DATA.md §2).
+  test "what the loop had on board is imported, negatives and all" do
+    Nightscout::Backfill.new(@connection).run
+
+    assert_equal @device_status.length, OnBoardSample.count,
+                 "every document should have landed exactly once"
+
+    negatives = OnBoardSample.where(iob: ...0).count
+    assert_operator negatives, :>, 0, "the loop's net IOB goes below zero and must survive"
+    share = negatives.to_f / OnBoardSample.count
+    assert_in_delta 0.27, share, 0.05, "about a quarter of a real day is negative"
+  end
+
+  test "documents sharing a timestamp are two samples, not one" do
+    Nightscout::Backfill.new(@connection).run
+
+    shared = @device_status.group_by { it["created_at"] }.select { |_, docs| docs.length > 1 }
+    assert_operator shared.length, :>, 0, "the fixture needs colliding timestamps to be a test"
+
+    assert_equal @device_status.map { it["_id"] }.uniq.length, OnBoardSample.count
+    assert_equal OnBoardSample.count, OnBoardSample.distinct.count(:source_uid)
+  end
+
+  test "a second run leaves the samples exactly as they were" do
+    Nightscout::Backfill.new(@connection).run
+    before = OnBoardSample.count
+
+    Nightscout::Backfill.new(@connection).run
+
+    assert_equal before, OnBoardSample.count
+  end
+
+  test "the basal component the local arithmetic could never see is kept" do
+    Nightscout::Backfill.new(@connection).run
+
+    with_basal = OnBoardSample.where.not(basal_iob: nil)
+    assert_equal OnBoardSample.count, with_basal.count
+    assert_operator with_basal.where(basal_iob: ...0).count, :>, 0
   end
 
   private
@@ -156,6 +198,51 @@ class Nightscout::NocturneInstanceTest < ActiveSupport::TestCase
     rows.sort_by { -Time.parse(it["created_at"]).to_f }
   end
 
+  # The Trio shape from NIGHTSCOUT-DATA.md §4, at the cadence observed there:
+  # two documents per loop cycle, uploaded seconds apart and sometimes sharing
+  # a timestamp exactly, with the net IOB below zero about 27% of the time.
+  # Trimmed of `predBGs` and `reason`, which Diaberry stores nothing from.
+  #
+  # Only the last few days: the instance keeps devicestatus for about a month
+  # while its treatments reach back further, so most windows of the backfill
+  # find nothing here (NIGHTSCOUT-DATA.md §8).
+  ON_BOARD_DAYS = 3
+  ON_BOARD_STEP = 10.minutes
+
+  def build_device_status
+    rows = []
+    cycles = (ON_BOARD_DAYS * 24 * 60) / (ON_BOARD_STEP / 60)
+    (0...cycles).each do |i|
+      at = NEWEST - (i * ON_BOARD_STEP)
+      # A negative stretch in every cycle of 11, which comes out near the 27%
+      # measured live — a zero temp running the net figure into insulin debt.
+      negative = (i % 11) < 3
+      basal = negative ? -0.4 - (i % 5) * 0.12 : 0.18 + (i % 5) * 0.05
+      bolus = negative ? 0.05 * (i % 4) : 1.2 + (i % 7) * 0.3
+      # Two documents per cycle: the second a few seconds later, except every
+      # fifth burst where both carry the identical timestamp.
+      [ 0, (i % 5).zero? ? 0 : 4 ].each_with_index do |offset, n|
+        stamp = at + offset.seconds
+        rows << {
+          "_id" => "ds#{i}-#{n}", "identifier" => "ds#{i}-#{n}", "device" => "Trio",
+          "created_at" => stamp.iso8601(3), "mills" => (stamp.to_f * 1000).round,
+          "utcOffset" => 0,
+          "openaps" => {
+            "iob" => { "iob" => (basal + bolus).round(3), "basaliob" => basal.round(3),
+                       "bolusiob" => bolus.round(3), "timestamp" => stamp.iso8601 },
+            "suggested" => { "IOB" => (basal + bolus).round(2), "COB" => i % 13,
+                             "timestamp" => stamp.iso8601 },
+            "enacted" => { "IOB" => (basal + bolus).round(2), "COB" => i % 13 },
+            "cob" => i % 13
+          },
+          "pump" => { "reservoir" => 112.5, "battery" => { "percent" => 80 } },
+          "uploader" => { "battery" => 67 }
+        }
+      end
+    end
+    rows.sort_by { -Time.parse(it["created_at"]).to_f }
+  end
+
   # Honours `count`, newest first. Ignores find[date] and find[created_at]
   # entirely — answering 200 the whole time, which is what makes it dangerous.
   def stub_the_instance
@@ -171,6 +258,21 @@ class Nightscout::NocturneInstanceTest < ActiveSupport::TestCase
         count = 10 if count.zero?
         { body: collection.first(count).to_json, headers: json }
       end
+    end
+
+    # Unlike the two above, this one honours the window — the difference this
+    # server actually makes, and why devicestatus is always fetched filtered.
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus\.json}).to_return do |request|
+      query = CGI.parse(request.uri.query.to_s)
+      count = query["count"].first.to_i
+      count = 10 if count.zero?
+      from = query["find[created_at][$gte]"].first
+      to = query["find[created_at][$lt]"].first
+      inside = @device_status.select do |document|
+        at = Time.parse(document["created_at"])
+        (from.nil? || at >= Time.parse(from)) && (to.nil? || at < Time.parse(to))
+      end
+      { body: inside.first(count).to_json, headers: json }
     end
   end
 end

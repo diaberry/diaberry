@@ -22,6 +22,16 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     DayStat.recompute(@date, user: @user)
   end
 
+  # The on-board lane draws the loop's own samples and nothing else, so a day
+  # without them has three charts, not four (SPEC §8.3.4).
+  def seed_loop_samples
+    OnBoardSample.import((0...288).map { |i|
+      { sampled_at: @midnight + (i * 5).minutes, day: @date,
+        iob: 1.0 + (i % 24) / 20.0, basal_iob: -0.2, bolus_iob: 1.2, cob: 12.0,
+        device: "Trio", source_uid: "ds#{i}" }
+    })
+  end
+
   def bolus(minute, units, kind: "bolus")
     { occurred_at: @midnight + minute.minutes, day: @date, kind: kind, insulin: units,
       label: "Meal Bolus", source_uid: "b#{minute}" }
@@ -29,6 +39,7 @@ class DailyViewTest < ActionDispatch::IntegrationTest
 
   test "the four charts are drawn and share one time axis" do
     seed_day(treatments: [ bolus(455, 6.0), bolus(760, 5.5) ])
+    seed_loop_samples
 
     get day_path(@date)
 

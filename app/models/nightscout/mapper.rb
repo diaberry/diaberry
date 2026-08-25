@@ -69,6 +69,40 @@ module Nightscout
         time_of(document["created_at"] || document["timestamp"] || document["date"])
       end
 
+      # One devicestatus document → one on_board_samples row (SPEC §5.8).
+      #
+      # `openaps.iob.iob` is the net figure, and it is deliberately preferred
+      # over `suggested.IOB` / `enacted.IOB`: those two disagree with each
+      # other in 43% of documents because they are decisions taken at two
+      # different moments, where `iob.iob` is the state
+      # (NIGHTSCOUT-DATA.md §4). A document carrying no readable IOB at all —
+      # a pump-only status, an uploader reporting its battery — is not a
+      # sample of zero insulin, so it is skipped.
+      def on_board_sample(document, timezone:)
+        at = devicestatus_time(document)
+        return nil if at.nil?
+
+        openaps = iob_block(document.dig("openaps", "iob"))
+        loop_iob = document.dig("loop", "iob")
+        iob = float(openaps["iob"]) || float(loop_iob.is_a?(Hash) ? loop_iob["iob"] : nil)
+        return nil if iob.nil?
+
+        {
+          sampled_at: at,
+          day: at.in_time_zone(timezone).to_date,
+          iob: iob,
+          basal_iob: float(openaps["basaliob"]),
+          bolus_iob: float(openaps["bolusiob"]),
+          cob: cob_of(document),
+          device: document["device"].presence,
+          source_uid: uid_of(document, at)
+        }
+      end
+
+      def devicestatus_time(document)
+        time_of(document["created_at"] || document["mills"] || document["date"])
+      end
+
       def basal_profile(document)
         store = document["store"] || {}
         name = document["defaultProfile"].presence || store.keys.first
@@ -84,6 +118,39 @@ module Nightscout
       end
 
       private
+
+      # Some OpenAPS rigs upload `openaps.iob` as an array of forecast points
+      # rather than a single object, with index 0 being now. Unverified against
+      # a live instance (NIGHTSCOUT-DATA.md §10), cheap to tolerate.
+      def iob_block(value)
+        value = value.first if value.is_a?(Array)
+        value.is_a?(Hash) ? value : {}
+      end
+
+      # Grams on board, in the order of how directly each path states it. The
+      # `loop.*` shape is read from Loop's documented upload format and has
+      # never been probed (NIGHTSCOUT-DATA.md §10).
+      def cob_of(document)
+        openaps = document["openaps"]
+        loop_cob = document.dig("loop", "cob")
+        candidates = [
+          openaps.is_a?(Hash) ? openaps.dig("suggested", "COB") : nil,
+          openaps.is_a?(Hash) ? openaps.dig("enacted", "COB") : nil,
+          openaps.is_a?(Hash) ? openaps["cob"] : nil,
+          loop_cob.is_a?(Hash) ? loop_cob["cob"] : nil
+        ]
+        candidates.filter_map { float(it) }.first
+      end
+
+      # `_id` on cgm-remote-monitor, `identifier` on some v3-shaped documents.
+      # Falling back to the timestamp is a last resort and a lossy one, since
+      # the loop uploads two documents a few seconds apart and they sometimes
+      # share a timestamp exactly — but a synthetic uid still beats dropping
+      # the sample (NIGHTSCOUT-DATA.md §4).
+      def uid_of(document, at)
+        document["_id"].presence || document["identifier"].presence ||
+          "ds-#{(at.to_f * 1000).round}"
+      end
 
       def basal_step(step)
         minutes =

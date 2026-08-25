@@ -13,8 +13,16 @@ module Nightscout
     BULK_ENTRIES = 30_000
     BULK_TREATMENTS = 20_000
 
+    # The loop uploads two devicestatus documents per five-minute cycle and
+    # they arrive seconds apart, so a page boundary lands mid-burst often
+    # enough to matter. Asking for `$lt oldest` would drop every document
+    # sharing that boundary second; asking for `$lt oldest + 1s` re-fetches a
+    # handful the unique index absorbs (SPEC §5.8).
+    ON_BOARD_OVERLAP = 1.second
+
     attr_reader :touched_days, :oldest_seen, :readings_imported, :treatments_imported,
-                :entries_seen, :treatments_seen, :capabilities
+                :samples_imported, :entries_seen, :treatments_seen, :samples_seen,
+                :capabilities
 
     def initialize(connection, client: nil, user: User.sole_user, capabilities: nil)
       @connection = connection
@@ -28,8 +36,10 @@ module Nightscout
       @oldest_seen = nil
       @readings_imported = 0
       @treatments_imported = 0
+      @samples_imported = 0
       @entries_seen = 0
       @treatments_seen = 0
+      @samples_seen = 0
     end
 
     # Returns how many documents fell inside the window, which is what tells
@@ -60,6 +70,46 @@ module Nightscout
       rows.each { @touched_days << it[:day] }
       @treatments_imported += Treatment.import(rows)
       documents.length
+    end
+
+    # What the loop said was on board (SPEC §5.8). Always the paged,
+    # date-filtered walk, whatever `Capabilities` concluded about entries and
+    # treatments, for three reasons:
+    #
+    # 1. A page of 1000 devicestatus documents is 3–5 MB, mostly BG forecasts
+    #    Diaberry discards. A 28-day bulk pull would be ~60 MB and would trip
+    #    Client::MAX_BODY_BYTES.
+    # 2. An unfiltered request to cgm-remote-monitor is silently capped at the
+    #    last four days, whatever `count` says (NIGHTSCOUT-DATA.md §9). The
+    #    `$gte` is what keeps that from happening.
+    # 3. Both servers honour this filter — the only collection where that is
+    #    true of both — so there is nothing to probe.
+    #
+    # Failure is survivable here and does not fail the sync: an instance with
+    # the collection disabled answers 404, and an MDI user's has nothing to
+    # give. Not cached anywhere either — one cheap request every twelve hours
+    # is fine, and a transient error must not switch the feature off for good.
+    def import_on_board(from:, to:)
+      documents = fetch_paged(from: from, to: to, overlap: ON_BOARD_OVERLAP,
+                              counter: :@samples_seen) { |cursor|
+        Array(@client.devicestatus(from: from, to: cursor))
+      }
+      # Sliced in Ruby as well, so a server that ignored the filter cannot
+      # import its newest page into every window of the backfill.
+      inside = slice(documents, from: from, to: to) { Mapper.devicestatus_time(it) }
+
+      # The overlap re-fetches the boundary documents on purpose, so the same
+      # `_id` can appear twice in one window. Deduped here rather than left to
+      # the unique index: two rows with the same key in one upsert statement is
+      # a question about the database's conflict handling that nothing needs
+      # to ask.
+      rows = inside.filter_map { Mapper.on_board_sample(it, timezone: @timezone) }
+                   .uniq { it[:source_uid] }
+      @samples_imported += OnBoardSample.import(rows)
+      rows.length
+    rescue Error => e
+      Rails.logger.info("Nightscout devicestatus unavailable: #{e.message}")
+      0
     end
 
     def import_basal_profiles
@@ -109,9 +159,21 @@ module Nightscout
     # Deliberately not driven by page length: some instances cap a page below
     # whatever `count` asks for, and treating a short page as "that is
     # everything" would silently drop the rest of the window.
-    def fetch_paged(from:, to:)
+    # `overlap` widens the next page's upper bound so documents sharing the
+    # boundary timestamp with the oldest one on this page are not cut off by
+    # `count` — devicestatus needs it, entries and treatments pass 0 and are
+    # unaffected.
+    #
+    # Progress is judged on the oldest document seen, not on the cursor: with
+    # an overlap the cursor deliberately sits above it, so comparing the two
+    # would read the overlap itself as a stall. A page whose oldest is no older
+    # than the last one's means the instance is ignoring the upper bound, or
+    # the whole page is one repeated timestamp; either way, asking again would
+    # only ask the same question.
+    def fetch_paged(from:, to:, overlap: 0, counter: nil)
       collected = []
       cursor = to
+      previous_oldest = nil
       pages = 0
 
       while pages < MAX_PAGES
@@ -119,16 +181,15 @@ module Nightscout
         break if documents.blank?
 
         collected.concat(documents)
-        count_seen(documents)
+        count_seen(documents, counter)
 
         oldest = documents.filter_map { document_time(it) }.min
         # Reached the start of the window.
         break if oldest.nil? || oldest <= from
-        # No progress: the instance is ignoring the upper bound, or the page is
-        # one repeated timestamp. Looping would only ask the same question.
-        break if oldest >= cursor
+        break if previous_oldest && oldest >= previous_oldest
 
-        cursor = oldest
+        previous_oldest = oldest
+        cursor = oldest + overlap
         pages += 1
         sleep PAUSE
       end
@@ -136,12 +197,21 @@ module Nightscout
       collected
     end
 
+    # The cursor is read straight off the document, so documents Diaberry
+    # stores nothing from still move the walk along. `mills` is in the list
+    # for devicestatus, which is the one collection that may carry no other
+    # timestamp of its own.
     def document_time(document)
-      Mapper.entry_time(document) || Mapper.treatment_time(document)
+      Mapper.entry_time(document) || Mapper.treatment_time(document) ||
+        Mapper.devicestatus_time(document)
     end
 
-    def count_seen(documents)
-      if documents.first&.key?("sgv") || documents.first&.key?("mbg")
+    # A named counter where the caller knows the collection; otherwise the
+    # entries/treatments guess, which is all those two paths ever needed.
+    def count_seen(documents, counter = nil)
+      if counter
+        instance_variable_set(counter, instance_variable_get(counter) + documents.length)
+      elsif documents.first&.key?("sgv") || documents.first&.key?("mbg")
         @entries_seen += documents.length
       else
         @treatments_seen += documents.length

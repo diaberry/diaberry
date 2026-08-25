@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_25_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_25_130000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -140,6 +140,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_25_120000) do
     t.text "url"
     t.integer "user_id", null: false
     t.index ["user_id"], name: "index_nightscout_connections_on_user_id", unique: true
+  end
+
+  create_table "on_board_samples", force: :cascade do |t|
+    t.float "basal_iob"
+    t.float "bolus_iob"
+    t.float "cob"
+    t.datetime "created_at", null: false
+    t.date "day", null: false
+    t.string "device"
+    t.float "iob", null: false
+    t.datetime "sampled_at", null: false
+    t.string "source_uid", null: false
+    t.datetime "updated_at", null: false
+    t.index ["day", "sampled_at"], name: "index_on_board_samples_on_day_and_sampled_at"
+    t.index ["source_uid"], name: "index_on_board_samples_on_source_uid", unique: true
   end
 
   create_table "passkeys", force: :cascade do |t|

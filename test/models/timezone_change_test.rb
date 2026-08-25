@@ -18,6 +18,12 @@ class TimezoneChangeTest < ActiveSupport::TestCase
       { occurred_at: Time.utc(2026, 8, 18, 23, 0), day: Date.new(2026, 8, 18),
         kind: "bolus", insulin: 4.0, source_uid: "tb" }
     ])
+    OnBoardSample.import([
+      { sampled_at: Time.utc(2026, 8, 18, 23, 45), day: Date.new(2026, 8, 18),
+        iob: -0.4, source_uid: "ds-late" },
+      { sampled_at: Time.utc(2026, 8, 18, 12, 0), day: Date.new(2026, 8, 18),
+        iob: 2.1, source_uid: "ds-noon" }
+    ])
     DayStat.recompute(Date.new(2026, 8, 18), user: @user)
     assert_equal 2, DayStat.find_by!(day: Date.new(2026, 8, 18)).readings_count
 
@@ -27,6 +33,9 @@ class TimezoneChangeTest < ActiveSupport::TestCase
     assert_equal Date.new(2026, 8, 19), GlucoseReading.find_by!(source_uid: "late").day
     assert_equal Date.new(2026, 8, 18), GlucoseReading.find_by!(source_uid: "noon").day
     assert_equal Date.new(2026, 8, 19), Treatment.find_by!(source_uid: "tb").day
+    # The loop's samples are bucketed by the same rule, and move with the rest.
+    assert_equal Date.new(2026, 8, 19), OnBoardSample.find_by!(source_uid: "ds-late").day
+    assert_equal Date.new(2026, 8, 18), OnBoardSample.find_by!(source_uid: "ds-noon").day
 
     assert_equal 1, DayStat.find_by!(day: Date.new(2026, 8, 18)).readings_count
     moved = DayStat.find_by!(day: Date.new(2026, 8, 19))

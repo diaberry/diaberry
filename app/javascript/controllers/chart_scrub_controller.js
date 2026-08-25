@@ -102,21 +102,26 @@ export default class extends Controller {
 
   // Unlike the other three this one is a continuous curve, so the card follows
   // the pointer rather than snapping to the nearest sample: the value is read
-  // between the two samples the pointer sits between.
+  // between the two samples the pointer sits between. Where the loop said
+  // nothing there is no card at all.
   onboardReadout(minute) {
     const at = this.onBoardAt(minute)
     if (!at) return null
 
     const readout = { minute: minute, time: this.clock(minute),
-                      value: `${at.iob.toFixed(2)} U`, tone: "iob" }
-    if (this.carbsValue) readout.second = `${Math.round(at.cob)} g`
+                      value: `${this.units(at.iob)} U`, tone: "iob" }
+    if (this.carbsValue) readout.second = at.cob === null ? "—" : `${Math.round(at.cob)} g`
     return readout
   }
 
+  // A grid point the loop was silent at holds a null, so the two neighbours
+  // are not always both there. With one of them missing the other still
+  // answers, but only while the pointer is within half a step of it — past
+  // that the honest answer is nothing, and the card hides.
   onBoardAt(minute) {
     const series = this.onboardValue
     if (!series.length) return null
-    if (series.length === 1) return { iob: series[0][1], cob: series[0][2] }
+    if (series.length === 1) return series[0][1] === null ? null : this.point(series[0])
 
     const step = series[1][0] - series[0][0]
     const first = series[0][0]
@@ -126,10 +131,22 @@ export default class extends Controller {
 
     const [t0, iob0, cob0] = series[index]
     const [t1, iob1, cob1] = series[index + 1]
+
+    if (iob0 === null && iob1 === null) return null
+    if (iob0 === null) return at >= t1 - step / 2 ? this.point(series[index + 1]) : null
+    if (iob1 === null) return at <= t0 + step / 2 ? this.point(series[index]) : null
+
     const span = t1 - t0
     const fraction = span > 0 ? (at - t0) / span : 0
+    // COB can be missing where IOB is not — a loop that reports insulin and
+    // says nothing about carbs. Interpolating from a null would read as zero.
+    const cob = cob0 === null || cob1 === null ? null : cob0 + (cob1 - cob0) * fraction
 
-    return { iob: iob0 + (iob1 - iob0) * fraction, cob: cob0 + (cob1 - cob0) * fraction }
+    return { iob: iob0 + (iob1 - iob0) * fraction, cob: cob }
+  }
+
+  point(sample) {
+    return { iob: sample[1], cob: sample[2] ?? null }
   }
 
   draw(block, readout) {
@@ -226,10 +243,11 @@ export default class extends Controller {
 
     const board = this.onBoardAt(minute)
     if (this.hasIobReadoutTarget) {
-      this.iobReadoutTarget.textContent = board ? `${board.iob.toFixed(2)} U` : "—"
+      this.iobReadoutTarget.textContent = board ? `${this.units(board.iob)} U` : "—"
     }
     if (this.hasCobReadoutTarget) {
-      this.cobReadoutTarget.textContent = board ? `${Math.round(board.cob)} g` : "—"
+      const cob = board?.cob
+      this.cobReadoutTarget.textContent = cob === null || cob === undefined ? "—" : `${Math.round(cob)} g`
     }
   }
 
@@ -279,6 +297,12 @@ export default class extends Controller {
   format(mgdl) {
     if (!this.mmolValue) return String(Math.round(mgdl))
     return (mgdl / 18.0182).toFixed(1)
+  }
+
+  // The loop's net insulin on board goes below zero, so this one renders a
+  // minus sign — the typographic one, not the hyphen toFixed hands back.
+  units(value) {
+    return value.toFixed(2).replace("-", "−")
   }
 
   clock(minute) {

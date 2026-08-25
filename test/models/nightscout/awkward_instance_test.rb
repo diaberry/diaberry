@@ -76,6 +76,9 @@ class Nightscout::AwkwardInstanceTest < ActiveSupport::TestCase
     json = { "Content-Type" => "application/json" }
     stub_request(:get, %r{#{URL}/api/v1/profile.json}).to_return(body: "[]", headers: json)
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    # This instance runs no loop, so the collection is empty rather than
+    # absent — the shape an MDI user's Nightscout has.
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(body: "[]", headers: json)
 
     # Ten documents, always, whatever was asked for.
     stub_request(:get, %r{#{URL}/api/v1/entries/sgv\.json})

@@ -174,6 +174,27 @@ schedule    json     — [{ "minutes": 0, "rate": 0.85 }, ...] (minutes since lo
 source_uid  string, unique
 ```
 
+### 3.6b `on_board_samples`
+
+What the loop said was on board, as it said it. One row per `devicestatus` document (§5.8) — never anything Diaberry worked out for itself.
+
+```
+sampled_at  datetime, indexed with day — UTC; devicestatus `created_at`
+day         date — sampled_at in the user's tz, same denormalization rule as §3.4
+iob         float, not null — net insulin on board; **may be negative**
+basal_iob   float (nullable) — the temp-basal deviation component
+bolus_iob   float (nullable) — boluses and SMBs
+cob         float (nullable) — grams on board
+device      string (nullable) — devicestatus `device` ("Trio", "openaps://…", "loop://…")
+source_uid  string, unique index — devicestatus `_id`
+```
+
+- Composite index on `(day, sampled_at)`; inserted only via `upsert_all(..., unique_by: :source_uid)`.
+- **No `raw` column**, unlike `treatments`. A devicestatus document is 3–5 KB, most of it four BG forecasts of 40-odd floats each and a free-text `reason`; at ~551 documents a day that is ~700 MB a year to store data no screen reads. The six numbers are kept and the rest is dropped.
+- **Timestamps are not unique.** The loop uploads in bursts of two a few seconds apart, and identical timestamps carrying distinct `_id`s have been observed. Nothing is ever keyed on the timestamp.
+- Not encrypted, the same standing as `glucose_readings.value_mgdl` and `treatments.insulin`.
+- A busy loop writes ~551 rows a day, so like §3.4 this is never read without a bounded `day` filter (§11.2).
+
 ### 3.7 `day_stats` — the aggregate cache (the "years of data" answer)
 
 One row per calendar day that has any data. **Every multi-day screen (diary calendar, patterns rail, deltas, report headline numbers) reads only this table.** Raw readings are queried only for single-day charts and for percentile computations over a bounded window (≤ 92 days).
@@ -251,7 +272,7 @@ questions_snapshot text 🔒 — frozen copy of open questions at creation (for 
 User 1—n Passkey
 User 1—n Device        (Passkey 1—n Device, dependent: :destroy)
 User 1—1 NightscoutConnection
-GlucoseReading, Treatment, BasalProfile, DayStat, Tag/DayTag,
+GlucoseReading, Treatment, OnBoardSample, BasalProfile, DayStat, Tag/DayTag,
 Question, Appointment, Report — all global (single-user app, no user_id needed
 beyond users/passkeys/connection; keep them user-less for simplicity)
 ```
@@ -331,38 +352,21 @@ Best-effort, honest when unknown:
 
 `User#counts_carbs?` is the only thing the UI asks. There is no visible "automatic" state; automatic only picks the default. The effective value is part of the ETag on every screen that renders the rail (§11.6) — it can change without the `users` row changing.
 
-**Insulin on board (IOB).** Diaberry's own arithmetic over the boluses it has stored. It answers "how much was still in me at 3pm on Tuesday", never "how much is in me now" — live IOB belongs to the AID system holding the insulin.
+**Insulin on board (IOB), carbs on board (COB).** **The loop's own numbers**, as it uploaded them to Nightscout's `devicestatus` collection and dosed on them at the time (§5.8). Diaberry stores them (§3.6b) and draws them; it never works them out for itself. There is no local formula and no fallback to one — a reconstruction from stored boluses cannot include the temp-basal deviation a closed loop delivers most of its insulin through, so it is structurally wrong for about a quarter of every day rather than approximately right.
 
-Be honest about what this is not. Nightscout **does** carry a loop's own IOB and COB, in the `devicestatus` collection that OpenAPS-derived systems (Trio, AAPS, iAPS) and Loop upload every few minutes, and `/api/v1/devicestatus.json` would serve it. Diaberry does not sync that collection (§5.6), so the figures here are a *reconstruction*, not the numbers the loop actually dosed on, and they will not match what the pump app showed at the time. Two reasons in particular:
+What that buys, and what it costs:
 
-- The constants below are fixed, where a loop uses the DIA, insulin peak and carb-absorption rate from your own profile.
-- Only boluses and SMBs count. A closed loop delivers a large share of its insulin as **temp basal deviation** from the scheduled rate, up and down, and oref-style IOB includes it. This does not, so a low-temping hour reads as no change here where a loop would show IOB falling.
+- **The figures match what your pump app showed you**, because they are the same figures.
+- **IOB goes below zero.** A loop that has been holding delivery back has given you *less* than your scheduled basal, and its net IOB says so — measured negative in 27% of samples on the instance in `NIGHTSCOUT-DATA.md` §4. The chart draws a zero line and puts insulin debt beneath it (§8.3.4).
+- **Gaps are gaps.** Where the loop was off, or the phone out of range, the lane draws nothing rather than a straight line across the silence.
+- **No loop, no lane.** Someone on injections has an empty `devicestatus`; so does any day before Diaberry was installed. The chart, its legend and the IOB/COB slots in the phone readout are simply not rendered — the same rule §4.7 uses for the "Time in automated" tile. An empty plot with a note in it would be worse.
+- **History reaches back only as far as your server keeps.** `devicestatus` was retained about 28 days on the probed instance (`NIGHTSCOUT-DATA.md` §8). Diaberry keeps every sample it has ever fetched, so from install day onward the record is complete; only the first backfill is limited by what the server still holds (§5.4). Older days keep their glucose, boluses and basal and simply have no on-board lane.
 
-Preferring the uploaded figures where they exist and falling back to this where they do not is the better design, and is not what is built.
+It answers "how much was in me at 3pm on Tuesday", never "how much is in me now" — live IOB belongs to the AID system holding the insulin, and Diaberry is read-only and syncs twice a day.
 
-```
-remaining(t) = (1 − t/DIA) ^ 1.3     for 0 ≤ t < DIA,  else 0
-DIA = 240 minutes
-IOB(m) = Σ over boluses  units × remaining(m − dose_minute)
-```
+**Whether COB is drawn at all** is the carbs preference above, not a question about the data. With it off the lane draws insulin alone and titles itself *Insulin on board*; the samples still carry `cob`, and nothing about the import changes. `day_stats.carbs_g` continues to count grams off **any treatment carrying them**, not off `kind: "carbs"` alone — most food is logged as a meal bolus with grams attached (§5.6).
 
-Four hours is the duration quoted for the rapid analogues and the default in Loop, AAPS and OpenAPS. The exponent is what bends the curve: a plain `1 − t/DIA` would clear insulin at a constant rate, which no insulin does. `Treatment::BOLUS_KINDS` (bolus + SMB) feed it.
-
-**Carbs on board (COB).** The same shape, linear, over a fixed absorption window:
-
-```
-remaining(t) = 1 − t/WINDOW           for 0 ≤ t < WINDOW,  else 0
-WINDOW = 180 minutes
-COB(m) = Σ over meals  grams × remaining(m − meal_minute)
-```
-
-Three hours is the common default (Nightscout's own). A fixed window rather than a fixed grams-per-hour rate, so a large meal clears in the same three hours as a small one — the cruder of the two models, and the one the chart is drawn from. Real absorption depends on fat, fibre, gastroparesis and the day, none of which this app knows; the curve is there to show *when* insulin and carbs overlap, not to dose from.
-
-Carbs are read off **any treatment carrying grams** (`Treatment#carbs?`, `scope :carb_entries`), not off `kind: "carbs"` alone — most food is logged as a meal bolus with grams attached (§5.6), and `day_stats.carbs_g` counts it the same way.
-
-Both are constants, not settings. A per-user DIA is a real thing to want and a clinical number to get wrong; nothing here is a dose.
-
-**Carry-over.** A dose given at 22:00 is still working at 01:00, so a day's chart reads the day before as well (`Treatment.between(day - 1, day)`) and treatments land on negative minutes relative to that day's midnight. Still one day's worth of rows, so §11.2 holds.
+**Carry-over.** The 00:00 point of a day's chart needs a neighbour, so the lane reads the tail of the day before as well — bounded to the fifteen minutes it would join across anyway (§8.3.4). Still one day's worth of rows on one index, so §11.2 holds.
 
 ---
 
@@ -379,6 +383,7 @@ Endpoints used (Nightscout API v1 — universally supported, including old Herok
 | Connection test | `GET /api/v1/status.json` |
 | Glucose entries | `GET /api/v1/entries/sgv.json?find[date][$gte]=<ms>&find[date][$lt]=<ms>&count=1000` — fields `_id, date (epoch ms), sgv, direction, device` |
 | Treatments | `GET /api/v1/treatments.json?find[created_at][$gte]=<iso>&find[created_at][$lt]=<iso>&count=1000` |
+| Loop status | `GET /api/v1/devicestatus.json?find[created_at][$gte]=<iso Z>&find[created_at][$lt]=<iso Z>&count=1000` — always windowed, never bulk (§5.8) |
 | Basal schedule | `GET /api/v1/profile.json` |
 
 ### 5.2 Auth — support both Nightscout schemes
@@ -415,9 +420,10 @@ not need. Field-level evidence lives in `NIGHTSCOUT-DATA.md`.
 
 ### 5.4 Backfill (initial import)
 
-`Nightscout::Backfill` walks **backwards from now in 7-day windows** until it has covered 90 days, requesting entries (paged by 1000 within each window) and treatments per window, `upsert_all`-ing as it goes and recomputing `day_stats` per completed window.
+`Nightscout::Backfill` walks **backwards from now in 7-day windows** until it has covered 90 days, requesting entries (paged by 1000 within each window), treatments and `devicestatus` (§5.8) per window, `upsert_all`-ing as it goes and recomputing `day_stats` per completed window.
 
 - If a window returns zero entries **and** we already have some data, allow up to 3 consecutive empty windows (sensor gaps) before stopping early — "get the maximum available" when less than 90 days exists.
+- **`devicestatus` does not count towards that.** It is typically retained about a month, so every window past that answers empty in one request — a statement about the server's retention, not about whether the day had data. The early stop stays a question about readings and treatments alone.
 - Progress: the job updates `connection.last_synced_at` and a progress counter in Solid Cache; the post-onboarding screen shows "Fetching your readings — N days in" via Turbo polling (every 3 s, `refresh`-meta or a small Stimulus poller), landing on the diary when done.
 - Runs at low queue priority, sequential requests with a 200 ms pause between pages — deliberately gentle on both servers.
 
@@ -425,9 +431,9 @@ not need. Field-level evidence lives in `NIGHTSCOUT-DATA.md`.
 
 `SyncNightscoutJob` (recurring, **every 12 hours** via Solid Queue's `config/recurring.yml`, plus a manual "Refresh now" button in Profile):
 
-1. Fetch entries and treatments since `last_synced_at - 6.hours` (overlap catches late uploads; upserts make it idempotent).
+1. Fetch entries, treatments and `devicestatus` (§5.8) since `last_synced_at - 6.hours` (overlap catches late uploads; upserts make it idempotent).
 2. Refresh `profile.json` into `basal_profiles` if changed.
-3. Recompute `day_stats` for every day touched.
+3. Recompute `day_stats` for every day touched. On-board samples touch none: no aggregate reads them.
 4. Update `status/last_synced_at/last_error`. Failures never raise to the user — the Profile page shows the connection status dot + message, and the diary keeps serving cached data.
 
 ```yaml
@@ -456,6 +462,41 @@ Entries with no `sgv` (calibrations, `mbg`) are skipped.
 1. Start from the active `basal_profiles.schedule` → step function over the day.
 2. Overlay `temp_basal` treatments (their `rate` for `duration_min`).
 3. Result: ordered segments `[{start_min, len_min, rate}]`. `basal_units = Σ rate × len/60`. Implemented in `Charts::BasalPath.segments_for(day)`; also used by `DayStat.recompute`.
+
+### 5.8 Field mapping — `devicestatus`
+
+Where the on-board numbers come from (§3.6b, §4.8). Field-level evidence in `NIGHTSCOUT-DATA.md` §4; the shapes below are graded by how they were established.
+
+| Column | Paths tried, first non-nil wins | Evidence |
+|---|---|---|
+| `sampled_at` | `created_at` → `mills` → `date` | verified |
+| `iob` | `openaps.iob.iob` → `loop.iob.iob` | openaps verified against a live Trio; the Loop (iOS) shape read from its documented upload format, **not probed** |
+| `basal_iob` | `openaps.iob.basaliob` | verified |
+| `bolus_iob` | `openaps.iob.bolusiob` | verified |
+| `cob` | `openaps.suggested.COB` → `openaps.enacted.COB` → `openaps.cob` → `loop.cob.cob` | openaps verified; loop **not probed** |
+| `device` | `device` | verified — stored, deliberately never shown (naming the loop on screen buys nothing) |
+
+**`iob.iob`, not `suggested.IOB` or `enacted.IOB`.** Those two disagree with each other in 43% of documents, because they are decisions taken at two different moments — what the algorithm proposed and what it did. `iob.iob` is the *state*, which is what a retrospective chart should show.
+
+**Documents with no readable IOB are skipped, not stored as zero.** A pump reporting its reservoir, or an uploader reporting its battery, is not a statement that no insulin is on board. `cob` may legitimately be nil where `iob` is present.
+
+**Defensively, `openaps.iob` may arrive as an array** (index 0 = now) on some OpenAPS rigs. Not probed; cheap to tolerate, and tested.
+
+**Deduplication is on `_id`** (→ `identifier` → a synthetic `ds-<epoch ms>`), never on the timestamp: the loop uploads two documents per cycle a few seconds apart and identical timestamps carrying distinct `_id`s have been observed.
+
+**No `raw` is stored** — see §3.6b for the arithmetic.
+
+**Always paged with a date filter, never through the bulk path**, whatever `Nightscout::Capabilities` concluded about entries and treatments. Three reasons:
+
+1. One page of 1000 devicestatus documents is 3–5 MB. A 28-day bulk pull would be ~60 MB and would trip `Client::MAX_BODY_BYTES`.
+2. An unfiltered request to cgm-remote-monitor is **silently capped at the last four days**, whatever `count` says (`NIGHTSCOUT-DATA.md` §9). The `$gte` is what keeps that from happening.
+3. Both servers honour this filter — the only collection where that is true of both — so there is nothing to probe. The result is still sliced to `[from, to)` in Ruby, so a server that did ignore it cannot import its newest page into every window.
+
+**The ISO bound must end in `Z`.** Nocturne ignores a `+00:00` offset and answers with the newest 1000 documents and a 200 that looks like success. `Client#iso` is `time.utc.iso8601`, which produces `Z` and satisfies both servers — do not "improve" it.
+
+**Paging overlaps by one second.** `fetch_paged` asks the next page for `$lt oldest + 1s` rather than `$lt oldest`, so documents sharing the boundary second with the oldest one on a page are not cut off by `count`. The re-fetched documents are deduped by `_id` before the upsert. Progress is judged on the oldest document seen rather than on the cursor, since with an overlap the cursor deliberately sits above it.
+
+**Failure here is not a sync failure.** An instance with the collection disabled answers 404; an MDI user's has nothing to give. `import_on_board` logs and returns 0, the way `import_basal_profiles` does, and the sync that already imported readings still ends `ok`. The failure is deliberately **not** cached in `capabilities` — one cheap request every twelve hours is fine, and a transient error must not switch the feature off for good.
 
 ---
 
@@ -725,14 +766,19 @@ Passkey ceremony failure (user cancels, no platform authenticator): stay on step
 
 Reads raw `glucose_readings`, `treatments`, and the basal series **for that one day only**. Header: ‹ back to diary (preserving window params), *"{Weekday}, {Month} {D}"*, right-aligned tag chips (removable) + tag-pen button opening the same tag popover. Under 700px the head always wraps, so the tag row takes the whole of the line under the date and reads from the left, with the picker opening from the pen's left edge.
 
-Four stacked, time-aligned SVG charts (x = 00:00–24:00, gridlines every 3 h, hour labels 12 am…9 pm). They are numbered here in the order they were specified, not the order they are drawn: on screen the on-board lane (4) sits second, between glucose and bolus, which is where the design puts it.
+Up to four stacked, time-aligned SVG charts (x = 00:00–24:00, gridlines every 3 h, hour labels 12 am…9 pm). They are numbered here in the order they were specified, not the order they are drawn: on screen the on-board lane (4) sits second, between glucose and bolus, which is where the design puts it — and on a day the loop reported nothing it is not drawn at all, leaving three.
 
 1. **Glucose** (viewBox 1000×220): tint background, white target band between low/high, dashed guide lines + left axis labels at low/high/13.9, one dot per reading colored by bucket (r 2.6). Legend row of the 5 bucket dots ("low → high").
 2. **Bolus** (1000×120): baseline, one bar per manual bolus/SMB-visible dose (width 7, height ∝ units against the day max, min 2), axis labels max/0, header note "{n} boluses · {units} U".
 3. **Basal rate** (1000×110): step path + area fill from the §5.7 segments, axis 0–2.6 U/h (raise the scale if any segment exceeds it), note "{units} U delivered".
-4. **Insulin & carbs on board** (1000×100, drawn second): the §4.8 curves, sampled every 5 minutes across 00:00–24:00. IOB line `--blue-500` at 2; COB line `--butter-bar` at 1.6 over a `--blob-butter` fill at 60%. Legend dots right of the title. Each series is scaled to its own ceiling — IOB to `max(1, ceil(peak))`, COB to `max(10, ceil(peak/10)×10)` — and neither axis is labelled: the question the lane answers is *when* insulin and carbs overlap, not how many units one gram is worth, and the scrub gives the numbers. Title and content follow `counts_carbs?` (§4.8): with it off the lane is **"Insulin on board"**, with no COB series and no COB legend dot.
+4. **Insulin & carbs on board** (1000×100, drawn second): the loop's own figures (§4.8, §5.8), resampled onto a 5-minute grid across 00:00–24:00 — each grid minute takes the **nearest** sample within 15 minutes, so the value shown is one the loop actually reported rather than an interpolation between two. IOB line `--blue-500` at 2; COB line `--butter-bar` at 1.6 over a `--blob-butter` fill at 60%. Legend dots right of the title. Title and content follow `counts_carbs?` (§4.8): with it off the lane is **"Insulin on board"**, with no COB series and no COB legend dot.
 
-Interactions: desktop ≥860px — per-chart hover tooltip + vertical guide (glucose: time + colored value; bolus: nearest bar within 26px, time + units; basal: rate + segment span; on board: both series at the pointer, **interpolated** between samples rather than snapped, since that one is a continuous curve rather than a set of events). Under 860px — the **scrub**: touch-drag anywhere across the chart stack shows a sticky readout bar above (time · glucose colored by bucket · bolus within ±15 min · basal rate · IOB · COB when carbs are counted), tap the bar to clear; hint text *"Drag across the charts to read your day."* until first use.
+   - **Not drawn at all when the day has no samples** (`Charts::OnBoardLane#any?` is false) — no chart, no legend, and no IOB/COB slots in the phone's scrub bar. `data-chart-scrub-onboard-value` is `[]`.
+   - **A shared zero line.** IOB scales to `[min(0, floor(trough)), max(1, ceil(peak))]`, so a day with a negative stretch moves the zero line up off the baseline and draws insulin debt beneath it. A day that never went negative has `bottom = 0`, the zero line back on the baseline, and geometry identical to before. COB keeps its own ceiling — `max(10, ceil(peak/10)×10)` — but grows upward from that same zero line, and its tint closes along it.
+   - **Gaps break the path.** The series may hold nulls; each run of two or more consecutive grid points is its own `M … L …` subpath and a lone point draws nothing. No straight line across an hour the loop was silent.
+   - Neither axis is labelled: the question the lane answers is *when* insulin and carbs overlap, not how many units one gram is worth, and the scrub gives the numbers.
+
+Interactions: desktop ≥860px — per-chart hover tooltip + vertical guide (glucose: time + colored value; bolus: nearest bar within 26px, time + units; basal: rate + segment span; on board: both series at the pointer, **interpolated** between samples rather than snapped, since that one is a continuous curve rather than a set of events — negatives render with a typographic minus, and a pointer inside a gap gets no card at all, while a COB the loop did not report reads "—"). Under 860px — the **scrub**: touch-drag anywhere across the chart stack shows a sticky readout bar above (time · glucose colored by bucket · bolus within ±15 min · basal rate · IOB and COB where the day has them), tap the bar to clear; hint text *"Drag across the charts to read your day."* until first use.
 
 **How tall a chart is.** An SVG that keeps its viewBox proportions is as tall as the screen is wide, which on a phone made the glucose plot 71px and the basal 35px — a day squeezed into a ribbon, with no room for a finger. So each plot carries `preserveAspectRatio="none"` and CSS gives it an `aspect-ratio` where the shape of the screen calls for one:
 
@@ -817,7 +863,7 @@ Sections top to bottom (all inline-editable, Turbo-submitting):
 4. **Where my data comes from:** status dot + line ("Connected to Nightscout, last synced 2 hours ago" / error message), URL + secret fields with **Save/Connect** (re-runs probe §5.3), and a **Refresh now** button → `POST /nightscout_connection/refresh` (enqueues sync; button shows "Refreshing…" via Turbo until the job bumps `last_synced_at`).
 5. **My passkeys:** list (nickname, added date, last used) + rename, remove (blocked at one remaining), **Add a passkey** — encourages a second device.
 5b. **Devices signed in:** one row per session (§3.2b, §6.1) — device name, `· this device` on the current one, and beneath it *"{browser} · {address} · Active {when}"*. **Revoke** (confirm-twice) on every row but this one, and **Sign out my other devices** below the list when there is more than one. Deliberately no city: turning an address into a place needs either a request to somebody else's server or a geo database in the repo, and this app ships neither (§2, §7.4) — on a tailnet or a home LAN the address is the more useful half anyway. Revoking is `DELETE /devices/:id`; the whole list but you is `DELETE /devices`.
-6. **Export my data:** span chips (2 weeks / 1 month / 3 months / 6 months / 12 months / Everything) + range preview; **Download CSV** (glucose readings: `date,time,glucose,unit` in display units — streamed with `find_each`, never buffered) and **Download JSON** (full portability: profile minus secrets, readings, treatments, tags, day_tags, questions, appointments, reports metadata — streamed). Both are POSTs carrying a fresh passkey assertion (§6.1): *"Your device will ask before either one downloads."*
+6. **Export my data:** span chips (2 weeks / 1 month / 3 months / 6 months / 12 months / Everything) + range preview; **Download CSV** (glucose readings: `date,time,glucose,unit` in display units — streamed with `find_each`, never buffered) and **Download JSON** (full portability: profile minus secrets, readings, treatments, `on_board_samples` — `sampled_at, day, iob, basal_iob, bolus_iob, cob, device` — tags, day_tags, questions, appointments, reports metadata; every collection streamed). Both are POSTs carrying a fresh passkey assertion (§6.1): *"Your device will ask before either one downloads."*
 7. **About this app:** "Diaberry {version from a VERSION file}" — no update button, and no update *check* either: the app never phones anywhere (§6.5). Instead it reads `storage/updater/status.json`, written into the volume by the host-side updater after every run (`{checked_at, running_version, result: up_to_date|updated_from|update_failed, detail, updated_epoch}` — §13.4), and renders one honest sentence via `Updater::Status`: up to date and when it last checked; "updated from x.y.z" for a few days after an update; a failed update and that it retries tonight; or, with no file at all (a manual `docker run` install), that updates are manual here. A garbled file is tolerated silently.
 8. **The units I use:** mmol/L ⇄ mg/dL radios; changing re-renders everything (stored data untouched) and triggers no recompute (buckets are mg/dL-canonical; only *labels* change — note: `range_*` guards in `day_stats` compare mg/dL values, so unit change alone is free).
 8b. **Carbohydrates:** a single **Count carbohydrates** toggle, right after the units, showing the *effective* value (§4.8) and pinning the opposite when clicked. Same toggle visuals as the report builder's, but a `button_to` PATCH rather than a link, because this one persists.
@@ -872,18 +918,20 @@ Unit-test every rule against hand-built reading fixtures (§12).
 
 Solid Queue runs inside Puma (`plugin :solid_queue` / `SOLID_QUEUE_IN_PUMA=true`) — one process on the VPS, no separate worker.
 
-**10.5 Development seeds.** A day-archetype generator (steady/high/lows/rocky/tight/verylow kinds, seeded RNG, meals→boluses, temp-basal segments) lives in `lib/diaberry/synthetic_day.rb`, driven by `lib/tasks/dev_seed.rake` (`bin/rails dev:seed_synthetic DAYS=120`). It writes real `glucose_readings`/`treatments`/`basal_profiles` rows and recomputes `day_stats`, so every screen is developable and system-testable without Nightscout. Never available in production.
+**10.5 Development seeds.** A day-archetype generator (steady/high/lows/rocky/tight/verylow kinds, seeded RNG, meals→boluses, temp-basal segments) lives in `lib/diaberry/synthetic_day.rb`, driven by `lib/tasks/dev_seed.rake` (`bin/rails dev:seed_synthetic DAYS=120`). It writes real `glucose_readings`/`treatments`/`basal_profiles`/`on_board_samples` rows and recomputes `day_stats`, so every screen is developable and system-testable without Nightscout. Never available in production.
+
+Its `SyntheticDay#on_board` emits what a loop would have uploaded — decaying bumps after each dose, a **negative** stretch where the loop zero-temps, and one twenty-minute silence on a "rocky" day so the lane's gap rendering is exercised rather than assumed. **This is a fixture generator in `lib/`, not app code.** Nothing under `app/` computes insulin or carbs on board; the shape of a seeded curve is a stand-in for a loop, and reading it as the formula returning would be a mistake.
 
 ---
 
 ## 11. Performance guardrails ("months or years of data must not crash it")
 
 1. **Bounded windows everywhere.** Max window = 92 days. No screen ever iterates all readings.
-2. **`day_stats` is the read model** for calendar, rail, deltas, weekly bars, tags-explain day shares. Raw-reading queries happen only for: one day (daily view), one window ≤ 92 days (patterns percentiles, AGP, report charts) — both index-served by the `day` column.
+2. **`day_stats` is the read model** for calendar, rail, deltas, weekly bars, tags-explain day shares. Raw-reading queries happen only for: one day (daily view), one window ≤ 92 days (patterns percentiles, AGP, report charts) — both index-served by the `day` column. One more raw read joins that list: **one day of `on_board_samples`** for the daily view's fourth chart, plus the last fifteen minutes of the day before, which is ~1100 rows served by the `(day, sampled_at)` index (§3.6b). No multi-day screen touches that table at all.
 3. **Exports stream.** CSV/JSON responses use an `Enumerator` body with `find_each(batch_size: 5000)`; memory stays flat exporting 5 years.
 4. **SQLite settings** (Rails 8 defaults + explicit): WAL, `synchronous = NORMAL`, `mmap_size` sized, busy timeout 5 s. Backfill upserts in batches of 500.
 5. **Report "Daily charts" capped at 31 days**; the profiles grid caps at 92 mini-SVGs (small, server-rendered — fine).
-6. **HTTP caching:** ETags on diary/patterns HTML with `Cache-Control: private, no-cache, must-revalidate` — the browser revalidates every visit (a stored max-age could paint a signed-out person's health data from cache) and an unchanged page comes back as a 304 instead of a re-render (data changes at most every 12 h). Anything the page renders that is **not** a row those etags already watch has to be in the key too, or a 304 answers with the version before it changed: today that is the effective carbs preference (§4.8) and the install banner's cookie-and-passkey state (§7.5).
+6. **HTTP caching:** ETags on diary/patterns HTML with `Cache-Control: private, no-cache, must-revalidate` — the browser revalidates every visit (a stored max-age could paint a signed-out person's health data from cache) and an unchanged page comes back as a 304 instead of a re-render (data changes at most every 12 h). Anything the page renders that is **not** a row those etags already watch has to be in the key too, or a 304 answers with the version before it changed: today that is the effective carbs preference (§4.8), the install banner's cookie-and-passkey state (§7.5), and — on the daily view — the on-board samples the day holds (`count` + newest `sampled_at`), since no `day_stats` row moves when a sync lands them. Deliberately not `maximum(:updated_at)` on that last one: the paging overlap (§5.8) re-upserts the boundary documents on every sync and would bump it every time.
 7. **Perf test in CI** (§12): seed 5 years synthetic (~525k readings), assert diary + patterns + report render under a budget (e.g. < 500 ms each in the test env) and under 50 SQL queries.
 
 ---
@@ -892,11 +940,11 @@ Solid Queue runs inside Puma (`plugin :solid_queue` / `SOLID_QUEUE_IN_PUMA=true`
 
 Rails defaults: Minitest, fixtures, parallel tests.
 
-- **Unit:** `Glucose::Units` conversions/formatting (both units, edge values); `Glucose::Buckets` boundaries (54/low/high/250 exactly); `Glucose::Stats` (avg/sd/cv/gmi vs hand-computed values); quantile interpolation; `Window` labeling (all the "Last 2 weeks"/"4 – 17 Aug"/year-suffix cases); every insight rule (fixture readings that fire it, and near-misses that must not); treatment field mapping table (§5.6, one test per row); basal series assembly (profile + overlapping temps); the IOB/COB curves against hand-computed values including the carry-over over midnight, and the three states of `counts_carbs?` — derived, pinned on after the carbs stop, pinned off after they appear (§4.8); the install banner's 7 → 14 → never cadence and a garbled cookie (§7.5).
-- **Nightscout client:** WebMock — auth scheme detection + 401 fallback, paging, empty source, timeouts, malformed JSON.
-- **Jobs:** backfill window-walking + early stop; sync idempotency (run twice, row counts identical); day_stats recompute correctness; range-change staleness.
-- **Controllers/integration:** auth gate (no user → onboarding; no session → login; onboarding 404s once user exists); WebAuthn ceremonies using `WebAuthn::FakeClient`; day_tags batch create/destroy; export streaming headers; account erase leaves zero rows; the ETags that would otherwise answer 304 with a stale rail or a dismissed banner still on it (§11.6).
-- **System (Capybara + headless Chrome):** onboarding happy path (fake client for the passkey); diary calendar navigation + period dialog; tagging a day + paint mode; daily scrub renders; patterns hide-days flow; appointment archive round-trip; report build → open → sections match toggles; profile range change updates diary colors; the carbs toggle taking the tile and the COB series with it and the on-board readout tracking the pointer; the install banner in its corner, its platform tabs switching with no JavaScript, and both surfaces going when a second passkey arrives.
+- **Unit:** `Glucose::Units` conversions/formatting (both units, edge values); `Glucose::Buckets` boundaries (54/low/high/250 exactly); `Glucose::Stats` (avg/sd/cv/gmi vs hand-computed values); quantile interpolation; `Window` labeling (all the "Last 2 weeks"/"4 – 17 Aug"/year-suffix cases); every insight rule (fixture readings that fire it, and near-misses that must not); treatment field mapping table (§5.6, one test per row); basal series assembly (profile + overlapping temps); the `devicestatus` mapping table (§5.8, one test per row, plus the array-form `openaps.iob`, the unverified `loop.*` shape, a pump-only document skipped rather than stored as zero, and a negative net IOB surviving the round trip); the on-board lane's resampling — nearest sample within 15 minutes, null beyond it, negatives below a moved zero line, geometry unchanged on a day with no negatives, paths split at gaps, the COB tint closing on the shared zero line, the day-before tail feeding minute 0, and `any?` false drawing nothing; the three states of `counts_carbs?` — derived, pinned on after the carbs stop, pinned off after they appear (§4.8); the install banner's 7 → 14 → never cadence and a garbled cookie (§7.5).
+- **Nightscout client:** WebMock — auth scheme detection + 401 fallback, paging, empty source, timeouts, malformed JSON; the `devicestatus` window leaving as a `Z`-suffixed ISO on both bounds, and the paging overlap storing every `_id` exactly once when three identical timestamps straddle a page boundary (§5.8).
+- **Jobs:** backfill window-walking + early stop; one `devicestatus` request per window, whose emptiness does not affect that early stop; sync idempotency (run twice, row counts identical, samples included); a 404 or a timeout on `devicestatus` still ending `status: "ok"` with the readings imported; day_stats recompute correctness; range-change staleness.
+- **Controllers/integration:** auth gate (no user → onboarding; no session → login; onboarding 404s once user exists); WebAuthn ceremonies using `WebAuthn::FakeClient`; day_tags batch create/destroy; export streaming headers and the `on_board_samples` collection in the JSON; account erase leaves zero rows; a day with no samples drawing three charts and no IOB slot in the bar (§8.3.4); the ETags that would otherwise answer 304 with a stale rail, a dismissed banner still on it, or the version from before the loop's first samples landed (§11.6).
+- **System (Capybara + headless Chrome):** onboarding happy path (fake client for the passkey); diary calendar navigation + period dialog; tagging a day + paint mode; daily scrub renders; patterns hide-days flow; appointment archive round-trip; report build → open → sections match toggles; profile range change updates diary colors; the carbs toggle taking the tile and the COB series with it, the on-board readout tracking the pointer, and a hover over a stretch of insulin debt reading out below zero; the install banner in its corner, its platform tabs switching with no JavaScript, and both surfaces going when a second passkey arrives.
 - **Perf test** per §11.7 (tagged `slow`, runs in CI nightly if too heavy for every push).
 
 CI (GitHub Actions, the Rails 8 generated workflow extended): rubocop-rails-omakase, brakeman, bundler-audit, importmap audit, test, system test — on pull requests and on pushes to `main` and `dev`. Two more workflows hang off it: `docker.yml` builds the official image after every CI-green push to dev, and `promote.yml` is the manually-dispatched release (§13.4).

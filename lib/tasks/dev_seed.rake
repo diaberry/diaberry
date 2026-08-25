@@ -29,6 +29,7 @@ namespace :dev do
 
     readings = []
     treatments = []
+    on_board = []
 
     dates.each_with_index do |date, i|
       index = date.to_time(:utc).to_i / 86_400
@@ -84,11 +85,25 @@ namespace :dev do
         }
       end
 
+      # What a loop would have uploaded while all that was happening
+      # (SPEC §5.8). Its own numbers on the real thing; a fixture here.
+      generated.on_board.each do |sample|
+        at = midnight + sample.minute.minutes
+        next if cutoff && at > cutoff
+        on_board << {
+          sampled_at: at, day: date, iob: sample.iob, basal_iob: sample.basal_iob,
+          bolus_iob: sample.bolus_iob, cob: sample.cob, device: "Trio",
+          source_uid: "seed-s-#{date.iso8601}-#{sample.minute}"
+        }
+      end
+
       if readings.size >= 20_000
         GlucoseReading.import(readings)
         Treatment.import(treatments)
+        OnBoardSample.import(on_board)
         readings = []
         treatments = []
+        on_board = []
         print "." unless quiet
       end
       print "\r  #{i + 1}/#{days} days generated" if !quiet && (i % 10).zero?
@@ -96,6 +111,7 @@ namespace :dev do
 
     GlucoseReading.import(readings)
     Treatment.import(treatments)
+    OnBoardSample.import(on_board)
 
     puts "" unless quiet
     dates.each_with_index do |date, i|
@@ -113,7 +129,8 @@ namespace :dev do
 
     unless quiet
       puts "Seeded #{days} days: #{GlucoseReading.count} readings, " \
-           "#{Treatment.count} treatments, #{DayStat.count} day stats."
+           "#{Treatment.count} treatments, #{OnBoardSample.count} loop samples, " \
+           "#{DayStat.count} day stats."
       puts "Timezone: #{user.timezone}"
       puts ""
       if Account.unclaimed?
@@ -132,9 +149,9 @@ namespace :dev do
     abort "dev:reset never runs in production." if Rails.env.production?
 
     ActiveRecord::Base.transaction do
-      [ DayTag, Tag, DayStat, GlucoseReading, Treatment, BasalProfile,
-        Question, Appointment, Report, Device, Passkey, NightscoutConnection,
-        User ].each(&:delete_all)
+      [ DayTag, Tag, DayStat, GlucoseReading, Treatment, OnBoardSample,
+        BasalProfile, Question, Appointment, Report, Device, Passkey,
+        NightscoutConnection, User ].each(&:delete_all)
     end
     ActiveStorage::Attachment.delete_all
     ActiveStorage::Blob.delete_all
@@ -149,12 +166,13 @@ namespace :dev do
 
     counts = {
       readings: GlucoseReading.count, treatments: Treatment.count,
+      on_board: OnBoardSample.count,
       day_stats: DayStat.count, day_tags: DayTag.count,
       questions: Question.count, appointments: Appointment.count, reports: Report.count
     }
 
     ActiveRecord::Base.transaction do
-      [ DayStat, GlucoseReading, Treatment, BasalProfile, DayTag,
+      [ DayStat, GlucoseReading, Treatment, OnBoardSample, BasalProfile, DayTag,
         Question, Appointment, Report ].each(&:delete_all)
       # The default library, back the way onboarding leaves it.
       Tag.delete_all

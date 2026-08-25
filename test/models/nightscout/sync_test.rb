@@ -11,6 +11,9 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
       last_synced_at: Time.utc(2026, 8, 18, 12), auth_kind: "api_secret"
     )
     stub_request(:get, %r{#{URL}/api/v1/profile.json}).to_return(body: "[]", headers: json)
+    # Every sync asks the loop what it had on board; the tests that care about
+    # the answer stub it again with something in it.
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(body: "[]", headers: json)
   end
 
   test "it asks for everything since the last sync, overlapping by six hours" do
@@ -128,6 +131,84 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
     end
   end
 
+  # ---- what the loop had on board (SPEC §5.8) ----
+
+  test "it imports what the loop said was on board for the window" do
+    at = Time.utc(2026, 8, 18, 18)
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json})
+      .to_return(body: [ status_doc(at, -0.4, "d1"), status_doc(at + 5.minutes, 1.2, "d2") ].to_json,
+                 headers: json)
+
+    assert Nightscout::Sync.new(@connection, capabilities: standard).run
+
+    assert_equal 2, OnBoardSample.count
+    assert_in_delta(-0.4, OnBoardSample.chronological.first.iob, 0.0001)
+  end
+
+  test "syncing twice leaves the sample count where it was" do
+    at = Time.utc(2026, 8, 18, 18)
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json})
+      .to_return(body: [ status_doc(at, -0.4, "d1"), status_doc(at, 1.2, "d2") ].to_json,
+                 headers: json)
+
+    Nightscout::Sync.new(@connection, capabilities: standard).run
+    before = OnBoardSample.count
+    Nightscout::Sync.new(@connection, capabilities: standard).run
+
+    assert_equal 2, before
+    assert_equal before, OnBoardSample.count
+  end
+
+  test "the devicestatus window is asked for in the Z form" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    asked_from = nil
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return do |request|
+      asked_from ||= CGI.parse(request.uri.query)["find[created_at][$gte]"].first
+      { body: "[]", headers: json }
+    end
+
+    previously_synced_at = @connection.last_synced_at
+    Nightscout::Sync.new(@connection, capabilities: standard).run
+
+    # Nocturne ignores a +00:00 offset and answers with the newest 1000
+    # documents instead, and a 200 to go with it (NIGHTSCOUT-DATA.md §2).
+    assert_match(/Z\z/, asked_from)
+    expected = previously_synced_at - Nightscout::Sync::OVERLAP
+    assert_in_delta expected.to_f, Time.parse(asked_from).to_f, 60
+  end
+
+  # An instance with the collection turned off answers 404, and an MDI user's
+  # has nothing to give. Neither may fail a sync that imported readings fine.
+  test "a devicestatus the instance does not serve leaves the sync a success" do
+    at = Time.utc(2026, 8, 18, 18)
+    stub_request(:get, %r{#{URL}/api/v1/entries})
+      .to_return(body: [ entry(at, 100, "a") ].to_json, headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(status: 404)
+
+    assert Nightscout::Sync.new(@connection, capabilities: standard).run
+
+    assert_equal 1, GlucoseReading.count
+    assert_equal 0, OnBoardSample.count
+    assert_equal "ok", @connection.reload.status
+    assert_nil @connection.last_error
+  end
+
+  test "a devicestatus timeout is not the sync's problem either" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_timeout
+
+    assert Nightscout::Sync.new(@connection, capabilities: standard).run
+
+    assert_equal "ok", @connection.reload.status
+  end
+
   test "an unexpected crash marks the connection and re-raises for the job retry" do
     stub_request(:get, %r{#{URL}/api/v1/entries}).to_raise(RuntimeError.new("boom"))
 
@@ -152,5 +233,11 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
 
   def bolus(at, units, id)
     { "_id" => id, "created_at" => at.iso8601, "eventType" => "Meal Bolus", "insulin" => units }
+  end
+
+  def status_doc(at, iob, id)
+    { "_id" => id, "device" => "Trio", "created_at" => at.iso8601,
+      "openaps" => { "iob" => { "iob" => iob, "basaliob" => -0.2, "bolusiob" => 0.3 },
+                     "suggested" => { "COB" => 0 } } }
   end
 end

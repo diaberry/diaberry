@@ -9,6 +9,9 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
     @connection = @user.create_nightscout_connection!(url: URL, api_secret: "secret", status: "ok")
     Nightscout::Backfill.clear_progress
     stub_request(:get, %r{#{URL}/api/v1/profile.json}).to_return(body: "[]", headers: json)
+    # Each window also asks the loop what it had on board; devicestatus is
+    # kept about a month, so most windows of a 90-day walk answer with nothing.
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(body: "[]", headers: json)
   end
 
   test "it walks backwards in seven-day windows until ninety days are covered" do
@@ -180,6 +183,67 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
     assert_equal before, GlucoseReading.count
   end
 
+  # ---- what the loop had on board (SPEC §5.8) ----
+
+  test "every window asks the loop what it had on board, once" do
+    stub_entries_for_every_window
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    status_requests = []
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return do |request|
+      status_requests << request.uri.to_s
+      { body: "[]", headers: json }
+    end
+
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
+
+    assert_equal 13, status_requests.size
+    assert status_requests.all? { it.include?("find%5Bcreated_at%5D%5B$gte%5D") },
+           "every devicestatus request carries a window"
+  end
+
+  # devicestatus is kept about a month; the windows past that answer with
+  # nothing, and that must not be read as "this window had no data".
+  test "empty devicestatus windows do not stop the walk early" do
+    stub_entries_for_every_window
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(body: "[]", headers: json)
+
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
+
+    assert_equal 13, @entry_requests.size
+    assert_equal 0, OnBoardSample.count
+  end
+
+  test "the samples a window does hold are imported alongside the readings" do
+    at = Time.utc(2026, 8, 18, 12)
+    travel_to at + 1.hour
+    stub_request(:get, %r{#{URL}/api/v1/entries})
+      .to_return({ body: [ entry(at, 120, "one") ].to_json, headers: json },
+                 { body: "[]", headers: json })
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json})
+      .to_return({ body: [ status_doc(at, -0.55, "d1") ].to_json, headers: json },
+                 { body: "[]", headers: json })
+
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
+
+    assert_equal 1, OnBoardSample.count
+    assert_in_delta(-0.55, OnBoardSample.sole.iob, 0.0001)
+  ensure
+    travel_back
+  end
+
+  test "a backfill against an instance with no devicestatus still completes" do
+    stub_entries_for_every_window
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(status: 404)
+
+    assert Nightscout::Backfill.new(@connection, capabilities: standard).run
+
+    assert_equal 13, GlucoseReading.count
+    assert_equal "ok", @connection.reload.status
+  end
+
   test "an unexpected crash publishes failed, marks the connection, and re-raises" do
     stub_request(:get, %r{#{URL}/api/v1/entries}).to_raise(RuntimeError.new("boom"))
 
@@ -205,6 +269,12 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
 
   def bolus(at, units, id)
     { "_id" => id, "created_at" => at.utc.iso8601, "eventType" => "Meal Bolus", "insulin" => units }
+  end
+
+  def status_doc(at, iob, id)
+    { "_id" => id, "device" => "Trio", "created_at" => at.utc.iso8601,
+      "openaps" => { "iob" => { "iob" => iob, "basaliob" => -0.2, "bolusiob" => 0.3 },
+                     "suggested" => { "COB" => 0 } } }
   end
 
   def stub_entries_for_every_window

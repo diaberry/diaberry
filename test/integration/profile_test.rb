@@ -249,6 +249,11 @@ class ProfileTest < ActionDispatch::IntegrationTest
     Report.create!(title: "Clinic visit summary", preset: "clinic",
                    sections: Report::PRESETS["clinic"], period_start: Current.today - 13,
                    period_end: Current.today)
+    OnBoardSample.import([
+      { sampled_at: Current.today.in_time_zone.change(hour: 3), day: Current.today,
+        iob: -0.412, basal_iob: -0.688, bolus_iob: 0.276, cob: 0.0,
+        device: "Trio", source_uid: "ds-1" }
+    ])
 
     post json_export_path(span: "all"), params: { credential: passkey_proof }
 
@@ -262,6 +267,11 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_equal 6.7, payload["readings"].first["value"]
     assert_equal 120, payload["readings"].first["value_mgdl"]
     assert_equal 1, payload["treatments"].length
+    # What the loop said was on board leaves with the rest, negatives and all.
+    on_board = payload["on_board_samples"].sole
+    assert_in_delta(-0.412, on_board["iob"], 0.0001)
+    assert_in_delta(-0.688, on_board["basal_iob"], 0.0001)
+    assert_equal "Trio", on_board["device"]
     assert_equal [ (Current.today - 1).iso8601 ], payload["tags"].find { it["name"] == "Sick" }["days"]
     assert_equal [ "Ask about mornings" ], payload["questions"].map { it["text"] }
     assert_equal "Noted.", payload["appointments"].first["agreed"]
@@ -277,7 +287,9 @@ class ProfileTest < ActionDispatch::IntegrationTest
     Treatment.delete_all
 
     post json_export_path(span: "all"), params: { credential: passkey_proof }
-    assert_equal [], JSON.parse(response.body)["readings"]
+    payload = JSON.parse(response.body)
+    assert_equal [], payload["readings"]
+    assert_equal [], payload["on_board_samples"]
 
     post csv_export_path(span: "all"), params: { credential: passkey_proof }
     assert_equal "date,time,glucose,unit\n", response.body
@@ -303,12 +315,14 @@ class ProfileTest < ActionDispatch::IntegrationTest
     Report.create!(title: "R", preset: "clinic", sections: Report::PRESETS["clinic"],
                    period_start: Current.today - 13, period_end: Current.today)
     BasalProfile.create!(starts_at: 1.day.ago, source_uid: "p", schedule: [])
+    OnBoardSample.import([ { sampled_at: 1.hour.ago, day: Current.today,
+                             iob: -0.4, source_uid: "ds-1" } ])
 
     delete account_path, params: { confirm: "DELETE", credential: passkey_proof }
 
     assert_redirected_to onboarding_path
-    [ User, Passkey, NightscoutConnection, GlucoseReading, Treatment, BasalProfile,
-      DayStat, Tag, DayTag, Question, Appointment, Report ].each do |model|
+    [ User, Passkey, NightscoutConnection, GlucoseReading, Treatment, OnBoardSample,
+      BasalProfile, DayStat, Tag, DayTag, Question, Appointment, Report ].each do |model|
       assert_equal 0, model.count, "#{model.name} should be empty"
     end
     assert_equal 0, ActiveStorage::Blob.count

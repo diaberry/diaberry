@@ -13,13 +13,17 @@
   <span class="scrub-bar__stat">
     <span>basal</span><b data-chart-scrub-target="basalReadout">—</b>
   </span>
-  <span class="scrub-bar__stat">
-    <span>IOB</span><b data-chart-scrub-target="iobReadout">—</b>
-  </span>
-  <% if carbs %>
+  <%# Only where the loop reported: a slot that could never be anything but a
+      dash is worse than no slot (SPEC §8.3.4). %>
+  <% if onboard %>
     <span class="scrub-bar__stat">
-      <span>COB</span><b data-chart-scrub-target="cobReadout">—</b>
+      <span>IOB</span><b data-chart-scrub-target="iobReadout">—</b>
     </span>
+    <% if carbs %>
+      <span class="scrub-bar__stat">
+        <span>COB</span><b data-chart-scrub-target="cobReadout">—</b>
+      </span>
+    <% end %>
   <% end %>
 </div>
 

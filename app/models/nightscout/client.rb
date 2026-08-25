@@ -62,6 +62,18 @@ module Nightscout
       get("/api/v1/treatments.json", query)
     end
 
+    # What the loop said was on board (SPEC §5.8). Filters on `created_at`
+    # like treatments, and is the one collection both servers filter properly:
+    # cgm-remote-monitor reads it from source, and Nocturne honours it live
+    # (NIGHTSCOUT-DATA.md §2, §9). So there is nothing to probe here, and the
+    # importer never asks for this collection without a window.
+    def devicestatus(from:, to:, count: PAGE_SIZE)
+      query = { "count" => count }
+      query["find[created_at][$gte]"] = iso(from) if from
+      query["find[created_at][$lt]"] = iso(to) if to
+      get("/api/v1/devicestatus.json", query)
+    end
+
     def profiles = get("/api/v1/profile.json")
 
     # Does this URL and secret work? Returns the auth kind that did, and
@@ -176,6 +188,12 @@ module Nightscout
     end
 
     def ms(time) = (time.to_f * 1000).round
+
+    # `utc.iso8601` and nothing else. Nocturne parses only the `Z` form and
+    # silently ignores a `+00:00` offset or a fractional-second variant — an
+    # ignored filter on devicestatus turns every window into "the newest 1000
+    # documents" with a 200 to say it worked (NIGHTSCOUT-DATA.md §2, §9).
+    # cgm-remote-monitor accepts both, so `Z` is the form that satisfies both.
     def iso(time) = time.utc.iso8601
   end
 end

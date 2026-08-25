@@ -21,6 +21,12 @@ class DevSeedTest < ActiveSupport::TestCase
     assert BasalProfile.exists?
     assert_equal 6, Tag.count
 
+    # The fourth daily chart needs the loop's samples or it does not draw, so
+    # the seed writes those too (SPEC §10.5).
+    assert_operator OnBoardSample.count, :>, 1_000
+    assert_operator OnBoardSample.where(iob: ...0).count, :>, 0,
+                    "a seeded day has to go into insulin debt or the lane's hardest case is untested"
+
     # Yesterday is a complete day: its aggregate must match a fresh count.
     day = Current.today - 1
     stat = DayStat.find_by!(day: day)
@@ -42,7 +48,32 @@ class DevSeedTest < ActiveSupport::TestCase
     second = Diaberry::SyntheticDay.new(day)
 
     assert_equal first.readings.map(&:mmol), second.readings.map(&:mmol)
+    assert_equal first.on_board.map(&:iob), second.on_board.map(&:iob)
     assert_equal first.kind, second.kind
+  end
+
+  # The generated samples exist to give the lane every case it has to draw
+  # (SPEC §10.5). They are a fixture, not a model: nothing in app/ works out
+  # what is on board.
+  test "a rocky day carries a silence, and some day goes into insulin debt" do
+    rocky = Diaberry::SyntheticDay.new(Date.new(2026, 8, 18), kind: "rocky")
+    minutes = rocky.on_board.map(&:minute)
+    gaps = minutes.each_cons(2).map { |a, b| b - a }
+
+    # Wider than the lane will draw across, which is the whole point of it.
+    assert_operator gaps.max, :>, Charts::OnBoardLane::GAP_MIN,
+                    "a rocky day is missing the silence that exercises the gap rendering"
+    assert_operator rocky.on_board.count { it.iob.negative? }, :>, 0
+    assert_operator rocky.on_board.count { it.basal_iob.negative? }, :>, 0
+  end
+
+  test "every archetype reports what was on board across the whole day" do
+    Diaberry::SyntheticDay::KINDS.uniq.each do |kind|
+      day = Diaberry::SyntheticDay.new(Date.new(2026, 8, 18), kind: kind)
+
+      assert_operator day.on_board.length, :>, 200, "#{kind} produced too few samples"
+      assert day.on_board.all? { it.cob >= 0 }, "#{kind} produced negative grams"
+    end
   end
 
   test "readings stay inside believable glucose bounds" do
