@@ -21,8 +21,14 @@ module Nightscout
     ENTRIES_PATH = "/api/v1/entries.json".freeze
     SGV_ENTRIES_PATH = "/api/v1/entries/sgv.json".freeze
 
-    # Access tokens look like "reader-1a2b3c4d5e6f7a8b"; API secrets do not.
-    TOKEN_SHAPE = /\A[a-z0-9_.-]+-[0-9a-f]{8,}\z/i
+    # Access tokens look like "reader-1a2b3c4d5e6f7a8b" on cgm-remote-monitor
+    # and "noc_<random>" on Nocturne; API secrets are passphrases and look like
+    # neither. Guessing wrong is survivable — try_status flips and retries on a
+    # 401 — but only on an instance that refuses the wrong scheme. A
+    # default-readable instance answers 200 either way, so a wrong guess sticks
+    # and only surfaces later, when the owner locks the instance down and every
+    # sync starts failing (NIGHTSCOUT-DATA.md §1).
+    TOKEN_SHAPE = /\A(?:[a-z0-9_.-]+-[0-9a-f]{8,}|noc_[a-z0-9_-]{16,})\z/i
 
     attr_reader :auth_kind
     attr_accessor :entries_path

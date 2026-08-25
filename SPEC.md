@@ -344,6 +344,26 @@ Endpoints used (Nightscout API v1 — universally supported, including old Herok
 - **Token** (roles/access tokens): append `?token=<value>`.
 - Detection at connect time: if the entered secret looks like a token (`name-hexdigits` shape) try token auth first, else api-secret; on 401, try the other; persist whichever worked as `auth_kind`.
 
+### 5.2b Which Nightscout is it?
+
+"Nightscout" is not one server. Alongside `cgm-remote-monitor` (Node, the
+original) there is **Nocturne** (.NET, `/api/v3/version` → `name:
+"Nocturne.API"`), and instances of both are in the wild. They answer the same
+URLs and disagree on things that matter:
+
+| | cgm-remote-monitor | Nocturne (observed) |
+|---|---|---|
+| `find[date]` / `find[created_at]` on entries & treatments | honoured | **ignored — returns newest, with a 200** |
+| `find[created_at]` on devicestatus | honoured | honoured, but **only** with `Z`-suffixed ISO |
+| large `count` | honoured | honoured, returns the whole collection |
+| token shape | `subject-1a2b3c4d5e6f7a8b` | `noc_<random>` |
+| extra entry fields | — | `mgdl`, `mmol`, `isValid`, `utcOffset` |
+
+**Nothing in `Nightscout::*` branches on which server it is talking to**, and a
+test enforces that. Every difference is either absorbed by the capability probe
+(§5.3) or is additive in a document, where the mapper simply ignores what it does
+not need. Field-level evidence lives in `NIGHTSCOUT-DATA.md`.
+
 ### 5.3 Connect-time probe (onboarding & profile "Connect")
 
 1. `status.json` — verifies URL + auth. Failure → inline error ("That address didn't answer" / "Nightscout said the secret is wrong"), user can retry or go back.

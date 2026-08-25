@@ -16,8 +16,13 @@ module Nightscout
     MAX_AUTOMATED_BOLUS_UNITS = 3.0
 
     class << self
-      # Entries without an `sgv` (calibrations, finger sticks) are skipped.
+      # Entries without an `sgv` (calibrations, finger sticks) are skipped, and
+      # so are ones the server has marked invalid — `isValid` is a Nocturne
+      # addition that cgm-remote-monitor does not send, so only an explicit
+      # false counts (NIGHTSCOUT-DATA.md §3).
       def reading(document, timezone:)
+        return nil if document["isValid"] == false
+
         sgv = document["sgv"]
         return nil if sgv.blank?
         at = time_of(document["date"] || document["dateString"])
