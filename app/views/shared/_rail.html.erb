@@ -61,6 +61,19 @@
     </div>
   </div>
 
+  <% if Current.user.counts_carbs? %>
+    <%# No delta chip on this one: the design leaves it off, and rightly —
+        every other tile is a number with a direction, and eating fewer carbs
+        is not better than eating more. %>
+    <div class="rail-tile">
+      <span class="rail-tile__label">Carbs a day</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number rail-tile__number--carb"><%= rail.carbs_per_day %></span>
+        <span class="rail-tile__unit">g</span>
+      </span>
+    </div>
+  <% end %>
+
   <% if rail.automated? %>
     <div class="rail-tile">
       <span class="rail-tile__label">Time in automated</span>

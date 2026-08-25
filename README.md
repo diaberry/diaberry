@@ -21,6 +21,14 @@ sign-up for a second account, no multi-tenancy, and nothing leaves your server.
 Glucose is stored in mg/dL and displayed in whichever unit you read. Every
 screen works on a phone; it installs as a PWA.
 
+If you log carbohydrates, Diaberry counts them: grams a day in the right rail,
+and a chart of insulin and carbs still on board beside your day. It turns itself
+on when it sees carbs in your last fortnight, and Profile → Carbohydrates
+settles it either way for good. The on-board numbers are Diaberry's own
+arithmetic over the doses it has stored, using standard four-hour insulin and
+three-hour carb curves — they describe a day you have already had, and they are
+not a dose. Your pump or loop is the only thing that knows what is in you now.
+
 ---
 
 ## Requirements

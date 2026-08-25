@@ -1,7 +1,22 @@
 <%# One chart's readout: a crosshair inside the plot and a card above it. The
     design gives each chart its own, rather than one scrub across all three
-    (the sticky bar does that, on a phone). %>
+    (the sticky bar does that, on a phone).
+
+    `second:` adds a second line, for the one chart that reads two series at
+    once — insulin and carbs on board. Each line names its own series, since a
+    number alone would not say which. %>
 <span class="chart-tip chart-tip--<%= kind %>" data-chart-tip hidden>
   <span class="chart-tip__time" data-chart-tip-time></span>
-  <span class="chart-tip__value" data-chart-tip-value></span>
+  <span class="chart-tip__line">
+    <span class="chart-tip__value" data-chart-tip-value></span>
+    <% if local_assigns[:label].present? %>
+      <span class="chart-tip__series"><%= label %></span>
+    <% end %>
+  </span>
+  <% if local_assigns[:second] %>
+    <span class="chart-tip__line">
+      <span class="chart-tip__value" data-chart-tip-second data-tone="cob"></span>
+      <span class="chart-tip__series">COB</span>
+    </span>
+  <% end %>
 </span>

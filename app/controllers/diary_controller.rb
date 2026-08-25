@@ -13,7 +13,9 @@ class DiaryController < ApplicationController
     # Data changes at most every twelve hours, so an unchanged diary comes back
     # as a 304 rather than a re-render (SPEC §11.6).
     fresh_when etag: [ @window.to_params, latest_stat_change, DayTag.maximum(:updated_at),
-                       Current.user.updated_at, @selected&.date, @period.open?, @backfill ],
+                       Current.user.updated_at, Current.user.counts_carbs?,
+                       @selected&.date, @period.open?, @backfill,
+                       install_banner_state ],
                public: false
   end
 

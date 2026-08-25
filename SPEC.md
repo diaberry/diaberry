@@ -83,6 +83,7 @@ units                string   — enum: mmol | mgdl (default mmol)
 low_mgdl             float    — bottom of target range, canonical mg/dL (default 70.0)
 high_mgdl            float    — top of target range, canonical mg/dL (default 180.0)
 timezone             string   — IANA name, e.g. "Europe/Oslo" (captured at onboarding from the browser)
+count_carbs          boolean  — NULL = derive from the data, true/false = the user said so (§4.8)
 webauthn_id          string   — random WebAuthn user handle, generated once
 ```
 
@@ -320,6 +321,48 @@ Best-effort, honest when unknown:
 
 - `auto_pct` for a day = share of the day covered by `temp_basal` treatments with `automatic: true`, plus SMB events counting as automated markers. AID systems (Loop, AAPS, OpenAPS) emit continuous automated temp basals, so coverage ≈ time in closed loop.
 - If a day has **no** automated treatments at all, `auto_pct` is `NULL` and every UI tile/row for "Time in automated" is **hidden** for windows where all days are NULL (MDI users never see a bogus 0%).
+
+### 4.8 Carbohydrates, and what is still on board
+
+**Whether carbs are counted at all.** Plenty of people with diabetes count carbohydrates and plenty never will, and the data already knows which. `users.count_carbs` is nullable, and the three states are not on/off/unset but *derived*, *pinned on*, *pinned off*:
+
+- `NULL` — derive it: on if any carbs were recorded in the **last 14 days**, off otherwise. Summed from `day_stats.carbs_g`, never from raw treatments (§11.2), so it re-evaluates for free after every sync and needs no job of its own.
+- `true` / `false` — the user touched the toggle, and from then on nothing changes it back. An interface that flips itself after you have told it otherwise is worse than one that guessed wrong.
+
+`User#counts_carbs?` is the only thing the UI asks. There is no visible "automatic" state; automatic only picks the default. The effective value is part of the ETag on every screen that renders the rail (§11.6) — it can change without the `users` row changing.
+
+**Insulin on board (IOB).** Diaberry's own arithmetic over the boluses it has stored. It answers "how much was still in me at 3pm on Tuesday", never "how much is in me now" — live IOB belongs to the AID system holding the insulin.
+
+Be honest about what this is not. Nightscout **does** carry a loop's own IOB and COB, in the `devicestatus` collection that OpenAPS-derived systems (Trio, AAPS, iAPS) and Loop upload every few minutes, and `/api/v1/devicestatus.json` would serve it. Diaberry does not sync that collection (§5.6), so the figures here are a *reconstruction*, not the numbers the loop actually dosed on, and they will not match what the pump app showed at the time. Two reasons in particular:
+
+- The constants below are fixed, where a loop uses the DIA, insulin peak and carb-absorption rate from your own profile.
+- Only boluses and SMBs count. A closed loop delivers a large share of its insulin as **temp basal deviation** from the scheduled rate, up and down, and oref-style IOB includes it. This does not, so a low-temping hour reads as no change here where a loop would show IOB falling.
+
+Preferring the uploaded figures where they exist and falling back to this where they do not is the better design, and is not what is built.
+
+```
+remaining(t) = (1 − t/DIA) ^ 1.3     for 0 ≤ t < DIA,  else 0
+DIA = 240 minutes
+IOB(m) = Σ over boluses  units × remaining(m − dose_minute)
+```
+
+Four hours is the duration quoted for the rapid analogues and the default in Loop, AAPS and OpenAPS. The exponent is what bends the curve: a plain `1 − t/DIA` would clear insulin at a constant rate, which no insulin does. `Treatment::BOLUS_KINDS` (bolus + SMB) feed it.
+
+**Carbs on board (COB).** The same shape, linear, over a fixed absorption window:
+
+```
+remaining(t) = 1 − t/WINDOW           for 0 ≤ t < WINDOW,  else 0
+WINDOW = 180 minutes
+COB(m) = Σ over meals  grams × remaining(m − meal_minute)
+```
+
+Three hours is the common default (Nightscout's own). A fixed window rather than a fixed grams-per-hour rate, so a large meal clears in the same three hours as a small one — the cruder of the two models, and the one the chart is drawn from. Real absorption depends on fat, fibre, gastroparesis and the day, none of which this app knows; the curve is there to show *when* insulin and carbs overlap, not to dose from.
+
+Carbs are read off **any treatment carrying grams** (`Treatment#carbs?`, `scope :carb_entries`), not off `kind: "carbs"` alone — most food is logged as a meal bolus with grams attached (§5.6), and `day_stats.carbs_g` counts it the same way.
+
+Both are constants, not settings. A per-user DIA is a real thing to want and a clinical number to get wrong; nothing here is a dose.
+
+**Carry-over.** A dose given at 22:00 is still working at 01:00, so a day's chart reads the day before as well (`Treatment.between(day - 1, day)`) and treatments land on negative minutes relative to that day's midnight. Still one day's worth of rows, so §11.2 holds.
 
 ---
 
@@ -560,7 +603,7 @@ Stimulus controllers only, each small and testable:
 | `popover` | tag popovers, delta chips, dob/type editors | anchored open/close, outside-click |
 | `calendar-jump` | period picker | length chips, month/year menus, mini-calendar draft selection + preview label, Save submits GET params |
 | `tag-paint` | diary calendar | arm tags, click/drag over day cells, batches POST/DELETE to `/day_tags`, exit on Done |
-| `chart-scrub` | daily view | pointer/touch → nearest sample; desktop: floating tooltip + guide line; <860px: sticky readout bar (time, glucose, bolus, basal), tap to clear |
+| `chart-scrub` | daily view | pointer/touch → nearest sample, or an interpolated point on the on-board curves; desktop: floating tooltip + guide line; <860px: sticky readout bar (time, glucose, bolus, basal, IOB, COB), tap to clear |
 | `hour-tooltip` | patterns | slot hover → median + spread tooltip; on touch, the slot under the finger (a finger enters nothing, so `pointerenter` cannot answer a drag) |
 | `collapse` | rail TIR card | collapsed big-number ⇄ expanded 5-row breakdown |
 | `confirm-twice` | archive/report/tag deletes | first click writes "Really delete?" into the row's ask slot and arms the ✕, second submits |
@@ -569,6 +612,8 @@ Stimulus controllers only, each small and testable:
 | `poll` | backfill progress | refresh a Turbo frame every 3 s until done |
 
 No other JS. Charts are server-rendered SVG; hover/scrub controllers only *read* data attributes embedded in the SVG (per-point time/value), never fetch.
+
+Two later additions deliberately did **not** add a controller: the fourth daily chart extended `chart-scrub` rather than bringing its own (§8.3.4), and the install dialog (§7.5) opens through the existing `dialog` while its iPhone/Android switch is two radio buttons and a `:has()` rule — a choice with no consequence beyond which three lines are on screen does not earn JavaScript.
 
 ### 7.4 PWA
 
@@ -680,18 +725,19 @@ Passkey ceremony failure (user cancels, no platform authenticator): stay on step
 
 Reads raw `glucose_readings`, `treatments`, and the basal series **for that one day only**. Header: ‹ back to diary (preserving window params), *"{Weekday}, {Month} {D}"*, right-aligned tag chips (removable) + tag-pen button opening the same tag popover. Under 700px the head always wraps, so the tag row takes the whole of the line under the date and reads from the left, with the picker opening from the pen's left edge.
 
-Three stacked, time-aligned SVG charts (x = 00:00–24:00, gridlines every 3 h, hour labels 12 am…9 pm):
+Four stacked, time-aligned SVG charts (x = 00:00–24:00, gridlines every 3 h, hour labels 12 am…9 pm). They are numbered here in the order they were specified, not the order they are drawn: on screen the on-board lane (4) sits second, between glucose and bolus, which is where the design puts it.
 
 1. **Glucose** (viewBox 1000×220): tint background, white target band between low/high, dashed guide lines + left axis labels at low/high/13.9, one dot per reading colored by bucket (r 2.6). Legend row of the 5 bucket dots ("low → high").
 2. **Bolus** (1000×120): baseline, one bar per manual bolus/SMB-visible dose (width 7, height ∝ units against the day max, min 2), axis labels max/0, header note "{n} boluses · {units} U".
 3. **Basal rate** (1000×110): step path + area fill from the §5.7 segments, axis 0–2.6 U/h (raise the scale if any segment exceeds it), note "{units} U delivered".
+4. **Insulin & carbs on board** (1000×100, drawn second): the §4.8 curves, sampled every 5 minutes across 00:00–24:00. IOB line `--blue-500` at 2; COB line `--butter-bar` at 1.6 over a `--blob-butter` fill at 60%. Legend dots right of the title. Each series is scaled to its own ceiling — IOB to `max(1, ceil(peak))`, COB to `max(10, ceil(peak/10)×10)` — and neither axis is labelled: the question the lane answers is *when* insulin and carbs overlap, not how many units one gram is worth, and the scrub gives the numbers. Title and content follow `counts_carbs?` (§4.8): with it off the lane is **"Insulin on board"**, with no COB series and no COB legend dot.
 
-Interactions: desktop ≥860px — per-chart hover tooltip + vertical guide (glucose: time + colored value; bolus: nearest bar within 26px, time + units; basal: rate + segment span). Under 860px — the **scrub**: touch-drag anywhere across the chart stack shows a sticky readout bar above (time · glucose colored by bucket · bolus within ±15 min · basal rate), tap the bar to clear; hint text *"Drag across the charts to read your day."* until first use.
+Interactions: desktop ≥860px — per-chart hover tooltip + vertical guide (glucose: time + colored value; bolus: nearest bar within 26px, time + units; basal: rate + segment span; on board: both series at the pointer, **interpolated** between samples rather than snapped, since that one is a continuous curve rather than a set of events). Under 860px — the **scrub**: touch-drag anywhere across the chart stack shows a sticky readout bar above (time · glucose colored by bucket · bolus within ±15 min · basal rate · IOB · COB when carbs are counted), tap the bar to clear; hint text *"Drag across the charts to read your day."* until first use.
 
 **How tall a chart is.** An SVG that keeps its viewBox proportions is as tall as the screen is wide, which on a phone made the glucose plot 71px and the basal 35px — a day squeezed into a ribbon, with no room for a finger. So each plot carries `preserveAspectRatio="none"` and CSS gives it an `aspect-ratio` where the shape of the screen calls for one:
 
-- **Under 700px:** 2.2× the drawn height (glucose 1000×484, bolus 1000×264, basal 1000×242). The dots are scaled back about their own centres so the trace gains the height and the dots stay round; the basal step gets a non-scaling stroke so its runs and its risers are one weight. The axis numbers are dropped — 12 viewBox units is under 4px on a phone whatever the height — and the scrub bar is the phone's readout for a value.
-- **Shorter than 560px (a phone on its side):** laid down instead — glucose 1000×180, bolus 1000×100, basal 1000×92 — so the whole glucose plot is on the first screen. The axis numbers stay; a fifth of a squash is something type can wear.
+- **Under 700px:** 2.2× the drawn height (glucose 1000×484, on board 1000×220, bolus 1000×264, basal 1000×242). The dots are scaled back about their own centres so the trace gains the height and the dots stay round; the basal step gets a non-scaling stroke so its runs and its risers are one weight. The axis numbers are dropped — 12 viewBox units is under 4px on a phone whatever the height — and the scrub bar is the phone's readout for a value.
+- **Shorter than 560px (a phone on its side):** laid down instead — glucose 1000×180, on board 1000×84, bolus 1000×100, basal 1000×92 — so the whole glucose plot is on the first screen. The axis numbers stay; a fifth of a squash is something type can wear.
 - **Otherwise:** the viewBox decides, and `preserveAspectRatio` changes nothing.
 
 The report's charts are never restretched: a document is read at the width it prints at.
@@ -728,11 +774,12 @@ Rendered on Diary (window), Daily (single day), Patterns (filtered window + delt
 1. **Time in range** — tappable. Collapsed: big TIR% + "% in target", 5-segment stacked bar, caret. Expanded: five rows (range label, proportional bar, bold % in the bucket's text color) + "mmol/L · target 3.9–10.0" footer.
 2. **Average glucose** — value + unit.
 3. **Insulin a day / that day** — total U, basal/bolus split bar, legend "Basal {x} U · Bolus {y} U".
+3b. **Carbs a day** — grams, rounded, in `--carb-orange`; between the insulin tile and the next one. Shown only when `counts_carbs?` (§4.8). **No delta chip**, unlike every other tile: eating fewer carbs is not better than eating more, so there is no direction to give one.
 4. **Time in automated** — hidden when `auto_pct` is NULL across the window (§4.7).
 5. **Variability** — CV%, green ≤36 else orange.
 6. **Sensor wear** — %, orange < 85 with the note *"These numbers cover only part of the period."*
 
-Delta chips (Patterns only): ±value pill, green/butter/grey by better/worse/neutral, tooltip with previous value + recommendation line. Directions: TIR up = good, CV up = bad, sensor up = good, auto up = good, avg/insulin = neutral.
+Delta chips (Patterns only): ±value pill, green/butter/grey by better/worse/neutral, tooltip with previous value + recommendation line. Directions: TIR up = good, CV up = bad, sensor up = good, auto up = good, avg/insulin = neutral. Carbs has no chip at all.
 
 ### 8.7 Reports
 
@@ -773,7 +820,8 @@ Sections top to bottom (all inline-editable, Turbo-submitting):
 6. **Export my data:** span chips (2 weeks / 1 month / 3 months / 6 months / 12 months / Everything) + range preview; **Download CSV** (glucose readings: `date,time,glucose,unit` in display units — streamed with `find_each`, never buffered) and **Download JSON** (full portability: profile minus secrets, readings, treatments, tags, day_tags, questions, appointments, reports metadata — streamed). Both are POSTs carrying a fresh passkey assertion (§6.1): *"Your device will ask before either one downloads."*
 7. **About this app:** "Diaberry {version from a VERSION file}" — no update button, and no update *check* either: the app never phones anywhere (§6.5). Instead it reads `storage/updater/status.json`, written into the volume by the host-side updater after every run (`{checked_at, running_version, result: up_to_date|updated_from|update_failed, detail, updated_epoch}` — §13.4), and renders one honest sentence via `Updater::Status`: up to date and when it last checked; "updated from x.y.z" for a few days after an update; a failed update and that it retries tonight; or, with no file at all (a manual `docker run` install), that updates are manual here. A garbled file is tolerated silently.
 8. **The units I use:** mmol/L ⇄ mg/dL radios; changing re-renders everything (stored data untouched) and triggers no recompute (buckets are mg/dL-canonical; only *labels* change — note: `range_*` guards in `day_stats` compare mg/dL values, so unit change alone is free).
-8b. **Diaberry on your phone:** the permanent install section (§7.5) — phone icon, "Add Diaberry to your phone", **Show me how**. No dismiss. Gone once a second passkey exists.
+8b. **Carbohydrates:** a single **Count carbohydrates** toggle, right after the units, showing the *effective* value (§4.8) and pinning the opposite when clicked. Same toggle visuals as the report builder's, but a `button_to` PATCH rather than a link, because this one persists.
+8c. **Diaberry on your phone:** the permanent install section (§7.5) — phone icon, "Add Diaberry to your phone", **Show me how**. No dismiss. Gone once a second passkey exists.
 9. **Danger zone:** *"This removes your account and every day of data in it. It cannot be undone."* + **Delete your account** → dialog requiring the word DELETE typed *and* a fresh passkey (§6.1) → `Account.erase!` → redirect to onboarding welcome.
 
 Log out → `/session/new` (passkey sign-in, single button + berry).
@@ -835,7 +883,7 @@ Solid Queue runs inside Puma (`plugin :solid_queue` / `SOLID_QUEUE_IN_PUMA=true`
 3. **Exports stream.** CSV/JSON responses use an `Enumerator` body with `find_each(batch_size: 5000)`; memory stays flat exporting 5 years.
 4. **SQLite settings** (Rails 8 defaults + explicit): WAL, `synchronous = NORMAL`, `mmap_size` sized, busy timeout 5 s. Backfill upserts in batches of 500.
 5. **Report "Daily charts" capped at 31 days**; the profiles grid caps at 92 mini-SVGs (small, server-rendered — fine).
-6. **HTTP caching:** ETags on diary/patterns HTML with `Cache-Control: private, no-cache, must-revalidate` — the browser revalidates every visit (a stored max-age could paint a signed-out person's health data from cache) and an unchanged page comes back as a 304 instead of a re-render (data changes at most every 12 h). Anything the page renders that is **not** a row those etags already watch has to be in the key too, or a 304 answers with the version before it changed: today that is the install banner's cookie-and-passkey state (§7.5).
+6. **HTTP caching:** ETags on diary/patterns HTML with `Cache-Control: private, no-cache, must-revalidate` — the browser revalidates every visit (a stored max-age could paint a signed-out person's health data from cache) and an unchanged page comes back as a 304 instead of a re-render (data changes at most every 12 h). Anything the page renders that is **not** a row those etags already watch has to be in the key too, or a 304 answers with the version before it changed: today that is the effective carbs preference (§4.8) and the install banner's cookie-and-passkey state (§7.5).
 7. **Perf test in CI** (§12): seed 5 years synthetic (~525k readings), assert diary + patterns + report render under a budget (e.g. < 500 ms each in the test env) and under 50 SQL queries.
 
 ---
@@ -844,11 +892,11 @@ Solid Queue runs inside Puma (`plugin :solid_queue` / `SOLID_QUEUE_IN_PUMA=true`
 
 Rails defaults: Minitest, fixtures, parallel tests.
 
-- **Unit:** `Glucose::Units` conversions/formatting (both units, edge values); `Glucose::Buckets` boundaries (54/low/high/250 exactly); `Glucose::Stats` (avg/sd/cv/gmi vs hand-computed values); quantile interpolation; `Window` labeling (all the "Last 2 weeks"/"4 – 17 Aug"/year-suffix cases); every insight rule (fixture readings that fire it, and near-misses that must not); treatment field mapping table (§5.6, one test per row); basal series assembly (profile + overlapping temps); the install banner's 7 → 14 → never cadence and a garbled cookie (§7.5).
+- **Unit:** `Glucose::Units` conversions/formatting (both units, edge values); `Glucose::Buckets` boundaries (54/low/high/250 exactly); `Glucose::Stats` (avg/sd/cv/gmi vs hand-computed values); quantile interpolation; `Window` labeling (all the "Last 2 weeks"/"4 – 17 Aug"/year-suffix cases); every insight rule (fixture readings that fire it, and near-misses that must not); treatment field mapping table (§5.6, one test per row); basal series assembly (profile + overlapping temps); the IOB/COB curves against hand-computed values including the carry-over over midnight, and the three states of `counts_carbs?` — derived, pinned on after the carbs stop, pinned off after they appear (§4.8); the install banner's 7 → 14 → never cadence and a garbled cookie (§7.5).
 - **Nightscout client:** WebMock — auth scheme detection + 401 fallback, paging, empty source, timeouts, malformed JSON.
 - **Jobs:** backfill window-walking + early stop; sync idempotency (run twice, row counts identical); day_stats recompute correctness; range-change staleness.
-- **Controllers/integration:** auth gate (no user → onboarding; no session → login; onboarding 404s once user exists); WebAuthn ceremonies using `WebAuthn::FakeClient`; day_tags batch create/destroy; export streaming headers; account erase leaves zero rows; the ETags that would otherwise answer 304 with a dismissed banner still on it (§11.6).
-- **System (Capybara + headless Chrome):** onboarding happy path (fake client for the passkey); diary calendar navigation + period dialog; tagging a day + paint mode; daily scrub renders; patterns hide-days flow; appointment archive round-trip; report build → open → sections match toggles; profile range change updates diary colors; the install banner in its corner, its platform tabs switching with no JavaScript, and both surfaces going when a second passkey arrives.
+- **Controllers/integration:** auth gate (no user → onboarding; no session → login; onboarding 404s once user exists); WebAuthn ceremonies using `WebAuthn::FakeClient`; day_tags batch create/destroy; export streaming headers; account erase leaves zero rows; the ETags that would otherwise answer 304 with a stale rail or a dismissed banner still on it (§11.6).
+- **System (Capybara + headless Chrome):** onboarding happy path (fake client for the passkey); diary calendar navigation + period dialog; tagging a day + paint mode; daily scrub renders; patterns hide-days flow; appointment archive round-trip; report build → open → sections match toggles; profile range change updates diary colors; the carbs toggle taking the tile and the COB series with it and the on-board readout tracking the pointer; the install banner in its corner, its platform tabs switching with no JavaScript, and both surfaces going when a second passkey arrives.
 - **Perf test** per §11.7 (tagged `slow`, runs in CI nightly if too heavy for every push).
 
 CI (GitHub Actions, the Rails 8 generated workflow extended): rubocop-rails-omakase, brakeman, bundler-audit, importmap audit, test, system test — on pull requests and on pushes to `main` and `dev`. Two more workflows hang off it: `docker.yml` builds the official image after every CI-green push to dev, and `promote.yml` is the manually-dispatched release (§13.4).

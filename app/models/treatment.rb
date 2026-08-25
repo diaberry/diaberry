@@ -8,6 +8,9 @@ class Treatment < ApplicationRecord
   scope :chronological, -> { order(:occurred_at) }
   scope :boluses, -> { where(kind: BOLUS_KINDS) }
   scope :temp_basals, -> { where(kind: "temp_basal") }
+  # Grams, wherever they are recorded. A meal bolus is `kind: "bolus"` carrying
+  # carbs, so keying off the kind would miss most of the food (SPEC §5.6).
+  scope :carb_entries, -> { where(arel_table[:carbs].gt(0)) }
 
   # Upsert keys must be uniform, so every row is padded to the full set.
   IMPORT_COLUMNS = %i[
@@ -29,4 +32,6 @@ class Treatment < ApplicationRecord
   end
 
   def bolus? = BOLUS_KINDS.include?(kind)
+
+  def carbs? = carbs.to_f.positive?
 end

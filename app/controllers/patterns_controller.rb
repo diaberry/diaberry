@@ -16,8 +16,10 @@ class PatternsController < ApplicationController
     # Questions are in the key because "Ask about this" flips to "Added".
     return unless stale?(etag: [ @window.to_params, unfiltered_stats.filter_map(&:updated_at).max,
                                  DayTag.maximum(:updated_at), Question.maximum(:updated_at),
-                                 Current.user.updated_at, @hidden_tags, selected_weekdays,
-                                 params[:mode].to_s, @period.open? ],
+                                 Current.user.updated_at, Current.user.counts_carbs?,
+                                 @hidden_tags, selected_weekdays,
+                                 params[:mode].to_s, @period.open?,
+                                 install_banner_state ],
                           public: false)
 
     @dates = @window.to_a - @hidden_days

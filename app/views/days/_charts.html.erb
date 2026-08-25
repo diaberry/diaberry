@@ -1,17 +1,19 @@
-<%# Three time-aligned charts. On a wide screen each one answers the pointer on
-    its own, the way the design does; on a phone a drag across all three fills
+<%# Four time-aligned charts. On a wide screen each one answers the pointer on
+    its own, the way the design does; on a phone a drag across all of them fills
     the sticky bar. The controller reads the samples off this element and never
     fetches anything. %>
 <div class="day-charts" data-controller="chart-scrub"
      data-chart-scrub-readings-value="<%= trace.samples.to_json %>"
      data-chart-scrub-boluses-value="<%= bolus.samples.to_json %>"
      data-chart-scrub-basals-value="<%= basal.samples.to_json %>"
+     data-chart-scrub-onboard-value="<%= onboard.samples.to_json %>"
+     data-chart-scrub-carbs-value="<%= onboard.carbs?.to_s %>"
      data-chart-scrub-unit-value="<%= Glucose::Units.label(trace.units) %>"
      data-chart-scrub-mmol-value="<%= (!Glucose::Units.mgdl?(trace.units)).to_s %>"
      data-chart-scrub-low-value="<%= trace.low %>"
      data-chart-scrub-high-value="<%= trace.high %>">
 
-  <%= render "days/scrub_bar" %>
+  <%= render "days/scrub_bar", carbs: onboard.carbs? %>
 
   <div class="day-charts__stack" data-chart-scrub-target="stack"
        data-action="pointermove->chart-scrub#move pointerleave->chart-scrub#clear
@@ -20,6 +22,7 @@
     <span class="day-charts__guide" data-chart-scrub-target="guide" hidden></span>
 
     <%= render "days/glucose_chart", trace: trace %>
+    <%= render "days/onboard_chart", onboard: onboard %>
     <%= render "days/bolus_chart", bolus: bolus %>
     <%= render "days/basal_chart", basal: basal %>
   </div>

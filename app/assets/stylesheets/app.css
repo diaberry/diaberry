@@ -896,9 +896,12 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .rail-tile__number--green{color:var(--green-700)}
 .rail-tile__number--blue{color:var(--blue-500)}
 .rail-tile__number--warn{color:var(--who-orange)}
+.rail-tile__number--carb{color:var(--carb-orange)}
 
 .legend--basal{background:var(--blue-400)}
 .legend--bolus{background:var(--blue-500)}
+.legend--iob{background:var(--blue-500)}
+.legend--cob{background:var(--butter-bar)}
 
 .tir--vlow{color:color-mix(in oklab, var(--coral-500) 82%, #3B2A22)}
 .tir--low{color:var(--coral-500)}
@@ -1060,7 +1063,8 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .chart-crosshair{pointer-events:none}
 /* The insulin plots are a fifth the height of the glucose one, so the same
    hairline reads as almost nothing against them. */
-.chart--bolus .chart-crosshair,.chart--basal .chart-crosshair{stroke-width:1.6}
+.chart--bolus .chart-crosshair,.chart--basal .chart-crosshair,
+.chart--onboard .chart-crosshair{stroke-width:1.6}
 .chart-tip{
   position:absolute;top:0;transform:translate(-50%,-8px);z-index:20;
   display:flex;flex-direction:column;
@@ -1083,6 +1087,15 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .chart-tip__value[data-tone="vhigh"]{color:var(--violet-600)}
 .chart-tip__value[data-tone="bolus"]{color:var(--blue-500)}
 .chart-tip__value[data-tone="basal"]{color:var(--blue-400)}
+.chart-tip__value[data-tone="iob"]{color:var(--blue-500)}
+.chart-tip__value[data-tone="cob"]{color:var(--carb-orange)}
+/* The on-board card carries two series at once, so each number is followed by
+   the name of the one it belongs to, and both sit a size down from the
+   single-value cards to leave room for the pair. */
+.chart-tip__line{display:flex;align-items:baseline;gap:6px}
+.chart-tip__series{font-size:var(--fs-11);font-weight:var(--fw-regular);color:var(--ink-400)}
+.chart-tip--onboard{transform:translate(-50%,calc(-100% + 8px))}
+.chart-tip--onboard .chart-tip__value{font-size:var(--fs-15)}
 
 /* the phone readout */
 .scrub-bar{
@@ -1123,6 +1136,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .day-charts .chart--glucose{aspect-ratio:1000/484}  /* 220 x 2.2 */
   .day-charts .chart--bolus{aspect-ratio:1000/264}    /* 120 x 2.2 */
   .day-charts .chart--basal{aspect-ratio:1000/242}    /* 110 x 2.2 */
+  .day-charts .chart--onboard{aspect-ratio:1000/220}  /* 100 x 2.2 */
   .hour-chart .chart{aspect-ratio:1000/792}           /* 360 x 2.2 */
 
   /* A stretched circle is an egg. Each dot is scaled back about its own centre,
@@ -1136,6 +1150,9 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
      its horizontal runs three times the weight of its risers. A stroke that
      does not scale is one width all the way round. */
   .day-charts .chart--basal path[stroke]{vector-effect:non-scaling-stroke;stroke-width:1.2}
+  /* Same reasoning for the on-board curves: stretched vertically, a sloping
+     line would be heavier where it climbs than where it runs flat. */
+  .day-charts .chart--onboard path[stroke]{vector-effect:non-scaling-stroke;stroke-width:1.4}
 
   /* 12 units of type inside a 320px-wide viewBox is under 4px tall, which no
      stretch was ever going to rescue. The numbers leave the phone charts and
@@ -1432,6 +1449,12 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 }
 .toggle--on{background:var(--green-500)}
 .toggle--on span{margin-left:18px}
+/* The report toggles are links carrying their state in the query string. The
+   carbs toggle has to persist, so it is a real form — `display:contents` lets
+   the button stay the flex child of the row that the link used to be. */
+.toggle-form{display:contents}
+button.toggle{appearance:none;border:none;cursor:pointer;padding:2px;box-sizing:border-box}
+button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 
 /* ---- the document itself ---- */
 
@@ -1596,6 +1619,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
      is on the first screen. Under a fifth of a squash, which the axis numbers
      wear and the dots do not show. */
   .day-charts .chart--glucose{aspect-ratio:1000/180}
+  .day-charts .chart--onboard{aspect-ratio:1000/84}
   .day-charts .chart--bolus{aspect-ratio:1000/100}
   .day-charts .chart--basal{aspect-ratio:1000/92}
   .hour-chart .chart{aspect-ratio:1000/300}

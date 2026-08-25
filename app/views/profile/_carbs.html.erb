@@ -1,0 +1,24 @@
+<%# Counting carbohydrates is a preference the data can usually guess, so the
+    toggle starts wherever the last fortnight points (SPEC §4.8). Touching it
+    pins the answer: from then on the app never changes its mind for you. %>
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "Carbohydrates" %>
+
+  <% on = user.counts_carbs? %>
+  <div class="toggle-row">
+    <div class="stack">
+      <span class="toggle-row__title">Count carbohydrates</span>
+      <span class="toggle-row__note">
+        Shows carbs a day in the rail, and carbs on board beside your insulin.
+      </span>
+    </div>
+    <%= button_to profile_path, method: :patch,
+          params: { user: { count_carbs: on ? "0" : "1" } },
+          class: class_names("toggle", "toggle--on" => on),
+          form_class: "toggle-form",
+          aria: { pressed: on,
+                  label: "#{on ? 'Stop counting' : 'Count'} carbohydrates" } do %>
+      <span></span>
+    <% end %>
+  </div>
+</div>

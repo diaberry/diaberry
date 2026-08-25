@@ -27,18 +27,19 @@ class DailyViewTest < ActionDispatch::IntegrationTest
       label: "Meal Bolus", source_uid: "b#{minute}" }
   end
 
-  test "the three charts are drawn and share one time axis" do
+  test "the four charts are drawn and share one time axis" do
     seed_day(treatments: [ bolus(455, 6.0), bolus(760, 5.5) ])
 
     get day_path(@date)
 
     assert_response :success
-    assert_select ".chart", 3
+    assert_select ".chart", 4
     assert_select ".chart-block__head span", text: /Glucose/
+    assert_select ".chart-block__head span", text: /on board/
     assert_select ".chart-block__head span", text: /Bolus/
     assert_select ".chart-block__head span", text: /Basal rate/
     # the same eight three-hourly gridlines on every chart
-    assert_select ".chart line[stroke='var(--border-hairline)']", 24
+    assert_select ".chart line[stroke='var(--border-hairline)']", 32
     assert_select ".chart-hours span", 8
     assert_select ".chart-hours span", text: "12 am"
     assert_select ".chart-hours span", text: "9 pm"

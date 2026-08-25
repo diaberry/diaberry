@@ -17,7 +17,8 @@
       </div>
 
       <% if @trace.any? %>
-        <%= render "days/charts", trace: @trace, bolus: @bolus, basal: @basal %>
+        <%= render "days/charts", trace: @trace, bolus: @bolus, basal: @basal,
+              onboard: @onboard %>
       <% else %>
         <div class="empty-panel">
           <span class="meta">No readings landed on this day.</span>

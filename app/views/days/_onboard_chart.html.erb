@@ -1,0 +1,35 @@
+<%# Insulin and carbs still working, across the day (SPEC §8.3.4). Retrospective:
+    it draws the treatments that were stored, exactly as the glucose trace does,
+    and never asks the server for a live number. %>
+<div class="chart-block" data-chart="onboard"
+     data-action="pointermove->chart-scrub#hover pointerleave->chart-scrub#leave">
+  <div class="chart-block__head">
+    <span><%= onboard.title %></span>
+    <div class="chart-legend">
+      <span class="legend-key"><i class="legend--iob"></i>IOB</span>
+      <% if onboard.carbs? %>
+        <span class="legend-key"><i class="legend--cob"></i>COB</span>
+      <% end %>
+    </div>
+  </div>
+
+  <svg class="chart chart--onboard" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::OnBoardLane::HEIGHT %>"
+       preserveAspectRatio="none" role="img" aria-label="<%= onboard.title %>">
+    <rect x="46" y="8" width="954" height="84" fill="var(--tint-cool)"/>
+    <% Charts::DayGeometry.grid_lines.each do |x| %>
+      <line x1="<%= x %>" y1="8" x2="<%= x %>" y2="92" stroke="var(--border-hairline)" stroke-width="1"/>
+    <% end %>
+
+    <% if onboard.carbs? %>
+      <path d="<%= onboard.carb_fill_path %>" fill="var(--blob-butter)" opacity="0.6"/>
+      <path d="<%= onboard.carb_path %>" fill="none" stroke="var(--butter-bar)" stroke-width="1.6"/>
+    <% end %>
+    <path d="<%= onboard.insulin_path %>" fill="none" stroke="var(--blue-500)" stroke-width="2"/>
+
+    <line x1="46" y1="92" x2="1000" y2="92" stroke="var(--warm-300)" stroke-width="1"/>
+
+    <line class="chart-crosshair" data-chart-crosshair x1="0" x2="0" y1="8" y2="92"
+          stroke="var(--ink-300)" stroke-width="1" hidden/>
+  </svg>
+  <%= render "days/chart_tip", kind: "onboard", label: "IOB", second: onboard.carbs? %>
+</div>

@@ -48,6 +48,29 @@ class User < ApplicationRecord
 
   def mgdl? = Glucose::Units.mgdl?(units)
 
+  # Whether the carbs tile and the COB series are shown (SPEC §4.8).
+  #
+  # NULL means nobody has said, so the data answers: carbs logged recently and
+  # the app counts them. Once the toggle is touched the stored value wins for
+  # good — an interface that flips itself back after you told it otherwise is
+  # worse than one that guesses wrong.
+  def counts_carbs? = count_carbs.nil? ? carbs_in_last_14_days? : count_carbs
+
+  # Whether the user has ever expressed a preference, as against the app
+  # deriving one. Nothing in the UI shows this; it decides only the default.
+  def carbs_pinned? = !count_carbs.nil?
+
+  CARBS_LOOKBACK_DAYS = 14
+
+  # From `day_stats`, never raw treatments: this is a multi-day question and
+  # multi-day questions are answered by the aggregate table (SPEC §11.2).
+  def carbs_in_last_14_days?
+    DayStat.between(Current.today - (CARBS_LOOKBACK_DAYS - 1), Current.today)
+           .sum(:carbs_g)
+           .to_f
+           .positive?
+  end
+
   def target_range = (low_mgdl..high_mgdl)
 
   def range_label = Glucose::Units.range_label(low_mgdl, high_mgdl, units: units)

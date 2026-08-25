@@ -38,6 +38,11 @@ class Rail
   def basal_flex = aggregate.basal_per_day
   def bolus_flex = aggregate.bolus_per_day
 
+  # Grams a day, rounded: a carb count is not a measurement to a decimal place
+  # (SPEC §8.6). Whether the tile is shown at all is the user's preference,
+  # which the view asks about — the rail only knows the number.
+  def carbs_per_day = aggregate.carbs_per_day.round
+
   def automated? = aggregate.automated?
   def auto_pct = aggregate.auto_pct&.round
 

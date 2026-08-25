@@ -56,6 +56,11 @@
 --blue-500:#5187E4;       /* "today" marker in older calendar art */
 --blue-400:#70B7CE;       /* date-chip fill (Culture/Social question queue) */
 --coral-500:#EF5B3C;      /* unread dot on My Dashboard */
+/* Carbohydrates. Deliberately NOT --who-orange: that belongs to the
+   initials-avatar palette and, separately, the WHO glucose chart reads
+   orange too. Carbs are neither, and a shared token would tie three
+   unrelated meanings to one hex (SPEC §4.8). */
+--carb-orange:#D9762F;    /* carbs-a-day number, COB readout */
 
 /* --- semantic aliases (prefer these) ----------------------------------- */
 --surface-page:var(--paper);

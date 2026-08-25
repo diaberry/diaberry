@@ -2,7 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 
 // Reading a day. On a wide screen each chart answers the pointer on its own —
 // a crosshair inside its own plot and a card above it, which is what the
-// design does. Under 860px a drag across all three fills the sticky bar
+// design does. Under 860px a drag across all four fills the sticky bar
 // instead, the one real behaviour switch on this screen (SPEC §8.3).
 //
 // Every number shown was rendered into the page by the server. This never
@@ -20,12 +20,16 @@ const VERY_HIGH_MGDL = 250
 
 export default class extends Controller {
   static targets = [
-    "stack", "guide", "bar", "hint", "time", "glucose", "bolusReadout", "basalReadout"
+    "stack", "guide", "bar", "hint", "time", "glucose", "bolusReadout", "basalReadout",
+    "iobReadout", "cobReadout"
   ]
   static values = {
     readings: { type: Array, default: [] },
     boluses: { type: Array, default: [] },
     basals: { type: Array, default: [] },
+    // [minute, units on board, grams on board] on a fixed grid.
+    onboard: { type: Array, default: [] },
+    carbs: { type: Boolean, default: false },
     unit: String,
     mmol: { type: Boolean, default: true },
     low: Number,
@@ -55,6 +59,7 @@ export default class extends Controller {
     if (chart === "glucose") return this.glucoseReadout(minute)
     if (chart === "bolus") return this.bolusReadout(minute)
     if (chart === "basal") return this.basalReadout(minute)
+    if (chart === "onboard") return this.onboardReadout(minute)
     return null
   }
 
@@ -95,6 +100,38 @@ export default class extends Controller {
              value: `${rate.toFixed(2)} U/hr`, tone: "basal" }
   }
 
+  // Unlike the other three this one is a continuous curve, so the card follows
+  // the pointer rather than snapping to the nearest sample: the value is read
+  // between the two samples the pointer sits between.
+  onboardReadout(minute) {
+    const at = this.onBoardAt(minute)
+    if (!at) return null
+
+    const readout = { minute: minute, time: this.clock(minute),
+                      value: `${at.iob.toFixed(2)} U`, tone: "iob" }
+    if (this.carbsValue) readout.second = `${Math.round(at.cob)} g`
+    return readout
+  }
+
+  onBoardAt(minute) {
+    const series = this.onboardValue
+    if (!series.length) return null
+    if (series.length === 1) return { iob: series[0][1], cob: series[0][2] }
+
+    const step = series[1][0] - series[0][0]
+    const first = series[0][0]
+    const last = series[series.length - 1][0]
+    const at = Math.min(last, Math.max(first, minute))
+    const index = Math.min(series.length - 2, Math.max(0, Math.floor((at - first) / step)))
+
+    const [t0, iob0, cob0] = series[index]
+    const [t1, iob1, cob1] = series[index + 1]
+    const span = t1 - t0
+    const fraction = span > 0 ? (at - t0) / span : 0
+
+    return { iob: iob0 + (iob1 - iob0) * fraction, cob: cob0 + (cob1 - cob0) * fraction }
+  }
+
   draw(block, readout) {
     const crosshair = block.querySelector("[data-chart-crosshair]")
     const tip = block.querySelector("[data-chart-tip]")
@@ -119,6 +156,10 @@ export default class extends Controller {
     const value = tip.querySelector("[data-chart-tip-value]")
     value.textContent = readout.value
     value.dataset.tone = readout.tone
+
+    // Only the on-board card has a second line, and only when carbs are on.
+    const second = tip.querySelector("[data-chart-tip-second]")
+    if (second) second.textContent = readout.second ?? "—"
   }
 
   hide(block) {
@@ -182,6 +223,14 @@ export default class extends Controller {
     this.glucoseTarget.textContent = this.format(mgdl)
     this.bolusReadoutTarget.textContent = this.bolusNear(minute)
     this.basalReadoutTarget.textContent = this.basalAt(minute)
+
+    const board = this.onBoardAt(minute)
+    if (this.hasIobReadoutTarget) {
+      this.iobReadoutTarget.textContent = board ? `${board.iob.toFixed(2)} U` : "—"
+    }
+    if (this.hasCobReadoutTarget) {
+      this.cobReadoutTarget.textContent = board ? `${Math.round(board.cob)} g` : "—"
+    }
   }
 
   get compact() {

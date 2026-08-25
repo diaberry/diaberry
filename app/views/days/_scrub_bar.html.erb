@@ -13,6 +13,14 @@
   <span class="scrub-bar__stat">
     <span>basal</span><b data-chart-scrub-target="basalReadout">—</b>
   </span>
+  <span class="scrub-bar__stat">
+    <span>IOB</span><b data-chart-scrub-target="iobReadout">—</b>
+  </span>
+  <% if carbs %>
+    <span class="scrub-bar__stat">
+      <span>COB</span><b data-chart-scrub-target="cobReadout">—</b>
+    </span>
+  <% end %>
 </div>
 
 <span class="scrub-hint" data-chart-scrub-target="hint">Drag across the charts to read your day.</span>

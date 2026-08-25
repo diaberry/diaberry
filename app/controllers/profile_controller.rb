@@ -34,10 +34,15 @@ class ProfileController < ApplicationController
   def profile_params
     permitted = params.expect(user: [ :name, :diabetes_type, :diagnosis_year, :units,
                                       :avatar, :low_display, :high_display,
-                                      :dob_day, :dob_month, :dob_year, :reset_range ])
+                                      :dob_day, :dob_month, :dob_year, :reset_range,
+                                      :count_carbs ])
     attributes = permitted.slice(:name, :diabetes_type, :diagnosis_year, :units, :avatar)
                           .to_h.compact_blank
     attributes[:diabetes_type] = permitted[:diabetes_type] if permitted.key?(:diabetes_type)
+    # "0" is the whole point of this one, and compact_blank would keep it while
+    # slice(:count_carbs) on an absent key would write a nil and un-pin the
+    # choice. Only ever set it when the toggle actually sent something.
+    attributes[:count_carbs] = permitted[:count_carbs] if permitted.key?(:count_carbs)
     attributes.merge(date_of_birth_attribute(permitted)).merge(range_attributes(permitted))
   end
 
@@ -76,6 +81,9 @@ class ProfileController < ApplicationController
     changed = Current.user.previous_changes.keys
     return "Your range is saved. Your numbers are being worked out again." if range_changed?
     return "Now showing #{Glucose::Units.label(Current.user.units)}." if changed.include?("units")
+    if changed.include?("count_carbs")
+      return Current.user.counts_carbs? ? "Now counting carbohydrates." : "Carbohydrates are hidden."
+    end
     "Saved."
   end
 end
