@@ -418,12 +418,15 @@ not need. Field-level evidence lives in `NIGHTSCOUT-DATA.md`.
 2. Fetch 1 newest entry. **Zero entries ever** → set `empty_source: true`; onboarding still completes but the diary shows the empty-state popup: *"There are no readings here yet. Come back after 14 days."* (§8.2.7).
 3. Store connection, enqueue `BackfillJob`.
 
+The probe's four requests are cached on `nightscout_connections.capabilities`; changing the URL or the secret clears them, so reconnecting is what re-probes. There is no scheduled re-probe — the answers are properties of the server, not of the day.
+
 ### 5.4 Backfill (initial import)
 
 `Nightscout::Backfill` walks **backwards from now in 7-day windows** until it has covered 90 days, requesting entries (paged by 1000 within each window), treatments and `devicestatus` (§5.8) per window, `upsert_all`-ing as it goes and recomputing `day_stats` per completed window.
 
 - If a window returns zero entries **and** we already have some data, allow up to 3 consecutive empty windows (sensor gaps) before stopping early — "get the maximum available" when less than 90 days exists.
 - **`devicestatus` does not count towards that.** It is typically retained about a month, so every window past that answers empty in one request — a statement about the server's retention, not about whether the day had data. The early stop stays a question about readings and treatments alone.
+- **An instance that ignores date filters** (§5.2b) has no window to be asked for, so `Importer` fetches one page of the newest documents and slices every window out of it in Ruby. **How large that page is is decided by the window, not by the caller** — backfill and sync call the same `import_entries(from:, to:)`: the first fetch asks for a sync-sized page (1,500 entries / 500 treatments, five days at ordinary spacings), and only a window reaching further back than that page did falls through to one bulk page (30,000 / 20,000), which every later window then reuses. A page that comes back **shorter than the `count` asked for** is the collection saying it has nothing older (`NIGHTSCOUT-DATA.md` §2, §8) and is never re-fetched larger. There is no third size. The point is that a routine sync costs what its window costs — a few hundred KB rather than the whole collection — while a backfill still reaches everything in two requests per collection.
 - Progress: the job updates `connection.last_synced_at` and a progress counter in Solid Cache; the post-onboarding screen shows "Fetching your readings — N days in" via Turbo polling (every 3 s, `refresh`-meta or a small Stimulus poller), landing on the diary when done.
 - Runs at low queue priority, sequential requests with a 200 ms pause between pages — deliberately gentle on both servers.
 

@@ -27,8 +27,9 @@ SPEC is the intent.
 2. **Date filters on `entries` and `treatments` are silently ignored** by that
    server. It returns the newest `count` documents and a `200`. Walking a window
    backwards is impossible there. **Diaberry already handles this** —
-   `Nightscout::Capabilities` probes for it and `Importer` switches to one large
-   page sliced in Ruby. See §2 and §7.
+   `Nightscout::Capabilities` probes for it and `Importer` switches to one page
+   of the newest documents, sized to the window it was asked for and sliced in
+   Ruby. See §2 and §7.
 3. **`devicestatus` carries the loop's real IOB/COB**, split into basal and
    bolus components, and **net IOB is negative 27% of the time** — something
    Diaberry's local reconstruction (SPEC §4.8) cannot represent at all.
@@ -341,9 +342,27 @@ is not.** The mechanism was built before this probe and it does the right thing:
    answer counts as *filtered*, since it is no evidence either way. The result is
    cached on `nightscout_connections.capabilities` and cleared when the URL or
    secret changes.
-2. `Nightscout::Importer` then takes the other path: `bulk_entries` /
-   `bulk_treatments` fetch **one** large page (30k entries, 20k treatments)
-   once, and every window is `slice`d out of it in Ruby.
+2. `Nightscout::Importer` then takes the other path: `bulk_entries(from)` /
+   `bulk_treatments(from)` fetch **one** page of the newest documents, and
+   every window is `slice`d out of it in Ruby.
+
+   How large that page is is decided by the window, not by the caller — the
+   backfill and the incremental sync call the same two methods and neither
+   passes a flag. The first fetch asks for a sync-sized page (1,500 entries,
+   500 treatments: five days at the spacings in §8, far more than any
+   scheduled run's window plus its six-hour overlap). If that page's oldest
+   document is still newer than the window's start, it is fetched again at the
+   bulk size (30k entries, 20k treatments) and every later window reuses that.
+   There is no third size.
+
+   **A page shorter than the `count` asked for is the end of the collection**,
+   whatever the window wanted — this server honours `count` and hands over
+   everything it has when that is fewer (§2, §8). It is not re-fetched larger,
+   because the answer would be the same documents.
+
+   So a routine sync against this server costs one request of a few hundred KB
+   rather than the whole ~28-day collection, and a backfill still reaches
+   everything in two requests per collection.
 3. `Client::MAX_BODY_BYTES` (20 MB) caps the damage if a server ignores `count`
    as well.
 
@@ -467,9 +486,9 @@ days**, whatever `count` says. This is the opposite of Nocturne, which returns
 the whole collection.
 
 That matters because Diaberry's unfiltered-server fallback —
-`Importer#bulk_entries` — calls `entries(from: nil, to: nil, count: 30_000)`,
-which sends **no date filter at all**. Against cgm-remote-monitor that returns
-four days and reports success.
+`Importer#bulk_entries(from)` — calls `entries(from: nil, to: nil, count:)`,
+which sends **no date filter at all**, whichever of the two page sizes it asks
+for. Against cgm-remote-monitor that returns four days and reports success.
 
 It is latent, not live: the bulk path only runs when
 `Capabilities#entry_dates_filtered?` is false, and cgm-remote-monitor is always

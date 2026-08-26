@@ -209,6 +209,20 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
     assert_equal "ok", @connection.reload.status
   end
 
+  # The bulk path exists for servers that ignore date filters (SPEC §5.4). A
+  # cgm-remote-monitor asked for a page with no window answers with the last
+  # four days and calls it success (NIGHTSCOUT-DATA.md §9), so the branch must
+  # never be entered against an instance that filters.
+  test "a filtering instance is never asked for a page without a window" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+
+    Nightscout::Sync.new(@connection, capabilities: standard).run
+
+    assert_not_requested(:get, %r{#{URL}/api/v1/entries}) { |request| lower_bound(request).nil? }
+    assert_not_requested(:get, %r{#{URL}/api/v1/treatments.json}) { |request| lower_bound(request).nil? }
+  end
+
   test "an unexpected crash marks the connection and re-raises for the job retry" do
     stub_request(:get, %r{#{URL}/api/v1/entries}).to_raise(RuntimeError.new("boom"))
 
@@ -224,6 +238,13 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
 
   # A well-behaved instance: the general entries endpoint, working filters.
   def standard = Nightscout::Capabilities.assuming
+
+  # The lower bound of the window a request asked for, whichever field the
+  # collection filters on; nil means it asked for no window at all.
+  def lower_bound(request)
+    query = CGI.parse(request.uri.query.to_s)
+    query["find[date][$gte]"].first || query["find[created_at][$gte]"].first
+  end
 
   def json = { "Content-Type" => "application/json" }
 

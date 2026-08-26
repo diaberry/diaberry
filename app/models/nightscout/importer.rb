@@ -6,12 +6,36 @@ module Nightscout
     PAUSE = 0.2 # deliberately gentle on both servers (SPEC §5.4)
     MAX_PAGES = 40
 
-    # When an instance ignores date filters, one large page is the only way to
-    # reach history. Capped so the response stays a few megabytes rather than
-    # the whole of a five-year collection: 30k readings is about 104 days at
-    # five-minute spacing, comfortably past the 90-day target.
+    # When an instance ignores date filters, a page of the newest documents is
+    # the only way to reach history, and how large it has to be is a question
+    # about the window being asked for, not about who is asking (SPEC §5.4).
+    #
+    # A routine sync wants the last day or so, and gets it out of the small
+    # page: 1,500 readings is five days at the usual five-minute spacing and
+    # still nineteen hours on a one-minute sensor, and 500 treatments is four
+    # days at the ~114/day observed live (NIGHTSCOUT-DATA.md §8). Both sit far
+    # above any window a scheduled run asks for, overlap included, so the
+    # second fetch is the exception rather than the rule.
+    #
+    # The large page is what a backfill — or a Refresh after a week offline —
+    # falls through to. Capped so the response stays a few megabytes rather
+    # than the whole of a five-year collection: 30k readings is about 104 days
+    # at five-minute spacing, comfortably past the 90-day target.
+    SYNC_ENTRIES = 1_500
+    SYNC_TREATMENTS = 500
     BULK_ENTRIES = 30_000
     BULK_TREATMENTS = 20_000
+
+    # One fetched page and how far back it turned out to reach.
+    BulkPage = Struct.new(:documents, :asked, :oldest) do
+      # A page covers a window whose start it holds a document older than —
+      # or one it came back shorter than asked for, which is the collection
+      # saying it has nothing older (NIGHTSCOUT-DATA.md §2, §8). Asking again
+      # at a larger size would only be handed the same documents back.
+      def reaches?(from)
+        documents.length < asked || (oldest.present? && oldest <= from)
+      end
+    end
 
     # The loop uploads two devicestatus documents per five-minute cycle and
     # they arrive seconds apart, so a page boundary lands mid-burst often
@@ -49,7 +73,7 @@ module Nightscout
         if @capabilities.entry_dates_filtered?
           fetch_paged(from: from, to: to) { |cursor| Array(@client.entries(from: from, to: cursor)) }
         else
-          slice(bulk_entries, from: from, to: to) { Mapper.entry_time(it) }
+          slice(bulk_entries(from), from: from, to: to) { Mapper.entry_time(it) }
         end
 
       rows = documents.filter_map { Mapper.reading(it, timezone: @timezone) }
@@ -63,7 +87,7 @@ module Nightscout
         if @capabilities.treatment_dates_filtered?
           fetch_paged(from: from, to: to) { |cursor| Array(@client.treatments(from: from, to: cursor)) }
         else
-          slice(bulk_treatments, from: from, to: to) { Mapper.treatment_time(it) }
+          slice(bulk_treatments(from), from: from, to: to) { Mapper.treatment_time(it) }
         end
 
       rows = documents.filter_map { Mapper.treatment(it, timezone: @timezone) }
@@ -130,21 +154,42 @@ module Nightscout
 
     private
 
-    # One large page, fetched once and reused for every window.
-    def bulk_entries
-      @bulk_entries ||= begin
-        documents = Array(@client.entries(from: nil, to: nil, count: BULK_ENTRIES))
+    # The newest documents of a collection this server will not window, kept
+    # for as long as this importer lives and re-fetched larger only when a
+    # window reaches back further than the page it already holds. Every window
+    # is `slice`d out of it, which is what makes an over-wide page harmless.
+    def bulk_entries(from)
+      @bulk_entries = grown(@bulk_entries, from, SYNC_ENTRIES, BULK_ENTRIES) do |count|
+        documents = Array(@client.entries(from: nil, to: nil, count: count))
         @entries_seen += documents.length
-        documents
+        bulk_page(documents, count) { Mapper.entry_time(it) }
       end
+      @bulk_entries.documents
     end
 
-    def bulk_treatments
-      @bulk_treatments ||= begin
-        documents = Array(@client.treatments(from: nil, to: nil, count: BULK_TREATMENTS))
+    def bulk_treatments(from)
+      @bulk_treatments = grown(@bulk_treatments, from, SYNC_TREATMENTS, BULK_TREATMENTS) do |count|
+        documents = Array(@client.treatments(from: nil, to: nil, count: count))
         @treatments_seen += documents.length
-        documents
+        bulk_page(documents, count) { Mapper.treatment_time(it) }
       end
+      @bulk_treatments.documents
+    end
+
+    # Nothing fetched yet means the small page; a page that reaches the window
+    # is the answer; anything else means the large one, and there is no third
+    # size to try.
+    def grown(page, from, small, large)
+      page ||= yield(small)
+      return page if page.reaches?(from) || page.asked >= large
+      yield(large)
+    end
+
+    # The oldest timestamp in the page, read across all of it rather than off
+    # its last document: the order documents arrive in is the server's
+    # business, and `fetch_paged` does not trust it either.
+    def bulk_page(documents, asked)
+      BulkPage.new(documents, asked, documents.filter_map { yield(it) }.min)
     end
 
     def slice(documents, from:, to:)

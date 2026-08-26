@@ -42,6 +42,13 @@ class Nightscout::NocturneInstanceTest < ActiveSupport::TestCase
     assert_equal @oldest, GlucoseReading.minimum(:measured_at)
     assert_equal NEWEST, GlucoseReading.maximum(:measured_at)
     assert_equal DAYS + 1, DayStat.count
+
+    # And it reaches it in one page per collection, not one per window. Both
+    # collections here are shorter than the sync-sized page asks for, which is
+    # this server saying it has nothing older (NIGHTSCOUT-DATA.md §2, §8), so
+    # the large tier is never needed at all.
+    assert_equal [ Nightscout::Importer::SYNC_ENTRIES ], page_requests(:entries)
+    assert_equal [ Nightscout::Importer::SYNC_TREATMENTS ], page_requests(:treatments)
   end
 
   test "it works out that neither collection filters by date" do
@@ -243,18 +250,26 @@ class Nightscout::NocturneInstanceTest < ActiveSupport::TestCase
     rows.sort_by { -Time.parse(it["created_at"]).to_f }
   end
 
+  # How big a page each request asked for, per collection. The capability
+  # probe's handful of documents are in here too, which is why the assertions
+  # look only at requests asking for a page-sized `count`.
+  def page_requests(collection)
+    @asked[collection].select { it >= Nightscout::Importer::SYNC_TREATMENTS }
+  end
+
   # Honours `count`, newest first. Ignores find[date] and find[created_at]
   # entirely — answering 200 the whole time, which is what makes it dangerous.
   def stub_the_instance
+    @asked = Hash.new { |sizes, collection| sizes[collection] = [] }
     json = { "Content-Type" => "application/json" }
     stub_request(:get, %r{#{URL}/api/v1/status\.json})
       .to_return(body: { "status" => "ok", "version" => "0.0.0.0" }.to_json, headers: json)
     stub_request(:get, %r{#{URL}/api/v1/profile\.json}).to_return(body: "[]", headers: json)
 
-    [ [ %r{#{URL}/api/v1/entries\.json}, @entries ],
-      [ %r{#{URL}/api/v1/treatments\.json}, @treatments ] ].each do |pattern, collection|
-      stub_request(:get, pattern).to_return do |request|
+    { entries: @entries, treatments: @treatments }.each do |name, collection|
+      stub_request(:get, %r{#{URL}/api/v1/#{name}\.json}).to_return do |request|
         count = CGI.parse(request.uri.query.to_s)["count"].first.to_i
+        @asked[name] << count
         count = 10 if count.zero?
         { body: collection.first(count).to_json, headers: json }
       end
