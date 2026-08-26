@@ -2,6 +2,11 @@
 require "rubygems"
 require "bundler/setup"
 
-ARGV.unshift("--ensure-latest")
+# The Rails-generated binstub unshifts "--ensure-latest" here, which asks
+# rubygems.org whether a newer Brakeman exists before scanning. When that
+# lookup comes back empty — a network blip, a rubygems outage — Brakeman 8.0.6
+# calls `.date` on nil and the job dies with a NoMethodError that says nothing
+# about this app's security. The scan itself needs no network; keeping the
+# gem current is `bundle update brakeman`, not a precondition for CI passing.
 
 load Gem.bin_path("brakeman", "brakeman")
