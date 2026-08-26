@@ -3,7 +3,7 @@ class NightscoutConnectionController < ApplicationController
 
   # Saving a Nightscout site re-runs the connect probe (SPEC §5.3), so a wrong
   # address or secret is reported here rather than discovered by a silent job
-  # twelve hours later.
+  # six hours later.
   def update
     @connection = Current.user.nightscout_connection || Current.user.build_nightscout_connection
     @connection.url = connection_params[:url]

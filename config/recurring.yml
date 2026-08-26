@@ -1,10 +1,15 @@
 # Diaberry syncs on a slow schedule on purpose: Nightscout is the real-time
-# layer, this is the reflective one (SPEC §5.5, §10).
+# layer, this is the reflective one (SPEC §5.5, §10). Four times a day is still
+# slow, and it is what puts last night in front of a morning appointment.
+#
+# Fugit reads this as `0 */6 * * *` on the server's clock. An operator who
+# wants fixed local times can put a zoned cron string here instead — see
+# SPEC §5.5.
 production: &schedule
   nightscout_sync:
     class: SyncNightscoutJob
     queue: default
-    schedule: every 12 hours
+    schedule: every 6 hours
   cleanup:
     class: CleanupJob
     queue: low

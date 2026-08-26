@@ -205,9 +205,9 @@ The setup wizard asks for it. Afterwards: **Profile → Where my data comes from
 
 Paste the address and your API secret (or an access token — Diaberry works out
 which you gave it). Saving runs a live check, so a wrong secret is reported
-there and then rather than discovered by a silent job twelve hours later.
+there and then rather than discovered by a silent job six hours later.
 
-The first import walks back 90 days. After that it syncs every twelve hours,
+The first import walks back 90 days. After that it syncs every six hours,
 plus whenever you press **Refresh now**. Diaberry never writes to Nightscout.
 
 Your loop's status is the one thing that first import cannot reach far back
@@ -438,7 +438,7 @@ application. The server computes your time in range, your percentiles, your
 insights, and renders your reports — it must be able to read the numbers. Doing
 that in the browser instead would mean rebuilding the whole app as a JavaScript
 client holding keys, and the Nightscout credentials would *still* have to live
-server-side for the twelve-hourly sync to work at all.
+server-side for the six-hourly sync to work at all.
 
 The answer Diaberry gives instead is that **the server is yours**. Your data
 never touches a third party. Combined with TLS in transit, encrypted identifying

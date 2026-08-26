@@ -1,6 +1,7 @@
 module Nightscout
-  # The every-twelve-hours incremental sync (SPEC §5.5). Overlaps the previous
-  # run by six hours to catch late uploads; upserts make that free.
+  # The every-six-hours incremental sync (SPEC §5.5). Overlaps the previous run
+  # by six hours to catch late uploads — a phone offline for an evening — and
+  # upserts make that free.
   class Sync
     OVERLAP = 6.hours
     FIRST_RUN_REACH = 2.days

@@ -15,7 +15,7 @@ Diaberry is the simplest possible way for one person with diabetes to see their 
 
 1. **Boring, omakase Rails.** Rails defaults everywhere: Hotwire, importmap, Propshaft, Solid Queue, Solid Cache, Minitest. No JavaScript build step, no SPA framework, no CSS framework. Every dependency is a liability for a solo self-hoster running `bundle update` twice a year.
 2. **SQLite as the only datastore.** One file to back up, zero services to babysit. Rails 8+ makes SQLite production-grade (WAL mode, litestream-friendly).
-3. **Lightweight on the server.** Sync every 12 hours (not every 5 minutes), aggressive per-day caching, nothing that needs more than ~512 MB RAM.
+3. **Lightweight on the server.** Sync every 6 hours (not every 5 minutes), aggressive per-day caching, nothing that needs more than ~512 MB RAM.
 4. **Never crash on volume.** The app must stay fast with 5+ years of CGM data (~500k readings). Every screen reads from bounded queries or pre-computed day aggregates (§11).
 5. **Health data is sensitive.** Passkey-only auth, application-level encryption of personal fields, TLS everywhere, encrypted backups (§6).
 6. **Mobile is a first-class citizen.** Responsive throughout, installable as a PWA on phone and desktop, landscape phone mode gives wider charts.
@@ -362,7 +362,7 @@ What that buys, and what it costs:
 - **No loop, no lane.** Someone on injections has an empty `devicestatus`; so does any day before Diaberry was installed. The chart, its legend and the IOB/COB slots in the phone readout are simply not rendered — the same rule §4.7 uses for the "Time in automated" tile. An empty plot with a note in it would be worse.
 - **History reaches back only as far as your server keeps.** `devicestatus` was retained about 28 days on the probed instance (`NIGHTSCOUT-DATA.md` §8). Diaberry keeps every sample it has ever fetched, so from install day onward the record is complete; only the first backfill is limited by what the server still holds (§5.4). Older days keep their glucose, boluses and basal and simply have no on-board lane.
 
-It answers "how much was in me at 3pm on Tuesday", never "how much is in me now" — live IOB belongs to the AID system holding the insulin, and Diaberry is read-only and syncs twice a day.
+It answers "how much was in me at 3pm on Tuesday", never "how much is in me now" — live IOB belongs to the AID system holding the insulin, and Diaberry is read-only and syncs four times a day.
 
 **Whether COB is drawn at all** is the carbs preference above, not a question about the data. With it off the lane draws insulin alone and titles itself *Insulin on board*; the samples still carry `cob`, and nothing about the import changes. `day_stats.carbs_g` continues to count grams off **any treatment carrying them**, not off `kind: "carbs"` alone — most food is logged as a meal bolus with grams attached (§5.6).
 
@@ -432,7 +432,7 @@ The probe's four requests are cached on `nightscout_connections.capabilities`; c
 
 ### 5.5 Incremental sync
 
-`SyncNightscoutJob` (recurring, **every 12 hours** via Solid Queue's `config/recurring.yml`, plus a manual "Refresh now" button in Profile):
+`SyncNightscoutJob` (recurring, **every 6 hours** via Solid Queue's `config/recurring.yml`, plus a manual "Refresh now" button in Profile):
 
 1. Fetch entries, treatments and `devicestatus` (§5.8) since `last_synced_at - 6.hours` (overlap catches late uploads; upserts make it idempotent).
 2. Refresh `profile.json` into `basal_profiles` if changed.
@@ -444,8 +444,12 @@ The probe's four requests are cached on `nightscout_connections.capabilities`; c
 production:
   nightscout_sync:
     class: SyncNightscoutJob
-    schedule: every 12 hours
+    schedule: every 6 hours
 ```
+
+**The schedule runs on the server's clock.** Fugit reads `every 6 hours` as `0 */6 * * *`, which on a typical VPS means 00/06/12/18 UTC — not the user's local times, since the timezone lives in the database rather than in this file. An operator who wants fixed local times can put a zoned cron string here instead: `schedule: "0 6,12,18,0 * * * Europe/Oslo"`.
+
+Four a day rather than two because a morning appointment should see last night's data. It costs what it costs only because the unfiltered path stopped fetching the whole collection per run (§5.4): against a filtering instance the sync already asked for its window and nothing else.
 
 ### 5.6 Field mapping — treatments
 
@@ -499,7 +503,7 @@ Where the on-board numbers come from (§3.6b, §4.8). Field-level evidence in `N
 
 **Paging overlaps by one second.** `fetch_paged` asks the next page for `$lt oldest + 1s` rather than `$lt oldest`, so documents sharing the boundary second with the oldest one on a page are not cut off by `count`. The re-fetched documents are deduped by `_id` before the upsert. Progress is judged on the oldest document seen rather than on the cursor, since with an overlap the cursor deliberately sits above it.
 
-**Failure here is not a sync failure.** An instance with the collection disabled answers 404; an MDI user's has nothing to give. `import_on_board` logs and returns 0, the way `import_basal_profiles` does, and the sync that already imported readings still ends `ok`. The failure is deliberately **not** cached in `capabilities` — one cheap request every twelve hours is fine, and a transient error must not switch the feature off for good.
+**Failure here is not a sync failure.** An instance with the collection disabled answers 404; an MDI user's has nothing to give. `import_on_board` logs and returns 0, the way `import_basal_profiles` does, and the sync that already imported readings still ends `ok`. The failure is deliberately **not** cached in `capabilities` — one cheap request every six hours is fine, and a transient error must not switch the feature off for good.
 
 ---
 
@@ -915,9 +919,11 @@ Unit-test every rule against hand-built reading fixtures (§12).
 | Job | Queue | Trigger | Work |
 |---|---|---|---|
 | `BackfillJob` | `backfill` (concurrency 1) | onboarding completes; "Check again" on empty source | §5.4 walk, progress in Solid Cache |
-| `SyncNightscoutJob` | `default` | recurring every 12 h + manual Refresh; skipped if a backfill is running | §5.5 |
+| `SyncNightscoutJob` | `default` | recurring every 6 h + manual Refresh; skipped if a backfill is running | §5.5 |
 | `RecomputeDayStatsJob` | `low` | target-range save; timezone change task | batch-recompute stale `day_stats` |
 | `CleanupJob` | `low` | recurring daily | prune Solid Queue finished jobs, Active Storage orphans |
+
+Both Nightscout jobs share one concurrency semaphore (`key: "nightscout"`, `duration: 2.hours`). The duration is what a semaphore left behind by a killed process costs: it has to outlast the slowest real run — a backfill is minutes, even paging 90 days — and expire well inside the six hours between syncs, or one killed run would block the next scheduled sync for its whole slot.
 
 Solid Queue runs inside Puma (`plugin :solid_queue` / `SOLID_QUEUE_IN_PUMA=true`) — one process on the VPS, no separate worker.
 
@@ -934,7 +940,7 @@ Its `SyntheticDay#on_board` emits what a loop would have uploaded — decaying b
 3. **Exports stream.** CSV/JSON responses use an `Enumerator` body with `find_each(batch_size: 5000)`; memory stays flat exporting 5 years.
 4. **SQLite settings** (Rails 8 defaults + explicit): WAL, `synchronous = NORMAL`, `mmap_size` sized, busy timeout 5 s. Backfill upserts in batches of 500.
 5. **Report "Daily charts" capped at 31 days**; the profiles grid caps at 92 mini-SVGs (small, server-rendered — fine).
-6. **HTTP caching:** ETags on diary/patterns HTML with `Cache-Control: private, no-cache, must-revalidate` — the browser revalidates every visit (a stored max-age could paint a signed-out person's health data from cache) and an unchanged page comes back as a 304 instead of a re-render (data changes at most every 12 h). Anything the page renders that is **not** a row those etags already watch has to be in the key too, or a 304 answers with the version before it changed: today that is the effective carbs preference (§4.8), the install banner's cookie-and-passkey state (§7.5), and — on the daily view — the on-board samples the day holds (`count` + newest `sampled_at`), since no `day_stats` row moves when a sync lands them. Deliberately not `maximum(:updated_at)` on that last one: the paging overlap (§5.8) re-upserts the boundary documents on every sync and would bump it every time.
+6. **HTTP caching:** ETags on diary/patterns HTML with `Cache-Control: private, no-cache, must-revalidate` — the browser revalidates every visit (a stored max-age could paint a signed-out person's health data from cache) and an unchanged page comes back as a 304 instead of a re-render (data changes at most every 6 h). Anything the page renders that is **not** a row those etags already watch has to be in the key too, or a 304 answers with the version before it changed: today that is the effective carbs preference (§4.8), the install banner's cookie-and-passkey state (§7.5), and — on the daily view — the on-board samples the day holds (`count` + newest `sampled_at`), since no `day_stats` row moves when a sync lands them. Deliberately not `maximum(:updated_at)` on that last one: the paging overlap (§5.8) re-upserts the boundary documents on every sync and would bump it every time.
 7. **Perf test in CI** (§12): seed 5 years synthetic (~525k readings), assert diary + patterns + report render under a budget (e.g. < 500 ms each in the test env) and under 50 SQL queries.
 
 ---

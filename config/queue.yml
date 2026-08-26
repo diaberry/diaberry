@@ -1,5 +1,5 @@
 # Three queues by priority: backfill walks the history one job at a time,
-# default carries the twelve-hourly sync, low carries recomputes and cleanup.
+# default carries the six-hourly sync, low carries recomputes and cleanup.
 default: &default
   dispatchers:
     - polling_interval: 1

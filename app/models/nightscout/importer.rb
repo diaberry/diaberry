@@ -111,8 +111,8 @@ module Nightscout
     #
     # Failure is survivable here and does not fail the sync: an instance with
     # the collection disabled answers 404, and an MDI user's has nothing to
-    # give. Not cached anywhere either — one cheap request every twelve hours
-    # is fine, and a transient error must not switch the feature off for good.
+    # give. Not cached anywhere either — one cheap request every six hours is
+    # fine, and a transient error must not switch the feature off for good.
     def import_on_board(from:, to:)
       documents = fetch_paged(from: from, to: to, overlap: ON_BOARD_OVERLAP,
                               counter: :@samples_seen) { |cursor|

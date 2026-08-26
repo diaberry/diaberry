@@ -190,12 +190,12 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
     stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: entries.to_json, headers: json)
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
   end
-  # config/recurring.yml runs the sync every 12 hours; the screen should say so
+  # config/recurring.yml runs the sync every 6 hours; the screen should say so
   # rather than leaving you to guess.
   test "the profile says how often the sync runs on its own" do
     get profile_path
 
-    assert_select ".meta", text: /checks Nightscout every 12 hours/
+    assert_select ".meta", text: /checks Nightscout every 6 hours/
   end
   test "what is stored reads under the sentence about the sync" do
     day = Current.today - 1
@@ -206,7 +206,7 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
     get profile_path
 
     body = response.body
-    assert_operator body.index("every 12 hours"), :<, body.index("Holding"),
+    assert_operator body.index("every 6 hours"), :<, body.index("Holding"),
                     "the holdings line belongs under the one about the schedule"
   end
 end
