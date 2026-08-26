@@ -30,21 +30,33 @@ class CountingCarbsTest < ApplicationSystemTestCase
         carbs: meal[:carbs].to_f, label: meal[:label], source_uid: "m-#{meal[:minute]}" }
     })
     # The lane draws the loop's own samples, so without these there is no
-    # fourth chart to hover (SPEC §8.3.4, §10.5).
+    # fourth chart to hover (SPEC §8.3.4, §10.5). The debt stretch is written
+    # over whatever the generator made there — see DEBT_FROM.
     OnBoardSample.import(generated.on_board.map { |sample|
-      { sampled_at: midnight + sample.minute.minutes, day: @date, iob: sample.iob,
-        basal_iob: sample.basal_iob, bolus_iob: sample.bolus_iob, cob: sample.cob,
-        device: "Trio", source_uid: "s-#{sample.minute}" }
+      iob = in_debt?(sample.minute) ? debt_iob(sample.minute) : sample.iob
+      { sampled_at: midnight + sample.minute.minutes, day: @date, iob: iob,
+        basal_iob: (iob - sample.bolus_iob).round(3), bolus_iob: sample.bolus_iob,
+        cob: sample.cob, device: "Trio", source_uid: "s-#{sample.minute}" }
     })
     DayStat.recompute(@date, user: @user)
   end
 
-  # The minute of the deepest insulin debt the loop reported that day, as a
-  # fraction of the plot — where the reconstruction this replaced could only
-  # ever have drawn a smooth decay.
-  def deepest_debt_minute
-    OnBoardSample.on(@date).order(:iob).first.sampled_at
-                 .in_time_zone("UTC").then { it.hour * 60 + it.min }
+  # A stretch of insulin debt at a known hour, planted rather than looked for.
+  # The generator does zero-temp its way below zero, but the *net* figure only
+  # follows it on about five days in six, and on one day in eight the deepest
+  # of it lands in the first hour — where the chart's left edge is the axis
+  # gutter and no readout is drawn at all. A test that hunted for the day's
+  # lowest sample therefore passed or failed on the date it happened to run.
+  DEBT_FROM = 180
+  DEBT_TO = 300
+  DEBT_MINUTE = 240
+
+  def in_debt?(minute) = minute >= DEBT_FROM && minute <= DEBT_TO
+
+  # Deepest in the middle rather than flat across, so the readout still has to
+  # move with the pointer over it.
+  def debt_iob(minute)
+    (-0.6 + ((minute - DEBT_MINUTE).abs / (DEBT_MINUTE - DEBT_FROM).to_f) * 0.3).round(3)
   end
 
   test "the tile and the second series come and go with the toggle" do
@@ -98,7 +110,7 @@ class CountingCarbsTest < ApplicationSystemTestCase
     plot = find(".chart--onboard")
     width = plot.native.size.width
     # The plot starts 46 units into a 1000-unit viewBox.
-    fraction = (46 + (deepest_debt_minute / 1440.0) * 954) / 1000.0
+    fraction = (46 + (DEBT_MINUTE / 1440.0) * 954) / 1000.0
     hover_offset(".chart--onboard", x: ((fraction - 0.5) * width).round)
 
     value = find("[data-chart='onboard'] [data-chart-tip-value]", visible: true).text
