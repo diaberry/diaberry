@@ -515,8 +515,11 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
   test "the desk says what it wants in the words we chose" do
     get appointment_desk_path
 
-    assert_select "input[name='question[text]'][placeholder=?]",
-                  "Something you keep meaning to ask your nurse or doctor"
+    # The field's hint is an overlaid span, not a placeholder, so the wording can
+    # shorten when the field does. Both are always in the markup; CSS picks one.
+    assert_select ".ask-field__hint--long", text: "Something you keep meaning to ask your nurse or doctor"
+    assert_select ".ask-field__hint--short", text: "Something to ask"
+    assert_select "input[name='question[text]'][aria-label=?]", "A new question"
     assert_select "textarea[name=agreed_text][placeholder=?]",
                   "What did they change, and what do you want to remember they said?"
     assert_select "input.pill--keep[value=?]", "Keep this visit"

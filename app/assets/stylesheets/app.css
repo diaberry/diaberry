@@ -1354,6 +1354,41 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
    typing reads as writing the next line of the list. */
 .input--ask{border-radius:var(--radius-card)}
 .field-row .input--ask{padding:11px 16px}
+/* On a phone the field and the button cannot both have room: sharing the row
+   left the hint clipped mid-word. The field takes the width and Add sits under
+   it, left-aligned, which is where the design puts it. */
+@media (max-width:479px){
+  .questions__add{flex-direction:column;align-items:stretch}
+  .questions__add .pill{align-self:flex-start}
+}
+
+/* The field's hint, laid over it rather than set as its placeholder, so the
+   wording can shorten when the field does. The long form needs 409px of text
+   and has 318px to sit in at 500px wide — it was clipping mid-word — so the
+   short form takes over well before the field gets that tight. The swap is a
+   media query on two spans, in the spirit of the install dialog's platform
+   tabs: which words are on screen does not earn JavaScript. */
+.ask-field{position:relative;display:flex;flex:1 1 auto;min-width:0}
+.ask-field .input{flex:1 1 auto;min-width:0}
+.ask-field__hint{
+  position:absolute;top:0;bottom:0;left:0;right:0;
+  display:flex;align-items:center;padding:0 17px;
+  font-size:var(--fs-16);color:var(--ink-400);
+  pointer-events:none;white-space:nowrap;overflow:hidden;
+}
+/* Gone the moment anything is typed — the input's own value takes the space. */
+.ask-field .input:not(:placeholder-shown) ~ .ask-field__hint{display:none}
+.ask-field__hint--short{display:none}
+/* Keyed to the row's own width, not the viewport's: the right rail arrives at
+   860px and takes 258–320px out of the main column, so a 900px window leaves
+   the field tighter than a 640px one does. A container query asks the question
+   that actually matters — is there room for these words — and answers it the
+   same whatever else is on screen. */
+.questions__add{container-type:inline-size;container-name:ask-row}
+@container ask-row (max-width:540px){
+  .ask-field__hint--long{display:none}
+  .ask-field .input:placeholder-shown ~ .ask-field__hint--short{display:flex}
+}
 .ask-row__move,.ask-row__remove{
   appearance:none;background:none;border:none;padding:4px 6px;cursor:pointer;
   color:var(--ink-300);font-size:var(--fs-13);flex:none;

@@ -302,6 +302,31 @@ class FilingVisitsTest < ApplicationSystemTestCase
     assert_equal 0, Appointment.count
   end
 
+  # The hint is laid over the field rather than set as its placeholder, so the
+  # wording can shorten when the field does — CSS cannot rewrite placeholder
+  # text. Which one shows is a container query on the row, not the viewport: the
+  # right rail arrives at 860px and takes 258–320px out of the column, so a wide
+  # window can leave the field tighter than a narrow one.
+  test "the field's hint shortens when the field has no room for the long one" do
+    visit appointment_desk_path
+
+    assert_equal "Something you keep meaning to ask your nurse or doctor", visible_hint
+    refute hint_clips?, "the long hint has to fit the field it sits in"
+
+    resize_to(PHONE)
+    visit appointment_desk_path
+
+    assert_equal "Something to ask", visible_hint
+    refute hint_clips?
+  end
+
+  test "typing takes the hint away" do
+    visit appointment_desk_path
+    within(".questions__add") { fill_in "question[text]", with: "X" }
+
+    assert_nil visible_hint
+  end
+
   # A 49px field beside a 33px button looked like a mistake; the design pads
   # them to the same height.
   test "the ask field and its button are the same size" do
@@ -318,6 +343,34 @@ class FilingVisitsTest < ApplicationSystemTestCase
   end
 
   private
+
+  # Exactly one hint is ever visible; nil once the field has a value.
+  def visible_hint
+    page.evaluate_script(<<~JS)
+      (() => {
+        const shown = [...document.querySelectorAll('.ask-field__hint')]
+          .filter(h => getComputedStyle(h).display !== 'none')
+        return shown.length === 1 ? shown[0].textContent : (shown.length ? 'MORE THAN ONE' : null)
+      })()
+    JS
+  end
+
+  # Measures the hint string against the width it actually has to sit in.
+  def hint_clips?
+    page.evaluate_script(<<~JS)
+      (() => {
+        const h = [...document.querySelectorAll('.ask-field__hint')]
+          .find(h => getComputedStyle(h).display !== 'none')
+        if (!h) return false
+        const cs = getComputedStyle(h)
+        const c = document.createElement('canvas').getContext('2d')
+        c.font = cs.fontSize + ' ' + cs.fontFamily
+        const box = h.getBoundingClientRect()
+        const inner = box.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+        return c.measureText(h.textContent).width > inner
+      })()
+    JS
+  end
 
   # The exact selector app.css uses for the ready state, resolved live against
   # the real DOM: it holds only while the note is non-empty and only while the

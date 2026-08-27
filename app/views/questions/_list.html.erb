@@ -60,10 +60,19 @@
     <%# autocomplete off: the browser was offering its own saved-values bubble
         over the page. %>
     <%# Shaped like a question row, not a pill: typing reads as writing the next
-        line of the list rather than filling in a form field. %>
-    <%= text_field_tag "question[text]", nil, class: "input input--ask",
-          placeholder: "Something you keep meaning to ask your nurse or doctor",
-          autocomplete: "off", aria: { label: "A new question" } %>
+        line of the list rather than filling in a form field.
+
+        The hint is an overlaid span rather than the placeholder attribute,
+        because the design asks for a shorter wording on a narrow screen and CSS
+        cannot rewrite placeholder text. The attribute is a single space so
+        `:placeholder-shown` still tells CSS whether the field is empty; the
+        field is named for screen readers by its aria-label. %>
+    <span class="ask-field">
+      <%= text_field_tag "question[text]", nil, class: "input input--ask",
+            placeholder: " ", autocomplete: "off", aria: { label: "A new question" } %>
+      <span class="ask-field__hint ask-field__hint--long" aria-hidden="true">Something you keep meaning to ask your nurse or doctor</span>
+      <span class="ask-field__hint ask-field__hint--short" aria-hidden="true">Something to ask</span>
+    </span>
     <%= form.submit "Add", class: "pill pill--quiet" %>
   <% end %>
 </div>
