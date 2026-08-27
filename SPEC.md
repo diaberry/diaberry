@@ -243,15 +243,25 @@ done      boolean, default false
 position  integer
 ```
 
-### 3.10 `appointments` — archived visits
+### 3.10 `appointments` — kept visits
 
 ```
-visited_on      date
-period_label    string — e.g. "Last 2 weeks" (frozen at archive time)
-stats_snapshot  json   — [{label:, value:}, ...] frozen numbers (TIR, avg, insulin/day, CV, sensor wear)
-questions_text  text 🔒 — the questions list, one per line, frozen at archive time
-agreed_text     text 🔒 — "what we agreed" — editable after archiving
+visited_on      date   — stamped the day the visit is kept; one row per calendar day
+window_start    date   — the first day of the window whose numbers were frozen
+window_end      date   — the last day of it
+period_label    string — e.g. "Last 2 weeks", frozen at keep time; only still read
+                         for rows written before window_start/end existed
+stats_snapshot  json   — the frozen numbers, versioned (see below)
+questions_text  text 🔒 — the questions list, one per line, frozen at keep time
+agreed_text     text 🔒 — what they told me — frozen; nothing edits a kept visit
 ```
+
+`stats_snapshot` has two shapes and `Appointments::FrozenSnapshot` is the only thing that knows either:
+
+- **v2**, a Hash: `{version: 2, tir: {target:, stack: [{key:, pct:}, …]}, insulin: {total:, basal:, bolus:}, rows: [{key:, label:, value:, unit:, tone:}, …]}`. Values are formatted strings, so a visit keeps the unit it was taken in. Bucket keys and tones are stored, never colours — `Glucose::Buckets` is asked for the fill at render time, so a palette change never has to reach back into a kept record. A metric with no data behind it is **absent from `rows`**, not frozen as a zero.
+- **v1**, an Array of `{label:, value:}` — written before Appointments 2.0. It cannot be backfilled: you cannot reconstruct a frozen window's distribution after the fact, which is the point of freezing it. So it degrades (§8.5) rather than inventing anything.
+
+Both `visited_on` and the window dates are unencrypted, as `visited_on` always was; everything the user wrote stays 🔒.
 
 ### 3.11 `reports`
 
@@ -261,7 +271,10 @@ preset          string — enum: clinic | me | custom
 sections        json   — {ident: bool, agp: bool, basics: bool, daily: bool, trends: bool, visit: bool}
 period_start    date
 period_end      date
-questions_snapshot text 🔒 — frozen copy of open questions at creation (for the visit section)
+questions_snapshot text 🔒 — the questions frozen at creation, for the visit section:
+                            JSON `[{text:, done:}, …]` so a question already ticked
+                            off prints ticked (§8.7). Reports written before that
+                            hold one bare line per question and read as none ticked.
 ```
 
 - Reports **store the period and section toggles, not rendered output**. Charts re-render from the database on open — historical data is effectively append-only, so a report opened later shows the same numbers. The `visit` section renders from `questions_snapshot`, never from the live questions list.
@@ -654,7 +667,9 @@ Stimulus controllers only, each small and testable:
 | `chart-scrub` | daily view | pointer/touch → nearest sample, or an interpolated point on the on-board curves; desktop: floating tooltip + guide line; <860px: sticky readout bar (time, glucose, bolus, basal, IOB, COB), tap to clear |
 | `hour-tooltip` | patterns | slot hover → median + spread tooltip; on touch, the slot under the finger (a finger enters nothing, so `pointerenter` cannot answer a drag) |
 | `collapse` | rail TIR card | collapsed big-number ⇄ expanded 5-row breakdown |
-| `confirm-twice` | archive/report/tag deletes | first click writes "Really delete?" into the row's ask slot and arms the ✕, second submits |
+| `confirm-twice` | last-time/archive/report/tag deletes | first click writes "Really delete?" into the row's ask slot and arms the ✕, second submits |
+| `disclosure` | report builder's section list, Last time | opens a panel from a toggle elsewhere on the page, swapping the toggle's two labels |
+| `inline-edit` | the questions list | click the text to edit it in place; Enter commits, Esc reverts |
 | `auto-submit` | report toggles, dow chips, export span, units | submit form on change (Turbo) |
 | `avatar-preview` | onboarding, profile | file input → instant preview |
 | `poll` | backfill progress | refresh a Turbo frame every 3 s until done |
@@ -724,7 +739,8 @@ resource  :patterns, only: :show                     # params: length, start, hi
 
 resource  :appointment_desk, only: :show, controller: "appointment_desk" # the "next visit" screen
 resources :questions,    only: [:create, :update, :destroy] { patch :move, on: :member }
-resources :appointments, only: [:create, :show, :update, :destroy]        # create = Archive
+resources :appointments, only: [:create, :show, :destroy]  # create = Keep this visit;
+                                                          # no :update, a kept visit is frozen
 
 resources :reports, only: [:index, :new, :create, :show, :destroy]        # new = builder state via params
 resource  :profile, only: [:show, :update]
@@ -811,14 +827,28 @@ Same window control as the diary. Reads raw readings for the window (≤ 92 days
 
 ### 8.5 Appointments
 
-**Next-visit screen (`/appointment_desk`):**
+The screen follows the shape of the day: you write the questions before you go in, the note straight after, and the previous visit is reference material below both. Reference does not belong between the two things you came to do.
 
-- **What I want to ask** — count badge ("{n} to ask"), list of questions: checkbox (✓ strikes through), inline click-to-edit (Enter/blur commits, Esc cancels), ↑ reorder, ✕ remove. Add row: pill input + Add (Enter works). *"Add to reports"* link → report builder with the visit section on.
-- **Last time** — only when an archive exists: latest appointment's date, "What they said" text, and its questions each with an **Ask again** link (re-adds to the open list; label flips to "On my list").
-- **After the visit** — textarea (*"What did they say? Write it down before you forget."*) + **Archive** button (enabled when there's text or open questions). Archive = `POST /appointments`: freezes `visited_on = today`, current window's `period_label`, `stats_snapshot` (TIR, avg, insulin/day, variability, sensor wear), `questions_text`, `agreed_text`; then clears the questions list and the textarea.
-- **Archive list** — rows: date · period · "{tir}% in range", click to open, ✕ with confirm-twice delete. Armed, the row's detail gives way to a coral **"Really delete?"** at its right end and the ✕ turns coral — the same slot, in the same place, as a made report's row (§8.7).
+**Heading rule:** 22px page-title with no rule = a thing you act on (*What I want to ask*, *What they told me*). SectionRule = a thing you refer to (*Last time*, *Archive*).
 
-**Past-visit view (`/appointments/:id`):** Back button, *"You saw them on {date}"*, note that the numbers are frozen, snapshot stat tiles, "What I asked" (read-only), "What we agreed" — an **editable** textarea that autosaves (debounced PATCH).
+**The desk (`/appointment`, `appointment_desk#show`)**, in order:
+
+1. **What I want to ask** — counter reads "{n} still to ask" and is **absent at zero**. Question rows are tinted 12px blocks: checkbox (✓ strikes through, row steps back to warm grey), inline click-to-edit (Enter/blur commits, Esc cancels, empty commit destroys), ↑ reorder, ✕ remove with no confirmation — an unasked question is cheap to retype. Under the last row, once there is one: *"You'll find these in your clinic report too."* — the print user's affordance, since the questions travel onto the clinic report (§8.7) and without saying so they get copied out by hand. Add row: a field shaped like a question row (12px, tint) + **Add**.
+2. **What they told me** — one freeform textarea (*"What did they change, and what do you want to remember they said?"*). What a nurse tells you does not decompose into a form.
+3. **Keep this visit** — three states, **no JavaScript**. Inert by default; **available** when a question exists; **ready** (green, the app's standard primary fill) when every question is ticked off **or** anything at all is in the note. The server renders the persisted half as `is-available`/`is-ready`; the live half is a sibling selector on `:placeholder-shown`, which is why the button's row must stay a following sibling of the textarea. The button is **never `disabled`** — CSS cannot undo that attribute, so the inert look is cosmetic and the controller rejects an empty submit with a flash. The green is advice, not a gate.
+4. **Last time** — the most recent kept visit only, **collapsed by default**: "Saved {date}" · *See what I noted* / *Hide* (`disclosure`) · ✕ confirm-twice delete. Expanded, behind a hairline: the note as paragraphs, the questions as bullets each with **Ask again** (re-adds to the open list; label flips to "On my list"), and *"See the whole visit, with the numbers I brought"*. "Saved", not "you saw them on": the stamp is the day it was written up, and the other wording is a false statement in a clinical record if that was two days later.
+5. **Archive** — everything **older** than *Last time*, so it renders only at two or more kept visits. Rows: date · the frozen **date range** · "{tir}% in range", click to open, ✕ confirm-twice. Armed, the row's detail gives way to a coral **"Really delete?"** at its right end and the ✕ turns coral — the same slot, in the same place, as a made report's row (§8.7).
+
+**Keeping a visit** = `POST /appointments`. Freezes `visited_on = today`, the window's real `window_start`/`window_end`, its `period_label`, the v2 `stats_snapshot` (§3.10), `questions_text` (all of them, ticked or not) and `agreed_text`; then clears the questions list. **One visit per calendar day:** a second keep on the same day appends its questions and note to today's record and leaves the frozen numbers and date alone — re-freezing after a sync would move numbers the record promises will not move.
+
+**A kept visit (`/appointments/:id`)** — frozen; nothing on it is editable and there is no PATCH route to reach.
+
+- Header: the 30px circular ‹ the daily view uses, the date alone at 22px, and a pill top-right reading **"Snapshot {start} – {end}"** from the stored dates. A span relative to today is wrong on a record about the past.
+- **Words above numbers:** *What I asked* (bulleted) then *What they told me* (paragraphs), then the statistics. Opening a past visit you want the human record; the numbers are the evidence under it. Empty sections say so in `--ink-300` — *"No questions this time."*, *"Nothing written down this time."* — because a blank gap reads as a bug.
+- Statistics: a **Time in range** card (big green percent + the distribution bar) then white cards matching the rail — label 15px, value 24px semibold, small grey unit, the rail's colour coding, and variability green or orange against `Glucose::Aggregate::GOOD_CV`.
+- **Insulin follows the carbs preference** (§4.8): counting carbs gives a carbs card and a compact insulin card; not counting gives no carbs card and insulin as a **wide card** with the basal/bolus split bar, taking the space carbs would have had. Its legend groups left — spread across the full width the labels land nowhere near their segments.
+- **The grid fills its rows:** column count derived from card count (6 → 3 across, 5 → 3 with the last spanning two, 4 → 2×2, 1 → full width), collapsing to 2 columns under 860px and 1 under 560px.
+- A visit kept before Appointments 2.0 degrades: no range card, no split, no colour coding, the pill falls back to `period_label`, and every metric it holds is rendered — in v1 data an absent metric and a zero are indistinguishable, so dropping the zeros would delete legitimate ones.
 
 ### 8.6 The right rail (shared component)
 
@@ -855,7 +885,7 @@ Delta chips (Patterns only): ±value pill, green/butter/grey by better/worse/neu
 7. **Ambulatory glucose profile** (`agp`): the smooth-band AGP chart (§4.5) with explainer line.
 8. **Daily glucose profiles** (`agp` or `basics`): weekday-columned mini day traces (Mon–Sun headers ≥ 680px; 7/4/2 columns responsive), each 150×88 SVG polyline colored by bucket segments, date + TIR% above.
 9. **Day by day** (`daily`): one row per day, newest first — stat column (title, In target %, Below 3.0 %, Time in automated, Avg, Insulin, Bolus/basal split, tag chips) + the three time-aligned mini charts (glucose dots 1000×150, bolus bars 1000×60, basal 1000×58). `break-inside: avoid` per day.
-10. **What I want to ask** (`visit`): checkbox squares + `questions_snapshot` lines.
+10. **What I want to ask** (`visit`): the questions frozen at report-creation time, each with a tick box — **filled for a question already ticked off in the app**, so someone holding the paper in the room can see what they have covered instead of being invited to ask it again. The text is never struck through: on paper you still want to read it. `questions_snapshot` freezes text *and* tick state as JSON; reports made before that stored one bare line per question and read back as nothing ticked, which is what those reports showed.
 11. Footer: "Generated by Diaberry · {date}" + title.
 
 **Print CSS:** the `data-print` attribute scheme — `@page margin 14mm`, white background, hide app chrome (`[data-print=hide]`), unbox the card (`[data-print=page]`), show print-only logo (`[data-print=only]`), `[data-print=break]` page-break avoidance, no animations.
@@ -953,7 +983,7 @@ Rails defaults: Minitest, fixtures, parallel tests.
 - **Nightscout client:** WebMock — auth scheme detection + 401 fallback, paging, empty source, timeouts, malformed JSON; the `devicestatus` window leaving as a `Z`-suffixed ISO on both bounds, and the paging overlap storing every `_id` exactly once when three identical timestamps straddle a page boundary (§5.8).
 - **Jobs:** backfill window-walking + early stop; one `devicestatus` request per window, whose emptiness does not affect that early stop; sync idempotency (run twice, row counts identical, samples included); a 404 or a timeout on `devicestatus` still ending `status: "ok"` with the readings imported; day_stats recompute correctness; range-change staleness.
 - **Controllers/integration:** auth gate (no user → onboarding; no session → login; onboarding 404s once user exists); WebAuthn ceremonies using `WebAuthn::FakeClient`; day_tags batch create/destroy; export streaming headers and the `on_board_samples` collection in the JSON; account erase leaves zero rows; a day with no samples drawing three charts and no IOB slot in the bar (§8.3.4); the ETags that would otherwise answer 304 with a stale rail, a dismissed banner still on it, or the version from before the loop's first samples landed (§11.6).
-- **System (Capybara + headless Chrome):** onboarding happy path (fake client for the passkey); diary calendar navigation + period dialog; tagging a day + paint mode; daily scrub renders; patterns hide-days flow; appointment archive round-trip; report build → open → sections match toggles; profile range change updates diary colors; the carbs toggle taking the tile and the COB series with it, the on-board readout tracking the pointer, and a hover over a stretch of insulin debt reading out below zero; the install banner in its corner, its platform tabs switching with no JavaScript, and both surfaces going when a second passkey arrives.
+- **System (Capybara + headless Chrome):** onboarding happy path (fake client for the passkey); diary calendar navigation + period dialog; tagging a day + paint mode; daily scrub renders; patterns hide-days flow; the appointment round trip, questions to kept to reopened; report build → open → sections match toggles; profile range change updates diary colors; the carbs toggle taking the tile and the COB series with it, the on-board readout tracking the pointer, and a hover over a stretch of insulin debt reading out below zero; the install banner in its corner, its platform tabs switching with no JavaScript, and both surfaces going when a second passkey arrives.
 - **Perf test** per §11.7 (tagged `slow`, runs in CI nightly if too heavy for every push).
 
 CI (GitHub Actions, the Rails 8 generated workflow extended): rubocop-rails-omakase, brakeman, bundler-audit, importmap audit, test, system test — on pull requests and on pushes to `main` and `dev`. Two more workflows hang off it: `docker.yml` builds the official image after every CI-green push to dev, and `promote.yml` is the manually-dispatched release (§13.4).

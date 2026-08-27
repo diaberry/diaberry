@@ -1324,14 +1324,18 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
 /* --------------------------------------------------- 14 appointments */
 
+/* A question is a block of content, not a table row: tint and 12px, so the add
+   field below can be the same shape and reading down the list feels like one
+   thing (SPEC §8.5). Ticked, it steps back to warm grey. */
 .ask-row{
-  display:flex;align-items:center;gap:10px;
-  padding:8px 0;border-bottom:var(--border-1) solid var(--border-hairline);
+  display:flex;align-items:flex-start;gap:12px;
+  padding:14px 16px;background:var(--tint-cool);border-radius:var(--radius-card);
 }
+.ask-row--done{background:var(--warm-100)}
 .ask-row__form{display:contents}
 .ask-row__check{
-  appearance:none;width:20px;height:20px;flex:none;cursor:pointer;
-  border:var(--border-1) solid var(--border-strong);border-radius:var(--radius-sm);
+  appearance:none;width:20px;height:20px;flex:none;cursor:pointer;margin-top:2px;
+  border:var(--border-1) solid var(--border-strong);border-radius:var(--radius-xs);
   background:var(--white);color:var(--white);font-size:12px;line-height:1;
   display:flex;align-items:center;justify-content:center;
 }
@@ -1346,19 +1350,19 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   width:100%;font-size:var(--fs-16);padding:6px 12px;border-radius:var(--radius-md);
   background:var(--white);border-color:var(--border-subtle);
 }
-.input--grow{flex:1;min-width:0}
+/* The add field takes the shape of a question row rather than a pill, so
+   typing reads as writing the next line of the list. */
+.input--ask{border-radius:var(--radius-card)}
+.field-row .input--ask{padding:11px 16px}
 .ask-row__move,.ask-row__remove{
   appearance:none;background:none;border:none;padding:4px 6px;cursor:pointer;
   color:var(--ink-300);font-size:var(--fs-13);flex:none;
 }
 .ask-row__move:hover,.ask-row__remove:hover{color:var(--ink-700)}
 
-.note-text{
-  margin:0;font-size:var(--fs-16);line-height:var(--lh-relaxed);
-  color:var(--ink-700);white-space:pre-wrap;
-}
-
-.ask-again{display:flex;align-items:center;gap:10px;font-size:var(--fs-15);color:var(--ink-700)}
+.ask-again{display:flex;align-items:baseline;gap:10px;font-size:var(--fs-15);color:var(--ink-600)}
+.ask-again__bullet{color:var(--ink-300);flex:none}
+.ask-again__text{line-height:var(--lh-relaxed)}
 .ask-again__on{font-size:var(--fs-13);color:var(--green-700)}
 
 .archive-row{display:flex;align-items:center;gap:var(--space-2)}
@@ -1371,7 +1375,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .archive-row__open:hover{background:var(--surface-hover);color:inherit}
 .archive-row__date{font-size:var(--fs-15);color:var(--ink-800)}
 .archive-row__period{font-size:var(--fs-13);color:var(--ink-400)}
-.archive-row__tir{margin-left:auto;font-size:var(--fs-13);color:var(--ink-600)}
+.archive-row__tir{margin-left:auto;font-size:var(--fs-15);font-weight:var(--fw-semibold);color:var(--ink-700)}
 /* The two-step delete asks in the same place on a filed visit and on a report:
    at the right end of the row, next to the ✕ that will do it. The question
    takes over from the row's detail line rather than sitting beside it, so the
@@ -1392,18 +1396,149 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 }
 .archive-row__remove:hover{color:var(--coral-500)}
 
-.snapshot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
-.snapshot-tile{
-  display:flex;align-items:baseline;gap:10px;background:var(--tint-cool);
-  border-radius:var(--radius-card);padding:12px 14px;
-}
-.snapshot-tile span{font-size:14px;color:var(--ink-500);flex:1}
-.snapshot-tile b{font-size:17px;font-weight:var(--fw-semibold);color:var(--ink-800)}
-
 .asked-line{display:flex;align-items:flex-start;gap:10px;font-size:var(--fs-16);color:var(--ink-700)}
 .asked-line__box{
   width:16px;height:16px;flex:none;margin-top:3px;
   border:var(--border-1) solid var(--border-strong);border-radius:var(--radius-xs);
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;line-height:1;color:var(--white);
+}
+/* Ticked in the app, ticked on the paper. Print keeps the fill: a box that goes
+   white when printed says the opposite of what it means. */
+.asked-line--done .asked-line__box{
+  background:var(--green-500);border-color:var(--green-500);
+  print-color-adjust:exact;-webkit-print-color-adjust:exact;
+}
+
+/* The quiet line telling a print user their questions travel onto the report. */
+.questions__export{
+  font-size:var(--fs-13);line-height:var(--lh-relaxed);
+  color:var(--ink-400);padding:2px 2px 0;text-wrap:pretty;
+}
+
+/* "Keep this visit" — three states, no JavaScript (SPEC §8.5).
+   Base is the inert look. `.is-available` is the server saying a question
+   exists; `.is-ready` is the server saying they are all ticked off.
+
+   The sibling rules are the live half: the note has text the moment its
+   placeholder stops showing, and the button's row follows the note in the
+   form. This has to be a sibling selector rather than the tidier
+   `.keep-form:has(...)`: Chrome evaluates :has() with :placeholder-shown
+   correctly on demand but does not recalculate the ancestor's style when the
+   field's value changes, so the button stayed grey while `matches()` said it
+   should be green. Subsequent-sibling invalidation is the well-trodden path
+   the float-label pattern uses.
+
+   The button is never disabled, because CSS cannot undo that attribute — the
+   inert look is cosmetic and the controller is the real guard. */
+.pill--keep{background:transparent;border-color:var(--border-subtle);color:var(--ink-300)}
+.pill--keep.is-available{color:var(--ink-700)}
+.pill--keep.is-available:hover{background:var(--surface-hover)}
+.pill--keep.is-ready{
+  background:var(--green-500);border-color:var(--green-500);color:var(--text-on-fill);
+}
+.pill--keep.is-ready:hover{background:var(--green-700);border-color:var(--green-700)}
+.keep-form__note:not(:placeholder-shown) ~ .keep-form__actions .pill--keep{
+  background:var(--green-500);border-color:var(--green-500);color:var(--text-on-fill);
+}
+.keep-form__note:not(:placeholder-shown) ~ .keep-form__actions .pill--keep:hover{
+  background:var(--green-700);border-color:var(--green-700);
+}
+
+/* Last time: one row, collapsed, with the note and questions behind a toggle. */
+.last-time{background:var(--tint-cool);border-radius:var(--radius-card);padding:14px 16px}
+.last-time__head{display:flex;align-items:center;gap:var(--space-3)}
+.last-time__ask{
+  font-size:var(--fs-13);color:var(--coral-500);
+  font-weight:var(--fw-semibold);white-space:nowrap;
+}
+.last-time__ask:empty{display:none}
+.last-time.is-armed .last-time__head .link-button{display:none}
+.last-time.is-armed .last-time__remove{color:var(--coral-500)}
+.last-time__remove{
+  appearance:none;background:none;border:none;padding:4px 6px;cursor:pointer;
+  color:var(--ink-300);font-size:var(--fs-13);flex:none;
+}
+.last-time__remove:hover{color:var(--coral-500)}
+/* The hairline only exists once there is something under it. */
+.last-time__panel{
+  display:flex;flex-direction:column;gap:var(--space-3);
+  margin-top:12px;padding-top:12px;
+  border-top:var(--border-1) solid var(--border-hairline);
+}
+
+/* ------------------------------------------------ a kept visit, reopened */
+
+.visit__head{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}
+/* Real dates, captured when the visit was kept. */
+.visit__period{
+  background:var(--tint-cool);border-radius:var(--radius-pill);
+  padding:5px 14px;font-size:var(--fs-13);color:var(--ink-600);white-space:nowrap;
+}
+.visit-list{
+  margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:var(--space-2);
+}
+.visit-list li{
+  font-size:var(--fs-16);line-height:var(--lh-relaxed);color:var(--ink-700);
+  text-wrap:pretty;
+}
+.visit-list li::marker{color:var(--ink-300)}
+/* A paragraph, not a one-item list. */
+.visit-note{display:flex;flex-direction:column;gap:var(--space-2)}
+.visit-note p{
+  margin:0;font-size:var(--fs-16);line-height:var(--lh-relaxed);
+  color:var(--ink-700);text-wrap:pretty;
+}
+.visit-note--compact p{font-size:var(--fs-15);color:var(--ink-600)}
+/* Absence, in the colour absence reads in. A blank gap looks like a bug; this
+   looks like a fact about that visit. */
+.visit-empty{font-size:var(--fs-16);line-height:var(--lh-relaxed);color:var(--ink-300)}
+
+/* The frozen numbers, as white cards matching the right rail. */
+.stat-card{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--surface-card);border-radius:var(--radius-card);
+  box-shadow:var(--shadow-card);padding:16px 18px;
+}
+.stat-card__label{font-size:var(--fs-15);color:var(--ink-700)}
+.stat-card__value{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+.stat-card__number{font-size:var(--fs-24);font-weight:var(--fw-semibold);color:var(--ink-800)}
+.stat-card__unit{font-size:var(--fs-13);color:var(--ink-400)}
+.stat-card__number--green{color:var(--green-700)}
+.stat-card__number--blue{color:var(--blue-500)}
+.stat-card__number--carb{color:var(--carb-orange)}
+.stat-card__number--warn{color:var(--who-orange)}
+.stat-card__number--plain{color:var(--ink-800)}
+.stat-card--tir,.stat-card--insulin{
+  flex-direction:column;align-items:stretch;justify-content:flex-start;
+}
+.stat-card--tir{gap:12px;padding:18px 18px 20px}
+.stat-card--tir .stat-card__label{color:var(--ink-800)}
+.stat-card__big{display:flex;align-items:baseline;gap:6px}
+.stat-card__big b{font-size:38px;font-weight:var(--fw-semibold);color:var(--green-700);line-height:1}
+.stat-card__big span{font-size:var(--fs-15);color:var(--ink-400)}
+.stat-card--insulin{gap:14px}
+.stat-card__head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.stat-card--insulin .stat-card__value b{
+  font-size:var(--fs-24);font-weight:var(--fw-semibold);color:var(--ink-800);
+}
+/* Grouped left, not spread: stretched to full width a space-between legend
+   lands nowhere near the segments it names. */
+.legend--left{justify-content:flex-start;gap:var(--space-5)}
+
+/* The column count comes from how many cards there are, so the odd one out
+   stretches to close its row instead of sitting beside a hole (SPEC §8.5). */
+.stat-grid{display:grid;gap:10px}
+.stat-grid--1{grid-template-columns:minmax(0,1fr)}
+.stat-grid--2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stat-grid--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.stat-grid--span-last > .stat-card:last-child{grid-column:span 2}
+@media (max-width:859px){
+  .stat-grid--3{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:559px){
+  .stat-grid--2,.stat-grid--3{grid-template-columns:minmax(0,1fr)}
+  .stat-grid--span-last > .stat-card:last-child{grid-column:auto}
 }
 
 /* ------------------------------------------------------- 15 reports */

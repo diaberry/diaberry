@@ -24,37 +24,116 @@ class FilingVisitsTest < ApplicationSystemTestCase
     (0...14).each { DayStat.recompute(Current.today - it, user: @user) }
   end
 
+  # An older visit, so the Archive has something in it. Kept on another day
+  # because one calendar day holds one visit.
+  def seed_older_visit
+    Appointment.create!(
+      visited_on: Current.today - 200,
+      window_start: Current.today - 213, window_end: Current.today - 200,
+      period_label: "Last 2 weeks",
+      stats_snapshot: { "version" => 2,
+                        "tir" => { "target" => 64, "stack" => Glucose::Buckets::KEYS.map { { "key" => it.to_s, "pct" => 20.0 } } },
+                        "rows" => [ { "key" => "average", "label" => "Average glucose",
+                                      "value" => "8.1", "unit" => "mmol/L", "tone" => "green" } ] },
+      questions_text: "An older question", agreed_text: "An older note."
+    )
+  end
+
   # The M8 acceptance criterion: the whole round trip.
-  test "a visit goes from questions to filed to reopened" do
+  test "a visit goes from questions to kept to reopened" do
     visit appointment_desk_path
 
     within(".questions__add") { fill_in "question[text]", with: "Why do my mornings climb?" }
     click_on "Add"
     assert_selector ".ask-row__text", text: "Why do my mornings climb?"
-    assert_text "1 to ask"
+    assert_text "1 still to ask"
 
     within(".questions__add") { fill_in "question[text]", with: "Should I change my ratios?" }
     click_on "Add"
-    assert_text "2 to ask"
+    assert_text "2 still to ask"
+    assert_text "You'll find these in your clinic report too."
 
     fill_in "agreed_text", with: "Raise overnight basal by 0.1. Review in three months."
-    click_on "Archive"
+    click_on "Keep this visit"
 
-    assert_text "Filed. Your questions are cleared for next time."
+    assert_text "Kept. Your questions are cleared for next time."
     # The list is empty again, so the count goes with it.
-    assert_no_selector ".meta", text: /to ask/
+    assert_no_selector ".meta", text: /still to ask/
     assert_text "Last time"
+    # With one kept visit there is no Archive: it used to duplicate the record
+    # already shown in Last time.
+    assert_no_selector ".archive-row"
+
+    # Collapsed by default; the note is behind the toggle.
+    assert_no_text "Raise overnight basal by 0.1"
+    click_on "See what I noted"
     assert_text "Raise overnight basal by 0.1. Review in three months."
-    assert_text "Visits I have filed"
 
-    find(".archive-row__open").click
+    # The newest visit used to be the only record you could not open in full.
+    click_on "See the whole visit, with the numbers I brought"
 
-    assert_text "You saw them on"
-    assert_text "They will not change"
-    assert_selector ".snapshot-tile b", text: "100%"
-    assert_selector ".asked-line", text: "Why do my mornings climb?"
-    assert_selector ".asked-line", text: "Should I change my ratios?"
+    assert_selector ".visit__period", text: /Snapshot/
+    assert_selector ".stat-card__big b", text: "100"
+    assert_selector ".visit-list li", text: "Why do my mornings climb?"
+    assert_selector ".visit-list li", text: "Should I change my ratios?"
+    assert_selector ".visit-note p", text: "Raise overnight basal by 0.1. Review in three months."
   end
+
+  # ---- the button that reads the room ---------------------------------
+
+  # The live half of the three states is pure CSS, so only a browser can prove
+  # it (SPEC §8.5). Asserted by matching the selector that drives
+  # the green rather than by reading the painted colour: getComputedStyle
+  # reports background-color unreliably here while the card's entry animation is
+  # running, and the mechanism is the thing worth locking in — the button has to
+  # stay a sibling of the note for CSS alone to reach it.
+  test "the keep button turns green the moment the note has anything in it" do
+    visit appointment_desk_path
+
+    assert_not keep_button_ready_by_css?
+
+    fill_in "agreed_text", with: "T"
+
+    assert keep_button_ready_by_css?,
+           "one keystroke is an invitation to keep the visit, not a validation gate"
+  end
+
+  # This half is server-rendered, so the class is the thing to look for.
+  test "the keep button turns green once every question is ticked off" do
+    visit appointment_desk_path
+    [ "One", "Two" ].each do |text|
+      within(".questions__add") { fill_in "question[text]", with: text }
+      click_on "Add"
+      assert_selector ".ask-row__text", text: text
+    end
+
+    assert_selector ".pill--keep.is-available"
+    assert_no_selector ".pill--keep.is-ready"
+
+    find(".ask-row", text: "One").find(".ask-row__check").click
+    assert_selector ".ask-row--done"
+    assert_no_selector ".pill--keep.is-ready", visible: :all
+
+    find(".ask-row:not(.ask-row--done)").find(".ask-row__check").click
+
+    assert_no_selector ".meta", text: /still to ask/
+    assert_selector ".pill--keep.is-ready"
+  end
+
+  test "a visit can be kept with questions alone and no note" do
+    visit appointment_desk_path
+    within(".questions__add") { fill_in "question[text]", with: "Only a question" }
+    click_on "Add"
+    find(".ask-row__check").click
+    assert_selector ".ask-row--done"
+
+    click_on "Keep this visit"
+
+    assert_text "Kept. Your questions are cleared for next time."
+    assert_equal [ "Only a question" ], Appointment.sole.question_lines
+  end
+
+  # ---- the list -------------------------------------------------------
 
   test "a question is edited in place, and Escape puts it back" do
     visit appointment_desk_path
@@ -104,14 +183,34 @@ class FilingVisitsTest < ApplicationSystemTestCase
     assert_equal [ "Second", "First" ], Question.ordered.map(&:text)
   end
 
-  # A filed visit and a made report are deleted the same way: the ✕ arms, the
-  # row asks at its right end in place of its detail line, and the second click
-  # does it. The twin of this assertion is in BuildingReportsTest.
-  test "a filed visit is deleted in two clicks, the way a report is" do
-    visit appointment_desk_path
-    fill_in "agreed_text", with: "Filed."
-    click_on "Archive"
+  # ---- deleting -------------------------------------------------------
 
+  # Last time had no delete at all, which made the newest visit the one record
+  # you could not remove.
+  test "last time is deleted in two clicks" do
+    visit appointment_desk_path
+    fill_in "agreed_text", with: "Kept."
+    click_on "Keep this visit"
+
+    find(".last-time__remove").click
+
+    assert_selector ".last-time.is-armed .last-time__ask", text: "Really delete?"
+    find(".last-time.is-armed .last-time__remove").click
+
+    assert_text "That visit is gone."
+    assert_equal 0, Appointment.count
+  end
+
+  # A kept visit and a made report are deleted the same way: the ✕ arms, the row
+  # asks at its right end in place of its detail line, and the second click does
+  # it. The twin of this assertion is in BuildingReportsTest.
+  test "an archived visit is deleted in two clicks, the way a report is" do
+    seed_older_visit
+    visit appointment_desk_path
+    fill_in "agreed_text", with: "Today's visit."
+    click_on "Keep this visit"
+
+    assert_selector ".archive-row"
     find(".archive-row__remove").click
 
     assert_selector ".archive-row.is-armed .archive-row__ask", text: "Really delete?"
@@ -119,57 +218,90 @@ class FilingVisitsTest < ApplicationSystemTestCase
     find(".archive-row.is-armed .archive-row__remove").click
 
     assert_no_selector ".archive-row"
-    assert_equal 0, Appointment.count
+    assert_equal 1, Appointment.count, "only the archived one goes"
   end
 
-  test "the agreed note on a filed visit saves itself" do
+  # ---- history --------------------------------------------------------
+
+  test "keeping a second visit moves the first into the archive" do
+    seed_older_visit
     visit appointment_desk_path
-    fill_in "agreed_text", with: "Initial note."
-    click_on "Archive"
+
+    assert_selector ".last-time__head .meta", text: /Saved/
+    assert_no_selector ".archive-row"
+
+    fill_in "agreed_text", with: "Today's visit."
+    click_on "Keep this visit"
+
+    assert_text "Archive"
+    assert_selector ".archive-row", count: 1
+    # The row states the dates it froze, not a label relative to today.
+    assert_selector ".archive-row__period", text: /–/
+    assert_selector ".archive-row__tir", text: "64% in range"
+  end
+
+  test "an archived visit opens its own record" do
+    seed_older_visit
+    visit appointment_desk_path
+    fill_in "agreed_text", with: "Today's visit."
+    click_on "Keep this visit"
+
     find(".archive-row__open").click
 
-    fill_in "appointment[agreed_text]", with: "Revised after thinking about it."
-
-    assert_text "Saved."
-    assert_equal "Revised after thinking about it.", Appointment.sole.reload.agreed_text
+    assert_selector ".visit-list li", text: "An older question"
+    assert_selector ".visit-note p", text: "An older note."
+    assert_selector ".stat-card__big b", text: "64"
   end
 
   test "asking again from last time puts the question back on the list" do
     visit appointment_desk_path
     within(".questions__add") { fill_in "question[text]", with: "Carry me over" }
     click_on "Add"
-    fill_in "agreed_text", with: "Filed."
-    click_on "Archive"
+    fill_in "agreed_text", with: "Kept."
+    click_on "Keep this visit"
 
+    click_on "See what I noted"
     within(".ask-again") { click_on "Ask again" }
 
     assert_selector ".ask-row__text", text: "Carry me over"
     assert_selector ".ask-again__on", text: "On my list"
   end
 
-  test "a filed visit is deleted only on the second click" do
+  # ---- the frozen record ----------------------------------------------
+
+  # It used to be an editable textarea that autosaved, on a page promising the
+  # record would not change.
+  test "the note on a kept visit cannot be edited" do
     visit appointment_desk_path
-    fill_in "agreed_text", with: "Filed."
-    click_on "Archive"
+    fill_in "agreed_text", with: "What they told me."
+    click_on "Keep this visit"
+    click_on "See what I noted"
+    click_on "See the whole visit, with the numbers I brought"
 
-    find(".archive-row__remove").click
-    assert_text "Really delete?"
-    assert_equal 1, Appointment.count
-
-    find(".archive-row.is-armed .archive-row__remove").click
-
-    assert_text "That visit is gone."
-    assert_equal 0, Appointment.count
+    assert_selector ".visit-note p", text: "What they told me."
+    assert_no_selector ".card__body textarea"
+    assert_no_selector ".card__body form"
   end
 
-  test "archiving with nothing to file says so" do
+  test "the record says so where a section is empty" do
+    visit appointment_desk_path
+    fill_in "agreed_text", with: "Only a note."
+    click_on "Keep this visit"
+    click_on "See what I noted"
+    click_on "See the whole visit, with the numbers I brought"
+
+    assert_selector ".visit-empty", text: "No questions this time."
+  end
+
+  test "keeping a visit with nothing to keep says so" do
     visit appointment_desk_path
 
-    click_on "Archive"
+    click_on "Keep this visit"
 
     assert_text "Write down what they said, or add a question first."
     assert_equal 0, Appointment.count
   end
+
   # A 49px field beside a 33px button looked like a mistake; the design pads
   # them to the same height.
   test "the ask field and its button are the same size" do
@@ -183,5 +315,18 @@ class FilingVisitsTest < ApplicationSystemTestCase
     JS
 
     assert_in_delta heights["input"], heights["add"], 2
+  end
+
+  private
+
+  # The exact selector app.css uses for the ready state, resolved live against
+  # the real DOM: it holds only while the note is non-empty and only while the
+  # button is still a following sibling of the note.
+  def keep_button_ready_by_css?
+    page.evaluate_script(<<~JS)
+      !!document.querySelector(
+        '.keep-form__note:not(:placeholder-shown) ~ .keep-form__actions .pill--keep'
+      )
+    JS
   end
 end

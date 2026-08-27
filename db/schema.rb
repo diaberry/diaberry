@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_25_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_27_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -47,6 +47,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_25_130000) do
     t.json "stats_snapshot"
     t.datetime "updated_at", null: false
     t.date "visited_on", null: false
+    t.date "window_end"
+    t.date "window_start"
     t.index ["visited_on"], name: "index_appointments_on_visited_on"
   end
 

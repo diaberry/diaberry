@@ -25,7 +25,7 @@ class ReportsController < ApplicationController
       sections: sections,
       period_start: @window.start_date,
       period_end: @window.end_date,
-      questions_snapshot: Question.ordered.map(&:text).join("\n")
+      questions_snapshot: Question.ordered.map { { text: it.text, done: it.done } }.to_json
     )
 
     if report.save

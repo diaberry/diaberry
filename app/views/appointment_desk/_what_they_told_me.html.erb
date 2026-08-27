@@ -1,0 +1,19 @@
+<%# Writing down what was said, then keeping the whole thing. %>
+<div class="stack stack-4" id="what-they-told-me">
+  <span class="page-title">What they told me</span>
+
+  <%= form_with url: appointments_path, class: "stack stack-3 keep-form" do |form| %>
+    <%= hidden_field_tag :length, @window.days %>
+    <%= hidden_field_tag :start, (@window.start_date.iso8601 unless @window.current?) %>
+    <%= text_area_tag :agreed_text, nil, class: "textarea textarea--filled keep-form__note",
+          placeholder: "What did they change, and what do you want to remember they said?",
+          autocomplete: "off", aria: { label: "What they told me" } %>
+
+    <%# A sibling of the note, not a child of some wrapper: that is what lets CSS
+        alone turn the button green as soon as anything is typed. See
+        `_keep_button.html.erb`. %>
+    <div class="row row-wrap keep-form__actions">
+      <%= render "appointment_desk/keep_button", questions: questions %>
+    </div>
+  <% end %>
+</div>

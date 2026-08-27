@@ -1,12 +1,13 @@
 <%# What I want to ask. Each row is its own set of small forms. %>
 <div class="stack stack-4" id="questions">
-  <div class="row row-wrap">
+  <div class="row">
     <span class="page-title">What I want to ask</span>
     <span class="spacer"></span>
-    <%# Blank when the list is empty: the design shows the count only when
-        there is something to count. %>
-    <% if questions.any? %>
-      <span class="meta"><%= questions.count { |question| !question.done } %> to ask</span>
+    <%# "N still to ask", and nothing at all at zero: a number reporting the
+        absence of work is noise (SPEC §8.5). %>
+    <% still_to_ask = questions.count { |question| !question.done } %>
+    <% if still_to_ask.positive? %>
+      <span class="meta"><%= still_to_ask %> still to ask</span>
     <% end %>
   </div>
 
@@ -47,18 +48,22 @@
               aria: { label: "Remove this question" } %>
       </div>
       <% end %>
+
+      <%# The print user's affordance: someone who will not hold a phone in the
+          consulting room needs to know the list travels onto the report, or
+          they copy it out by hand. %>
+      <span class="questions__export">You'll find these in your clinic report too.</span>
     </div>
   <% end %>
 
   <%= form_with url: questions_path, class: "row field-row questions__add" do |form| %>
     <%# autocomplete off: the browser was offering its own saved-values bubble
         over the page. %>
-    <%= text_field_tag "question[text]", nil, class: "input input--grow",
-          placeholder: "Add question for your clinician",
+    <%# Shaped like a question row, not a pill: typing reads as writing the next
+        line of the list rather than filling in a form field. %>
+    <%= text_field_tag "question[text]", nil, class: "input input--ask",
+          placeholder: "Something you keep meaning to ask your nurse or doctor",
           autocomplete: "off", aria: { label: "A new question" } %>
     <%= form.submit "Add", class: "pill pill--quiet" %>
   <% end %>
-
-  <%= link_to "Add to reports", new_report_path(window_params.merge(visit: 1)),
-        class: "link-button" %>
 </div>

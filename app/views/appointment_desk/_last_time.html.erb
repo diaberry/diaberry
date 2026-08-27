@@ -1,34 +1,73 @@
-<%# What happened at the last visit, and a way to put a question back on the
-    list if it went unanswered. %>
+<%# The most recent kept visit. Collapsed by default: after the first visit this
+    is history, and history should not be the tallest thing on a screen whose
+    job is the next appointment (SPEC §8.5). %>
+<%# `open` survives a re-render: "Ask again" lives inside the panel and replaces
+    this whole section, so without it the panel would snap shut under the hand
+    that just used it. %>
+<% open = local_assigns.fetch(:open, false) %>
 <div class="stack stack-4" id="last-time">
   <%= render "shared/section_rule", label: "Last time" %>
 
-  <div class="stack stack-3">
-    <span class="page-title">You saw them on <%= l visit.visited_on, format: "%-d %B %Y" %></span>
+  <div class="last-time" data-controller="disclosure confirm-twice"
+       data-disclosure-open-label-value="See what I noted"
+       data-disclosure-close-label-value="Hide">
+    <div class="last-time__head">
+      <%# "Saved", not "You saw them on": the date is stamped when the visit is
+          kept, so if it is written up two days later the other wording is a
+          false statement in a clinical record. %>
+      <span class="meta">Saved <%= l visit.visited_on, format: "%-d %b %Y" %></span>
+      <span class="spacer"></span>
+      <span class="last-time__ask" data-confirm-twice-target="label"></span>
+      <button type="button" class="link-button" data-action="disclosure#toggle"
+              data-disclosure-target="toggle" aria-expanded="<%= open %>"
+              aria-controls="last-time-panel"><%= open ? "Hide" : "See what I noted" %></button>
+      <%= button_to "✕", appointment_path(visit), method: :delete,
+            class: "last-time__remove", form_class: "ask-row__form",
+            data: { confirm_twice_target: "button", action: "confirm-twice#guard" },
+            aria: { label: "Delete this visit" } %>
+    </div>
 
-    <% if visit.agreed_text.present? %>
-      <div class="stack stack-2">
-        <span class="meta">What they said</span>
-        <p class="note-text"><%= visit.agreed_text %></p>
-      </div>
-    <% end %>
-
-    <% if visit.question_lines.any? %>
-      <div class="stack stack-2">
-        <span class="meta">What you asked</span>
-        <% visit.question_lines.each do |line| %>
-          <div class="ask-again">
-            <span><%= line %></span>
-            <span class="spacer"></span>
-            <% if questions.any? { it.text == line } %>
-              <span class="ask-again__on">On my list</span>
-            <% else %>
-              <%= button_to "Ask again", questions_path, params: { question: { text: line } },
-                    class: "link-button", form_class: "ask-row__form" %>
+    <div class="last-time__panel" id="last-time-panel" data-disclosure-target="panel"
+         <%= "hidden" unless open %>>
+      <% if visit.note_lines.any? %>
+        <div class="stack stack-2">
+          <span class="meta">What they told me</span>
+          <div class="visit-note visit-note--compact">
+            <% visit.note_lines.each do |line| %>
+              <p><%= line %></p>
             <% end %>
           </div>
-        <% end %>
-      </div>
-    <% end %>
+        </div>
+      <% end %>
+
+      <% if visit.question_lines.any? %>
+        <div class="stack stack-2">
+          <span class="meta">What I asked</span>
+          <% visit.question_lines.each do |line| %>
+            <div class="ask-again">
+              <span class="ask-again__bullet" aria-hidden="true">•</span>
+              <span class="ask-again__text"><%= line %></span>
+              <span class="spacer"></span>
+              <%# The label flip is the confirmation; there is no toast. This is
+                  how a recurring worry walks forward between visits without
+                  being retyped. %>
+              <% if questions.any? { it.text == line } %>
+                <span class="ask-again__on">On my list</span>
+              <% else %>
+                <%# last_open tells the re-render the panel was showing. %>
+                <%= button_to "Ask again", questions_path,
+                      params: { question: { text: line }, last_open: "1" },
+                      class: "link-button", form_class: "ask-row__form" %>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+
+      <%# Before this, the newest visit was the only record you could not open in
+          full — backwards, since it is the one you would want. %>
+      <%= link_to "See the whole visit, with the numbers I brought",
+            appointment_path(visit), class: "link-button" %>
+    </div>
   </div>
 </div>

@@ -118,7 +118,7 @@ class ReportsTest < ActionDispatch::IntegrationTest
     report = Report.sole
     assert_equal TODAY - 13, report.period_start
     assert_equal TODAY, report.period_end
-    assert_equal [ "Ask about mornings" ], report.question_lines
+    assert_equal [ "Ask about mornings" ], report.question_lines.map(&:text)
     assert_redirected_to report_path(report, length: 14)
   end
 
@@ -129,7 +129,41 @@ class ReportsTest < ActionDispatch::IntegrationTest
     Question.delete_all
     Question.create!(text: "Added later")
 
-    assert_equal [ "Frozen at creation" ], Report.sole.question_lines
+    assert_equal [ "Frozen at creation" ], Report.sole.question_lines.map(&:text)
+  end
+
+  # You print the report before you go in, so normally nothing is ticked. Make
+  # one after ticking a couple off and the paper has to say so, or it invites
+  # you to ask them again in the room.
+  test "a question already ticked off prints ticked" do
+    Question.create!(text: "Still to ask")
+    Question.create!(text: "Already asked", done: true)
+
+    post reports_path, params: { length: 14, sections: { "visit" => "1" } }
+    report = Report.sole
+
+    assert_equal({ "Still to ask" => false, "Already asked" => true },
+                 report.question_lines.to_h { [ it.text, it.done ] })
+
+    get report_path(report)
+    assert_select ".asked-line--done", 1
+    assert_select ".asked-line--done", text: /Already asked/
+  end
+
+  test "a report made before the tick state was frozen reads as nothing ticked" do
+    Question.create!(text: "An older question")
+    post reports_path, params: { length: 14, sections: { "visit" => "1" } }
+    # The shape reports used to store: one bare line per question.
+    Report.sole.update!(questions_snapshot: "An older question\nAnd another")
+
+    lines = Report.sole.reload.question_lines
+
+    assert_equal [ "An older question", "And another" ], lines.map(&:text)
+    assert_equal [ false, false ], lines.map(&:done)
+
+    get report_path(Report.sole)
+    assert_select ".asked-line", 2
+    assert_select ".asked-line--done", 0
   end
 
   # ---- the viewer: toggles decide sections ------------------------------

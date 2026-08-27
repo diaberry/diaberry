@@ -29,17 +29,30 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
 
   # ---- the list --------------------------------------------------------
 
-  test "the desk shows the list, the notes box and nothing else until there is history" do
+  test "the desk shows the two writing surfaces and nothing else until there is history" do
     get appointment_desk_path
 
     assert_response :success
     assert_select ".tabs a[aria-current=page]", text: "Appointments"
     assert_select ".page-title", text: "What I want to ask"
+    assert_select ".page-title", text: "What they told me"
     # The count appears once there is something to count, as in the design.
     assert_select ".meta", text: /to ask/, count: 0
     assert_select "textarea[name=agreed_text]"
     assert_select ".section-rule span", text: "Last time", count: 0
-    assert_select ".section-rule span", text: "Visits I have filed", count: 0
+    assert_select ".section-rule span", text: "Archive", count: 0
+  end
+
+  # Questions before the visit, the note straight after, history below both.
+  test "the page order follows the day" do
+    post questions_path, params: { question: { text: "Ask about mornings" } }
+    post appointments_path, params: { agreed_text: "Noted.", length: 14 }
+
+    get appointment_desk_path
+
+    body = response.body
+    assert_operator body.index("What I want to ask"), :<, body.index("What they told me")
+    assert_operator body.index("What they told me"), :<, body.index("Last time")
   end
 
   test "a question is added, counted, edited, checked off and removed" do
@@ -47,7 +60,7 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
 
     get appointment_desk_path
     assert_select ".ask-row__text span", text: "Why do I run high after dinner?"
-    assert_select ".meta", text: "1 to ask"
+    assert_select ".meta", text: "1 still to ask"
 
     question = Question.sole
     patch question_path(question), params: { question: { text: "Why the dinner spike?" } }
@@ -57,12 +70,34 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
     assert question.reload.done
     get appointment_desk_path
     assert_select ".ask-row--done"
-    # Still counted, now as none left to ask.
-    assert_select ".meta", text: "0 to ask"
+    # At zero the counter goes entirely: "0 still to ask" is a number reporting
+    # the absence of work.
+    assert_select ".meta", text: /still to ask/, count: 0
 
     assert_difference "Question.count", -1 do
       delete question_path(question)
     end
+  end
+
+  # The print user needs to know the list travels onto the report.
+  test "the export line appears only once there is a question" do
+    get appointment_desk_path
+    assert_select ".questions__export", 0
+
+    post questions_path, params: { question: { text: "Ask about mornings" } }
+
+    get appointment_desk_path
+    assert_select ".questions__export", text: "You'll find these in your clinic report too."
+  end
+
+  # The clinic preset already ships with the questions section on, so the link
+  # turned on something already on and implied it was optional.
+  test "the desk no longer offers to add questions to reports" do
+    post questions_path, params: { question: { text: "Ask about mornings" } }
+
+    get appointment_desk_path
+
+    assert_select "a", text: "Add to reports", count: 0
   end
 
   test "editing a question to nothing removes it" do
@@ -82,19 +117,56 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
     assert_equal [ "Second", "First" ], Question.ordered.map(&:text)
   end
 
-  test "a question mutation replaces only the list, so typed notes survive" do
+  test "a question mutation replaces the list and the button, so a typed note survives" do
     post questions_path, params: { question: { text: "Keep me" } }
 
     patch question_path(Question.sole), params: { question: { done: true } }, as: :turbo_stream
 
     assert_response :success
     assert_match "questions", response.body
-    assert_no_match "after-visit", response.body
+    assert_match "keep-visit", response.body
+    assert_no_match "textarea", response.body
   end
 
-  # ---- archiving -------------------------------------------------------
+  # ---- "Keep this visit" and its three states --------------------------
 
-  test "archiving freezes the numbers, the questions and the note" do
+  test "the keep button is inert with nothing to keep" do
+    get appointment_desk_path
+
+    assert_select "input.pill--keep"
+    assert_select "input.pill--keep.is-available", 0
+    assert_select "input.pill--keep.is-ready", 0
+  end
+
+  test "the keep button becomes available once a question exists" do
+    post questions_path, params: { question: { text: "Ask about mornings" } }
+
+    get appointment_desk_path
+
+    assert_select "input.pill--keep.is-available"
+    assert_select "input.pill--keep.is-ready", 0
+  end
+
+  test "the keep button turns ready once every question is ticked off" do
+    post questions_path, params: { question: { text: "One" } }
+    post questions_path, params: { question: { text: "Two" } }
+    Question.ordered.each { patch question_path(it), params: { question: { done: true } } }
+
+    get appointment_desk_path
+
+    assert_select "input.pill--keep.is-ready"
+  end
+
+  # Never disabled: the inert look is cosmetic, so the controller has to guard.
+  test "the keep button is never disabled" do
+    get appointment_desk_path
+
+    assert_select "input.pill--keep[disabled]", 0
+  end
+
+  # ---- keeping a visit -------------------------------------------------
+
+  test "keeping a visit freezes the numbers, the questions and the note" do
     post questions_path, params: { question: { text: "Ask about mornings" } }
     post questions_path, params: { question: { text: "Ask about basal" } }
 
@@ -107,16 +179,28 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
     assert_equal "Last 2 weeks", visit.period_label
     assert_equal "Increase basal overnight.", visit.agreed_text
     assert_equal [ "Ask about mornings", "Ask about basal" ], visit.question_lines
-    assert_equal "100%", visit.stats.find { it[:label] == "Time in range" }[:value]
-    assert_equal "6.7 mmol/L", visit.stats.find { it[:label] == "Average glucose" }[:value]
+    assert_equal 100, visit.snapshot.tir_target
+    assert_equal "6.7", card_value(visit, "Average glucose")
+    assert_equal "mmol/L", card_unit(visit, "Average glucose")
 
     assert_equal 0, Question.count, "the list is cleared for next time"
     assert_redirected_to appointment_desk_path(length: 14)
   end
 
+  # The pill used to read "Last 2 weeks" — relative to today, and therefore
+  # false on any record older than the window it names.
+  test "keeping a visit stores the real dates of the window it froze" do
+    post appointments_path, params: { agreed_text: "Kept.", length: 14 }
+
+    visit = Appointment.sole
+    assert_equal TODAY - 13, visit.window_start
+    assert_equal TODAY, visit.window_end
+    assert_equal "8 – 21 Aug", visit.snapshot.period
+  end
+
   # The M8 acceptance criterion.
-  test "an archived visit's numbers never move again" do
-    post appointments_path, params: { agreed_text: "Filed.", length: 14 }
+  test "a kept visit's numbers never move again" do
+    post appointments_path, params: { agreed_text: "Kept.", length: 14 }
     frozen = Appointment.sole.stats_snapshot
 
     # the data underneath changes completely
@@ -124,14 +208,13 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
     DayStat.find_each { DayStat.recompute(it.day, user: @user) }
 
     assert_equal frozen, Appointment.sole.reload.stats_snapshot
-    assert_equal "100%", Appointment.sole.stats.find { it[:label] == "Time in range" }[:value]
+    assert_equal 100, Appointment.sole.snapshot.tir_target
 
     get appointment_path(Appointment.sole)
-    assert_select ".snapshot-tile b", text: "100%"
-    assert_select ".meta", text: /They will not change/
+    assert_select ".stat-card__big b", text: "100"
   end
 
-  test "archiving with nothing to file is refused" do
+  test "keeping a visit with nothing to keep is refused" do
     assert_no_difference "Appointment.count" do
       post appointments_path, params: { agreed_text: "  ", length: 14 }
     end
@@ -140,7 +223,7 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
     assert_match(/Write down what they said/, flash[:alert])
   end
 
-  test "archiving with only questions and no note is allowed" do
+  test "keeping a visit with only questions and no note is allowed" do
     post questions_path, params: { question: { text: "Just this" } }
 
     assert_difference "Appointment.count", 1 do
@@ -151,24 +234,87 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
   end
 
   test "the period label follows the window the desk was showing" do
-    post appointments_path, params: { agreed_text: "Filed.", length: 90 }
+    post appointments_path, params: { agreed_text: "Kept.", length: 90 }
 
     assert_equal "Last 3 months", Appointment.sole.period_label
   end
 
+  # ---- one visit per day -----------------------------------------------
+
+  test "keeping a second visit on the same day amends the first" do
+    post appointments_path, params: { agreed_text: "First thought.", length: 14 }
+
+    assert_no_difference "Appointment.count" do
+      post appointments_path, params: { agreed_text: "Second thought.", length: 14 }
+    end
+
+    assert_equal "First thought.\nSecond thought.", Appointment.sole.agreed_text
+    assert_match(/Added to today's visit/, flash[:notice])
+  end
+
+  test "amending a visit adds its questions without moving the numbers" do
+    post questions_path, params: { question: { text: "First question" } }
+    post appointments_path, params: { agreed_text: "First.", length: 14 }
+    frozen = Appointment.sole.stats_snapshot
+
+    post questions_path, params: { question: { text: "Second question" } }
+    # A longer window would freeze different numbers if the amend re-froze them.
+    post appointments_path, params: { agreed_text: "", length: 90 }
+
+    visit = Appointment.sole
+    assert_equal [ "First question", "Second question" ], visit.question_lines
+    assert_equal frozen, visit.stats_snapshot, "the numbers a visit brought do not move"
+    assert_equal TODAY, visit.visited_on
+  end
+
+  test "a visit kept on a later day is its own record" do
+    post appointments_path, params: { agreed_text: "Yesterday.", length: 14 }
+    travel_to Time.utc(2026, 8, 22, 12)
+
+    assert_difference "Appointment.count", 1 do
+      post appointments_path, params: { agreed_text: "Today.", length: 14 }
+    end
+  end
+
   # ---- what happened last time ----------------------------------------
 
-  test "last time shows the note and offers to ask again" do
+  test "last time shows the date, the note and an offer to ask again" do
     post questions_path, params: { question: { text: "Ask about mornings" } }
     post appointments_path, params: { agreed_text: "Try a later dinner bolus.", length: 14 }
 
     get appointment_desk_path
 
     assert_select ".section-rule span", text: "Last time"
-    assert_select ".page-title", text: /You saw them on 21 August 2026/
-    assert_select ".note-text", text: "Try a later dinner bolus."
-    assert_select ".ask-again span", text: "Ask about mornings"
+    # "Saved", not "You saw them on": the stamp is the day it was written up.
+    assert_select ".last-time__head .meta", text: "Saved 21 Aug 2026"
+    assert_select ".visit-note p", text: "Try a later dinner bolus."
+    assert_select ".ask-again__text", text: "Ask about mornings"
     assert_select ".ask-again form[action^=?]", "/questions", minimum: 1
+  end
+
+  # Collapsed by default: after the first visit this is history, and history
+  # should not be the tallest thing on the screen.
+  test "last time starts collapsed and offers the whole record" do
+    post appointments_path, params: { agreed_text: "Noted.", length: 14 }
+
+    get appointment_desk_path
+
+    assert_select ".last-time__panel[hidden]"
+    assert_select "[data-disclosure-target=toggle]", text: "See what I noted"
+    assert_select ".last-time__panel a", text: "See the whole visit, with the numbers I brought"
+  end
+
+  # The newest visit used to be the only one you could not delete.
+  test "last time can be deleted" do
+    post appointments_path, params: { agreed_text: "Noted.", length: 14 }
+
+    get appointment_desk_path
+    assert_select ".last-time [data-controller~=confirm-twice] .last-time__remove", 0
+    assert_select ".last-time[data-controller~=confirm-twice] .last-time__remove"
+
+    assert_difference "Appointment.count", -1 do
+      delete appointment_path(Appointment.sole)
+    end
   end
 
   test "asking again puts the question back and says so" do
@@ -185,20 +331,46 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
 
   # ---- the archive -----------------------------------------------------
 
-  test "filed visits are listed newest first and can be opened" do
+  # It used to list every visit including the newest, so with one kept visit the
+  # same record appeared twice on one screen.
+  test "the archive holds everything older than last time" do
     post appointments_path, params: { agreed_text: "Older.", length: 14 }
     Appointment.sole.update!(visited_on: TODAY - 200)
     post appointments_path, params: { agreed_text: "Newer.", length: 14 }
 
     get appointment_desk_path
 
-    assert_select ".section-rule span", text: "Visits I have filed"
+    assert_select ".section-rule span", text: "Archive"
+    assert_select ".last-time__head .meta", text: "Saved 21 Aug 2026"
     rows = css_select(".archive-row__date").map(&:text).map(&:strip)
-    assert_equal [ "21 Aug 2026", "2 Feb 2026" ], rows
+    assert_equal [ "2 Feb 2026" ], rows, "the newest visit belongs to Last time"
   end
 
-  test "a filed visit can be deleted" do
-    post appointments_path, params: { agreed_text: "Filed.", length: 14 }
+  test "the archive stays hidden while there is only one kept visit" do
+    post appointments_path, params: { agreed_text: "Only one.", length: 14 }
+
+    get appointment_desk_path
+
+    assert_select ".section-rule span", text: "Archive", count: 0
+    assert_select ".archive-row", 0
+  end
+
+  # The row showed the span label it was filed with, which is the same mistake
+  # the snapshot pill was changed to fix.
+  test "an archive row shows the dates it froze, not a label relative to today" do
+    post appointments_path, params: { agreed_text: "Older.", length: 14 }
+    Appointment.sole.update!(visited_on: TODAY - 200)
+    post appointments_path, params: { agreed_text: "Newer.", length: 14 }
+
+    get appointment_desk_path
+
+    assert_select ".archive-row__period", text: "8 – 21 Aug"
+    assert_select ".archive-row__period", text: "Last 2 weeks", count: 0
+    assert_select ".archive-row__tir", text: "100% in range"
+  end
+
+  test "a kept visit can be deleted" do
+    post appointments_path, params: { agreed_text: "Kept.", length: 14 }
 
     assert_difference "Appointment.count", -1 do
       delete appointment_path(Appointment.sole)
@@ -208,26 +380,109 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
     assert_redirected_to appointment_desk_path
   end
 
-  test "the agreed note stays editable after filing, and autosaves" do
-    post appointments_path, params: { agreed_text: "First thought.", length: 14 }
-    visit = Appointment.sole
+  # ---- the record -----------------------------------------------------
 
-    patch appointment_path(visit), params: { appointment: { agreed_text: "Second thought." } },
-          as: :turbo_stream
-
-    assert_response :no_content
-    assert_equal "Second thought.", visit.reload.agreed_text
-  end
-
-  test "the questions on a filed visit are read-only" do
+  test "the record puts the words above the numbers" do
     post questions_path, params: { question: { text: "Frozen question" } }
-    post appointments_path, params: { agreed_text: "Filed.", length: 14 }
+    post appointments_path, params: { agreed_text: "What they said.", length: 14 }
 
     get appointment_path(Appointment.sole)
 
-    assert_select ".asked-line span", text: "Frozen question"
-    assert_select ".asked-line form", 0
+    body = response.body
+    assert_operator body.index("What I asked"), :<, body.index("Time in range")
+    assert_select ".visit-list li", text: "Frozen question"
+    assert_select ".visit-note p", text: "What they said."
+    assert_select ".visit__period", text: "Snapshot 8 – 21 Aug"
+    # The frozen presentation says it; the sentence did not have to.
+    assert_select ".meta", text: /They will not change/, count: 0
   end
+
+  test "the record is frozen — there is no way to edit the note" do
+    post appointments_path, params: { agreed_text: "First thought.", length: 14 }
+    visit = Appointment.sole
+
+    get appointment_path(visit)
+    # Scoped to the record itself: the layout has forms of its own.
+    assert_select ".card__body textarea", 0
+    assert_select ".card__body form", 0
+
+    # There is no PATCH route to reach any more.
+    patch appointment_path(visit), params: { appointment: { agreed_text: "Rewritten." } }
+    assert_response :not_found
+    assert_equal "First thought.", visit.reload.agreed_text
+  end
+
+  test "the record says so when a section is empty, rather than leaving a hole" do
+    post appointments_path, params: { agreed_text: "Only a note.", length: 14 }
+
+    get appointment_path(Appointment.sole)
+
+    assert_select ".visit-empty", text: "No questions this time."
+  end
+
+  test "the record says so when nothing was written down" do
+    post questions_path, params: { question: { text: "Only a question" } }
+    post appointments_path, params: { agreed_text: "", length: 14 }
+
+    get appointment_path(Appointment.sole)
+
+    assert_select ".visit-empty", text: "Nothing written down this time."
+  end
+
+  # ---- the statistics -------------------------------------------------
+
+  # The wide card takes the place the carbs card would have had.
+  test "a visit from someone who does not count carbs gets the wide insulin card" do
+    @user.update!(count_carbs: false)
+
+    post appointments_path, params: { agreed_text: "Kept.", length: 14 }
+    snapshot = Appointment.sole.snapshot
+
+    assert snapshot.wide_insulin?
+    assert_not snapshot.carbs?
+    assert_equal %w[Average\ glucose Variability Sensor\ wear], snapshot.cards.map(&:label)
+
+    get appointment_path(Appointment.sole)
+    assert_select ".stat-card--insulin .legend--left"
+    assert_select ".stat-card--insulin", text: /Insulin a day/
+  end
+
+  test "a visit from someone who counts carbs gets a carbs card and a compact insulin card" do
+    @user.update!(count_carbs: true)
+
+    post appointments_path, params: { agreed_text: "Kept.", length: 14 }
+    snapshot = Appointment.sole.snapshot
+
+    assert_not snapshot.wide_insulin?
+    assert snapshot.carbs?
+    assert_includes snapshot.cards.map(&:label), "Insulin a day"
+    assert_includes snapshot.cards.map(&:label), "Carbs a day"
+
+    get appointment_path(Appointment.sole)
+    assert_select ".stat-card--insulin", 0
+    assert_select ".stat-card__number--carb"
+  end
+
+  # An absent metric is absent, not zero: "0%" in orange reads as a bad result
+  # invented out of missing data.
+  test "a metric with no data behind it is left out rather than frozen as zero" do
+    post appointments_path, params: { agreed_text: "Kept.", length: 14 }
+
+    labels = Appointment.sole.snapshot.cards.map(&:label)
+
+    assert_not_includes labels, "Time in automated", "no automated delivery was recorded"
+    assert_not_includes labels, "Carbs a day", "this user does not count carbs"
+  end
+
+  test "the record colours variability against the 36% threshold" do
+    post appointments_path, params: { agreed_text: "Kept.", length: 14 }
+
+    card = Appointment.sole.snapshot.cards.find { it.label == "Variability" }
+
+    assert_equal "green", card.tone, "a flat fortnight is well inside 36%"
+  end
+
+  # ---- the rest -------------------------------------------------------
 
   test "the appointment text is encrypted at rest" do
     post questions_path, params: { question: { text: "A private worry" } }
@@ -248,6 +503,7 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to new_session_path
   end
+
   # Chrome was offering its own saved-values bubble over the page.
   test "the desk's fields do not ask the browser for suggestions" do
     get appointment_desk_path
@@ -255,11 +511,15 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
     assert_select "input[name='question[text]'][autocomplete=off]"
     assert_select "textarea[name=agreed_text][autocomplete=off]"
   end
+
   test "the desk says what it wants in the words we chose" do
     get appointment_desk_path
 
-    assert_select "input[name='question[text]'][placeholder=?]", "Add question for your clinician"
-    assert_select ".section-rule span", text: "After the clinic visit"
+    assert_select "input[name='question[text]'][placeholder=?]",
+                  "Something you keep meaning to ask your nurse or doctor"
+    assert_select "textarea[name=agreed_text][placeholder=?]",
+                  "What did they change, and what do you want to remember they said?"
+    assert_select "input.pill--keep[value=?]", "Keep this visit"
   end
 
   # An empty column child still takes a gap, which left a hole between the
@@ -269,4 +529,9 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
 
     assert_select "#questions .stack-2", 0
   end
+
+  private
+
+  def card_value(visit, label) = visit.snapshot.cards.find { it.label == label }&.value
+  def card_unit(visit, label) = visit.snapshot.cards.find { it.label == label }&.unit
 end

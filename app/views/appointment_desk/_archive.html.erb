@@ -1,13 +1,18 @@
+<%# Everything older than "Last time". Date, how much data, how it went — enough
+    to find a visit in a list of thirty without opening any of them. %>
 <div class="stack stack-4">
-  <%= render "shared/section_rule", label: "Visits I have filed" %>
+  <%= render "shared/section_rule", label: "Archive" %>
 
   <div class="stack stack-2">
     <% visits.each do |visit| %>
       <div class="archive-row" data-controller="confirm-twice">
         <%= link_to appointment_path(visit), class: "archive-row__open" do %>
           <span class="archive-row__date"><%= l visit.visited_on, format: "%-d %b %Y" %></span>
-          <span class="archive-row__period"><%= visit.period_label %></span>
-          <span class="archive-row__tir"><%= visit.tir_stat || "—" %> in range</span>
+          <%# The stored dates, not the span label it was filed with: "Last 2
+              weeks" on a visit from March is the same mistake the snapshot pill
+              was changed to fix (SPEC §8.5). %>
+          <span class="archive-row__period"><%= visit.snapshot.period %></span>
+          <span class="archive-row__tir"><%= visit.snapshot.tir_label || "—" %></span>
           <%# Empty until the ✕ is armed: the same slot, in the same place, on
               both this row and a report's. %>
           <span class="archive-row__ask" data-confirm-twice-target="label"></span>

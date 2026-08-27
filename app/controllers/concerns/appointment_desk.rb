@@ -6,11 +6,13 @@ module AppointmentDesk
 
   def load_desk
     @questions = Question.ordered.to_a
-    @archive = Appointment.newest_first.to_a
-    @last_visit = @archive.first
-    aggregate = Glucose::Aggregate.for_window(@window)
-    @snapshot = Appointments::Snapshot.new(@window, user: Current.user, aggregate: aggregate)
-    @rail = Rail.new(aggregate, units: Current.user.units,
+    filed = Appointment.newest_first.to_a
+    # "Last time" is the most recent visit; "Archive" is everything older. The
+    # archive used to list all of them, so with one filed visit the same record
+    # appeared twice on one screen (SPEC §8.5).
+    @last_visit = filed.first
+    @older_visits = filed.drop(1)
+    @rail = Rail.new(Glucose::Aggregate.for_window(@window), units: Current.user.units,
                      low: Current.user.low_mgdl, high: Current.user.high_mgdl)
   end
 end

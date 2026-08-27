@@ -25,6 +25,11 @@ class Report < ApplicationRecord
 
   encrypts :questions_snapshot
 
+  # One question as the report froze it. A question already ticked off prints
+  # ticked, so someone holding the paper in the room can see what they have
+  # already covered rather than being invited to ask it again.
+  Ask = Struct.new(:text, :done, keyword_init: true)
+
   validates :title, presence: true
   validates :period_start, :period_end, presence: true
   validate  :at_least_one_section
@@ -54,9 +59,31 @@ class Report < ApplicationRecord
 
   def days = (period_end - period_start).to_i + 1
 
-  def question_lines = questions_snapshot.to_s.lines.map(&:strip).reject(&:empty?)
+  def question_lines
+    frozen_asks.filter_map do |ask|
+      text = ask[:text].to_s.strip
+      Ask.new(text: text, done: ask[:done]) if text.present?
+    end
+  end
 
   private
+
+  # Two shapes. Reports made from Appointments 2.0 onward freeze JSON carrying
+  # each question's ticked state; older ones stored one bare line per question,
+  # which reads back as nothing ticked — which is what those reports showed.
+  def frozen_asks
+    raw = questions_snapshot.to_s
+    return [] if raw.blank?
+
+    parsed = begin
+      JSON.parse(raw)
+    rescue JSON::ParserError
+      nil
+    end
+
+    return parsed.map { { text: it["text"], done: it["done"] == true } } if parsed.is_a?(Array)
+    raw.lines.map { { text: it, done: false } }
+  end
 
   def at_least_one_section
     errors.add(:sections, "need at least one section") if toggles.values.none?

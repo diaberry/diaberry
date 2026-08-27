@@ -50,7 +50,8 @@ Rails.application.routes.draw do
   resources :questions, only: [ :create, :update, :destroy ] do
     patch :move, on: :member
   end
-  resources :appointments, only: [ :create, :show, :update, :destroy ]
+  # No :update — a filed visit is frozen, note included (APPOINTMENTS-2.0.md §8.3).
+  resources :appointments, only: [ :create, :show, :destroy ]
 
   resources :reports, only: [ :index, :new, :create, :show, :destroy ]
 

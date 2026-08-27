@@ -1,0 +1,18 @@
+<%# Three states, no JavaScript (SPEC §8.5).
+
+    The server knows the half that is persisted — whether any question exists,
+    and whether they are all ticked off. CSS knows the half that is live: the
+    note has text the moment its placeholder stops showing, which
+    `.keep-form:has(.keep-form__note:not(:placeholder-shown))` picks up without
+    a round trip.
+
+    Never `disabled`: CSS cannot undo that attribute, so the inert look is
+    cosmetic and `AppointmentsController#create` is the backstop for pressing
+    it with nothing to keep. The green is advice, not a gate. %>
+<% asked_everything = questions.any? && questions.all?(&:done) %>
+<%= submit_tag "Keep this visit",
+      id: "keep-visit",
+      name: nil,
+      class: class_names("pill", "pill--keep",
+                         "is-available" => questions.any?,
+                         "is-ready" => asked_everything) %>

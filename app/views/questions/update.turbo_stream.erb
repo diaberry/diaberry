@@ -1,12 +1,22 @@
-<%# Only the list is replaced, so notes typed elsewhere on the desk survive. %>
+<%# The list is replaced, so notes typed elsewhere on the desk survive. %>
 <%= turbo_stream.replace "questions" do %>
   <%= render "questions/list", questions: @questions %>
+<% end %>
+
+<%# Ticking the last question off is what turns "Keep this visit" green, so the
+    button comes back with the list. Only the button — replacing the whole
+    section would take the half-typed note with it (SPEC §8.5). %>
+<%= turbo_stream.replace "keep-visit" do %>
+  <%= render "appointment_desk/keep_button", questions: @questions %>
 <% end %>
 
 <%# "Ask again" flips to "On my list", so last time is refreshed too. It holds
     nothing the user is typing. %>
 <% if @last_visit %>
   <%= turbo_stream.replace "last-time" do %>
-    <%= render "appointment_desk/last_time", visit: @last_visit, questions: @questions %>
+    <%# "Ask again" is inside the panel, so the panel has to come back open or it
+        shuts under the hand that just used it. %>
+    <%= render "appointment_desk/last_time", visit: @last_visit, questions: @questions,
+          open: params[:last_open].present? %>
   <% end %>
 <% end %>

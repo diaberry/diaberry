@@ -1,9 +1,11 @@
 <section class="report__section" data-print="break">
   <%= render "shared/section_rule", label: "What I want to ask" %>
-  <% lines.each do |line| %>
-    <div class="asked-line">
-      <span class="asked-line__box" aria-hidden="true"></span>
-      <span><%= line %></span>
+  <% lines.each do |ask| %>
+    <%# A question already ticked off prints ticked. The text is not struck
+        through: on paper you still want to read what was asked. %>
+    <div class="asked-line <%= "asked-line--done" if ask.done %>">
+      <span class="asked-line__box" aria-hidden="true"><%= "✓" if ask.done %></span>
+      <span><%= ask.text %></span>
     </div>
   <% end %>
 </section>

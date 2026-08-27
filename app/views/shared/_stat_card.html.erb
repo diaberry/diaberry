@@ -1,0 +1,13 @@
+<%# A white label/value/unit card, matching the right rail's tiles. The tone is
+    a semantic name frozen with the record, not a colour: a variability of 33%
+    was good against the 36% threshold that applied at the time, and stays
+    good. %>
+<div class="stat-card">
+  <span class="stat-card__label"><%= card.label %></span>
+  <span class="stat-card__value">
+    <b class="stat-card__number stat-card__number--<%= card.tone %>"><%= card.value %></b>
+    <% if card.unit.present? %>
+      <span class="stat-card__unit"><%= card.unit %></span>
+    <% end %>
+  </span>
+</div>

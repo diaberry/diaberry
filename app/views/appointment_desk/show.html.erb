@@ -7,17 +7,21 @@
   <div class="card" data-print="page">
     <%= render "shared/tabs", active: :appointments %>
 
+    <%# The order follows the day: you write the questions before you go in, the
+        note straight after, and the previous visit is reference material.
+        Reference does not belong between the two things you came to do
+        (SPEC §8.5). %>
     <div class="card__body view-rise stack stack-8">
       <%= render "questions/list", questions: @questions %>
+
+      <%= render "appointment_desk/what_they_told_me", questions: @questions %>
 
       <% if @last_visit %>
         <%= render "appointment_desk/last_time", visit: @last_visit, questions: @questions %>
       <% end %>
 
-      <%= render "appointment_desk/after_visit", snapshot: @snapshot, questions: @questions %>
-
-      <% if @archive.any? %>
-        <%= render "appointment_desk/archive", visits: @archive %>
+      <% if @older_visits.any? %>
+        <%= render "appointment_desk/archive", visits: @older_visits %>
       <% end %>
     </div>
   </div>
