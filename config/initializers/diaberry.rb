@@ -9,6 +9,11 @@ module Diaberry
 
   VERSION = Rails.root.join("VERSION").then { |f| f.exist? ? f.read.strip : "0.0.0" }
 
+  # The address this instance answers on, and the one every link and every
+  # upload target is built from (SPEC §6.6). Read in three places that must
+  # agree: the setup link, the recovery link, and the address an AID uploads to.
+  def self.origin = ENV.fetch("APP_ORIGIN") { "http://localhost:3000" }
+
   # How long one sign-in is worth (SPEC §6.1). Read in two places that must
   # agree: the cookie's own expiry, set in config/initializers/session_store.rb,
   # and Device::MAX_AGE, which is what actually decides on every request. The

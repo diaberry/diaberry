@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_29_120001) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_29_120002) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -218,6 +218,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_29_120001) do
     t.index ["day", "occurred_at"], name: "index_treatments_on_day_and_occurred_at"
     t.index ["source_uid"], name: "index_treatments_on_source_uid", unique: true
     t.check_constraint "kind IN ('bolus', 'smb', 'carbs', 'temp_basal', 'profile_basal', 'note', 'other')", name: "treatments_kind_is_known"
+  end
+
+  create_table "upload_credentials", force: :cascade do |t|
+    t.datetime "claimed_at"
+    t.datetime "created_at", null: false
+    t.datetime "last_upload_at"
+    t.string "last_upload_device"
+    t.datetime "rotated_at"
+    t.text "sha1_form_digest", null: false
+    t.text "sha512_form_digest", null: false
+    t.datetime "updated_at", null: false
   end
 
   create_table "users", force: :cascade do |t|

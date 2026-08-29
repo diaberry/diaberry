@@ -46,9 +46,7 @@ class SetupLink
 
     private
 
-    def origin
-      ENV.fetch("APP_ORIGIN") { "http://localhost:3000" }
-    end
+    def origin = Diaberry.origin
 
     def verifier
       Rails.application.message_verifier(TOKEN_PURPOSE)

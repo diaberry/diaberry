@@ -297,6 +297,22 @@ Question, Appointment, Report — all global (single-user app, no user_id needed
 beyond users/passkeys/connection; keep them user-less for simplicity)
 ```
 
+### 3.13 `upload_credentials` — at most one row
+
+```
+sha1_form_digest    text     🔒, not null — SHA256(SHA1_hex(password))
+sha512_form_digest  text     🔒, not null — SHA256(SHA512_hex(password))
+claimed_at          datetime (nullable) — NULL = minted by the wizard, no account yet
+rotated_at          datetime (nullable)
+last_upload_at      datetime (nullable) — bumped on every accepted write, at most once a minute
+last_upload_device  string   (nullable) — `device` of the newest document that named one
+```
+
+- The password an AID uploads with, in Default mode (§6.6). One row, the way `users` is one row: there is one upload door and one key to it, and a `before_create` raises `"Diaberry holds one upload password"` rather than let a second key exist that nobody can see or revoke.
+- **The plaintext is never stored.** What a client sends in `api-secret` is `SHA1_hex(password)` (Trio and Loop) or `SHA512_hex(password)` (Nightscout also accepts this), so the row holds the SHA-256 of each of those two forms and `UploadCredential.authenticate` compares the digest of what arrived, in constant time, against both. A stolen database therefore cannot be replayed as a header.
+- The plaintext exists only in the moment it is minted: `UploadCredential.mint!` and `#rotate!` return it, the screen prints it once, and the only way back is a new one. Rotating invalidates the old password immediately — uploads stop until the new one is pasted into the app, which is what makes ✕ a real revocation.
+- `claimed_at` is nil while the wizard holds the row: the credential is minted before the account exists, so the AID can be pointed at Diaberry and already be uploading by the time the last question is answered (§8.1). A pending row is replaced by the next `mint!` and claimed by the end of onboarding.
+
 ---
 
 ## 4. Glucose math & conventions
@@ -636,6 +652,23 @@ The accurate sentence, and the one the README must carry: *encrypted against a s
 - Nightscout URL validated http(s), and the sync job never follows redirects off the configured host.
 - Logs filter `api_secret`, WebAuthn payloads, and all 🔒 params (`config.filter_parameters`).
 - Delete account = destroy user, passkeys, connection, **all** tables' rows, Active Storage blobs, then `VACUUM` — inside one console-safe method `Account.erase!` used by the controller (§8.7.8).
+
+### 6.6 Credential classes
+
+Beside passkeys (§6.1) and device sessions (§3.2b), Default mode adds four kinds of secret. All are long, random and **hashed at rest**; all appear in a list and are removable in one tap.
+
+| Kind | URL shape | Who holds it | Lifetime | Revocation |
+|---|---|---|---|---|
+| **Upload password** (§3.13) | address = the app's own origin; password `kq7f-8w2d-3m2p` | the AID app | until a new one is asked for | a new password invalidates the old immediately; uploads stop until it is pasted in |
+| **Share token** (person or device) | `/b/<token>` — the address *is* the password | the follower app or display | an opened link lives until removed; an unopened one dies at 7 days | ✕ on the row, and the next request gets nothing |
+| **Invite** (person) | `/i/<token>` — a web page | sent to the person however the owner likes | 7 days to open; once revealed, re-openable on that browser for 15 minutes | a new invite resets the same row to waiting |
+| **Self-link** (owner's second device) | `/d/<token>`, `/s/<token>` — a web page, also carried in a QR code | the owner | 7 days to open; 15 minutes once revealed, same browser | — |
+
+**Minting and hashing** (`Beacon::Secret`). Every value is drawn from a 32-symbol alphabet, `abcdefghijkmnpqrstuvwxyz23456789`, with `l`, `o`, `0` and `1` left out so a link read aloud or copied off a screen cannot become a different link.
+
+- **Tokens** are 16 characters (80 bits). They are looked up by `token_digest = SHA256(token)` in an indexed, unique, unencrypted column: a digest of a random token is safe to index, and it has to be, because the lookup is by equality and non-deterministic encryption cannot answer that.
+- **The upload password** is three groups of four (60 bits, above the twelve characters Nightscout itself insists on). It is never stored in any form a client could send: the two `api-secret` forms are hashed again with SHA-256 into the two 🔒 columns of §3.13.
+- **Every comparison is constant time** (`ActiveSupport::SecurityUtils.secure_compare`), and both stored forms are always compared, so the answer takes the same time whichever form arrived and whichever one failed. The SHA-1 form is compared case-insensitively, as Nightscout does.
 
 ---
 

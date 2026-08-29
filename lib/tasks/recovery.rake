@@ -5,7 +5,7 @@ namespace :diaberry do
     abort "There is no account yet — open the app and set one up." if user.nil?
 
     token = Recovery.mint(user)
-    origin = ENV.fetch("APP_ORIGIN") { "http://localhost:3000" }
+    origin = Diaberry.origin
 
     puts ""
     puts "Open this within 15 minutes, on the device you want to add:"
