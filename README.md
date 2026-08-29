@@ -544,15 +544,10 @@ and free of manual steps — a release that needs a human is not a release
 this project can ship. `:<version>` tags are immutable; `:edge` and
 `:stable` move.
 
-**For now, one branch.** While a single person builds this in a private
-repo, main is the workshop too: CI-green pushes to main publish `:edge` the
-same way, and the ritual above simply is not used yet. It begins the day
-the dev branch is created (`git branch dev && git push -u origin dev`) —
-nothing else needs changing.
-
-When that day comes, two bits of one-time setup. First, protect main —
-note GitHub does not enforce rulesets on a free-plan *private* repo, so
-this only bites once the repo is public or in a paid organization. Second,
+Two bits of one-time setup remain, for the day main gets a real ruleset.
+First, protect main — note GitHub does not enforce rulesets on a free-plan
+*private* repo, so this only bites once the repo is public or in a paid
+organization. Second,
 because a personal account cannot put GitHub's own Actions app on a
 ruleset's bypass list, Promote pushes past the protection with
 `PROMOTE_TOKEN`: a fine-grained personal access token (Contents: read and
