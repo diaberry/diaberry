@@ -2,7 +2,7 @@
      data-action="pointermove->chart-scrub#hover pointerleave->chart-scrub#leave">
   <div class="chart-block__head">
     <span>Bolus <b>units</b></span>
-    <b><%= bolus.note %></b>
+    <b><%= bolus.note(today: marker.today?) %></b>
   </div>
 
   <svg class="chart chart--bolus" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::BolusBars::HEIGHT %>"

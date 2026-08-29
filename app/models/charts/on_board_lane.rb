@@ -27,9 +27,11 @@ module Charts
     # minutes (NIGHTSCOUT-DATA.md §4). Past that the loop was not reporting,
     # and the lane says so by leaving the plot empty rather than joining up.
     GAP_MIN = 15
-    # Never scale to less than this, or one small dose fills the plot.
-    MIN_INSULIN_SCALE = 1.0
-    MIN_CARB_SCALE = 10.0
+    # Never scale to less than this, or one small dose fills the plot and a
+    # quiet afternoon looks like a crisis. Four units and sixty grams are an
+    # ordinary meal's worth, so a day under them reads as the small day it was.
+    MIN_INSULIN_SCALE = 4.0
+    MIN_CARB_SCALE = 60.0
     CARB_SCALE_STEP = 10.0
 
     attr_reader :carbs

@@ -91,13 +91,16 @@ class Charts::BasalPathTest < ActiveSupport::TestCase
 
   # ---- chart geometry (SPEC §8.3.3) --------------------------------------
 
-  test "the scale is 0 to 2.6 U/hr unless the day went higher" do
+  # The axis follows the day rather than a fixed ceiling: on someone whose basal
+  # never passes 0.4 a fixed 2.6 drew a flat line along the floor and hid the
+  # shape the chart is for (SPEC §8.3.3).
+  test "the scale is the day's own maximum, rounded up to a half unit" do
     ordinary = Charts::BasalPath.new(DAY, timezone: "UTC", profile: @profile, temp_basals: [])
-    assert_equal 2.6, ordinary.scale
+    assert_in_delta 1.5, ordinary.scale, 0.001
 
     busy = Charts::BasalPath.new(DAY, timezone: "UTC", profile: @profile,
                                  temp_basals: [ temp(0, 3.4, 60) ])
-    assert_equal 3.4, busy.scale
+    assert_in_delta 3.5, busy.scale, 0.001
   end
 
   test "zero sits on the baseline and the scale at the top of the plot" do
@@ -204,5 +207,27 @@ class Charts::BasalPathTest < ActiveSupport::TestCase
     finished = Charts::NowMarker.new(day, today: day + 1, timezone: "UTC")
     assert_nil path.rate_now(finished)
     assert_nil path.rate_now(nil)
+  end
+
+  test "the ceiling follows the day's maximum in half-unit steps" do
+    path = Charts::BasalPath.new(DAY, timezone: "UTC", profile: @profile,
+                                 temp_basals: [ temp(0, 1.7, 60) ])
+
+    assert_in_delta 2.0, path.ceiling, 0.001
+    assert_equal [ "2.0", "0" ], path.axis_labels.map { it[:label] }
+  end
+
+  test "a quiet day still gets a half-unit ceiling" do
+    quiet = BasalProfile.create!(starts_at: @midnight - 40.days, source_uid: "p-quiet",
+                                 schedule: [ { "minutes" => 0, "rate" => 0.1 } ])
+    path = Charts::BasalPath.new(DAY, timezone: "UTC", profile: quiet, temp_basals: [])
+
+    assert_in_delta 0.5, path.ceiling, 0.001
+  end
+
+  test "a day with no basal at all still has a scale to draw against" do
+    path = Charts::BasalPath.new(DAY, timezone: "UTC", profile: nil, temp_basals: [])
+
+    assert_in_delta 0.5, path.ceiling, 0.001
   end
 end

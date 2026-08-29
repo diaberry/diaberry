@@ -26,6 +26,20 @@
       <text x="40" y="<%= guide[:y] + 4 %>" class="chart__axis"><%= guide[:label] %></text>
     <% end %>
 
+    <%# The top of the scale is labelled only on a day something went past it,
+        so the axis never claims a reading was 18.0 when the sensor said 24. %>
+    <% if trace.axis_top_label %>
+      <text x="40" y="16" class="chart__axis"><%= trace.axis_top_label %></text>
+    <% end %>
+
+    <%# Off the scale, at either end: a caret at the edge rather than a dot
+        pinned to it, which would read as a plateau the day never had. %>
+    <% trace.carets.each do |caret| %>
+      <text x="<%= caret[:x] %>" y="<%= caret[:edge] == :top ? 13 : 199 %>"
+            class="chart__caret" fill="<%= caret[:fill] %>"
+            text-anchor="middle"><%= caret[:edge] == :top ? "^" : "v" %></text>
+    <% end %>
+
     <%# Moved by setting its x, so the geometry stays in the viewBox. %>
     <line class="chart-crosshair" data-chart-crosshair x1="0" x2="0" y1="8" y2="204"
           stroke="var(--ink-300)" stroke-width="1" hidden/>

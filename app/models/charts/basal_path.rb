@@ -53,10 +53,15 @@ module Charts
     TOP = 8
     BASELINE = 90
     FULL_HEIGHT = 78
-    DEFAULT_SCALE = 2.6
+    # The axis follows the day rather than a fixed 2.6 U/hr: on someone whose
+    # basal never passes 0.4 a fixed ceiling drew a flat line along the floor,
+    # and the shape of the day - which is what the chart is for - was invisible.
+    # Half-unit steps so the number at the top is one a person would say.
+    SCALE_STEP = 0.5
 
-    # 0 to 2.6 U/hr, raised if the day went above that.
-    def scale = [ DEFAULT_SCALE, max_rate ].max
+    def ceiling = [ (max_rate / SCALE_STEP).ceil * SCALE_STEP, SCALE_STEP ].max
+
+    def scale = ceiling
 
     def y(rate) = (BASELINE - [ rate / scale, 1.0 ].min * FULL_HEIGHT).round(1)
 

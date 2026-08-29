@@ -48,7 +48,9 @@ class Charts::DayTraceTest < ActiveSupport::TestCase
   end
 
   test "each dot is coloured by its own bucket" do
-    points = trace([ reading(0, 40), reading(5, 60), reading(10, 120),
+    # 300 mg/dL rather than higher: past 18 mmol/L a reading is a caret at the
+    # edge, not a dot, so it would not be in `points` to be coloured.
+    points = trace([ reading(0, 50), reading(5, 60), reading(10, 120),
                      reading(15, 200), reading(20, 300) ]).points
 
     assert_equal Glucose::Buckets::KEYS.map { Glucose::Buckets.fill(it) },
@@ -157,7 +159,48 @@ class Charts::DayTraceTest < ActiveSupport::TestCase
     travel_back
   end
 
+  # ---- the axis ends (SPEC §8.3.1) --------------------------------------
+
+  test "a reading above 18 mmol is a caret, not a pinned point" do
+    trace = Charts::DayTrace.new(
+      [ reading_at(60, 126), reading_at(120, 340), reading_at(180, 40) ],
+      low: 70.0, high: 180.0, units: "mmol", timezone: "UTC"
+    )
+
+    assert_equal 1, trace.points.length, "only the reading inside the scale is plotted"
+    assert_equal 2, trace.carets.length
+
+    top = trace.carets.find { it[:edge] == :top }
+    bottom = trace.carets.find { it[:edge] == :bottom }
+
+    assert_in_delta Charts::DayGeometry.x(120), top[:x], 0.001
+    assert_in_delta Charts::DayGeometry.x(180), bottom[:x], 0.001
+    assert_equal Glucose::Buckets.fill(:vhigh), top[:fill]
+    assert_equal Glucose::Buckets.fill(:vlow), bottom[:fill]
+  end
+
+  test "the top label becomes 18+ only when a caret exists" do
+    inside = Charts::DayTrace.new([ reading_at(60, 126) ], low: 70.0, high: 180.0,
+                                  units: "mmol", timezone: "UTC")
+    assert_empty inside.carets
+    assert_nil inside.axis_top_label
+
+    over = Charts::DayTrace.new([ reading_at(60, 340) ], low: 70.0, high: 180.0,
+                                units: "mmol", timezone: "UTC")
+    assert_equal "18+", over.axis_top_label
+
+    mgdl = Charts::DayTrace.new([ reading_at(60, 340) ], low: 70.0, high: 180.0,
+                                units: "mgdl", timezone: "UTC")
+    assert_equal "324+", mgdl.axis_top_label
+  end
+
   private
+
+  def reading_at(minute, value_mgdl)
+    day = Date.new(2026, 8, 20)
+    GlucoseReading.new(measured_at: day.in_time_zone("UTC").beginning_of_day + minute.minutes,
+                       value_mgdl: value_mgdl, day: day)
+  end
 
   NOW = Time.utc(2026, 8, 21, 14, 30)
 

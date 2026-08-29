@@ -243,4 +243,30 @@ class Charts::OnBoardLaneTest < ActiveSupport::TestCase
 
     assert_equal({ iob: nil, cob: nil }, lane.now_values)
   end
+
+  test "IOB has a four-unit floor" do
+    day = Date.new(2026, 8, 20)
+    midnight = day.in_time_zone("UTC").beginning_of_day
+
+    quiet = Charts::OnBoardLane.new(day, timezone: "UTC",
+                                    samples: [ [ midnight + 1.hour, 0.8, 0.0 ] ])
+    assert_in_delta 4.0, quiet.insulin_top, 0.001
+
+    busy = Charts::OnBoardLane.new(day, timezone: "UTC",
+                                   samples: [ [ midnight + 1.hour, 6.3, 0.0 ] ])
+    assert_in_delta 7.0, busy.insulin_top, 0.001
+  end
+
+  test "COB has a sixty-gram floor" do
+    day = Date.new(2026, 8, 20)
+    midnight = day.in_time_zone("UTC").beginning_of_day
+
+    quiet = Charts::OnBoardLane.new(day, timezone: "UTC",
+                                    samples: [ [ midnight + 1.hour, 1.0, 12.0 ] ])
+    assert_in_delta 60.0, quiet.carb_scale, 0.001
+
+    busy = Charts::OnBoardLane.new(day, timezone: "UTC",
+                                   samples: [ [ midnight + 1.hour, 1.0, 84.0 ] ])
+    assert_in_delta 90.0, busy.carb_scale, 0.001
+  end
 end

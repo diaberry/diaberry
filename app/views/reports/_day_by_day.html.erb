@@ -28,6 +28,12 @@
                     fill="<%= point.fill %>"/>
           <% end %>
         </svg>
+        <svg class="chart" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> 58" role="presentation">
+          <path d="<%= page.basal.area_path %>" fill="var(--tint-cool-blue)"
+                transform="scale(1, 0.53)"/>
+          <path d="<%= page.basal.step_path %>" fill="none" stroke="var(--blue-400)"
+                stroke-width="2.4" transform="scale(1, 0.53)"/>
+        </svg>
         <svg class="chart" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> 60" role="presentation">
           <line x1="46" y1="56" x2="1000" y2="56" stroke="var(--warm-300)" stroke-width="1"/>
           <% page.bolus.bars.each do |bar| %>
@@ -35,12 +41,6 @@
                   width="<%= bar.width %>" height="<%= (bar.height * 0.5).round(1) %>"
                   fill="<%= bar.fill %>"/>
           <% end %>
-        </svg>
-        <svg class="chart" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> 58" role="presentation">
-          <path d="<%= page.basal.area_path %>" fill="var(--tint-cool-blue)"
-                transform="scale(1, 0.53)"/>
-          <path d="<%= page.basal.step_path %>" fill="none" stroke="var(--blue-400)"
-                stroke-width="2.4" transform="scale(1, 0.53)"/>
         </svg>
       </div>
     </div>

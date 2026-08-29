@@ -83,16 +83,19 @@ class Charts::BolusBarsTest < ActiveSupport::TestCase
     assert_equal 4.0, subject.scale
   end
 
-  test "the note keeps automated insulin visible without counting it as a bolus" do
+  # The note is one number: every unit that went in. A count of doses is a fact
+  # about the pump rather than about the day, and on an AID the automated ones
+  # make it a number nobody could act on (SPEC §8.3.2).
+  test "automated insulin is part of the total, not a clause of its own" do
     subject = bars_for([ bolus(100, 4.0), automated(200, 0.25), automated(300, 0.35) ])
 
-    assert_equal "1 bolus · 4.0 U · 0.6 U automated", subject.note
+    assert_equal "4.6 U", subject.note
   end
 
   test "a day of nothing but automated delivery still says what happened" do
     subject = bars_for([ automated(100, 0.24) ])
 
-    assert_equal "0.2 U automated", subject.note
+    assert_equal "0.2 U", subject.note
     assert subject.any?
   end
 
@@ -106,9 +109,9 @@ class Charts::BolusBarsTest < ActiveSupport::TestCase
     assert_equal "no boluses", subject.note
   end
 
-  test "the note counts the doses and totals the units" do
-    assert_equal "1 bolus · 4.0 U", bars_for([ bolus(100, 4.0) ]).note
-    assert_equal "2 boluses · 10.5 U", bars_for([ bolus(100, 4.0), bolus(200, 6.5) ]).note
+  test "the note totals the units" do
+    assert_equal "4.0 U", bars_for([ bolus(100, 4.0) ]).note
+    assert_equal "10.5 U", bars_for([ bolus(100, 4.0), bolus(200, 6.5) ]).note
   end
 
   test "the axis is labelled with the scale and zero" do
@@ -123,5 +126,22 @@ class Charts::BolusBarsTest < ActiveSupport::TestCase
     subject = bars_for([ bolus(800, 2.0), bolus(100, 3.0) ])
 
     assert_equal [ 100, 800 ], subject.bars.map(&:minute)
+  end
+
+  test "the note is the total, with so far on today" do
+    bars = bars_for([ bolus(480, 6.0), automated(720, 4.5) ])
+
+    assert_equal "10.5 U", bars.note
+    assert_equal "10.5 U so far", bars.note(today: true)
+
+    assert_equal "no boluses", bars_for([]).note
+  end
+
+  test "the bars scale to every dose, automated included" do
+    bars = bars_for([ bolus(480, 2.0), automated(720, 9.0) ])
+
+    assert_in_delta 9.0, bars.scale, 0.001
+    tall = bars.bars.max_by(&:height)
+    assert tall.automatic?, "the largest dose sets the scale whoever gave it"
   end
 end

@@ -42,18 +42,44 @@ module Charts
     end
 
     def points
-      @points ||= minute_values.map do |minute, value|
+      @points ||= minute_values.filter_map do |minute, value|
+        next nil unless value.between?(V_MIN_MGDL, V_MAX_MGDL)
+
         Point.new(
           x: DayGeometry.x(minute),
           y: y(value),
-          fill: Glucose::Buckets.fill(Glucose::Buckets.classify(value, low: @low, high: @high)),
+          fill: fill_for(value),
           minute: minute,
           value_mgdl: value
         )
       end
     end
 
+    # A reading off the top or the bottom of the scale. Drawn as a caret at the
+    # edge rather than a dot pinned to it: a pinned dot says 18.0 when the
+    # sensor said 24, and three of them in a row would read as a plateau the
+    # day never had (SPEC §8.3.1).
+    def carets
+      @carets ||= minute_values.filter_map do |minute, value|
+        next nil if value.between?(V_MIN_MGDL, V_MAX_MGDL)
+
+        { x: DayGeometry.x(minute), edge: value > V_MAX_MGDL ? :top : :bottom,
+          fill: fill_for(value) }
+      end
+    end
+
+    # A label at the very top of the scale, and only on a day something went
+    # past it — on an ordinary day the axis is the three guides it always was.
+    def axis_top_label
+      return nil if carets.none? { it[:edge] == :top }
+      "#{Glucose::Units.format(V_MAX_MGDL, units: @units).sub(/\.0\z/, "")}+"
+    end
+
     def any? = @readings.any?
+
+    def fill_for(value_mgdl)
+      Glucose::Buckets.fill(Glucose::Buckets.classify(value_mgdl, low: @low, high: @high))
+    end
 
     def last_point = points.last
 
@@ -67,15 +93,17 @@ module Charts
     # The pill against the marker. Nil unless the day is today and has a
     # reading in it.
     def now_pill
-      return nil if @marker.nil? || @marker.cut_minute.nil? || last_point.nil?
+      return nil if @marker.nil? || @marker.cut_minute.nil?
 
-      value_mgdl = last_point.value_mgdl
+      value_mgdl = newest_value_mgdl
+      return nil if value_mgdl.nil?
+
       over_ceiling = value_mgdl >= SENSOR_CEILING_MGDL
 
       NowPill.new(
         value: over_ceiling ? "HIGH" : Glucose::Units.format(value_mgdl, units: @units),
         qualifier: over_ceiling ? ceiling_qualifier : age_qualifier,
-        fill: stale? ? "var(--ink-400)" : last_point.fill,
+        fill: stale? ? "var(--ink-400)" : fill_for(value_mgdl),
         age_leads: stale?
       )
     end
@@ -102,6 +130,15 @@ module Charts
     end
 
     private
+
+    # The newest reading there was, whether or not it fell inside the scale:
+    # a sensor that has gone off the top is exactly the case the pill exists to
+    # report.
+    def newest_value_mgdl
+      last = @readings.last
+      return nil if last.nil?
+      last.is_a?(Hash) ? last[:value] : last.value_mgdl
+    end
 
     def ceiling_qualifier
       "above #{Glucose::Units.format(SENSOR_CEILING_MGDL, units: @units)} #{Glucose::Units.label(@units)}"

@@ -41,8 +41,13 @@ module Charts
     def automated_units = @automated.sum { it.insulin.to_f }
     def automated? = @automated.any?
 
-    # The scale follows the manual doses: they are what the chart is about.
-    def scale = [ MIN_SCALE_UNITS, @manual.map { it.insulin.to_f }.max || 0 ].max
+    # Every dose, automated or not. Scaling to the manual ones alone drew an
+    # SMB taller than the bar it was measured against on a day the loop did
+    # most of the work.
+    def scale
+      largest = (@manual + @automated).map { it.insulin.to_f }.max || 0
+      [ MIN_SCALE_UNITS, largest ].max
+    end
 
     def bars
       @bars ||= (@automated.map { bar_for(it, automatic: true) } +
@@ -54,12 +59,12 @@ module Charts
         { y: BASELINE, label: "0" } ]
     end
 
-    def note
+    # The total, and nothing else: a count of doses is a number about the pump
+    # rather than about the day, and on an AID the automated ones make it a
+    # number nobody could act on.
+    def note(today: false)
       return "no boluses" unless any?
-      parts = []
-      parts << "#{count} #{count == 1 ? 'bolus' : 'boluses'} · #{format('%.1f', total_units)} U" if count.positive?
-      parts << "#{format('%.1f', automated_units)} U automated" if automated?
-      parts.join(" · ")
+      "#{format('%.1f', total_units + automated_units)} U#{" so far" if today}"
     end
 
     # The scrub reads every dose, automated or not.

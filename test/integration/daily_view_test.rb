@@ -57,7 +57,9 @@ class DailyViewTest < ActionDispatch::IntegrationTest
   end
 
   test "one dot per reading, coloured by its bucket" do
-    seed_day(readings: [ [ 0, 40 ], [ 5, 60 ], [ 10, 120 ], [ 15, 200 ], [ 20, 300 ] ])
+    # 300 rather than higher: past 18 mmol/L a reading draws a caret at the
+    # edge instead of a dot (SPEC §8.3.1).
+    seed_day(readings: [ [ 0, 50 ], [ 5, 60 ], [ 10, 120 ], [ 15, 200 ], [ 20, 300 ] ])
 
     get day_path(@date)
 
@@ -82,13 +84,22 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select "text.chart__axis", text: "180"
   end
 
-  test "the bolus chart counts the doses and totals the units" do
+  test "the bolus chart totals every unit that went in" do
     seed_day(treatments: [ bolus(455, 6.0), bolus(760, 5.5), bolus(900, 0.3, kind: "smb") ])
 
     get day_path(@date)
 
-    assert_select ".chart-block__head b", text: "3 boluses · 11.8 U"
+    assert_select ".chart-block__head b", text: "11.8 U"
     assert_select ".chart--bolus rect[fill='var(--blue-500)']", 3
+  end
+
+  test "a reading off the top of the scale draws a caret and labels the axis" do
+    seed_day(readings: [ [ 0, 120 ], [ 60, 400 ] ])
+
+    get day_path(@date)
+
+    assert_select ".chart--glucose .chart__caret", text: "^"
+    assert_select "text.chart__axis", text: "18+"
   end
 
   test "a day with no boluses says so rather than drawing an empty axis" do
@@ -278,6 +289,16 @@ class DailyViewTest < ActionDispatch::IntegrationTest
 
     assert_select ".now-pill--stale", minimum: 1
     assert_select ".end-circle--stale", count: 1
+  end
+
+  test "the charts stack in the order glucose, on board, basal, bolus" do
+    seed_today
+
+    get day_path(Current.today)
+
+    stack = css_select(".day-charts__stack .chart-block").map { it["data-chart"] }
+
+    assert_equal %w[glucose onboard basal bolus], stack
   end
 
   private

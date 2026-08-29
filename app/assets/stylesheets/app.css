@@ -118,6 +118,7 @@ body{
 /* Today ends at now (SPEC §8.3). The pills grey whole when the loop has gone
    quiet: the numbers are still the last ones we had, and "now" is no longer a
    word we can stand behind. */
+.chart__caret{font-size:11px;font-weight:var(--fw-bold)}
 .now-pill__text{font-size:13px;font-weight:var(--fw-medium)}
 .now-pill--stale .now-pill__text{fill:var(--ink-400)}
 .end-circle--stale{stroke:var(--ink-300)}
