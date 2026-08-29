@@ -52,3 +52,6 @@
 # Ignore key files for decrypting credentials and more.
 /config/credentials/*.key
 
+
+# Working documents: local only, never in the repository.
+/docs/
