@@ -93,7 +93,11 @@ jobs:
           curl -fsS -o /dev/null http://127.0.0.1:3000/up
           link=$(grep -o 'http[^ ]*/setup/[^ ]*' install.log | head -1)
           test -n "$link"
-          curl -fsSL -o /dev/null "$link"
+          # The link opens the window in the session and redirects into the
+          # wizard, so the client has to keep the cookie it was just handed.
+          # A cookieless curl is refused at /onboarding with 403 — which is
+          # the gate working (SPEC §6.1), not the link failing.
+          curl -fsSL -c jar.txt -b jar.txt -o /dev/null "$link"
 
       - name: The setup link is in the log, as promised
         run: docker logs diaberry 2>&1 | grep -q "/setup/"
