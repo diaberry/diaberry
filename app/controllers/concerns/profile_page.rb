@@ -14,6 +14,11 @@ module ProfilePage
     @library = Tag.ordered.to_a
     @devices = Current.user.devices.recent.to_a
     @preview_readings = yesterdays_readings
+    @credential = UploadCredential.first
+    @source = Beacon::SourceState.for(Current.user)
+    # The plaintext exists only in the response that minted or rotated it, and
+    # this is where it is read (SPEC §6.6).
+    @upload_password = flash[:upload_password]
   end
 
   # The recolouring strip shows a real day when there is one.

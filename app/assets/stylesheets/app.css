@@ -998,6 +998,42 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .status-dot[data-status="unauthorized"],
 .status-dot[data-status="unreachable"]{background:var(--who-orange)}
 
+/* Where my data comes from: one line, and everything else behind Manage. */
+.source__line{align-items:center;gap:var(--space-3)}
+.source__name{font-size:var(--fs-16);color:var(--ink-800)}
+.source__icon{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.source__icon--ok{color:var(--green-500)}
+/* --status-amber arrives with the real loop light; until then amber is the
+   colour the design borrowed for it. */
+.source__icon--waiting{color:var(--status-amber,var(--who-orange))}
+.source__icon--none{color:var(--coral-500)}
+
+.source__panel{margin-top:var(--space-4);padding-top:var(--space-4);border-top:1px solid var(--border-hairline)}
+.source__manage{max-width:440px}
+
+.source-field{display:grid;grid-template-columns:74px minmax(0,1fr) auto;align-items:center;
+  gap:var(--space-2) var(--space-3)}
+.source-field__label{font-size:var(--fs-13);color:var(--ink-400)}
+.source-field__actions{gap:var(--space-2);justify-self:end}
+.source-field__form{display:inline-flex}
+/* The warning sits under the value, indented past the label. */
+.source-field__note{grid-column:2/-1}
+.source__value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:var(--fs-15);color:var(--ink-700);background:var(--tint-cool);
+  border-radius:var(--radius-sm);padding:6px 10px}
+
+.icon-button{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;
+  padding:0;border:1px solid var(--border-hairline);border-radius:var(--radius-pill);
+  background:var(--surface-card);color:var(--ink-500);cursor:pointer}
+.icon-button:hover{background:var(--surface-hover);color:var(--ink-700)}
+.icon-swap__off,.icon-swap--on .icon-swap__on{display:none}
+.icon-swap--on .icon-swap__off{display:inline-flex}
+.icon-swap{display:inline-flex}
+
+.source__apps .chip-form{display:inline-flex}
+.source__switch{padding-top:var(--space-3);border-top:1px solid var(--border-hairline)}
+.source__switch-form{display:inline-flex}
+
 /* ----------------------------------------------------- 12 the daily view */
 
 .day__head{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap}

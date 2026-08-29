@@ -36,6 +36,21 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_select ".page-title", text: "Mia Molvik"
   end
 
+  # The order the design asks for (SPEC §8.8). Asserted as an order rather than
+  # as a set, because "where my data comes from sits under my tags" is the part
+  # a stray render call would break without failing anything else.
+  test "the sections run in the order the design asks for" do
+    get profile_path
+
+    headings = css_select(".section-rule span:first-child").map(&:text)
+
+    assert_equal [ "Diaberry on your phone", "My target range", "My tags",
+                   "Where my data comes from", "The units I use",
+                   "Carbohydrates", "My passkeys", "Devices signed in", "Export my data",
+                   "Danger zone", "About this app" ],
+                 headings
+  end
+
   test "the name is edited in place" do
     patch profile_path, params: { user: { name: "Mia M" } }
 

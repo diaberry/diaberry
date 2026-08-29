@@ -1,0 +1,141 @@
+<%# The Manage panel: everything that is a credential or a setting, hidden
+    until asked for. Two shapes, one per mode - the address and password an AID
+    uploads to, or the address and token of the Nightscout we follow
+    (SPEC §8.8.4). %>
+<div class="stack stack-4 source__manage">
+  <% if Current.user.default_mode? %>
+    <div class="source-field">
+      <span class="source-field__label">Address</span>
+      <span class="source__value"><%= UploadCredential.address %></span>
+      <div class="row source-field__actions" data-controller="copy"
+           data-copy-text-value="<%= UploadCredential.address %>">
+        <button type="button" class="pill pill--sm" data-action="copy#copy">
+          <span data-copy-target="label">Copy</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="source-field" data-controller="reveal">
+      <span class="source-field__label">Password</span>
+      <%# The plaintext exists only in the response that minted it: it is not
+          stored, so revealing it later is not something the server could do
+          even if it wanted to (SPEC §6.6). %>
+      <span class="source__value" data-reveal-target="masked">••••••••••••</span>
+      <% if password.present? %>
+        <span class="source__value" data-reveal-target="plain" hidden><%= password %></span>
+      <% end %>
+      <div class="row source-field__actions">
+        <% if password.present? %>
+          <button type="button" class="icon-button" title="Show the password"
+                  data-action="reveal#show" aria-label="Show the password">
+            <span class="icon-swap" data-reveal-target="icon">
+              <svg class="icon-swap__on" viewBox="0 0 18 18" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M1.5 9s2.75-4.5 7.5-4.5S16.5 9 16.5 9s-2.75 4.5-7.5 4.5S1.5 9 1.5 9z"
+                      stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                <circle cx="9" cy="9" r="2" stroke="currentColor" stroke-width="1.4"/>
+              </svg>
+              <svg class="icon-swap__off" viewBox="0 0 18 18" width="16" height="16" fill="none" aria-hidden="true">
+                <path d="M1.5 9s2.75-4.5 7.5-4.5S16.5 9 16.5 9s-2.75 4.5-7.5 4.5S1.5 9 1.5 9z"
+                      stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                <path d="M3 3l12 12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </span>
+          </button>
+        <% end %>
+        <%= button_to "↻", upload_credential_path, method: :patch,
+              class: "icon-button", form_class: "source-field__form",
+              title: "Give me a new password",
+              data: { controller: "confirm-twice", confirm_twice_question_value: "Really?",
+                      confirm_twice_target: "button", action: "confirm-twice#guard" },
+              aria: { label: "Give me a new password" } %>
+      </div>
+      <% if password.present? %>
+        <span class="field-error source-field__note">This is a new password. Nothing uploads until it is in your app.</span>
+      <% end %>
+    </div>
+
+    <div class="row row-wrap source__apps">
+      <% User::AID_APPS.each do |app| %>
+        <%= button_to User::AID_LABELS[app], profile_path, method: :patch,
+              params: { user: { aid_app: app } },
+              class: class_names("chip", "chip--on" => Current.user.aid_app == app),
+              form_class: "chip-form" %>
+      <% end %>
+    </div>
+    <%# One sentence per app, telling you where the setting lives in it. %>
+    <% help = { "trio" => "In Trio: Settings → Services → Nightscout.",
+                "loop" => "In Loop: Settings → Services → Nightscout.",
+                "androidaps" => "For now, run AndroidAPS alongside your Nightscout.",
+                "other" => "Wherever your app asks to connect Nightscout." } %>
+    <% if help[Current.user.aid_app].present? %>
+      <span class="meta source__help"><%= help[Current.user.aid_app] %></span>
+    <% end %>
+
+    <div class="source__switch">
+      <%= button_to "Read from a Nightscout instead", source_mode_path, method: :patch,
+            params: { source_mode: "sidecar" }, class: "link-button",
+            form_class: "source__switch-form" %>
+    </div>
+  <% else %>
+    <%= form_with model: connection, url: nightscout_connection_path, method: :patch,
+          scope: :nightscout_connection, class: "stack stack-3 profile__fields" do |form| %>
+      <label class="field">
+        <span>Address</span>
+        <%= form.text_field :url, class: class_names("input", "input--error" => error.present?),
+              placeholder: "https://my-site.nightscout.app", inputmode: "url",
+              autocapitalize: "off", spellcheck: false %>
+      </label>
+      <label class="field">
+        <span>Token</span>
+        <%# Never rendered back: a blank field leaves the stored secret as it is. %>
+        <%= form.password_field :api_secret, value: nil, class: "input",
+              placeholder: connection.api_secret.present? ? "Unchanged" : "Access token",
+              autocomplete: "off" %>
+      </label>
+      <% if error.present? %>
+        <span class="field-error" role="alert"><%= error %></span>
+      <% end %>
+      <div class="row">
+        <%= form.submit connection.persisted? ? "Save" : "Connect", class: "pill pill--primary pill--sm",
+              data: { disable_with: "Checking…" } %>
+      </div>
+    <% end %>
+
+    <% if connection.persisted? %>
+      <%= button_to "Refresh now", refresh_nightscout_connection_path, class: "pill",
+            data: { turbo_submits_with: "Refreshing…" } %>
+    <% end %>
+
+    <% if backfill.present? && backfill[:state] == "running" %>
+      <% if backfill[:target].to_i >= Nightscout::Backfill::EVERYTHING %>
+        <span class="meta">Fetching your readings — <%= backfill[:days].to_i %> days so far.</span>
+      <% else %>
+        <span class="meta">Fetching your readings — <%= backfill[:days].to_i %> of
+          <%= backfill[:target].to_i %> days so far.</span>
+      <% end %>
+    <% end %>
+
+    <span class="meta">
+      Diaberry checks Nightscout every 6 hours on its own, and only ever reads:
+      it never writes anything back.
+    </span>
+
+    <%# What is actually here, so "it imported" is never something you have to
+        take on trust. %>
+    <% if holdings[:days].positive? %>
+      <span class="meta">
+        Holding <%= number_with_delimiter holdings[:readings] %> readings across
+        <%= pluralize holdings[:days], "day" %>,
+        <%= l holdings[:first], format: "%-d %b %Y" %> to <%= l holdings[:last], format: "%-d %b %Y" %>.
+      </span>
+    <% elsif connection.persisted? %>
+      <span class="meta">No readings stored yet.</span>
+    <% end %>
+
+    <div class="source__switch">
+      <%= button_to "Connect #{Current.user.aid_label || 'your AID app'} directly to Diaberry",
+            source_mode_path, method: :patch, params: { source_mode: "default" },
+            class: "link-button", form_class: "source__switch-form" %>
+    </div>
+  <% end %>
+</div>

@@ -186,4 +186,55 @@ class ManagingProfileTest < ApplicationSystemTestCase
       assert_equal 1, Passkey.count
     end
   end
+
+  # ---- where my data comes from ----------------------------------------
+
+  test "Copy flips to Copied" do
+    default_mode
+
+    visit profile_path
+    grant_clipboard
+    click_on "Manage"
+    within(".source-field", text: "Address") { click_on "Copy" }
+
+    assert_text "Copied"
+    assert_equal UploadCredential.address,
+                 page.evaluate_async_script("navigator.clipboard.readText().then(arguments[0])")
+  end
+
+  test "the eye shows the new password for six seconds" do
+    default_mode
+
+    visit profile_path(manage: 1)
+    # Rotating is confirm-twice, like every other destructive button here.
+    2.times { find("button[title='Give me a new password']").click }
+
+    assert_text "This is a new password. Nothing uploads until it is in your app."
+    password = find("[data-reveal-target=plain]", visible: :all).text(:all)
+    assert_match(/\A[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}\z/, password)
+    # It starts masked, and the twelve bullets are what is on screen.
+    assert_no_text password
+
+    # The real wait is six seconds; the controller takes it as a value, so the
+    # test does not have to spend them.
+    page.execute_script("document.querySelector('[data-controller=reveal]').dataset.revealMsValue = '400'")
+    find("button[title='Show the password']").click
+
+    assert_text password
+    # And re-masks itself without being asked.
+    assert_no_text password
+  end
+
+  private
+
+  def default_mode
+    UploadCredential.mint!(claimed: true) unless UploadCredential.exists?
+    @user.update!(source_mode: "default", aid_app: "trio")
+  end
+
+  def grant_clipboard
+    page.driver.browser.execute_cdp("Browser.grantPermissions",
+                                    origin: page.server_url,
+                                    permissions: [ "clipboardReadWrite", "clipboardSanitizedWrite" ])
+  end
 end

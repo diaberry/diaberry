@@ -20,7 +20,7 @@ class RecurringScheduleTest < ActiveSupport::TestCase
   # A sentence that drifts from the schedule is worse than no sentence: it is
   # the only place the owner is ever told how often this happens.
   test "the Profile screen names the interval the schedule actually runs at" do
-    sentence = Rails.root.join("app/views/profile/_nightscout.html.erb").read
+    sentence = Rails.root.join("app/views/profile/_source_manage.html.erb").read
 
     assert_includes sentence, "checks Nightscout every #{INTERVAL} hours"
   end

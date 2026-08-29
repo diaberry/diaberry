@@ -14,7 +14,7 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select ".section-rule span", text: "Where my data comes from"
-    assert_select "span", text: "No Nightscout site yet."
+    assert_select ".source__name", text: "Following Nightscout"
     assert_select "input[name='nightscout_connection[url]']"
     assert_select "input[type=submit][value=Connect]"
     assert_select "form[action=?]", refresh_nightscout_connection_path, count: 0
@@ -170,14 +170,17 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
     assert_select "span", text: "No readings stored yet."
   end
 
-  test "the status line reports what the last attempt found" do
+  # The source line answers whether data is getting in, which is the question a
+  # broken connection actually raises. The address and the probe's own errors
+  # stay inside Manage, where they are edited (SPEC §8.8.4).
+  test "the source line reports whether anything is arriving" do
     stub_nightscout
     patch nightscout_connection_path,
           params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
 
     get profile_path
-    assert_select ".status-dot[data-status=ok]"
-    assert_select "span", text: /Connected to Nightscout/
+    assert_select ".source__icon[aria-label=?]", "Nothing arriving"
+    assert_select ".source__name", text: "Following Nightscout"
   end
 
   private

@@ -1,0 +1,48 @@
+<%# Where my data comes from (SPEC §8.8.4). One line answers the only question
+    a person asks of this section - is my data getting in - and everything that
+    is a credential or a setting lives behind Manage. The line is the same
+    shape in both modes, because the question is. %>
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "Where my data comes from" %>
+
+  <div class="source" data-controller="disclosure">
+    <div class="row source__line">
+      <span class="source__icon source__icon--<%= source.state %>" role="img"
+            aria-label="<%= source.icon_aria %>">
+        <% case source.state %>
+        <% when :ok %>
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+            <path d="M3.5 8.5l3 3 6-7" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        <% when :waiting %>
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M8 4.75V8l2.25 1.5" stroke="currentColor" stroke-width="1.6"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        <% else %>
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+            <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round"/>
+          </svg>
+        <% end %>
+      </span>
+
+      <span class="source__name"><%= source.name %></span>
+      <% if source.sub_line.present? %>
+        <span class="meta"><%= source.sub_line %></span>
+      <% end %>
+
+      <span class="spacer"></span>
+      <button type="button" class="pill pill--sm" data-disclosure-target="toggle"
+              data-action="disclosure#toggle" aria-expanded="<%= open %>">Manage</button>
+    </div>
+
+    <div class="source__panel" data-disclosure-target="panel" <%= "hidden" unless open %>>
+      <%= render "profile/source_manage", connection: connection, error: error,
+            backfill: backfill, holdings: holdings, credential: credential,
+            password: password %>
+    </div>
+  </div>
+</div>

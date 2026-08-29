@@ -35,8 +35,8 @@ class ProfileController < ApplicationController
     permitted = params.expect(user: [ :name, :diabetes_type, :diagnosis_year, :units,
                                       :avatar, :low_display, :high_display,
                                       :dob_day, :dob_month, :dob_year, :reset_range,
-                                      :count_carbs ])
-    attributes = permitted.slice(:name, :diabetes_type, :diagnosis_year, :units, :avatar)
+                                      :count_carbs, :aid_app ])
+    attributes = permitted.slice(:name, :diabetes_type, :diagnosis_year, :units, :avatar, :aid_app)
                           .to_h.compact_blank
     attributes[:diabetes_type] = permitted[:diabetes_type] if permitted.key?(:diabetes_type)
     # "0" is the whole point of this one, and compact_blank would keep it while

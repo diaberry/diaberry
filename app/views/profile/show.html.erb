@@ -9,18 +9,20 @@
   <div class="card">
     <div class="view-rise stack stack-8">
       <%= render "profile/identity", user: Current.user, error: @profile_error %>
+      <%= render "profile/install" if show_install_section? %>
       <%= render "profile/range", user: Current.user %>
+      <%= render "profile/tags", library: @library, error: @tag_error %>
+      <%= render "profile/source", source: @source, connection: @connection,
+            error: @connection_error, backfill: @backfill, holdings: @holdings,
+            credential: @credential, password: @upload_password,
+            open: params[:manage].present? || @connection_error.present? %>
       <%= render "profile/units", user: Current.user %>
       <%= render "profile/carbs", user: Current.user %>
-      <%= render "profile/tags", library: @library, error: @tag_error %>
-      <%= render "profile/nightscout", connection: @connection, error: @connection_error,
-            backfill: @backfill, holdings: @holdings %>
       <%= render "profile/passkeys", passkeys: Current.user.passkeys.recent %>
       <%= render "profile/devices", devices: @devices %>
-      <%= render "profile/install" if show_install_section? %>
       <%= render "profile/export", holdings: @holdings %>
-      <%= render "profile/about" %>
       <%= render "profile/danger" %>
+      <%= render "profile/about" %>
     </div>
   </div>
 </div>
