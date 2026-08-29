@@ -52,6 +52,32 @@ class NightscoutJobsTest < ActiveJob::TestCase
     assert_equal "ok", connection.reload.status
   end
 
+  # The overlap is over: the row was kept only so nothing fell between the two
+  # sources during the handover, and now it goes.
+  test "the sync destroys a connection past read_until without fetching" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok",
+                                        read_until: 1.minute.ago)
+    stub_all(entries: [])
+
+    SyncNightscoutJob.perform_now
+
+    assert_nil NightscoutConnection.first
+    assert_not_requested :get, %r{#{URL}/api/v1/entries}
+  end
+
+  test "the sync destroys a connection whose deadline passes during the run" do
+    connection = @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok",
+                                                     last_synced_at: 1.day.ago,
+                                                     read_until: 1.second.from_now)
+    stub_all(entries: [])
+
+    travel 2.seconds do
+      SyncNightscoutJob.perform_now
+    end
+
+    assert_nil NightscoutConnection.find_by(id: connection.id)
+  end
+
   test "the recompute job brings stale aggregates in line with the current range" do
     day = Date.new(2026, 8, 18)
     GlucoseReading.import([

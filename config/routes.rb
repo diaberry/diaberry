@@ -61,7 +61,9 @@ Rails.application.routes.draw do
   end
   # The two halves of "Where my data comes from": which door the data arrives
   # through, and the password it arrives with (SPEC §8.8.4).
-  resource :source_mode, only: [ :update ], controller: "source_mode"
+  resource :source_mode, only: [ :update ], controller: "source_mode" do
+    post :stop_reading
+  end
   resource :upload_credential, only: [ :create, :update ], controller: "upload_credential"
   # POST, not GET: each download carries a fresh WebAuthn assertion, and a
   # signed link is not a thing a browser can be asked to produce (SPEC §6.1).

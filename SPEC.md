@@ -543,6 +543,18 @@ Where the on-board numbers come from (§3.6b, §4.8). Field-level evidence in `N
 
 **Failure here is not a sync failure.** An instance with the collection disabled answers 404; an MDI user's has nothing to give. `import_on_board` logs and returns 0, the way `import_basal_profiles` does, and the sync that already imported readings still ends `ok`. The failure is deliberately **not** cached in `capabilities` — one cheap request every six hours is fine, and a transient error must not switch the feature off for good.
 
+### 5.9 Switching modes
+
+`users.source_mode` (§3.1) decides which door the readings arrive through, and `Beacon::ModeSwitch` is the only thing that changes it. Both directions are one tap from the Manage panel (§8.8 item 4), and **neither direction throws anything away**.
+
+**Sidecar → Default.** `to_default!` mints a claimed `upload_credential` if there is not one already, and returns the plaintext so the panel can show it once; if a password already exists it returns nil, because it was shown when it was minted and the server cannot produce it again (§6.6). The `nightscout_connections` row is **kept, reading**: the AID has not uploaded yet, and a gap in the diary is the one thing a handover must not produce. The panel says *"Waiting for your first upload…"* while that is true.
+
+**The overlap.** The first accepted write calls `Beacon::ModeSwitch.first_upload_arrived!`, which sets `read_until = 7.days.from_now` — once, so a loop uploading every five minutes cannot push the deadline out forever. For those seven days both sources run: the AID writes to Diaberry and the six-hourly sync still reads Nightscout, in case anything *else* still uploads there (a second CGM uploader, a bridge, a pump sharing service). The panel says so in one sentence and offers **Stop reading now** (`stop_reading!`, which sets `read_until` to now) for someone who is already sure.
+
+**The end of the overlap.** `SyncNightscoutJob` destroys the connection once `read_until` has passed — before the run when the deadline is already gone, so no fetch is made for a source nothing needs, and again after the run, because a deadline can pass mid-run and the last sync before it ends is the one that matters. `NightscoutConnection#reading?` is the question both places ask. After that the address and the secret are no longer in Diaberry, which is what re-entering them means if the person ever goes back.
+
+**Default → Sidecar.** `to_sidecar!` flips the mode and nothing else. The `upload_credentials` row stays (the write door refuses uploads in Sidecar with 401, §5.10) and the `shares` rows stay listed but are not served (§5.11), so trying the other mode and changing your mind costs nothing. A person coming back this way re-enters a Nightscout address and secret, because the previous overlap deleted them.
+
 ---
 
 ## 6. Authentication, encryption & security

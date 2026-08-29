@@ -1031,6 +1031,8 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .icon-swap{display:inline-flex}
 
 .source__apps .chip-form{display:inline-flex}
+.source__overlap{align-items:flex-start}
+.source__overlap-form{display:inline-flex}
 .source__switch{padding-top:var(--space-3);border-top:1px solid var(--border-hairline)}
 .source__switch-form{display:inline-flex}
 

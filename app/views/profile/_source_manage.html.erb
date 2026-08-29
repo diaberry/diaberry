@@ -71,6 +71,21 @@
       <span class="meta source__help"><%= help[Current.user.aid_app] %></span>
     <% end %>
 
+    <%# The handover, while both sources are running. Kept until the AID has
+        actually uploaded, then for a week, in case something else still writes
+        to that Nightscout (SPEC §5.9). %>
+    <% if connection.persisted? && connection.reading? %>
+      <div class="source__overlap stack stack-2">
+        <% if connection.read_until.present? %>
+          <span class="meta"><%= Current.user.aid_name %> now talks to Diaberry directly. We keep reading Nightscout for seven more days in case anything else still uploads there, then stop.</span>
+          <%= button_to "Stop reading now", stop_reading_source_mode_path, class: "pill pill--sm",
+                form_class: "source__overlap-form" %>
+        <% else %>
+          <span class="meta">Waiting for your first upload…</span>
+        <% end %>
+      </div>
+    <% end %>
+
     <div class="source__switch">
       <%= button_to "Read from a Nightscout instead", source_mode_path, method: :patch,
             params: { source_mode: "sidecar" }, class: "link-button",

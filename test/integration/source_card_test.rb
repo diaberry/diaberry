@@ -130,6 +130,57 @@ class SourceCardTest < ActionDispatch::IntegrationTest
     assert_select "button", text: "Connect Loop directly to Diaberry"
   end
 
+  # ---- switching modes -------------------------------------------------
+
+  test "switching to Default shows the password once and the AID picker" do
+    patch source_mode_path, params: { source_mode: "default" }
+    follow_redirect!
+
+    assert_predicate @user.reload, :default_mode?
+    password = flash_password
+    assert_match(/\A[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}\z/, password)
+    assert_select ".source__apps .chip", text: "Trio"
+
+    get profile_path(manage: 1)
+
+    assert_no_match(/#{Regexp.escape(password)}/, response.body)
+  end
+
+  test "switching back to Sidecar shows the Nightscout form" do
+    default_mode
+
+    patch source_mode_path, params: { source_mode: "sidecar" }
+    follow_redirect!
+
+    assert_predicate @user.reload, :sidecar?
+    assert_select "input[name='nightscout_connection[url]']"
+    assert_equal 1, UploadCredential.count, "the password is still there if you come back"
+  end
+
+  test "the overlap sentence and Stop reading now appear only during the overlap" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok")
+    Beacon::ModeSwitch.to_default!(@user)
+    @user.update!(aid_app: "trio")
+
+    get profile_path(manage: 1)
+
+    assert_select ".source__overlap .meta", text: "Waiting for your first upload…"
+    assert_select "button", text: "Stop reading now", count: 0
+
+    Beacon::ModeSwitch.first_upload_arrived!(@user)
+    get profile_path(manage: 1)
+
+    assert_select ".source__overlap .meta", text: "Trio now talks to Diaberry directly. We keep " \
+      "reading Nightscout for seven more days in case anything else still uploads there, then stop."
+    assert_select "form[action=?]", stop_reading_source_mode_path
+    assert_select "button", text: "Stop reading now"
+
+    Beacon::ModeSwitch.stop_reading!(@user)
+    get profile_path(manage: 1)
+
+    assert_select ".source__overlap", count: 0
+  end
+
   private
 
   # Returns the plaintext, which is the only moment it exists.
