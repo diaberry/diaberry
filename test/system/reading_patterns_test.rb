@@ -120,17 +120,7 @@ class ReadingPatternsTest < ApplicationSystemTestCase
 
     skip "no insight offered a question for this data" if all(".insight__ask").empty?
 
-    # Turbo can swap the document out between resolving the button and pressing
-    # it, which the shared browser makes likelier the longer the suite runs.
-    attempts = 0
-    begin
-      click_on "Ask about this", match: :first
-    rescue Selenium::WebDriver::Error::StaleElementReferenceError,
-           Selenium::WebDriver::Error::UnknownError
-      raise if (attempts += 1) > 3
-      sleep 0.25
-      retry
-    end
+    despite_a_document_swap { click_on "Ask about this", match: :first }
 
     assert_text "Added to my questions"
     assert_equal 1, Question.count

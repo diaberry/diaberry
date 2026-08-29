@@ -81,6 +81,30 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
                           sign_count: credential.sign_count, nickname: nickname)
   end
 
+  # Turbo replaces the whole document on a form submit, and Chrome answers a
+  # read of a node from the document it just left with "Node with given id does
+  # not belong to the document" — an UnknownError, not the stale reference
+  # Capybara knows to retry, so the retry never happens and the test errors.
+  # Anything that resolves a node and then reads or presses it can land in that
+  # window: the assertion after a click races the render the click asked for.
+  # Running the whole block again resolves against the new document.
+  #
+  # Deliberately here rather than in the driver: adding UnknownError to
+  # Capybara's invalid_element_errors would swallow every genuine one for the
+  # full wait time, and this is the one race worth being patient about.
+  def despite_a_document_swap(tries: 8)
+    attempts = 0
+    begin
+      yield
+    rescue Selenium::WebDriver::Error::StaleElementReferenceError,
+           Selenium::WebDriver::Error::UnknownError
+      # A busy machine running the whole suite can go stale twice in a row.
+      raise if (attempts += 1) >= tries
+      sleep 0.25
+      retry
+    end
+  end
+
   # Capybara's own `hover` goes to the middle of an element and takes no
   # arguments; reading a curve needs a particular point on it. Offsets are from
   # the centre, the way Selenium measures them.

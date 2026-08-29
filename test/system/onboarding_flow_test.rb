@@ -58,19 +58,9 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     assert_operator ring_progress, :>, first_dash
   end
 
-  # Turbo can swap the document out from under a node between finding it and
-  # reading it, so this reads again rather than failing.
   def ring_progress
-    attempts = 0
-    begin
+    despite_a_document_swap do
       find(".berry-ring circle:last-of-type")[:"stroke-dasharray"].split(" ").first.to_f
-    rescue Selenium::WebDriver::Error::StaleElementReferenceError,
-           Selenium::WebDriver::Error::UnknownError
-      # Three tries was not always enough when the whole suite runs and the
-      # machine is busy; the node can go stale twice in a row.
-      raise if (attempts += 1) > 8
-      sleep 0.25
-      retry
     end
   end
 
@@ -80,9 +70,14 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     assert_selector "#range-low", text: "3.9 mmol/L"
     in_range_before = all("circle[fill*='green-500']").size
 
+    # Each press submits the form and Turbo renders the step again, so the
+    # number is read out of a document on its way out. Only the reading is
+    # retried: pressing again would step the range past what is expected.
     12.times do |i|
       find("button[value='low_up']").click
-      assert_selector "#range-low", text: format("%.1f mmol/L", 4.0 + i * 0.1)
+      despite_a_document_swap do
+        assert_selector "#range-low", text: format("%.1f mmol/L", 4.0 + i * 0.1)
+      end
     end
 
     assert_operator all("circle[fill*='green-500']").size, :<, in_range_before
