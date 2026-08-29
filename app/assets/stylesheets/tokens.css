@@ -139,6 +139,7 @@
 --action-answer:var(--violet-550);         /* respondent flow */
 --action-answer-hover:var(--violet-600);
 --focus-ring:var(--violet-300);
+--status-amber:#B45E1C;  /* loop light amber; the same value --who-orange has, under a name that is about status, not about people */
 /* initials-avatar palette — every person gets one, colour is stable per person */
 --who-maroon:#8C3B3B;--who-navy:#3F4A8A;--who-orange:#B45E1C;--who-purple:#6B4BA8;
 --who-red:#B8413F;--who-brown:#8A6A4F;--who-green:#4A7A52;--who-grey:#767676;

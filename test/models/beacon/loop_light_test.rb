@@ -1,0 +1,140 @@
+require "test_helper"
+
+# How long ago the loop last said anything, in three colours (SPEC §7.2).
+class Beacon::LoopLightTest < ActiveSupport::TestCase
+  NOW = Time.utc(2026, 8, 21, 14, 30)
+
+  setup do
+    @user = create_user(timezone: "Europe/Oslo")
+    Current.user = @user
+  end
+
+  test "green under six minutes" do
+    reading_at NOW - 5.minutes
+
+    light = Beacon::LoopLight.current(now: NOW)
+
+    assert_equal :green, light.state
+    assert_equal 5, light.age_minutes
+    assert_not light.stale?
+    assert_equal "var(--green-500)", light.color
+  end
+
+  test "amber from six" do
+    reading_at NOW - 6.minutes
+
+    light = Beacon::LoopLight.current(now: NOW)
+
+    assert_equal :amber, light.state
+    assert_predicate light, :stale?
+    assert_equal "var(--status-amber)", light.color
+  end
+
+  test "red from ten" do
+    reading_at NOW - 10.minutes
+
+    light = Beacon::LoopLight.current(now: NOW)
+
+    assert_equal :red, light.state
+    assert_predicate light, :stale?
+    assert_equal "var(--coral-500)", light.color
+  end
+
+  test "none with no data" do
+    light = Beacon::LoopLight.current(now: NOW)
+
+    assert_equal :none, light.state
+    assert_nil light.last_at
+    assert_nil light.age_minutes
+    assert_nil light.chip_text
+  end
+
+  test "devicestatus wins over readings when both exist" do
+    skip "the ring buffer table lands in P3-T3" unless Object.const_defined?(:DeviceStatusDocument)
+
+    reading_at NOW - 40.minutes
+    DeviceStatusDocument.create!(recorded_at: NOW - 2.minutes, source_uid: "ds-1",
+                                 document: { "device" => "Trio" })
+
+    light = Beacon::LoopLight.current(now: NOW)
+
+    assert_equal :green, light.state
+    assert_equal NOW - 2.minutes, light.last_at
+  end
+
+  test "readings decide when no devicestatus document exists" do
+    reading_at NOW - 3.minutes
+
+    light = Beacon::LoopLight.current(now: NOW)
+
+    assert_equal :green, light.state
+    assert_equal NOW - 3.minutes, light.last_at
+  end
+
+  test "chip and tooltip texts per state" do
+    reading_at NOW - 3.minutes
+    green = Beacon::LoopLight.current(now: NOW)
+    assert_equal "Loop ran 3 min ago", green.chip_text
+    assert_equal "Loop ran 3 minutes ago", green.tooltip_text
+    assert_equal "Loop ran 3 minutes ago.", green.aria_text
+
+    GlucoseReading.delete_all
+    reading_at NOW - 14.minutes
+    red = Beacon::LoopLight.current(now: NOW)
+    assert_equal "Loop hasn't run since 16:16", red.chip_text
+    assert_equal "Loop hasn't run since 16:16", red.tooltip_text
+
+    GlucoseReading.delete_all
+    reading_at NOW - 7.minutes
+    amber = Beacon::LoopLight.current(now: NOW)
+    assert_equal "Loop last ran 7 min ago", amber.chip_text
+    assert_equal "Loop last ran 7 minutes ago", amber.tooltip_text
+  end
+
+  test "one minute is a minute, and no minutes at all is just now" do
+    reading_at NOW - 61.seconds
+    assert_equal "Loop ran 1 minute ago", Beacon::LoopLight.current(now: NOW).tooltip_text
+
+    GlucoseReading.delete_all
+    reading_at NOW - 20.seconds
+    just_now = Beacon::LoopLight.current(now: NOW)
+    assert_equal "Loop ran just now", just_now.tooltip_text
+    assert_equal "Loop ran just now", just_now.chip_text
+  end
+
+  test "the red clock is in the user's zone" do
+    reading_at NOW - 30.minutes
+
+    oslo = Beacon::LoopLight.current(now: NOW)
+    assert_equal "Loop hasn't run since 16:00", oslo.chip_text
+
+    @user.update!(timezone: "UTC")
+    assert_equal "Loop hasn't run since 14:00", Beacon::LoopLight.current(now: NOW).chip_text
+  end
+
+  test "the etag changes when the light does" do
+    reading_at NOW - 3.minutes
+
+    assert_equal [ :green, 3 ], Beacon::LoopLight.current(now: NOW).etag
+    assert_equal [ :amber, 7 ], Beacon::LoopLight.current(now: NOW + 4.minutes).etag
+  end
+
+  test "Current memoises the light for the length of one request" do
+    reading_at NOW - 3.minutes
+    travel_to NOW
+
+    light = Current.loop_light
+
+    assert_equal :green, light.state
+    assert_same light, Current.loop_light
+  ensure
+    travel_back
+  end
+
+  private
+
+  def reading_at(at)
+    GlucoseReading.import([ { measured_at: at, value_mgdl: 120, day: at.to_date,
+                              source_uid: "r-#{at.to_i}" } ])
+  end
+end

@@ -1004,9 +1004,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .source__name{font-size:var(--fs-16);color:var(--ink-800)}
 .source__icon{display:inline-flex;align-items:center;justify-content:center;flex:none}
 .source__icon--ok{color:var(--green-500)}
-/* --status-amber arrives with the real loop light; until then amber is the
-   colour the design borrowed for it. */
-.source__icon--waiting{color:var(--status-amber,var(--who-orange))}
+.source__icon--waiting{color:var(--status-amber)}
 .source__icon--none{color:var(--coral-500)}
 
 .source__panel{margin-top:var(--space-4);padding-top:var(--space-4);border-top:1px solid var(--border-hairline)}

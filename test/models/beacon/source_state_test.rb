@@ -27,8 +27,7 @@ class Beacon::SourceStateTest < ActiveSupport::TestCase
     assert_equal "No data for more than 10 minutes.", state.sub_line
     assert_equal "Nothing arriving", state.icon_aria
 
-    # Nothing serves the two doors yet, so red with no light handed in is what
-    # Phase 1 says on screen, and it is true.
+    # No readings at all is the same answer on this line: nothing is arriving.
     assert_equal :none, Beacon::SourceState.for(default_mode).state
   end
 
@@ -63,10 +62,9 @@ class Beacon::SourceStateTest < ActiveSupport::TestCase
     @user
   end
 
-  # The light is a Phase 1 stub with no data behind it yet, so the three states
-  # are reached by handing one in. Once it reads devicestatus (P2-T2) these
-  # tests can seed rows instead.
+  # A light with a state and nothing behind it: what the source line does with
+  # each colour is the question here, not how the colour is arrived at.
   def with_light(state)
-    yield Beacon::LoopLight::Reading.new(state: state, since: nil)
+    yield Beacon::LoopLight::Reading.new(state: state, last_at: nil, age_minutes: nil)
   end
 end

@@ -6,6 +6,13 @@ class Current < ActiveSupport::CurrentAttributes
   # (SPEC §6.1). Nil on the surfaces that need no session at all.
   attribute :device
 
+  # How fresh the loop's own numbers are (SPEC §7.2). Computed on read, so it
+  # is memoised for the length of the request rather than worked out again for
+  # the header, the chip, the greying and every etag that carries them.
+  attribute :loop_light
+
+  def self.loop_light = super || (self.loop_light = Beacon::LoopLight.current)
+
   def self.timezone
     user&.timezone.presence || "UTC"
   end

@@ -697,6 +697,7 @@ Beside passkeys (§6.1) and device sessions (§3.2b), Default mode adds four kin
 - The design tokens `{colors,typography,spacing,shape,motion,fonts,base}.css` live in `app/assets/stylesheets/tokens/` and are the files to edit; `bin/rails tokens:bundle` concatenates them into the single `tokens.css` the page links (a test fails when the two drift). The Figtree woff2 files live in `app/assets/fonts/`. These tokens (paper `#FBF8F7`, ink scale, green-500 `#6BA076` primary, coral/violet range colors, butter tag chips, radius/shadow scale) **are** Diaberry's visual identity.
 - `app/assets/stylesheets/app.css` holds the components: `.card`, `.pill-button`, `.rail-tile`, `.day-cell`, `.tag-chip`, `.section-rule`, `.popover`, `.dialog`, `.tir-bar`, `.report-*`, etc. Keep it one file, organized by screen, ~semantic class names. No utility framework.
 - `SectionRule` and `InitialsAvatar` are tiny ERB partials (`shared/_section_rule.html.erb`, `shared/_initials_avatar.html.erb` — initials from the first two words of the name, background from the `--who-*` palette hashed on the name).
+- **Status colours are named for status, not for people.** `--status-amber` (`#B45E1C`) is the loop light's middle state, and the source line's clock icon. It holds the same value as `--who-orange`, which belongs to the initials-avatar palette: two things that happen to be the same colour today, and a shared token would tie them together for good.
 - Light theme only, deliberately. `<meta name="theme-color" content="#FBF8F7">`.
 
 ### 7.2 Layout shell

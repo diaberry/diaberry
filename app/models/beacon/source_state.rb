@@ -18,7 +18,7 @@ module Beacon
 
     ICON_ARIA = { ok: "Arriving", waiting: "Waiting", none: "Nothing arriving" }.freeze
 
-    FROM_LIGHT = { green: :ok, amber: :waiting, red: :none }.freeze
+    FROM_LIGHT = { green: :ok, amber: :waiting, red: :none, none: :none }.freeze
 
     # `light:` is injected the way `Importer` takes a client: the reading is
     # what varies, and handing it in is what lets the three states be tested
