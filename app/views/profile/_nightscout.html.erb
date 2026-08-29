@@ -9,8 +9,12 @@
   </div>
 
   <% if backfill.present? && backfill[:state] == "running" %>
-    <span class="meta">Fetching your readings — <%= backfill[:days].to_i %> of
-      <%= backfill[:target].to_i %> days so far.</span>
+    <% if backfill[:target].to_i >= Nightscout::Backfill::EVERYTHING %>
+      <span class="meta">Fetching your readings — <%= backfill[:days].to_i %> days so far.</span>
+    <% else %>
+      <span class="meta">Fetching your readings — <%= backfill[:days].to_i %> of
+        <%= backfill[:target].to_i %> days so far.</span>
+    <% end %>
   <% end %>
 
   <%= form_with model: connection, url: nightscout_connection_path, method: :patch,

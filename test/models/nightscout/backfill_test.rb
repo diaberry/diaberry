@@ -10,19 +10,19 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
     Nightscout::Backfill.clear_progress
     stub_request(:get, %r{#{URL}/api/v1/profile.json}).to_return(body: "[]", headers: json)
     # Each window also asks the loop what it had on board; devicestatus is
-    # kept about a month, so most windows of a 90-day walk answer with nothing.
+    # kept about a month, so a window of a longer walk answers with nothing.
     stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(body: "[]", headers: json)
   end
 
-  test "it walks backwards in seven-day windows until ninety days are covered" do
+  test "it walks backwards in seven-day windows until fourteen days are covered" do
     stub_entries_for_every_window
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
 
     Nightscout::Backfill.new(@connection, capabilities: standard).run
 
-    # 90 days at 7 days a window is 13 windows
-    assert_equal 13, @entry_requests.size
-    assert_equal 13, GlucoseReading.count
+    # 14 days at 7 days a window is 2 windows
+    assert_equal 2, @entry_requests.size
+    assert_equal 2, GlucoseReading.count
     assert_equal "ok", @connection.reload.status
     assert_not @connection.empty_source
     assert @connection.last_synced_at.present?
@@ -38,7 +38,9 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
     end
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
 
-    Nightscout::Backfill.new(@connection, capabilities: standard).run
+    # A walk long enough to have something to stop: at fourteen days the tolerance
+    # is never reached, because there are only two windows.
+    Nightscout::Backfill.new(@connection, capabilities: standard, target_days: 90).run
 
     # The first window pages twice for data and once more to confirm there is
     # nothing older, then three empty windows stop the walk.
@@ -97,7 +99,7 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
       { body: body, headers: json }
     end
 
-    Nightscout::Backfill.new(@connection, capabilities: standard).run
+    Nightscout::Backfill.new(@connection, capabilities: standard, target_days: 90).run
 
     # treatments kept the walk alive well past the three-window tolerance
     assert_operator Treatment.count, :>=, 5
@@ -122,7 +124,7 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
 
     progress = Nightscout::Backfill.progress
     assert_equal "done", progress[:state]
-    assert_equal 90, progress[:target]
+    assert_equal 14, progress[:target]
     assert_not Nightscout::Backfill.running?
   end
 
@@ -196,7 +198,7 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
 
     Nightscout::Backfill.new(@connection, capabilities: standard).run
 
-    assert_equal 13, status_requests.size
+    assert_equal 2, status_requests.size
     assert status_requests.all? { it.include?("find%5Bcreated_at%5D%5B$gte%5D") },
            "every devicestatus request carries a window"
   end
@@ -210,7 +212,7 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
 
     Nightscout::Backfill.new(@connection, capabilities: standard).run
 
-    assert_equal 13, @entry_requests.size
+    assert_equal 2, @entry_requests.size
     assert_equal 0, OnBoardSample.count
   end
 
@@ -240,7 +242,7 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
 
     assert Nightscout::Backfill.new(@connection, capabilities: standard).run
 
-    assert_equal 13, GlucoseReading.count
+    assert_equal 2, GlucoseReading.count
     assert_equal "ok", @connection.reload.status
   end
 
@@ -254,6 +256,39 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
     @connection.reload
     assert_equal "unreachable", @connection.status
     assert_match(/will be retried/, @connection.last_error)
+  end
+
+  test "the target is a parameter" do
+    stub_entries_for_every_window
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+
+    Nightscout::Backfill.new(@connection, capabilities: standard, target_days: 28).run
+
+    assert_equal 4, @entry_requests.size, "28 days at 7 days a window is 4 windows"
+    assert_equal 28, Nightscout::Backfill.progress[:target]
+  end
+
+  # The Default-mode history import borrows an address and a secret for one
+  # walk. When the walk ends they are gone from Diaberry.
+  test "forget_after_import destroys the connection when the walk ends" do
+    @connection.update!(forget_after_import: true)
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+
+    Nightscout::Backfill.new(@connection, capabilities: standard).run
+
+    assert_nil NightscoutConnection.first
+  end
+
+  # A walk that failed has nothing to forget yet: the row is what "Check the
+  # address" edits.
+  test "a failed walk keeps a forget_after_import connection" do
+    @connection.update!(forget_after_import: true)
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(status: 401)
+
+    assert_not Nightscout::Backfill.new(@connection, capabilities: standard).run
+
+    assert_equal "unauthorized", @connection.reload.status
   end
 
   private

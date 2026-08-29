@@ -25,8 +25,10 @@ class Nightscout::AwkwardInstanceTest < ActiveSupport::TestCase
 
   teardown { travel_back }
 
+  # A deeper target than the two-week default, because what is under test is
+  # whether the walk can reach 24 days of history at all.
   test "it reaches the whole history despite the broken endpoint and ignored filters" do
-    assert Nightscout::Backfill.new(@connection).run
+    assert Nightscout::Backfill.new(@connection, target_days: 90).run
 
     assert_equal @collection.length, GlucoseReading.count
     assert_equal @first_reading, GlucoseReading.minimum(:measured_at)
@@ -44,7 +46,7 @@ class Nightscout::AwkwardInstanceTest < ActiveSupport::TestCase
   end
 
   test "the connection records how far back the data really goes" do
-    Nightscout::Backfill.new(@connection).run
+    Nightscout::Backfill.new(@connection, target_days: 90).run
 
     assert_equal @first_reading, @connection.reload.oldest_data_at
     assert_not @connection.empty_source

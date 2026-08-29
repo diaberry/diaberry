@@ -22,6 +22,15 @@ class NightscoutJobsTest < ActiveJob::TestCase
     assert_equal 1, GlucoseReading.count
   end
 
+  test "the backfill job passes target_days through" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok")
+    stub_all(entries: [])
+
+    BackfillJob.perform_now(target_days: 28)
+
+    assert_equal 28, Nightscout::Backfill.progress[:target]
+  end
+
   test "the sync job stands aside while a backfill is running" do
     @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok")
     Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY, { state: "running", days: 14 })

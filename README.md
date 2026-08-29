@@ -207,7 +207,8 @@ Paste the address and your API secret (or an access token — Diaberry works out
 which you gave it). Saving runs a live check, so a wrong secret is reported
 there and then rather than discovered by a silent job six hours later.
 
-The first import walks back 90 days. After that it syncs every six hours,
+The first import walks back 2 weeks, which is enough for the diary to be worth
+opening and arrives in a couple of minutes. After that it syncs every six hours,
 plus whenever you press **Refresh now**. Diaberry never writes to Nightscout.
 
 Your loop's status is the one thing that first import cannot reach far back

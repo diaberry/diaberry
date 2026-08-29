@@ -75,10 +75,12 @@ class Nightscout::BulkPageTest < ActiveSupport::TestCase
 
   # The backfill walks thirteen windows and the page is fetched for the first
   # of them; the twelve after it are sliced out of what is already in hand.
+  # A deeper target than the two-week default, so there are windows to reuse it
+  # across.
   test "a backfill grows the page once and reuses it for every window" do
     stub_the_instance(entries: 4_000, treatments: 2_000)
 
-    assert Nightscout::Backfill.new(@connection, capabilities: unfiltered).run
+    assert Nightscout::Backfill.new(@connection, capabilities: unfiltered, target_days: 90).run
 
     assert_asked :entries, counts: [ Nightscout::Importer::SYNC_ENTRIES,
                                      Nightscout::Importer::BULK_ENTRIES ]

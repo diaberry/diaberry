@@ -202,12 +202,23 @@ class DiaryTest < ActionDispatch::IntegrationTest
 
   test "the diary tells you when the first import is still running" do
     Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
-                      { state: "running", days: 21, target: 90 })
+                      { state: "running", days: 7, target: 14 })
 
     get diary_path
 
-    assert_select ".empty-panel .page-title", text: /Fetching your readings/
-    assert_select ".meta", text: /21 of 90 days/
+    assert_select ".empty-panel .page-title", text: "Fetching your readings"
+    assert_select ".meta", text: "7 of 14 days so far."
+  end
+
+  # "Everything I have" has no total to count towards, so the line counts up.
+  test "an import of everything counts up rather than towards a total" do
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "running", days: 700, target: Nightscout::Backfill::EVERYTHING })
+
+    get diary_path
+
+    assert_select ".meta", text: "700 days so far."
+    assert_select ".meta", text: /#{Nightscout::Backfill::EVERYTHING}/, count: 0
   end
 
   test "an empty nightscout source says come back after fourteen days" do
