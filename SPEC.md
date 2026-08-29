@@ -79,6 +79,8 @@ name                 string   🔒 (deterministic: false)
 date_of_birth        date     🔒
 diabetes_type        string   — enum: t1 | t2 | lada | gestational | other (nullable)
 diagnosis_year       integer  (nullable)
+source_mode          string   — enum: default | sidecar (default sidecar, CHECK users_source_mode_is_known)
+aid_app              string   — enum: trio | loop | androidaps | other (nullable, CHECK users_aid_app_is_known)
 units                string   — enum: mmol | mgdl (default mmol)
 low_mgdl             float    — bottom of target range, canonical mg/dL (default 70.0)
 high_mgdl            float    — top of target range, canonical mg/dL (default 180.0)
@@ -87,6 +89,7 @@ count_carbs          boolean  — NULL = derive from the data, true/false = the 
 webauthn_id          string   — random WebAuthn user handle, generated once
 ```
 
+- `source_mode` is where the readings come from: `sidecar` reads someone else's Nightscout every six hours (§5.4), `default` is the Nightscout-compatible endpoint the person's AID uploads to. Existing installs are Sidecar by definition. `aid_app` names that AID and stays nil in Sidecar mode, where we talk to Nightscout and never learn what is behind it; `User#aid_name` is the name to put inside a sentence ("Trio hasn't sent any readings"), which is `Your AID app` for `other` and for nil.
 - Avatar: `has_one_attached :avatar` (Active Storage, local disk).
 - Guard: a `before_create` raises if `User.exists?` — the app is single-account by construction.
 - `User.sole` (or a memoized `Current.user`) is used everywhere instead of `current_user` lookups by id — but session auth still gates access (§6.1).
@@ -132,7 +135,11 @@ last_error      string
 oldest_data_at  datetime — timestamp of the oldest entry we ever received
 empty_source    boolean, default false — true when the connect-time probe found zero entries
 timezone        string   — tz reported by Nightscout profile.json (informational)
+read_until      datetime (nullable) — the overlap deadline; nil = read indefinitely (Sidecar)
+forget_after_import boolean, default false — true for a Default-mode history import
 ```
+
+- The row is permanent in Sidecar mode and temporary in Default mode. `read_until` is set when the first upload arrives, so the two sources overlap for a week and no reading is lost in the handover; `NightscoutConnection#reading?` is what the sync asks, and the job deletes the row once the deadline has passed. `forget_after_import` is the other temporary case: a Default-mode install that wanted its history imported hands over an address and a secret for one walk, and the backfill destroys the row when it finishes (§5.4).
 
 ### 3.4 `glucose_readings` — the big table
 

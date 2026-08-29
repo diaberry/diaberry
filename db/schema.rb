@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_27_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_29_120001) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -133,9 +133,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_27_120000) do
     t.json "capabilities"
     t.datetime "created_at", null: false
     t.boolean "empty_source", default: false, null: false
+    t.boolean "forget_after_import", default: false, null: false
     t.string "last_error"
     t.datetime "last_synced_at"
     t.datetime "oldest_data_at"
+    t.datetime "read_until"
     t.string "status", default: "unverified", null: false
     t.string "timezone"
     t.datetime "updated_at", null: false
@@ -219,6 +221,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_27_120000) do
   end
 
   create_table "users", force: :cascade do |t|
+    t.string "aid_app"
     t.datetime "authenticated_at"
     t.boolean "count_carbs"
     t.datetime "created_at", null: false
@@ -229,11 +232,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_27_120000) do
     t.float "low_mgdl", default: 70.0, null: false
     t.text "name"
     t.string "recovery_nonce"
+    t.string "source_mode", default: "sidecar", null: false
     t.string "timezone", default: "UTC", null: false
     t.string "units", default: "mmol", null: false
     t.datetime "updated_at", null: false
     t.string "webauthn_id", null: false
     t.index ["webauthn_id"], name: "index_users_on_webauthn_id", unique: true
+    t.check_constraint "aid_app IS NULL OR aid_app IN ('trio', 'loop', 'androidaps', 'other')", name: "users_aid_app_is_known"
+    t.check_constraint "source_mode IN ('default', 'sidecar')", name: "users_source_mode_is_known"
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"

@@ -3,6 +3,17 @@
 class User < ApplicationRecord
   DIABETES_TYPES = %w[t1 t2 lada gestational].freeze
 
+  # Where the readings come from: Sidecar reads someone else's Nightscout every
+  # six hours, Default is the endpoint the AID uploads to (SPEC §3.1).
+  SOURCE_MODES = %w[default sidecar].freeze
+
+  AID_APPS = %w[trio loop androidaps other].freeze
+
+  AID_LABELS = {
+    "trio" => "Trio", "loop" => "Loop", "androidaps" => "AndroidAPS",
+    "other" => "Other AID System"
+  }.freeze
+
   TYPE_LABELS = {
     "t1" => "Type 1", "t2" => "Type 2", "lada" => "LADA",
     "gestational" => "Gestational"
@@ -20,6 +31,8 @@ class User < ApplicationRecord
 
   validates :name, presence: true
   validates :units, inclusion: { in: Glucose::Units::ALL }
+  validates :source_mode, inclusion: { in: SOURCE_MODES }
+  validates :aid_app, inclusion: { in: AID_APPS }, allow_nil: true
   validates :diabetes_type, inclusion: { in: DIABETES_TYPES }, allow_blank: true
   validates :diagnosis_year, numericality: {
     only_integer: true, greater_than: 1900, less_than_or_equal_to: ->(_) { Date.current.year }
@@ -45,6 +58,18 @@ class User < ApplicationRecord
   end
 
   def type_label = TYPE_LABELS[diabetes_type]
+
+  def default_mode? = source_mode == "default"
+
+  def sidecar? = source_mode == "sidecar"
+
+  # The name on a chip or in a list.
+  def aid_label = AID_LABELS[aid_app]
+
+  # The name inside a sentence. "Other AID System hasn't sent any readings" is
+  # not a sentence, and neither is the empty string we have before the person
+  # picks an app, so both become a subject that reads.
+  def aid_name = aid_app.in?(%w[trio loop androidaps]) ? AID_LABELS[aid_app] : "Your AID app"
 
   def mgdl? = Glucose::Units.mgdl?(units)
 

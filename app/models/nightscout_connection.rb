@@ -18,6 +18,11 @@ class NightscoutConnection < ApplicationRecord
 
   def ok? = status == "ok"
 
+  # Whether the six-hourly sync still has a reason to call this instance. Nil
+  # is Sidecar's answer: read it until the person says otherwise. A deadline is
+  # Default's overlap, after which the row itself goes (SPEC §3.3).
+  def reading? = read_until.nil? || read_until > Time.current
+
   def host
     return nil if url.blank?
     URI.parse(url).host

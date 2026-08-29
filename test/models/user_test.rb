@@ -90,4 +90,40 @@ class UserTest < ActiveSupport::TestCase
     user.update!(units: "mgdl")
     assert_equal "70–180", user.range_label
   end
+
+  test "source_mode defaults to sidecar" do
+    user = create_user
+
+    assert_equal "sidecar", user.source_mode
+    assert_predicate user, :sidecar?
+    assert_not user.default_mode?
+    assert_nil user.aid_app
+  end
+
+  test "an unknown source_mode is refused" do
+    user = create_user
+
+    user.source_mode = "direct"
+    assert_not user.valid?
+    assert_predicate user.errors[:source_mode], :any?
+
+    error = assert_raises(ActiveRecord::StatementInvalid) do
+      User.connection.execute("UPDATE users SET source_mode = 'direct' WHERE id = #{user.id}")
+    end
+    assert_match(/users_source_mode_is_known/, error.message)
+  end
+
+  test "aid_name names the app or says Your AID app" do
+    user = create_user(aid_app: "trio")
+    assert_equal "Trio", user.aid_label
+    assert_equal "Trio", user.aid_name
+
+    user.update!(aid_app: "other")
+    assert_equal "Other AID System", user.aid_label
+    assert_equal "Your AID app", user.aid_name
+
+    user.update!(aid_app: nil)
+    assert_nil user.aid_label
+    assert_equal "Your AID app", user.aid_name
+  end
 end

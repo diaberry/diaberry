@@ -67,4 +67,16 @@ class NightscoutConnectionTest < ActiveSupport::TestCase
     connection.update!(api_secret: "a-new-secret")
     assert_nil connection.reload.capabilities
   end
+
+  test "reading? is false once read_until has passed" do
+    connection = @user.create_nightscout_connection!(url: "https://a.example.com")
+
+    assert_predicate connection, :reading?, "no deadline means read indefinitely"
+
+    connection.update!(read_until: 1.day.from_now)
+    assert_predicate connection, :reading?
+
+    connection.update!(read_until: 1.minute.ago)
+    assert_not connection.reading?
+  end
 end
