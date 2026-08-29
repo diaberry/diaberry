@@ -309,6 +309,18 @@ diaberry-update --channel     # stable (the default) or edge
 green commit, the maintainer's own channel (see Releasing). Migrations
 run on boot. There is no update button in the app, on purpose.
 
+A migration that adds something derived — a new number worked out from
+readings you already have — leaves the days before it holding a default,
+and they correct themselves the next time anything touches them. To stop
+waiting and do the lot in one go:
+
+```sh
+bin/rails diaberry:recompute_all
+```
+
+It reads nothing over the network and changes no readings; it only
+rebuilds the daily summaries the diary and the reports are drawn from.
+
 ### Leaving the master key behind
 
 Installs made before the single-secret boot keep their encryption keys in

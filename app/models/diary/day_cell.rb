@@ -46,7 +46,13 @@ module Diary
 
     def weekday = WEEKDAYS[(@date.wday + 6) % 7]
 
-    def partial_note = today? ? "so far today" : nil
+    # What the day is missing: the part not lived yet, or the part the sensor
+    # did not see.
+    def partial_note
+      return "so far today" if today?
+      return @stat.gap_label if gap?
+      nil
+    end
 
     def tir
       return nil unless data?
@@ -80,16 +86,20 @@ module Diary
     end
 
     # Three coarse segments — low, in range, high — plus, for today, the part
-    # of the day that has not happened yet.
+    # of the day that has not happened yet, or for a finished day, the part the
+    # sensor never saw. The percentages are of the readings there were, so a
+    # day with a six-hour hole would otherwise draw a full bar and claim a
+    # coverage it never had (SPEC §8.2.2).
     def bar_segments
       return [] unless data?
-      shown = elapsed_share
+      shown = elapsed_share * (1 - gap_share)
       segments = [
         [ @stat.pct_low_total * shown, Glucose::Buckets::COARSE_LOW ],
         [ @stat.pct_target * shown, Glucose::Buckets::COARSE_TARGET ],
         [ @stat.pct_high_total * shown, Glucose::Buckets::COARSE_HIGH ]
       ].reject { |flex, _| flex <= 0 }
-      segments << [ (1 - shown) * 100, "transparent" ] if shown < 1
+      segments << [ gap_share * 100, "var(--warm-200)" ] if gap?
+      segments << [ (1 - elapsed_share) * 100, "transparent" ] if elapsed_share < 1
       segments
     end
 
@@ -110,6 +120,15 @@ module Diary
     end
 
     private
+
+    # Today's hole is the part of the day still to come, which the transparent
+    # remainder already says; drawing it twice would double-count it.
+    def gap? = !today? && @stat.present? && @stat.gap?
+
+    def gap_share
+      return 0.0 unless gap?
+      (@stat.gap_minutes.to_f / 1440).clamp(0.0, 1.0)
+    end
 
     def elapsed_share
       return 1.0 unless today? && @minutes_elapsed

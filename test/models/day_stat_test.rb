@@ -166,4 +166,52 @@ class DayStatTest < ActiveSupport::TestCase
       assert_equal expected, stat.expected_count, "#{day} should expect #{expected} five-minute samples"
     end
   end
+
+  # ---- gaps (SPEC §3.7, §8.2.2) ----------------------------------------
+
+  test "gap_minutes is the missing share of the day in minutes" do
+    # Twenty hours of a five-minute sensor, then nothing.
+    add_readings(Array.new(240) { 120 })
+
+    stat = DayStat.recompute(DAY, user: @user)
+
+    assert_equal 288, stat.expected_count
+    assert_equal 240, stat.gap_minutes
+    assert_predicate stat, :gap?
+  end
+
+  test "a day the sensor covered has no gap" do
+    add_readings(Array.new(288) { 120 })
+
+    stat = DayStat.recompute(DAY, user: @user)
+
+    assert_equal 0, stat.gap_minutes
+    assert_not stat.gap?
+  end
+
+  test "gap_label reads minutes under an hour and hours above" do
+    stat = DayStat.new
+
+    stat.gap_minutes = 40
+    assert_equal "40 min with no data", stat.gap_label
+
+    stat.gap_minutes = 270
+    assert_equal "4.5 h with no data", stat.gap_label
+
+    stat.gap_minutes = 120
+    assert_equal "2 h with no data", stat.gap_label
+  end
+
+  test "today's gap is measured against the minutes elapsed" do
+    travel_to DAY.in_time_zone("UTC").beginning_of_day + 6.hours
+    # Three of the six hours so far, at five minutes apart.
+    add_readings(Array.new(36) { 120 })
+
+    stat = DayStat.recompute(DAY, user: @user)
+
+    assert_equal 72, stat.expected_count, "six hours, not a whole day"
+    assert_equal 180, stat.gap_minutes
+  ensure
+    travel_back
+  end
 end
