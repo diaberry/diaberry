@@ -15,7 +15,7 @@ class DiaryController < ApplicationController
     fresh_when etag: [ @window.to_params, latest_stat_change, DayTag.maximum(:updated_at),
                        Current.user.updated_at, Current.user.counts_carbs?,
                        @selected&.date, @period.open?, @backfill,
-                       install_banner_state ],
+                       install_banner_state, Current.loop_light.etag ],
                public: false
   end
 

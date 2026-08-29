@@ -36,6 +36,7 @@ class DaysController < ApplicationController
     fresh_when etag: [ @date, @stat&.updated_at, DayTag.maximum(:updated_at),
                        Current.user.updated_at, Current.user.counts_carbs?,
                        readings.length, @onboard.etag, install_banner_state,
+                       Current.loop_light.etag,
                        params[:pick], params[:cal] ], public: false
   end
 

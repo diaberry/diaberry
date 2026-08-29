@@ -19,7 +19,7 @@ class PatternsController < ApplicationController
                                  Current.user.updated_at, Current.user.counts_carbs?,
                                  @hidden_tags, selected_weekdays,
                                  params[:mode].to_s, @period.open?,
-                                 install_banner_state ],
+                                 install_banner_state, Current.loop_light.etag ],
                           public: false)
 
     @dates = @window.to_a - @hidden_days

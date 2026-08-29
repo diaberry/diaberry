@@ -227,7 +227,12 @@ class PatternsTest < ActionDispatch::IntegrationTest
     get patterns_path
     ActiveSupport::Notifications.unsubscribe(subscription)
 
+    # The header's loop light asks glucose_readings how fresh the newest reading
+    # is (SPEC §7.2). It is MAX() over a covering index - an index seek, not a
+    # scan - so it stays O(log n) with five years of data and is not the thing
+    # this test exists to catch.
     reading_queries = queries.grep(/FROM "glucose_readings"/)
+                             .grep_v(/SELECT MAX\("glucose_readings"\."measured_at"\)/)
     assert_operator reading_queries.length, :<=, 2,
                     "one pass for the rules, one for the slots — not one per section"
     reading_queries.each { assert_match(/"day" IN|"day" BETWEEN/, it) }

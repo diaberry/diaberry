@@ -110,6 +110,34 @@ body{
 }
 .avatar-button[aria-current="page"]{box-shadow:0 0 0 2px var(--green-500)}
 
+/* The loop light: 28 px avatar, a 3 px gap of the page's own colour, then a
+   2 px ring — 38 px outer, the same as the berry mark beside it (SPEC §7.2).
+   A data attribute, not an inline style: the CSP allows no style attribute. */
+.avatar-button--ring{position:relative}
+.avatar-button--ring[data-loop="green"]{box-shadow:0 0 0 3px var(--surface-page),0 0 0 5px var(--green-500)}
+.avatar-button--ring[data-loop="amber"]{box-shadow:0 0 0 3px var(--surface-page),0 0 0 5px var(--status-amber)}
+.avatar-button--ring[data-loop="red"]{box-shadow:0 0 0 3px var(--surface-page),0 0 0 5px var(--coral-500)}
+/* On the profile the ring and the current-page marker would stack; the light
+   is the more useful of the two there, since the page itself says where you are. */
+.avatar-button--ring[aria-current="page"][data-loop]{box-shadow:0 0 0 3px var(--surface-page),0 0 0 5px currentColor}
+
+.dwell__pop{
+  position:absolute;top:calc(100% + 10px);right:0;z-index:40;width:214px;
+  display:flex;align-items:center;gap:var(--space-2);
+  padding:9px 12px;border-radius:var(--radius-md);
+  background:var(--surface-card);border:1px solid var(--border-hairline);
+  box-shadow:var(--shadow-pop,0 6px 20px rgba(60,50,40,.14));
+  font-size:var(--fs-13);color:var(--ink-700);white-space:normal;text-align:left;
+}
+.dwell__pop .dot{width:7px;height:7px;border-radius:var(--radius-pill);flex:none}
+
+.chip--loop{gap:var(--space-2);cursor:default}
+.chip--loop .dot,.dwell__pop .dot{display:inline-block}
+[data-loop="green"] > .dot,.dwell__pop .dot[data-loop="green"]{background:var(--green-500)}
+[data-loop="amber"] > .dot,.dwell__pop .dot[data-loop="amber"]{background:var(--status-amber)}
+[data-loop="red"] > .dot,.dwell__pop .dot[data-loop="red"]{background:var(--coral-500)}
+.chip--loop .dot{width:7px;height:7px;border-radius:var(--radius-pill);flex:none}
+
 .initials{
   flex:0 0 auto;border-radius:var(--radius-pill);color:var(--white);
   display:inline-flex;align-items:center;justify-content:center;
