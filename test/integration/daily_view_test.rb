@@ -247,4 +247,56 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_equal 1, reading_queries.length, "one bounded query, not a scan per chart"
     assert_match(/"day" = /, reading_queries.first)
   end
+
+  # ---- today ends at now (SPEC §8.3) -----------------------------------
+
+  test "today draws four markers and a past day none" do
+    seed_today
+
+    get day_path(Current.today)
+
+    assert_select ".now-marker", count: 4
+    assert_select ".day__today", text: "today"
+
+    get day_path(Current.today - 1)
+
+    assert_select ".now-marker", count: 0
+    assert_select ".day__today", count: 0
+  end
+
+  test "stale light greys every pill" do
+    seed_today(minutes_ago: 3)
+
+    get day_path(Current.today)
+
+    assert_select ".now-pill", minimum: 1
+    assert_select ".now-pill--stale", count: 0
+    assert_select ".end-circle--stale", count: 0
+
+    travel 20.minutes
+    get day_path(Current.today)
+
+    assert_select ".now-pill--stale", minimum: 1
+    assert_select ".end-circle--stale", count: 1
+  end
+
+  private
+
+  # A day that is still happening, with the loop still talking.
+  def seed_today(minutes_ago: 3)
+    midnight = Current.today.in_time_zone("UTC").beginning_of_day
+    now = Time.current
+    rows = []
+    at = midnight
+    while at <= now - minutes_ago.minutes
+      rows << { measured_at: at, value_mgdl: 126, day: Current.today, source_uid: "t-#{at.to_i}" }
+      at += 5.minutes
+    end
+    GlucoseReading.import(rows)
+    Treatment.import([ { occurred_at: midnight + 1.hour, day: Current.today, kind: "bolus",
+                         insulin: 4.0, source_uid: "tb-1" } ])
+    OnBoardSample.import([ { sampled_at: now - minutes_ago.minutes, day: Current.today,
+                             iob: 4.2, cob: 18.0, source_uid: "tds-1" } ])
+    DayStat.recompute(Current.today, user: @user)
+  end
 end

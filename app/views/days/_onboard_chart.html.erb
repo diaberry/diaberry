@@ -34,6 +34,14 @@
 
     <line class="chart-crosshair" data-chart-crosshair x1="0" x2="0" y1="8" y2="92"
           stroke="var(--ink-300)" stroke-width="1" hidden/>
+
+    <%# One pill for both, because the question they answer together is what is
+        still working - and each half only when there is any of it. %>
+    <% now = onboard.now_values %>
+    <% halves = [ ("#{number_with_precision(now[:iob], precision: 1)} U" if now[:iob]),
+                  ("#{now[:cob].round} g" if now[:cob] && onboard.carbs?) ].compact %>
+    <%= render "days/now", marker: marker, y1: 8, y2: 92, pill_y: 12, stale: stale,
+          text: (halves.any? ? "#{halves.join(" | ")} on board" : nil) %>
   </svg>
   <%= render "days/chart_tip", kind: "onboard", label: "IOB", second: onboard.carbs? %>
 </div>

@@ -9,15 +9,19 @@ class DaysController < ApplicationController
     treatments = Treatment.on(@date).chronological.to_a
     units = Current.user.units
 
+    # Today ends at now: the charts are drawn across a whole day, and the part
+    # of it that has not happened yet is not data (SPEC §8.3).
+    @marker = Charts::NowMarker.new(@date)
+
     @trace = Charts::DayTrace.new(readings, low: Current.user.low_mgdl,
-                                  high: Current.user.high_mgdl, units: units)
+                                  high: Current.user.high_mgdl, units: units, marker: @marker)
     @bolus = Charts::BolusBars.new(treatments)
     @basal = Charts::BasalPath.new(@date, temp_basals: treatments.select { it.kind == "temp_basal" })
     # What the loop said was on board, its own numbers (SPEC §5.8). Reads the
     # tail of yesterday too, so the 00:00 grid point has a neighbour. Still a
     # single day's worth of rows on one index, so it stays inside §11's rule
     # against multi-day raw reads.
-    @onboard = Charts::OnBoardLane.new(@date, carbs: Current.user.counts_carbs?)
+    @onboard = Charts::OnBoardLane.new(@date, carbs: Current.user.counts_carbs?, marker: @marker)
     @rail = Rail.new(Glucose::Aggregate.new([ @stat ].compact, days: 1), units: units,
                      insulin_label: "Insulin that day",
                      low: Current.user.low_mgdl, high: Current.user.high_mgdl)

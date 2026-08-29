@@ -1,0 +1,22 @@
+<%# Where today stops, on one chart (SPEC §8.3). The dashed line is the cut;
+    everything to the right of it is a future the day has not reached. The pill
+    beside it is what is true at the cut, and it greys whole when the loop has
+    gone quiet - the numbers are still the last ones we had, but "now" is no
+    longer a word we can stand behind. %>
+<% if marker&.cut_minute %>
+  <line class="now-marker" x1="<%= marker.x %>" x2="<%= marker.x %>"
+        y1="<%= y1 %>" y2="<%= y2 %>"
+        stroke="var(--ink-400)" stroke-width="1" stroke-dasharray="3 4"/>
+
+  <% if local_assigns[:text].present? %>
+    <% stale = local_assigns[:stale] %>
+    <% width = marker.pill_width(text) %>
+    <% left = marker.pill_x(width) %>
+    <g class="<%= class_names("now-pill", "now-pill--stale" => stale) %>">
+      <rect x="<%= left %>" y="<%= pill_y %>" width="<%= width %>" height="22" rx="11"
+            fill="var(--surface-card)" stroke="var(--border-hairline)" stroke-width="1"/>
+      <text x="<%= left + Charts::NowMarker::PILL_PADDING %>" y="<%= pill_y + 15 %>"
+            class="now-pill__text" fill="<%= stale ? "var(--ink-400)" : (local_assigns[:fill] || "var(--ink-800)") %>"><%= text %></text>
+    </g>
+  <% end %>
+<% end %>

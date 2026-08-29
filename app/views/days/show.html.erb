@@ -12,13 +12,15 @@
         <%= link_to diary_path(window_params), class: "day__back", title: "Back to your diary" do %>‹<% end %>
         <%# "Thursday, August 6" — the design's long date form. %>
         <span class="day__title"><%= l @date, format: "%A, %B %-d" %></span>
+        <%# A day that is still happening says so, quietly (SPEC §8.3). %>
+        <% if @marker.today? %><span class="day__today meta">today</span><% end %>
         <span class="spacer"></span>
         <%= render "days/tags", date: @date, tags: @tags, library: @library %>
       </div>
 
       <% if @trace.any? %>
         <%= render "days/charts", trace: @trace, bolus: @bolus, basal: @basal,
-              onboard: @onboard %>
+              onboard: @onboard, marker: @marker, stale: Current.loop_light.stale? %>
       <% else %>
         <div class="empty-panel">
           <span class="meta">No readings landed on this day.</span>

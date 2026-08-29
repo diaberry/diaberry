@@ -211,4 +211,36 @@ class Charts::OnBoardLaneTest < ActiveSupport::TestCase
   test "a day with no samples has an etag of its own" do
     assert_equal [ 0, nil ], Charts::OnBoardLane.new(DAY, timezone: "UTC").etag
   end
+
+  test "now_values drops halves at zero" do
+    now = Time.utc(2026, 8, 21, 14, 30)
+    travel_to now
+    marker = Charts::NowMarker.new(now.to_date, today: now.to_date, timezone: "UTC")
+
+    lane = ->(iob, cob) do
+      Charts::OnBoardLane.new(now.to_date, timezone: "UTC", marker: marker,
+                              samples: [ [ now - 3.minutes, iob, cob ] ])
+    end
+
+    assert_equal({ iob: 4.2, cob: 18.0 }, lane.call(4.2, 18.0).now_values)
+    assert_equal({ iob: 4.2, cob: nil }, lane.call(4.2, 0.0).now_values)
+    assert_equal({ iob: nil, cob: 18.0 }, lane.call(-0.4, 18.0).now_values)
+    assert_equal({ iob: nil, cob: nil }, lane.call(0.0, 0.0).now_values)
+
+    # Nothing recent enough to be "now".
+    old = Charts::OnBoardLane.new(now.to_date, timezone: "UTC", marker: marker,
+                                  samples: [ [ now - 40.minutes, 4.2, 18.0 ] ])
+    assert_equal({ iob: nil, cob: nil }, old.now_values)
+  ensure
+    travel_back
+  end
+
+  test "a past day has no now values" do
+    day = Date.new(2026, 8, 20)
+    marker = Charts::NowMarker.new(day, today: Date.new(2026, 8, 21), timezone: "UTC")
+    lane = Charts::OnBoardLane.new(day, timezone: "UTC", marker: marker,
+                                   samples: [ [ day.in_time_zone("UTC").noon, 4.2, 18.0 ] ])
+
+    assert_equal({ iob: nil, cob: nil }, lane.now_values)
+  end
 end

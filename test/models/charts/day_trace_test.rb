@@ -94,4 +94,79 @@ class Charts::DayTraceTest < ActiveSupport::TestCase
   test "the legend is the five buckets, low to high" do
     assert_equal 5, trace([]).legend_dots.length
   end
+
+  # ---- today's now-pill (SPEC §8.3) ------------------------------------
+
+  test "the now pill carries the value and no age under six minutes" do
+    travel_to NOW
+    trace = trace_ending(NOW - 3.minutes, 126)
+
+    pill = trace.now_pill
+
+    assert_equal "7.0", pill.value
+    assert_nil pill.qualifier
+    assert_not pill.age_leads
+    assert_equal 3, trace.age_minutes
+    assert_not trace.stale?
+  ensure
+    travel_back
+  end
+
+  test "the age joins from six minutes" do
+    travel_to NOW
+    trace = trace_ending(NOW - 8.minutes, 126)
+
+    assert_equal "8 min ago", trace.now_pill.qualifier
+    assert_not trace.now_pill.age_leads
+  ensure
+    travel_back
+  end
+
+  test "from fifteen minutes the age leads and the value greys" do
+    travel_to NOW
+    trace = trace_ending(NOW - 18.minutes, 126)
+
+    pill = trace.now_pill
+
+    assert_equal "18 min ago", pill.qualifier
+    assert pill.age_leads
+    assert_equal "var(--ink-400)", pill.fill
+    assert_predicate trace, :stale?
+  ensure
+    travel_back
+  end
+
+  test "HIGH above the sensor ceiling" do
+    travel_to NOW
+    trace = trace_ending(NOW - 2.minutes, 410)
+
+    pill = trace.now_pill
+
+    assert_equal "HIGH", pill.value
+    assert_equal "above 22.2 mmol/L", pill.qualifier
+  ensure
+    travel_back
+  end
+
+  test "a past day has no pill" do
+    travel_to NOW
+    trace = trace_ending(NOW - 2.days, 126)
+
+    assert_nil trace.now_pill
+  ensure
+    travel_back
+  end
+
+  private
+
+  NOW = Time.utc(2026, 8, 21, 14, 30)
+
+  # The marker is what says "this day is still happening", so it is what says
+  # whether there is a pill at all.
+  def trace_ending(at, value_mgdl)
+    readings = [ GlucoseReading.new(measured_at: at, value_mgdl: value_mgdl, day: at.to_date) ]
+    marker = Charts::NowMarker.new(at.to_date, today: NOW.to_date, timezone: "UTC")
+    Charts::DayTrace.new(readings, low: 70.0, high: 180.0, units: "mmol",
+                         timezone: "UTC", marker: marker)
+  end
 end

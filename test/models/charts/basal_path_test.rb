@@ -188,4 +188,21 @@ class Charts::BasalPathTest < ActiveSupport::TestCase
     # 5 wall... elapsed hours at 0.5 + 20 at 2.0
     assert_in_delta (5 * 0.5) + (20 * 2.0), path.total_units, 0.001
   end
+
+  test "rate_now is the segment running at the cut, and nothing on a finished day" do
+    day = DAY
+    path = Charts::BasalPath.new(day, timezone: "UTC", profile: @profile, temp_basals: [])
+
+    at_noon = Charts::NowMarker.new(day, today: day, timezone: "UTC",
+                                    now: @midnight + 13.hours)
+    assert_in_delta 1.2, path.rate_now(at_noon), 0.001
+
+    at_dawn = Charts::NowMarker.new(day, today: day, timezone: "UTC",
+                                    now: @midnight + 5.hours)
+    assert_in_delta 0.8, path.rate_now(at_dawn), 0.001
+
+    finished = Charts::NowMarker.new(day, today: day + 1, timezone: "UTC")
+    assert_nil path.rate_now(finished)
+    assert_nil path.rate_now(nil)
+  end
 end

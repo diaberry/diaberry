@@ -36,6 +36,15 @@ module Charts
 
     def total_units = segments.sum(&:units)
 
+    # The rate running at the cut, for the pill against the marker. Nil on a day
+    # that is over, and nil when nothing is scheduled at this minute.
+    def rate_now(marker)
+      cut = marker&.cut_minute
+      return nil if cut.nil?
+
+      segments.find { it.start_min <= cut && cut < it.end_min }&.rate
+    end
+
     def max_rate = segments.map(&:rate).max || 0.0
 
     # ---- chart geometry (SPEC §8.3.3) -------------------------------------

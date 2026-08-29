@@ -13,16 +13,32 @@ module Charts
 
     DOT_RADIUS = 2.6
 
+    # Both Dexcom and Libre stop reporting a number here and say HIGH instead,
+    # so a chart that drew 24.0 mmol/L would be inventing precision the sensor
+    # never claimed (SPEC §8.3).
+    SENSOR_CEILING_MGDL = 400
+
+    # Under this the pill is just the value: a reading a few minutes old is
+    # what "now" means with a five-minute sensor.
+    AGE_SHOWN_FROM = 6
+    # And past this the age is the more important half, so it leads and the
+    # value greys.
+    AGE_LEADS_FROM = 15
+
     Point = Struct.new(:x, :y, :fill, :minute, :value_mgdl, keyword_init: true)
+
+    # The readout that sits against the now-marker on today.
+    NowPill = Struct.new(:value, :qualifier, :fill, :age_leads, keyword_init: true)
 
     attr_reader :low, :high, :units
 
-    def initialize(readings, low:, high:, units:, timezone: Current.timezone)
+    def initialize(readings, low:, high:, units:, timezone: Current.timezone, marker: nil)
       @readings = readings
       @low = low
       @high = high
       @units = units
       @timezone = timezone
+      @marker = marker
     end
 
     def points
@@ -38,6 +54,31 @@ module Charts
     end
 
     def any? = @readings.any?
+
+    def last_point = points.last
+
+    # How long since the newest reading, in whole minutes. Nil on a day that is
+    # over: "12 minutes ago" is not a thing to say about last Tuesday.
+    def age_minutes = @marker&.minutes_since(last_measured_at)
+
+    # Old enough that the age matters more than the number.
+    def stale? = age_minutes.present? && age_minutes >= AGE_LEADS_FROM
+
+    # The pill against the marker. Nil unless the day is today and has a
+    # reading in it.
+    def now_pill
+      return nil if @marker.nil? || @marker.cut_minute.nil? || last_point.nil?
+
+      value_mgdl = last_point.value_mgdl
+      over_ceiling = value_mgdl >= SENSOR_CEILING_MGDL
+
+      NowPill.new(
+        value: over_ceiling ? "HIGH" : Glucose::Units.format(value_mgdl, units: @units),
+        qualifier: over_ceiling ? ceiling_qualifier : age_qualifier,
+        fill: stale? ? "var(--ink-400)" : last_point.fill,
+        age_leads: stale?
+      )
+    end
 
     # The white band between the bottom and top of the target range.
     def band_y = y(@high)
@@ -61,6 +102,22 @@ module Charts
     end
 
     private
+
+    def ceiling_qualifier
+      "above #{Glucose::Units.format(SENSOR_CEILING_MGDL, units: @units)} #{Glucose::Units.label(@units)}"
+    end
+
+    def age_qualifier
+      age = age_minutes
+      return nil if age.nil? || age < AGE_SHOWN_FROM
+      "#{age} min ago"
+    end
+
+    def last_measured_at
+      last = @readings.last
+      return nil if last.nil? || last.is_a?(Hash)
+      last.measured_at
+    end
 
     # Readings arrive as records (the daily view) or as the report document's
     # {minute:, value:} hashes, whose minute is already localized — reuse it

@@ -24,6 +24,10 @@
     <% bolus.axis_labels.each do |label| %>
       <text x="40" y="<%= label[:y] + 4 %>" class="chart__axis"><%= label[:label] %></text>
     <% end %>
+
+    <%# The cut, and no pill: a bolus is an event, not a level, so there is
+        nothing that is true "now" the way a rate or a value is. %>
+    <%= render "days/now", marker: marker, y1: 8, y2: 100, pill_y: 12, stale: stale %>
   </svg>
   <%= render "days/chart_tip", kind: "bolus" %>
 </div>

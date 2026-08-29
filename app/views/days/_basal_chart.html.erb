@@ -22,6 +22,10 @@
     <% basal.axis_labels.each do |label| %>
       <text x="40" y="<%= label[:y] + 4 %>" class="chart__axis"><%= label[:label] %></text>
     <% end %>
+
+    <% rate = basal.rate_now(marker) %>
+    <%= render "days/now", marker: marker, y1: 8, y2: 90, pill_y: 12, stale: stale,
+          text: (rate && "#{number_with_precision(rate, precision: 2)} U/hr") %>
   </svg>
   <%= render "days/chart_tip", kind: "basal" %>
 </div>

@@ -272,4 +272,41 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_in_delta measured["lineTop"], measured["tipBottom"], 3,
                     "the #{chart} card should sit on its line, not float above it"
   end
+
+  # Today's plot is a whole day wide, and the right of it has not happened yet.
+  # A pointer over that half has nothing to read out (SPEC §8.3).
+  test "the scrub stops at the marker" do
+    # Frozen at midday, so the cut sits in the middle of the plot and there is
+    # a right half to point at whatever time the suite runs.
+    travel_to Time.utc(2026, 8, 21, 12, 0)
+    seed_today
+
+    visit day_path(Current.today)
+    # An SVG line has no box, so Capybara never calls it visible.
+    assert_selector ".now-marker", visible: :all
+
+    hover_at(".chart--glucose", 0.1)
+    assert_selector "[data-chart='glucose'] .chart-tip", visible: true
+
+    hover_at(".chart--glucose", 0.95)
+    assert_no_selector "[data-chart='glucose'] .chart-tip", visible: true
+  ensure
+    travel_back
+  end
+
+  private
+
+  # Today, up to a few minutes ago.
+  def seed_today
+    midnight = Current.today.in_time_zone("UTC").beginning_of_day
+    cutoff = Time.current - 3.minutes
+    rows = []
+    at = midnight
+    while at <= cutoff
+      rows << { measured_at: at, value_mgdl: 126, day: Current.today, source_uid: "n-#{at.to_i}" }
+      at += 5.minutes
+    end
+    GlucoseReading.import(rows)
+    DayStat.recompute(Current.today, user: @user)
+  end
 end

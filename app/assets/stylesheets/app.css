@@ -115,6 +115,14 @@ body{
    A data attribute, not an inline style: the CSP allows no style attribute. */
 /* The one line above the card. Butter, not coral: it has to be noticed once
    without shouting on every page it appears on (SPEC §7.2). */
+/* Today ends at now (SPEC §8.3). The pills grey whole when the loop has gone
+   quiet: the numbers are still the last ones we had, and "now" is no longer a
+   word we can stand behind. */
+.now-pill__text{font-size:13px;font-weight:var(--fw-medium)}
+.now-pill--stale .now-pill__text{fill:var(--ink-400)}
+.end-circle--stale{stroke:var(--ink-300)}
+.day__today{margin-left:var(--space-2)}
+
 .status-line{
   display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;
   margin:0 0 var(--space-4);padding:10px 16px;

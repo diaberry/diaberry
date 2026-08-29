@@ -856,6 +856,14 @@ Passkey ceremony failure (user cancels, no platform authenticator): stay on step
 
 Reads raw `glucose_readings`, `treatments`, and the basal series **for that one day only**. Header: ‹ back to diary (preserving window params), *"{Weekday}, {Month} {D}"*, right-aligned tag chips (removable) + tag-pen button opening the same tag popover. Under 700px the head always wraps, so the tag row takes the whole of the line under the date and reads from the left, with the picker opening from the pen's left edge.
 
+**Today is live.** Every chart here is drawn across a whole 24 hours, so on today the right of the plot is a future that has not happened. `Charts::NowMarker` is the line between the two (`cut_minute`, nil on a finished day):
+
+- A dashed `--ink-400` marker at the cut, on **all four** charts.
+- **Pills** beside it, on today only, each a `<g class="now-pill">` of a rect and a text so no inline style is needed. **Glucose:** the value in its range colour, with the age as a qualifier — silent under 6 minutes, *"18 min ago"* from 6, and from **15** the age leads and the value greys to `--ink-400`. A reading at or above the sensor ceiling (**400 mg/dL**, where both Dexcom and Libre stop reporting a number) prints `HIGH` with *"above 22.2 mmol/L"* rather than inventing precision. The newest reading also gets a 5 px ring, so the eye finds where the day is up to. **On board:** IOB and COB in one pill (*"4.2 U | 18 g on board"*), each half only when it is above zero, and the whole pill only when the loop spoke within `GAP_MIN`. **Basal:** the rate running at the cut, *"0.85 U/hr"*, no qualifier. **Bolus has no pill**: a bolus is an event, not a level, so there is nothing that is true *now* the way a rate or a value is.
+- **When `Current.loop_light.stale?` every pill greys** (`now-pill--stale`) and the end circle goes `--ink-300`. The numbers are still the last ones we had; *now* is no longer a word we can stand behind.
+- **The scrub stops at the cut.** `chart-scrub` takes `cut` as a value and returns no minute past it, on the pointer and on the phone's drag alike, so the guide never draws over a future.
+- The date in the head gains a muted `today` qualifier on today.
+
 Up to four stacked, time-aligned SVG charts (x = 00:00–24:00, gridlines every 3 h, hour labels 12 am…9 pm). They are numbered here in the order they were specified, not the order they are drawn: on screen the on-board lane (4) sits second, between glucose and bolus, which is where the design puts it — and on a day the loop reported nothing it is not drawn at all, leaving three.
 
 1. **Glucose** (viewBox 1000×220): tint background, white target band between low/high, dashed guide lines + left axis labels at low/high/13.9, one dot per reading colored by bucket (r 2.6). Legend row of the 5 bucket dots ("low → high").

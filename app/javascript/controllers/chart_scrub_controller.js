@@ -33,7 +33,10 @@ export default class extends Controller {
     unit: String,
     mmol: { type: Boolean, default: true },
     low: Number,
-    high: Number
+    high: Number,
+    // Where today stops. The plot is a whole day wide, so on today the right of
+    // it is a future with nothing in it to read (SPEC §8.3).
+    cut: { type: Number, default: MINUTES }
   }
 
   // ---- one chart at a time, on a wide screen ----------------------------
@@ -196,7 +199,8 @@ export default class extends Controller {
     const box = block.querySelector("svg.chart").getBoundingClientRect()
     const x = ((event.clientX - box.left) / box.width) * WIDTH
     if (x < GUTTER) return null
-    return Math.min(MINUTES - 1, Math.max(0, Math.round(((x - GUTTER) / PLOT) * MINUTES)))
+    const minute = Math.min(MINUTES - 1, Math.max(0, Math.round(((x - GUTTER) / PLOT) * MINUTES)))
+    return minute > this.cutValue ? null : minute
   }
 
   // ---- the phone's scrub bar --------------------------------------------
@@ -214,6 +218,8 @@ export default class extends Controller {
     if (x < GUTTER) return this.clear()
 
     const minute = Math.min(MINUTES - 1, Math.max(0, Math.round(((x - GUTTER) / PLOT) * MINUTES)))
+    if (minute > this.cutValue) return this.clear()
+
     const reading = this.nearestReading(minute)
     if (!reading) return this.clear()
 

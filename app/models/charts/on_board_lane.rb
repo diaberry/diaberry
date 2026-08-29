@@ -36,9 +36,10 @@ module Charts
 
     # `carbs:` is the user's preference, not a question about the data: with it
     # off the lane draws insulin alone and says so in its title (SPEC §4.8).
-    def initialize(day, timezone: Current.timezone, samples: nil, carbs: true)
+    def initialize(day, timezone: Current.timezone, samples: nil, carbs: true, marker: nil)
       @midnight = day.in_time_zone(timezone).beginning_of_day
       @carbs = carbs
+      @marker = marker
       @rows = samples || self.class.samples_for(day, midnight: @midnight)
     end
 
@@ -67,6 +68,23 @@ module Charts
     # `maximum(:updated_at)` — the paging overlap re-upserts the boundary
     # documents every time and would bump that on every sync (SPEC §5.8).
     def etag = [ @rows.length, @rows.last&.first ]
+
+    # What is on board right now, for the pill against the marker. Each half is
+    # dropped at zero rather than printed: "0 g on board" is not news, and a
+    # negative IOB is the loop holding delivery back, which is not something on
+    # board either. The whole pill goes when the loop has said nothing for
+    # GAP_MIN - the same silence the lane refuses to draw across.
+    def now_values
+      blank = { iob: nil, cob: nil }
+      return blank if @marker.nil? || @marker.cut_minute.nil?
+
+      at, iob, cob = @rows.last
+      return blank if at.nil?
+      age = @marker.minutes_since(at)
+      return blank if age.nil? || age > GAP_MIN
+
+      { iob: (iob if iob.to_f.positive?), cob: (cob if cob.to_f.positive?) }
+    end
 
     def minutes = @minutes ||= (0..DayGeometry::MINUTES).step(STEP_MIN).to_a
 
