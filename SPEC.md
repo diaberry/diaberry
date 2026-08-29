@@ -946,7 +946,7 @@ Delta chips (Patterns only): ±value pill, green/butter/grey by better/worse/neu
 
 ### 8.8 Profile
 
-Sections top to bottom (all inline-editable, Turbo-submitting): identity → *Diaberry on your phone* → target range → tags → where my data comes from → units → carbohydrates → passkeys → devices → export → danger → about.
+Sections top to bottom (all inline-editable, Turbo-submitting): identity → *Diaberry on your phone* → who's looking out for me → target range → tags → where my data comes from → units → carbohydrates → passkeys → devices → export → danger → about.
 
 1. **Identity header:** avatar (hover → Edit overlay, file input, instant preview) or initials; name (double-click / "Edit your details" hint mode → inline input); chips: "{age} years old" → dob popover (day/month/year pickers), "Type 1, diagnosed 2025" → type/diagnosis popover (now offering Type 1 / Type 2 / LADA / Gestational / Other). Right: **Edit your details** toggle + **Log out**.
 2. **My target range:** Above [select] and below [select] (0.1-mmol steps within §8.1 bounds) + *Reset to default* + the recoloring preview strip (uses yesterday's real readings; falls back to the seeded curve when no data). Saving triggers `RecomputeDayStatsJob`.

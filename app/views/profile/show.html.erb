@@ -10,6 +10,7 @@
     <div class="view-rise stack stack-8">
       <%= render "profile/identity", user: Current.user, error: @profile_error %>
       <%= render "profile/install" if show_install_section? %>
+      <%= render "profile/sharing" %>
       <%= render "profile/range", user: Current.user %>
       <%= render "profile/tags", library: @library, error: @tag_error %>
       <%= render "profile/source", source: @source, connection: @connection,

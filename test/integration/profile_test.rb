@@ -44,11 +44,52 @@ class ProfileTest < ActionDispatch::IntegrationTest
 
     headings = css_select(".section-rule span:first-child").map(&:text)
 
-    assert_equal [ "Diaberry on your phone", "My target range", "My tags",
+    assert_equal [ "Diaberry on your phone", "Who's looking out for me", "My target range", "My tags",
                    "Where my data comes from", "The units I use",
                    "Carbohydrates", "My passkeys", "Devices signed in", "Export my data",
                    "Danger zone", "About this app" ],
                  headings
+  end
+
+  # Sharing needs the two doors, and Sidecar has neither: there is nothing to
+  # serve a follower from and no address to serve it at. So the section says
+  # what would make it possible rather than offering an Add that cannot work
+  # (SPEC §8.9).
+  test "in Sidecar the sharing section is a single prompt" do
+    get profile_path
+
+    assert_select ".section-rule span", text: "Who's looking out for me"
+    assert_select ".sharing-prompt", text: /Connect your AID app directly to Diaberry to share your glucose with the people who care about you/
+    assert_select ".sharing-prompt a", text: "Manage where my data comes from"
+    assert_select "button", text: "Add a person", count: 0
+  end
+
+  test "the sharing prompt names the app once one is chosen" do
+    @user.update!(aid_app: "androidaps")
+
+    get profile_path
+
+    assert_select ".sharing-prompt", text: /Connect AndroidAPS directly to Diaberry/
+  end
+
+  test "the prompt's button opens Manage" do
+    get profile_path
+
+    assert_select ".source__panel[hidden]"
+
+    get profile_path(manage: 1)
+
+    assert_select ".source__panel[hidden]", count: 0
+    assert_select "#source"
+  end
+
+  test "in Default the sharing section is not the Sidecar prompt" do
+    UploadCredential.mint!(claimed: true)
+    @user.update!(source_mode: "default")
+
+    get profile_path
+
+    assert_select ".sharing-prompt", count: 0
   end
 
   test "the name is edited in place" do
