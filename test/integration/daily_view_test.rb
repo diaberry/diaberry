@@ -243,12 +243,7 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     get day_path(@date)
     ActiveSupport::Notifications.unsubscribe(subscription)
 
-    # The header's loop light asks glucose_readings how fresh the newest reading
-    # is (SPEC §7.2). It is MAX() over a covering index - an index seek, not a
-    # scan - so it stays O(log n) with five years of data and is not the thing
-    # this test exists to catch.
-    reading_queries = queries.grep(/FROM "glucose_readings"/)
-                             .grep_v(/SELECT MAX\("glucose_readings"\."measured_at"\)/)
+    reading_queries = queries.grep(/FROM "glucose_readings"/).grep_v(HEADER_FRESHNESS_QUERIES)
     assert_equal 1, reading_queries.length, "one bounded query, not a scan per chart"
     assert_match(/"day" = /, reading_queries.first)
   end

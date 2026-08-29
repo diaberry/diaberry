@@ -8,6 +8,17 @@ require "webauthn/fake_client"
 # per test; anything unstubbed is a bug worth failing on.
 WebMock.disable_net_connect!(allow_localhost: true)
 
+# The header's loop light, and the low-glucose line under it, ask
+# glucose_readings for its newest row on every page (SPEC §7.2, §11.2). Both are
+# served by the measured_at index and stop after one row, so they cost the same
+# with five years of data as with five days - the PERF budgets are what hold
+# that. The tests that guard "a multi-day screen reads day_stats, not raw
+# readings" exclude these two queries and nothing else.
+HEADER_FRESHNESS_QUERIES = Regexp.union(
+  /SELECT MAX\("glucose_readings"\."measured_at"\)/,
+  /ORDER BY "glucose_readings"\."measured_at" DESC LIMIT/
+)
+
 module ActiveSupport
   class TestCase
     parallelize(workers: :number_of_processors)

@@ -75,6 +75,32 @@ class LoopLightTest < ActionDispatch::IntegrationTest
     assert_select ".avatar-button[data-loop=amber]"
   end
 
+  test "the red line renders above the card" do
+    reading_at 25.minutes.ago
+    @user.update!(source_mode: "default", aid_app: "trio")
+
+    get diary_path
+
+    assert_select ".status-line", text: /Trio hasn't sent any readings to Diaberry since 14:05\./
+    assert_select ".status-line__cta", text: "Check the connection"
+    # The PORO builds the path itself, so the diary's window params do not ride
+    # along into a page that ignores them.
+    assert_select ".status-line__cta[href=?]", "/profile?manage=1"
+
+    get profile_path
+
+    assert_select ".status-line", text: /hasn't sent any readings/
+    assert_select ".status-line__cta", count: 0
+  end
+
+  test "a green loop above range draws no line at all" do
+    reading_at 2.minutes.ago
+
+    get diary_path
+
+    assert_select ".status-line", count: 0
+  end
+
   private
 
   def reading_at(at)

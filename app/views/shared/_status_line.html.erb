@@ -1,0 +1,12 @@
+<%# The one line above the card (SPEC §7.2). Nothing renders most of the time,
+    which is the point: a banner that is always there is a banner nobody reads. %>
+<% line = status_line %>
+<% if line %>
+  <div class="status-line status-line--<%= line.tone %>" role="status">
+    <i class="status-line__dot" aria-hidden="true"></i>
+    <span><%= line.text %></span>
+    <% if line.cta_label %>
+      <%= link_to line.cta_label, line.cta_path, class: "status-line__cta" %>
+    <% end %>
+  </div>
+<% end %>

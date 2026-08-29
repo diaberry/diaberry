@@ -54,6 +54,10 @@ module Beacon
       # has changed colour is never answered from a browser's cache.
       def etag = [ state, age_minutes ]
 
+      # The wall-clock time the loop last spoke, in the user's own zone. Public
+      # because the status line says it in its own sentence (SPEC §7.2).
+      def clock = last_at&.in_time_zone(Current.timezone)&.strftime("%H:%M")
+
       private
 
       # Red names the clock rather than a duration: past ten minutes the
@@ -70,8 +74,6 @@ module Beacon
         unit = short ? "min" : "minute#{"s" unless age_minutes == 1}"
         "#{green? ? "Loop ran" : "Loop last ran"} #{age_minutes} #{unit} ago"
       end
-
-      def clock = last_at.in_time_zone(Current.timezone).strftime("%H:%M")
     end
 
     class << self

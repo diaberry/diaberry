@@ -180,11 +180,7 @@ class DiaryTest < ActionDispatch::IntegrationTest
     ActiveSupport::Notifications.unsubscribe(subscription)
 
     assert_response :success
-    # The header's loop light asks glucose_readings how fresh the newest reading
-    # is (SPEC §7.2). It is MAX() over a covering index - an index seek, not a
-    # scan - so it stays O(log n) with five years of data and is not the thing
-    # this test exists to catch.
-    rows_read = queries.grep(/FROM "glucose_readings"/).grep_v(/SELECT MAX\("glucose_readings"\."measured_at"\)/)
+    rows_read = queries.grep(/FROM "glucose_readings"/).grep_v(HEADER_FRESHNESS_QUERIES)
     assert_empty rows_read, "the diary must read day_stats, not raw readings"
   end
 

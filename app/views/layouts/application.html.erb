@@ -4,6 +4,7 @@
   <body data-print="root">
     <div class="shell <%= content_for :shell_class %>" data-print="shell">
       <%= render "shared/app_header" %>
+      <%= render "shared/status_line" %>
       <%= render "shared/flash" %>
       <%= yield %>
       <%= render "shared/footer_mark" %>

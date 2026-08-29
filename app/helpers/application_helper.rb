@@ -16,6 +16,23 @@ module ApplicationHelper
     end
   end
 
+  def on_profile? = current_page?(profile_path)
+
+  # The one line above the card (SPEC §7.2). The newest reading is fetched only
+  # on a green light, because that is the only case that can ask about it - so
+  # every other page pays nothing, and a green one pays one index seek.
+  #
+  # TODO(P3-T5): pass shares_exist: Share.exists? once the list is built.
+  def status_line
+    return nil if Current.user.nil?
+
+    light = Current.loop_light
+    Beacon::StatusLine.for(
+      user: Current.user, light: light, on_profile: on_profile?,
+      latest_reading: (GlucoseReading.order(measured_at: :desc).first if light.green?)
+    )
+  end
+
   # The window params every multi-day screen carries between tabs.
   def window_params
     return {} unless defined?(@window) && @window

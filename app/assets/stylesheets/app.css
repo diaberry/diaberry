@@ -113,6 +113,19 @@ body{
 /* The loop light: 28 px avatar, a 3 px gap of the page's own colour, then a
    2 px ring — 38 px outer, the same as the berry mark beside it (SPEC §7.2).
    A data attribute, not an inline style: the CSP allows no style attribute. */
+/* The one line above the card. Butter, not coral: it has to be noticed once
+   without shouting on every page it appears on (SPEC §7.2). */
+.status-line{
+  display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;
+  margin:0 0 var(--space-4);padding:10px 16px;
+  background:var(--blob-butter);border-radius:var(--radius-md);
+  font-size:var(--fs-15);color:var(--ink-800);
+}
+.status-line__dot{width:8px;height:8px;border-radius:var(--radius-pill);flex:none}
+.status-line--coral .status-line__dot{background:var(--coral-500)}
+.status-line__cta{color:var(--ink-800);text-decoration:underline;white-space:nowrap}
+.status-line__cta:hover{color:var(--text-link-hover)}
+
 .avatar-button--ring{position:relative}
 .avatar-button--ring[data-loop="green"]{box-shadow:0 0 0 3px var(--surface-page),0 0 0 5px var(--green-500)}
 .avatar-button--ring[data-loop="amber"]{box-shadow:0 0 0 3px var(--surface-page),0 0 0 5px var(--status-amber)}
