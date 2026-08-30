@@ -75,6 +75,33 @@ class SourceCardTest < ActionDispatch::IntegrationTest
     assert_select ".source__value", text: "••••••••••••"
   end
 
+  test "the password can be copied only while it is on the page" do
+    default_mode
+
+    patch upload_credential_path
+    follow_redirect!
+
+    assert_select ".source-field", text: /Password/ do
+      assert_select "[data-copy-text-value]", 1
+    end
+
+    get profile_path(manage: 1)
+
+    assert_select ".source-field", text: /Password/ do
+      assert_select "[data-copy-text-value]", 0
+    end
+  end
+
+  test "a refused Nightscout says which on the source line" do
+    @user.create_nightscout_connection!(url: "https://mia-cgm.example.com",
+                                        api_secret: "s", status: "unauthorized")
+
+    get profile_path
+
+    assert_select ".source__line .meta", text: "Nightscout said the secret is wrong."
+    assert_no_match(/mia-cgm/, css_select(".source__line").to_s)
+  end
+
   test "the reveal button is absent when the password is not on the page" do
     default_mode
 

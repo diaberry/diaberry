@@ -48,6 +48,16 @@
               data: { controller: "confirm-twice", confirm_twice_question_value: "Really?",
                       confirm_twice_target: "button", action: "confirm-twice#guard" },
               aria: { label: "Give me a new password" } %>
+        <%# Only while the plaintext is here. The rest of the time there is
+            nothing to copy - it is not stored (SPEC §6.6) - and a button that
+            copied twelve bullets would be worse than no button. %>
+        <% if password.present? %>
+          <div data-controller="copy" data-copy-text-value="<%= password %>">
+            <button type="button" class="pill pill--sm" data-action="copy#copy">
+              <span data-copy-target="label">Copy</span>
+            </button>
+          </div>
+        <% end %>
       </div>
       <% if password.present? %>
         <span class="field-error source-field__note">This is a new password. Nothing uploads until it is in your app.</span>

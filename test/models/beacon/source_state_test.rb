@@ -55,6 +55,52 @@ class Beacon::SourceStateTest < ActiveSupport::TestCase
     assert_equal "Your AID app", user.aid_name, "and the name for a sentence differs"
   end
 
+
+  # "The secret is wrong" tells you what to do. "No data for ten minutes" only
+  # sends you looking (decided 2026-08-30).
+  test "a Nightscout that refused us says which on the line" do
+    connection = @user.create_nightscout_connection!(url: "https://mia-cgm.example.com",
+                                                     api_secret: "s", status: "unauthorized")
+
+    state = with_light(:red) { |light| Beacon::SourceState.for(@user, light: light) }
+
+    assert_equal "Nightscout said the secret is wrong.", state.sub_line
+    assert_equal :none, state.state
+    assert_no_match(/mia-cgm/, state.sub_line)
+
+    connection.update!(status: "unreachable", last_error: "That address didn't answer.")
+    state = with_light(:red) { |light| Beacon::SourceState.for(@user, light: light) }
+    assert_equal "That address didn't answer.", state.sub_line
+  end
+
+  test "a working connection keeps the freshness line, not a timestamp" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok",
+                                        last_synced_at: 2.hours.ago)
+
+    state = with_light(:red) { |light| Beacon::SourceState.for(@user, light: light) }
+
+    assert_equal "No data for more than 10 minutes.", state.sub_line
+    assert_no_match(/last synced/, state.sub_line)
+  end
+
+  test "a connection nobody has saved yet says nothing extra" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "unverified")
+
+    state = with_light(:green) { |light| Beacon::SourceState.for(@user, light: light) }
+
+    assert_nil state.sub_line
+  end
+
+  test "Default mode never shows a Nightscout refusal" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "unauthorized")
+    user = default_mode
+
+    state = with_light(:red) { |light| Beacon::SourceState.for(user, light: light) }
+
+    assert_equal "No data for more than 10 minutes.", state.sub_line
+  end
+end
+
   private
 
   def default_mode(aid_app: "trio")
@@ -67,4 +113,3 @@ class Beacon::SourceStateTest < ActiveSupport::TestCase
   def with_light(state)
     yield Beacon::LoopLight::Reading.new(state: state, last_at: nil, age_minutes: nil)
   end
-end

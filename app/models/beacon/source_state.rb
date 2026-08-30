@@ -28,8 +28,22 @@ module Beacon
 
       State.new(state: state,
                 name: user.default_mode? ? user.aid_label : "Following Nightscout",
-                sub_line: SUB_LINES[state],
+                sub_line: refusal(user) || SUB_LINES[state],
                 icon_aria: ICON_ARIA[state])
     end
+
+    # When Nightscout has actually turned us down, say which - "the secret is
+    # wrong" tells a person what to do, where "no data for ten minutes" only
+    # sends them looking (decided 2026-08-30). Only ever a refusal: a working
+    # connection's timestamp is not a status, and the line stays quiet.
+    def self.refusal(user)
+      return nil if user.default_mode?
+
+      connection = user.nightscout_connection
+      return nil if connection.nil? || connection.ok? || connection.status == "unverified"
+
+      connection.status_line
+    end
+    private_class_method :refusal
   end
 end
