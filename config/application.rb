@@ -14,6 +14,9 @@ require "action_view/railtie"
 # require "action_cable/engine"
 require "rails/test_unit/railtie"
 
+# A middleware, so it is built before `lib/` is autoloadable.
+require_relative "../lib/beacon/token_to_query"
+
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
@@ -31,6 +34,12 @@ module Diaberry
     # 66KB of CSS goes over the wire as 12KB. Thruster compresses in production
     # too, but this way it is the app's own behaviour and not the proxy's.
     config.middleware.use Rack::Deflater
+
+    # A share token is a password that lives in the path, and Rails filters
+    # query parameters rather than path segments. Inserted *before* the request
+    # logger so nothing has written the token down by the time it runs
+    # (SPEC §6.6).
+    config.middleware.insert_before Rails::Rack::Logger, Beacon::TokenToQuery
 
     # Configuration for the application, engines, and railties goes here.
     #

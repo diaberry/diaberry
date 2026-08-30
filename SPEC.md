@@ -757,6 +757,13 @@ Beside passkeys (§6.1) and device sessions (§3.2b), Default mode adds four kin
 - **The upload password** is three groups of four (60 bits, above the twelve characters Nightscout itself insists on). It is never stored in any form a client could send: the two `api-secret` forms are hashed again with SHA-256 into the two 🔒 columns of §3.13.
 - **Every comparison is constant time** (`ActiveSupport::SecurityUtils.secure_compare`), and both stored forms are always compared, so the answer takes the same time whichever form arrived and whichever one failed. The SHA-1 form is compared case-insensitively, as Nightscout does.
 
+**A token in the path never reaches a log** (`Beacon::TokenToQuery`, `lib/beacon/token_to_query.rb`). A share link is a password that happens to live in a URL, and **Rails filters query parameters, not path segments** — so `/b/<token>/api/v1/entries` would be written verbatim into the request log and into every exception report, where a hosting provider's console, a shipped bug report or a screen share could read it and keep reading that person's glucose for as long as the link lives.
+
+- A fifteen-line Rack middleware, inserted **before `Rails::Rack::Logger`**, rewrites `PATH_INFO` `/b/<token>/…` → `/b/_/…` and appends `share_token=<token>` to `QUERY_STRING`; likewise `/i/<t>`, `/d/<t>` and `/s/<t>` → `/<letter>/_?link_token=<t>`. Routes are declared on the rewritten paths. Rails' own logger then prints `share_token=[FILTERED]`, because `:token` is already in `config.filter_parameters`, and every controller and error page downstream sees filtered params too.
+- The alternative — replacing or subclassing `Rails::Rack::Logger` — is private API. This touches nothing else, and paths that are not one of those shapes pass through untouched.
+- `REQUEST_URI` and `ORIGINAL_FULLPATH` are deliberately **not** rewritten: Rails builds `filtered_path` from `PATH_INFO` plus the filtered query, so nothing reads them for the log, and rewriting them would hide the real request from anyone debugging with a proxy in front.
+- The middleware is built at boot, before `app/` and `lib/` are autoloadable, so it is `require`d explicitly from `config/application.rb` — and it is where the `Beacon` namespace and `Beacon::ALPHABET` are defined, since a `module Beacon` opened at require time would pre-empt Zeitwerk's autoload of any other file claiming that name.
+
 ---
 
 ## 7. App shell, design system, responsiveness, PWA
