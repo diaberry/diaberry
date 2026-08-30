@@ -1,0 +1,24 @@
+<%# When this started. Optional, unlike the date of birth: plenty of people do
+    not know the day, and a required field would make them invent one. %>
+<div class="chip-editor" data-controller="popover">
+  <button type="button" class="chip chip--quiet" data-action="popover#toggle" aria-expanded="false">
+    <%= user.diagnosed_label || "Add when you were diagnosed" %>
+  </button>
+
+  <div class="popover popover--left" data-popover-target="panel" hidden>
+    <span class="popover__title">When were you diagnosed?</span>
+    <%= form_with model: user, url: profile_path, method: :patch, class: "stack stack-3" do |form| %>
+      <div class="row">
+        <%= text_field_tag "user[dx_day]", user.diagnosed_on&.day, class: "input input--num",
+              placeholder: "DD", inputmode: "numeric", maxlength: 2, aria: { label: "Day" } %>
+        <%= text_field_tag "user[dx_month]", user.diagnosed_on&.month, class: "input input--num",
+              placeholder: "MM", inputmode: "numeric", maxlength: 2, aria: { label: "Month" } %>
+        <%= text_field_tag "user[dx_year]", user.diagnosed_on&.year, class: "input input--year",
+              placeholder: "YYYY", inputmode: "numeric", maxlength: 4, aria: { label: "Year" } %>
+      </div>
+      <div class="popover__foot">
+        <%= form.submit "Save", class: "pill pill--primary pill--sm" %>
+      </div>
+    <% end %>
+  </div>
+</div>

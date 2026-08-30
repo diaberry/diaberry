@@ -77,8 +77,8 @@ Single SQLite database. All tables use Rails defaults (`id` integer PK, `created
 ```
 name                 string   🔒 (deterministic: false)
 date_of_birth        date     🔒
-diabetes_type        string   — enum: t1 | t2 | lada | gestational | other (nullable)
-diagnosis_year       integer  (nullable)
+diagnosed_on         date     🔒 (nullable) — when this started
+setup_finished_at    datetime (nullable) — nil while the setup screen still owns the first session
 source_mode          string   — enum: default | sidecar (default sidecar, CHECK users_source_mode_is_known)
 aid_app              string   — enum: trio | loop | androidaps | other (nullable, CHECK users_aid_app_is_known)
 units                string   — enum: mmol | mgdl (default mmol)
@@ -89,6 +89,7 @@ count_carbs          boolean  — NULL = derive from the data, true/false = the 
 webauthn_id          string   — random WebAuthn user handle, generated once
 ```
 
+- **The diabetes type is gone**, and `diagnosed_on` replaces it. The type decided nothing on any screen, and a report that names it says something about the person the numbers beside it do not; how long this has been going on is the fact a clinician actually reads. Optional, unlike the date of birth: plenty of people do not know the day, and a required field would make them invent one. A migration turned each `diagnosis_year` into the **first of January** of that year — the only part of the year the old number ever told us (`User.diagnosed_on_from_year`).
 - `source_mode` is where the readings come from: `sidecar` reads someone else's Nightscout every six hours (§5.4), `default` is the Nightscout-compatible endpoint the person's AID uploads to. Existing installs are Sidecar by definition. `aid_app` names that AID and stays nil in Sidecar mode, where we talk to Nightscout and never learn what is behind it; `User#aid_name` is the name to put inside a sentence ("Trio hasn't sent any readings"), which is `Your AID app` for `other` and for nil.
 - Avatar: `has_one_attached :avatar` (Active Storage, local disk).
 - Guard: a `before_create` raises if `User.exists?` — the app is single-account by construction.
@@ -953,7 +954,7 @@ Steps (Back link bottom-left from step 3 on; Continue disabled until valid; Ente
 3. **Name** — *"What is your name?" / "So your reports have your name on them."* Pill input. Required.
 4. **Photo** — *"Make Diaberry yours."* InitialsAvatar preview until a file is chosen (direct-upload blob, attached at create). Skippable ("Skip for now").
 5. **Date of birth** — *"When were you born?" / "Your clinic always asks."* DD/MM/YYYY inputs, validated as a real past date. Skippable.
-6. **Type** — *"Which type do you have?"* Choice cards: **Type 1, Type 2, LADA, Gestational, Something else** → plus a *"Diagnosed in"* year select (optional).
+6. **Diagnosed** — *"When were you diagnosed?"* / *"We will put it on your clinic reports too. A rough date is fine."* Three fields, DD MM YYYY, and **Skip for now**: plenty of people do not know the day (§3.1).
 7. **Units** — *"How do you read your sugar?"* mmol/L ⇄ mg/dL choice cards. Everything after re-renders in the chosen unit.
 8. **Target range** — *"What is your range?"* Two −/+ steppers (low: 3.0–5.6 mmol bounds, high: 7.0–13.9, min gap 1.0; mg/dL equivalents) over the live SVG preview strip that recolors its dots as the white band moves (a fixed seeded curve). Hint: *"Most clinics start at 3.9 to 10.0 mmol/L. Yours can be different."*
 9. **Nightscout** — *"Where are your readings?"* URL + API secret fields, note *"We pull in the last three months, so there is something to look at straight away."* On Continue: run the connect probe (§5.3) inline; show field-level errors on failure. URL required; secret optional (open Nightscout instances exist).
@@ -1092,7 +1093,7 @@ Delta chips (Patterns only): ±value pill, green/butter/grey by better/worse/neu
 
 Sections top to bottom (all inline-editable, Turbo-submitting): identity → *Diaberry on your phone* → who's looking out for me → target range → tags → where my data comes from → units → carbohydrates → passkeys → devices → export → danger → about.
 
-1. **Identity header:** avatar (hover → Edit overlay, file input, instant preview) or initials; name (double-click / "Edit your details" hint mode → inline input); chips: "{age} years old" → dob popover (day/month/year pickers), "Type 1, diagnosed 2025" → type/diagnosis popover (now offering Type 1 / Type 2 / LADA / Gestational / Other). Right: **Edit your details** toggle + **Log out**.
+1. **Identity header:** avatar (hover → Edit overlay, file input, instant preview) or initials; name (double-click / "Edit your details" hint mode → inline input); chips: "{age} years old" → dob popover (day/month/year pickers), "diagnosed 12 Aug 2025" → the same three-field popover, reading **Add when you were diagnosed** while it is empty (§3.1). Right: **Edit your details** toggle + **Log out**.
 2. **My target range:** Above [select] and below [select] (0.1-mmol steps within §8.1 bounds) + *Reset to default* + the recoloring preview strip (uses yesterday's real readings; falls back to the seeded curve when no data). Saving triggers `RecomputeDayStatsJob`.
 3. **My tags:** chip list with ✕ (confirm-twice; warns it removes the tag from every day) + add input.
 4. **Where my data comes from:** one line, and everything else behind **Manage**. The line is `Beacon::SourceState.for(user)`: a state icon (green tick *Arriving* / amber clock *Waiting* / coral ✕ *Nothing arriving*, from the loop light §7.2), then the name — the AID in Default mode, `Following Nightscout` in Sidecar — and a sub-line when the light is not green (*"Nothing new for a few minutes. Give it up to 10."* / *"No data for more than 10 minutes."*). **No address, no password and no timestamp on this line**: a credential is not a status, and the line is what a visitor reads over your shoulder. The same shape in both modes, because the question it answers is the same one.

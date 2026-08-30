@@ -6,7 +6,7 @@ class PasskeySessionTest < ActionDispatch::IntegrationTest
 
     user = onboard!(steps: {
       dob: { dob_day: "14", dob_month: "3", dob_year: "2001" },
-      type: { diabetes_type: "t1", diagnosis_year: "2025" },
+      diagnosed: { dx_day: "12", dx_month: "8", dx_year: "2025" },
       units: { units: "mmol" },
       nightscout: { nightscout_url: "mia-cgm.example.com", nightscout_secret: "secret" }
     })
@@ -14,7 +14,7 @@ class PasskeySessionTest < ActionDispatch::IntegrationTest
     assert user.present?
     assert_equal "Mia Molvik", user.name
     assert_equal Date.new(2001, 3, 14), user.date_of_birth
-    assert_equal "t1", user.diabetes_type
+    assert_equal Date.new(2025, 8, 12), user.diagnosed_on
     assert_equal "Europe/Oslo", user.timezone
     assert_equal 1, user.passkeys.count
     assert_equal 6, Tag.count

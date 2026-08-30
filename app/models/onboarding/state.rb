@@ -4,13 +4,13 @@ module Onboarding
   class State
     SESSION_KEY = "onboarding".freeze
 
-    STEPS = %w[welcome intro name photo dob type units target nightscout done].freeze
+    STEPS = %w[welcome intro name photo dob diagnosed units target nightscout done].freeze
 
     # The steps that carry a question; the progress ring counts these.
     FIRST_QUESTION = "name".freeze
 
     ATTRIBUTES = %i[
-      name photo_signed_id dob_day dob_month dob_year diabetes_type diagnosis_year
+      name photo_signed_id dob_day dob_month dob_year dx_day dx_month dx_year
       units low_mgdl high_mgdl nightscout_url nightscout_secret nightscout_auth_kind
       nightscout_status nightscout_empty nightscout_timezone timezone webauthn_id
     ].freeze
@@ -52,6 +52,17 @@ module Onboarding
 
     def date_of_birth_given? = [ dob_day, dob_month, dob_year ].any?(&:present?)
 
+    def diagnosed_on
+      return nil if [ dx_day, dx_month, dx_year ].any?(&:blank?)
+      Date.new(dx_year.to_i, dx_month.to_i, dx_day.to_i)
+    rescue Date::Error
+      nil
+    end
+
+    def diagnosed_given? = [ dx_day, dx_month, dx_year ].any?(&:present?)
+
+
+
     def mgdl? = Glucose::Units.mgdl?(units)
 
     def nightscout_host
@@ -74,6 +85,8 @@ module Onboarding
 
     def step_index(step) = STEPS.index(step) || 0
 
+    # The ring sweeps over the whole list rather than the path taken, so it
+    # moves at the same rate whichever way a person goes.
     def progress(step)
       questions_start = STEPS.index(FIRST_QUESTION)
       index = step_index(step)
@@ -88,10 +101,10 @@ module Onboarding
     def complete?(step)
       case step
       when "name" then name.present?
-      # Every report carries these, so the wizard asks for them rather than
-      # offering to move past them.
+      # Every report carries this, so the wizard asks rather than offering to
+      # move past it. When you were diagnosed is not the same: plenty of people
+      # do not know the day, and a required field would make them invent one.
       when "dob" then date_of_birth.present?
-      when "type" then diabetes_type.present? && diagnosis_year.present?
       when "nightscout" then nightscout_url.present? && nightscout_status == "ok"
       else true
       end
@@ -101,19 +114,14 @@ module Onboarding
       [
         { label: "Name", value: name.presence || "Not given" },
         { label: "Born", value: date_of_birth ? I18n.l(date_of_birth, format: "%-d %b %Y") : "Not given" },
-        { label: "Diabetes", value: diabetes_label },
+        { label: "Diagnosed",
+          value: diagnosed_on ? I18n.l(diagnosed_on, format: "%-d %b %Y") : "Not given" },
         { label: "Units", value: Glucose::Units.label(units) },
         { label: "Target range",
           value: "#{Glucose::Units.format(low_mgdl, units: units)} to " \
                  "#{Glucose::Units.format(high_mgdl, units: units)} #{Glucose::Units.label(units)}" },
         { label: "Nightscout", value: nightscout_host.presence || "Not connected" }
       ]
-    end
-
-    def diabetes_label
-      return "Not given" if diabetes_type.blank?
-      label = User::TYPE_LABELS[diabetes_type]
-      diagnosis_year.present? ? "#{label}, diagnosed #{diagnosis_year}" : label
     end
   end
 end

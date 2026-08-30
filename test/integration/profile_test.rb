@@ -115,13 +115,20 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_equal Date.new(2001, 3, 14), @user.reload.date_of_birth
   end
 
-  test "the diabetes type and diagnosis year are saved" do
-    patch profile_path, params: { user: { diabetes_type: "lada", diagnosis_year: "2019" } }
+  test "when you were diagnosed is saved" do
+    patch profile_path, params: { user: { dx_day: "3", dx_month: "11", dx_year: "2019" } }
 
-    assert_equal "lada", @user.reload.diabetes_type
-    assert_equal 2019, @user.diagnosis_year
+    assert_equal Date.new(2019, 11, 3), @user.reload.diagnosed_on
     get profile_path
-    assert_select ".chip--quiet", text: /LADA, diagnosed 2019/
+    assert_select ".chip--quiet", text: "diagnosed 3 Nov 2019"
+  end
+
+  test "the diagnosed chip offers to fill itself in when it is empty" do
+    @user.update!(diagnosed_on: nil)
+
+    get profile_path
+
+    assert_select ".chip--quiet", text: "Add when you were diagnosed"
   end
 
   test "the age chip counts from the date of birth" do
@@ -435,12 +442,4 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_select ".view-rise"
   end
   # "Not sure" is a real answer: the chip says the type and stops there.
-  test "a type with no year says only the type" do
-    @user.update!(diabetes_type: "t1", diagnosis_year: nil)
-
-    get profile_path
-
-    assert_select ".chip-editor .chip", text: "Type 1"
-    assert_select ".chip-editor .chip", text: /diagnosed/, count: 0
-  end
 end

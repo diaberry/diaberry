@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_30_120006) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_30_120007) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -283,12 +283,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_120006) do
     t.boolean "count_carbs"
     t.datetime "created_at", null: false
     t.text "date_of_birth"
-    t.string "diabetes_type"
-    t.integer "diagnosis_year"
+    t.text "diagnosed_on"
     t.float "high_mgdl", default: 180.0, null: false
     t.float "low_mgdl", default: 70.0, null: false
     t.text "name"
     t.string "recovery_nonce"
+    t.datetime "setup_finished_at"
     t.string "source_mode", default: "sidecar", null: false
     t.string "timezone", default: "UTC", null: false
     t.string "units", default: "mmol", null: false

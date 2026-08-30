@@ -1,8 +1,6 @@
 # The one and only account. Diaberry is single-account by construction: a
 # before_create guard makes a second row impossible (SPEC §3.1).
 class User < ApplicationRecord
-  DIABETES_TYPES = %w[t1 t2 lada gestational].freeze
-
   # Where the readings come from: Sidecar reads someone else's Nightscout every
   # six hours, Default is the endpoint the AID uploads to (SPEC §3.1).
   SOURCE_MODES = %w[default sidecar].freeze
@@ -14,32 +12,28 @@ class User < ApplicationRecord
     "other" => "Other AID System"
   }.freeze
 
-  TYPE_LABELS = {
-    "t1" => "Type 1", "t2" => "Type 2", "lada" => "LADA",
-    "gestational" => "Gestational"
-  }.freeze
-
   has_many :passkeys, dependent: :destroy
   has_many :devices, dependent: :destroy
   has_one  :nightscout_connection, dependent: :destroy
   has_one_attached :avatar
 
   attribute :date_of_birth, :date
+  attribute :diagnosed_on, :date
 
   encrypts :name
   encrypts :date_of_birth
+  # When this started. The one fact about the diagnosis a clinician reads, and
+  # the one the type never was (SPEC §3.1).
+  encrypts :diagnosed_on
 
   validates :name, presence: true
   validates :units, inclusion: { in: Glucose::Units::ALL }
   validates :source_mode, inclusion: { in: SOURCE_MODES }
   validates :aid_app, inclusion: { in: AID_APPS }, allow_nil: true
-  validates :diabetes_type, inclusion: { in: DIABETES_TYPES }, allow_blank: true
-  validates :diagnosis_year, numericality: {
-    only_integer: true, greater_than: 1900, less_than_or_equal_to: ->(_) { Date.current.year }
-  }, allow_nil: true
   validates :low_mgdl, :high_mgdl, presence: true
   validate  :range_is_sane
   validate  :date_of_birth_in_the_past
+  validate  :diagnosed_on_in_the_past
   validate  :avatar_is_a_reasonable_image
 
   before_validation :ensure_webauthn_id
@@ -49,6 +43,13 @@ class User < ApplicationRecord
 
   def self.none? = !exists?
 
+  # What a year-only diagnosis becomes. January because it is the only part of
+  # the year the number told us; a made-up month would read as knowledge.
+  def self.diagnosed_on_from_year(year)
+    return nil if year.blank? || year.to_i <= 0
+    Date.new(year.to_i, 1, 1)
+  end
+
   def first_name = name.to_s.strip.split(/\s+/).first.presence || "you"
 
   def age
@@ -57,7 +58,10 @@ class User < ApplicationRecord
     today.year - date_of_birth.year - (today.strftime("%m%d") < date_of_birth.strftime("%m%d") ? 1 : 0)
   end
 
-  def type_label = TYPE_LABELS[diabetes_type]
+  def diagnosed_label
+    return nil if diagnosed_on.blank?
+    "diagnosed #{I18n.l(diagnosed_on, format: '%-d %b %Y')}"
+  end
 
   def default_mode? = source_mode == "default"
 
@@ -126,6 +130,11 @@ class User < ApplicationRecord
   def date_of_birth_in_the_past
     return if date_of_birth.blank?
     errors.add(:date_of_birth, "is in the future") if date_of_birth > Date.current
+  end
+
+  def diagnosed_on_in_the_past
+    return if diagnosed_on.blank?
+    errors.add(:diagnosed_on, "is in the future") if diagnosed_on > Date.current
   end
 
   def avatar_is_a_reasonable_image

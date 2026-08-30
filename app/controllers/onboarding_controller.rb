@@ -40,8 +40,7 @@ class OnboardingController < ApplicationController
 
   MISSING = {
     "name" => "A name, so your reports have one on them.",
-    "dob"  => "A date of birth: every report carries one.",
-    "type" => "Your diabetes type and the year you were diagnosed."
+    "dob"  => "A date of birth: every report carries one."
   }.freeze
 
   def requested_step
@@ -77,6 +76,7 @@ class OnboardingController < ApplicationController
     case @step
     when "photo" then forget_photo
     when "dob"   then @state.dob_day = @state.dob_month = @state.dob_year = nil
+    when "diagnosed" then @state.dx_day = @state.dx_month = @state.dx_year = nil
     end
     @state.save(session)
     redirect_to_step(@state.next_step(@step))
@@ -90,7 +90,7 @@ class OnboardingController < ApplicationController
       when "name"       then apply_name
       when "photo"      then attach_photo
       when "dob"        then apply_dob
-      when "type"       then apply_type
+      when "diagnosed"  then apply_diagnosed
       when "units"      then apply_units
       when "target"     then apply_target
       when "nightscout" then apply_nightscout_fields
@@ -162,15 +162,25 @@ class OnboardingController < ApplicationController
 
   def digits(value, length) = value.to_s.gsub(/\D/, "").first(length).presence
 
-  def apply_type
-    if params[:onboarding]&.key?(:diabetes_type)
-      @state.diabetes_type = field(:diabetes_type).presence_in(User::DIABETES_TYPES)
+  # The same three fields as the date of birth, and the same refusals. Unlike
+  # it, leaving them empty is allowed: plenty of people do not know the day.
+  def apply_diagnosed
+    return true unless params[:onboarding]&.key?(:dx_day)
+
+    @state.dx_day = digits(field(:dx_day), 2)
+    @state.dx_month = digits(field(:dx_month), 2)
+    @state.dx_year = digits(field(:dx_year), 4)
+    return true unless @state.diagnosed_given?
+
+    if @state.diagnosed_on.nil?
+      flash.now[:alert] = "That is not a date. Check the day, month and year."
+      false
+    elsif @state.diagnosed_on > Date.current
+      flash.now[:alert] = "That date is in the future."
+      false
+    else
+      true
     end
-    if params[:onboarding]&.key?(:diagnosis_year)
-      year = field(:diagnosis_year).presence
-      @state.diagnosis_year = year && year.to_i.between?(1900, Date.current.year) ? year.to_i : nil
-    end
-    true
   end
 
   # Everything after this step re-renders in the chosen unit; the stored

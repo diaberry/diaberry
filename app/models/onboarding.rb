@@ -11,11 +11,11 @@ module Onboarding
     },
     "dob" => {
       title: "When were you born?",
-      blurb: "Will be used only for generating reports for your clinic."
+      blurb: "We will put it on your clinic reports, so you do not have to remember it next time."
     },
-    "type" => {
-      title: "Which diabetes type you have?",
-      blurb: "It changes what we show you."
+    "diagnosed" => {
+      title: "When were you diagnosed?",
+      blurb: "We will put it on your clinic reports too. A rough date is fine."
     },
     "units" => {
       title: "How do you read your glucose?",

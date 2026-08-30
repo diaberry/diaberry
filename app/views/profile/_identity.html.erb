@@ -26,7 +26,7 @@
 
       <div class="row row-wrap">
         <%= render "profile/dob_chip", user: user %>
-        <%= render "profile/type_chip", user: user %>
+        <%= render "profile/diagnosed_chip", user: user %>
         <%# Read-only: the light is a fact about the loop, not a setting. Absent
             when nothing has ever arrived, because there is nothing to report. %>
         <% light = Current.loop_light %>

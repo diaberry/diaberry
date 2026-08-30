@@ -17,7 +17,7 @@
     <% end %>
 
     <div class="onboard__foot-right">
-      <% if step == "photo" %>
+      <% if %w[photo diagnosed].include?(step) %>
         <%= button_to "Skip for now", onboarding_path(step: step), method: :patch,
               params: { action_name: "skip" }, class: "link-button" %>
       <% end %>

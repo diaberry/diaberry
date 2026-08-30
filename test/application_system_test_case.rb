@@ -152,11 +152,10 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     fill_in "onboarding[dob_year]", with: "2001"
     click_on "Continue"
 
-    assert_selector "h1", text: "Which diabetes type you have?"
-    find("button.choice", text: "Type 1").click
-    assert_selector "button.choice[aria-pressed=true]", text: "Type 1"
-    # The year is asked for too, and Continue waits for it.
-    select "2025", from: "onboarding[diagnosis_year]"
+    assert_selector "h1", text: "When were you diagnosed?"
+    fill_in "onboarding[dx_day]", with: "12"
+    fill_in "onboarding[dx_month]", with: "8"
+    fill_in "onboarding[dx_year]", with: "2025"
     click_on "Continue"
 
     assert_selector "h1", text: "How do you read your glucose?"

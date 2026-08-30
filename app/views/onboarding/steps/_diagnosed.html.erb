@@ -1,0 +1,17 @@
+<%# The same three fields as the date of birth, and skippable, because plenty
+    of people do not know the day and a required field would make them invent
+    one (SPEC §8.1). %>
+<%= form_with url: onboarding_path(step: "diagnosed"), method: :patch, id: "onboarding-step" do |form| %>
+  <fieldset class="fieldset row">
+    <legend class="visually-hidden">When you were diagnosed</legend>
+    <%= text_field_tag "onboarding[dx_day]", state.dx_day, class: "input input--num",
+          placeholder: "DD", inputmode: "numeric", maxlength: 2, autofocus: true,
+          aria: { label: "Day" } %>
+    <%= text_field_tag "onboarding[dx_month]", state.dx_month, class: "input input--num",
+          placeholder: "MM", inputmode: "numeric", maxlength: 2, aria: { label: "Month" } %>
+    <%= text_field_tag "onboarding[dx_year]", state.dx_year, class: "input input--year",
+          placeholder: "YYYY", inputmode: "numeric", maxlength: 4, aria: { label: "Year" } %>
+  </fieldset>
+
+  <span class="meta">If you only remember the month, put the 1st.</span>
+<% end %>

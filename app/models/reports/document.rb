@@ -44,6 +44,10 @@ module Reports
         { label: "Name", value: @user.name },
         { label: "Date of birth",
           value: @user.date_of_birth ? I18n.l(@user.date_of_birth, format: "%-d %B %Y") : "Not given" },
+        # The date the type used to sit at. A clinician reads how long this has
+        # been going on; the type told them nothing the numbers do not.
+        *([ { label: "Diagnosed",
+              value: I18n.l(@user.diagnosed_on, format: "%-d %B %Y") } ] if @user.diagnosed_on),
         { label: "Period", value: period_sentence },
         { label: "Sensor wear", value: "#{aggregate.sensor_pct.round}%" },
         { label: "Target range",

@@ -74,11 +74,6 @@ class UserTest < ActiveSupport::TestCase
     assert_predicate user.errors[:date_of_birth], :any?
   end
 
-  test "only the offered diabetes types are accepted" do
-    assert_predicate User.new(name: "A", timezone: "UTC", diabetes_type: "lada"), :valid?
-    assert_not User.new(name: "A", timezone: "UTC", diabetes_type: "type-one").valid?
-  end
-
   test "the first name is what the copy uses" do
     assert_equal "Mia", create_user(name: "Mia Molvik").first_name
   end
@@ -125,5 +120,42 @@ class UserTest < ActiveSupport::TestCase
     user.update!(aid_app: nil)
     assert_nil user.aid_label
     assert_equal "Your AID app", user.aid_name
+  end
+
+  # ---- when you were diagnosed (SPEC §3.1) -----------------------------
+
+  test "diagnosed_on is a date and is encrypted" do
+    user = create_user(diagnosed_on: Date.new(2025, 8, 12))
+
+    assert_equal Date.new(2025, 8, 12), user.reload.diagnosed_on
+
+    raw = User.connection.select_value("SELECT diagnosed_on FROM users WHERE id = #{user.id}")
+    assert_no_match(/2025/, raw.to_s)
+  end
+
+  test "the diagnosed label reads day month year" do
+    assert_equal "diagnosed 12 Aug 2025", create_user(diagnosed_on: Date.new(2025, 8, 12)).diagnosed_label
+  end
+
+  test "a diagnosis you have not had yet is refused" do
+    user = User.new(name: "A", timezone: "UTC", diagnosed_on: Date.current + 1)
+
+    assert_not user.valid?
+    assert_predicate user.errors[:diagnosed_on], :any?
+  end
+
+  test "not saying when is allowed" do
+    user = create_user(diagnosed_on: nil)
+
+    assert_predicate user, :valid?
+    assert_nil user.diagnosed_label
+  end
+
+  # The migration turns a year into a date, and it has to pick one. January is
+  # the honest choice: it is the only part of the year the number tells us.
+  test "a year-only diagnosis becomes the first of January" do
+    assert_equal Date.new(2025, 1, 1), User.diagnosed_on_from_year(2025)
+    assert_nil User.diagnosed_on_from_year(nil)
+    assert_nil User.diagnosed_on_from_year(0)
   end
 end

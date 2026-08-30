@@ -143,7 +143,7 @@ class ExportController < ApplicationController
     user = Current.user
     {
       name: user.name, date_of_birth: user.date_of_birth&.iso8601,
-      diabetes_type: user.diabetes_type, diagnosis_year: user.diagnosis_year,
+      diagnosed_on: user.diagnosed_on&.iso8601,
       units: user.units, timezone: user.timezone,
       target_low: Glucose::Units.display(user.low_mgdl, units: units),
       target_high: Glucose::Units.display(user.high_mgdl, units: units),

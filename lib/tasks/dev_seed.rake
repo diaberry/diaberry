@@ -11,8 +11,7 @@ namespace :dev do
     user = User.sole_user || User.create!(
       name: "Mia Molvik",
       date_of_birth: Date.new(2001, 3, 14),
-      diabetes_type: "t1",
-      diagnosis_year: 2025,
+      diagnosed_on: Date.new(2025, 8, 12),
       units: "mmol",
       low_mgdl: 70.0,
       high_mgdl: 180.0,

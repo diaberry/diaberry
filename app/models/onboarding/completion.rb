@@ -47,8 +47,7 @@ module Onboarding
       User.create!(
         name: @state.name,
         date_of_birth: @state.date_of_birth,
-        diabetes_type: @state.diabetes_type.presence,
-        diagnosis_year: @state.diagnosis_year.presence,
+        diagnosed_on: @state.diagnosed_on,
         units: @state.units,
         low_mgdl: @state.low_mgdl,
         high_mgdl: @state.high_mgdl,

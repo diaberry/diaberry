@@ -32,18 +32,19 @@ class ProfileController < ApplicationController
   end
 
   def profile_params
-    permitted = params.expect(user: [ :name, :diabetes_type, :diagnosis_year, :units,
+    permitted = params.expect(user: [ :name, :units,
                                       :avatar, :low_display, :high_display,
-                                      :dob_day, :dob_month, :dob_year, :reset_range,
+                                      :dob_day, :dob_month, :dob_year,
+                                      :dx_day, :dx_month, :dx_year, :reset_range,
                                       :count_carbs, :aid_app ])
-    attributes = permitted.slice(:name, :diabetes_type, :diagnosis_year, :units, :avatar, :aid_app)
-                          .to_h.compact_blank
-    attributes[:diabetes_type] = permitted[:diabetes_type] if permitted.key?(:diabetes_type)
+    attributes = permitted.slice(:name, :units, :avatar, :aid_app).to_h.compact_blank
     # "0" is the whole point of this one, and compact_blank would keep it while
     # slice(:count_carbs) on an absent key would write a nil and un-pin the
     # choice. Only ever set it when the toggle actually sent something.
     attributes[:count_carbs] = permitted[:count_carbs] if permitted.key?(:count_carbs)
-    attributes.merge(date_of_birth_attribute(permitted)).merge(range_attributes(permitted))
+    attributes.merge(date_of_birth_attribute(permitted))
+              .merge(diagnosed_on_attribute(permitted))
+              .merge(range_attributes(permitted))
   end
 
   def date_of_birth_attribute(permitted)
@@ -53,6 +54,20 @@ class ProfileController < ApplicationController
     return { date_of_birth: nil } if parts.any?(&:nil?)
 
     { date_of_birth: Date.new(*parts.map(&:to_i)) }
+  rescue Date::Error
+    @profile_error = "That is not a date. Check the day, month and year."
+    {}
+  end
+
+  # The same shape as the date of birth: three fields, all or nothing, and a
+  # date that will not parse is a message rather than a crash.
+  def diagnosed_on_attribute(permitted)
+    return {} unless permitted.key?(:dx_day)
+
+    parts = [ permitted[:dx_year], permitted[:dx_month], permitted[:dx_day] ].map(&:presence)
+    return { diagnosed_on: nil } if parts.any?(&:nil?)
+
+    { diagnosed_on: Date.new(*parts.map(&:to_i)) }
   rescue Date::Error
     @profile_error = "That is not a date. Check the day, month and year."
     {}

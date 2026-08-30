@@ -21,18 +21,18 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
     patch onboarding_path(step: "dob"),
           params: { onboarding: { dob_day: "14", dob_month: "3", dob_year: "2001" } }
-    assert_redirected_to onboarding_path(step: "type")
+    assert_redirected_to onboarding_path(step: "diagnosed")
 
-    patch onboarding_path(step: "type"),
-          params: { onboarding: { diabetes_type: "t1", diagnosis_year: "2025" }, action_name: "stay" }
-    patch onboarding_path(step: "type")
+    patch onboarding_path(step: "diagnosed"),
+          params: { onboarding: { dx_day: "12", dx_month: "8", dx_year: "2025" }, action_name: "stay" }
+    patch onboarding_path(step: "diagnosed")
     assert_redirected_to onboarding_path(step: "units")
 
     get onboarding_path(step: "done")
     assert_response :success
     assert_select "span", text: "Mia Molvik"
     assert_select "span", text: "14 Mar 2001"
-    assert_select "span", text: "Type 1, diagnosed 2025"
+    assert_select "span", text: "12 Aug 2025"
   end
 
   test "the name step refuses to continue with nothing in it" do
@@ -60,7 +60,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   test "the date of birth step can be skipped" do
     patch onboarding_path(step: "dob"), params: { action_name: "skip" }
 
-    assert_redirected_to onboarding_path(step: "type")
+    assert_redirected_to onboarding_path(step: "diagnosed")
   end
 
   test "choosing mg dL re-renders the range in mg dL" do
@@ -320,7 +320,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   end
 
   test "the Back button belongs to a form of its own, on every step it appears" do
-    %w[photo dob type units target nightscout].each do |step|
+    %w[photo dob diagnosed units target nightscout].each do |step|
       get onboarding_path(step: step)
 
       assert_select "form.button_to button", text: "Back", count: 1, message: step
@@ -350,38 +350,36 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     patch onboarding_path(step: "dob"),
           params: { onboarding: { dob_day: "14", dob_month: "3", dob_year: "2001" } }
 
-    assert_redirected_to onboarding_path(step: "type")
+    assert_redirected_to onboarding_path(step: "diagnosed")
   end
 
   test "the questions read the way we want them to" do
     get onboarding_path(step: "dob")
-    assert_select "p", text: "Will be used only for generating reports for your clinic."
+    assert_select "p", text: "We will put it on your clinic reports, so you do not have to remember it next time."
 
-    get onboarding_path(step: "type")
-    assert_select "h1", text: "Which diabetes type you have?"
-    assert_select ".choice span", text: "Something else", count: 0
-    assert_select ".choice", 4
+    get onboarding_path(step: "diagnosed")
+    assert_select "h1", text: "When were you diagnosed?"
+    assert_select "p", text: "We will put it on your clinic reports too. A rough date is fine."
 
     get onboarding_path(step: "units")
     assert_select "h1", text: "How do you read your glucose?"
   end
-  # The year goes on every report next to the type, so the wizard asks for both.
-  test "the type step wants a type and a year" do
-    get onboarding_path(step: "type")
-    assert_select "select[name=?][required]", "onboarding[diagnosis_year]"
-    assert_select "select option", text: "Not sure", count: 0
+  # Plenty of people do not know the day, so this one can be walked past - and
+  # a date that will not parse is still refused rather than swallowed.
+  test "the diagnosed step can be skipped, and refuses a date that is not one" do
+    get onboarding_path(step: "diagnosed")
+    assert_select "input[name=?]", "onboarding[dx_day]"
 
-    patch onboarding_path(step: "type")
+    patch onboarding_path(step: "diagnosed")
+    assert_redirected_to onboarding_path(step: "units"), "empty is allowed"
+
+    patch onboarding_path(step: "diagnosed"),
+          params: { onboarding: { dx_day: "31", dx_month: "2", dx_year: "2025" } }
     assert_response :unprocessable_entity
     assert_select ".notice--alert"
 
-    patch onboarding_path(step: "type"), params: { action_name: "stay",
-                                                   onboarding: { diabetes_type: "t1" } }
-    follow_redirect!
-    patch onboarding_path(step: "type")
-    assert_response :unprocessable_entity, "a type on its own is not enough"
-
-    patch onboarding_path(step: "type"), params: { onboarding: { diagnosis_year: "2025" } }
+    patch onboarding_path(step: "diagnosed"),
+          params: { onboarding: { dx_day: "12", dx_month: "8", dx_year: "2025" } }
     assert_redirected_to onboarding_path(step: "units")
   end
 

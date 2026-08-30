@@ -12,7 +12,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
       assert_selector ".tabs a[aria-current=page]", text: "Diary"
       assert_equal 1, Passkey.count
       assert_equal "Mia Molvik", User.sole_user.name
-      assert_equal "t1", User.sole_user.diabetes_type
+      assert_equal Date.new(2025, 8, 12), User.sole_user.diagnosed_on
     end
   end
 
