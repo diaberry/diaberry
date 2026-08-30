@@ -33,6 +33,13 @@ module Beacon
     SHARE = %r{\A/b/([^/]+)(/.*)?\z}
     LINK = %r{\A/(i|d|s)/([^/]+)/?\z}
 
+    # Nightscout's v2 handshake carries its credential in the last path segment
+    # too, and on the write door that credential is the **upload password**
+    # (SPEC §5.13). It is matched before the two above and independently of
+    # them, because it arrives both at the origin root and under `/b/<token>` -
+    # a follower app sends the one, an AID's address the other.
+    AUTH = %r{\A(?<prefix>.*)/api/v2/authorization/request/(?<token>[^/]+?)(?<format>\.json)?/?\z}
+
     # The placeholder the token is replaced by. A rewritten path must never be
     # rewritten again: it would append a second `share_token=_`, and the last
     # one wins - so the real token would be thrown away by our own middleware.
@@ -43,6 +50,11 @@ module Beacon
     end
 
     def call(env)
+      if (match = AUTH.match(env["PATH_INFO"])) && match[:token] != PLACEHOLDER
+        rewrite(env, "#{match[:prefix]}/api/v2/authorization/request/#{PLACEHOLDER}#{match[:format]}",
+                "auth_token", match[:token])
+      end
+
       path = env["PATH_INFO"]
 
       if (match = SHARE.match(path)) && match[1] != PLACEHOLDER

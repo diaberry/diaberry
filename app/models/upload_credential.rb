@@ -36,6 +36,17 @@ class UploadCredential < ApplicationRecord
                                             sha512_form_digest: credential.sha512_form_digest)
     end
 
+    # The v2 handshake carries its credential in the URL, where a person types
+    # the password itself rather than the SHA-1 of it a client puts in the
+    # header (SPEC §5.13). Both are accepted: anyone holding the plaintext can
+    # compute the hashed form in a line, so taking it directly gives away
+    # nothing that was not already given.
+    def authenticate_token(offered)
+      return nil if offered.blank?
+
+      authenticate(offered) || authenticate(Digest::SHA1.hexdigest(offered.strip))
+    end
+
     # Where an AID is told to upload: this instance's own origin, because in
     # Default mode Diaberry *is* the Nightscout the app is configured with.
     def address = Diaberry.origin

@@ -350,6 +350,64 @@ class Beacon::WriteDoorTest < ActionDispatch::IntegrationTest
     assert_equal({ "status" => 400, "message" => "Bad Request" }, body)
   end
 
+  # ---- the handshake (SPEC §5.13) --------------------------------------
+
+  test "the v2 handshake takes the password as a person typed it" do
+    get "/api/v2/authorization/request/#{@password}"
+
+    assert_response :success
+    assert_equal %w[exp iat permissionGroups sub token], body.keys.sort
+    assert_equal @password, body["token"]
+    assert_equal "uploader", body["sub"]
+    assert_equal [ [ "*" ] ], body["permissionGroups"]
+    assert_equal NOW.to_i, body["iat"]
+    assert_equal((NOW + 8.hours).to_i, body["exp"])
+  end
+
+  test "the v2 handshake takes the hashed form a client sends in api-secret" do
+    get "/api/v2/authorization/request/#{Digest::SHA1.hexdigest(@password)}"
+
+    assert_response :success
+
+    get "/api/v2/authorization/request/#{Digest::SHA512.hexdigest(@password)}"
+
+    assert_response :success
+  end
+
+  test "a wrong password is Nightscout's own 401, and costs the address" do
+    get "/api/v2/authorization/request/nonsense"
+
+    assert_response :unauthorized
+    assert_equal({ "status" => 401, "message" => "Unauthorized", "description" => "Invalid/Missing" },
+                 body)
+
+    9.times { get "/api/v2/authorization/request/nonsense" }
+
+    get "/api/v1/status.json", headers: header(Digest::SHA1.hexdigest(@password))
+    assert_response :too_many_requests
+  end
+
+  test "the handshake is shut in Sidecar, like the rest of the door" do
+    @user.update!(source_mode: "sidecar")
+
+    get "/api/v2/authorization/request/#{@password}"
+
+    assert_response :unauthorized
+  end
+
+  test "the password never reaches the log through the handshake path" do
+    captured = StringIO.new
+    listener = ActiveSupport::Logger.new(captured)
+    Rails.logger.broadcast_to(listener)
+
+    get "/api/v2/authorization/request/#{@password}"
+
+    assert_no_match(/#{Regexp.escape(@password)}/, captured.string)
+    assert_match(/auth_token=\[FILTERED\]/, captured.string)
+  ensure
+    Rails.logger.stop_broadcasting_to(listener)
+  end
+
   test "every response is no-store and JSON whatever Accept says" do
     get "/api/v1/status.json", headers: header(Digest::SHA1.hexdigest(@password)).merge("HTTP_ACCEPT" => "*/*")
 

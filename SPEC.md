@@ -655,13 +655,14 @@ Default mode only. `Beacon::ReadDoorController` shares `Beacon::ServesCollection
 
 **The path is the credential.** `Share.authenticate(token)` — digest lookup, constant-time compare, then `servable?` (§3.15). `Beacon::TokenToQuery` (§6.6) has already moved the token into the query string before routing, so nothing logs it. `api-secret`, `?token=`, `?secret=` and `Authorization` are **ignored, never rejected** — a follower app sends whatever its settings screen collected, and refusing it would be a support problem for no gain.
 
-> **Known limitation, 2026-08-30.** `/api/v2` being out of scope is what stops a
-> real follower app connecting. Zukka asks only for
-> `/api/v2/authorization/request/<token>` and for `/socket.io/` **at the origin
-> root with the path stripped** — it never requests `/api/v1/*` at all, so the
-> `/b/<token>` address never gets used. See `BEACON-DATA.md`. Resolving this is
-> a design decision, not a bug fix: either answer the v2 handshake, or accept
-> the share token at the root as `?token=`, or both.
+**The handshake comes first.** A real follower app will not touch `/api/v1` until `/api/v2/authorization/request/<token>` has answered (§5.13). That is one route out of `/api/v2` and not the version as a whole; everything else under `/api/v2` and all of `/api/v3` is still `404`.
+
+> **Known limitation, 2026-08-30.** Zukka also polls `/socket.io/` **at the
+> origin root with the path stripped** — sixty-three times in twenty seconds.
+> Diaberry has no real-time channel and the stripped path means one could not
+> be scoped per share anyway: the token is simply not in that URL. Whether
+> answering the handshake alone is enough for such an app is **unverified** —
+> it has not been tried against a phone since. See `BEACON-DATA.md`.
 
 **Every refusal is `404`.** A removed share, a dormant one, a device that never connected, an owner in Sidecar, and a token that never existed are all the same answer, so nothing here can be used to find out which tokens are real. Failures feed the same counter as the write door's. Only `GET` and `HEAD`; a known collection asked with the wrong verb is `405`, an unknown path is `404`. `rate_limit` 120/minute **per share** rather than per address, so a household behind one router cannot lock each other out.
 
@@ -673,12 +674,30 @@ Each accepted request calls `share.fetched!` (`first_fetched_at` once, `last_fet
 
 ### 5.12 Serializers
 
-`Beacon::Serializers::{Entries,Treatments,Devicestatus,Profile,Status}` — the mirror image of `Nightscout::Mapper`, beside it in `app/models/`. Shapes exactly as Nightscout serves them; plain Ruby hashes and `render json:`, no Jbuilder, no serializer gem.
+`Beacon::Serializers::{Entries,Treatments,Devicestatus,Profile,Status,Authorization}` — the mirror image of `Nightscout::Mapper`, beside it in `app/models/`. Shapes exactly as Nightscout serves them; plain Ruby hashes and `render json:`, no Jbuilder, no serializer gem.
 
 - **Entries**: `_id` (the `source_uid`), `type`, `sgv`, `date` (ms), `dateString`/`sysTime` (ISO with milliseconds, `Z`), `mills`, `utcOffset: 0`, and `direction`/`device` **omitted rather than null** when absent, because a follower that sees the key expects an arrow behind it. `sgv` is mg/dL by definition — Nightscout's own unit for the field — so nothing here goes through `Glucose::Units`.
 - **Treatments**: the client's document **verbatim**, then `_id`, `created_at` normalised to UTC ms, `carbs` and `insulin` always present (null when absent, as Nightscout serves them), `utcOffset` 0 unless the client sent one. Verbatim because a treatment carries notes, a bolus calculator's working, an override's target — fields Diaberry has no column for, and a round trip through us should not lose what a round trip through Nightscout keeps.
 - **Devicestatus** and **Profile**: the stored document, untouched.
 - **Status** (§4.6 of the plan): `units` in Nightscout's spellings (`"mmol"` / `"mg/dl"`), thresholds as mg/dL integers, and **every alarm flag false** — alarms belong to the follower's app, which is the same promise the invite page makes to the person receiving the link.
+- **Authorization** (§5.13): `token`, `sub`, `permissionGroups`, `iat`, `exp` — Nightscout's five keys, in seconds, `permissionGroups` a list of lists.
+
+### 5.13 The handshake — `/api/v2/authorization/request/:token`
+
+Answered on **both** doors, and the reason it exists is not tidiness. A real follower app asks for this before it asks for anything else and **never falls back to `/api/v1`**: in seventy-eight requests Zukka asked for this fifteen times and for `entries.json` not once (`BEACON-DATA.md`). A `404` here ends the conversation, so the whole read door was unreachable for a shape of client that has to be supported. This is one route, not the rest of `/api/v2`.
+
+The body is Nightscout's, key for key, read out of `cgm-remote-monitor`'s `lib/authorization/{index,endpoints}.js` rather than guessed:
+
+```json
+{ "token": "…", "sub": "…", "permissionGroups": [["*:*:read"]], "iat": 1756…, "exp": 1756… }
+```
+
+- **Read door.** `sub` is the share's name, `permissionGroups` is Nightscout's own `readable` role, and `token` is the share token — the credential the app already holds, handed back rather than a new one minted. **The token in the last path segment is ignored**, because the path was already resolved through `Share.authenticate` before the action ran and what the app put in its token field is whatever its settings screen collected — the same reason §5.11 ignores `api-secret`, `?token=` and `Authorization`. A wrong *address* is still `404`, like every other refusal. Each answer counts as a fetch (§3.15), so connecting is what flips a share to *Since <date>*.
+- **Write door.** The token in the path *is* the credential — `UploadCredential.authenticate_token`, which takes the password as a person types it as well as the SHA-1 and SHA-512 forms a client puts in the header (anyone holding the plaintext can compute the hash, so accepting it directly concedes nothing). `sub` is `"uploader"`, `permissionGroups` is Nightscout's `admin` role, and a token that resolves to nothing is `401 {"status":401,"message":"Unauthorized","description":"Invalid/Missing"}` — the same words and the same failure counter as a bad `api-secret`. Shut in Sidecar, like the rest of that door.
+- **`exp` is eight hours out**, which is what Nightscout's JWT lifetime makes it. Nothing of ours expires then; it is when an app should ask again, and copying the number is cheaper than explaining a different one to a client whose source we cannot read.
+- **Neither token is ever in a logged path.** `Beacon::TokenToQuery` (§6.6) moves the last segment to `auth_token=` exactly as it moves `/b/<token>` to `share_token=`. Without it the **upload password** would be written into the log in full, which `/api/v1` has never done.
+
+**Not a JWT.** Nightscout mints and signs one; Diaberry has no second credential to mint, no key to sign with, and an address that already *is* the credential. So the token that came in comes back out — which is also what makes accepting `?token=` at the root the natural next step, if the handshake alone turns out not to be enough: an app that stores what this returned then holds something that works, rather than a signature nothing here would verify.
 
 ---
 
@@ -811,7 +830,7 @@ Beside passkeys (§6.1) and device sessions (§3.2b), Default mode adds four kin
 
 **A token in the path never reaches a log** (`Beacon::TokenToQuery`, `lib/beacon/token_to_query.rb`). A share link is a password that happens to live in a URL, and **Rails filters query parameters, not path segments** — so `/b/<token>/api/v1/entries` would be written verbatim into the request log and into every exception report, where a hosting provider's console, a shipped bug report or a screen share could read it and keep reading that person's glucose for as long as the link lives.
 
-- A fifteen-line Rack middleware, inserted **before `Rails::Rack::Logger`**, rewrites `PATH_INFO` `/b/<token>/…` → `/b/_/…` and appends `share_token=<token>` to `QUERY_STRING`; likewise `/i/<t>`, `/d/<t>` and `/s/<t>` → `/<letter>/_?link_token=<t>`. Routes are declared on the rewritten paths. Rails' own logger then prints `share_token=[FILTERED]`, because `:token` is already in `config.filter_parameters`, and every controller and error page downstream sees filtered params too.
+- A fifteen-line Rack middleware, inserted **before `Rails::Rack::Logger`**, rewrites `PATH_INFO` `/b/<token>/…` → `/b/_/…` and appends `share_token=<token>` to `QUERY_STRING`; likewise `/i/<t>`, `/d/<t>` and `/s/<t>` → `/<letter>/_?link_token=<t>`, and the last segment of `…/api/v2/authorization/request/<t>` → `auth_token=<t>` on both doors (§5.13), where on the write door that segment is the upload password itself. Routes are declared on the rewritten paths. Rails' own logger then prints `share_token=[FILTERED]`, because `:token` is already in `config.filter_parameters`, and every controller and error page downstream sees filtered params too.
 - The alternative — replacing or subclassing `Rails::Rack::Logger` — is private API. This touches nothing else, and paths that are not one of those shapes pass through untouched.
 - `REQUEST_URI` and `ORIGINAL_FULLPATH` are deliberately **not** rewritten: Rails builds `filtered_path` from `PATH_INFO` plus the filtered query, so nothing reads them for the log, and rewriting them would hide the real request from anyone debugging with a proxy in front.
 - The middleware is built at boot, before `app/` and `lib/` are autoloadable, so it is `require`d explicitly from `config/application.rb` — and it is where the `Beacon` namespace and `Beacon::ALPHABET` are defined, since a `module Beacon` opened at require time would pre-empt Zeitwerk's autoload of any other file claiming that name.

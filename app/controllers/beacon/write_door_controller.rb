@@ -16,7 +16,14 @@ module Beacon
     # A path we do not implement is answered without asking for a password:
     # there is nothing behind it to protect, and a 401 would tell a follower
     # app to keep trying credentials at an address that will never work.
-    before_action :authenticate!, except: :not_found
+    # The name a follower app shows for the connection it just made. There is
+    # one upload password and no subject behind it, so it says what it is.
+    SUBJECT = "uploader".freeze
+
+    # `not_found` asks for no password because there is nothing behind it to
+    # protect; `authorization_request` asks for none *here* because the password
+    # it checks is in the request itself.
+    before_action :authenticate!, except: [ :not_found, :authorization_request ]
     rate_limit to: 300, within: 1.minute, by: -> { request.remote_ip },
                with: -> { render_status(429, "Too Many Requests") }
 
@@ -43,6 +50,25 @@ module Beacon
 
     def update_profile
       write { it.profiles([ payload ]).first }
+    end
+
+    # ---- the handshake -------------------------------------------------
+
+    # Nightscout's modern auth handshake (SPEC §5.13). The credential is the
+    # last path segment rather than the `api-secret` header, so this
+    # authenticates itself; everything the header would have refused, it
+    # refuses, in the same words.
+    def authorization_request
+      credential = UploadCredential.authenticate_token(params[:auth_token])
+      return refuse if credential.nil? || user_is_sidecar? ||
+                       (credential.pending? && User.exists?)
+
+      FailureCounter.forget(request.remote_ip)
+      render_json Serializers::Authorization.document(
+        token: params[:auth_token],
+        subject: SUBJECT,
+        permissions: Serializers::Authorization::EVERYTHING
+      )
     end
 
     # ---- deletes -------------------------------------------------------

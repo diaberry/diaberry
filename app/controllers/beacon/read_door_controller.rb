@@ -27,6 +27,23 @@ module Beacon
     rate_limit to: 120, within: 1.minute, by: -> { params[:share_token].to_s },
                with: -> { render_status(429, "Too Many Requests") }
 
+    # Nightscout's modern auth handshake, which a real follower app asks for
+    # before it will use anything else (SPEC §5.13).
+    #
+    # **The token in the last path segment is ignored.** The path was already
+    # resolved through `Share.authenticate` before this ran, and what an app put
+    # in its own token field is whatever its settings screen collected - which
+    # §5.11 already ignores rather than rejects, for `api-secret`, `?token=` and
+    # `Authorization` alike. An app that guessed wrong should still connect; a
+    # wrong *address* is still 404, like every other refusal here.
+    def authorization_request
+      render_json Serializers::Authorization.document(
+        token: @share.token,
+        subject: @share.name,
+        permissions: Serializers::Authorization::READ_ONLY
+      )
+    end
+
     # A path we do not answer is 404; a path we do answer, asked the wrong way,
     # is 405 - and neither says anything about whether the token was real.
     def not_found

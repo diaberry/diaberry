@@ -117,10 +117,16 @@ Rails.application.routes.draw do
     match "*path", to: "write_door#not_found", via: :all
   end
 
-  # The same, for the versions of the API we do not implement at all - `/api/v2`
-  # and `/api/v3` - and for socket.io, which Nightscout serves at the root and
-  # a follower app polls before it gives up (seen 2026-08-30).
+  # Nightscout's modern auth handshake, the one thing a real follower app asks
+  # for before it will use anything else (SPEC §5.13). `Beacon::TokenToQuery`
+  # has already moved the token out of the path, so the `_` is the token.
+  #
+  # Then the versions of the API we do not implement at all - the rest of
+  # `/api/v2`, and `/api/v3` - and socket.io, which Nightscout serves at the
+  # root and a follower app polls before it gives up (seen 2026-08-30).
   scope module: "beacon", defaults: { format: :json } do
+    get "api/v2/authorization/request/_", to: "write_door#authorization_request",
+        as: "api_v2_authorization_request"
     match "api/*path", to: "write_door#not_found", via: :all, as: "api_fallback"
     match "socket.io/*path", to: "write_door#not_found", via: :all
     match "socket.io", to: "write_door#not_found", via: :all, as: "socket_io"
@@ -142,11 +148,14 @@ Rails.application.routes.draw do
     match "*path", to: "read_door#not_found", via: :all
   end
 
-  # Everything else a follower app tries at a share address. Real ones ask for
-  # `/api/v2/authorization/request/<token>` and `/socket.io/` (seen 2026-08-30);
-  # neither is something Diaberry answers, and both should be told so in JSON
-  # rather than with an HTML error page (SPEC §5.11).
+  # The handshake at a share address, and everything else a follower app tries
+  # there. Real ones ask for `/api/v2/authorization/request/<token>` and for
+  # `/socket.io/` (seen 2026-08-30); the first is answered (SPEC §5.13), and
+  # the second - like anything else here - is told so in JSON rather than with
+  # an HTML error page (SPEC §5.11).
   scope "b/_", module: "beacon", as: "share_root", defaults: { format: :json } do
+    get "api/v2/authorization/request/_", to: "read_door#authorization_request",
+        as: "authorization_request"
     match "*path", to: "read_door#not_found", via: :all
   end
 

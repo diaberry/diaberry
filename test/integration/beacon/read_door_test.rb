@@ -133,8 +133,7 @@ class Beacon::ReadDoorTest < ActionDispatch::IntegrationTest
   # A real follower app asks for both of these before it settles down, and an
   # HTML error page is not an answer (seen 2026-08-30).
   test "the versions we do not implement, and socket.io, are JSON 404s" do
-    [ "/b/#{@token}/api/v2/authorization/request/#{@token}",
-      "/b/#{@token}/api/v3/entries",
+    [ "/b/#{@token}/api/v3/entries",
       "/b/#{@token}/socket.io/?transport=polling" ].each do |path|
       get path
 
@@ -149,9 +148,76 @@ class Beacon::ReadDoorTest < ActionDispatch::IntegrationTest
     assert_equal({ "status" => 404, "message" => "Not Found" }, JSON.parse(response.body))
 
     # No password needed to be told an address does not exist.
-    get "/api/v2/authorization/request/anything"
+    get "/api/v3/entries"
     assert_response :not_found
     assert_equal({ "status" => 404, "message" => "Not Found" }, JSON.parse(response.body))
+  end
+
+  # ---- the handshake a real follower makes first (SPEC §5.13) -----------
+
+  test "the v2 handshake answers Nightscout's five keys for a valid share" do
+    fetch "/api/v2/authorization/request/#{@token}"
+
+    assert_response :success
+    assert_equal %w[exp iat permissionGroups sub token], body.keys.sort
+    assert_equal @token, body["token"]
+    assert_equal "Mum", body["sub"]
+    assert_equal [ [ "*:*:read" ] ], body["permissionGroups"]
+    assert_equal NOW.to_i, body["iat"]
+    assert_equal((NOW + 8.hours).to_i, body["exp"])
+  end
+
+  # The path is the credential. What an app put in its own token field is
+  # whatever its settings screen collected, and §5.11 ignores that rather than
+  # rejecting it - an app that guessed wrong should still connect.
+  test "the token in the last segment is ignored, not rejected" do
+    fetch "/api/v2/authorization/request/whatever-the-app-had"
+
+    assert_response :success
+    assert_equal @token, body["token"]
+  end
+
+  test "the handshake counts as the first fetch" do
+    assert_predicate @share, :never_fetched?
+
+    fetch "/api/v2/authorization/request/#{@token}"
+
+    assert_equal NOW, @share.reload.first_fetched_at
+  end
+
+  test "the handshake at an address that is not a share is 404, like everything else" do
+    get "/b/wrongwrongwrong1/api/v2/authorization/request/wrongwrongwrong1"
+
+    assert_response :not_found
+    assert_equal({ "status" => 404, "message" => "Not Found" }, JSON.parse(response.body))
+  end
+
+  test "the handshake serves nothing in Sidecar" do
+    @user.update!(source_mode: "sidecar")
+
+    fetch "/api/v2/authorization/request/#{@token}"
+
+    assert_response :not_found
+  end
+
+  test "the handshake is a GET only" do
+    post "/b/#{@token}/api/v2/authorization/request/#{@token}"
+
+    assert_response :not_found
+  end
+
+  test "neither token in the handshake path reaches the log" do
+    captured = StringIO.new
+    listener = ActiveSupport::Logger.new(captured)
+    Rails.logger.broadcast_to(listener)
+
+    fetch "/api/v2/authorization/request/#{@token}"
+
+    assert_no_match(/#{Regexp.escape(@token)}/, captured.string)
+    assert_match(/auth_token=\[FILTERED\]/, captured.string)
+    assert_match(%r{/b/_/api/v2/authorization/request/_}, captured.string)
+  ensure
+    Rails.logger.stop_broadcasting_to(listener)
   end
 
   test "Sidecar serves nothing" do

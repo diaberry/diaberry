@@ -162,6 +162,97 @@ strips the path cannot be served by `/b/<token>` at all**, for anything it
 routes that way. That is check 24, and the answer is now evidence rather than
 a guess.
 
+### What Nightscout's own v2 handshake answers, read from its source
+
+Not observed from a phone — read out of `cgm-remote-monitor` at `master` on
+2026-08-30, because inventing a shape here would be guessing at the one thing
+Zukka waits for. `lib/authorization/endpoints.js`:
+
+```js
+endpoints.get('/request/:accessToken', function requestAuthorize (req, res) {
+  var authorized = authorization.authorize(req.params.accessToken);
+  if (authorized) {
+    res.json(authorized);
+  } else {
+    res.sendJSONStatus(res, consts.HTTP_UNAUTHORIZED, 'Unauthorized', 'Invalid/Missing');
+  }
+});
+```
+
+and `lib/authorization/index.js`, `authorization.authorize`:
+
+```js
+      const token = env.enclave.signJWT({ accessToken: subject.accessToken });
+      const decoded = env.enclave.verifyJWT(token);
+      var roles = subject.roles ? _.uniq(subject.roles.concat(defaultRoles)) : defaultRoles;
+
+      authorized = {
+        token
+        , sub: subject.name
+        , permissionGroups: _.map(roles, storage.roleToPermissions)
+        , iat: decoded.iat
+        , exp: decoded.exp
+      };
+```
+
+So the body is exactly five keys: `token`, `sub`, `permissionGroups`,
+`iat`, `exp`. Four more facts that decide what Diaberry answers:
+
+- **`permissionGroups` is a list of lists**, one per role. The roles are seeded
+  in `lib/authorization/storage.js`: `admin` → `['*']`, `readable` →
+  `['*:*:read']`, `careportal` → `['api:treatments:create']`, `denied` → `[]`.
+- **`token` is a JWT**, signed for **8 hours** (`enclave.signJWT`, default
+  lifetime `'8h'`), and `iat`/`exp` are that JWT's own claims, in **seconds**.
+  The client sends it back as `Authorization: Bearer <jwt>` — that is the only
+  thing `lib/api3/security.js` `authenticate()` looks at.
+- **A token that resolves to nothing is `401`**, with the same body the write
+  door already sends for a bad `api-secret`:
+  `{"status":401,"message":"Unauthorized","description":"Invalid/Missing"}`.
+- **A Nightscout access token is `<name>-<16+ hex>`** (`storage.findSubject`
+  splits on `-` and rejects a last part shorter than 16). Diaberry's share
+  tokens are 16 characters with no hyphen and its upload passwords are
+  `xxxx-xxxx-xxxx`; **neither is that shape**, and whether any follower app
+  validates the shape client-side before it asks is still unknown. Zukka did
+  not — it sent our token to the handshake unchanged.
+
+### What Diaberry answers, as of this commit
+
+Implemented on both doors; **not yet confirmed against a phone**, so item 19
+stays unticked and this paragraph is intent until it is not.
+
+```
+GET /b/<share token>/api/v2/authorization/request/<anything>
+→ 200 {"token":"<the share token>","sub":"<the share's name>",
+       "permissionGroups":[["*:*:read"]],"iat":…,"exp":iat+8h}
+
+GET /api/v2/authorization/request/<upload password>
+→ 200 {"token":"<what was sent>","sub":"uploader",
+       "permissionGroups":[["*"]],"iat":…,"exp":iat+8h}
+→ 401 {"status":401,"message":"Unauthorized","description":"Invalid/Missing"}
+```
+
+Three places this deliberately differs from Nightscout, each for a reason:
+
+- **`token` is not a JWT.** Diaberry has no second credential to mint and no
+  key to sign one with; the address already *is* the credential (§5.11). So the
+  token that came in comes back out, which is also what makes the `?token=`
+  route worth trying next — an app that stores what the handshake returned and
+  puts it in a query string then has a working token rather than a dead JWT.
+- **The read door never says 401 here.** The path was already resolved through
+  `Share.authenticate` before the action ran; the token in the trailing segment
+  is whatever the app's settings screen collected, and §5.11 already ignores
+  `api-secret`, `?token=` and `Authorization` rather than rejecting them, for
+  exactly the same reason. A bad *path* is still 404, like every other refusal.
+- **`exp` is eight hours from now** although nothing expires at that moment. It
+  is what tells a client when to ask again, it costs one request per share per
+  eight hours, and copying Nightscout's number is cheaper than explaining a
+  different one to an app we cannot read the source of.
+
+The token in the trailing path segment is moved into the query string by
+`Beacon::TokenToQuery` before anything logs it, the same as the `/b/<token>`
+prefix — otherwise the *upload password* would have been written into the
+production log in full, which the `/api/v1` door has never done.
+
 **Not yet seen from Trio:** any read (`find[carbs][$exists]`) — that needs
 "download" turned on — and a profile upload.
 

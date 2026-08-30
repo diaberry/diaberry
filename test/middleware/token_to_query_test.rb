@@ -57,8 +57,39 @@ class Beacon::TokenToQueryTest < ActiveSupport::TestCase
     assert_equal "share_token=#{TOKEN}", env["QUERY_STRING"]
   end
 
+  # Nightscout's v2 handshake carries the credential in the last path segment
+  # too, and on the write door that credential is the upload password (§5.13).
+  test "the token in an /api/v2/authorization/request path is moved as well" do
+    env = call("/api/v2/authorization/request/#{TOKEN}")
+
+    assert_equal "/api/v2/authorization/request/_", env["PATH_INFO"]
+    assert_equal "auth_token=#{TOKEN}", env["QUERY_STRING"]
+  end
+
+  test "under /b both tokens are moved, and neither is left in the path" do
+    env = call("/b/#{TOKEN}/api/v2/authorization/request/#{TOKEN}")
+
+    assert_equal "/b/_/api/v2/authorization/request/_", env["PATH_INFO"]
+    assert_equal "auth_token=#{TOKEN}&share_token=#{TOKEN}", env["QUERY_STRING"]
+  end
+
+  test "a .json suffix stays on the path and off the token" do
+    env = call("/api/v2/authorization/request/#{TOKEN}.json")
+
+    assert_equal "/api/v2/authorization/request/_.json", env["PATH_INFO"]
+    assert_equal "auth_token=#{TOKEN}", env["QUERY_STRING"]
+  end
+
+  test "an already-rewritten handshake path is left alone" do
+    env = call("/api/v2/authorization/request/_", query: "auth_token=#{TOKEN}")
+
+    assert_equal "/api/v2/authorization/request/_", env["PATH_INFO"]
+    assert_equal "auth_token=#{TOKEN}", env["QUERY_STRING"]
+  end
+
   test "other paths pass through untouched" do
-    [ "/diary", "/api/v1/entries.json", "/b", "/b/", "/profile", "/i", "/setup/abc" ].each do |path|
+    [ "/diary", "/api/v1/entries.json", "/b", "/b/", "/profile", "/i", "/setup/abc",
+      "/api/v2/authorization/request", "/api/v3/entries" ].each do |path|
       env = call(path, query: "keep=me")
 
       assert_equal path, env["PATH_INFO"], "#{path} is not a token path"
