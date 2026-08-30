@@ -655,6 +655,14 @@ Default mode only. `Beacon::ReadDoorController` shares `Beacon::ServesCollection
 
 **The path is the credential.** `Share.authenticate(token)` — digest lookup, constant-time compare, then `servable?` (§3.15). `Beacon::TokenToQuery` (§6.6) has already moved the token into the query string before routing, so nothing logs it. `api-secret`, `?token=`, `?secret=` and `Authorization` are **ignored, never rejected** — a follower app sends whatever its settings screen collected, and refusing it would be a support problem for no gain.
 
+> **Known limitation, 2026-08-30.** `/api/v2` being out of scope is what stops a
+> real follower app connecting. Zukka asks only for
+> `/api/v2/authorization/request/<token>` and for `/socket.io/` **at the origin
+> root with the path stripped** — it never requests `/api/v1/*` at all, so the
+> `/b/<token>` address never gets used. See `BEACON-DATA.md`. Resolving this is
+> a design decision, not a bug fix: either answer the v2 handshake, or accept
+> the share token at the root as `?token=`, or both.
+
 **Every refusal is `404`.** A removed share, a dormant one, a device that never connected, an owner in Sidecar, and a token that never existed are all the same answer, so nothing here can be used to find out which tokens are real. Failures feed the same counter as the write door's. Only `GET` and `HEAD`; a known collection asked with the wrong verb is `405`, an unknown path is `404`. `rate_limit` 120/minute **per share** rather than per address, so a household behind one router cannot lock each other out.
 
 **Read only, and only what the loop itself produced.** Diaberry's own half — the diary's tags, the day notes, the questions for a clinic visit — is not served, and there is no route that could serve it. That is the promise the invite page makes, kept by there being nothing to serve rather than by a filter someone could get wrong.

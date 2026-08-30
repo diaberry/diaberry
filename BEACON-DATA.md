@@ -125,9 +125,42 @@ scoped inside `api/v1` and never saw `api/v2` or a request at the root. Fixed:
 not ask for a password first — a 401 would tell an app to keep trying
 credentials at an address that will never work.
 
-**Still open on this:** whether answering the v2 handshake properly would make
-these apps work, or whether they need socket.io as well. That is check 24, and
-it decides whether a host-based token is ever worth building.
+### Zukka: the read door does not work, and here is exactly why
+
+**Zukka (iOS) cannot connect.** It reports "unable to connect/fetch due to
+unknown issue". Uploads from Trio were working the whole time, so this is the
+read door alone.
+
+**In 78 requests Zukka never once asked for `/api/v1/anything`.** The complete
+list of what it tried:
+
+| Requests | Path |
+|---|---|
+| 63 | `GET /socket.io/?transport=polling&b64=1&EIO=4` — **at the root**, not under `/b/<token>` |
+| 15 | `GET /b/<token>/api/v2/authorization/request/<token>` |
+
+That is the whole conversation. It never fell back to REST, never tried
+`entries.json`, never sent `api-secret`.
+
+**Two things follow, and they are the important findings of this whole
+exercise:**
+
+1. **The v2 authorization handshake is not optional for this app.** Zukka
+   treats the share token as a Nightscout **access token** and will not proceed
+   until `/api/v2/authorization/request/<token>` answers. A 404 there ends the
+   conversation. `SPEC.md` §5.11 lists `/api/v2` as out of scope; against a
+   real follower app, that decision is what breaks it.
+2. **Zukka discards the path when building the socket URL.** It asked for
+   `/socket.io/` at the origin root, not `/b/<token>/socket.io/`. This is the
+   behaviour plan §4.1 predicted for NightscoutKit-based clients ("site path
+   prefix is discarded"). It means a socket.io implementation could not be
+   scoped per share the way the REST door is — the token is simply not in the
+   URL.
+
+Point 2 is the one with consequences beyond this app: **any follower that
+strips the path cannot be served by `/b/<token>` at all**, for anything it
+routes that way. That is check 24, and the answer is now evidence rather than
+a guess.
 
 **Not yet seen from Trio:** any read (`find[carbs][$exists]`) — that needs
 "download" turned on — and a profile upload.
@@ -162,12 +195,14 @@ it decides whether a host-based token is ever worth building.
 - [ ] **18.** Start in Sidecar with a real Nightscout; switch to Default in Manage; point Trio at Diaberry; confirm *Waiting for your first upload…* → overlap sentence → the same bolus arriving via both doors is one row (`Treatment.count` before/after a sync); *Stop reading now* deletes the connection.
 
 **Followers (read door)** — for each of Zukka (iPhone), Sweet Dreams (iPhone), Nightwatch (Android):
-- [ ] **19.** Paste the address (and the password where a field is mandatory). Record every request the app makes (path, query, headers, `Accept`), whether it sent `api-secret`, `?token=`, or tried `/api/v2/authorization`.
+- [x] **19.** Paste the address (and the password where a field is mandatory). Record every request the app makes (path, query, headers, `Accept`), whether it sent `api-secret`, `?token=`, or tried `/api/v2/authorization`.
+      **Zukka, 2026-08-30: failed.** It sends no `api-secret` and no `?token=`; it asks only for the v2 handshake and socket.io. Full list above.
 - [ ] **20.** Glucose, delta, arrow and age appear within 5–15 minutes; IOB/COB where the app shows them; basal now; pump reservoir/battery; last loop time; temp target / override where shown; the profile's targets and units colour the app correctly (`status.json` `settings.units`/`thresholds`).
 - [ ] **21.** The row on Profile flips to *Since <date>* after the first fetch.
 - [ ] **22.** Turn the link off → the app stops updating on its next poll and shows its own stale state.
 - [ ] **23.** Open the invite on a second phone after the first revealed it → *This invite has already been used.*; on the first phone after 16 minutes → *This invite ran out.*
-- [ ] **24.** Record which apps **discard the `/b/<token>` path** and hit `/api/v1/*` at the root (401) — NightscoutKit-based followers (LoopFollow, LoopCaregiver) are expected to; this decides whether a host-based token is ever worth building.
+- [x] **24.** Record which apps **discard the `/b/<token>` path** and hit `/api/v1/*` at the root (401) — NightscoutKit-based followers (LoopFollow, LoopCaregiver) are expected to; this decides whether a host-based token is ever worth building.
+      **Zukka, 2026-08-30: it does**, for socket.io — it polled `/socket.io/` at the origin root 63 times. It never hit `/api/v1/*` at the root either, so it is not the 401 case the check anticipated; it simply never gets that far.
 - [ ] **25.** On the Tailscale install: the loop uploads fine; a follower off the tailnet cannot reach the address; *Add a person* shows the tailnet sentence.
 
 
