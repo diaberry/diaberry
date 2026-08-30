@@ -65,7 +65,12 @@ class UploadCredential < ApplicationRecord
   # "loop://Mia's iPhone"). A document that names no device does not erase the
   # last one that did.
   def saw_upload!(device: nil)
-    return if last_upload_at.present? && last_upload_at > SEEN_EVERY.ago
+    # Learning the device is not the same as stamping the clock. A Trio cycle
+    # posts entries first and devicestatus a second later, and only the second
+    # names the device - so throttling that away meant never learning it at
+    # all (seen against a real Trio, 2026-08-30).
+    learned = device.present? && device != last_upload_device
+    return if !learned && last_upload_at.present? && last_upload_at > SEEN_EVERY.ago
 
     update_columns(last_upload_at: Time.current,
                    last_upload_device: device.presence || last_upload_device)

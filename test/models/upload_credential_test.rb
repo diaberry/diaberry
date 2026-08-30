@@ -113,6 +113,20 @@ class UploadCredentialTest < ActiveSupport::TestCase
     end
   end
 
+  # A Trio cycle posts entries first and devicestatus a second later, and only
+  # the second names the device. Throttling that away meant the name was never
+  # learned at all (seen against a real Trio, 2026-08-30).
+  test "a device named inside the throttle window is still learned" do
+    credential, _password = UploadCredential.mint!
+
+    credential.saw_upload!
+    assert_nil credential.reload.last_upload_device
+
+    credential.saw_upload!(device: "Trio")
+
+    assert_equal "Trio", credential.reload.last_upload_device
+  end
+
   test "erasing the account takes the upload password with it" do
     create_user
     UploadCredential.mint!

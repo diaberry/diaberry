@@ -9,14 +9,13 @@ records what real phones send us and what they do with what we answer.
 evidence.** Where the two disagree, this file is the observation and SPEC is the
 intent — and the serializers or `Beacon::Query` get fixed, in that order.
 
-## Status: not yet filled
+## Status: Trio verified 2026-08-30, Loop and followers not yet
 
-Everything below is a checklist, not a finding. The doors are built and tested
-against fixtures shaped from the two clients' source
-(`nightscout/Trio` `dev` @ `9e841b1`, `LoopKit/NightscoutKit` `main` @ `4ec9fd1`),
-but **no real phone has been pointed at them yet**. Nothing here should be
-quoted as measured until the box beside it is ticked and the observation is
-written under it.
+First real client: **Trio 0.8.4 on iOS**, over a Tailscale HTTPS name to a
+development server (`tailscale serve` → `localhost:3200`). Everything below
+with a ticked box was observed; everything else is still a checklist.
+
+Loop has not been pointed at this, and no follower app has read from it.
 
 Run this after Phase 4, on a public-HTTPS install first and a Tailscale install
 second. Record what was sent, what we answered, and what the phone showed — the
@@ -25,20 +24,81 @@ way `NIGHTSCOUT-DATA.md` does, with real request lines from the Puma log at
 
 ## Known gaps in what has been verified
 
-- **Cross-machine reachability is untested.** The read door has been exercised
-  over a real TCP socket, but only from the same machine: this developer's
-  macOS firewall blocks inbound connections to the Ruby binary, so a fetch from
-  a second machine on the LAN never connects. Item 25 below is where that gets
-  settled.
-- **No client has ever spoken to these doors.** Every request shape here is
-  derived from the two clients' source rather than observed. That is the whole
-  reason this document exists.
+- **Loop has not been tested at all.** Every Loop request shape in `SPEC.md`
+  §5.10 is still derived from `NightscoutKit`'s source rather than observed.
+- **No follower app has read from the read door.** Items 19–24.
+- **Nothing has run for more than an hour.** The overnight behaviours - the
+  ring buffer staying bounded, the 4am sweep, the seven-day overlap ending -
+  need a machine that stays up. That is the VPS.
+
+## 0. The setup that produced these observations
+
+- Diaberry in **development** mode on macOS, `bin/rails server -p 3200`.
+- `tailscale serve --bg 3200` publishing `https://<host>.ts.net` to the tailnet;
+  Trio on an iPhone on the same tailnet.
+- `APP_ORIGIN` is the bare tailnet name, **no port**: Tailscale terminates TLS
+  on 443 and proxies to 3200 privately. An address carrying `:3200` times out
+  in Trio, which is worth knowing because the error it shows is unhelpful.
+- Development refuses an unknown `Host` header, so
+  `RAILS_DEVELOPMENT_HOSTS=<host>.ts.net` is required. Without it every request
+  is a 403 that looks like an app failure and is not.
+
+## First findings, 2026-08-30 (Trio 0.8.4)
+
+**Trio backfills its own history on first connect.** Turning Upload on sent
+**190 readings, 196 devicestatus documents and 48 treatments in seconds**,
+covering the preceding day, not just the current cycle. Everything answered
+`200`. Consequences that held:
+
+- The devicestatus **ring buffer stayed at 2 rows** — the other 194 documents
+  were older than `KEEP = 2.hours` and were pruned on write, exactly as §3.14
+  intends. `on_board_samples` kept all 196, which is the table meant to hold
+  them.
+- Nothing was double-counted: the second cycle's re-posts upserted onto the
+  same `source_uid`s.
+
+**Trio deletes by `created_at`, in batches.** Six of these arrived together
+during the first sync:
+
+```
+DELETE /api/v1/treatments.json?find[created_at][$eq]=2026-08-29T22:51:28.637Z  → 200
+```
+
+This is the override re-render pattern §4.1 predicted, and
+`Beacon::Intake#delete_treatments` handled every one. **No `find[id][$eq]`
+delete has been seen yet** — that needs a carb entry deleted from Trio's
+History screen (check 3).
+
+**Trio's entries carry no `device`.** `glucose_readings.device` is nil for every
+row, matching the plan's reading of `NightscoutAPI.swift`. The devicestatus
+documents *do* carry `"device": "Trio"`.
+
+**Bug found and fixed: the device name was never learned.** A Trio cycle posts
+entries first and devicestatus a second later. `UploadCredential#saw_upload!`
+throttles its write to once a minute, so the devicestatus call — the only one
+that names the device — was thrown away, and `last_upload_device` stayed nil
+forever. Fixed: learning a device is no longer throttled, only the timestamp
+is. Test: `"a device named inside the throttle window is still learned"`.
+
+**What a real Trio devicestatus contains**, beyond what the fixtures had:
+`uploader.{isCharging,battery}`, `openaps.enacted.{insulinReq, COB,
+current_target, id, threshold, units, IOB, bg, deliverAt, reason, eventualBG,
+duration, manualBolusErrorString, reservoir}`. The `reason` string is the
+loop's full working in prose. All of it is stored and served verbatim, which is
+the point of keeping the whole document (§3.14).
+
+**Not yet seen from Trio:** a `profile.json` POST (`basal_profiles` is still
+empty — needs a basal-rate change, checks 6 and 8), a `find[id][$eq]` delete,
+and any read (`find[carbs][$exists]`) — that needs "download" turned on.
 
 **Trio (write door)**
-- [ ] **1.** Settings → Services → Nightscout: paste address + password, Connect. Expect one `Note` "Trio connected" treatment; Trio shows connected. Record the exact request Trio made (Puma log at `debug`).
-- [ ] **2.** Turn Upload on. Within one loop cycle: `glucose_readings` gains rows keyed `sgv-<epoch>`; `on_board_samples` gains two rows per cycle; `device_status_documents` gains two rows per cycle; the loop light goes green; the Diary's today cell shows `% so far`.
+- [x] **1.** Settings → Services → Nightscout: paste address + password, Connect. Expect one `Note` "Trio connected" treatment; Trio shows connected. Record the exact request Trio made (Puma log at `debug`).
+      **Seen 2026-08-30.** Trio connected. Note: it also immediately backfilled its stored history (see above).
+- [x] **2.** Turn Upload on. Within one loop cycle: `glucose_readings` gains rows keyed `sgv-<epoch>`; `on_board_samples` gains two rows per cycle; `device_status_documents` gains two rows per cycle; the loop light goes green; the Diary's today cell shows `% so far`.
+      **Seen 2026-08-30.** Readings keyed `sgv-<epoch>`, two samples per cycle, ring buffer bounded at 2 rows, loop light green.
 - [ ] **3.** Enter carbs in Trio → a `Carb Correction` treatment with `id`; delete it in Trio's History → `DELETE …?find[id][$eq]` removes the row.
-- [ ] **4.** Start and cancel an override → `Exercise` treatment, then `DELETE …?find[created_at][$eq]` + re-POST; one row with the new duration.
+- [x] **4.** Start and cancel an override → `Exercise` treatment, then `DELETE …?find[created_at][$eq]` + re-POST; one row with the new duration.
+      **Seen 2026-08-30.** The `DELETE …find[created_at][$eq]` half is confirmed (six of them, all 200). The re-POST half not yet checked in isolation.
 - [ ] **5.** Set a temporary target → `Temporary Target`; it is re-POSTed every cycle while enabled; still one row.
 - [ ] **6.** Change a basal rate → `POST /profile.json` → `basal_profiles` gains a row with `document`; the day view's basal step follows.
 - [ ] **7.** Turn "download" on in Trio → every minute `GET treatments.json?find[carbs][$exists]=…` answers our carbs; Trio shows no duplicates and logs no decode errors.
