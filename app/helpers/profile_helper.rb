@@ -41,6 +41,10 @@ module ProfileHelper
     "Active #{pluralize([ (ago / size).floor, 1 ].max, unit)} ago"
   end
 
+  # The design prints an address without its scheme: that is what a person
+  # reads out loud, and what they would type.
+  def without_scheme(url) = url.to_s.sub(%r{\Ahttps?://}, "")
+
   # A person wears their photo or their initials; a device wears its kind.
   def share_avatar(share)
     return render("shared/initials_avatar", name: share.name, size: 34) if share.person? && !share.photo.attached?

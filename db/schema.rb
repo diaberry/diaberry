@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_30_120005) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_30_120006) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -216,6 +216,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_120005) do
     t.datetime "revealed_at"
     t.text "secret"
     t.integer "share_id"
+    t.text "token"
     t.string "token_digest", null: false
     t.datetime "updated_at", null: false
     t.index ["share_id"], name: "index_reveal_links_on_share_id"

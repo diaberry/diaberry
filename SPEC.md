@@ -372,6 +372,8 @@ app_label           string   (nullable) — upload_setup only: the AID the page 
 - **Revealing binds it to that browser; it does not destroy it.** She taps, goes to the App Store, installs the app, comes back — and the details are still there for **`GRACE` = 15 minutes**, same browser. Any other browser, or one carrying no cookie, is told it has already been used. `page_state(browser_key)` ∈ `intro | ready | used | ran_out` is the whole rule in one method.
 - **Done is a one-way door.** There is no "show me those details again": a lost link means a new invite from the owner, not a way back into an old one.
 - `upload_setup` links carry no `share_id`. What they reveal is the upload credential, whose plaintext is not stored (§3.13) — so the link holds the password 🔒 for its seven-day life, and the nightly sweep nulls it.
+- **The plaintext token is kept beside its digest**, encrypted, exactly as `shares.token` is (§3.15) and for the same reason: the share panel prints an invite's URL every time it is opened, and that is a `GET`. A digest cannot be turned back into a link. It costs nothing that was not already spent — a database read with the keys already yields `shares.token`, which is a permanent address, where this is a link that expires in a week and dies the moment it is opened.
+- **One live setup link per share.** Opening *Set it up from another device* reuses the `share_setup` link nobody has opened yet, and mints a fresh one once the old has been revealed or has run out.
 
 ---
 
@@ -1105,6 +1107,27 @@ Sections top to bottom (all inline-editable, Turbo-submitting): identity → *Di
 9. **Danger zone:** *"This removes your account and every day of data in it. It cannot be undone."* + **Delete your account** → dialog requiring the word DELETE typed *and* a fresh passkey (§6.1) → `Account.erase!` → redirect to onboarding welcome.
 
 Log out → `/session/new` (passkey sign-in, single button + berry).
+
+### 8.9 Who's looking out for me
+
+Sits between the install section and the target range, and only in **Default** mode. Sidecar has neither door — it reads someone else's Nightscout and has nothing of its own to serve — so it shows one prompt naming what would change that, rather than an *Add* that could not work.
+
+- **Empty:** *"Nobody yet. A partner, a parent, or a display on the wall can see your glucose, insulin and carbs. They can only read it, and you can stop it whenever you like."*
+- **Rows in three groups**, each label drawn only when its group has rows: working connections, then **Still to set up** (waiting, then expired), then **No longer connected** (dormant). A person wears their photo or their initials at 34 px; a device wears a rounded tile with its glyph.
+- Each row is a dot (`live` green / `waiting` amber / `expired` coral / `dormant` grey), the name, and `Share#detail` (§3.15) — which is always about the log, never the person.
+- **Removal asks only when there is something to lose.** A `live` or `waiting` row's ✕ opens *"Turn this link off?"* → **Turn off** / Cancel; an `expired` or `dormant` row deletes on the first press and its button is titled *Remove {name}*, because nothing about it still works.
+- **Composer:** one field either way. A person gets *Their name*, an initials preview that fills in as you type (a twenty-line JavaScript twin of `Avatar`, tested against the Ruby), an optional photo, and *"Only you ever see this name and photo. They are how you tell your links apart later."* A device gets four icon tiles, *Call it* with a placeholder that follows the icon, and *"Anything that takes a Nightscout address."* **Make a link** is disabled until the name has text.
+- **Reachability.** When `Beacon::Reachability.public_address?` is false the buttons are followed by one sentence saying so, rather than minting links nobody outside this machine could open.
+
+### 8.10 The share panel
+
+A `<dialog>` the profile renders open when `?panel=<share id>`, so closing it is a link back to the profile rather than state JavaScript holds.
+
+- **Person:** the `/i/` invite URL without its scheme + **Copy**, and *"Send this to {name} however you like. Opening it once gives them everything they need to start seeing your glucose. If nobody opens it within a week, the invite turns itself off."*
+- **Device:** **Address** (`/b/<token>` without its scheme) with *"Your device may call this the Nightscout URL."*, and **Password** (the same token) with *"Often called the API secret, the token, or the URI secret."* — two fields because that is what a display's settings screen asks for.
+- **Set it up from another device** (`POST setup_link`) mints or reuses the `share_setup` link (§3.16) and **replaces** the two fields with a **QR code** | **Link** switch. The QR carries the `/d/` **link**, never the address and password: a code holding the credentials directly would be a working key readable by anyone who walked past, for as long as the share lived, where a `/d/` link is spent the moment it is opened. The link view offers the same URL to message to yourself.
+- **Footer**, behind a hairline: what this link can and cannot do, in the words the person receiving it would want — *"{They / This device} can read your glucose, your insulin and your carbs. Your notes and tags stay yours."* and *"…cannot change anything, and nothing {they do / it does} can reach your pump. You can disconnect {this person / this device} whenever you like, and it stops working straight away."*
+- The panel is `align-items: flex-start` with an auto margin rather than centred: on a phone held sideways a centred dialog puts its own close button off the screen.
 
 ---
 

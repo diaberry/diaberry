@@ -1,0 +1,111 @@
+<%# What you send a person, or type into a device (SPEC §8.10).
+    Rendered open by the profile when `panel` names a share, so closing it is a
+    link back to the profile rather than a piece of state JavaScript holds. %>
+<dialog class="dialog dialog--share" data-controller="dialog" open
+        data-action="click->dialog#backdrop">
+  <div class="dialog__wrap">
+    <div class="dialog__panel share-panel stack stack-4">
+      <div class="row share-panel__head">
+        <div class="stack">
+          <span class="share-panel__eyebrow">Diaberry</span>
+          <span class="share-panel__title">
+            <%= share.person? ? "Send #{share.name} an invite" : "Set up #{share.name}" %>
+          </span>
+        </div>
+        <span class="spacer"></span>
+        <%= link_to "✕", profile_path, class: "dialog__close", aria: { label: "Close" } %>
+      </div>
+
+      <% if share.person? %>
+        <%# One link. Opening it once hands over everything, which is why it
+            expires and why it binds to the browser that opened it. %>
+        <div class="source-field">
+          <span class="source__value"><%= without_scheme(invite_url) %></span>
+          <div class="row source-field__actions" data-controller="copy"
+               data-copy-text-value="<%= invite_url %>">
+            <button type="button" class="pill pill--primary pill--sm" data-action="copy#copy">
+              <span data-copy-target="label">Copy</span>
+            </button>
+          </div>
+        </div>
+
+        <span class="meta share-panel__lead">Send this to <%= share.name %> however you like. Opening it once gives them everything they need to start seeing your glucose. If nobody opens it within a week, the invite turns itself off.</span>
+      <% else %>
+        <% if setup_view.present? && setup_link.present? %>
+          <%# The two fields are replaced rather than joined: the point of this
+              view is not typing either one. %>
+          <div class="row row-wrap share-panel__switch">
+            <%= link_to "QR code", profile_path(panel: share.id, setup: "qr"),
+                  class: class_names("chip", "chip--on" => setup_view == "qr") %>
+            <%= link_to "Link", profile_path(panel: share.id, setup: "link"),
+                  class: class_names("chip", "chip--on" => setup_view == "link") %>
+          </div>
+
+          <% if setup_view == "qr" %>
+            <% qr = Install::QrCode.for(Beacon::QrPayload.for_share(setup_link)) %>
+            <svg class="share-qr" width="150" height="150"
+                 viewBox="0 0 <%= qr.size %> <%= qr.size %>" shape-rendering="crispEdges"
+                 role="img" aria-label="A QR code that sets up <%= share.name %>">
+              <rect width="<%= qr.size %>" height="<%= qr.size %>" fill="var(--white)"/>
+              <path d="<%= qr.path %>" fill="var(--ink-800)"/>
+            </svg>
+            <span class="meta">Point the other device's camera at this. It carries the address and the password together.</span>
+          <% else %>
+            <div class="source-field">
+              <span class="source__value"><%= without_scheme(setup_link) %></span>
+              <div class="row source-field__actions" data-controller="copy"
+                   data-copy-text-value="<%= setup_link %>">
+                <button type="button" class="pill pill--sm" data-action="copy#copy">
+                  <span data-copy-target="label">Copy</span>
+                </button>
+              </div>
+            </div>
+            <span class="meta">Message this to yourself. Opening it on the other device shows the address and the password there, so you never type either one.</span>
+          <% end %>
+
+          <div class="row">
+            <%= link_to "Hide this link", profile_path(panel: share.id), class: "link-button" %>
+          </div>
+        <% else %>
+          <div class="source-field">
+            <span class="source-field__label">Address</span>
+            <span class="source__value"><%= share.display_address %></span>
+            <div class="row source-field__actions" data-controller="copy"
+                 data-copy-text-value="<%= share.address %>">
+              <button type="button" class="pill pill--primary pill--sm" data-action="copy#copy">
+                <span data-copy-target="label">Copy</span>
+              </button>
+            </div>
+            <span class="meta source-field__note">Your device may call this the Nightscout URL.</span>
+          </div>
+
+          <div class="source-field">
+            <span class="source-field__label">Password</span>
+            <span class="source__value"><%= share.password %></span>
+            <div class="row source-field__actions" data-controller="copy"
+                 data-copy-text-value="<%= share.password %>">
+              <button type="button" class="pill pill--sm" data-action="copy#copy">
+                <span data-copy-target="label">Copy</span>
+              </button>
+            </div>
+            <span class="meta source-field__note">Often called the API secret, the token, or the URI secret.</span>
+          </div>
+
+          <div class="row">
+            <%= button_to "Set it up from another device", setup_link_share_path(share),
+                  class: "link-button", form_class: "share-panel__form" %>
+          </div>
+        <% end %>
+      <% end %>
+
+      <%# What this link can and cannot do, in the words the person receiving it
+          would want to hear. %>
+      <div class="share-panel__footer stack stack-2">
+        <% subject = share.device? ? "This device" : "They" %>
+        <% object = share.device? ? "this device" : "this person" %>
+        <span class="meta"><%= subject %> can read your glucose, your insulin and your carbs. Your notes and tags stay yours.</span>
+        <span class="meta"><%= subject %> cannot change anything, and nothing <%= share.device? ? "it does" : "they do" %> can reach your pump. You can disconnect <%= object %> whenever you like, and it stops working straight away.</span>
+      </div>
+    </div>
+  </div>
+</dialog>

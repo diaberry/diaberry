@@ -76,4 +76,21 @@ class SharingSystemTest < ApplicationSystemTestCase
     assert_no_selector ".share-row__confirm", visible: true
     assert_equal 1, Share.count
   end
+
+  # A phone held sideways is 390 px tall with the chrome on top of that, and a
+  # dialog centred in it puts its own close button off the screen.
+  test "the panel scrolls on a short viewport and its close button is reachable" do
+    share, = Share.mint!(name: "Kitchen display", kind: "device", icon: "display")
+
+    resize_to(PHONE_SIDEWAYS)
+    visit profile_path(panel: share.id)
+
+    assert_selector ".share-panel__title", text: "Set up Kitchen display"
+    close = find("a.dialog__close")
+    assert_operator close.rect.y, :>=, 0, "the close button is on the screen"
+
+    close.click
+
+    assert_no_selector ".share-panel"
+  end
 end

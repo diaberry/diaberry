@@ -24,6 +24,9 @@ class RevealLink < ApplicationRecord
   belongs_to :share, optional: true
 
   encrypts :secret
+  # The plaintext beside its digest, so the panel can print the URL on a GET
+  # every time it is opened - the same trade `shares.token` already makes.
+  encrypts :token
 
   validates :kind, inclusion: { in: KINDS }
 
@@ -35,7 +38,7 @@ class RevealLink < ApplicationRecord
     def mint!(kind:, share: nil, secret: nil, app_label: nil)
       token = Beacon::Secret.token
       link = create!(kind: kind, share: share, secret: secret, app_label: app_label,
-                     token_digest: Beacon::Secret.digest(token),
+                     token: token, token_digest: Beacon::Secret.digest(token),
                      expires_at: OPEN_FOR.from_now)
       [ link, token ]
     end
@@ -84,5 +87,5 @@ class RevealLink < ApplicationRecord
 
   def upload_setup? = kind == "upload_setup"
 
-  def url(token) = "#{Diaberry.origin}/#{PATHS.fetch(kind)}/#{token}"
+  def url(plaintext = token) = "#{Diaberry.origin}/#{PATHS.fetch(kind)}/#{plaintext}"
 end

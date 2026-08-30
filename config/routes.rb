@@ -75,7 +75,10 @@ Rails.application.routes.draw do
   resource :account, only: [ :destroy ], controller: "account"
   resources :tags, only: [ :create, :destroy ]
   resources :shares, only: [ :create, :destroy ] do
-    post :invite, on: :member
+    member do
+      post :invite
+      post :setup_link
+    end
   end
 
   # The X on the install banner. A DELETE, because dismissing it removes

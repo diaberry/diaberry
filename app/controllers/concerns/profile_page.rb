@@ -18,10 +18,23 @@ module ProfilePage
     # Grouped here rather than in the view: `state` is derived, so grouping by
     # it is a decision about the list rather than about the markup (SPEC §8.9).
     @shares = Share.newest_first.with_attached_photo.to_a.group_by(&:group)
+    load_share_panel
     @source = Beacon::SourceState.for(Current.user)
     # The plaintext exists only in the response that minted or rotated it, and
     # this is where it is read (SPEC §6.6).
     @upload_password = flash[:upload_password]
+  end
+
+  # The panel that shows an address or an invite. The plaintext token lives on
+  # the row, so the URL can be rebuilt whenever the panel is opened; the setup
+  # link's token cannot be, so it is carried in the flash from the action that
+  # minted it (SPEC §8.10).
+  def load_share_panel
+    @panel_share = Share.find_by(id: params[:panel])
+    return if @panel_share.nil?
+
+    @panel_setup_view = params[:setup].presence_in(%w[qr link])
+    @panel_setup_link = @panel_share.reveal_links.find_by(kind: "share_setup")&.url
   end
 
   # The recolouring strip shows a real day when there is one.

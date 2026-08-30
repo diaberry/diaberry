@@ -186,6 +186,104 @@ class SharingTest < ActionDispatch::IntegrationTest
     Diaberry.gated_setup = was_gated
   end
 
+  # ---- the panel (SPEC §8.10) ------------------------------------------
+
+  test "the person panel shows the invite link and the week sentence" do
+    share, = Share.mint!(name: "Mum", kind: "person")
+
+    get profile_path(panel: share.id)
+
+    assert_select ".share-panel__title", text: "Send Mum an invite"
+    assert_select ".share-panel__lead", text: "Send this to Mum however you like. Opening it " \
+      "once gives them everything they need to start seeing your glucose. If nobody opens it " \
+      "within a week, the invite turns itself off."
+    assert_select ".share-panel .source__value",
+                  text: %r{\A#{Regexp.escape(Diaberry.origin.sub(%r{\Ahttps?://}, ""))}/i/[a-z2-9]{16}\z}
+    assert_no_match(%r{https?://}, css_select(".share-panel .source__value").to_s)
+  end
+
+  test "the device panel shows Address and Password with their notes" do
+    share, token = Share.mint!(name: "Kitchen display", kind: "device", icon: "display")
+
+    get profile_path(panel: share.id)
+
+    assert_select ".share-panel__title", text: "Set up Kitchen display"
+    assert_select ".share-panel .source-field__label", text: "Address"
+    assert_select ".share-panel .source__value", text: share.display_address
+    assert_select ".share-panel .meta", text: "Your device may call this the Nightscout URL."
+    assert_select ".share-panel .source-field__label", text: "Password"
+    assert_select ".share-panel .source__value", text: token
+    assert_select ".share-panel .meta",
+                  text: "Often called the API secret, the token, or the URI secret."
+  end
+
+  test "the footer speaks about a device or a person" do
+    device, = Share.mint!(name: "Kitchen display", kind: "device", icon: "display")
+    get profile_path(panel: device.id)
+
+    assert_select ".share-panel__footer", text: /This device can read your glucose, your insulin and your carbs\. Your notes and tags stay yours\./
+    assert_select ".share-panel__footer", text: /You can disconnect this device whenever you like/
+
+    person, = Share.mint!(name: "Mum", kind: "person")
+    get profile_path(panel: person.id)
+
+    assert_select ".share-panel__footer", text: /They can read your glucose, your insulin and your carbs\./
+    assert_select ".share-panel__footer", text: /You can disconnect this person whenever you like/
+  end
+
+  test "Set it up from another device replaces the fields with a QR" do
+    share, = Share.mint!(name: "Kitchen display", kind: "device", icon: "display")
+
+    post setup_link_share_path(share)
+    assert_redirected_to profile_path(panel: share.id, setup: "qr")
+    follow_redirect!
+
+    assert_equal 1, RevealLink.where(kind: "share_setup").count
+    assert_select ".share-qr path"
+    assert_select ".share-panel .meta", text: "Point the other device's camera at this. " \
+      "It carries the address and the password together."
+    assert_select ".share-panel .source-field__label", text: "Address", count: 0
+    assert_select "a", text: "Hide this link"
+  end
+
+  test "the Link tab shows the self-link URL" do
+    share, = Share.mint!(name: "Kitchen display", kind: "device", icon: "display")
+    post setup_link_share_path(share)
+
+    get profile_path(panel: share.id, setup: "link")
+
+    assert_select ".share-panel .source__value", text: %r{\A[^/]+/d/[a-z2-9]{16}\z}
+    assert_select ".share-panel .meta", text: "Message this to yourself. Opening it on the " \
+      "other device shows the address and the password there, so you never type either one."
+  end
+
+  test "reopening the setup view reuses the unrevealed link" do
+    share, = Share.mint!(name: "Kitchen display", kind: "device", icon: "display")
+
+    post setup_link_share_path(share)
+    first = RevealLink.find_by(kind: "share_setup")
+
+    post setup_link_share_path(share)
+
+    assert_equal 1, RevealLink.where(kind: "share_setup").count
+    assert_equal first.id, RevealLink.find_by(kind: "share_setup").id
+
+    # Once it has been opened it is spent, so the next one is a new link.
+    first.reveal!("some-browser")
+    post setup_link_share_path(share)
+
+    assert_equal 1, RevealLink.where(kind: "share_setup").count
+    assert_not_equal first.id, RevealLink.find_by(kind: "share_setup").id
+  end
+
+  test "the panel closes back to the profile" do
+    share, = Share.mint!(name: "Mum", kind: "person")
+
+    get profile_path(panel: share.id)
+
+    assert_select "a.dialog__close[href=?]", profile_path
+  end
+
   test "Sidecar shows the prompt, never the list" do
     Share.mint!(name: "Mum", kind: "person")
     @user.update!(source_mode: "sidecar")
