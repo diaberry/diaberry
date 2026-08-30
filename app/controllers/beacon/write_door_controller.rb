@@ -13,7 +13,10 @@ module Beacon
   class WriteDoorController < DoorController
     include ServesCollections
 
-    before_action :authenticate!
+    # A path we do not implement is answered without asking for a password:
+    # there is nothing behind it to protect, and a 401 would tell a follower
+    # app to keep trying credentials at an address that will never work.
+    before_action :authenticate!, except: :not_found
     rate_limit to: 300, within: 1.minute, by: -> { request.remote_ip },
                with: -> { render_status(429, "Too Many Requests") }
 

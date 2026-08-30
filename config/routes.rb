@@ -117,6 +117,15 @@ Rails.application.routes.draw do
     match "*path", to: "write_door#not_found", via: :all
   end
 
+  # The same, for the versions of the API we do not implement at all - `/api/v2`
+  # and `/api/v3` - and for socket.io, which Nightscout serves at the root and
+  # a follower app polls before it gives up (seen 2026-08-30).
+  scope module: "beacon", defaults: { format: :json } do
+    match "api/*path", to: "write_door#not_found", via: :all, as: "api_fallback"
+    match "socket.io/*path", to: "write_door#not_found", via: :all
+    match "socket.io", to: "write_door#not_found", via: :all, as: "socket_io"
+  end
+
   # The read door. `Beacon::TokenToQuery` has already rewritten `/b/<token>/…`
   # to `/b/_/…?share_token=<token>` by the time routing sees it, so the token
   # is never in a path Rails would log (SPEC §5.11, §6.6).
@@ -130,6 +139,14 @@ Rails.application.routes.draw do
     get "devicestatus",     to: "read_door#devicestatus_index"
     get "profile/current",  to: "read_door#profile_current"
     get "profile",          to: "read_door#profile_index"
+    match "*path", to: "read_door#not_found", via: :all
+  end
+
+  # Everything else a follower app tries at a share address. Real ones ask for
+  # `/api/v2/authorization/request/<token>` and `/socket.io/` (seen 2026-08-30);
+  # neither is something Diaberry answers, and both should be told so in JSON
+  # rather than with an HTML error page (SPEC §5.11).
+  scope "b/_", module: "beacon", as: "share_root", defaults: { format: :json } do
     match "*path", to: "read_door#not_found", via: :all
   end
 

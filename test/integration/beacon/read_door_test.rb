@@ -130,6 +130,30 @@ class Beacon::ReadDoorTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  # A real follower app asks for both of these before it settles down, and an
+  # HTML error page is not an answer (seen 2026-08-30).
+  test "the versions we do not implement, and socket.io, are JSON 404s" do
+    [ "/b/#{@token}/api/v2/authorization/request/#{@token}",
+      "/b/#{@token}/api/v3/entries",
+      "/b/#{@token}/socket.io/?transport=polling" ].each do |path|
+      get path
+
+      assert_response :not_found, path
+      assert_equal({ "status" => 404, "message" => "Not Found" }, JSON.parse(response.body), path)
+    end
+  end
+
+  test "the same at the root, where Nightscout serves socket.io" do
+    get "/socket.io/?transport=polling&EIO=4"
+    assert_response :not_found
+    assert_equal({ "status" => 404, "message" => "Not Found" }, JSON.parse(response.body))
+
+    # No password needed to be told an address does not exist.
+    get "/api/v2/authorization/request/anything"
+    assert_response :not_found
+    assert_equal({ "status" => 404, "message" => "Not Found" }, JSON.parse(response.body))
+  end
+
   test "Sidecar serves nothing" do
     @user.update!(source_mode: "sidecar")
 

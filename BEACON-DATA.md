@@ -87,20 +87,63 @@ duration, manualBolusErrorString, reservoir}`. The `reason` string is the
 loop's full working in prose. All of it is stored and served verbatim, which is
 the point of keeping the whole document (§3.14).
 
-**Not yet seen from Trio:** a `profile.json` POST (`basal_profiles` is still
-empty — needs a basal-rate change, checks 6 and 8), a `find[id][$eq]` delete,
-and any read (`find[carbs][$exists]`) — that needs "download" turned on.
+## Second round, 2026-08-30 (Trio, plus a first follower app)
+
+**`find[id][$eq]` confirmed.** Deleting a carb entry from Trio's History sent
+
+```
+DELETE /api/v1/treatments.json?find[id][$eq]=04F57AEA-6690-41F8-B1FD-26E7813F04B2  → 200
+```
+
+and the row went. That is the `json_extract(raw, '$.id')` path, which is a
+different lookup from the `created_at` one and had never been exercised.
+
+**Trio does NOT upload a profile when a basal rate changes.** A basal-rate
+change was made and **no `POST /api/v1/profile` arrived at all** (`grep` over
+the whole log: zero). `basal_profiles` still holds only the row the dev seed
+wrote, with no `document`. So §5.10's expectation that a rate change produces a
+profile upload is **not confirmed**, and the Therapy tab has still never seen a
+real profile document. Open question: does Trio upload profiles only at connect,
+only on an explicit save, or not at all in this version?
+
+**A real follower app asks for two things we do not implement**, from
+`/b/<token>`:
+
+```
+GET /b/<token>/api/v2/authorization/request/<token>   (twice, then again 17s later)
+GET /socket.io/?transport=polling&b64=1&EIO=4          (~20 times in 20 seconds)
+```
+
+The first is Nightscout's modern auth handshake — the app treats the share
+token as a Nightscout **access token**. The second is Nightscout's real-time
+channel, which Diaberry has no equivalent of by decision.
+
+**Both were answered with an HTML error page**, because the catch-alls were
+scoped inside `api/v1` and never saw `api/v2` or a request at the root. Fixed:
+`/b/<token>/*`, `/api/*` and `/socket.io` all answer
+`404 {"status":404,"message":"Not Found"}` now, and the unimplemented paths do
+not ask for a password first — a 401 would tell an app to keep trying
+credentials at an address that will never work.
+
+**Still open on this:** whether answering the v2 handshake properly would make
+these apps work, or whether they need socket.io as well. That is check 24, and
+it decides whether a host-based token is ever worth building.
+
+**Not yet seen from Trio:** any read (`find[carbs][$exists]`) — that needs
+"download" turned on — and a profile upload.
 
 **Trio (write door)**
 - [x] **1.** Settings → Services → Nightscout: paste address + password, Connect. Expect one `Note` "Trio connected" treatment; Trio shows connected. Record the exact request Trio made (Puma log at `debug`).
       **Seen 2026-08-30.** Trio connected. Note: it also immediately backfilled its stored history (see above).
 - [x] **2.** Turn Upload on. Within one loop cycle: `glucose_readings` gains rows keyed `sgv-<epoch>`; `on_board_samples` gains two rows per cycle; `device_status_documents` gains two rows per cycle; the loop light goes green; the Diary's today cell shows `% so far`.
       **Seen 2026-08-30.** Readings keyed `sgv-<epoch>`, two samples per cycle, ring buffer bounded at 2 rows, loop light green.
-- [ ] **3.** Enter carbs in Trio → a `Carb Correction` treatment with `id`; delete it in Trio's History → `DELETE …?find[id][$eq]` removes the row.
+- [x] **3.** Enter carbs in Trio → a `Carb Correction` treatment with `id`; delete it in Trio's History → `DELETE …?find[id][$eq]` removes the row.
+      **Seen 2026-08-30.** Confirmed, 200, row gone.
 - [x] **4.** Start and cancel an override → `Exercise` treatment, then `DELETE …?find[created_at][$eq]` + re-POST; one row with the new duration.
       **Seen 2026-08-30.** The `DELETE …find[created_at][$eq]` half is confirmed (six of them, all 200). The re-POST half not yet checked in isolation.
 - [ ] **5.** Set a temporary target → `Temporary Target`; it is re-POSTed every cycle while enabled; still one row.
 - [ ] **6.** Change a basal rate → `POST /profile.json` → `basal_profiles` gains a row with `document`; the day view's basal step follows.
+      **Tried 2026-08-30 and did NOT happen** — no profile POST arrived at all. See "Second round" above.
 - [ ] **7.** Turn "download" on in Trio → every minute `GET treatments.json?find[carbs][$exists]=…` answers our carbs; Trio shows no duplicates and logs no decode errors.
 - [ ] **8.** Trio onboarding "import from Nightscout" against Diaberry → `GET /profile.json?count=1` parses (`_id`, `created_at`, `mills` present).
 - [ ] **9.** Trio's own status screen after 12 minutes of airplane mode: our ring is red at 10, Trio catches up afterwards; our count of readings matches Trio's.
