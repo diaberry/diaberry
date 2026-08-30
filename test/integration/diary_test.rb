@@ -221,12 +221,34 @@ class DiaryTest < ActionDispatch::IntegrationTest
     assert_select ".meta", text: /#{Nightscout::Backfill::EVERYTHING}/, count: 0
   end
 
+  test "the Therapy tab exists and says nothing yet" do
+    get diary_path
+
+    assert_select ".tabs a", text: "Therapy"
+
+    get therapy_path
+
+    assert_select ".tabs a[aria-current=page]", text: "Therapy"
+    assert_select ".empty-panel .meta", text: "Nothing here yet."
+  end
+
+  test "the Default-mode empty diary names the app" do
+    UploadCredential.mint!(claimed: true)
+    @user.update!(source_mode: "default", aid_app: "trio")
+
+    get diary_path
+
+    assert_select ".empty-panel .page-title", text: "Nothing here yet."
+    assert_select ".empty-panel .meta", text: "Trio sends a reading every few minutes."
+    assert_no_match(/Nightscout/, response.body)
+  end
+
   test "an empty nightscout source says come back after fourteen days" do
     @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok", empty_source: true)
 
     get diary_path
 
-    assert_select ".meta", text: /Come back after 14 days/
+    assert_select ".meta", text: /Come back after 14 days\. Nightscout needs a little history/
   end
   # A rounded rect inside a viewBox stretched by preserveAspectRatio="none" gets
   # its radius stretched too, which turns every pill cap into a long ellipse.

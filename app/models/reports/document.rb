@@ -95,9 +95,9 @@ module Reports
 
     def insulin_rows
       rows = [
-        { label: "Insulin a day", value: format("%.1f U", aggregate.insulin_per_day) },
-        { label: "Bolus a day", value: format("%.1f U", aggregate.bolus_per_day) },
-        { label: "Basal a day", value: format("%.1f U", aggregate.basal_per_day) }
+        { label: "Average insulin", value: format("%.1f U", aggregate.insulin_per_day) },
+        { label: "Average bolus", value: format("%.1f U", aggregate.bolus_per_day) },
+        { label: "Average basal", value: format("%.1f U", aggregate.basal_per_day) }
       ]
       rows << { label: "Time in automated", value: "#{aggregate.auto_pct.round}%" } if aggregate.automated?
       rows

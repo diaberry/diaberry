@@ -75,7 +75,7 @@ module Appointments
 
     def insulin_row
       return nil if insulin.nil?
-      row("insulin", "Insulin a day", format("%.1f", aggregate.insulin_per_day), "U", "plain")
+      row("insulin", "Average insulin", format("%.1f", aggregate.insulin_per_day), "U", "plain")
     end
 
     # Whether carbs are counted at all is the user's preference, derived or
@@ -83,7 +83,7 @@ module Appointments
     # hold any grams. Someone who counts carbs and ate none logged a real zero.
     def carbs_row
       return nil unless @user.counts_carbs?
-      row("carbs", "Carbs a day", aggregate.carbs_per_day.round.to_s, "g", "carb")
+      row("carbs", "Average carbs", aggregate.carbs_per_day.round.to_s, "g", "carb")
     end
 
     def automated_row

@@ -62,7 +62,7 @@ class CountingCarbsTest < ApplicationSystemTestCase
   test "the tile and the second series come and go with the toggle" do
     visit day_path(@date)
 
-    assert_selector ".rail-tile__label", text: "Carbs a day"
+    assert_selector ".rail-tile__label", text: "Carbs"
     assert_selector ".chart-block__head span", text: "Insulin & carbs on board"
     assert_selector ".chart--onboard path[stroke='var(--butter-bar)']", visible: :all
 
@@ -74,7 +74,7 @@ class CountingCarbsTest < ApplicationSystemTestCase
 
     visit day_path(@date)
 
-    assert_no_selector ".rail-tile__label", text: "Carbs a day"
+    assert_no_selector ".rail-tile__label", text: "Carbs"
     assert_selector ".chart-block__head span", text: "Insulin on board"
     assert_no_selector ".chart--onboard path[stroke='var(--butter-bar)']", visible: :all
 
@@ -84,7 +84,7 @@ class CountingCarbsTest < ApplicationSystemTestCase
     assert_text "Now counting carbohydrates."
 
     visit day_path(@date)
-    assert_selector ".rail-tile__label", text: "Carbs a day"
+    assert_selector ".rail-tile__label", text: "Carbs"
   end
 
   test "hovering the on-board chart reads both series out" do

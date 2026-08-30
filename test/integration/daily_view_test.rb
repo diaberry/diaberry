@@ -208,7 +208,7 @@ class DailyViewTest < ActionDispatch::IntegrationTest
 
     get day_path(@date)
 
-    assert_select ".rail-tile__label", text: "Insulin that day"
+    assert_select ".rail-tile__label", text: "Insulin"
     assert_select ".rail-tile--tir .rail-tile__big b", text: "100"
   end
 

@@ -444,7 +444,7 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
 
     get appointment_path(Appointment.sole)
     assert_select ".stat-card--insulin .legend--left"
-    assert_select ".stat-card--insulin", text: /Insulin a day/
+    assert_select ".stat-card--insulin", text: /Average insulin/
   end
 
   test "a visit from someone who counts carbs gets a carbs card and a compact insulin card" do
@@ -455,8 +455,8 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
 
     assert_not snapshot.wide_insulin?
     assert snapshot.carbs?
-    assert_includes snapshot.cards.map(&:label), "Insulin a day"
-    assert_includes snapshot.cards.map(&:label), "Carbs a day"
+    assert_includes snapshot.cards.map(&:label), "Average insulin"
+    assert_includes snapshot.cards.map(&:label), "Average carbs"
 
     get appointment_path(Appointment.sole)
     assert_select ".stat-card--insulin", 0
@@ -471,7 +471,7 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
     labels = Appointment.sole.snapshot.cards.map(&:label)
 
     assert_not_includes labels, "Time in automated", "no automated delivery was recorded"
-    assert_not_includes labels, "Carbs a day", "this user does not count carbs"
+    assert_not_includes labels, "Average carbs", "this user does not count carbs"
   end
 
   test "the record colours variability against the 36% threshold" do

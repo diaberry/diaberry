@@ -79,7 +79,7 @@ class AppointmentTest < ActiveSupport::TestCase
 
     assert_not snapshot.wide_insulin?
     assert snapshot.carbs?
-    assert_includes snapshot.cards.map(&:label), "Insulin a day"
+    assert_includes snapshot.cards.map(&:label), "Average insulin"
   end
 
   test "insulin cannot go wide with no split behind it" do
@@ -116,7 +116,7 @@ class AppointmentTest < ActiveSupport::TestCase
     snapshot = kept(v1).snapshot
 
     assert snapshot.legacy?
-    assert_equal [ "Time in range", "Average glucose", "Insulin a day" ],
+    assert_equal [ "Time in range", "Average glucose", "Average insulin" ],
                  snapshot.cards.map(&:label)
     assert_equal "72%", snapshot.cards.first.value
   end
@@ -211,11 +211,11 @@ class AppointmentTest < ActiveSupport::TestCase
   def v1
     [ { "label" => "Time in range", "value" => "72%" },
       { "label" => "Average glucose", "value" => "7.7 mmol/L" },
-      { "label" => "Insulin a day", "value" => "59.8 U" } ]
+      { "label" => "Average insulin", "value" => "59.8 U" } ]
   end
 
   def average_row     = row("average", "Average glucose", "7.7", "mmol/L", "green")
-  def insulin_row     = row("insulin", "Insulin a day", "59.8", "U", "plain")
+  def insulin_row     = row("insulin", "Average insulin", "59.8", "U", "plain")
   def carbs_row       = row("carbs", "Carbs a day", "189", "g", "carb")
   def variability_row = row("variability", "Variability", "33", "%", "green")
 

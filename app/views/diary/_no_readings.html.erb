@@ -1,8 +1,12 @@
 <div class="empty-panel stack stack-3">
   <span class="page-title">Nothing here yet.</span>
   <span class="meta">
-    <% if Current.user.nightscout_connection&.empty_source? %>
-      There are no readings here yet. Come back after 14 days — Nightscout needs a little
+    <%# In Default mode the app uploads to us, so there is no site to check and
+        no word for one: the sentence names what sends (SPEC §8.2). %>
+    <% if Current.user.default_mode? %>
+      <%= Current.user.aid_name %> sends a reading every few minutes.
+    <% elsif Current.user.nightscout_connection&.empty_source? %>
+      There are no readings here yet. Come back after 14 days. Nightscout needs a little
       history before Diaberry has something to show.
     <% elsif Current.user.nightscout_connection.present? %>
       No readings landed for this period. <%= Current.user.nightscout_connection.status_line %>
@@ -11,7 +15,7 @@
     <% end %>
   </span>
   <div class="row">
-    <% if Current.user.nightscout_connection.present? %>
+    <% if Current.user.sidecar? && Current.user.nightscout_connection.present? %>
       <%= button_to "Check again", refresh_nightscout_connection_path, class: "pill" %>
     <% end %>
     <%= link_to "Open your profile", profile_path, class: "link-button" %>

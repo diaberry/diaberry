@@ -3,6 +3,7 @@ module Diaberry
   TABS = [
     { key: :diary,        label: "Diary",        path: :diary_path },
     { key: :patterns,     label: "Patterns",     path: :patterns_path },
+    { key: :therapy,      label: "Therapy",      path: :therapy_path },
     { key: :appointments, label: "Appointments", path: :appointment_desk_path },
     { key: :reports,      label: "Reports",      path: :reports_path }
   ].freeze

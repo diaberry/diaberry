@@ -3,10 +3,16 @@
 class Rail
   attr_reader :aggregate, :units
 
-  def initialize(aggregate, units:, insulin_label: "Insulin a day", previous: nil, low: nil, high: nil)
+  # The labels say what the number is, not what it is per. "Insulin a day" over
+  # a fortnight is an average and reads like a total; "Average insulin" is what
+  # it has always been (SPEC §8.6). One day has no average, so the daily view
+  # passes the bare noun.
+  def initialize(aggregate, units:, insulin_label: "Average insulin",
+                 carbs_label: "Average carbs", previous: nil, low: nil, high: nil)
     @aggregate = aggregate
     @units = units
     @insulin_label = insulin_label
+    @carbs_label = carbs_label
     @previous = previous
     @low = low
     @high = high
@@ -32,6 +38,8 @@ class Rail
   def average = Glucose::Units.format(aggregate.average_mgdl, units: units)
 
   def insulin_label = @insulin_label
+
+  def carbs_label = @carbs_label
   def insulin_total = format("%.1f", aggregate.insulin_per_day)
   def basal_units = format("%.1f", aggregate.basal_per_day)
   def bolus_units = format("%.1f", aggregate.bolus_per_day)

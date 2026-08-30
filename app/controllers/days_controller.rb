@@ -23,7 +23,7 @@ class DaysController < ApplicationController
     # against multi-day raw reads.
     @onboard = Charts::OnBoardLane.new(@date, carbs: Current.user.counts_carbs?, marker: @marker)
     @rail = Rail.new(Glucose::Aggregate.new([ @stat ].compact, days: 1), units: units,
-                     insulin_label: "Insulin that day",
+                     insulin_label: "Insulin", carbs_label: "Carbs",
                      low: Current.user.low_mgdl, high: Current.user.high_mgdl)
     @tags = DayTag.names_by_day(@date..@date)[@date] || []
     @library = Tag.ordered.to_a

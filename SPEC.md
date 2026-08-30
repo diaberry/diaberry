@@ -713,7 +713,8 @@ One application layout:
   3. Otherwise nothing, which is most of the time.
   The briefing's third case — a sharing failure, CTA *Contact support* — is **not in this release and nothing computes it**: the server cannot see its own unreachability honestly, and there is no support destination.
 - The light's fallback reading is `MAX(measured_at)` on `glucose_readings`, and the low line's newest reading is one `ORDER BY measured_at DESC LIMIT 1`, fetched **only on a green light**. Those two are the whole exception to "multi-day screens never touch the readings table" (§11.2) — both served by the `measured_at` index, both stopping after one row, so they cost the same with five years of data as with five days. The tests that guard the rule exclude those two queries by name and nothing else.
-- Below: the Tabs strip — **Diary · Patterns · Appointments · Reports** (Turbo visits, `aria-current` styling; horizontally scrollable with a right-edge fade under 700px) with the bulk-tag pen button pinned top-right on Diary ≥ 700px.
+- Below: the Tabs strip — **Diary · Patterns · Therapy · Appointments · Reports** (Turbo visits, `aria-current` styling; horizontally scrollable with a right-edge fade under 700px) with the bulk-tag pen button pinned top-right on Diary ≥ 700px.
+  - **Therapy** is the settings the loop runs on — basal schedule, ratios, targets — read from the profile the AID uploads. The tab exists from Phase 2 and says *"Nothing here yet."*: the profile document only starts arriving with the write door (§5.10), and a tab that pretends otherwise is worse than one that admits it.
 - Content card (`.card`, radius-page, shadow-card) + right rail (`320px`, `258px` under 1200px, stacked full-width grid under 860px; sticky top otherwise).
 - Footer berry logo on phones (<700px).
 - Viewport breakpoints: **480, 520, 560, 600, 640, 700, 860, 1160, 1200** — plain CSS media queries. The two real *behavior* switches — phone calendar vs desktop calendar, tooltip vs scrub — key off 700px and 860px.
@@ -929,10 +930,12 @@ The screen follows the shape of the day: you write the questions before you go i
 
 Rendered on Diary (window), Daily (single day), Patterns (filtered window + delta chips). Tiles top-to-bottom:
 
+**A stat label says what the number is, not what it is per.** *"Insulin a day"* over a fortnight is an average and reads like a total, so the multi-day labels are **Average insulin**, **Average carbs**, **Average bolus**, **Average basal** — matching *Average glucose*, which was right all along. A single day has no average, so the daily view passes the bare noun (**Insulin**, **Carbs**). The same strings are used wherever the number appears: the rail, the appointment snapshot (§8.5) and the report's headline metrics (§8.7). Frozen visits keep the words they were filed with — a filed visit is frozen, labels included — and `Appointments::FrozenSnapshot` matches on `key`, never on the label, so nothing depends on the rename.
+
 1. **Time in range** — tappable. Collapsed: big TIR% + "% in target", 5-segment stacked bar, caret. Expanded: five rows (range label, proportional bar, bold % in the bucket's text color) + "mmol/L · target 3.9–10.0" footer.
 2. **Average glucose** — value + unit.
-3. **Insulin a day / that day** — total U, basal/bolus split bar, legend "Basal {x} U · Bolus {y} U".
-3b. **Carbs a day** — grams, rounded, in `--carb-orange`; between the insulin tile and the next one. Shown only when `counts_carbs?` (§4.8). **No delta chip**, unlike every other tile: eating fewer carbs is not better than eating more, so there is no direction to give one.
+3. **Average insulin / Insulin** — total U, basal/bolus split bar, legend "Basal {x} U · Bolus {y} U".
+3b. **Average carbs / Carbs** — grams, rounded, in `--carb-orange`; between the insulin tile and the next one. Shown only when `counts_carbs?` (§4.8). **No delta chip**, unlike every other tile: eating fewer carbs is not better than eating more, so there is no direction to give one.
 4. **Time in automated** — hidden when `auto_pct` is NULL across the window (§4.7).
 5. **Variability** — CV%, green ≤36 else orange.
 6. **Sensor wear** — %, orange < 85 with the note *"These numbers cover only part of the period."*

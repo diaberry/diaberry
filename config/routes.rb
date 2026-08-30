@@ -43,6 +43,7 @@ Rails.application.routes.draw do
   end
 
   resource :patterns, only: :show, controller: "patterns"
+  resource :therapy, only: :show, controller: "therapy"
 
   # /appointment reads better than /appointment_desk; the helper keeps the
   # longer name because `appointment_path` already belongs to a filed visit.

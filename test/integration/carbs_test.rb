@@ -46,7 +46,7 @@ class CarbsTest < ActionDispatch::IntegrationTest
 
     get day_path(@date)
 
-    assert_select ".rail-tile__label", text: "Carbs a day"
+    assert_select ".rail-tile__label", text: "Carbs"
     assert_select ".rail-tile__number--carb", text: "60"
     assert_select ".rail-tile__unit", text: "g"
   end
@@ -56,7 +56,7 @@ class CarbsTest < ActionDispatch::IntegrationTest
 
     get day_path(@date)
 
-    assert_select ".rail-tile__label", text: "Carbs a day", count: 0
+    assert_select ".rail-tile__label", text: "Carbs", count: 0
   end
 
   # The design leaves the delta chip off this one, so Patterns must not grow
@@ -66,8 +66,8 @@ class CarbsTest < ActionDispatch::IntegrationTest
 
     get patterns_path
 
-    assert_select ".rail-tile__label", text: "Carbs a day"
-    assert_select ".rail-tile", text: /Carbs a day/ do |tiles|
+    assert_select ".rail-tile__label", text: "Average carbs"
+    assert_select ".rail-tile", text: /Average carbs/ do |tiles|
       assert_empty tiles.first.css(".rail-chip")
     end
   end
@@ -86,7 +86,7 @@ class CarbsTest < ActionDispatch::IntegrationTest
     assert_equal false, @user.reload.count_carbs
 
     get day_path(@date)
-    assert_select ".rail-tile__label", text: "Carbs a day", count: 0
+    assert_select ".rail-tile__label", text: "Carbs", count: 0
   end
 
   test "turning it on with no carbs in the data keeps it on" do
@@ -100,7 +100,7 @@ class CarbsTest < ActionDispatch::IntegrationTest
     assert_equal true, @user.reload.count_carbs
 
     get day_path(@date)
-    assert_select ".rail-tile__label", text: "Carbs a day"
+    assert_select ".rail-tile__label", text: "Carbs"
     assert_select ".rail-tile__number--carb", text: "0"
   end
 
