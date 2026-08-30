@@ -1,0 +1,30 @@
+<%# Their app starts sending from today. Anything older is in Nightscout or
+    nowhere, and this is the only chance to say so.
+
+    "No" stays on the step to show what happens next, so Continue needs a form
+    of its own; the answer is already in the session by then. %>
+<%= form_with url: onboarding_path(step: "nsq"), method: :patch, id: "onboarding-step" do %><% end %>
+
+<div class="stack stack-3">
+  <%= button_to onboarding_path(step: "nsq"), method: :patch,
+        params: { onboarding: { ns_used: "yes" } }, class: "choice",
+        form_class: "choice-form" do %>
+    <span class="choice__title">Yes, I have a Nightscout</span>
+    <span class="choice__note">We can copy what is in it across, so you keep your history.</span>
+  <% end %>
+
+  <%= button_to onboarding_path(step: "nsq"), method: :patch,
+        params: { onboarding: { ns_used: "no" }, action_name: "stay" },
+        class: class_names("choice", "choice--on" => state.ns_used == "no"),
+        form_class: "choice-form" do %>
+    <span class="choice__title">No, this is my first time</span>
+    <span class="choice__note">Nothing to copy. Your diary starts today.</span>
+  <% end %>
+</div>
+
+<% if state.ns_used == "no" %>
+  <div class="tint-panel stack stack-2 onboard__infobox">
+    <span class="onboard__infobox-title">Then we start from today.</span>
+    <span class="meta"><%= state.aid_name %> sends a reading every few minutes, so your Diaberry begins filling the moment you walk in.</span>
+  </div>
+<% end %>

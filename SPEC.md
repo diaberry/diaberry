@@ -945,22 +945,44 @@ Window params are shared by diary/patterns/reports-builder: `length` ∈ {14,30,
 
 ### 8.1 Onboarding
 
-Single controller, step machine, state accumulated in `session[:onboarding]` until the final step creates everything in one transaction. Card-centered layout, berry logo above with a progress ring (`stroke-dasharray` proportional to step index), animated line-by-line intro.
+Single controller, step machine, state accumulated in `session[:onboarding]` until the **account** step creates everything in one transaction, and a **setup** screen that belongs to the first session rather than to the wizard. Card-centred layout, berry above with a progress ring, animated line-by-line intro.
 
-Steps (Back link bottom-left from step 3 on; Continue disabled until valid; Enter advances):
+**Sixteen steps; a person sees eleven to fifteen.** `Onboarding::State#visible_steps` is the path, and `next_step`/`previous_step` walk it, so Back retraces what was actually taken. **No step count is ever shown** — "six quick questions" was never true, because how many you get depends on the path.
 
-1. **Welcome** — big berry, "Diabetes data, made simple.", button *Set up Diaberry*; below the card: *"Been here before? Sign in with your passkey"* (→ `/session/new`; also shown any time `User.exists?`).
-2. **Intro** — three timed lines ("Six quick questions." / "Then we go and get your readings." / "That is the whole setup."), auto-advances ~5.6 s, reduced-motion users skip straight through.
-3. **Name** — *"What is your name?" / "So your reports have your name on them."* Pill input. Required.
-4. **Photo** — *"Make Diaberry yours."* InitialsAvatar preview until a file is chosen (direct-upload blob, attached at create). Skippable ("Skip for now").
-5. **Date of birth** — *"When were you born?" / "Your clinic always asks."* DD/MM/YYYY inputs, validated as a real past date. Skippable.
-6. **Diagnosed** — *"When were you diagnosed?"* / *"We will put it on your clinic reports too. A rough date is fine."* Three fields, DD MM YYYY, and **Skip for now**: plenty of people do not know the day (§3.1).
-7. **Units** — *"How do you read your sugar?"* mmol/L ⇄ mg/dL choice cards. Everything after re-renders in the chosen unit.
-8. **Target range** — *"What is your range?"* Two −/+ steppers (low: 3.0–5.6 mmol bounds, high: 7.0–13.9, min gap 1.0; mg/dL equivalents) over the live SVG preview strip that recolors its dots as the white band moves (a fixed seeded curve). Hint: *"Most clinics start at 3.9 to 10.0 mmol/L. Yours can be different."*
-9. **Nightscout** — *"Where are your readings?"* URL + API secret fields, note *"We pull in the last three months, so there is something to look at straight away."* On Continue: run the connect probe (§5.3) inline; show field-level errors on failure. URL required; secret optional (open Nightscout instances exist).
-10. **Done** — summary card (Name / Born / Diabetes / Units / Target range / Nightscout host) + primary button **Create account with a passkey** → WebAuthn create ceremony → transaction: create User (timezone from a hidden field filled by JS `Intl.DateTimeFormat().resolvedOptions().timeZone`), Passkey, NightscoutConnection, seed default tags, enqueue BackfillJob → success dialog (*"You are in, {first name}." / "Your readings are on their way in from Nightscout…"*) → **Open my diary** → `/diary`, which shows backfill progress until first data lands.
+```
+welcome  intro  treatment  [mdi]  aid  connect  [nsq]  [import]
+name  photo  dob  diagnosed  units  target  account  setup
+```
 
-Passkey ceremony failure (user cancels, no platform authenticator): stay on step 10 with a plain-words error and a retry button; nothing is created without a passkey.
+1. **Welcome** — big berry, *"Diabetes data, made simple."*, *Set up Diaberry*.
+2. **Intro** — three timed lines, auto-advances, reduced motion skips straight through.
+3. **Treatment** — *"How do you take your insulin?" / "This decides whether Diaberry can be any use to you."* Two cards: **A looping app runs my insulin** · **I inject with pens**. Picking advances; there is no Back, because this is the question everything else hangs off.
+4. **MDI** *(pens only)* — *"Diaberry cannot help you yet."* A dead end, said plainly rather than letting someone finish a setup that will never fill. One link to an external waitlist form (`DIABERRY_PENS_WAITLIST_URL`), so Diaberry needs no mail server and stores no address; and a way back for someone who picked wrong. **Everything after this step is unreachable.**
+5. **AID** — *"Which AID app you use right now?"* Four cards. Trio, Loop and Other set **Default** mode and advance. **AndroidAPS is greyed**: it cannot upload to us yet (§9.1 item 5), so it stays on the step and says so rather than letting anyone find out later. Below, *Give Diaberry a test drive first, via Nightscout* → **Sidecar**, which is also the AndroidAPS user's way forward.
+6. **Connect** — the one step whose words depend on the path (`Onboarding.copy_for`). **Default:** *"Connect Trio."* with that app's settings path, the **Address** and **Password** to paste, *Set it up from another device* (a QR or a `/s/` link, both carrying the same reveal-once URL, §8.10), and a polled frame that says *"Waiting for the first reading."* until an upload lands and then *"Your first reading is in."* Continue is always live — there is nothing to fill in. **Sidecar:** *"Where is your Nightscout?"*, address and password, probed on Continue so a wrong one is answered here rather than by a silent job six hours later.
+7. **NSQ** *(Default only)* — *"Have you used Nightscout before?"* **No** stays on the step and reveals what happens instead; **Yes** goes to the import.
+8. **Import** *(Default + yes)* — four pills, `2w | 3m | all | none`. Picking a range other than *none* reveals the credentials and the sentence that makes the deal explicit: *"When the import finishes we delete these two from Diaberry."* (`forget_after_import`, §3.3).
+9. **Name** — required: every report carries one.
+10. **Photo** — optional, skippable, replaces rather than accumulates (§6.5).
+11. **Date of birth** — required: every report carries one.
+12. **Diagnosed** — optional and skippable (§3.1).
+13. **Units** · 14. **Target range** — as before.
+15. **Account** — *"One last thing: a way back in."* The passkey. **No Back**: everything before it is answered, and going back from here could only lose it.
+16. **Setup** — see below.
+
+**The pre-account credential.** The `connect` step mints a **pending** `upload_credential` (§3.13) so the phone can be uploading before the last question is answered, and its plaintext lives only in `session[:upload_password]`. Restarting from **welcome** discards it *and every data row it let in* (`Beacon::PendingCredential`) — before an account exists nothing else could have written them — and so does the nightly sweep after seven days (§10). `Onboarding::Completion` claims it.
+
+**The setup screen** (`Onboarding::SetupOutcome`) runs **after** sign-in, while `users.setup_finished_at` is nil, and is the only thing allowed to set it. A polled frame, and **it never claims progress it cannot see**:
+
+| Outcome | When | Bar | Says |
+|---|---|---|---|
+| `ok` | importing, or something has arrived | shown | *"Doing a little magic in the background."* with a beat per real event — hello, first reading in, bringing history across, settling |
+| `waiting` | Default, nothing heard, under **10 minutes** | hidden | *"Still waiting on {AID}."* + **Enter Diaberry** |
+| `no-source` | Default, nothing heard, past 10 minutes | hidden, greyed | *"{AID} has not sent us anything yet."* + where to turn Upload on, **I turned it on** (restarts the ten minutes) · **Set this up later** |
+| `nightscout-failed` | the import was refused | hidden, greyed | *"We could not reach your Nightscout."* + **Check the address** (re-opens the import step) · **Go in without history** (destroys the connection) |
+
+**The door opens** at fourteen days covered, or when the backfill finishes, or when a first upload lands with nothing to import — whichever comes first. Every stalled state offers a way past, because the alternative is a person stuck on a screen watching a bar that will never move.
+
 
 ### 8.2 Diary — calendar view
 

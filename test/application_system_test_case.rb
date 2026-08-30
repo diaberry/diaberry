@@ -129,7 +129,8 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     page.driver.browser.manage.window.resize_to(*size)
   end
 
-  # Walks the wizard the way a person would.
+  # Walks the wizard the way a person would. `nightscout:` takes the Sidecar
+  # path; without it the AID uploads to us and there is nothing to type.
   def onboard_in_browser(name: "Mia Molvik", nightscout: nil)
     visit onboarding_path
     click_on "Set up Diaberry"
@@ -138,6 +139,27 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_selector "a", text: "Skip"
     click_on "Skip"
 
+    # The gate: everything Diaberry does is read out of what a loop uploads.
+    assert_selector "h1", text: "How do you take your insulin?"
+    find(".choice", text: "A looping app runs my insulin").click
+
+    assert_selector "h1", text: "Which AID app you use right now?"
+    if nightscout
+      click_on "Give Diaberry a test drive first, via Nightscout"
+      assert_selector "h1", text: "Where is your Nightscout?"
+      fill_in "onboarding[nightscout_url]", with: nightscout
+      fill_in "onboarding[nightscout_secret]", with: "secret"
+      click_on "Continue"
+    else
+      find(".choice", text: "Trio").click
+      assert_selector "h1", text: "Connect Trio."
+      click_on "Continue"
+
+      assert_selector "h1", text: "Have you used Nightscout before?"
+      find(".choice", text: "No, this is my first time").click
+      click_on "Continue"
+    end
+
     assert_selector "h1", text: "What is your name?"
     fill_in "onboarding[name]", with: name
     click_on "Continue"
@@ -145,7 +167,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_selector "h1", text: "Make Diaberry yours."
     click_on "Skip for now"
 
-    # A date of birth is required now: every report carries one.
+    # A date of birth is required: every report carries one.
     assert_selector "h1", text: "When were you born?"
     fill_in "onboarding[dob_day]", with: "14"
     fill_in "onboarding[dob_month]", with: "3"
@@ -158,7 +180,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     fill_in "onboarding[dx_year]", with: "2025"
     click_on "Continue"
 
-    assert_selector "h1", text: "How do you read your glucose?"
+    assert_selector "h1", text: "How do you read your sugar?"
     find("button.choice", text: "mmol/L").click
     assert_selector "button.choice[aria-pressed=true]", text: "mmol/L"
     click_on "Continue"
@@ -166,15 +188,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_selector "h1", text: "What is your range?"
     click_on "Continue"
 
-    assert_selector "h1", text: "Where are your readings?"
-    if nightscout
-      fill_in "onboarding[nightscout_url]", with: nightscout
-      click_on "Continue"
-    else
-      visit onboarding_path(step: "done")
-    end
-
-    assert_selector "h1", text: "All done."
+    assert_selector "h1", text: "One last thing: a way back in."
     click_on "Create account with a passkey"
   end
 end

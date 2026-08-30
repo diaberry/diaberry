@@ -21,11 +21,46 @@ class OnboardingController < ApplicationController
 
   def show
     @step = requested_step
-    @created = params[:created].present?
+    mint_upload_credential if @step == "connect" && @state.default_mode?
+    @outcome = Onboarding::SetupOutcome.for(Current.user, started_at: setup_started_at) if @step == "setup"
+  end
+
+  # The frame on the connect step. Says the same thing until an upload lands,
+  # and then says so - which is the only news this screen can give.
+  def first_reading
+    render partial: "onboarding/first_reading",
+           locals: { arrived: UploadCredential.first&.last_upload_at.present? }
+  end
+
+  # The frame on the setup screen, polled every three seconds.
+  def setup_progress
+    outcome = Onboarding::SetupOutcome.for(Current.user, started_at: setup_started_at)
+    finish_setup! if outcome.enter?
+
+    render partial: "onboarding/setup_progress", locals: { outcome: outcome }
+  end
+
+  # "Enter Diaberry", "Set this up later", "Go in without history".
+  def enter
+    Current.user.nightscout_connection&.destroy if params[:without_history].present?
+    finish_setup!
+    redirect_to root_path
+  end
+
+  # "I turned it on": the ten minutes start again from here, so the screen
+  # gives the phone another fair go rather than staying stuck on its verdict.
+  def recheck
+    session[:setup_restarted_at] = Time.current.iso8601
+    redirect_to onboarding_path(step: "setup")
   end
 
   def update
     @step = requested_step
+
+    # Starting over from the beginning throws away the credential the wizard
+    # minted and everything it let in. Before an account exists nothing else
+    # could have written those rows (SPEC §3.13).
+    Beacon::PendingCredential.discard! if @step == "welcome"
 
     case params[:action_name]
     when "back"   then redirect_to_step(@state.previous_step(@step))
@@ -38,21 +73,44 @@ class OnboardingController < ApplicationController
 
   private
 
+  def setup_started_at
+    restarted = session[:setup_restarted_at]
+    (restarted && Time.zone.parse(restarted)) || Current.user.created_at
+  end
+
+  def finish_setup!
+    Current.user.update!(setup_finished_at: Time.current) if Current.user&.setup_finished_at.nil?
+    session.delete(:setup_restarted_at)
+  end
+
   MISSING = {
     "name" => "A name, so your reports have one on them.",
-    "dob"  => "A date of birth: every report carries one."
+    "dob"  => "A date of birth: every report carries one.",
+    "connect" => "Paste the address of your Nightscout site.",
+    "treatment" => "Pick the one that describes you.",
+    "nsq" => "Yes or no, whichever it is.",
+    "import" => "Pick how much to bring over."
   }.freeze
 
   def requested_step
     step = params[:step].presence_in(Onboarding::State::STEPS) || "welcome"
-    # You cannot skip ahead to the summary before there is anything to summarise.
-    step == "done" && !@state.ready_to_create? ? "name" : step
+    # You cannot skip ahead to the passkey before there is anything to sign.
+    return "name" if step == "account" && !@state.ready_to_create?
+    # The setup screen belongs to the first session, not to the wizard: without
+    # an account there is nothing for it to report on.
+    return "welcome" if step == "setup" && Current.user.nil?
+
+    step
   end
 
   def advance
-    return connect_nightscout if @step == "nightscout"
-
     ok = apply_step
+    # Sidecar's connect step and the history import both hand over credentials
+    # we have to try before moving on, so a wrong one is answered here rather
+    # than by a silent job later. Applied first, or there would be nothing to
+    # probe with.
+    return connect_nightscout if ok && probes_nightscout?
+
     unless ok && @state.complete?(@step)
       # Otherwise Continue looks broken rather than refused.
       flash.now[:alert] ||= MISSING.fetch(@step, "This one is needed before moving on.")
@@ -89,6 +147,11 @@ class OnboardingController < ApplicationController
       case @step
       when "name"       then apply_name
       when "photo"      then attach_photo
+      when "treatment"  then apply_choice(:treatment, %w[aid mdi])
+      when "aid"        then apply_aid
+      when "connect"    then apply_connect
+      when "nsq"        then apply_choice(:ns_used, %w[yes no])
+      when "import"     then apply_import
       when "dob"        then apply_dob
       when "diagnosed"  then apply_diagnosed
       when "units"      then apply_units
@@ -99,6 +162,57 @@ class OnboardingController < ApplicationController
     @state.timezone = field(:timezone).presence || @state.timezone
     @state.save(session)
     ok
+  end
+
+  def apply_choice(attribute, allowed)
+    key = attribute.to_sym
+    @state.public_send(:"#{key}=", field(key).presence_in(allowed)) if params[:onboarding]&.key?(key)
+    true
+  end
+
+  # Picking an app puts you in Default mode. AndroidAPS cannot upload to us
+  # yet, so it is remembered but does not move anyone on (§9.1 item 5).
+  def apply_aid
+    if params[:onboarding]&.key?(:aid_app)
+      @state.aid_app = field(:aid_app).presence_in(User::AID_APPS)
+      @state.source_mode = @state.aid_app == "androidaps" ? nil : "default"
+    end
+    @state.source_mode = "sidecar" if field(:source_mode) == "sidecar"
+    true
+  end
+
+  def apply_connect
+    @state.source_mode = field(:source_mode) if field(:source_mode).presence_in(User::SOURCE_MODES)
+    apply_nightscout_fields
+  end
+
+  def apply_import
+    @state.import_range = field(:import_range).presence_in(%w[2w 3m all none]) if params[:onboarding]&.key?(:import_range)
+    apply_nightscout_fields
+  end
+
+  def probes_nightscout?
+    return false unless @state.nightscout_credentials?
+
+    (@step == "connect" && !@state.default_mode?) ||
+      (@step == "import" && @state.import_range.present? && @state.import_range != "none")
+  end
+
+  # One pending credential per wizard session. The plaintext lives only in this
+  # session: a wizard that is abandoned takes it with it (SPEC §3.13).
+  def mint_upload_credential
+    existing = UploadCredential.find_by(id: @state.upload_credential_id)
+    if existing.nil? || session[:upload_password].blank?
+      credential, password = UploadCredential.mint!(claimed: false)
+      @state.upload_credential_id = credential.id
+      @state.save(session)
+      session[:upload_password] = password
+    end
+
+    link = RevealLink.where(kind: "upload_setup").unrevealed.where(expires_at: Time.current..).first
+    link ||= RevealLink.mint!(kind: "upload_setup", secret: session[:upload_password],
+                              app_label: @state.aid_label).first
+    @setup_link = link.url
   end
 
   def apply_name
@@ -244,7 +358,7 @@ class OnboardingController < ApplicationController
     @state.save(session)
 
     if result.ok?
-      redirect_to_step(@state.next_step("nightscout"))
+      redirect_to_step(@state.next_step(@step))
     else
       flash.now[:alert] = result.error
       render :show, status: :unprocessable_entity
@@ -265,11 +379,14 @@ class OnboardingController < ApplicationController
 
     if result.ok?
       Onboarding::State.clear(session)
+      # The plaintext existed only here, and its job is done: the account owns
+      # the credential now (SPEC §3.13).
+      session.delete(:upload_password)
       sign_in(result.user, passkey: result.passkey)
-      redirect_to onboarding_path(step: "done", created: 1)
+      redirect_to onboarding_path(step: "setup")
     else
       flash.now[:alert] = result.error
-      @step = "done"
+      @step = "account"
       render :show, status: :unprocessable_entity
     end
   end
@@ -282,9 +399,29 @@ class OnboardingController < ApplicationController
 
   # Onboarding is unreachable the moment an account exists (SPEC §6.1) — except
   # for the success dialog, which the freshly signed-in user still needs.
+  def setup_link = @setup_link
+
+  helper_method :setup_link
+
+  def upload_password = session[:upload_password]
+
+  helper_method :upload_password
+
+  # The setup screen runs *after* the account exists and after sign-in - it is
+  # the first session, not a leftover of the wizard - so it stays reachable
+  # until it hands over (SPEC §8.1).
   def refuse_once_an_account_exists
     return unless User.exists?
-    return if signed_in? && params[:created].present?
+    return if signed_in? && Current.user.setup_finished_at.nil? && setup_surface?
+
     raise ActionController::RoutingError, "Not Found"
+  end
+
+  SETUP_SURFACES = %w[setup import].freeze
+
+  def setup_surface?
+    return true if %w[setup_progress enter recheck first_reading].include?(action_name)
+
+    SETUP_SURFACES.include?(params[:step].to_s)
   end
 end

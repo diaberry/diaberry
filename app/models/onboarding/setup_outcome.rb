@@ -1,0 +1,156 @@
+module Onboarding
+  # What the setup screen says while the account fills up, and when it lets
+  # you in (SPEC §8.1).
+  #
+  # The point of this screen is that **it never lies about progress**. A bar
+  # that runs to a hundred while nothing is arriving would be the easiest thing
+  # to build and the worst thing to see, so every state here is derived from
+  # something real - what the backfill has actually covered, whether an upload
+  # has actually landed - and the stalled ones say so and offer a way past.
+  module SetupOutcome
+    # Long enough that a phone finding its way through a settings screen is not
+    # nagged, short enough that a wrong password is not left to sit (§9.1).
+    QUIET_FOR = 10.minutes
+
+    # Two weeks is enough for the diary to be worth opening, so that is when
+    # the door opens rather than when the whole walk finishes.
+    ENOUGH_DAYS = 14
+
+    # The design's beats, and the percentages they sit at.
+    HELLO = 28
+    FIRST_READING = 52
+    HISTORY = 86
+
+    Outcome = Struct.new(:outcome, :percent, :title, :sub, :note, :actions,
+                         :bar_visible, :desaturate, :enter, keyword_init: true) do
+      def enter? = enter
+    end
+
+    Action = Struct.new(:label, :path, :method, :primary, keyword_init: true)
+
+    class << self
+      def for(user, started_at: user.created_at, now: Time.current)
+        backfill = Nightscout::Backfill.progress
+        importing = import_wanted?(user, backfill)
+        heard = heard_something?(user, backfill)
+        elapsed = now - started_at
+
+        return nightscout_failed if backfill && backfill[:state] == "failed"
+        return running(user, backfill, heard) if importing && backfill && backfill[:state] == "running"
+        return done(user) if importing
+        return done(user) if heard
+
+        elapsed < QUIET_FOR ? waiting(user) : no_source(user)
+      end
+
+      private
+
+      # "Something has actually arrived", which is a different event on each
+      # path: in Default an upload landing, in Sidecar the walk finding a day.
+      # The beats are about events, so they have to ask about one.
+      def heard_something?(user, backfill)
+        return UploadCredential.first&.last_upload_at.present? if user.default_mode?
+
+        backfill.present? && backfill[:days].to_i.positive?
+      end
+
+      # Sidecar always imports. Default only did if they had a Nightscout to
+      # copy from.
+      def import_wanted?(user, backfill)
+        return true unless user.default_mode?
+
+        user.nightscout_connection.present? || backfill.present?
+      end
+
+      def nightscout_failed
+        Outcome.new(
+          outcome: "nightscout-failed", percent: 18, bar_visible: false, desaturate: true,
+          title: "We could not reach your Nightscout.",
+          sub: "The address did not answer, or the password was turned down.",
+          note: "Retrying the same address will not help. Check it and the password, or go in now and add your history whenever you like.",
+          actions: [
+            Action.new(label: "Check the address", path: "/onboarding?step=import",
+                       method: :get, primary: true),
+            Action.new(label: "Go in without history", path: "/onboarding/enter", method: :post)
+          ]
+        )
+      end
+
+      def waiting(user)
+        Outcome.new(
+          outcome: "waiting", percent: 66, bar_visible: false, desaturate: false,
+          title: "Still waiting on #{user.aid_name}.",
+          sub: "Everything else is ready. The first reading usually lands within ten minutes.",
+          note: "Nothing is lost by going in. The reading appears the moment it lands, whether you are watching or not.",
+          actions: [ Action.new(label: "Enter Diaberry", path: "/onboarding/enter",
+                                method: :post, primary: true) ]
+        )
+      end
+
+      def no_source(user)
+        Outcome.new(
+          outcome: "no-source", percent: 34, bar_visible: false, desaturate: true,
+          title: "#{user.aid_name} has not sent us anything yet.",
+          sub: "We are listening, but nothing has arrived.",
+          note: "In #{user.aid_name}: Settings → Services → Nightscout, then turn Upload on. We pick it up the second it starts sending.",
+          actions: [
+            Action.new(label: "I turned it on", path: "/onboarding/recheck",
+                       method: :post, primary: true),
+            Action.new(label: "Set this up later", path: "/onboarding/enter", method: :post)
+          ]
+        )
+      end
+
+      def running(user, backfill, heard)
+        days = backfill[:days].to_i
+        target = [ backfill[:target].to_i, 1 ].max
+        share = [ days.to_f / target, 1.0 ].min
+        # Real progress, mapped onto the design's beats. Nothing having arrived
+        # yet keeps it below the first boundary, so the screen cannot say a
+        # reading is in before one is.
+        percent = if heard
+          (FIRST_READING + 34 * share).round
+        else
+          (HELLO * share).round.clamp(0, HELLO - 1)
+        end
+
+        Outcome.new(
+          outcome: "ok", percent: percent, bar_visible: true, desaturate: false,
+          title: "Doing a little magic in the background.",
+          sub: beat(user, percent, backfill, heard),
+          note: nil, actions: [],
+          enter: days >= ENOUGH_DAYS
+        )
+      end
+
+      def done(user)
+        Outcome.new(outcome: "ok", percent: 100, bar_visible: true, desaturate: false,
+                    title: "Doing a little magic in the background.",
+                    sub: "Settling everything into place.", note: nil, actions: [],
+                    enter: true)
+      end
+
+      def beat(user, percent, backfill, heard)
+        source = user.default_mode? ? user.aid_name : "your Nightscout"
+        # Each beat is a claim about something that happened, so it waits until
+        # that thing has.
+        return "Saying hello to #{source}." unless heard
+        return "Your first reading is in." if percent < FIRST_READING + 12
+        return "Bringing #{history(backfill)} across." if percent < HISTORY
+
+        everything?(backfill) ? "The older years will keep arriving after you are inside."
+                              : "Settling everything into place."
+      end
+
+      def history(backfill)
+        case backfill[:target].to_i
+        when ..14 then "your last two weeks"
+        when 15..90 then "your last three months"
+        else "your history, most recent first"
+        end
+      end
+
+      def everything?(backfill) = backfill[:target].to_i >= Nightscout::Backfill::EVERYTHING
+    end
+  end
+end

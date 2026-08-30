@@ -1,0 +1,10 @@
+<%# A dead end, said plainly. Better than letting someone set up an account
+    that will never fill with anything. %>
+<div class="stack stack-4">
+  <%= link_to "Sign up for waitlist", Diaberry.pens_waitlist_url,
+        class: "pill pill--primary", target: "_blank", rel: "noopener" %>
+
+  <%= button_to "Actually, a looping app runs my insulin", onboarding_path(step: "mdi"),
+        method: :patch, params: { action_name: "back" }, class: "link-button",
+        form_class: "choice-form" %>
+</div>

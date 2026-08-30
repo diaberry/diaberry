@@ -1,0 +1,42 @@
+<turbo-frame id="setup-progress">
+  <div class="stack stack-4 setup <%= "setup--stalled" if outcome.desaturate %>">
+    <h1 class="setup__title"><%= outcome.title %></h1>
+    <p class="setup__sub"><%= outcome.sub %></p>
+
+    <%# The bar is hidden whenever it would be describing something that is not
+        moving. A bar that runs on while nothing arrives is the one thing this
+        screen must never do. %>
+    <% if outcome.bar_visible %>
+      <%= stacked_bar [ [ outcome.percent, "var(--green-500)" ],
+                        [ 100 - outcome.percent, "transparent" ] ],
+                      height: 10, label: "Setting up" %>
+    <% end %>
+
+    <% if outcome.note.present? %>
+      <span class="meta setup__note"><%= outcome.note %></span>
+    <% end %>
+
+    <% if outcome.actions.any? %>
+      <div class="row row-wrap">
+        <% outcome.actions.each do |action| %>
+          <% classes = action.primary ? "pill pill--primary" : "pill" %>
+          <%# Both leave the frame: a redirect answered inside it would paint
+              the diary into a corner of this screen. %>
+          <% if action.method == :get %>
+            <%= link_to action.label, action.path, class: classes, data: { turbo_frame: "_top" } %>
+          <% else %>
+            <%= button_to action.label, action.path, class: classes, form_class: "choice-form",
+                  data: { turbo_frame: "_top" } %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <%# Terminal: the door is open, so walk through it rather than waiting for
+        another poll. %>
+    <% if outcome.enter? %>
+      <div data-controller="poll" data-poll-interval-value="900"
+           data-poll-url-value="<%= root_path %>"></div>
+    <% end %>
+  </div>
+</turbo-frame>

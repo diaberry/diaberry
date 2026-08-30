@@ -28,11 +28,12 @@ module Onboarding
         user = create_user
         attach_photo(user)
         passkey = create_passkey(user)
+        claim_credential
         create_connection(user)
         Tag.seed_library!
       end
 
-      BackfillJob.perform_later if user.nightscout_connection.present?
+      start_the_import(user)
       Result.new(user: user, passkey: passkey)
     rescue WebAuthn::Error => e
       Rails.logger.warn("Onboarding passkey refused: #{e.class}")
@@ -51,9 +52,25 @@ module Onboarding
         units: @state.units,
         low_mgdl: @state.low_mgdl,
         high_mgdl: @state.high_mgdl,
+        source_mode: @state.source_mode.presence || "sidecar",
+        aid_app: @state.aid_app.presence,
         timezone: resolved_timezone,
+        # Nil until the setup screen hands over: that screen is the only thing
+        # allowed to decide the first session is finished (SPEC §8.1).
+        setup_finished_at: nil,
         webauthn_id: @state.webauthn_id
       )
+    end
+
+    # The wizard minted a pending credential so the phone could be uploading
+    # before this moment; claiming it is what makes it the account's. If it has
+    # gone - a restarted wizard, a swept row - mint one rather than leave a
+    # Default-mode account with no way in (SPEC §3.13).
+    def claim_credential
+      return unless @state.default_mode?
+
+      pending = UploadCredential.find_by(id: @state.upload_credential_id) || UploadCredential.first
+      pending ? pending.claim! : UploadCredential.mint!(claimed: true)
     end
 
     def attach_photo(user)
@@ -70,9 +87,16 @@ module Onboarding
       )
     end
 
+    # In Default mode the address and secret are borrowed for one history walk
+    # and deleted when it ends (SPEC §5.4); in Sidecar they are the source and
+    # stay.
     def create_connection(user)
       return if @state.nightscout_url.blank?
+      return if @state.default_mode? && @state.import_range.blank?
+      return if @state.default_mode? && @state.import_range == "none"
+
       user.create_nightscout_connection!(
+        forget_after_import: @state.default_mode?,
         url: @state.nightscout_url,
         api_secret: @state.nightscout_secret,
         auth_kind: @state.nightscout_auth_kind,
@@ -83,6 +107,22 @@ module Onboarding
     end
 
     # The browser's own zone, with Nightscout's as a fallback (SPEC §4.4).
+    # How far back to walk, from what they picked.
+    IMPORT_DAYS = { "2w" => 14, "3m" => 90 }.freeze
+
+    def start_the_import(user)
+      return if user.nightscout_connection.blank?
+
+      BackfillJob.perform_later(target_days: import_days)
+    end
+
+    def import_days
+      return Nightscout::Backfill::TARGET_DAYS unless @state.default_mode?
+      return Nightscout::Backfill::EVERYTHING if @state.import_range == "all"
+
+      IMPORT_DAYS.fetch(@state.import_range, Nightscout::Backfill::TARGET_DAYS)
+    end
+
     def resolved_timezone
       [ @state.timezone, @state.nightscout_timezone ].compact_blank.find do |zone|
         ActiveSupport::TimeZone[zone].present?

@@ -165,6 +165,20 @@ location / {
 
 ---
 
+## Setting up
+
+The wizard asks what runs your insulin first, because that decides whether
+Diaberry can be any use to you at all: it reads what a looping app uploads, and
+there is nothing for it to read if you inject with pens. From there it is a
+handful of questions and a passkey, and it hands over to a screen that tells
+you honestly what has and has not arrived yet — with a way in either way.
+
+If you use pens, the dead end links to a waitlist form. That form is external,
+so Diaberry needs no mail server and keeps no address of yours; point it
+somewhere else with `DIABERRY_PENS_WAITLIST_URL`.
+
+---
+
 ## Getting in
 
 Diaberry has **no passwords**. The only credential is a passkey, created during

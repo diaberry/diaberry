@@ -1,0 +1,17 @@
+<%# The gate. Everything Diaberry does is read out of what a loop uploads, so
+    this is the one question that decides whether the rest is worth asking. %>
+<div class="stack stack-3">
+  <%= button_to onboarding_path(step: "treatment"), method: :patch,
+        params: { onboarding: { treatment: "aid" } }, class: "choice",
+        form_class: "choice-form" do %>
+    <span class="choice__title">A looping app runs my insulin</span>
+    <span class="choice__note">Trio, Loop, AndroidAPS or another AID system.</span>
+  <% end %>
+
+  <%= button_to onboarding_path(step: "treatment"), method: :patch,
+        params: { onboarding: { treatment: "mdi" } }, class: "choice",
+        form_class: "choice-form" do %>
+    <span class="choice__title">I inject with pens</span>
+    <span class="choice__note">Multiple daily injections, no looping app.</span>
+  <% end %>
+</div>

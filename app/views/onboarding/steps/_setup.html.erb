@@ -1,0 +1,7 @@
+<%# The hand-over. Polled rather than static, because what it says depends on
+    what has actually arrived (SPEC §8.1). %>
+<turbo-frame id="setup-progress" src="<%= setup_progress_onboarding_path %>"
+             data-controller="poll" data-poll-interval-value="3000"
+             data-poll-url-value="<%= setup_progress_onboarding_path %>">
+  <%= render "onboarding/setup_progress", outcome: outcome %>
+</turbo-frame>

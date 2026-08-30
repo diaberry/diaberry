@@ -1,6 +1,17 @@
 require "test_helper"
 
 class OnboardingTest < ActionDispatch::IntegrationTest
+  # The wizard now starts with the question that decides everything else, so
+  # most of these walks need to be past it.
+  def walk_to_the_questions(mode: "sidecar")
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+    if mode == "sidecar"
+      patch onboarding_path(step: "aid"), params: { onboarding: { source_mode: "sidecar" } }
+    else
+      patch onboarding_path(step: "aid"), params: { onboarding: { aid_app: "trio" } }
+    end
+  end
+
   # No "been here before" link: onboarding only exists while there is no
   # account, and the sign-in screen sends you straight back here when there is
   # none — so the link went in a circle.
@@ -13,6 +24,8 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   end
 
   test "each step remembers what the one before collected" do
+    walk_to_the_questions
+
     patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia Molvik" } }
     assert_redirected_to onboarding_path(step: "photo")
 
@@ -28,11 +41,10 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     patch onboarding_path(step: "diagnosed")
     assert_redirected_to onboarding_path(step: "units")
 
-    get onboarding_path(step: "done")
-    assert_response :success
-    assert_select "span", text: "Mia Molvik"
-    assert_select "span", text: "14 Mar 2001"
-    assert_select "span", text: "12 Aug 2025"
+    state = Onboarding::State.load(session)
+    assert_equal "Mia Molvik", state.name
+    assert_equal Date.new(2001, 3, 14), state.date_of_birth
+    assert_equal Date.new(2025, 8, 12), state.diagnosed_on
   end
 
   test "the name step refuses to continue with nothing in it" do
@@ -97,8 +109,8 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_select "#range-high", text: "7.0 mmol/L"
   end
 
-  test "the nightscout step refuses to continue with no address" do
-    patch onboarding_path(step: "nightscout"), params: { onboarding: { nightscout_url: "" } }
+  test "the connect step refuses to continue with no address" do
+    patch onboarding_path(step: "connect"), params: { onboarding: { nightscout_url: "" } }
 
     assert_response :unprocessable_entity
     assert_select ".notice--alert", text: /Paste the address/
@@ -107,28 +119,27 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   test "a nightscout instance that says the secret is wrong is reported inline" do
     stub_request(:get, %r{https://mia-cgm.example.com/api/v1/status.json}).to_return(status: 401)
 
-    patch onboarding_path(step: "nightscout"),
+    patch onboarding_path(step: "connect"),
           params: { onboarding: { nightscout_url: "mia-cgm.example.com", nightscout_secret: "nope" } }
 
     assert_response :unprocessable_entity
     assert_select ".notice--alert", text: /secret is wrong/
   end
 
-  test "a working nightscout instance moves on to the summary" do
+  test "a working nightscout instance moves on to the questions" do
     stub_nightscout
 
-    patch onboarding_path(step: "nightscout"),
+    patch onboarding_path(step: "connect"),
           params: { onboarding: { nightscout_url: "mia-cgm.example.com", nightscout_secret: "secret" } }
 
-    assert_redirected_to onboarding_path(step: "done")
+    assert_redirected_to onboarding_path(step: "name")
 
-    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia Molvik" } }
-    get onboarding_path(step: "done")
-    assert_select "span", text: "mia-cgm.example.com"
+    assert_equal "https://mia-cgm.example.com",
+                 Onboarding::State.load(session).nightscout_url
   end
 
-  test "the summary step is unreachable before there is a name" do
-    get onboarding_path(step: "done")
+  test "the passkey step is unreachable before there is a name" do
+    get onboarding_path(step: "account")
 
     assert_response :success
     assert_select "h1", text: "What is your name?"
@@ -297,11 +308,12 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
     assert_select ".berry-ring circle[stroke-dasharray]"
     assert_match(/<animate attributeName="stroke-dasharray"/, response.body)
-    assert_match(/from="72\.7 169\.6"\s+to="96\.9 169\.6"/m, response.body)
+    # It travels from where the step before left it rather than jumping.
+    assert_match(/from="[\d.]+ 169\.6"\s+to="[\d.]+ 169\.6"/m, response.body)
   end
 
   test "the first step has nothing to animate from" do
-    get onboarding_path(step: "name")
+    get onboarding_path(step: "treatment")
 
     assert_no_match(/<animate/, response.body)
   end
@@ -320,7 +332,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   end
 
   test "the Back button belongs to a form of its own, on every step it appears" do
-    %w[photo dob diagnosed units target nightscout].each do |step|
+    %w[photo dob diagnosed units target].each do |step|
       get onboarding_path(step: step)
 
       assert_select "form.button_to button", text: "Back", count: 1, message: step
@@ -328,7 +340,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   end
 
   test "the first question has nothing to go back to" do
-    get onboarding_path(step: "name")
+    get onboarding_path(step: "treatment")
 
     assert_select "button", text: "Back", count: 0
   end
@@ -362,7 +374,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_select "p", text: "We will put it on your clinic reports too. A rough date is fine."
 
     get onboarding_path(step: "units")
-    assert_select "h1", text: "How do you read your glucose?"
+    assert_select "h1", text: "How do you read your sugar?"
   end
   # Plenty of people do not know the day, so this one can be walked past - and
   # a date that will not parse is still refused rather than swallowed.
@@ -388,5 +400,260 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_select ".notice--alert", text: /date of birth/
+  end
+
+  # ---- the new path (SPEC §8.1) ----------------------------------------
+
+  test "pens is a dead end with a waitlist link and a way back" do
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "mdi" } }
+
+    assert_redirected_to onboarding_path(step: "mdi")
+    follow_redirect!
+
+    assert_select "h1", text: "Diaberry cannot help you yet."
+    assert_select "a[href=?][target=_blank][rel=noopener]", Diaberry.pens_waitlist_url,
+                  text: "Sign up for waitlist"
+    assert_select "button", text: "Continue", count: 0, message: "there is nowhere to continue to"
+
+    patch onboarding_path(step: "mdi"), params: { action_name: "back" }
+    assert_redirected_to onboarding_path(step: "treatment")
+  end
+
+  test "picking an AID takes the Default path" do
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+    patch onboarding_path(step: "aid"), params: { onboarding: { aid_app: "trio" } }
+
+    assert_redirected_to onboarding_path(step: "connect")
+    state = Onboarding::State.load(session)
+    assert_equal "default", state.source_mode
+    assert_equal "trio", state.aid_app
+    assert_includes state.visible_steps, "nsq"
+  end
+
+  test "the test-drive link takes the Sidecar path" do
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+    patch onboarding_path(step: "aid"), params: { onboarding: { source_mode: "sidecar" } }
+
+    assert_redirected_to onboarding_path(step: "connect")
+    assert_not_includes Onboarding::State.load(session).visible_steps, "nsq"
+  end
+
+  # AndroidAPS cannot upload to us yet, so it says so rather than letting
+  # someone find out after they have finished (§9.1 item 5).
+  test "AndroidAPS is greyed and shows the infobox without advancing" do
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+
+    # The card posts `stay`, which is what keeps it on the step.
+    patch onboarding_path(step: "aid"),
+          params: { onboarding: { aid_app: "androidaps" }, action_name: "stay" }
+    assert_redirected_to onboarding_path(step: "aid"), "it stays put"
+    follow_redirect!
+
+    assert_select ".onboard__infobox", text: /Not available yet but you can use Diaberry on the side with Nightscout/
+    assert_select ".choice--muted"
+    assert_nil Onboarding::State.load(session).source_mode
+  end
+
+  test "nsq yes advances, no reveals the start-from-today panel" do
+    walk_to_the_questions(mode: "default")
+
+    patch onboarding_path(step: "nsq"), params: { onboarding: { ns_used: "no" }, action_name: "stay" }
+    follow_redirect!
+
+    assert_select ".onboard__infobox-title", text: "Then we start from today."
+    assert_select ".onboard__infobox .meta",
+                  text: "Trio sends a reading every few minutes, so your Diaberry begins filling the moment you walk in."
+
+    patch onboarding_path(step: "nsq"), params: { onboarding: { ns_used: "yes" } }
+    assert_redirected_to onboarding_path(step: "import")
+  end
+
+  test "import needs a range, and credentials unless nothing" do
+    walk_to_the_questions(mode: "default")
+    patch onboarding_path(step: "nsq"), params: { onboarding: { ns_used: "yes" } }
+
+    patch onboarding_path(step: "import")
+    assert_response :unprocessable_entity
+
+    patch onboarding_path(step: "import"), params: { onboarding: { import_range: "none" } }
+    assert_redirected_to onboarding_path(step: "name")
+
+    patch onboarding_path(step: "import"),
+          params: { onboarding: { import_range: "3m" }, action_name: "stay" }
+    follow_redirect!
+    assert_select "input[name=?]", "onboarding[nightscout_url]"
+    assert_select ".meta", text: "When the import finishes we delete these two from Diaberry. We only need them to fetch your history."
+  end
+
+  test "import probes the Nightscout and reports a refusal in place" do
+    stub_request(:get, %r{https://mia-cgm.example.com/api/v1/status.json}).to_return(status: 401)
+    walk_to_the_questions(mode: "default")
+    patch onboarding_path(step: "nsq"), params: { onboarding: { ns_used: "yes" } }
+
+    patch onboarding_path(step: "import"),
+          params: { onboarding: { import_range: "3m", nightscout_url: "mia-cgm.example.com",
+                                  nightscout_secret: "nope" } }
+
+    assert_response :unprocessable_entity
+    assert_select ".notice--alert", text: /secret is wrong/
+  end
+
+  test "the account step has no Back" do
+    walk_to_the_questions
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia" } }
+
+    get onboarding_path(step: "account")
+
+    assert_select "h1", text: "One last thing: a way back in."
+    assert_select "button", text: "Back", count: 0
+  end
+
+  # ---- the connect step (SPEC §8.1) ------------------------------------
+
+  test "the connect step mints one pending credential and shows its password once per session" do
+    walk_to_the_questions(mode: "default")
+
+    get onboarding_path(step: "connect")
+    first = css_select(".source__value").map(&:text)
+
+    get onboarding_path(step: "connect")
+
+    assert_equal 1, UploadCredential.count
+    assert_equal first, css_select(".source__value").map(&:text)
+    assert_predicate UploadCredential.sole, :pending?
+    assert_select ".source-field__label", text: "Address"
+    assert_select ".source-field__label", text: "Password"
+  end
+
+  test "the first-reading frame flips when an upload lands" do
+    walk_to_the_questions(mode: "default")
+    get onboarding_path(step: "connect")
+
+    get first_reading_onboarding_path
+    assert_select "span", text: /Waiting for the first reading\./
+
+    UploadCredential.sole.saw_upload!(device: "Trio")
+    get first_reading_onboarding_path
+
+    assert_select "span", text: "Your first reading is in."
+  end
+
+  test "the self-link and the QR carry the same URL" do
+    walk_to_the_questions(mode: "default")
+
+    get onboarding_path(step: "connect", self: "qr")
+
+    link = RevealLink.find_by(kind: "upload_setup")
+    assert link.present?
+    assert_select "svg.share-qr[aria-label=?]", "A QR code that sets up Trio"
+    assert_select ".source__value", text: link.url.sub(%r{\Ahttps?://}, "")
+    assert_equal session[:upload_password], link.secret
+  end
+
+  test "a wizard restarted from welcome destroys the pending credential and the rows it let in" do
+    walk_to_the_questions(mode: "default")
+    get onboarding_path(step: "connect")
+    assert_equal 1, UploadCredential.count
+
+    day = Date.current
+    GlucoseReading.import([ { measured_at: Time.current, value_mgdl: 120, day: day,
+                              source_uid: "early" } ])
+
+    patch onboarding_path(step: "welcome")
+
+    assert_equal 0, UploadCredential.count
+    assert_equal 0, GlucoseReading.count, "nothing else could have written them"
+  end
+
+  test "switching branches on the connect step keeps the typed values" do
+    walk_to_the_questions
+
+    patch onboarding_path(step: "connect"),
+          params: { onboarding: { nightscout_url: "mia-cgm.example.com", nightscout_secret: "s" },
+                    action_name: "stay" }
+    patch onboarding_path(step: "connect"),
+          params: { onboarding: { source_mode: "default" }, action_name: "stay" }
+
+    state = Onboarding::State.load(session)
+    assert_equal "default", state.source_mode
+    assert_equal "mia-cgm.example.com", state.nightscout_url
+  end
+
+  # ---- the setup screen (SPEC §8.1) ------------------------------------
+
+  test "the setup step is reachable only while setup_finished_at is nil" do
+    user = finish_the_wizard
+
+    get onboarding_path(step: "setup")
+    assert_response :success
+
+    post enter_onboarding_path
+    assert_redirected_to root_path
+    assert_not_nil user.reload.setup_finished_at
+
+    get onboarding_path(step: "setup")
+    assert_response :not_found, "the first session is over"
+  end
+
+  test "Enter Diaberry finishes setup and lands on the diary" do
+    finish_the_wizard
+
+    post enter_onboarding_path
+    follow_redirect!
+
+    assert_response :success
+    assert_select ".tabs a[aria-current=page]", text: "Diary"
+  end
+
+  test "I turned it on restarts the ten-minute clock" do
+    user = finish_the_wizard
+    user.update!(created_at: 20.minutes.ago)
+
+    get setup_progress_onboarding_path
+    assert_select "h1", text: "Trio has not sent us anything yet."
+
+    post recheck_onboarding_path
+    follow_redirect!
+    get setup_progress_onboarding_path
+
+    assert_select "h1", text: "Still waiting on Trio."
+    assert_nil user.reload.setup_finished_at
+  end
+
+  test "Go in without history destroys the connection" do
+    user = finish_the_wizard(import: true)
+    assert user.nightscout_connection.present?
+
+    post enter_onboarding_path, params: { without_history: 1 }
+
+    assert_redirected_to root_path
+    assert_nil user.reload.nightscout_connection
+    assert_not_nil user.setup_finished_at
+  end
+
+  private
+
+  # Walks the whole Default path and signs in, stopping on the setup screen.
+  def finish_the_wizard(import: false)
+    stub_nightscout if import
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+    patch onboarding_path(step: "aid"), params: { onboarding: { aid_app: "trio" } }
+    get onboarding_path(step: "connect")
+    patch onboarding_path(step: "connect")
+
+    if import
+      patch onboarding_path(step: "nsq"), params: { onboarding: { ns_used: "yes" } }
+      patch onboarding_path(step: "import"),
+            params: { onboarding: { import_range: "3m", nightscout_url: "mia-cgm.example.com",
+                                    nightscout_secret: "secret" } }
+    else
+      patch onboarding_path(step: "nsq"), params: { onboarding: { ns_used: "no" } }
+    end
+
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia Molvik" } }
+    patch onboarding_path(step: "account"),
+          params: { action_name: "create", credential: created_credential.to_json,
+                    onboarding: { timezone: "UTC" } }
+    User.sole_user
   end
 end

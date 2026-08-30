@@ -1094,6 +1094,40 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .link-knowing{padding-top:var(--space-4);border-top:1px solid var(--border-hairline)}
 .link-knowing__head{font-size:var(--fs-13);color:var(--ink-800)}
 
+/* The wizard's choice cards, and the two panels that explain a dead end. */
+.choice{
+  display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;
+  padding:14px 16px;border:1px solid var(--border-hairline);border-radius:var(--radius-md);
+  background:var(--surface-card);cursor:pointer;
+}
+.choice:hover{background:var(--surface-hover)}
+.choice--on{border-color:var(--green-500);background:var(--tint-mint)}
+/* Not refused, just not ready. It still answers, and says why. */
+.choice--muted{opacity:.55}
+.choice__title{font-size:var(--fs-15);color:var(--ink-800)}
+.choice__note{font-size:var(--fs-13);color:var(--ink-400);text-wrap:pretty}
+.choice-form{display:block;width:100%}
+
+.onboard__infobox{margin-top:var(--space-2)}
+.onboard__infobox-title{font-size:var(--fs-15);color:var(--ink-800)}
+.onboard__pills{gap:var(--space-2)}
+.onboard__selflink{align-items:flex-start}
+.onboard__switch{gap:var(--space-2)}
+.onboard__switch input:checked + .chip{background:var(--green-500);border-color:var(--green-500);
+  color:var(--white)}
+/* Which pane shows is a CSS question, not a JavaScript one. */
+.onboard__pane{display:none;width:100%}
+.onboard__selflink:has(#self-qr:checked) .onboard__pane[data-pane="qr"],
+.onboard__selflink:has(#self-link:checked) .onboard__pane[data-pane="link"]{
+  display:flex;flex-direction:column;gap:var(--space-2);align-items:flex-start;
+}
+
+.setup__title{margin:0;font-size:var(--fs-20);color:var(--ink-800);text-wrap:pretty}
+.setup__sub{margin:0;color:var(--ink-500)}
+.setup__note{text-wrap:pretty}
+/* A stalled screen looks stalled rather than pretending to work. */
+.setup--stalled .setup__title,.setup--stalled .setup__sub{color:var(--ink-400)}
+
 .sharing-prompt{align-items:flex-start}
 /* The share panel scrolls both ways on a short viewport: flex-start plus an
    auto margin, rather than centring, so the close button is always reachable. */

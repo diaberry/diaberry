@@ -2,7 +2,13 @@ Rails.application.routes.draw do
   root "diary#show"
 
   # Onboarding is the only reachable surface until an account exists (SPEC §6.1).
-  resource :onboarding, only: [ :show, :update ], controller: "onboarding"
+  resource :onboarding, only: [ :show, :update ], controller: "onboarding" do
+    # The two polled frames, and the two ways out of the setup screen.
+    get  :first_reading
+    get  :setup_progress
+    post :enter
+    post :recheck
+  end
 
   resource :session, only: [ :new, :create, :destroy ] do
     post :options, on: :collection

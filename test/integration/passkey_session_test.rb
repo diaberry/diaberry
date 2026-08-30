@@ -8,7 +8,7 @@ class PasskeySessionTest < ActionDispatch::IntegrationTest
       dob: { dob_day: "14", dob_month: "3", dob_year: "2001" },
       diagnosed: { dx_day: "12", dx_month: "8", dx_year: "2025" },
       units: { units: "mmol" },
-      nightscout: { nightscout_url: "mia-cgm.example.com", nightscout_secret: "secret" }
+      connect: { nightscout_url: "mia-cgm.example.com", nightscout_secret: "secret" }
     })
 
     assert user.present?
@@ -21,9 +21,17 @@ class PasskeySessionTest < ActionDispatch::IntegrationTest
     assert user.nightscout_connection.present?
     assert_equal "ok", user.nightscout_connection.status
 
-    assert_redirected_to onboarding_path(step: "done", created: 1)
+    # The wizard hands over to the setup screen, which is the first session
+    # rather than the last step (SPEC §8.1).
+    assert_redirected_to onboarding_path(step: "setup")
+    assert_nil user.setup_finished_at
+
     follow_redirect!
-    assert_select "span", text: "You are in, Mia."
+    assert_response :success
+
+    post enter_onboarding_path
+    assert_redirected_to root_path
+    assert_not_nil user.reload.setup_finished_at
 
     get diary_path
     assert_response :success
@@ -34,7 +42,7 @@ class PasskeySessionTest < ActionDispatch::IntegrationTest
     post options_passkeys_path
     credential = fake_authenticator.create(challenge: Base64.urlsafe_encode64(SecureRandom.random_bytes(32), padding: false))
 
-    patch onboarding_path(step: "done"), params: { action_name: "create", credential: credential.to_json }
+    patch onboarding_path(step: "account"), params: { action_name: "create", credential: credential.to_json }
 
     assert_response :unprocessable_entity
     assert_equal 0, User.count
@@ -45,7 +53,7 @@ class PasskeySessionTest < ActionDispatch::IntegrationTest
     stub_nightscout
 
     assert_enqueued_with job: BackfillJob do
-      onboard!(steps: { nightscout: { nightscout_url: "mia-cgm.example.com", nightscout_secret: "secret" } })
+      onboard!(steps: { connect: { nightscout_url: "mia-cgm.example.com", nightscout_secret: "secret" } })
     end
   end
 

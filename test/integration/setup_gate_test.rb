@@ -222,15 +222,17 @@ class SetupGateTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # Being signed in is itself authorisation; the success dialog must survive.
-  test "the wizard's success dialog still opens for the person who just finished" do
+  # Being signed in is itself authorisation; the setup screen the wizard hands
+  # over to must survive the gate (SPEC §8.1).
+  test "the setup screen still opens for the person who just finished" do
     gated do
       get setup_path(setup_token)
       onboard!
 
-      get onboarding_path(step: "done", created: 1)
+      get onboarding_path(step: "setup")
 
       assert_response :success
+      assert_nil User.sole_user.setup_finished_at
     end
   end
 end

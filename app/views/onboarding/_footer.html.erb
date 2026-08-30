@@ -4,12 +4,13 @@
       <%= button_to "Set up Diaberry", onboarding_path(step: "welcome"), method: :patch,
             class: "pill pill--primary" %>
     <% else %>
-      <%= link_to "Skip", onboarding_path(step: "name"), class: "link-button" %>
+      <%= link_to "Skip", onboarding_path(step: "treatment"), class: "link-button" %>
     <% end %>
   <% else %>
-    <%# The first question has nowhere to go back to: the step before it is the
-        intro, which moves itself on again the moment it loads. %>
-    <% if step == "name" %>
+    <%# Back is hidden where there is nothing behind: the first question, the
+        dead end, the pick that decides the path, and the two steps that come
+        after the account exists. %>
+    <% if %w[treatment mdi aid account setup].include?(step) %>
       <span></span>
     <% else %>
       <%= button_to "Back", onboarding_path(step: step), method: :patch,
@@ -22,9 +23,11 @@
               params: { action_name: "skip" }, class: "link-button" %>
       <% end %>
 
-      <% if step == "done" %>
+      <% if step == "account" %>
         <%= render "onboarding/create_button", state: state %>
-      <% else %>
+      <%# The choice steps advance on the pick itself, and the setup screen
+          hands over on its own. %>
+      <% elsif !%w[treatment mdi aid setup].include?(step) %>
         <%= submit_tag "Continue", form: "onboarding-step", class: "pill pill--primary",
               data: { disable_with: "Continue" } %>
       <% end %>

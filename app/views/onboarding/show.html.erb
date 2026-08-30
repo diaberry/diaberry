@@ -10,19 +10,24 @@
       <div class="onboard__step <%= "onboard__step--plain" if %w[welcome intro].include?(@step) %>">
         <%= render "shared/flash" %>
 
-        <% unless %w[welcome intro].include?(@step) %>
+        <% unless %w[welcome intro setup].include?(@step) %>
+          <% copy = Onboarding.copy_for(@step, @state) %>
           <div class="onboard__head">
-            <h1><%= Onboarding::COPY.dig(@step, :title) %></h1>
-            <% if (blurb = Onboarding::COPY.dig(@step, :blurb)).present? %>
-              <p><%= blurb %></p>
+            <h1><%= copy[:title] %></h1>
+            <% if copy[:blurb].present? %>
+              <p><%= copy[:blurb] %></p>
             <% end %>
           </div>
         <% end %>
 
-        <%= render "onboarding/steps/#{@step}", state: @state %>
+        <% if @step == "setup" %>
+          <%= render "onboarding/steps/setup", outcome: @outcome %>
+        <% else %>
+          <%= render "onboarding/steps/#{@step}", state: @state %>
+        <% end %>
       </div>
 
-      <% unless %w[welcome intro].include?(@step) %>
+      <% unless %w[welcome intro setup].include?(@step) %>
         <div class="onboard__rule"></div>
       <% end %>
 
@@ -31,7 +36,3 @@
 
   </div>
 </div>
-
-<% if @created %>
-  <%= render "onboarding/created", state: @state %>
-<% end %>

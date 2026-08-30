@@ -1,0 +1,109 @@
+<% if state.default_mode? %>
+  <%# Diaberry is the Nightscout their app uploads to, so there is nothing for
+      them to find: the address and the password are ours to hand over - and
+      nothing to fill in, so Continue posts an empty form and is always live. %>
+  <%= form_with url: onboarding_path(step: "connect"), method: :patch, id: "onboarding-step" do %><% end %>
+
+  <div class="stack stack-4">
+    <div class="source-field">
+      <span class="source-field__label">Address</span>
+      <span class="source__value"><%= UploadCredential.address %></span>
+      <div class="row source-field__actions" data-controller="copy"
+           data-copy-text-value="<%= UploadCredential.address %>">
+        <button type="button" class="pill pill--primary pill--sm" data-action="copy#copy">
+          <span data-copy-target="label">Copy</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="source-field">
+      <span class="source-field__label">Password</span>
+      <span class="source__value"><%= upload_password %></span>
+      <div class="row source-field__actions" data-controller="copy"
+           data-copy-text-value="<%= upload_password %>">
+        <button type="button" class="pill pill--sm" data-action="copy#copy">
+          <span data-copy-target="label">Copy</span>
+        </button>
+      </div>
+    </div>
+
+    <%# Polled rather than static: the moment their first upload lands, this is
+        the only place that can say so (SPEC §8.1). %>
+    <turbo-frame id="first-reading" src="<%= first_reading_onboarding_path %>"
+                 data-controller="poll" data-poll-interval-value="5000"
+                 data-poll-url-value="<%= first_reading_onboarding_path %>">
+      <%= render "onboarding/first_reading", arrived: false %>
+    </turbo-frame>
+
+    <% if setup_link.present? %>
+      <div class="tint-panel stack stack-3 onboard__selflink" data-controller="switcher">
+        <div class="row row-wrap onboard__switch">
+          <%= radio_button_tag "self_link_view", "qr", params[:self] != "link",
+                class: "visually-hidden", id: "self-qr",
+                data: { action: "switcher#pick" } %>
+          <label class="chip" for="self-qr">Scan a code</label>
+          <%= radio_button_tag "self_link_view", "link", params[:self] == "link",
+                class: "visually-hidden", id: "self-link",
+                data: { action: "switcher#pick" } %>
+          <label class="chip" for="self-link">Send a link</label>
+        </div>
+
+        <div class="onboard__pane" data-switcher-target="pane" data-pane="qr">
+          <% qr = Install::QrCode.for(setup_link) %>
+          <svg class="share-qr" width="150" height="150"
+               viewBox="0 0 <%= qr.size %> <%= qr.size %>" shape-rendering="crispEdges"
+               role="img" aria-label="A QR code that sets up <%= state.aid_name %>">
+            <rect width="<%= qr.size %>" height="<%= qr.size %>" fill="var(--white)"/>
+            <path d="<%= qr.path %>" fill="var(--ink-800)"/>
+          </svg>
+          <span class="meta">Point the other device's camera at this. It carries the address and the password together.</span>
+        </div>
+
+        <div class="onboard__pane" data-switcher-target="pane" data-pane="link">
+          <div class="source-field">
+            <span class="source__value"><%= setup_link.sub(%r{\Ahttps?://}, "") %></span>
+            <div class="row source-field__actions" data-controller="copy"
+                 data-copy-text-value="<%= setup_link %>">
+              <button type="button" class="pill pill--sm" data-action="copy#copy">
+                <span data-copy-target="label">Copy</span>
+              </button>
+            </div>
+          </div>
+          <span class="meta">Message this to yourself. Opening it on the other device shows the address and the password there, so you never type either one.</span>
+        </div>
+      </div>
+
+      <%= link_to "Hide this", onboarding_path(step: "connect"), class: "link-button" %>
+    <% else %>
+      <%= link_to "Set it up from another device", onboarding_path(step: "connect", self: "qr"),
+            class: "link-button" %>
+    <% end %>
+
+    <%= button_to "I already use Nightscout and want to try Diaberry alongside it",
+          onboarding_path(step: "connect"), method: :patch,
+          params: { onboarding: { source_mode: "sidecar" }, action_name: "stay" },
+          class: "link-button", form_class: "choice-form" %>
+  </div>
+<% else %>
+  <%# Reading someone else's Nightscout. We never write to it, and the step
+      says so before asking for anything. %>
+  <%= form_with url: onboarding_path(step: "connect"), method: :patch, id: "onboarding-step",
+        class: "stack stack-3" do %>
+    <label class="field">
+      <span>Nightscout URL</span>
+      <%= text_field_tag "onboarding[nightscout_url]", state.nightscout_url, class: "input",
+            placeholder: "https://mysite.herokuapp.com", inputmode: "url", autofocus: true,
+            autocapitalize: "off", spellcheck: false %>
+    </label>
+
+    <label class="field">
+      <span>Password</span>
+      <%= password_field_tag "onboarding[nightscout_secret]", state.nightscout_secret,
+            class: "input", placeholder: "Your Nightscout password", autocomplete: "off" %>
+    </label>
+  <% end %>
+
+  <%= button_to "Send straight to Diaberry instead", onboarding_path(step: "connect"),
+        method: :patch, params: { onboarding: { source_mode: "default" }, action_name: "stay" },
+        class: "link-button", form_class: "choice-form" %>
+<% end %>

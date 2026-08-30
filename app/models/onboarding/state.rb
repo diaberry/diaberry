@@ -4,12 +4,16 @@ module Onboarding
   class State
     SESSION_KEY = "onboarding".freeze
 
-    STEPS = %w[welcome intro name photo dob diagnosed units target nightscout done].freeze
+    # Sixteen steps; a person sees eleven to fifteen of them, depending on the
+    # path they take (SPEC §8.1).
+    STEPS = %w[welcome intro treatment mdi aid connect nsq import
+               name photo dob diagnosed units target account setup].freeze
 
     # The steps that carry a question; the progress ring counts these.
-    FIRST_QUESTION = "name".freeze
+    FIRST_QUESTION = "treatment".freeze
 
     ATTRIBUTES = %i[
+      treatment aid_app source_mode upload_credential_id ns_used import_range
       name photo_signed_id dob_day dob_month dob_year dx_day dx_month dx_year
       units low_mgdl high_mgdl nightscout_url nightscout_secret nightscout_auth_kind
       nightscout_status nightscout_empty nightscout_timezone timezone webauthn_id
@@ -61,6 +65,15 @@ module Onboarding
 
     def diagnosed_given? = [ dx_day, dx_month, dx_year ].any?(&:present?)
 
+    def default_mode? = source_mode == "default"
+
+    def pens? = treatment == "mdi"
+
+    def aid_label = User::AID_LABELS[aid_app]
+
+    # The name to put inside a sentence, the way `User#aid_name` does.
+    def aid_name = aid_app.in?(%w[trio loop androidaps]) ? aid_label : "your AID app"
+
 
 
     def mgdl? = Glucose::Units.mgdl?(units)
@@ -94,21 +107,64 @@ module Onboarding
       (index - questions_start).to_f / (STEPS.length - 1 - questions_start)
     end
 
-    def next_step(step) = STEPS[[ step_index(step) + 1, STEPS.length - 1 ].min]
-    def previous_step(step) = STEPS[[ step_index(step) - 1, 0 ].max]
+    # The steps this person actually sees. Pens is a dead end - there is nothing
+    # after it worth walking to - and the two Nightscout questions only exist
+    # for someone whose app uploads to us directly.
+    def visible_steps
+      @visible_steps ||= STEPS.reject { hidden?(it) }
+    end
+
+    def next_step(step)
+      path = visible_steps
+      index = path.index(step)
+      return path.last if index.nil?
+      path[[ index + 1, path.length - 1 ].min]
+    end
+
+    def previous_step(step)
+      path = visible_steps
+      index = path.index(step)
+      return path.first if index.nil?
+      path[[ index - 1, 0 ].max]
+    end
 
     # Continue is refused until the step has what it needs.
     def complete?(step)
       case step
+      when "treatment" then treatment.present?
+      when "aid" then source_mode.present?
+      # Default mode has nothing to type here: the address and the password are
+      # ours to hand over, not theirs to find.
+      when "connect" then default_mode? || nightscout_credentials?
+      when "nsq" then ns_used.present?
+      when "import" then import_range == "none" ||
+                          (import_range.present? && nightscout_credentials?)
       when "name" then name.present?
       # Every report carries this, so the wizard asks rather than offering to
       # move past it. When you were diagnosed is not the same: plenty of people
       # do not know the day, and a required field would make them invent one.
       when "dob" then date_of_birth.present?
-      when "nightscout" then nightscout_url.present? && nightscout_status == "ok"
       else true
       end
     end
+
+    def nightscout_credentials? = nightscout_url.present? && nightscout_secret.present?
+
+    private
+
+    def hidden?(step)
+      # Pens ends the wizard: everything past its own step is unreachable.
+      return true if pens? && STEPS.index(step) > STEPS.index("mdi")
+      return true if !pens? && step == "mdi"
+
+      case step
+      when "nsq" then !default_mode?
+      when "import" then !default_mode? || ns_used != "yes"
+      else false
+      end
+    end
+
+    public
 
     def summary
       [

@@ -1,6 +1,29 @@
 module Onboarding
-  # Every line of copy the wizard shows, kept in one place.
+  # Every line of copy the wizard shows, kept in one place (SPEC §8.1).
+  #
+  # No step count anywhere: "6 quick questions" was never true, because how
+  # many you see depends on the path you take.
   COPY = {
+    "treatment" => {
+      title: "How do you take your insulin?",
+      blurb: "This decides whether Diaberry can be any use to you."
+    },
+    "mdi" => {
+      title: "Diaberry cannot help you yet.",
+      blurb: "Diaberry reads from Automated Insulin Delivery apps (Trio, Loop, AndroidAPS) today only. Pens might come in the future. Leave your email and we will tell you the day it happens."
+    },
+    "aid" => {
+      title: "Which AID app you use right now?",
+      blurb: ""
+    },
+    "nsq" => {
+      title: "Have you used Nightscout before?",
+      blurb: "Your AID app only sends from today onwards. Anything older would be sitting in Nightscout."
+    },
+    "import" => {
+      title: "How much of your history should we bring over?",
+      blurb: "Nightscout is holding everything you have uploaded so far."
+    },
     "name" => {
       title: "What is your name?",
       blurb: "So your reports have your name on them."
@@ -18,20 +41,39 @@ module Onboarding
       blurb: "We will put it on your clinic reports too. A rough date is fine."
     },
     "units" => {
-      title: "How do you read your glucose?",
+      title: "How do you read your sugar?",
       blurb: "Pick the one your meter shows."
     },
     "target" => {
       title: "What is your range?",
       blurb: "The numbers your nurse told you to stay between. You can change them later."
     },
-    "nightscout" => {
-      title: "Where are your readings?",
-      blurb: "If you use Nightscout, paste the link and we will fetch them."
+    "account" => {
+      title: "One last thing: a way back in.",
+      blurb: "A passkey is how you open Diaberry again, on this device and on the next one."
     },
-    "done" => {
-      title: "All done.",
-      blurb: "Your last three months are on their way in."
-    }
+    "setup" => { title: "", blurb: "" }
   }.freeze
+
+  # Where each app hides the Nightscout settings. AndroidAPS never reaches this
+  # step, because it cannot upload to us yet (§9.1 item 5).
+  CONNECT_BLURBS = {
+    "trio" => "In Trio: Settings → Services → Nightscout.",
+    "loop" => "In Loop: Settings → Services → Nightscout."
+  }.freeze
+  CONNECT_FALLBACK = "Wherever your app asks to connect Nightscout.".freeze
+
+  SIDECAR_CONNECT = {
+    title: "Where is your Nightscout?",
+    blurb: "We will not touch a thing in there. Diaberry will just read your Nightscout as follower. And you can directly connect your AID app later."
+  }.freeze
+
+  # The connect step is the one whose words depend on the path taken.
+  def self.copy_for(step, state)
+    return COPY.fetch(step, { title: "", blurb: "" }) unless step == "connect"
+    return SIDECAR_CONNECT unless state.default_mode?
+
+    { title: "Connect #{state.aid_name}.",
+      blurb: "#{CONNECT_BLURBS.fetch(state.aid_app, CONNECT_FALLBACK)} Paste the address and the password, then turn Upload on." }
+  end
 end

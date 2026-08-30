@@ -1,0 +1,28 @@
+<%# Picking an app puts you in Default mode, where Diaberry is the thing your
+    app uploads to. AndroidAPS cannot do that yet, so it says so rather than
+    letting someone find out later. %>
+<div class="stack stack-3">
+  <% [ [ "trio", "Trio" ], [ "loop", "Loop" ], [ "androidaps", "AndroidAPS" ],
+       [ "other", "Other AID System" ] ].each do |key, label| %>
+    <% blocked = key == "androidaps" %>
+    <%= button_to onboarding_path(step: "aid"), method: :patch,
+          params: { onboarding: { aid_app: key },
+                    action_name: ("stay" if blocked) }.compact,
+          class: class_names("choice", "choice--muted" => blocked),
+          form_class: "choice-form" do %>
+      <span class="choice__title"><%= label %></span>
+    <% end %>
+  <% end %>
+</div>
+
+<% if state.aid_app == "androidaps" %>
+  <div class="tint-panel onboard__infobox">
+    <span class="meta">Not available yet but you can use Diaberry on the side with Nightscout and you will get notified once AndroidAPS is supported</span>
+  </div>
+<% end %>
+
+<%# The way forward for an AndroidAPS user, and for anyone who wants to try
+    Diaberry without changing what their app points at. %>
+<%= button_to "Give Diaberry a test drive first, via Nightscout", onboarding_path(step: "aid"),
+      method: :patch, params: { onboarding: { source_mode: "sidecar" } },
+      class: "link-button", form_class: "choice-form" %>

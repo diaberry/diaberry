@@ -74,11 +74,20 @@ module ActionDispatch
     end
 
     # Walks the wizard and finishes it with a passkey; leaves you signed in.
-    def onboard!(name: "Mia Molvik", steps: {})
+    # Walks the wizard and finishes it with a passkey. `mode:` picks the path:
+    # `sidecar` reads a Nightscout, `default` is the app uploading to us.
+    def onboard!(name: "Mia Molvik", mode: "sidecar", steps: {})
+      patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+      if mode == "default"
+        patch onboarding_path(step: "aid"), params: { onboarding: { aid_app: "trio" } }
+      else
+        patch onboarding_path(step: "aid"), params: { onboarding: { source_mode: "sidecar" } }
+      end
+
       patch onboarding_path(step: "name"), params: { onboarding: { name: name } }
       steps.each { |step, fields| patch onboarding_path(step: step), params: { onboarding: fields } }
 
-      patch onboarding_path(step: "done"),
+      patch onboarding_path(step: "account"),
             params: { action_name: "create", credential: created_credential.to_json,
                       onboarding: { timezone: "Europe/Oslo" } }
       User.sole_user

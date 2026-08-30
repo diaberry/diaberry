@@ -5,8 +5,10 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     with_virtual_authenticator do
       onboard_in_browser
 
-      assert_text "You are in, Mia."
-      click_on "Open my diary"
+      # The wizard hands over to the setup screen, which is the first session
+      # rather than the last step.
+      assert_text "Still waiting on Trio."
+      click_on "Enter Diaberry"
 
       assert_current_path root_path
       assert_selector ".tabs a[aria-current=page]", text: "Diary"
@@ -19,9 +21,9 @@ class OnboardingFlowTest < ApplicationSystemTestCase
   test "the second visit needs the passkey, and the passkey works" do
     with_virtual_authenticator do
       onboard_in_browser
-      assert_text "You are in, Mia."
+      assert_text "Still waiting on Trio."
 
-      click_on "Open my diary"
+      click_on "Enter Diaberry"
       assert_current_path root_path
 
       forget_this_browser
@@ -39,7 +41,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
   test "onboarding is gone once the account exists" do
     with_virtual_authenticator do
       onboard_in_browser
-      click_on "Open my diary"
+      click_on "Enter Diaberry"
     end
 
     visit onboarding_path

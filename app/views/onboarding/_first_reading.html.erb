@@ -1,0 +1,11 @@
+<%# Nothing here fetches on its own: the frame is polled, and this is what it
+    answers with (SPEC §8.1). %>
+<turbo-frame id="first-reading">
+  <span class="meta">
+    <% if arrived %>
+      Your first reading is in.
+    <% else %>
+      If the credentials are correct, your first reading will arrive in around 15 minutes. Waiting for the first reading.
+    <% end %>
+  </span>
+</turbo-frame>
