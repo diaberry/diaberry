@@ -27,6 +27,28 @@ class SecurityTest < ActionDispatch::IntegrationTest
   # every inline script on the page is blocked and the app quietly stops
   # working. A page with no session at all - the ones a share link opens - is
   # where that bites (SPEC §6.2, §8.10).
+  # Everything a share made possible goes with the account, credentials first:
+  # an erase that left a working address behind would be the worst kind of
+  # failure, because the person would believe they had finished (SPEC §6.5).
+  test "erasing the account leaves no share, link, credential or ring-buffer row" do
+    user = User.sole_user || create_user
+    user.update!(source_mode: "default")
+    Current.user = user
+    Share.mint!(name: "Mum", kind: "person")
+    device, = Share.mint!(name: "Kitchen display", kind: "device", icon: "display")
+    RevealLink.mint!(kind: "share_setup", share: device)
+    RevealLink.mint!(kind: "upload_setup", secret: "kq7f-8w2d-3m2p", app_label: "Trio")
+    UploadCredential.mint!(claimed: true)
+    DeviceStatusDocument.create!(recorded_at: 1.minute.ago, source_uid: "ds",
+                                 document: { "device" => "Trio" })
+
+    Account.erase!
+
+    [ Share, RevealLink, UploadCredential, DeviceStatusDocument ].each do |model|
+      assert_equal 0, model.count, "#{model.name} should be empty"
+    end
+  end
+
   test "a page with no session still gets a usable CSP nonce" do
     user = User.sole_user || create_user
     user.update!(source_mode: "default")

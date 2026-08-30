@@ -4,6 +4,10 @@ class CleanupJob < ApplicationJob
   KEEP_FINISHED_FOR = 2.days
   KEEP_FAILED_FOR = 30.days
 
+  # An expired reveal link is still what a share row reads to say "ran out 20
+  # Aug", so it outlives its own expiry by a month rather than going with it.
+  KEEP_SPENT_LINKS_FOR = 30.days
+
   def perform
     prune_finished_jobs
     prune_failed_jobs
@@ -13,9 +17,32 @@ class CleanupJob < ApplicationJob
     # (SPEC §6.1).
     Device.expired.delete_all
     ActiveStorage::Blob.unattached.where(created_at: ..1.day.ago).find_each(&:purge_later)
+
+    forget_expired_setup_secrets
+    prune_spent_links
+    Beacon::PendingCredential.discard_if_abandoned!
+    # Belt and braces: the ring buffer prunes itself on every write, so this
+    # only matters on an instance nothing has uploaded to for a while
+    # (SPEC §3.14).
+    Beacon::RingBuffer.prune
   end
 
   private
+
+  # The upload password is stored nowhere else, so a `/s/` link carries it for
+  # its seven-day life (SPEC §3.16). Once the link is spent the password has no
+  # business still being on the row. `update_all` would write past the
+  # encryption, so each row is saved properly.
+  def forget_expired_setup_secrets
+    RevealLink.where(kind: "upload_setup")
+              .where.not(secret: nil)
+              .where(expires_at: ...Time.current)
+              .find_each { it.update!(secret: nil) }
+  end
+
+  def prune_spent_links
+    RevealLink.where(expires_at: ...KEEP_SPENT_LINKS_FOR.ago).delete_all
+  end
 
   def prune_finished_jobs
     return unless defined?(SolidQueue::Job)

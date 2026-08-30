@@ -1187,9 +1187,11 @@ Unit-test every rule against hand-built reading fixtures (§12).
 | `BackfillJob` | `backfill` (concurrency 1) | onboarding completes; "Check again" on empty source | §5.4 walk, progress in Solid Cache |
 | `SyncNightscoutJob` | `default` | recurring every 6 h + manual Refresh; skipped if a backfill is running | §5.5 |
 | `RecomputeDayStatsJob` | `low` | target-range save; timezone change task | batch-recompute stale `day_stats` |
-| `CleanupJob` | `low` | recurring daily | prune Solid Queue finished jobs, Active Storage orphans |
+| `CleanupJob` | `low` | recurring daily | prune Solid Queue finished jobs, Active Storage orphans, expired device sessions; **null the `secret` on spent `upload_setup` links** (§3.16); **delete reveal links 30 days past expiry** (an expired link is what a share row reads to say *ran out 20 Aug*, so it outlives its own expiry); **discard an abandoned pending credential and everything it let in** (`Beacon::PendingCredential`, §3.13); prune the devicestatus ring buffer belt-and-braces (§3.14) |
 
 Both Nightscout jobs share one concurrency semaphore (`key: "nightscout"`, `duration: 2.hours`). The duration is what a semaphore left behind by a killed process costs: it has to outlast the slowest real run — a backfill is minutes, even paging years of history — and expire well inside the six hours between syncs, or one killed run would block the next scheduled sync for its whole slot.
+
+**The loop light's staleness is computed on read, never swept** (§7.2), and so is a share's state (§3.15). Nothing about "has this gone quiet" is a row a job could fail to update: a nightly sweep that died would leave a live address behind or a green light over a dead loop, and both are worse failures than the job itself.
 
 Solid Queue runs inside Puma (`plugin :solid_queue` / `SOLID_QUEUE_IN_PUMA=true`) — one process on the VPS, no separate worker.
 
@@ -1273,14 +1275,16 @@ README covers: restoring, storing the boot secret (`SECRET_KEY_BASE`; `master.ke
 
 ## 14. Explicitly out of scope
 
-- **Multi-user anything** — one account, by design and by guard.
+- **Multi-user anything** — one account, by design and by guard. Sharing (§8.9) adds no accounts: a share is a credential, not a person who can sign in.
 - **In-app update button** ("Version 2.5.0 is ready") — replaced by deploy-based updates.
-- **Sharing/viewer lists** — sharing is Nightscout's job.
 - **Synthetic data in production** — the generator lives only in the dev seed task.
-- **Writing anything back to Nightscout** — Diaberry is strictly read-only toward Nightscout.
-- **Alarms/notifications** — Nightscout's job; Diaberry is the reflective layer, not the real-time one.
+- **Writing anything back to Nightscout** — Diaberry is strictly read-only toward Nightscout, and always will be. Law 4: the server never initiates. It answers what is asked of it and reaches out to nothing.
+- **Alarms/notifications** — **alarms belong to the follower's app.** Diaberry serves the data and raises none, which is what `status.json` says with every alarm flag false (§4.6), and what the invite page promises the person receiving it.
+- **The sharing-failure status line** — *"Something is wrong on Diaberry's side…"* with a *Contact support* button. Deferred 2026-08-29: the server cannot see its own unreachability honestly, and there is no support destination to send anyone to (§7.2).
 - **Dark mode** — the design is a deliberate single (light, paper-warm) theme.
 - **True E2EE** — see §6.4; the README states the actual guarantees.
+
+**No longer out of scope**, as of 2.0: Diaberry **accepts uploads** (Default mode, §5.10) and **serves followers** (Default mode, §5.11). Both are read-only in the direction that matters — the write door takes what an AID sends and the read door hands it on, and neither ever reaches out to anything.
 
 ---
 

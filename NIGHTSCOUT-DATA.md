@@ -18,6 +18,7 @@ SPEC is the intent.
 | adding a new collection | [§2](#2-query-semantics--the-dangerous-part), then the relevant §3–§6 |
 | wondering if Trio's SMBs are handled | [§5](#5-treatments--insulin-carbs-everything-else) — yes, verified |
 | debugging "why is there no history" | [§2](#2-query-semantics--the-dangerous-part), [§8 retention](#8-volume-and-retention) |
+| working on Diaberry's **own** two doors | **`BEACON-DATA.md`** — the mirror of this file. This one records what a real Nightscout gave us; that one records what real phones send *us*, and what they do with what we answer. |
 
 **The three findings that matter most:**
 

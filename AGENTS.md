@@ -6,6 +6,7 @@ Diaberry is a self-hosted, single-account diabetes diary: Ruby on Rails 8 + SQLi
 
 - **`SPEC.md` is the specification** — architecture, schema, glucose math, the Nightscout protocol, the security model, and per-screen behavior. Read the relevant section before changing anything substantive. Code comments cite it as `SPEC §x.y`; its section numbers are stable — never renumber them, and update the document when the code and it drift.
 - **`NIGHTSCOUT-DATA.md` is field-level evidence** — what a real Nightscout actually returns, probed against a live instance: collection shapes, cadence, retention, and which query filters silently do nothing. Read it before touching `Nightscout::*` or adding a collection. It records observations; SPEC records intent, and they disagree in places on purpose.
+- **`BEACON-DATA.md` is the same kind of evidence for Diaberry's own two doors** — what Trio and Loop actually send to `/api/v1/*`, and what follower apps do with `/b/<token>/api/v1/*`. Read it before touching `Beacon::*`. It is a checklist until real phones have been pointed at it; nothing in it is measured until its box is ticked.
 - **`README.md` is the operator's manual** — install, backups, recovery, updating, and the honest security posture. Keep it truthful when behavior changes.
 
 ## Working rules

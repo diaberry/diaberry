@@ -17,11 +17,12 @@ module Account
     def claimed? = Passkey.exists?
 
     # Everything, in one place, so there is no chance of leaving a table behind.
+    # Children before parents, credentials before the account they belong to,
+    # and the account last.
     ERASED_IN_ORDER = [
       DayTag, DayStat, GlucoseReading, Treatment, OnBoardSample, DeviceStatusDocument,
-      BasalProfile,
-      Question, Appointment, Report, Tag, Device, Passkey, NightscoutConnection,
-      RevealLink, Share, UploadCredential, User
+      BasalProfile, RevealLink, Share, UploadCredential,
+      Question, Appointment, Report, Tag, Device, Passkey, NightscoutConnection, User
     ].freeze
 
     # Removes the account and every day of data in it, then reclaims the space

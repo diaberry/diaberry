@@ -199,9 +199,46 @@ which is already total access to the machine, so it widens nothing.
 
 ---
 
-## Connecting Nightscout
+## Where the data comes from: Default and Sidecar
 
-The setup wizard asks for it. Afterwards: **Profile → Where my data comes from**.
+Diaberry can get your readings two ways, and **Profile → Where my data comes
+from** switches between them at any time.
+
+**Default** is the one to want. Diaberry *is* the Nightscout your looping app
+uploads to — you paste an address and a password into Trio, Loop or AndroidAPS,
+turn Upload on, and readings arrive within a few minutes of your app sending
+them. There is no Nightscout in the picture at all. This is also the only mode
+that can share with anyone, because sharing needs data of Diaberry's own to
+serve.
+
+**Sidecar** reads a Nightscout you already run, every six hours, and never
+writes a thing to it. It is the way to try Diaberry without changing anything:
+your setup keeps working exactly as it does now.
+
+### Switching, either way
+
+Going to Default gives you an upload password, shown once. Your Nightscout
+connection is **kept, reading**, until your app's first upload arrives — then
+both run together for a week, in case anything else still writes to that
+Nightscout (a second uploader, a bridge, a pump service). After the week
+Diaberry deletes the address and secret, which is why coming back to Sidecar
+later means entering them again. **Stop reading now** in the Manage panel ends
+the overlap early.
+
+Going back to Sidecar keeps your upload password and your list of people and
+devices; they simply stop being served until you switch back.
+
+### What turning Nightscout off turns off
+
+If you move to Default and stop running Nightscout, you also stop having: its
+own reports and plugins, its careportal, its Dexcom and Libre bridge uploaders,
+and its Tidepool feed. Diaberry replaces the diary and the sharing, not those.
+If you use any of them, stay in Sidecar or keep both running.
+
+### Connecting a Nightscout (Sidecar)
+
+The setup wizard asks for it. Afterwards: **Profile → Where my data comes from
+→ Manage**.
 
 Paste the address and your API secret (or an access token — Diaberry works out
 which you gave it). Saving runs a live check, so a wrong secret is reported
@@ -222,6 +259,64 @@ Nightscout instances vary more than their docs suggest. Diaberry probes yours
 once and adapts: which entries endpoint actually returns data, and whether the
 date filters work at all. If they do not, it falls back to fetching one large
 page and slicing it locally.
+
+---
+
+## Sharing: Who's looking out for me
+
+Default mode only, because sharing needs an address of Diaberry's own to serve.
+**Profile → Who's looking out for me** adds two kinds of link.
+
+**A person** — a partner, a parent — gets an **invite**: one link you send
+however you like. Opening it once gives them an address and a password to paste
+into a follower app on their own phone. It expires in a week if nobody opens it,
+and once opened it stays readable **on that phone for fifteen minutes** and
+nowhere else, so a forwarded message is worth nothing.
+
+**A device** — a display on the wall, a spare phone, a watch — gets the address
+and the password directly, because that is what its settings screen asks for.
+*Set it up from another device* turns them into a QR code or a link you can
+message to yourself, so you never type either one.
+
+The apps that have been tried: **Zukka** (iPhone), **Sweet Dreams** (iPhone),
+**Nightwatch** (Android). Anything that supports "Nightscout" should work.
+
+### What a share can and cannot do
+
+Whoever holds a link can read your glucose, your insulin and your carbs.
+**Your notes, your tags and your questions stay yours** — there is no route
+that could serve them. Nothing they do can reach your pump, and they cannot see
+when you look. Alarms come from their app, not from Diaberry, which raises none.
+
+**A share link is like a house key: anyone holding it can look, and you can
+change the lock in one tap.** The address *is* the password — that is what lets
+a follower app need nothing but one string, and it is the trade you are making.
+Turning a link off takes effect on the next request. A link that has fetched
+nothing for thirty days turns itself off; so does a device link that never
+connected in its first week.
+
+### Reachability, and the uncomfortable sentence
+
+The loop uploads from anywhere and the follower fetches from anywhere, so
+sharing needs a **public HTTPS address**, or everyone involved on the same
+tailnet. An install reachable only at `diaberry.localhost` can be followed from
+that machine and nowhere else, and *Add a person* says so rather than minting a
+link that will never work.
+
+**If someone depends on this link at night, run Diaberry somewhere that stays
+up.** A diary that is offline for a day costs you nothing; a follower who
+believes no news is good news is a different kind of thing entirely.
+
+### What a reverse proxy sees
+
+Diaberry keeps share tokens out of its own logs — they are moved into a
+filtered query parameter before anything writes a line. **A reverse proxy in
+front of it will not do that.** Nginx, Caddy and Cloudflare all log the full
+request path by default, and the full path contains the token. If you put one
+in front, either turn its access log off or filter `/b/` paths out of it.
+
+Shares are not in your export, for the same reason: a copy of your data should
+not be a working set of keys to it.
 
 ---
 
@@ -399,7 +494,17 @@ that no inline styles are needed.
 **At rest.** The fields that turn "someone's CGM numbers" into "this identified
 person's medical record" are encrypted with Active Record Encryption: your name,
 your date of birth, the Nightscout URL and secret, your questions, what you
-asked at each visit and what was agreed, and the questions frozen into a report.
+asked at each visit and what was agreed, the questions frozen into a report, the
+names of the people you share with and the links that reach them, and the whole
+of what your loop uploads about itself.
+
+**Two more credentials, in Default mode.** The **upload password** your app
+uses is never stored — what is kept is a hash of the two forms an app can send
+it in, so a stolen database cannot be replayed as a login. Rotating it takes
+effect immediately, and uploads stop until the new one is pasted in. **Share
+tokens** are stored, encrypted, because the panel has to be able to show you an
+address again; they are looked up by a hash of themselves. Neither is in your
+export.
 
 **The readings themselves are not column-encrypted**, and that is a deliberate
 trade. Encrypting half a million rows would break the SQL aggregation that keeps
