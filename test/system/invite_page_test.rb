@@ -37,6 +37,33 @@ class InvitePageTest < ApplicationSystemTestCase
     assert_no_selector ".link-field", visible: true
   end
 
+
+  # The same sequence runs on the pages that set up your own devices.
+  test "the setup page walks the same two steps" do
+    UploadCredential.mint!(claimed: true)
+    _link, token = RevealLink.mint!(kind: "upload_setup", secret: "kq7f-8w2d-3m2p",
+                                    app_label: "Trio")
+
+    visit "/s/#{token}"
+
+    assert_selector "h1", text: "Connect Trio to Diaberry."
+    click_on "Show me what to do"
+
+    assert_selector "h1", text: "Two things and you're done."
+    grant_clipboard
+
+    address, password = all(".link-field")
+    assert password.find("button").disabled?
+
+    address.find("button").click
+    assert_not password.find("button").disabled?
+
+    password.find("button").click
+
+    assert_selector "h1", text: "That is everything Trio needs."
+    assert_text "Nothing Diaberry does can reach your pump."
+  end
+
   private
 
   def grant_clipboard

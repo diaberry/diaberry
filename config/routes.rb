@@ -133,6 +133,13 @@ Rails.application.routes.draw do
   get  "i/_",        to: "beacon/invites#show",   as: :invite
   post "i/_/reveal", to: "beacon/invites#reveal", as: :reveal_invite
 
+  # `/s/` is the app that uploads, `/d/` a screen that follows. One controller:
+  # the job is the same two values pasted into a settings screen.
+  get "s/_", to: "beacon/setup_links#show", as: :upload_setup_link, defaults: { prefix: "s" }
+  get "d/_", to: "beacon/setup_links#show", as: :share_setup_link, defaults: { prefix: "d" }
+  post ":prefix/_/reveal", to: "beacon/setup_links#reveal", as: :reveal_setup_link,
+       constraints: { prefix: /[sd]/ }
+
   # PWA
   get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
   get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker

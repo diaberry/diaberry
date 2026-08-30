@@ -1139,6 +1139,12 @@ A `<dialog>` the profile renders open when `?panel=<share id>`, so closing it is
 
 The reveal is a `POST` carrying the token in the query string (the middleware only rewrites the bare link path), and it is refused unless the link is still at `intro` — a double tap must not move the fifteen minutes or unbind the browser that already has them.
 
+**The self-link pages — `/s/<token>` and `/d/<token>`.** One controller and one design, because the job is the same: two values pasted into a settings screen. `/s/` is the app that uploads to Diaberry; `/d/` is a screen that follows it. The same five states and the same one-green-button sequence, with the crumb trail per app (`Trio → Settings → Services → Nightscout`, `Loop → …`, else `Your app → Settings → Nightscout`) and **two words swapped** on `/d/` so the sentences stay true on a follower device: the crumb reads *Your device*, and the intro says *"You are on the device that will follow you."*
+
+- `/s/` names the AID from `User#aid_label`, falling back to the link's own `app_label` — **it works before any account exists**, which is the point: the wizard mints this link so the phone can be uploading before the last question is answered (§3.13). What it reveals is the upload password, which is stored nowhere else and lives on the link for its seven-day life.
+- `/d/` names the screen the owner named, and reveals that share's `/b/` address and token.
+- A link of the *other* kind reads exactly like one that never existed: an invite cannot be opened as a setup page, and opening it as one does not spend it.
+
 ---
 
 ## 9. Insights catalogue

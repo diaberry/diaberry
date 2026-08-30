@@ -1087,6 +1087,10 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .link-field--waiting{opacity:.5}
 .link-field--taken .link-field__value{color:var(--ink-400)}
 
+.link-crumbs{font-size:var(--fs-13);color:var(--ink-700);background:var(--tint-cool);
+  border-radius:var(--radius-sm);padding:8px 10px}
+.link-page__glyph{display:inline-flex}
+
 .link-knowing{padding-top:var(--space-4);border-top:1px solid var(--border-hairline)}
 .link-knowing__head{font-size:var(--fs-13);color:var(--ink-800)}
 
