@@ -628,6 +628,47 @@ Where the on-board numbers come from (§3.6b, §4.8). Field-level evidence in `N
 
 **Default → Sidecar.** `to_sidecar!` flips the mode and nothing else. The `upload_credentials` row stays (the write door refuses uploads in Sidecar with 401, §5.10) and the `shares` rows stay listed but are not served (§5.11), so trying the other mode and changing your mind costs nothing. A person coming back this way re-enters a Nightscout address and secret, because the previous overlap deleted them.
 
+### 5.10 The write door — `/api/v1/*`
+
+In Default mode Diaberry **is** the Nightscout the AID is configured with, so this speaks Nightscout's dialect exactly. `Beacon::WriteDoorController < Beacon::DoorController` (an `ActionController::API`: no session, no CSRF, no layout, no `Authentication` concern) owns every `/api/v1/*` route, at the origin root — both clients discard any site path and build URLs from scheme, host and port. What the two clients actually send is evidenced in `BEACON-DATA.md`, the way §5 is evidenced by `NIGHTSCOUT-DATA.md`.
+
+**Auth on every request, GETs included.** `api-secret` (the SHA-1 or SHA-512 hex of the password, §6.6) or `?secret=`, verified by `UploadCredential.authenticate`. Anything else is `401 {"status":401,"message":"Unauthorized","description":"Invalid/Missing"}`. In **Sidecar the door is shut, not absent** — every request 401s, because an app still pointed here after a switch back should be told its password is no good rather than left believing its readings are landing. While `User.none?` a **pending** credential authenticates (§3.13), so the AID can be uploading before the wizard finishes.
+
+**Two shapes the clients demand, and neither gets to be almost right:**
+- **Loop treats a POST as failed unless the answer is a JSON array of the same length, in the same order, each element carrying a string `_id`** — 201 and 204 are failures, and it re-sends the whole batch on the next trigger until it gets one. So every write echoes the documents it was handed, whether or not there was a row to put them in: an `mbg` fingerstick is not a sensor reading and is still answered for.
+- **Trio needs exactly 200 from a profile POST** and reads nothing else.
+
+`Beacon::Intake` does the work, one instance per request, all writes in one transaction: a hundred entries is one upload as far as the client is concerned, and half of it landing is worse than none. Every accepted write ends with `DayStat.recompute` for the touched days, `UploadCredential#saw_upload!`, and `Beacon::ModeSwitch.first_upload_arrived!` (§5.9).
+
+**Deletes are never a mass delete.** `DELETE /treatments/:id` resolves by `source_uid`; `find[id][$eq]` resolves through `json_extract(raw, '$.id')` (Trio's own `id`, §5.6); `find[created_at][$eq]` by instant; a query we do not recognise removes **nothing**, because the alternative is an unrecognised filter emptying the diary.
+
+**Limits.** Bodies over **2 MB** → 413. `rate_limit` 300/minute per address. A wrong secret costs the address that sent it: **ten failures in a minute** and it is refused for a minute (`Beacon::FailureCounter`) — Nightscout's own answer is five seconds of sleep per failure, which spends a server thread on the attacker's behalf. Every response is `Cache-Control: no-store`, and JSON whatever `Accept` says. Anything else under `/api/v1` is `404 {"status":404,"message":"Not Found"}`, never an HTML page.
+
+> The action behind `/api/v1/status` is called `site_status`. `ActionController::Metal` already defines `status`, so Rails excludes it from `action_methods` and would never dispatch to it.
+
+### 5.11 The read door — `/b/:token/api/v1/*`
+
+Default mode only. `Beacon::ReadDoorController` shares `Beacon::ServesCollections` with the write door, because a follower app cannot tell which one it is talking to and must not have to.
+
+**The path is the credential.** `Share.authenticate(token)` — digest lookup, constant-time compare, then `servable?` (§3.15). `Beacon::TokenToQuery` (§6.6) has already moved the token into the query string before routing, so nothing logs it. `api-secret`, `?token=`, `?secret=` and `Authorization` are **ignored, never rejected** — a follower app sends whatever its settings screen collected, and refusing it would be a support problem for no gain.
+
+**Every refusal is `404`.** A removed share, a dormant one, a device that never connected, an owner in Sidecar, and a token that never existed are all the same answer, so nothing here can be used to find out which tokens are real. Failures feed the same counter as the write door's. Only `GET` and `HEAD`; a known collection asked with the wrong verb is `405`, an unknown path is `404`. `rate_limit` 120/minute **per share** rather than per address, so a household behind one router cannot lock each other out.
+
+**Read only, and only what the loop itself produced.** Diaberry's own half — the diary's tags, the day notes, the questions for a clinic visit — is not served, and there is no route that could serve it. That is the promise the invite page makes, kept by there being nothing to serve rather than by a filter someone could get wrong.
+
+Each accepted request calls `share.fetched!` (`first_fetched_at` once, `last_fetched_at` throttled to once a minute). Headers: `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`.
+
+**`Beacon::Query`** parses what the clients actually send and **ignores the rest rather than erroring**: `count` (default per collection, max 1000, `0` → default; treatments answer 1000 once any `find[]` is present, as Nightscout does), `find[<date field>][$gte|$gt|$lte|$lt]` in epoch ms or ISO 8601 (a `+` that arrived as a space is repaired; unparseable is ignored), `find[type]`, `find[eventType]`, `find[carbs|insulin|duration][$exists]=true`, and the `$eq` forms the clients delete with — including inside `find[$or][n]`, which is the shape Trio sends. **Everything is capped to the last 7 days** (`DEPTH`), whatever is asked for: a follower shows the last few hours, the ring buffer holds two, and an unbounded query against five years of readings is the one request that could take this server down (§11.2). Profiles are not capped — a handful of rows.
+
+### 5.12 Serializers
+
+`Beacon::Serializers::{Entries,Treatments,Devicestatus,Profile,Status}` — the mirror image of `Nightscout::Mapper`, beside it in `app/models/`. Shapes exactly as Nightscout serves them; plain Ruby hashes and `render json:`, no Jbuilder, no serializer gem.
+
+- **Entries**: `_id` (the `source_uid`), `type`, `sgv`, `date` (ms), `dateString`/`sysTime` (ISO with milliseconds, `Z`), `mills`, `utcOffset: 0`, and `direction`/`device` **omitted rather than null** when absent, because a follower that sees the key expects an arrow behind it. `sgv` is mg/dL by definition — Nightscout's own unit for the field — so nothing here goes through `Glucose::Units`.
+- **Treatments**: the client's document **verbatim**, then `_id`, `created_at` normalised to UTC ms, `carbs` and `insulin` always present (null when absent, as Nightscout serves them), `utcOffset` 0 unless the client sent one. Verbatim because a treatment carries notes, a bolus calculator's working, an override's target — fields Diaberry has no column for, and a round trip through us should not lose what a round trip through Nightscout keeps.
+- **Devicestatus** and **Profile**: the stored document, untouched.
+- **Status** (§4.6 of the plan): `units` in Nightscout's spellings (`"mmol"` / `"mg/dl"`), thresholds as mg/dL integers, and **every alarm flag false** — alarms belong to the follower's app, which is the same promise the invite page makes to the person receiving the link.
+
 ---
 
 ## 6. Authentication, encryption & security

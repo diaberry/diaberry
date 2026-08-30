@@ -105,6 +105,22 @@ Rails.application.routes.draw do
     match "*path", to: "write_door#not_found", via: :all
   end
 
+  # The read door. `Beacon::TokenToQuery` has already rewritten `/b/<token>/…`
+  # to `/b/_/…?share_token=<token>` by the time routing sees it, so the token
+  # is never in a path Rails would log (SPEC §5.11, §6.6).
+  scope "b/_/api/v1", module: "beacon", as: "share_api", defaults: { format: :json } do
+    get "status",           to: "read_door#site_status"
+    get "experiments/test", to: "read_door#experiments_test"
+    get "verifyauth",       to: "read_door#verifyauth"
+    get "entries/current",  to: "read_door#entries_current"
+    get "entries(/sgv)",    to: "read_door#entries"
+    get "treatments",       to: "read_door#treatments_index"
+    get "devicestatus",     to: "read_door#devicestatus_index"
+    get "profile/current",  to: "read_door#profile_current"
+    get "profile",          to: "read_door#profile_index"
+    match "*path", to: "read_door#not_found", via: :all
+  end
+
   # PWA
   get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
   get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
