@@ -24,6 +24,21 @@ Rails.application.configure do
   # on the first slow visit. They carry this nonce. A nonce is not
   # 'unsafe-inline': nothing else inline is allowed, and the value changes with
   # the session.
-  config.content_security_policy_nonce_generator = ->(request) { request.session.id.to_s }
+  #
+  # Tied to the session because the app's pages are answered with an ETag and a
+  # 304: a nonce that changed on every request would leave the browser holding
+  # a cached body whose nonce no longer matches the header, and every inline
+  # script would be blocked.
+  #
+  # The fallback is what the pages a link opens need (SPEC §8.10). Nobody is
+  # signed in there and nothing writes to the session, so `session.id` is nil —
+  # and an **empty** nonce is not "no nonce", it is a `script-src 'nonce-'` the
+  # browser refuses to match anything against, which silently kills every
+  # script on the page. Those pages are `no-store`, so a per-request value
+  # costs them nothing.
+  config.content_security_policy_nonce_generator = lambda { |request|
+    request.session.id.to_s.presence || request.env["action_dispatch.request_id"].to_s.presence ||
+      SecureRandom.base64(16)
+  }
   config.content_security_policy_nonce_directives = %w[script-src style-src]
 end

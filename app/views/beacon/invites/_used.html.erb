@@ -1,0 +1,11 @@
+<div class="row link-page__wholine">
+  <%= render "shared/initials_avatar", name: name, size: 36, decorative: true %>
+  <span class="link-page__name"><%= name %></span>
+  <i class="dot dot--waiting" aria-hidden="true"></i>
+</div>
+
+<h1 class="link-page__title">This invite has already been used.</h1>
+
+<p class="invite__body">It only opens once, so that <%= first %>’s details cannot be reused by anyone else who sees the message. Ask them to send you a new one.</p>
+
+<span class="meta invite__reassure">Nothing has gone wrong with <%= first %>. Invites close themselves so their details cannot sit in an old message forever.</span>

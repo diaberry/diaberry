@@ -23,6 +23,23 @@ class SecurityTest < ActionDispatch::IntegrationTest
 
   # ---- encryption at rest ----------------------------------------------
 
+  # An empty nonce is not "no nonce": `script-src 'nonce-'` matches nothing, so
+  # every inline script on the page is blocked and the app quietly stops
+  # working. A page with no session at all - the ones a share link opens - is
+  # where that bites (SPEC §6.2, §8.10).
+  test "a page with no session still gets a usable CSP nonce" do
+    user = User.sole_user || create_user
+    user.update!(source_mode: "default")
+    Current.user = user
+    share, = Share.mint!(name: "Mum", kind: "person")
+
+    get "/i/#{share.invite.token}"
+
+    nonce = response.headers["Content-Security-Policy"][/'nonce-([^']*)'/, 1]
+    assert nonce.present?, "the nonce must never be empty"
+    assert_select "script[nonce=?]", nonce
+  end
+
   test "every column marked as encrypted really is encrypted on disk" do
     @user.update!(name: ENCRYPTED_COLUMNS["users"][:name], date_of_birth: Date.new(1987, 4, 9))
     @user.create_nightscout_connection!(**ENCRYPTED_COLUMNS["nightscout_connections"])

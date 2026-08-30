@@ -33,6 +33,12 @@ module ApplicationHelper
     )
   end
 
+  # The owner's name, for the pages a link opens. Their photo is never sent -
+  # an invite that leaked would otherwise carry a picture of them (SPEC §8.10).
+  def owner_name = User.sole_user&.name.presence || "Someone"
+
+  def owner_first = User.sole_user&.first_name.presence || "them"
+
   # The window params every multi-day screen carries between tabs.
   def window_params
     return {} unless defined?(@window) && @window

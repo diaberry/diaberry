@@ -42,6 +42,21 @@ class Beacon::TokenToQueryTest < ActiveSupport::TestCase
     assert_equal "count=10&find%5Btype%5D=sgv&share_token=#{TOKEN}", env["QUERY_STRING"]
   end
 
+  # Our own output must never be rewritten again: a second `share_token=_` would
+  # be appended, and the last one wins - so the middleware would throw away the
+  # real token on the way back from a redirect.
+  test "an already-rewritten path is left alone" do
+    env = call("/i/_", query: "link_token=#{TOKEN}")
+
+    assert_equal "/i/_", env["PATH_INFO"]
+    assert_equal "link_token=#{TOKEN}", env["QUERY_STRING"]
+
+    env = call("/b/_/api/v1/entries.json", query: "share_token=#{TOKEN}")
+
+    assert_equal "/b/_/api/v1/entries.json", env["PATH_INFO"]
+    assert_equal "share_token=#{TOKEN}", env["QUERY_STRING"]
+  end
+
   test "other paths pass through untouched" do
     [ "/diary", "/api/v1/entries.json", "/b", "/b/", "/profile", "/i", "/setup/abc" ].each do |path|
       env = call(path, query: "keep=me")

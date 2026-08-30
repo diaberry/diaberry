@@ -33,6 +33,11 @@ module Beacon
     SHARE = %r{\A/b/([^/]+)(/.*)?\z}
     LINK = %r{\A/(i|d|s)/([^/]+)/?\z}
 
+    # The placeholder the token is replaced by. A rewritten path must never be
+    # rewritten again: it would append a second `share_token=_`, and the last
+    # one wins - so the real token would be thrown away by our own middleware.
+    PLACEHOLDER = "_".freeze
+
     def initialize(app)
       @app = app
     end
@@ -40,9 +45,9 @@ module Beacon
     def call(env)
       path = env["PATH_INFO"]
 
-      if (match = SHARE.match(path))
+      if (match = SHARE.match(path)) && match[1] != PLACEHOLDER
         rewrite(env, "/b/_#{match[2]}", "share_token", match[1])
-      elsif (match = LINK.match(path))
+      elsif (match = LINK.match(path)) && match[2] != PLACEHOLDER
         rewrite(env, "/#{match[1]}/_", "link_token", match[2])
       end
 

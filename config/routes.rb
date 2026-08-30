@@ -127,6 +127,12 @@ Rails.application.routes.draw do
     match "*path", to: "read_door#not_found", via: :all
   end
 
+  # The pages a link opens. `Beacon::TokenToQuery` has already rewritten
+  # `/i/<token>` to `/i/_?link_token=<token>`, so the token is never in a path
+  # Rails would log (SPEC §6.6, §8.10).
+  get  "i/_",        to: "beacon/invites#show",   as: :invite
+  post "i/_/reveal", to: "beacon/invites#reveal", as: :reveal_invite
+
   # PWA
   get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
   get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
