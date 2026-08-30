@@ -147,12 +147,13 @@ forget_after_import boolean, default false — true for a Default-mode history i
 measured_at  datetime, indexed  — UTC
 value_mgdl   integer            — Nightscout `sgv`, always mg/dL
 trend        string             — Nightscout `direction` (nullable)
-source_uid   string             — Nightscout `_id`; unique index
+device       string             — what sent it: "Dexcom G7", "loop://Mia's iPhone" (nullable)
+source_uid   string             — "sgv-{epoch seconds}"; unique index (§5.6)
 day          date, indexed      — measured_at converted to the user's tz at insert time (denormalized for fast grouping)
 ```
 
 - Composite index on `(day, measured_at)`.
-- Inserted only via `upsert_all(..., unique_by: :source_uid)` — sync is idempotent.
+- Inserted only via `upsert_all(..., unique_by: :source_uid)` — sync is idempotent, and the key is the same whichever door the reading came through (§5.6).
 - **`day` denormalization rule:** if the user changes timezone (rare; only via console), `bin/rails 'diaberry:timezone[Europe/Oslo]'` rewrites `day` for all rows and rebuilds every `day_stats` aggregate (`Diaberry::TimezoneChange`). Not a UI feature.
 
 ### 3.5 `treatments`
@@ -167,7 +168,7 @@ rate          float  (nullable) — U/hr, for temp_basal
 duration_min  float  (nullable) — for temp_basal
 automatic     boolean, default false — SMB / automated temp basal (detected from eventType, §5.4)
 label         string — e.g. "Meal Bolus", "Correction"
-source_uid    string, unique index — Nightscout `_id`
+source_uid    string, unique index — the client's own identifier, or the time and event type (§5.6)
 raw           json — the original Nightscout document, for future-proofing
 ```
 
@@ -505,6 +506,19 @@ Four a day rather than two because a morning appointment should see last night's
 | anything else | `other` | kept in `raw`, ignored by UI |
 
 Entries with no `sgv` (calibrations, `mbg`) are skipped.
+
+**Identity — the one rule for both doors.** `source_uid` is what makes a document arriving twice one row: during a mode switch (§5.9) the same reading and the same dose come in through Nightscout *and* through the write door, and Trio and Loop both re-post their own documents. So the key is derived in `Nightscout::Mapper` **from client-stable fields only**, never from Nightscout's minted `_id` — the same document carries a different `_id` on each path.
+
+| Collection | `source_uid` | Mirrors |
+|---|---|---|
+| entries | `"sgv-{measured_at.to_i}"`, always. `_id`, `id` and `identifier` are ignored for keying | Nightscout's `{sysTime, type}`; we store only `sgv`, and a CGM does not emit two readings in one second |
+| treatments | `identifier` → `syncIdentifier` → `"tr-{occurred_at ms}-{eventType.parameterize}"` | Nightscout's `identifier` → `{created_at, eventType}`, plus Loop's `syncIdentifier` so a carb edit that moves `created_at` still finds its row |
+| devicestatus | `_id` → `identifier` → `"ds-{recorded_at ms}"` | `insertMany` |
+| profile | `_id` → `"profile-{store name}"` | `insertMany` |
+
+`Mapper.normalize_client_id!` is Nightscout's own `normalizeTreatmentId`: an `_id` that is **not** a 24-character hex ObjectId was minted by the client, so it moves to `identifier` and the `_id` slot is left for the server. Trio's `id` is a different field and is **not** promoted — Nightscout does not promote it either, so both paths fall through to the time and the event type and land on the same key. Trio's `find[id][$eq]` deletes resolve through `json_extract(raw, '$.id')` instead.
+
+Rows imported before this rule are keyed on Nightscout's `_id`. `Diaberry::Rekey` (run once by a migration, repeatable as `bin/rails diaberry:rekey`) rewrites them in batches of 5,000; where two rows collapse onto one key it keeps the treatment whose document carries an `identifier`, else the lower `id`. It is idempotent, and `day_stats` need no recompute — the keys change, the values do not.
 
 ### 5.7 Building the basal series for a day (for charts + `basal_units`)
 

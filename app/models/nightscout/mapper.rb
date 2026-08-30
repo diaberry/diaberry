@@ -32,9 +32,27 @@ module Nightscout
           measured_at: at,
           value_mgdl: sgv.to_i,
           trend: document["direction"].presence,
-          source_uid: document["_id"].presence || "sgv-#{at.to_i}",
+          device: document["device"].presence,
+          # The second the CGM measured, and never Nightscout's own `_id`: the
+          # same reading arrives with a different `_id` on each path, and a CGM
+          # does not emit two readings in one second (SPEC §5.6).
+          source_uid: "sgv-#{at.to_i}",
           day: at.in_time_zone(timezone).to_date
         }
+      end
+
+      # Nightscout's own rule (`normalizeTreatmentId`): an `_id` that is not a
+      # 24-character hex ObjectId was minted by the client, so it belongs in
+      # `identifier` and the `_id` slot is left for the server. Public because
+      # the write door runs it before mapping and before echoing, so the `_id`
+      # a client gets back is the key we filed it under (SPEC §5.6).
+      def normalize_client_id!(document)
+        value = document["_id"]
+        return document if value.blank? || object_id?(value)
+
+        document["identifier"] = value if document["identifier"].blank?
+        document.delete("_id")
+        document
       end
 
       def treatment(document, timezone:)
@@ -52,9 +70,30 @@ module Nightscout
           duration_min: float(document["duration"]),
           automatic: extra[:automatic],
           label: document["eventType"].presence || kind.humanize,
-          source_uid: document["_id"].presence || "tr-#{at.to_i}-#{kind}",
+          source_uid: treatment_uid(document, at, kind),
           raw: document
         }.merge(extra.except(:automatic))
+      end
+
+      # What makes a treatment one row however it arrived (SPEC §5.6):
+      # the client's own identifier first, then Loop's syncIdentifier - which
+      # survives a carb edit that moves created_at - and only then the time and
+      # the event type, which is what Nightscout falls back to.
+      def treatment_uid(document, at, kind)
+        identifier_of(document) ||
+          document["syncIdentifier"].presence ||
+          "tr-#{(at.to_f * 1000).round}-#{event_slug(document, kind)}"
+      end
+
+      def identifier_of(document)
+        document["identifier"].presence ||
+          (object_id?(document["_id"]) ? nil : document["_id"].presence)
+      end
+
+      def object_id?(value) = value.to_s.match?(/\A[a-f\d]{24}\z/i)
+
+      def event_slug(document, kind)
+        document["eventType"].to_s.parameterize.presence || kind
       end
 
       # profile.json holds a list of profile documents; each carries a named

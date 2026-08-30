@@ -33,7 +33,8 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
 
     assert_equal 142, row[:value_mgdl]
     assert_equal "Flat", row[:trend]
-    assert_equal "abc", row[:source_uid]
+    # Never the `_id`: the key is the second the CGM measured (SPEC §5.6).
+    assert_equal "sgv-#{Time.utc(2026, 8, 18, 22, 30).to_i}", row[:source_uid]
     assert_equal Date.new(2026, 8, 19), row[:day]
   end
 
@@ -335,5 +336,93 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
 
     row = on_board(trio_document.except("_id"))
     assert_equal "ds-1787666251211", row[:source_uid]
+  end
+
+  # ---- identity (SPEC §5.6) --------------------------------------------
+
+  # The same document arrives twice during a mode switch, once from the loop and
+  # once through Nightscout, carrying a different `_id` each time. The key has
+  # to be something the client itself decides, or the day would hold it twice.
+
+  test "entries are keyed on their second, never on _id" do
+    at = Time.utc(2026, 8, 21, 9, 15)
+    direct = { "sgv" => 126, "date" => (at.to_f * 1000).round, "type" => "sgv" }
+    through_nightscout = direct.merge("_id" => "66c7f0a91b2c3d4e5f6a7b8c")
+
+    assert_equal "sgv-#{at.to_i}", uid(direct)
+    assert_equal "sgv-#{at.to_i}", uid(through_nightscout)
+  end
+
+  test "a reading carries the device that sent it" do
+    at = Time.utc(2026, 8, 21, 9, 15)
+    row = Nightscout::Mapper.reading({ "sgv" => 126, "date" => (at.to_f * 1000).round,
+                                       "device" => "Dexcom G7" }, timezone: "UTC")
+
+    assert_equal "Dexcom G7", row[:device]
+    assert_nil Nightscout::Mapper.reading({ "sgv" => 126, "date" => (at.to_f * 1000).round },
+                                          timezone: "UTC")[:device]
+  end
+
+  # Trio's `id` is its own field, not Nightscout's `_id`, so Nightscout never
+  # promotes it to `identifier` and neither do we - both paths fall through to
+  # the time and the event type, and land on the same key.
+  test "a Trio treatment with an id and no _id is keyed on created_at and eventType" do
+    document = { "id" => "6E1F0F04-6C0F-4E9B-9A6E-1B1F0D2C3A44", "eventType" => "Note",
+                 "notes" => "Trio connected", "created_at" => "2026-08-21T09:15:00.000Z" }
+
+    assert_equal "tr-1787303700000-note", treatment_uid(document)
+  end
+
+  test "a Loop override's UUID _id becomes the identifier and the key" do
+    document = pair("loop_override")["direct"]
+
+    assert_equal "F0E1D2C3-B4A5-6978-8A9B-0C1D2E3F4A5B", treatment_uid(document)
+  end
+
+  test "a Loop carb entry is keyed on syncIdentifier" do
+    document = pair("loop_carbs")["direct"]
+
+    assert_equal "A1B2C3D4-5566-7788-99AA-BBCCDDEEFF00", treatment_uid(document)
+  end
+
+  test "the same treatment through Nightscout and through the door share one key" do
+    %w[trio_carbs loop_carbs loop_override].each do |name|
+      documents = pair(name)
+
+      assert_equal treatment_uid(documents["direct"]), treatment_uid(documents["through_nightscout"]),
+                   "#{name} must be one row whichever path it arrived by"
+    end
+  end
+
+  test "normalize_client_id! moves a UUID _id" do
+    document = { "_id" => "F0E1D2C3-B4A5-6978-8A9B-0C1D2E3F4A5B", "eventType" => "Note" }
+
+    Nightscout::Mapper.normalize_client_id!(document)
+
+    assert_equal "F0E1D2C3-B4A5-6978-8A9B-0C1D2E3F4A5B", document["identifier"]
+    assert_not document.key?("_id")
+
+    # A real ObjectId is Nightscout's own and stays where it is.
+    minted = { "_id" => "66c7f0a91b2c3d4e5f6a7b8c", "eventType" => "Note" }
+    Nightscout::Mapper.normalize_client_id!(minted)
+    assert_equal "66c7f0a91b2c3d4e5f6a7b8c", minted["_id"]
+    assert_nil minted["identifier"]
+
+    # An identifier already set is not overwritten.
+    both = { "_id" => "AAAA-BBBB", "identifier" => "kept", "eventType" => "Note" }
+    Nightscout::Mapper.normalize_client_id!(both)
+    assert_equal "kept", both["identifier"]
+  end
+
+  private
+
+  def uid(document) = Nightscout::Mapper.reading(document, timezone: "UTC")[:source_uid]
+
+  def treatment_uid(document)
+    Nightscout::Mapper.treatment(document.dup, timezone: "UTC")[:source_uid]
+  end
+
+  def pair(name)
+    JSON.parse(Rails.root.join("test/fixtures/files/beacon/overlap/#{name}.json").read)
   end
 end

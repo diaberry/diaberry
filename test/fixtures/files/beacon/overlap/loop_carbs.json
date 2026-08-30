@@ -1,0 +1,20 @@
+{
+  "direct": {
+    "eventType": "Carb Correction",
+    "carbs": 30,
+    "syncIdentifier": "A1B2C3D4-5566-7788-99AA-BBCCDDEEFF00",
+    "enteredBy": "loop://Mia's iPhone",
+    "created_at": "2026-08-21T12:00:00Z",
+    "timestamp": "2026-08-21T12:00:00Z"
+  },
+  "through_nightscout": {
+    "_id": "66c8010a1b2c3d4e5f6a7b8d",
+    "eventType": "Carb Correction",
+    "carbs": 30,
+    "syncIdentifier": "A1B2C3D4-5566-7788-99AA-BBCCDDEEFF00",
+    "enteredBy": "loop://Mia's iPhone",
+    "created_at": "2026-08-21T12:00:00Z",
+    "timestamp": "2026-08-21T12:00:00Z",
+    "utcOffset": 0
+  }
+}

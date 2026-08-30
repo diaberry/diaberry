@@ -85,7 +85,8 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
     Nightscout::Backfill.new(@connection, capabilities: standard).run
 
     assert_equal 1, GlucoseReading.count
-    assert_equal "real", GlucoseReading.sole.source_uid
+    # Keyed on its second, not on the `_id` the fixture gave it (SPEC §5.6).
+    assert_equal "sgv-#{(newest - 3.hours).to_i}", GlucoseReading.sole.source_uid
   end
 
   # Someone whose CGM history is thin but whose pump history is not must not
