@@ -15,9 +15,12 @@ First real client: **Trio 0.8.4 on iOS**, over a Tailscale HTTPS name to a
 development server (`tailscale serve` → `localhost:3200`). Everything below
 with a ticked box was observed; everything else is still a checklist.
 
-Loop has not been pointed at this. **One follower app has been tried, twice**
-(Zukka, iOS): it now gets past authentication and asks for **API v3**, which
-Diaberry does not serve. See "Zukka, second attempt" below — that is the
+Loop has not been pointed at this. **Two follower apps have been tried, and
+they fail in opposite ways.** GlucoseBar (macOS) now gets past authentication
+and asks for **API v3**, which Diaberry does not serve. Zukka (iOS, built on
+xDrip4iOS) discards the `/b/<token>` path entirely, asks **v1 at the origin
+root** with no credential, and is locked out after ten 401s. Neither fix helps
+the other app; both are small. See their two sections below — that is the
 current state of the read door.
 
 Run this after Phase 4, on a public-HTTPS install first and a Tailscale install
@@ -128,13 +131,21 @@ scoped inside `api/v1` and never saw `api/v2` or a request at the root. Fixed:
 not ask for a password first — a 401 would tell an app to keep trying
 credentials at an address that will never work.
 
-### Zukka: the read door does not work, and here is exactly why
+### GlucoseBar: the read door does not work, and here is exactly why
 
-**Zukka (iOS) cannot connect.** It reports "unable to connect/fetch due to
+> **Corrected 2026-08-30.** This section and the next were first written up as
+> "Zukka (iOS)". They are **GlucoseBar (macOS)**. Every one of the 29
+> `/api/v2/authorization/request` calls in the log came from the Mac's tailnet
+> address, GlucoseBar is a Mac app, and the error text quoted below is
+> `Nightscout.swift:323` of `t1dtools/GlucoseBar` word for word. Zukka is a
+> different client and behaves in the opposite way — see its own section below.
+
+
+**GlucoseBar (macOS) cannot connect.** It reports "unable to connect/fetch due to
 unknown issue". Uploads from Trio were working the whole time, so this is the
 read door alone.
 
-**In 78 requests Zukka never once asked for `/api/v1/anything`.** The complete
+**In 78 requests GlucoseBar never once asked for `/api/v1/anything`.** The complete
 list of what it tried:
 
 | Requests | Path |
@@ -148,12 +159,12 @@ That is the whole conversation. It never fell back to REST, never tried
 **Two things follow, and they are the important findings of this whole
 exercise:**
 
-1. **The v2 authorization handshake is not optional for this app.** Zukka
+1. **The v2 authorization handshake is not optional for this app.** GlucoseBar
    treats the share token as a Nightscout **access token** and will not proceed
    until `/api/v2/authorization/request/<token>` answers. A 404 there ends the
    conversation. `SPEC.md` §5.11 lists `/api/v2` as out of scope; against a
    real follower app, that decision is what breaks it.
-2. **Zukka discards the path when building the socket URL.** It asked for
+2. **GlucoseBar discards the path when building the socket URL.** It asked for
    `/socket.io/` at the origin root, not `/b/<token>/socket.io/`. This is the
    behaviour plan §4.1 predicted for NightscoutKit-based clients ("site path
    prefix is discarded"). It means a socket.io implementation could not be
@@ -169,7 +180,7 @@ a guess.
 
 Not observed from a phone — read out of `cgm-remote-monitor` at `master` on
 2026-08-30, because inventing a shape here would be guessing at the one thing
-Zukka waits for. `lib/authorization/endpoints.js`:
+GlucoseBar waits for. `lib/authorization/endpoints.js`:
 
 ```js
 endpoints.get('/request/:accessToken', function requestAuthorize (req, res) {
@@ -215,7 +226,7 @@ So the body is exactly five keys: `token`, `sub`, `permissionGroups`,
   splits on `-` and rejects a last part shorter than 16). Diaberry's share
   tokens are 16 characters with no hyphen and its upload passwords are
   `xxxx-xxxx-xxxx`; **neither is that shape**, and whether any follower app
-  validates the shape client-side before it asks is still unknown. Zukka did
+  validates the shape client-side before it asks is still unknown. GlucoseBar did
   not — it sent our token to the handshake unchanged.
 
 ### What Diaberry answers, as of this commit
@@ -256,12 +267,12 @@ The token in the trailing path segment is moved into the query string by
 prefix — otherwise the *upload password* would have been written into the
 production log in full, which the `/api/v1` door has never done.
 
-### Zukka, second attempt: the handshake works, and Zukka is an **API v3** client
+### GlucoseBar, second attempt: the handshake works, and it is an **API v3** client
 
 **Observed 2026-08-30 20:37**, against the same Tailscale rig, with the
 handshake implemented. This is the answer to the whole exercise.
 
-The address was pasted into Zukka and, for the first time, **it went past the
+The address was pasted into GlucoseBar and, for the first time, **it went past the
 handshake and asked for data**:
 
 ```
@@ -277,18 +288,18 @@ each preceded by a fresh handshake. **It has never once asked for
 `/api/v1/anything`,** before or after.
 
 **So the handshake was necessary and is not sufficient.** What it unblocked was
-not the v1 door: Zukka is a **v3 client**, and `/api/v2/authorization/request`
+not the v1 door: GlucoseBar is a **v3 client**, and `/api/v2/authorization/request`
 is *v3's* authentication step (`lib/api3/security.js` takes the JWT that
 handshake returns as `Authorization: Bearer`). The v1 read door it was built
 against is not an API this app speaks at all.
 
 Three further facts from the same log, each of which matters:
 
-- **Zukka keeps the `/b/<token>` path for v3.** `…/b/<token>/api/v3/entries`,
+- **GlucoseBar keeps the `/b/<token>` path for v3.** `…/b/<token>/api/v3/entries`,
   not `/api/v3/entries` at the root. So the path-as-credential design holds for
   everything except socket.io, and check 24's worry does not apply here.
 - **The refusal path is confirmed.** At 20:32, before the address was replaced,
-  Zukka was still holding the *previous* session's token; the handshake
+  GlucoseBar was still holding the *previous* session's token; the handshake
   answered `404` and it went no further. A dead share reads as a dead address,
   which is what §5.11 intends.
 - **`/socket.io/` polling never stops**, roughly every 30 seconds at the origin
@@ -307,6 +318,84 @@ framework's HTML error page — the one thing §5.11 says never to do. It answer
 `404 {"status":404,"message":"Not Found"}` now, and neither it nor any other
 refusal counts as a fetch any more: only a response we actually served moves a
 share to *Since <date>*.
+
+### Zukka: the other shape of follower — v1, at the root, with no credential
+
+**Observed 2026-08-30 20:58**, iPhone (`alfred`) on the tailnet, address pasted
+as `https://<host>/b/<token>`. It is the exact opposite of GlucoseBar in every
+dimension, and between them they define the two shapes a follower can take.
+
+```
+20:58:51  GET /api/v1/status.json                                      → 401
+20:58:51  GET /api/v1/entries/sgv.json?count=1                         → 401
+20:58:51  GET /api/v1/devicestatus                                     → 401
+20:58:51  GET /api/v1/profile                                          → 401
+20:58:51  GET /api/v1/treatments?find[created_at][$gte]=2026-08-29T…   → 401
+20:59:13  GET /api/v1/experiments/test                                 → 401
+20:59:11  … → 429 Too Many Requests
+```
+
+**Everything at the origin root.** The `/b/<token>` prefix is gone. Twenty-eight
+requests, every one `401`, and on the tenth failure inside a minute
+`Beacon::FailureCounter` locked the address — so what the app showed its user
+was *"too many requests"*, not *"unauthorized"*. That is the counter doing its
+job, and it is also a worse sentence for someone trying to set the thing up.
+
+**No credential of any kind arrived.** The parsed parameters were `{"count" =>
+"1"}` and the `find[…]` filters — no `?token=`, no `?secret=`, and nothing that
+`UploadCredential.authenticate` would look at.
+
+**Why, from the source.** Zukka is built on `johandegraeve/xdripswift`
+(xDrip4iOS). `Endpoint+Nightscout.swift` builds every request from **host and
+scheme only**, with the path as a constant:
+
+```swift
+static func getEndpointForLatestNSEntries(hostAndScheme: String, count: Int,
+                                          minimumTimeStamp: Date, token: String?) -> Endpoint? {
+    let (host, scheme) = EndPointScheme.getHostAndScheme(hostAndScheme: hostAndScheme)
+    …
+    if let token = token { queryItems.append(URLQueryItem(name: "token", value: token)) }
+    return Endpoint(host: host, scheme: scheme, path: "/api/v1/entries/sgv.json", …)
+}
+```
+
+So **`/b/<token>` can never reach this client** — the path is discarded before
+the URL is built. That is check 24, answered from source rather than inferred.
+
+And `NightscoutSyncManager.swift` shows the only two credentials it will ever
+offer, both of them Nightscout's own:
+
+```swift
+if let apiKey = UserDefaults.standard.nightscoutAPIKey {
+    request.addValue(apiKey.sha1(), forHTTPHeaderField: "API-SECRET")
+}
+if let token = UserDefaults.standard.nightscoutToken {
+    request.url = URL(string: url.absoluteString + "\(sep)token=\(token)")
+}
+```
+
+**The consequence, and it is the design answer for this whole area.** Every
+path Zukka asked for — `status.json`, `entries/sgv.json?count=`,
+`treatments?find[created_at][$gte]=`, `devicestatus`, `profile`,
+`experiments/test` — is **already implemented and already correct** on the read
+door. Nothing about the data is missing. The only thing missing is a way to
+know *which share is asking* when the token is not in the path.
+
+`?token=<share token>` at the origin root is that way. It is Nightscout's own
+scheme, it is one of exactly two things this client can send, and it costs no
+new stored digest — the share token is already looked up by digest. That is
+option (b) of the three the plan listed, and it is now the one with evidence
+behind it.
+
+**Two apps, two fixes, and neither replaces the other:**
+
+| | GlucoseBar (macOS) | Zukka (iOS, xDrip4iOS-based) |
+|---|---|---|
+| the `/b/<token>` path | keeps it | **discards it** — host and scheme only |
+| API version | v3 | v1 |
+| authentication | `/api/v2/authorization/request/<token>` | `API-SECRET` header or `?token=` |
+| socket.io | polls, but falls back to HTTP | not seen |
+| what it needs from us | `/api/v3/entries` under `/b/<token>` | `?token=` at the root |
 
 **Not yet seen from Trio:** any read (`find[carbs][$exists]`) — that needs
 "download" turned on — and a profile upload.
@@ -340,15 +429,15 @@ share to *Since <date>*.
 **Sidecar → Default switch**
 - [ ] **18.** Start in Sidecar with a real Nightscout; switch to Default in Manage; point Trio at Diaberry; confirm *Waiting for your first upload…* → overlap sentence → the same bolus arriving via both doors is one row (`Treatment.count` before/after a sync); *Stop reading now* deletes the connection.
 
-**Followers (read door)** — for each of Zukka (iPhone), Sweet Dreams (iPhone), Nightwatch (Android):
+**Followers (read door)** — for each of GlucoseBar (macOS), Zukka (iPhone), Sweet Dreams (iPhone), Nightwatch (Android):
 - [x] **19.** Paste the address (and the password where a field is mandatory). Record every request the app makes (path, query, headers, `Accept`), whether it sent `api-secret`, `?token=`, or tried `/api/v2/authorization`.
-      **Zukka, 2026-08-30: failed.** It sends no `api-secret` and no `?token=`; it asks only for the v2 handshake and socket.io. Full list above.
+      **GlucoseBar, 2026-08-30: failed.** It sends no `api-secret` and no `?token=`; it asks only for the v2 handshake and socket.io. **Zukka, 2026-08-30: failed differently** — it discards the path and asks `/api/v1/*` at the origin root with no credential at all, so every request is a 401 and the tenth locks the address. Both are written up below.
 - [ ] **20.** Glucose, delta, arrow and age appear within 5–15 minutes; IOB/COB where the app shows them; basal now; pump reservoir/battery; last loop time; temp target / override where shown; the profile's targets and units colour the app correctly (`status.json` `settings.units`/`thresholds`).
 - [ ] **21.** The row on Profile flips to *Since <date>* after the first fetch.
 - [ ] **22.** Turn the link off → the app stops updating on its next poll and shows its own stale state.
 - [ ] **23.** Open the invite on a second phone after the first revealed it → *This invite has already been used.*; on the first phone after 16 minutes → *This invite ran out.*
 - [x] **24.** Record which apps **discard the `/b/<token>` path** and hit `/api/v1/*` at the root (401) — NightscoutKit-based followers (LoopFollow, LoopCaregiver) are expected to; this decides whether a host-based token is ever worth building.
-      **Zukka, 2026-08-30: it does**, for socket.io — it polled `/socket.io/` at the origin root 63 times. It never hit `/api/v1/*` at the root either, so it is not the 401 case the check anticipated; it simply never gets that far.
+      **GlucoseBar, 2026-08-30: partly** — it polled `/socket.io/` at the origin root 63 times but kept the path for everything else. **Zukka, 2026-08-30: completely** — it is the 401 case this check anticipated, confirmed from `xdripswift`'s source: the endpoint is built from host and scheme only and the path is a constant.
 - [ ] **25.** On the Tailscale install: the loop uploads fine; a follower off the tailnet cannot reach the address; *Add a person* shows the tailnet sentence.
 
 
