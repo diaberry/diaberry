@@ -15,7 +15,10 @@ First real client: **Trio 0.8.4 on iOS**, over a Tailscale HTTPS name to a
 development server (`tailscale serve` → `localhost:3200`). Everything below
 with a ticked box was observed; everything else is still a checklist.
 
-Loop has not been pointed at this, and no follower app has read from it.
+Loop has not been pointed at this. **One follower app has been tried, twice**
+(Zukka, iOS): it now gets past authentication and asks for **API v3**, which
+Diaberry does not serve. See "Zukka, second attempt" below — that is the
+current state of the read door.
 
 Run this after Phase 4, on a public-HTTPS install first and a Tailscale install
 second. Record what was sent, what we answered, and what the phone showed — the
@@ -252,6 +255,58 @@ The token in the trailing path segment is moved into the query string by
 `Beacon::TokenToQuery` before anything logs it, the same as the `/b/<token>`
 prefix — otherwise the *upload password* would have been written into the
 production log in full, which the `/api/v1` door has never done.
+
+### Zukka, second attempt: the handshake works, and Zukka is an **API v3** client
+
+**Observed 2026-08-30 20:37**, against the same Tailscale rig, with the
+handshake implemented. This is the answer to the whole exercise.
+
+The address was pasted into Zukka and, for the first time, **it went past the
+handshake and asked for data**:
+
+```
+20:37:28  GET /b/<token>/api/v2/authorization/request/<token>          → 200  (x2)
+20:37:28  GET /b/<token>/api/v3/entries?sort$desc=date
+            &fields=sgv,trend,direction,date,identifier&limit=288      → 404
+20:37:28  GET /b/<token>/api/v3/devicestatus?sort$desc=created_at
+            &limit=1&skip=0&fields=_all                                → 404
+```
+
+Five `api/v3/entries` and two `api/v3/devicestatus` in the following minutes,
+each preceded by a fresh handshake. **It has never once asked for
+`/api/v1/anything`,** before or after.
+
+**So the handshake was necessary and is not sufficient.** What it unblocked was
+not the v1 door: Zukka is a **v3 client**, and `/api/v2/authorization/request`
+is *v3's* authentication step (`lib/api3/security.js` takes the JWT that
+handshake returns as `Authorization: Bearer`). The v1 read door it was built
+against is not an API this app speaks at all.
+
+Three further facts from the same log, each of which matters:
+
+- **Zukka keeps the `/b/<token>` path for v3.** `…/b/<token>/api/v3/entries`,
+  not `/api/v3/entries` at the root. So the path-as-credential design holds for
+  everything except socket.io, and check 24's worry does not apply here.
+- **The refusal path is confirmed.** At 20:32, before the address was replaced,
+  Zukka was still holding the *previous* session's token; the handshake
+  answered `404` and it went no further. A dead share reads as a dead address,
+  which is what §5.11 intends.
+- **`/socket.io/` polling never stops**, roughly every 30 seconds at the origin
+  root, and did not stop when the handshake started succeeding. It appears to
+  be an independent always-on attempt rather than a gate.
+
+**What v3 would need**, from these two request lines alone: a different
+envelope (`{status, result}`), `sort$desc` / `limit` / `skip` / `fields`
+(including `fields=_all`), and `identifier` where v1 says `_id`. That is a
+different API, not a variation on the one that exists — it is a decision, not
+a patch, and it is written up in `docs/2.0/DECISIONS.md`.
+
+**Also fixed while here:** the *bare* address `/b/<token>`, which is what a
+person taps when they are sent one, had no route at all and rendered the
+framework's HTML error page — the one thing §5.11 says never to do. It answers
+`404 {"status":404,"message":"Not Found"}` now, and neither it nor any other
+refusal counts as a fetch any more: only a response we actually served moves a
+share to *Since <date>*.
 
 **Not yet seen from Trio:** any read (`find[carbs][$exists]`) — that needs
 "download" turned on — and a profile upload.

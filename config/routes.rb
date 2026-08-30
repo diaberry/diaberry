@@ -157,6 +157,10 @@ Rails.application.routes.draw do
     get "api/v2/authorization/request/_", to: "read_door#authorization_request",
         as: "authorization_request"
     match "*path", to: "read_door#not_found", via: :all
+    # The bare address, which is what a person taps when they are sent one. It
+    # is not a page and there is nothing here to serve, but the answer is still
+    # ours to give rather than the framework's error page (SPEC §5.11).
+    match "", to: "read_door#not_found", via: :all, as: "bare"
   end
 
   # The pages a link opens. `Beacon::TokenToQuery` has already rewritten

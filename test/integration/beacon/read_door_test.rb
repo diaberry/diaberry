@@ -185,6 +185,27 @@ class Beacon::ReadDoorTest < ActionDispatch::IntegrationTest
     assert_equal NOW, @share.reload.first_fetched_at
   end
 
+  # The address is what goes into a follower app's settings screen, not a page.
+  # A person will still tap it, and an HTML error page is not an answer (SPEC
+  # §5.11) - nor is it a reason to call the share connected.
+  test "the bare address answers JSON and does not count as a fetch" do
+    [ "/b/#{@token}", "/b/#{@token}/" ].each do |path|
+      get path
+
+      assert_response :not_found, path
+      assert_equal({ "status" => 404, "message" => "Not Found" }, JSON.parse(response.body), path)
+    end
+
+    assert_predicate @share.reload, :never_fetched?
+  end
+
+  test "a refusal under a real address does not count as a fetch either" do
+    fetch "/api/v1/pebble"
+
+    assert_response :not_found
+    assert_predicate @share.reload, :never_fetched?
+  end
+
   test "the handshake at an address that is not a share is 404, like everything else" do
     get "/b/wrongwrongwrong1/api/v2/authorization/request/wrongwrongwrong1"
 

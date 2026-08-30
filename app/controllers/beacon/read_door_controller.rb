@@ -73,7 +73,12 @@ module Beacon
       user.nil? || user.sidecar?
     end
 
-    def note_the_fetch = @share&.fetched!
+    # Only what we actually served counts. A tapped address or a path we do not
+    # answer is not a follower connecting, and it should not turn a share to
+    # *Since <date>* on the owner's screen (SPEC §3.15).
+    def note_the_fetch
+      @share&.fetched! if response.successful?
+    end
 
     def refuse
       FailureCounter.hit!(request.remote_ip)
