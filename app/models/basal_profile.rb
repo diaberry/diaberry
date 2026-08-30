@@ -1,6 +1,12 @@
 # A snapshot of the scheduled basal pattern from Nightscout's profile.json.
 # `schedule` is [{"minutes" => 0, "rate" => 0.85}, ...] since local midnight.
 class BasalProfile < ApplicationRecord
+  # The whole document the AID uploaded, beside the schedule derived from it.
+  # A follower app wants the ratios and the targets, and those cannot be
+  # rebuilt from a basal schedule (SPEC §3.6).
+  encrypts :document
+  serialize :document, coder: JSON
+
   scope :chronological, -> { order(:starts_at) }
 
   # The profile in force on a given day.

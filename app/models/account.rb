@@ -18,7 +18,8 @@ module Account
 
     # Everything, in one place, so there is no chance of leaving a table behind.
     ERASED_IN_ORDER = [
-      DayTag, DayStat, GlucoseReading, Treatment, OnBoardSample, BasalProfile,
+      DayTag, DayStat, GlucoseReading, Treatment, OnBoardSample, DeviceStatusDocument,
+      BasalProfile,
       Question, Appointment, Report, Tag, Device, Passkey, NightscoutConnection,
       UploadCredential, User
     ].freeze

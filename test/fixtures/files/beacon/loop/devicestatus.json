@@ -1,0 +1,18 @@
+[
+  {
+    "device": "loop://Mia's iPhone",
+    "created_at": "2026-08-21T12:06:00Z",
+    "loop": {
+      "name": "Loop", "version": "3.4.2",
+      "timestamp": "2026-08-21T12:06:00Z",
+      "iob": { "timestamp": "2026-08-21T12:06:00Z", "iob": 1.85 },
+      "cob": { "timestamp": "2026-08-21T12:06:00Z", "cob": 24 },
+      "enacted": { "rate": 0.4, "duration": 30, "received": true },
+      "recommendedBolus": 0.0,
+      "predicted": { "startDate": "2026-08-21T12:06:00Z", "values": [ 118, 116, 113, 110 ] }
+    },
+    "pump": { "clock": "2026-08-21T12:06:00Z", "pumpID": "123456", "reservoir": 88.2 },
+    "uploader": { "battery": 63, "name": "iPhone" },
+    "override": { "active": "Exercise", "timestamp": "2026-08-21T12:00:00Z" }
+  }
+]

@@ -130,6 +130,17 @@ module Nightscout
       rows = inside.filter_map { Mapper.on_board_sample(it, timezone: @timezone) }
                    .uniq { it[:source_uid] }
       @samples_imported += OnBoardSample.import(rows)
+
+      # The ring buffer is fed from both doors, so a Sidecar install can serve
+      # a follower the loop's own documents too (SPEC §3.14). Only the recent
+      # ones: everything older would be pruned on the next write anyway.
+      inside.each do |document|
+        at = Mapper.devicestatus_time(document)
+        next if at.nil? || at < Beacon::RingBuffer::KEEP.ago
+
+        Beacon::RingBuffer.store(document, recorded_at: at, device: document["device"])
+      end
+
       rows.length
     rescue Error => e
       Rails.logger.info("Nightscout devicestatus unavailable: #{e.message}")
@@ -137,9 +148,14 @@ module Nightscout
     end
 
     def import_basal_profiles
-      documents = Array(@client.profiles)
-      documents.filter_map { Mapper.basal_profile(it) }.each do |attributes|
-        BasalProfile.find_or_initialize_by(source_uid: attributes[:source_uid]).update!(attributes)
+      Array(@client.profiles).each do |document|
+        attributes = Mapper.basal_profile(document)
+        next if attributes.nil?
+
+        # The whole document beside the schedule: a follower app wants the
+        # ratios and the targets, which no basal schedule can be read back into.
+        BasalProfile.find_or_initialize_by(source_uid: attributes[:source_uid])
+                    .update!(attributes.merge(document: document))
       end
     rescue Error
       nil

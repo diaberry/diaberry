@@ -294,6 +294,23 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_match(/diaberry-everything/, response.headers["Content-Disposition"])
   end
 
+  test "the export carries the therapy settings, and not the ring buffer" do
+    BasalProfile.create!(starts_at: 2.days.ago, source_uid: "p1",
+                         schedule: [ { "minutes" => 0, "rate" => 0.6 } ],
+                         document: { "store" => { "default" => { "sens" => [ { "value" => 45 } ] } } })
+    DeviceStatusDocument.create!(recorded_at: 1.minute.ago, source_uid: "ds-1",
+                                 document: { "openaps" => { "iob" => { "iob" => 1.0 } } })
+
+    post json_export_path, params: { credential: passkey_proof }
+    payload = JSON.parse(response.body)
+
+    profile = payload["basal_profiles"].sole
+    assert_equal [ { "minutes" => 0, "rate" => 0.6 } ], profile["schedule"]
+    assert_equal 45, profile.dig("document", "store", "default", "sens", 0, "value")
+    assert_not payload.key?("device_status_documents"),
+               "a two-hour cache is not part of anybody's record"
+  end
+
   test "the JSON carries everything except the secrets" do
     @user.create_nightscout_connection!(url: "https://mia-cgm.example.com",
                                         api_secret: "hunter2secret", status: "ok")
@@ -371,6 +388,8 @@ class ProfileTest < ActionDispatch::IntegrationTest
     Report.create!(title: "R", preset: "clinic", sections: Report::PRESETS["clinic"],
                    period_start: Current.today - 13, period_end: Current.today)
     BasalProfile.create!(starts_at: 1.day.ago, source_uid: "p", schedule: [])
+    DeviceStatusDocument.create!(recorded_at: 1.minute.ago, source_uid: "ds",
+                                 document: { "device" => "Trio" })
     OnBoardSample.import([ { sampled_at: 1.hour.ago, day: Current.today,
                              iob: -0.4, source_uid: "ds-1" } ])
 
@@ -378,7 +397,8 @@ class ProfileTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to onboarding_path
     [ User, Passkey, NightscoutConnection, GlucoseReading, Treatment, OnBoardSample,
-      BasalProfile, DayStat, Tag, DayTag, Question, Appointment, Report ].each do |model|
+      DeviceStatusDocument, BasalProfile, DayStat, Tag, DayTag, Question, Appointment,
+      Report ].each do |model|
       assert_equal 0, model.count, "#{model.name} should be empty"
     end
     assert_equal 0, ActiveStorage::Blob.count

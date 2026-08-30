@@ -1,0 +1,11 @@
+{
+  "device": "Trio",
+  "openaps": {
+    "iob": { "iob": 3.421, "basaliob": -0.412, "bolusiob": 3.833, "time": "2026-08-21T09:15:00.000Z" },
+    "suggested": { "COB": 18, "bg": 126, "reason": "COB 18, Dev 2, BGI -1.4" },
+    "enacted": { "rate": 0.65, "duration": 30, "received": true },
+    "version": "0.8.4"
+  },
+  "pump": { "clock": "2026-08-21T09:15:00.000Z", "battery": { "percent": 74 }, "reservoir": 132.5 },
+  "uploader": { "battery": 81 }
+}

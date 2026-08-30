@@ -1,0 +1,18 @@
+{
+  "defaultProfile": "default",
+  "units": "mg/dl",
+  "mills": 1787303700000,
+  "startDate": "2026-08-21T00:00:00.000Z",
+  "store": {
+    "default": {
+      "units": "mg/dl",
+      "dia": 6,
+      "basal": [ { "time": "00:00", "value": 0.6 }, { "time": "12:00", "value": 0.85 } ],
+      "carbratio": [ { "time": "00:00", "value": 9 } ],
+      "sens": [ { "time": "00:00", "value": 45 } ],
+      "target_low": [ { "time": "00:00", "value": 100 } ],
+      "target_high": [ { "time": "00:00", "value": 100 } ],
+      "timezone": "Europe/Oslo"
+    }
+  }
+}

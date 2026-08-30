@@ -94,13 +94,7 @@ module Beacon
         :green
       end
 
-      # TODO(P3-T3): the ring buffer table arrives with the write door. Drop
-      # this guard and call DeviceStatusDocument.maximum(:recorded_at) directly
-      # when it does.
-      def newest_devicestatus_at
-        return nil unless defined?(DeviceStatusDocument)
-        DeviceStatusDocument.maximum(:recorded_at)
-      end
+      def newest_devicestatus_at = RingBuffer.newest_recorded_at
     end
   end
 end

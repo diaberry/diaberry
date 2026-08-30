@@ -1,0 +1,6 @@
+[
+  { "sgv": 118, "date": 1787303701234.5678, "dateString": "2026-08-21T09:15:01Z",
+    "device": "loop://Mia's iPhone", "type": "sgv", "trend": 4, "direction": "Flat" },
+  { "mbg": 122, "date": 1787303760000, "dateString": "2026-08-21T09:16:00Z",
+    "device": "loop://Mia's iPhone", "type": "mbg" }
+]

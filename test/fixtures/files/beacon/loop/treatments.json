@@ -1,0 +1,13 @@
+[
+  { "eventType": "Carb Correction", "carbs": 30,
+    "syncIdentifier": "A1B2C3D4-5566-7788-99AA-BBCCDDEEFF00",
+    "enteredBy": "loop://Mia's iPhone", "absorptionTime": 10800,
+    "created_at": "2026-08-21T12:00:00Z", "timestamp": "2026-08-21T12:00:00Z" },
+  { "eventType": "Temp Basal", "rate": 0.45, "duration": 30, "absolute": 0.45,
+    "syncIdentifier": "pump://temp-2026-08-21T12:05:00Z",
+    "enteredBy": "loop://Mia's iPhone",
+    "created_at": "2026-08-21T12:05:00Z", "timestamp": "2026-08-21T12:05:00Z" },
+  { "_id": "F0E1D2C3-B4A5-6978-8A9B-0C1D2E3F4A5B", "eventType": "Temporary Override",
+    "duration": 60, "reason": "Exercise", "enteredBy": "loop://Mia's iPhone",
+    "created_at": "2026-08-21T18:30:00Z", "timestamp": "2026-08-21T18:30:00Z" }
+]

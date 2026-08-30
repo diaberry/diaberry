@@ -1,0 +1,19 @@
+[
+  {
+    "defaultProfile": "Default",
+    "units": "mg/dL",
+    "mills": "1787313960000",
+    "startDate": "2026-08-21T12:06:00Z",
+    "loopSettings": { "maximumBasalRatePerHour": 4, "maximumBolus": 10 },
+    "store": {
+      "Default": {
+        "units": "mg/dL",
+        "dia": 6,
+        "carbratio": [ { "time": "00:00", "value": 11 } ],
+        "sens": [ { "time": "00:00", "value": 52 } ],
+        "target_low": [ { "time": "00:00", "value": 95 } ],
+        "target_high": [ { "time": "00:00", "value": 115 } ]
+      }
+    }
+  }
+]

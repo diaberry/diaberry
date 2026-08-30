@@ -42,6 +42,7 @@ class ExportController < ApplicationController
       write_collection(out, "on_board_samples", scope: on_board_samples,
                                                 cursor: [ :day, :sampled_at, :id ]) { |row| on_board_json(row) }
       out << ","
+      out << %("basal_profiles":#{profiles_json},)
       out << %("tags":#{tags_json},)
       out << %("questions":#{questions_json},)
       out << %("appointments":#{appointments_json},)
@@ -152,6 +153,18 @@ class ExportController < ApplicationController
 
   # One query, and bounded to the requested span like readings and treatments —
   # a two-week export should not carry five years of tag days.
+  # The therapy settings the loop runs on. A handful of rows however long the
+  # history, so no cursor: the whole document goes, because the ratios and the
+  # targets are the half no basal schedule can be read back into (SPEC §3.6).
+  # The devicestatus ring buffer is deliberately not here - a two-hour cache is
+  # not part of anybody's record.
+  def profiles_json
+    BasalProfile.order(:starts_at).map do |profile|
+      { starts_at: profile.starts_at.utc.iso8601, source_uid: profile.source_uid,
+        schedule: profile.schedule, document: profile.document }
+    end.to_json
+  end
+
   def tags_json
     scope = from ? DayTag.where(day: from..) : DayTag.all
     days_by_tag = scope.joins(:tag).order(:day).pluck("tags.name", :day).group_by(&:first)

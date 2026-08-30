@@ -1,0 +1,6 @@
+[
+  { "id": "6E1F0F04-6C0F-4E9B-9A6E-1B1F0D2C3A44", "eventType": "Carb Correction",
+    "carbs": 42, "enteredBy": "Trio", "created_at": "2026-08-21T09:15:00.000Z" },
+  { "eventType": "Temporary Target", "duration": 30, "targetTop": 110, "targetBottom": 110,
+    "enteredBy": "Trio", "created_at": "2026-08-21T09:20:00.000Z" }
+]

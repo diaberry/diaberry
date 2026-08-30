@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_30_120001) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_30_120003) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -54,6 +54,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_120001) do
 
   create_table "basal_profiles", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.text "document"
     t.json "schedule", null: false
     t.string "source_uid", null: false
     t.datetime "starts_at", null: false
@@ -95,6 +96,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_120001) do
     t.datetime "updated_at", null: false
     t.index ["day"], name: "index_day_tags_on_day"
     t.index ["tag_id", "day"], name: "index_day_tags_on_tag_id_and_day", unique: true
+  end
+
+  create_table "device_status_documents", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "device"
+    t.text "document", null: false
+    t.datetime "recorded_at", null: false
+    t.string "source_uid", null: false
+    t.datetime "updated_at", null: false
+    t.index ["recorded_at"], name: "index_device_status_documents_on_recorded_at"
+    t.index ["source_uid"], name: "index_device_status_documents_on_source_uid", unique: true
   end
 
   create_table "devices", force: :cascade do |t|

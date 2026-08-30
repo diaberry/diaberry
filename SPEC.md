@@ -179,8 +179,12 @@ Snapshot of the scheduled basal pattern from Nightscout `profile.json`, used to 
 ```
 starts_at   datetime — when this profile became active
 schedule    json     — [{ "minutes": 0, "rate": 0.85 }, ...] (minutes since local midnight)
+document    text 🔒  — the whole profile document as it arrived (nullable)
 source_uid  string, unique
 ```
+
+- `document` is kept beside the derived schedule because **a follower app wants the ratios, the sensitivities and the targets**, and none of those can be read back out of a basal schedule. Both doors store it: the write door from what the AID uploaded, the sync from what Nightscout returned. Nil on rows imported before the column existed, until the next sync re-upserts them; the read door skips those.
+- `schedule` may be `[]`. A Loop profile carries ratios and targets and leaves the basal schedule to the pump, and that is still a profile worth keeping.
 
 ### 3.6b `on_board_samples`
 
@@ -317,6 +321,19 @@ last_upload_device  string   (nullable) — `device` of the newest document that
 - **The plaintext is never stored.** What a client sends in `api-secret` is `SHA1_hex(password)` (Trio and Loop) or `SHA512_hex(password)` (Nightscout also accepts this), so the row holds the SHA-256 of each of those two forms and `UploadCredential.authenticate` compares the digest of what arrived, in constant time, against both. A stolen database therefore cannot be replayed as a header.
 - The plaintext exists only in the moment it is minted: `UploadCredential.mint!` and `#rotate!` return it, the screen prints it once, and the only way back is a new one. Rotating invalidates the old password immediately — uploads stop until the new one is pasted into the app, which is what makes ✕ a real revocation.
 - `claimed_at` is nil while the wizard holds the row: the credential is minted before the account exists, so the AID can be pointed at Diaberry and already be uploading by the time the last question is answered (§8.1). A pending row is replaced by the next `mint!` and claimed by the end of onboarding.
+
+### 3.14 `device_status_documents` — the ring buffer
+
+```
+recorded_at   datetime, not null, indexed — the document's created_at / mills / date
+device        string   (nullable)
+source_uid    string, not null, unique index — `_id` → `identifier` → "ds-{ms}" (§5.6)
+document      text 🔒, not null — the whole devicestatus document, `serialize coder: JSON`
+```
+
+- **Nothing in Diaberry reads this table.** Everything the app needs from a devicestatus document is already distilled into `on_board_samples` (§3.6b), which is bounded by day and indexed for it. This exists so the read door can hand a follower app the loop's own document — its predictions, the reasons it gives for what it did, the pump's battery and reservoir — all of which is shaped by the AID and not by us.
+- So it is a **ring buffer, not a table**: `KEEP = 2.hours` and `CAP = 600` rows, both enforced on **every** write by `Beacon::RingBuffer`. Two hours is what any follower app asks about; six hundred rows covers two documents per loop cycle from two devices at once. Two indexed deletes against a table that never holds more than six hundred rows is cheap enough to do every time, and doing it every time is what removes the need for a job that could fail silently.
+- **Written by both doors.** The write door stores every document it accepts; the Sidecar sync stores the ones it fetched that are newer than `KEEP`, so a Sidecar install can serve a follower too. It is **not** in the export (§8.8 item 6) — a two-hour cache is not part of anybody's record — and it is in `Account::ERASED_IN_ORDER` like every other table.
 
 ---
 
