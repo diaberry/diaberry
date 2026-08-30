@@ -21,7 +21,7 @@ module Account
       DayTag, DayStat, GlucoseReading, Treatment, OnBoardSample, DeviceStatusDocument,
       BasalProfile,
       Question, Appointment, Report, Tag, Device, Passkey, NightscoutConnection,
-      UploadCredential, User
+      RevealLink, Share, UploadCredential, User
     ].freeze
 
     # Removes the account and every day of data in it, then reclaims the space

@@ -335,6 +335,44 @@ document      text 🔒, not null — the whole devicestatus document, `serializ
 - So it is a **ring buffer, not a table**: `KEEP = 2.hours` and `CAP = 600` rows, both enforced on **every** write by `Beacon::RingBuffer`. Two hours is what any follower app asks about; six hundred rows covers two documents per loop cycle from two devices at once. Two indexed deletes against a table that never holds more than six hundred rows is cheap enough to do every time, and doing it every time is what removes the need for a job that could fail silently.
 - **Written by both doors.** The write door stores every document it accepts; the Sidecar sync stores the ones it fetched that are newer than `KEEP`, so a Sidecar install can serve a follower too. It is **not** in the export (§8.8 item 6) — a two-hour cache is not part of anybody's record — and it is in `Account::ERASED_IN_ORDER` like every other table.
 
+### 3.15 `shares` — one row per person or device
+
+```
+name              text     🔒, not null
+kind              string   not null — enum: person | device (CHECK)
+icon              string   (nullable) — enum: display | phone | watch | tablet (CHECK); devices only
+token             text     🔒, not null — the plaintext; the address is the credential
+token_digest      string   not null, unique index — SHA256(token), how it is looked up
+first_fetched_at  datetime (nullable) — the "Since" date, written once
+last_fetched_at   datetime (nullable) — throttled to once a minute (SEEN_EVERY)
+```
+
+- `has_one_attached :photo` (person; validated like the avatar), `has_one :invite` (a `RevealLink` of kind `invite`, §3.16, cascading).
+- **The plaintext token is kept as well as its digest.** The invite page and the device panel have to print the address *after* the row was created, and a digest cannot be turned back into a link. Encrypted at rest, at the same standing the Nightscout secret already has (§6.3); the digest is what the read door looks up by, because non-deterministic encryption cannot answer an equality query.
+- **State is derived, never stored** — `dormant | live | waiting | expired`, worked out from those three timestamps and the invite every time it is asked. Nothing sweeps: a nightly job that failed would leave a live address behind, and `Share#servable?` is asked at request time instead. A share is refused when it has fetched nothing for **30 days** (`DORMANT_AFTER` — an address left alive on a forgotten screen is the risk, not the silence), and a **device** is refused when it never fetched at all within **7 days** of being made (`UNFETCHED_LIFETIME` — it was set up wrong or never set up, and its address should not outlive the attempt).
+- `group` ∈ `live | todo | dormant` is what the list is drawn in (§8.9). `detail` is deliberately only ever about the **log**: we never know *who* is fetching — the address authenticates itself and a forwarded link is invisible — nor whether a human looked, since apps poll on a timer.
+- **Shares are not in the export.** They are credentials, not the record: a copy of your export should not be a working set of keys to your glucose. Hard delete on ✕ — no `removed_at`.
+
+### 3.16 `reveal_links` — invites and both self-links
+
+```
+kind                string   not null — enum: invite | share_setup | upload_setup (CHECK)
+share_id            references (nullable, cascade) — set for invite and share_setup
+token_digest        string   not null, unique index
+expires_at          datetime not null — created_at + OPEN_FOR (7 days)
+revealed_at         datetime (nullable) — the deliberate tap
+browser_key_digest  string   (nullable) — SHA256 of the cookie set at reveal
+secret              text     🔒 (nullable) — upload_setup only: the upload password, for the link's life
+app_label           string   (nullable) — upload_setup only: the AID the page names before an account exists
+```
+
+**One model for three kinds**, because the rule is identical for all of them and worth writing once:
+
+- **Loading the page does not spend the link.** WhatsApp, iMessage and Slack fetch a URL to build a preview, so a bare `GET` must never burn an invite or count as opened. The reveal is a deliberate tap.
+- **Revealing binds it to that browser; it does not destroy it.** She taps, goes to the App Store, installs the app, comes back — and the details are still there for **`GRACE` = 15 minutes**, same browser. Any other browser, or one carrying no cookie, is told it has already been used. `page_state(browser_key)` ∈ `intro | ready | used | ran_out` is the whole rule in one method.
+- **Done is a one-way door.** There is no "show me those details again": a lost link means a new invite from the owner, not a way back into an old one.
+- `upload_setup` links carry no `share_id`. What they reveal is the upload credential, whose plaintext is not stored (§3.13) — so the link holds the password 🔒 for its seven-day life, and the nightly sweep nulls it.
+
 ---
 
 ## 4. Glucose math & conventions

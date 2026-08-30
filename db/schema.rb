@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_30_120003) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_30_120005) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -207,6 +207,37 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_120003) do
     t.datetime "updated_at", null: false
   end
 
+  create_table "reveal_links", force: :cascade do |t|
+    t.string "app_label"
+    t.string "browser_key_digest"
+    t.datetime "created_at", null: false
+    t.datetime "expires_at", null: false
+    t.string "kind", null: false
+    t.datetime "revealed_at"
+    t.text "secret"
+    t.integer "share_id"
+    t.string "token_digest", null: false
+    t.datetime "updated_at", null: false
+    t.index ["share_id"], name: "index_reveal_links_on_share_id"
+    t.index ["token_digest"], name: "index_reveal_links_on_token_digest", unique: true
+    t.check_constraint "kind IN ('invite', 'share_setup', 'upload_setup')", name: "reveal_links_kind_is_known"
+  end
+
+  create_table "shares", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "first_fetched_at"
+    t.string "icon"
+    t.string "kind", null: false
+    t.datetime "last_fetched_at"
+    t.text "name", null: false
+    t.text "token", null: false
+    t.string "token_digest", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token_digest"], name: "index_shares_on_token_digest", unique: true
+    t.check_constraint "icon IS NULL OR icon IN ('display', 'phone', 'watch', 'tablet')", name: "shares_icon_is_known"
+    t.check_constraint "kind IN ('person', 'device')", name: "shares_kind_is_known"
+  end
+
   create_table "tags", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "name", null: false
@@ -274,4 +305,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_30_120003) do
   add_foreign_key "devices", "users"
   add_foreign_key "nightscout_connections", "users"
   add_foreign_key "passkeys", "users"
+  add_foreign_key "reveal_links", "shares", on_delete: :cascade
 end

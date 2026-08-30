@@ -311,6 +311,15 @@ class ProfileTest < ActionDispatch::IntegrationTest
                "a two-hour cache is not part of anybody's record"
   end
 
+  test "the export carries no shares: they are credentials, not the record" do
+    Share.mint!(name: "Mum", kind: "person")
+
+    post json_export_path, params: { credential: passkey_proof }
+
+    assert_not_includes response.body, "shares"
+    assert_no_match(/Mum/, response.body)
+  end
+
   test "the JSON carries everything except the secrets" do
     @user.create_nightscout_connection!(url: "https://mia-cgm.example.com",
                                         api_secret: "hunter2secret", status: "ok")

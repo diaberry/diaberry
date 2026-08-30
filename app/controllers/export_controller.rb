@@ -153,6 +153,10 @@ class ExportController < ApplicationController
 
   # One query, and bounded to the requested span like readings and treatments —
   # a two-week export should not carry five years of tag days.
+  # Shares are deliberately absent, here and in the README's list. They are
+  # credentials, not the record: a copy of your export should not be a set of
+  # working keys to your glucose (SPEC §8.8 item 6).
+  #
   # The therapy settings the loop runs on. A handful of rows however long the
   # history, so no cursor: the whole document goes, because the ratios and the
   # targets are the half no basal schedule can be read back into (SPEC §3.6).
