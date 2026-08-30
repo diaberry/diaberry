@@ -41,6 +41,19 @@ module ProfileHelper
     "Active #{pluralize([ (ago / size).floor, 1 ].max, unit)} ago"
   end
 
+  # A person wears their photo or their initials; a device wears its kind.
+  def share_avatar(share)
+    return render("shared/initials_avatar", name: share.name, size: 34) if share.person? && !share.photo.attached?
+
+    if share.person?
+      image_tag photo_at(share.photo, 34), class: "photo photo--34", alt: "", aria: { hidden: true }
+    else
+      tag.span(class: "icon-tile icon-tile--34", title: "A #{share.icon}") do
+        render "shared/icons/#{share.icon}"
+      end
+    end
+  end
+
   def export_span = params[:span].presence_in(ExportController::SPANS.keys) || "90"
 
   def export_range_sentence(holdings)

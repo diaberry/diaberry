@@ -74,6 +74,9 @@ Rails.application.routes.draw do
   end
   resource :account, only: [ :destroy ], controller: "account"
   resources :tags, only: [ :create, :destroy ]
+  resources :shares, only: [ :create, :destroy ] do
+    post :invite, on: :member
+  end
 
   # The X on the install banner. A DELETE, because dismissing it removes
   # something (SPEC §7.5); the cadence it writes lives in a cookie, not a row.

@@ -1050,6 +1050,51 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
 /* Where my data comes from: one line, and everything else behind Manage. */
 .sharing-prompt{align-items:flex-start}
+.sharing__empty{margin:0;color:var(--ink-500);font-size:var(--fs-15);text-wrap:pretty}
+
+/* A label over a hairline: the group below it has rows, or it is not drawn. */
+.group-label-row{display:flex;align-items:center;gap:var(--space-3);margin-top:var(--space-2)}
+.group-label{font-size:var(--fs-13);color:var(--ink-400);white-space:nowrap}
+.group-label-row > span:last-child{flex:1;height:1px;background:var(--border-hairline)}
+
+.share-row{display:flex;align-items:center;gap:var(--space-3);min-height:44px}
+.share-row__lines{display:flex;flex-direction:column;gap:2px;min-width:0}
+.share-row__name{font-size:var(--fs-15);color:var(--ink-800)}
+.share-row__state{align-items:center;gap:var(--space-2)}
+.share-row__form{display:inline-flex}
+.share-row__remove{
+  appearance:none;background:none;border:none;padding:4px 8px;cursor:pointer;
+  color:var(--ink-400);font-size:var(--fs-15);line-height:1;
+}
+.share-row__remove:hover{color:var(--coral-500)}
+.share-row__confirm{display:inline-flex;align-items:center;gap:var(--space-2);
+  font-size:var(--fs-13);color:var(--ink-500)}
+
+/* The state dot. Grey for dormant on purpose: it is not a failure, it is a
+   link that stopped being used. */
+.dot{width:8px;height:8px;border-radius:var(--radius-pill);flex:none;display:inline-block}
+.dot--live{background:var(--green-500)}
+.dot--waiting{background:var(--status-amber)}
+.dot--expired{background:var(--coral-500)}
+.dot--dormant{background:var(--ink-300)}
+
+.share-composer{max-width:440px}
+.share-composer__title{margin:0;font-size:var(--fs-15);font-weight:var(--fw-medium);color:var(--ink-800)}
+.share-composer__person{align-items:flex-end;gap:var(--space-3)}
+.share-composer__field{flex:1;min-width:0}
+.share-composer__preview{background:var(--tint-cool);border:1px solid var(--border-hairline);
+  color:var(--white)}
+.share-composer__photo{cursor:pointer}
+
+.icon-tile{
+  display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;
+  border:1px solid var(--border-hairline);border-radius:var(--radius-md);
+  background:var(--surface-card);color:var(--ink-500);cursor:pointer;
+}
+.icon-tile--34{width:34px;height:34px;background:var(--tint-cool);cursor:default}
+.share-composer__icons input:checked + .icon-tile{
+  background:var(--tint-mint);border-color:var(--green-500);color:var(--green-700);
+}
 .source__line{align-items:center;gap:var(--space-3)}
 .source__name{font-size:var(--fs-16);color:var(--ink-800)}
 .source__icon{display:inline-flex;align-items:center;justify-content:center;flex:none}

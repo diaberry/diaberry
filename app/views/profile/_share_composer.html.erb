@@ -1,0 +1,72 @@
+<%# Adding a person or a device. One field either way: everything else about a
+    share is decided by what it is for (SPEC §8.9). %>
+<div class="share-composer stack stack-4" data-controller="share-composer">
+  <div class="row">
+    <h3 class="share-composer__title">Add a <%= kind %></h3>
+    <span class="spacer"></span>
+    <%= link_to "Cancel", profile_path, class: "link-button" %>
+  </div>
+
+  <%= form_with url: shares_path, multipart: true, class: "stack stack-3" do |form| %>
+    <%= form.hidden_field :kind, value: kind, name: "share[kind]" %>
+
+    <% if kind == "person" %>
+      <div class="row share-composer__person">
+        <%# Empty until there is a name to draw initials from. %>
+        <span class="initials initials--34 share-composer__preview"
+              data-share-composer-target="preview" aria-hidden="true"></span>
+
+        <label class="field share-composer__field">
+          <span>Their name</span>
+          <%= form.text_field :name, name: "share[name]", placeholder: "Anna", class: "input",
+                autocomplete: "off",
+                data: { share_composer_target: "name", action: "input->share-composer#named" } %>
+        </label>
+      </div>
+
+      <div class="row">
+        <label class="pill share-composer__photo">
+          Add a photo
+          <%= form.file_field :photo, name: "share[photo]", accept: "image/*",
+                class: "visually-hidden",
+                data: { share_composer_target: "photo", action: "change->share-composer#chose" } %>
+        </label>
+        <button type="button" class="link-button" hidden
+                data-share-composer-target="clear"
+                data-action="share-composer#clearPhoto">Remove</button>
+      </div>
+
+      <span class="meta">Only you ever see this name and photo. They are how you tell your links apart later.</span>
+    <% else %>
+      <%# The placeholder follows the icon, so the field suggests the kind of
+          name that fits what you picked. %>
+      <% placeholders = { "display" => "Kitchen display", "phone" => "Spare phone",
+                          "watch" => "Smartwatch", "tablet" => "Tablet" } %>
+      <div class="row row-wrap share-composer__icons">
+        <% Share::ICONS.each do |icon| %>
+          <%= form.radio_button :icon, icon, name: "share[icon]", id: "icon-#{icon}",
+                class: "visually-hidden", checked: icon == Share::ICONS.first,
+                data: { action: "share-composer#pickedIcon",
+                        placeholder: placeholders.fetch(icon) } %>
+          <label class="icon-tile" for="icon-<%= icon %>" title="<%= icon.titleize %>">
+            <%= render "shared/icons/#{icon}" %>
+          </label>
+        <% end %>
+      </div>
+
+      <label class="field share-composer__field">
+        <span>Call it</span>
+        <%= form.text_field :name, name: "share[name]", placeholder: "Kitchen display",
+              class: "input", autocomplete: "off",
+              data: { share_composer_target: "name", action: "input->share-composer#named" } %>
+      </label>
+
+      <span class="meta">Anything that takes a Nightscout address.</span>
+    <% end %>
+
+    <div class="row">
+      <%= form.submit "Make a link", class: "pill pill--primary", disabled: true,
+            data: { share_composer_target: "submit" } %>
+    </div>
+  <% end %>
+</div>

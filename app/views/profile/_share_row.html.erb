@@ -1,0 +1,45 @@
+<%# One person or one device that can read your glucose (SPEC §8.9).
+    The dot carries the state and the sentence beside it says what we actually
+    know - which is always about the log, never about the person. %>
+<div class="share-row" data-controller="disclosure">
+  <%= share_avatar(share) %>
+
+  <div class="share-row__lines">
+    <span class="share-row__name"><%= share.name %></span>
+    <span class="row share-row__state">
+      <i class="dot dot--<%= share.state %>" aria-hidden="true"></i>
+      <span class="meta"><%= share.detail %></span>
+    </span>
+  </div>
+
+  <span class="spacer"></span>
+
+  <% if share.action_label %>
+    <% if share.state == :expired %>
+      <%= button_to share.action_label, invite_share_path(share), class: "pill pill--sm",
+            form_class: "share-row__form" %>
+    <% else %>
+      <%= link_to share.action_label, profile_path(panel: share.id), class: "pill pill--sm" %>
+    <% end %>
+  <% end %>
+
+  <% if share.confirm_removal? %>
+    <%# A row that still works asks first. The question is the design's, and it
+        names what turning it off actually does: the next request gets nothing. %>
+    <button type="button" class="share-row__remove" data-disclosure-target="toggle"
+            data-action="disclosure#toggle" aria-expanded="false"
+            aria-label="Turn off <%= share.name %>">✕</button>
+    <span class="share-row__confirm" data-disclosure-target="panel" hidden>
+      Turn this link off?
+      <%= button_to "Turn off", share_path(share), method: :delete,
+            class: "pill pill--sm pill--danger", form_class: "share-row__form",
+            aria: { label: "Turn off #{share.name}" } %>
+      <button type="button" class="link-button" data-action="disclosure#toggle">Cancel</button>
+    </span>
+  <% else %>
+    <%# Nothing still works, so there is nothing to confirm. %>
+    <%= button_to "✕", share_path(share), method: :delete, class: "share-row__remove",
+          form_class: "share-row__form", title: share.remove_title,
+          aria: { label: share.remove_title } %>
+  <% end %>
+</div>

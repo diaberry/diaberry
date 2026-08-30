@@ -15,6 +15,9 @@ module ProfilePage
     @devices = Current.user.devices.recent.to_a
     @preview_readings = yesterdays_readings
     @credential = UploadCredential.first
+    # Grouped here rather than in the view: `state` is derived, so grouping by
+    # it is a decision about the list rather than about the markup (SPEC §8.9).
+    @shares = Share.newest_first.with_attached_photo.to_a.group_by(&:group)
     @source = Beacon::SourceState.for(Current.user)
     # The plaintext exists only in the response that minted or rotated it, and
     # this is where it is read (SPEC §6.6).

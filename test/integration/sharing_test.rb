@@ -1,0 +1,199 @@
+require "test_helper"
+
+# Who's looking out for me (SPEC §8.9).
+class SharingTest < ActionDispatch::IntegrationTest
+  NOW = Time.utc(2026, 8, 21, 12, 0)
+
+  setup do
+    @user = create_user_with_passkey(timezone: "UTC", source_mode: "default", aid_app: "trio")
+    Current.user = @user
+    UploadCredential.mint!(claimed: true)
+    sign_in_with_passkey
+    travel_to NOW
+  end
+
+  teardown { travel_back }
+
+  test "the empty state has the two-line sentence and two buttons" do
+    get profile_path
+
+    assert_select ".section-rule span", text: "Who's looking out for me"
+    assert_select ".sharing__empty", text: "Nobody yet. A partner, a parent, or a display on the " \
+      "wall can see your glucose, insulin and carbs. They can only read it, and you can stop it " \
+      "whenever you like."
+    assert_select "a", text: "Add a person"
+    assert_select "a", text: "Add a device"
+    assert_select ".share-row", count: 0
+  end
+
+  test "rows group live, still to set up and no longer connected with labels only when populated" do
+    live, = Share.mint!(name: "Mum", kind: "person")
+    live.fetched!
+    Share.mint!(name: "Dad", kind: "person")
+
+    get profile_path
+
+    assert_select ".group-label", text: "Still to set up"
+    assert_select ".group-label", text: "No longer connected", count: 0
+    assert_equal %w[Mum Dad], css_select(".share-row__name").map(&:text)
+
+    dormant, = Share.mint!(name: "Old tablet", kind: "device", icon: "tablet")
+    dormant.fetched!
+    dormant.update!(first_fetched_at: 60.days.ago, last_fetched_at: 40.days.ago)
+
+    get profile_path
+
+    assert_select ".group-label", text: "No longer connected"
+    assert_equal %w[Mum Dad Old\ tablet], css_select(".share-row__name").map(&:text)
+  end
+
+  test "a live row has no action button and asks before turning off" do
+    share, = Share.mint!(name: "Mum", kind: "person")
+    share.fetched!
+
+    get profile_path
+
+    assert_select ".share-row .dot--live"
+    assert_select ".share-row .meta", text: "Since 21 Aug 2026"
+    assert_select ".share-row a.pill", count: 0, text: /invite|address/i
+    assert_select ".share-row__confirm", text: /Turn this link off\?/
+    assert_select ".share-row__confirm button", text: "Turn off"
+    assert_select ".share-row button", text: "Cancel"
+  end
+
+  test "an expired row deletes on the first press with Remove name" do
+    share, = Share.mint!(name: "Dad", kind: "person")
+    share.invite.update!(revealed_at: NOW)
+    travel 8.days
+
+    get profile_path
+
+    assert_select ".share-row .dot--expired"
+    assert_select ".share-row .meta", text: "Opened, never connected · ran out 28 Aug 2026"
+    assert_select ".share-row__confirm", count: 0
+    assert_select "button[aria-label=?]", "Remove Dad"
+    assert_select "form[action=?]", share_path(share)
+  end
+
+  test "a dormant row deletes on the first press" do
+    share, = Share.mint!(name: "Old tablet", kind: "device", icon: "tablet")
+    share.update!(first_fetched_at: 60.days.ago, last_fetched_at: 40.days.ago)
+
+    get profile_path
+
+    assert_select ".share-row .dot--dormant"
+    assert_select ".share-row__confirm", count: 0
+    assert_select "button[aria-label=?]", "Remove Old tablet"
+  end
+
+  test "a waiting person row offers the invite again and a waiting device the address" do
+    person, = Share.mint!(name: "Mum", kind: "person")
+    device, = Share.mint!(name: "Kitchen display", kind: "device", icon: "display")
+
+    get profile_path
+
+    assert_select "a[href=?]", profile_path(panel: person.id), text: "Send the invite again"
+    assert_select "a[href=?]", profile_path(panel: device.id), text: "See the address again"
+    assert_select ".share-row .dot--waiting", count: 2
+  end
+
+  test "the composer for a person has Their name and the photo pill" do
+    get profile_path(add: "person")
+
+    assert_select "h3", text: "Add a person"
+    assert_select "label", text: /Their name/
+    assert_select "input[name='share[name]'][placeholder=Anna]"
+    assert_select "label", text: "Add a photo"
+    assert_select "input[type=file][name='share[photo]']"
+    assert_select ".share-composer .meta", text: "Only you ever see this name and photo. " \
+      "They are how you tell your links apart later."
+    assert_select "input[type=submit][value=?]", "Make a link"
+    assert_select "a", text: "Cancel"
+  end
+
+  test "the composer for a device has Call it and four icons" do
+    get profile_path(add: "device")
+
+    assert_select "h3", text: "Add a device"
+    assert_select "label", text: /Call it/
+    Share::ICONS.each { assert_select "input[type=radio][name='share[icon]'][value=?]", it }
+    assert_select "input[type=radio][value=display][checked]"
+    assert_select ".share-composer .meta", text: "Anything that takes a Nightscout address."
+  end
+
+  test "making a link redirects to the open panel" do
+    post shares_path, params: { share: { name: "Mum", kind: "person" } }
+
+    share = Share.sole
+    assert_redirected_to profile_path(panel: share.id)
+    assert_equal "Mum", share.name
+    assert_predicate share, :person?
+    assert share.invite.present?
+  end
+
+  test "a device link keeps its icon" do
+    post shares_path, params: { share: { name: "Kitchen display", kind: "device", icon: "watch" } }
+
+    assert_equal "watch", Share.sole.icon
+    assert_nil Share.sole.invite
+  end
+
+  test "a nameless link is refused" do
+    post shares_path, params: { share: { name: "  ", kind: "person" } }
+
+    assert_equal 0, Share.count
+  end
+
+  test "Make a new invite resets the row to waiting with a fresh token" do
+    share, = Share.mint!(name: "Dad", kind: "person")
+    old_invite = share.invite
+    travel 8.days
+    assert_equal :expired, share.reload.state
+
+    post invite_share_path(share)
+
+    assert_redirected_to profile_path(panel: share.id)
+    assert_equal :waiting, share.reload.state
+    assert_not_equal old_invite.id, share.invite.id
+  end
+
+  test "turning a link off says so" do
+    share, = Share.mint!(name: "Mum", kind: "person")
+
+    delete share_path(share)
+
+    assert_redirected_to profile_path
+    assert_equal "Mum is turned off.", flash[:notice]
+    assert_equal 0, Share.count
+    assert_equal 0, RevealLink.count
+  end
+
+  # A link minted on a machine nobody else can reach is a link that will never
+  # work, and the section says so rather than pretending (BEACON §8).
+  test "the tailnet sentence appears only when the address is not public" do
+    get profile_path
+
+    assert_select ".sharing .meta", text: Beacon::Reachability.tailnet_sentence
+
+    was_gated = Diaberry.gated_setup
+    with_env("APP_ORIGIN" => "https://diaberry.example") do
+      Diaberry.gated_setup = true
+      get profile_path
+
+      assert_select ".sharing .meta", text: Beacon::Reachability.tailnet_sentence, count: 0
+    end
+  ensure
+    Diaberry.gated_setup = was_gated
+  end
+
+  test "Sidecar shows the prompt, never the list" do
+    Share.mint!(name: "Mum", kind: "person")
+    @user.update!(source_mode: "sidecar")
+
+    get profile_path
+
+    assert_select ".sharing-prompt"
+    assert_select ".share-row", count: 0
+    assert_no_match(/Mum/, response.body)
+  end
+end

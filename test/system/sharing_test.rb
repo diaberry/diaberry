@@ -1,0 +1,79 @@
+require "application_system_test_case"
+
+# The one small control the composer needs (SPEC §8.9, §7.3).
+class SharingSystemTest < ApplicationSystemTestCase
+  setup do
+    @user = create_user(timezone: "UTC")
+    Current.user = @user
+    Tag.seed_library!
+    UploadCredential.mint!(claimed: true)
+    @user.update!(source_mode: "default", aid_app: "trio")
+    enrol_a_second_device
+    sign_in_through_recovery
+  end
+
+  test "typing a name draws initials in the preview" do
+    visit profile_path(add: "person")
+
+    assert_selector ".share-composer__preview"
+    assert_equal "", find(".share-composer__preview").text
+
+    fill_in "share[name]", with: "Anna Molvik"
+
+    preview = find(".share-composer__preview")
+    assert_equal "AM", preview.text
+    # The same palette the server would have chosen for that name.
+    assert_includes preview[:class], Avatar.palette_class("Anna Molvik")
+  end
+
+  test "the JS twin and Avatar agree on initials and colour" do
+    visit profile_path(add: "person")
+
+    [ "Mum", "Anna Molvik", "jean-luc picard", "Dad" ].each do |name|
+      fill_in "share[name]", with: name
+
+      preview = find(".share-composer__preview")
+      assert_equal Avatar.initials(name), preview.text, "initials for #{name}"
+      assert_includes preview[:class], Avatar.palette_class(name), "colour for #{name}"
+    end
+  end
+
+  test "picking an icon changes the placeholder" do
+    visit profile_path(add: "device")
+
+    assert_equal "Kitchen display", find("input[name='share[name]']")[:placeholder]
+
+    find("label[for=icon-watch]").click
+
+    assert_equal "Smartwatch", find("input[name='share[name]']")[:placeholder]
+  end
+
+  test "Make a link is disabled until a name is typed" do
+    visit profile_path(add: "device")
+
+    assert find(".share-composer input[type=submit]").disabled?
+
+    fill_in "share[name]", with: "Kitchen display"
+    assert_not find(".share-composer input[type=submit]").disabled?
+
+    fill_in "share[name]", with: "   "
+    assert find(".share-composer input[type=submit]").disabled?, "whitespace is not a name"
+  end
+
+  test "the cross on a live row asks and Cancel takes it back" do
+    share, = Share.mint!(name: "Mum", kind: "person")
+    share.fetched!
+
+    visit profile_path
+
+    assert_no_selector ".share-row__confirm", visible: true
+    find(".share-row__remove").click
+
+    assert_selector ".share-row__confirm", visible: true, text: "Turn this link off?"
+
+    click_on "Cancel"
+
+    assert_no_selector ".share-row__confirm", visible: true
+    assert_equal 1, Share.count
+  end
+end
