@@ -3,14 +3,17 @@
 <div class="empty-panel stack stack-4" data-controller="poll"
      data-poll-interval-value="3000" data-poll-url-value="<%= diary_path(window_params) %>">
   <span class="page-title">Fetching your readings</span>
-  <%# "Everything I have" has no total to count towards, so the line counts up. %>
-  <% if progress[:target].to_i >= Nightscout::Backfill::EVERYTHING %>
+  <%# "Everything I have" has no total to count towards, so the line counts up
+      and the bar goes with the denominator. A bar measured against ten years
+      would sit near zero for hours and read as broken (decided 2026-08-30). %>
+  <% counting_up = progress[:target].to_i >= Nightscout::Backfill::EVERYTHING %>
+  <% if counting_up %>
     <span class="meta"><%= progress[:days].to_i %> days so far.</span>
   <% else %>
     <span class="meta"><%= progress[:days].to_i %> of <%= progress[:target].to_i %> days so far.</span>
+    <%= stacked_bar [ [ progress[:days].to_i, "var(--green-500)" ],
+                      [ [ progress[:target].to_i - progress[:days].to_i, 0 ].max, "transparent" ] ],
+                    height: 10, label: "Import progress" %>
   <% end %>
-  <%= stacked_bar [ [ progress[:days].to_i, "var(--green-500)" ],
-                    [ [ progress[:target].to_i - progress[:days].to_i, 0 ].max, "transparent" ] ],
-                  height: 10, label: "Import progress" %>
   <span class="meta">You can leave this page. It keeps going without you.</span>
 </div>

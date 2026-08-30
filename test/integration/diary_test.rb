@@ -219,6 +219,9 @@ class DiaryTest < ActionDispatch::IntegrationTest
 
     assert_select ".meta", text: "700 days so far."
     assert_select ".meta", text: /#{Nightscout::Backfill::EVERYTHING}/, count: 0
+    # No bar either: measured against ten years it would sit near zero for
+    # hours and read as broken.
+    assert_select ".empty-panel .bar", count: 0
   end
 
   test "the Therapy tab exists and says nothing yet" do
