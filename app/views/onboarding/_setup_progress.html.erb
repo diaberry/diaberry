@@ -1,42 +1,73 @@
 <turbo-frame id="setup-progress">
-  <div class="stack stack-4 setup <%= "setup--stalled" if outcome.desaturate %>">
-    <h1 class="setup__title"><%= outcome.title %></h1>
-    <p class="setup__sub"><%= outcome.sub %></p>
+  <%# The gradient field. It is doing nothing useful, and that is the point:
+      this is the screen where a person is waiting on something they cannot
+      hurry, and it should be worth looking at (SPEC §8.1). %>
+  <div class="<%= class_names("setup-field", "setup-field--muted" => outcome.desaturate) %>">
+    <span aria-hidden="true" class="setup-field__layer setup-field__layer--soft">
+      <%= safe_join(Array.new(28) { tag.i(class: "gt") }) %>
+    </span>
+    <span aria-hidden="true" class="setup-field__layer setup-field__layer--hot">
+      <%= safe_join(Array.new(9) { tag.i(class: "gt") }) %>
+    </span>
 
-    <%# The bar is hidden whenever it would be describing something that is not
-        moving. A bar that runs on while nothing arrives is the one thing this
-        screen must never do. %>
-    <% if outcome.bar_visible %>
-      <%= stacked_bar [ [ outcome.percent, "var(--green-500)" ],
-                        [ 100 - outcome.percent, "transparent" ] ],
-                      height: 10, label: "Setting up" %>
-    <% end %>
+    <%# The grain is an SVG element rather than a CSS background: `img-src
+        data:` is allowed by the CSP, but a background-image is style-src, and
+        inline styles are not (SPEC §6.2). %>
+    <svg class="setup-field__grain" aria-hidden="true" preserveAspectRatio="none">
+      <filter id="setup-grain">
+        <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/>
+        <feColorMatrix type="saturate" values="0"/>
+      </filter>
+      <rect width="100%" height="100%" filter="url(#setup-grain)"/>
+    </svg>
+    <span class="setup-field__vignette" aria-hidden="true"></span>
 
-    <% if outcome.note.present? %>
-      <span class="meta setup__note"><%= outcome.note %></span>
-    <% end %>
+    <div class="setup-field__body">
+      <%= berry_mark(76, animate: :setup) %>
+      <h1 class="setup__title"><%= outcome.title %></h1>
+      <p class="setup__sub"><%= outcome.sub %></p>
 
-    <% if outcome.actions.any? %>
-      <div class="row row-wrap">
-        <% outcome.actions.each do |action| %>
-          <% classes = action.primary ? "pill pill--primary" : "pill" %>
-          <%# Both leave the frame: a redirect answered inside it would paint
-              the diary into a corner of this screen. %>
-          <% if action.method == :get %>
-            <%= link_to action.label, action.path, class: classes, data: { turbo_frame: "_top" } %>
-          <% else %>
-            <%= button_to action.label, action.path, class: classes, form_class: "choice-form",
-                  data: { turbo_frame: "_top" } %>
-          <% end %>
-        <% end %>
-      </div>
-    <% end %>
-
-    <%# Terminal: the door is open, so walk through it rather than waiting for
-        another poll. %>
-    <% if outcome.enter? %>
-      <div data-controller="poll" data-poll-interval-value="900"
-           data-poll-url-value="<%= root_path %>"></div>
-    <% end %>
+      <%# The bar is hidden whenever it would be describing something that is
+          not moving. A bar that runs on while nothing arrives is the one thing
+          this screen must never do. %>
+      <% if outcome.bar_visible %>
+        <svg class="setup__bar" width="180" height="3" viewBox="0 0 180 3" aria-hidden="true">
+          <rect width="180" height="3" rx="1.5" fill="rgba(255,255,255,.34)"/>
+          <rect width="<%= (180 * outcome.percent / 100.0).round(1) %>" height="3" rx="1.5"
+                fill="var(--white)"/>
+        </svg>
+      <% end %>
+    </div>
   </div>
+
+  <% if outcome.note.present? || outcome.actions.any? %>
+    <div class="stack stack-3 setup__foot">
+      <% if outcome.note.present? %>
+        <span class="setup__note"><%= outcome.note %></span>
+      <% end %>
+
+      <% if outcome.actions.any? %>
+        <div class="row row-wrap">
+          <% outcome.actions.each do |action| %>
+            <% classes = action.primary ? "pill pill--primary" : "pill" %>
+            <%# Both leave the frame: a redirect answered inside it would paint
+                the diary into a corner of this screen. %>
+            <% if action.method == :get %>
+              <%= link_to action.label, action.path, class: classes, data: { turbo_frame: "_top" } %>
+            <% else %>
+              <%= button_to action.label, action.path, class: classes, form_class: "choice-form",
+                    data: { turbo_frame: "_top" } %>
+            <% end %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%# Terminal: the door is open, so walk through it rather than waiting for
+      another poll. %>
+  <% if outcome.enter? %>
+    <div data-controller="poll" data-poll-interval-value="900"
+         data-poll-url-value="<%= root_path %>"></div>
+  <% end %>
 </turbo-frame>

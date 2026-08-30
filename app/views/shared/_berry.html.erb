@@ -4,16 +4,22 @@
     when every step is a new page, and a keyframe with a computed value would
     need an inline style, which the CSP refuses. %>
 <% circumference = (2 * Math::PI * 27).round(1) %>
-<span class="berry-mark" title="Diaberry">
+<%# `animate: :setup` plays the three one-shot animations once, when the setup
+    screen arrives. None of it is information, so `prefers-reduced-motion`
+    turns all three off. %>
+<span class="<%= class_names("berry-mark", "berry-mark--setup" => local_assigns[:animate] == :setup) %>"
+      title="Diaberry">
   <% if ring %>
     <svg width="<%= size %>" height="<%= size %>" viewBox="0 0 76 76" fill="none"
          role="img" aria-label="Diaberry" class="berry-ring">
       <clipPath id="berry-clip-<%= size %>"><circle cx="38" cy="38" r="17"/></clipPath>
-      <circle cx="38" cy="38" r="17" fill="var(--green-500)"/>
+      <circle cx="38" cy="38" r="17" fill="var(--green-500)" class="berry-body"/>
       <path clip-path="url(#berry-clip-<%= size %>)"
             d="M 44.6 27.4 L 48.1 36.2 L 57.6 36.8 L 50.3 42.9 L 52.6 52.1 L 44.6 47.0 L 36.6 52.1 L 38.9 42.9 L 31.6 36.8 L 41.1 36.2 Z"
-            fill="var(--paper)" stroke="var(--paper)" stroke-width="2.6" stroke-linejoin="round"/>
-      <circle cx="38" cy="38" r="27" fill="none" stroke="var(--warm-200)" stroke-width="3"/>
+            fill="var(--paper)" stroke="var(--paper)" stroke-width="2.6" stroke-linejoin="round"
+            class="berry-star"/>
+      <circle cx="38" cy="38" r="27" fill="none" stroke="var(--warm-200)" stroke-width="3"
+              class="berry-ring-circle"/>
       <circle cx="38" cy="38" r="27" fill="none" stroke="var(--green-500)" stroke-width="3"
               stroke-linecap="round" transform="rotate(-90 38 38)"
               stroke-dasharray="<%= (circumference * ring).round(1) %> <%= circumference %>">

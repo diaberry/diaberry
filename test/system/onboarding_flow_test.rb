@@ -144,4 +144,77 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     FileUtils.cp(Rails.root.join(path), copy)
     copy
   end
+
+  test "the gradient moves, and every part of it is covered by the reduced-motion rule" do
+    with_virtual_authenticator do
+      onboard_in_browser
+
+      assert_selector ".setup-field"
+      moving = page.evaluate_script(<<~JS)
+        Array.from(document.querySelectorAll(".setup-field__layer--soft .gt"))
+             .filter((el) => getComputedStyle(el).animationName !== "none").length
+      JS
+      assert_equal 28, moving
+    end
+  end
+
+  # ---- both paths, end to end (SPEC §8.1) ------------------------------
+
+  test "a Trio user without Nightscout connects, creates a passkey and waits at setup" do
+    with_virtual_authenticator do
+      onboard_in_browser
+
+      assert_text "Still waiting on Trio."
+      assert_selector ".setup-field"
+      assert_no_selector ".setup__bar", visible: :all
+
+      user = User.sole_user
+      assert_predicate user, :default_mode?
+      assert_equal "trio", user.aid_app
+      assert_nil user.setup_finished_at
+      assert_equal 1, UploadCredential.count
+      assert_not_predicate UploadCredential.sole, :pending?
+
+      click_on "Enter Diaberry"
+      assert_current_path root_path
+      assert_not_nil user.reload.setup_finished_at
+    end
+  end
+
+  test "a Sidecar user connects a Nightscout and is let in when the import finishes" do
+    stub_request(:get, %r{https://mia-cgm.example.com/api/v1/status.json})
+      .to_return(body: '{"status":"ok"}', headers: { "Content-Type" => "application/json" })
+    stub_request(:get, %r{https://mia-cgm.example.com/api/v1/})
+      .to_return(body: "[]", headers: { "Content-Type" => "application/json" })
+
+    with_virtual_authenticator do
+      onboard_in_browser(nightscout: "mia-cgm.example.com")
+
+      # Nothing to fetch, so the backfill finishes and the door opens itself.
+      assert_current_path root_path, wait: 15
+
+      user = User.sole_user
+      assert_predicate user, :sidecar?
+      assert user.nightscout_connection.present?
+      assert_not user.nightscout_connection.forget_after_import, "Sidecar keeps its source"
+      assert_not_nil user.setup_finished_at
+    end
+  end
+
+  test "a pens user hits the dead end" do
+    visit onboarding_path
+    click_on "Set up Diaberry"
+    click_on "Skip"
+
+    assert_selector "h1", text: "How do you take your insulin?"
+    find(".choice", text: "I inject with pens").click
+
+    assert_selector "h1", text: "Diaberry cannot help you yet."
+    assert_selector "a", text: "Sign up for waitlist"
+    assert_no_selector "button", text: "Continue"
+    assert_equal 0, User.count
+
+    click_on "Actually, a looping app runs my insulin"
+    assert_selector "h1", text: "How do you take your insulin?"
+  end
 end

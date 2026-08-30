@@ -631,6 +631,54 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_not_nil user.setup_finished_at
   end
 
+
+  test "the setup block carries the gradient and the animated berry once" do
+    finish_the_wizard
+
+    get setup_progress_onboarding_path
+
+    assert_select ".setup-field"
+    assert_select ".setup-field__layer--soft .gt", 28
+    assert_select ".setup-field__layer--hot .gt", 9
+    assert_select ".setup-field__grain feTurbulence"
+    assert_select ".berry-mark--setup"
+  end
+
+  test "a stalled outcome hides the bar and shows the note and actions" do
+    user = finish_the_wizard
+    user.update!(created_at: 20.minutes.ago)
+
+    get setup_progress_onboarding_path
+
+    assert_select ".setup__bar", count: 0
+    assert_select ".setup__note", text: /Settings → Services → Nightscout, then turn Upload on/
+    assert_select "a, button", text: "I turned it on"
+  end
+
+  test "a failed import desaturates the block" do
+    finish_the_wizard(import: true)
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "failed", days: 0, target: 90, error: "nope" })
+
+    get setup_progress_onboarding_path
+
+    assert_select ".setup-field--muted"
+    assert_select ".setup__bar", count: 0
+    assert_select "h1", text: "We could not reach your Nightscout."
+  end
+
+  test "a running import shows the bar at what has actually been covered" do
+    finish_the_wizard(import: true)
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "running", days: 7, target: 90 })
+
+    get setup_progress_onboarding_path
+
+    assert_select ".setup-field:not(.setup-field--muted)"
+    assert_select ".setup__bar"
+  end
+end
+
   private
 
   # Walks the whole Default path and signs in, stopping on the setup screen.
@@ -656,4 +704,3 @@ class OnboardingTest < ActionDispatch::IntegrationTest
                     onboarding: { timezone: "UTC" } }
     User.sole_user
   end
-end

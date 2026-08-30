@@ -12,6 +12,11 @@ namespace :dev do
       name: "Mia Molvik",
       date_of_birth: Date.new(2001, 3, 14),
       diagnosed_on: Date.new(2025, 8, 12),
+      # Default mode with a claimed credential, so the write door, the loop
+      # light and the sharing section are all developable out of the box.
+      source_mode: "default",
+      aid_app: "trio",
+      setup_finished_at: Time.current,
       units: "mmol",
       low_mgdl: 70.0,
       high_mgdl: 180.0,
@@ -19,6 +24,7 @@ namespace :dev do
     )
     Current.user = user
     Tag.seed_library!
+    seed_default_mode(user)
 
     zone = ActiveSupport::TimeZone[user.timezone] || Time.zone
     today = Time.current.in_time_zone(zone).to_date
@@ -130,6 +136,7 @@ namespace :dev do
       puts "Seeded #{days} days: #{GlucoseReading.count} readings, " \
            "#{Treatment.count} treatments, #{OnBoardSample.count} loop samples, " \
            "#{DayStat.count} day stats."
+      puts "Default mode, #{Share.count} shares, #{DeviceStatusDocument.count} status documents."
       puts "Timezone: #{user.timezone}"
       puts ""
       if Account.unclaimed?
@@ -197,6 +204,38 @@ namespace :dev do
     end
 
     "UTC"
+  end
+
+  # What Default mode needs to be worth looking at: a claimed upload password,
+  # a working share and one that is still waiting, and a couple of devicestatus
+  # documents so the loop light is green rather than red.
+  def seed_default_mode(user)
+    # Re-runnable: the task is additive, so an account seeded before this
+    # existed gets moved over rather than refusing.
+    user.update!(source_mode: "default", aid_app: "trio",
+                 setup_finished_at: user.setup_finished_at || Time.current)
+
+    credential = UploadCredential.first || UploadCredential.mint!(claimed: true).first
+    credential.claim! if credential.pending?
+    credential.saw_upload!(device: "Trio")
+
+    if Share.none?
+      live, = Share.mint!(name: "Mum", kind: "person")
+      live.fetched!
+      live.update_columns(first_fetched_at: 12.days.ago, last_fetched_at: 2.minutes.ago)
+      Share.mint!(name: "Kitchen display", kind: "device", icon: "display")
+    end
+
+    2.times do |i|
+      at = Time.current - (i * 5).minutes
+      Beacon::RingBuffer.store(
+        { "_id" => "seed-ds-#{i}", "device" => "Trio",
+          "openaps" => { "iob" => { "iob" => 2.4 - i, "basaliob" => -0.3, "bolusiob" => 2.7 },
+                         "suggested" => { "COB" => 18 } },
+          "pump" => { "reservoir" => 132.5, "battery" => { "percent" => 74 } } },
+        recorded_at: at, device: "Trio"
+      )
+    end
   end
 
   def seed_basal_profile(zone, from)
