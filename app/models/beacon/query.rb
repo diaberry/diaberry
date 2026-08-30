@@ -31,7 +31,9 @@ module Beacon
       profile: %w[startDate]
     }.freeze
 
-    EXISTS_FIELDS = %w[carbs insulin duration].freeze
+    # The three fields a client asks about by name, and the columns they live
+    # in here: Nightscout's `duration` is our `duration_min`.
+    EXISTS_FIELDS = { "carbs" => :carbs, "insulin" => :insulin, "duration" => :duration_min }.freeze
 
     Parsed = Struct.new(:collection, :count, :since, :until, :type, :event_type, :exists,
                         :eq_created_at, :eq_date_string, :eq_client_id, keyword_init: true) do
@@ -120,9 +122,9 @@ module Beacon
       end
 
       def exists_fields(find)
-        EXISTS_FIELDS.filter_map do |field|
+        EXISTS_FIELDS.filter_map do |field, column|
           operators = find[field]
-          field.to_sym if operators.is_a?(Hash) && operators["$exists"].to_s == "true"
+          column if operators.is_a?(Hash) && operators["$exists"].to_s == "true"
         end
       end
 

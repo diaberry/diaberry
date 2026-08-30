@@ -79,6 +79,32 @@ Rails.application.routes.draw do
   # something (SPEC §7.5); the cadence it writes lives in a cookie, not a row.
   resource :install_banner, only: [ :destroy ], controller: "install_banner"
 
+  # The write door: in Default mode Diaberry is the Nightscout an AID uploads
+  # to, so these are Nightscout's own paths, at the origin root (SPEC §5.10).
+  # The `.json` suffix both clients sometimes send is Rails' own `(.:format)`.
+  scope "api/v1", module: "beacon", as: "api_v1", defaults: { format: :json } do
+    get    "status",           to: "write_door#site_status"
+    get    "experiments/test", to: "write_door#experiments_test"
+    get    "verifyauth",       to: "write_door#verifyauth"
+    get    "entries/current",  to: "write_door#entries_current"
+    get    "entries(/sgv)",    to: "write_door#entries"
+    post   "entries",          to: "write_door#create_entries"
+    delete "entries",          to: "write_door#destroy_entries"
+    get    "treatments",       to: "write_door#treatments_index"
+    post   "treatments",       to: "write_door#create_treatments"
+    put    "treatments",       to: "write_door#update_treatments"
+    delete "treatments/:id",   to: "write_door#destroy_treatment", constraints: { id: %r{[^/]+} }
+    delete "treatments",       to: "write_door#destroy_treatments"
+    get    "devicestatus",     to: "write_door#devicestatus_index"
+    post   "devicestatus",     to: "write_door#create_devicestatus"
+    get    "profile/current",  to: "write_door#profile_current"
+    get    "profile",          to: "write_door#profile_index"
+    post   "profile",          to: "write_door#create_profile"
+    put    "profile",          to: "write_door#update_profile"
+    # Everything else Nightscout answers and we do not: JSON, never an HTML 404.
+    match "*path", to: "write_door#not_found", via: :all
+  end
+
   # PWA
   get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
   get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
