@@ -452,6 +452,33 @@ GET /api/v3/* at the origin root                                  → 404, on pu
 - [ ] **9.** Trio's own status screen after 12 minutes of airplane mode: our ring is red at 10, Trio catches up afterwards; our count of readings matches Trio's.
 - [ ] **10.** *Give me a new password* → Trio's next upload fails until the new password is pasted; then resumes; no duplicate rows.
 
+## 🐛 The one thing this session broke, and how it was caught
+
+**Serving a share at the origin root (§5.14) tightened the write door on every
+AID, and the 121st upload in a minute was refused.**
+
+The share rate limit was gated on *"a share token was offered"*, and
+`offered_share_token` reads the same `api-secret` header **an AID sends its
+password in**. So every Trio and Loop request looked like a follower offering a
+token, and the door's 300-a-minute became a follower's 120. Trio's first
+connect sends its whole stored history in seconds; it would have been cut off
+part way through, with a `429` and no explanation.
+
+The limit is gated on the share the request actually **authenticated as** now,
+not on what was offered. `authenticate!` is declared first, so the answer is
+already settled by the time the limit runs.
+
+Caught by writing the test before believing the answer.
+`test/integration/beacon/client_compatibility_test.rb` now runs one test per
+real client, each making that client's own requests, so the next thing wired up
+has to leave the last one working.
+
+**`users.aid_app` is display copy.** Nothing in either door or in
+`Nightscout::Mapper` branches on it — they classify from the document in front
+of them. Choosing Trio or Loop in the app changes labels and blurbs and nothing
+about what is accepted, which is why the two cannot break each other: there is
+no switch to get wrong.
+
 ## Loop, read from source 2026-08-31
 
 `LoopKit/Loop` delegates every Nightscout request to **`LoopKit/NightscoutKit`**

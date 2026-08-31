@@ -35,13 +35,18 @@ module Beacon
     rate_limit to: 300, within: 1.minute, by: -> { request.remote_ip },
                with: -> { render_status(429, "Too Many Requests") }
     # A share reading here is limited the way it is on the read door - per
-    # share, so a household behind one router cannot lock each other out - and
-    # only when one is actually offered, or every anonymous request would share
-    # a single bucket.
+    # share, so a household behind one router cannot lock each other out.
+    #
+    # Gated on the share this request actually authenticated as, never on
+    # "a token was offered": an AID sends its password in the same `api-secret`
+    # header a follower may send a token in, so keying off what was offered put
+    # every Trio and Loop upload under a follower's limit and refused the 121st
+    # in a minute. `authenticate!` is declared first, so @share is already
+    # settled by the time this runs.
     rate_limit to: 120, within: 1.minute, name: "share",
-               by: -> { offered_share_token.to_s },
+               by: -> { @share&.id.to_s },
                with: -> { render_status(429, "Too Many Requests") },
-               if: -> { offered_share_token.present? }
+               if: -> { @share.present? }
 
     # ---- writes --------------------------------------------------------
 
