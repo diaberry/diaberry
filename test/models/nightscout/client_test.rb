@@ -186,6 +186,21 @@ class Nightscout::ClientTest < ActiveSupport::TestCase
     assert_raises(Nightscout::BadResponse) { Nightscout::Client.new(url: URL).status }
   end
 
+  # Ruby files 304 under Net::HTTPRedirection, so an unconditional request
+  # answered "not modified" - which Nocturne's v1 entries, treatments and
+  # devicestatus routes can all produce, and a caching proxy in front of any
+  # Nightscout can invent - would otherwise be chased as a redirect with no
+  # Location, re-fetched until the hop budget ran out, and reported as a
+  # redirect loop (NIGHTSCOUT-DATA.md §9).
+  test "a 304 is refused as itself, not chased as a redirect" do
+    stub = stub_request(:get, "#{URL}/api/v1/status.json").to_return(status: 304)
+
+    error = assert_raises(Nightscout::BadResponse) { Nightscout::Client.new(url: URL).status }
+
+    assert_match(/not modified/i, error.message)
+    assert_requested stub, times: 1
+  end
+
   test "a redirect off the configured host is refused" do
     stub_request(:get, "#{URL}/api/v1/status.json")
       .to_return(status: 302, headers: { "Location" => "https://elsewhere.example.com/api/v1/status.json" })

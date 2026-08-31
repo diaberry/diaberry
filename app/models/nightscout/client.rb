@@ -111,6 +111,13 @@ module Nightscout
       when Net::HTTPSuccess          then parse(body)
       when Net::HTTPUnauthorized, Net::HTTPForbidden
         raise Unauthorized, "Nightscout said the secret is wrong."
+      # Before the redirect branch: Ruby files 304 under Net::HTTPRedirection,
+      # and it carries no Location - so chasing it would re-fetch the same URL
+      # until the hop budget ran out and report a redirect loop. Nothing here
+      # sends If-Modified-Since, so a 304 means a cache in front of the
+      # instance is answering a question we did not ask (NIGHTSCOUT-DATA.md §9).
+      when Net::HTTPNotModified
+        raise BadResponse, "Nightscout answered 304 Not Modified to a request that asked for everything."
       when Net::HTTPRedirection
         follow(response, uri, redirects_left)
       when Net::HTTPNotFound

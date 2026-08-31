@@ -505,6 +505,107 @@ Default `count` where none is given: `entries` 10 (`ENTRIES_DEFAULT_COUNT`),
 
 ---
 
+## 9b. Both servers re-read from source, 2026-08-31
+
+`nightscout/cgm-remote-monitor@master` and `nightscout/nocturne@master`, cloned
+and read whole, checked against every request `Nightscout::Client` makes. **The
+importer is compatible with both.** Four things had changed or were newly
+visible; one of them was a latent bug here, now fixed.
+
+### Nocturne honours the date filters it used to ignore
+
+§2's central finding — `find[date]` and `find[created_at]` silently ignored on
+entries and treatments — **no longer describes current Nocturne.**
+`Core.Models/Queries/FindQuery.cs` parses the bracket form (and `find[$or][n]`
+groups), recognises `date`, `mills`, `created_at`, `dateString` and `timestamp`,
+and extracts `$gte/$gt/$lte/$lt/$eq` into a time range that
+`EntryReadService.ResolveTimeRange` applies to the query. `find[type]=sgv`
+routes as a type equality, which is exactly what we send.
+
+`TryConvertToMills` uses `DateTimeOffset.TryParse(..., AssumeUniversal)`, so
+**`+00:00` and fractional seconds parse as readily as `Z`**. §2's "ISO format is
+load-bearing" is fixed upstream too.
+
+⚠️ **This changes nothing in Diaberry and no code should be removed.** The
+probed instance was a deployed build, and someone's Heroku-era or self-hosted
+Nocturne is whatever version it was pinned at. `Nightscout::Capabilities` asks
+the instance rather than the version, so a fixed server is detected as filtering
+and a stale one still gets the one-large-page path. Both routes stay.
+
+### Nocturne now caps `count`; the cap is above everything we ask for
+
+`API/Helpers/LegacyReadLimits.cs`:
+
+| v1 read | ceiling | what Diaberry asks for at most |
+|---|---|---|
+| entries, treatments | `MaxCount` = 100,000 | 30,000 / 20,000 (`Importer::BULK_*`) |
+| devicestatus, activity | `MaxMergedCount` = 10,000 | 1,000 (`Client::PAGE_SIZE`) |
+| profile | 1,000 | one unpaged request |
+
+§2's `count=100000` measurement sits exactly at the entries ceiling. Clamping is
+silent — a larger ask returns the ceiling with a `200` — so anything that raises
+`BULK_ENTRIES` past 100,000, or asks devicestatus for more than 10,000, would
+truncate without saying so.
+
+### `/api/v1/entries/sgv.json` is hardcoded to ten documents on Nocturne
+
+`Controllers/V1/EntriesController.cs`, the `{spec}` route, calls
+`GetEntriesAsync(type: spec, count: 10, skip: 0)` — **`count` and every `find`
+filter are dropped**. This is precisely the build `Nightscout::Capabilities`
+was written against ("one answers every request with ten documents whatever
+`count` asks for"), now identified. cgm-remote-monitor's `/entries/:spec`
+instead sets `req.params.model` and runs the normal query path, so it honours
+both.
+
+`Capabilities#pick_entries_path` prefers the general endpoint and only falls
+back to the typed one when the general returns nothing, so Nocturne never
+selects it. **The preference is load-bearing, not a tidy-up.**
+
+### 🐛 Fixed: a 304 was chased as a redirect
+
+Nocturne's v1 `entries`, `treatments` and `devicestatus` routes all answer
+`304 Not Modified` to a request carrying `If-Modified-Since`. Diaberry never
+sends that header — but **Ruby files `Net::HTTPNotModified` under
+`Net::HTTPRedirection`**, so any 304 reaching `Client#fetch` went to `follow`,
+read a `Location` that was not there, re-fetched the same URL until the hop
+budget ran out, and reported *"Nightscout redirected too many times."* — a
+misleading error for a cache in front of the instance answering a question we
+did not ask.
+
+Now its own branch, before the redirect one: *"Nightscout answered 304 Not
+Modified to a request that asked for everything."* Test: `"a 304 is refused as
+itself, not chased as a redirect"`.
+
+### Everything else checked and unchanged
+
+- **cgm-remote-monitor's four-day default is still there** at `master`
+  (`lib/server/query.js`, `deltaAgo = TWO_DAYS * 2`), with `entries` on
+  `useEpoch: true` and `treatments`/`devicestatus` on `created_at`. §9 stands
+  as written, landmine included.
+- **Auth.** cgm-remote-monitor reads `?token=` from the query and the raw
+  `api-secret` header or `?secret=`. Nocturne's `ApiKeyHandler` expects the
+  **SHA-1 hex** in `api-secret` for a legacy secret and SHA-256 for a `noc_`
+  value, and its `AccessTokenHandler` takes `?token=`. `Client#build_request`
+  sends SHA-1 hex, `build_uri` sends `?token=` — correct for both, and
+  `TOKEN_SHAPE` covers both token spellings.
+- **Every field the mapper reads exists on both.** Nocturne's `Entry`,
+  `Treatment`, `DeviceStatus` and `Profile` carry all of them, `isValid`
+  included, and all four declare `[JsonExtensionData]` — so a field Nocturne
+  has no column for (`isSMB`, for one) is preserved rather than dropped, which
+  is what `Mapper#treatment` relies on.
+- **IOB and COB.** `DeviceStatus.cs` carries `openaps.iob.{iob,basaliob,
+  bolusiob}`, `openaps.{suggested,enacted}.{IOB,COB}` and `loop.{iob,cob}` —
+  every path `Mapper#on_board_sample` reads.
+
+### Still not measured
+
+Everything here is source, not traffic. No request in this section was sent to
+either server, and §10's caveats all still apply — most of all that a deployed
+instance runs whatever it was pinned at, which is the whole reason
+`Capabilities` probes rather than trusts a version string.
+
+---
+
 ## 10. Not verified
 
 Honest gaps in this probe:
