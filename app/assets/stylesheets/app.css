@@ -108,7 +108,9 @@ body{
   /* It is a link, and the initials inside were picking up its underline. */
   text-decoration:none;
 }
-.avatar-button[aria-current="page"]{box-shadow:0 0 0 2px var(--green-500)}
+/* The current-page marker, for an avatar with no light behind it. Where there
+   is a light, the light is the ring — see the note by the data-loop rules. */
+.avatar-button[aria-current="page"]:not([data-loop]){box-shadow:0 0 0 2px var(--green-500)}
 
 /* The loop light: 28 px avatar, a 3 px gap of the page's own colour, then a
    2 px ring — 38 px outer, the same as the berry mark beside it (SPEC §7.2).
@@ -139,9 +141,12 @@ body{
 .avatar-button--ring[data-loop="green"]{box-shadow:0 0 0 3px var(--surface-page),0 0 0 5px var(--green-500)}
 .avatar-button--ring[data-loop="amber"]{box-shadow:0 0 0 3px var(--surface-page),0 0 0 5px var(--status-amber)}
 .avatar-button--ring[data-loop="red"]{box-shadow:0 0 0 3px var(--surface-page),0 0 0 5px var(--coral-500)}
-/* On the profile the ring and the current-page marker would stack; the light
-   is the more useful of the two there, since the page itself says where you are. */
-.avatar-button--ring[aria-current="page"][data-loop]{box-shadow:0 0 0 3px var(--surface-page),0 0 0 5px currentColor}
+/* On the profile the ring and the current-page marker would stack; the light is
+   the more useful of the two there, since the page itself says where you are.
+   So the marker steps aside above rather than the ring being repainted here.
+   This rule used to paint it `currentColor`, which threw the light's own colour
+   away: an amber or red ring turned green the moment you opened the profile,
+   and a green one turned a brighter green. */
 
 .dwell__pop{
   position:absolute;top:calc(100% + 10px);right:0;z-index:40;width:214px;

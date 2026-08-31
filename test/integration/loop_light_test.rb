@@ -1,11 +1,15 @@
 require "test_helper"
 
-# How fresh the loop's numbers are, on screen: a ring round the avatar, a
+# How fresh the source's numbers are, on screen: a ring round the avatar, a
 # sentence for anyone who cannot see a colour, and a chip in the profile
 # (SPEC §7.2).
+#
+# The mode is set explicitly here. `source_mode` defaults to sidecar in the
+# schema, so these tests used to assert the loop's wording and the loop's
+# minutes against a Sidecar user — which is the bug they were meant to guard.
 class LoopLightTest < ActionDispatch::IntegrationTest
   setup do
-    @user = create_user_with_passkey(timezone: "UTC")
+    @user = create_user_with_passkey(timezone: "UTC", source_mode: "default", aid_app: "trio")
     Current.user = @user
     sign_in_with_passkey
     travel_to Time.utc(2026, 8, 21, 14, 30)
@@ -77,7 +81,6 @@ class LoopLightTest < ActionDispatch::IntegrationTest
 
   test "the red line renders above the card" do
     reading_at 25.minutes.ago
-    @user.update!(source_mode: "default", aid_app: "trio")
 
     get diary_path
 
@@ -99,6 +102,68 @@ class LoopLightTest < ActionDispatch::IntegrationTest
     get diary_path
 
     assert_select ".status-line", count: 0
+  end
+
+  # ---- Sidecar (SPEC §7.2) ------------------------------------------------
+  #
+  # Nothing arrives between polls, so a loop's minutes called a healthy install
+  # dead ten minutes after every sync — red for most of the day, with nothing
+  # wrong. The thresholds follow the cadence that actually delivers.
+
+  test "a Sidecar install polled three hours ago is green, not red" do
+    @user.update!(source_mode: "sidecar")
+    reading_at 3.hours.ago
+
+    get diary_path
+
+    assert_select ".avatar-button[data-loop=green]"
+    assert_select ".avatar-button[aria-label=?]",
+                  "Checked Nightscout 3 hours ago · Diaberry checks every 6 hours."
+    # The line above the card is for a source that has stopped, and this one
+    # has not.
+    assert_select ".status-line", count: 0
+  end
+
+  test "Sidecar turns amber on a missed poll and red on two" do
+    @user.update!(source_mode: "sidecar")
+    reading_at 8.hours.ago
+
+    get diary_path
+    assert_select ".avatar-button[data-loop=amber]"
+
+    travel 6.hours
+    get diary_path
+    assert_select ".avatar-button[data-loop=red]"
+    assert_select ".avatar-button[aria-label=?]", "Nothing from Nightscout since 06:30 · Diaberry checks every 6 hours"
+  end
+
+  # There is no loop in Sidecar. Naming one was naming a thing that does not
+  # exist in this mode.
+  test "Sidecar never says Loop" do
+    @user.update!(source_mode: "sidecar")
+
+    [ 2.hours, 8.hours, 20.hours ].each do |age|
+      GlucoseReading.delete_all
+      reading_at age.ago
+
+      get diary_path
+      label = css_select(".avatar-button").first["aria-label"]
+      assert_no_match(/Loop/, label, "#{age.inspect} old still said Loop")
+
+      get profile_path
+      assert_no_match(/Loop/, css_select(".chip--loop").first.text)
+    end
+  end
+
+  test "the Sidecar chip is the short form, and carries no cadence" do
+    @user.update!(source_mode: "sidecar")
+    reading_at 3.hours.ago
+
+    get profile_path
+
+    # The cadence belongs in the tooltip, which has room for it; the chip sits
+    # beside the tabs and does not.
+    assert_select ".chip--loop[data-loop=green]", text: "Checked 3 h ago"
   end
 
   private

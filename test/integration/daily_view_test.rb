@@ -276,6 +276,9 @@ class DailyViewTest < ActionDispatch::IntegrationTest
   end
 
   test "stale light greys every pill" do
+    # Minutes are the unit only where the AID uploads as it runs; Sidecar's
+    # staleness is measured against the poll (SPEC §7.2).
+    Current.user.update!(source_mode: "default", aid_app: "trio")
     seed_today(minutes_ago: 3)
 
     get day_path(Current.today)

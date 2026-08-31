@@ -74,6 +74,7 @@ class Beacon::SourceStateTest < ActiveSupport::TestCase
   end
 
   test "a working connection keeps the freshness line, not a timestamp" do
+    @user.update!(source_mode: "default", aid_app: "trio")
     @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok",
                                         last_synced_at: 2.hours.ago)
 

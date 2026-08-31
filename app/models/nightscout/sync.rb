@@ -3,6 +3,12 @@ module Nightscout
   # by six hours to catch late uploads — a phone offline for an evening — and
   # upserts make that free.
   class Sync
+    # How often the scheduled sync actually runs. `config/recurring.yml` is what
+    # drives the scheduler; this is the same number where Ruby needs it — the
+    # loop light's thresholds and the copy that tells a person the cadence. A
+    # test fails if the two drift apart.
+    EVERY = 6.hours
+
     OVERLAP = 6.hours
     FIRST_RUN_REACH = 2.days
 

@@ -10,10 +10,22 @@ module Beacon
   module SourceState
     State = Struct.new(:state, :name, :sub_line, :icon_aria, keyword_init: true)
 
+    # Default mode: the AID uploads as it runs, so minutes are the unit and a
+    # ten-minute gap is a real one.
     SUB_LINES = {
       ok: nil,
       waiting: "Nothing new for a few minutes. Give it up to 10.",
       none: "No data for more than 10 minutes."
+    }.freeze
+
+    # Sidecar: nothing arrives between polls, so a sub-line counting minutes
+    # described a fault that was only the schedule doing its job. The cadence
+    # is said out loud here, because this is the panel a worried person opens.
+    SIDECAR_SUB_LINES = {
+      ok: nil,
+      waiting: "Nothing new since the last check. Diaberry checks every " \
+               "#{(Nightscout::Sync::EVERY / 3600).to_i} hours.",
+      none: "Nothing new for longer than two checks."
     }.freeze
 
     ICON_ARIA = { ok: "Arriving", waiting: "Waiting", none: "Nothing arriving" }.freeze
@@ -26,9 +38,11 @@ module Beacon
     def self.for(user, light: LoopLight.current)
       state = FROM_LIGHT.fetch(light.state)
 
+      lines = user.default_mode? ? SUB_LINES : SIDECAR_SUB_LINES
+
       State.new(state: state,
                 name: user.default_mode? ? user.aid_label : "Following Nightscout",
-                sub_line: refusal(user) || SUB_LINES[state],
+                sub_line: refusal(user) || lines[state],
                 icon_aria: ICON_ARIA[state])
     end
 

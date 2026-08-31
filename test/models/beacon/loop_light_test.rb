@@ -1,11 +1,16 @@
 require "test_helper"
 
-# How long ago the loop last said anything, in three colours (SPEC §7.2).
+# How long ago the source last said anything, in three colours (SPEC §7.2).
+#
+# These describe Default mode, where the AID uploads as it runs and minutes are
+# the unit. The mode is explicit because `source_mode` defaults to sidecar in
+# the schema — which is how a loop's ten minutes came to be applied to a
+# six-hourly poll in the first place. Sidecar has its own section below.
 class Beacon::LoopLightTest < ActiveSupport::TestCase
   NOW = Time.utc(2026, 8, 21, 14, 30)
 
   setup do
-    @user = create_user(timezone: "Europe/Oslo")
+    @user = create_user(timezone: "Europe/Oslo", source_mode: "default", aid_app: "trio")
     Current.user = @user
   end
 
@@ -131,7 +136,68 @@ class Beacon::LoopLightTest < ActiveSupport::TestCase
     travel_back
   end
 
+  # ---- Sidecar --------------------------------------------------------------
+  #
+  # Nothing arrives between polls. A loop's ten minutes made a healthy install
+  # red within ten minutes of every sync and kept it there until the next one —
+  # some ninety-seven percent of the day, with nothing wrong.
+
+  test "a poll-shaped wait is green, where a loop's minutes called it dead" do
+    sidecar!
+    reading_at NOW - 3.hours
+
+    light = Beacon::LoopLight.current(now: NOW)
+
+    assert_equal :green, light.state
+    assert_not light.stale?
+  end
+
+  test "one missed poll is amber, two is red" do
+    sidecar!
+
+    reading_at NOW - Beacon::LoopLight::SIDECAR_AMBER_FROM
+    assert_equal :amber, Beacon::LoopLight.current(now: NOW).state
+
+    GlucoseReading.delete_all
+    reading_at NOW - Beacon::LoopLight::SIDECAR_RED_FROM
+    assert_equal :red, Beacon::LoopLight.current(now: NOW).state
+  end
+
+  # The thresholds follow the cadence rather than being numbers of their own,
+  # so changing the schedule cannot leave the light describing the old one.
+  test "the thresholds come from the sync cadence" do
+    assert_equal Nightscout::Sync::EVERY + 1.hour, Beacon::LoopLight::SIDECAR_AMBER_FROM
+    assert_equal (Nightscout::Sync::EVERY * 2) + 1.hour, Beacon::LoopLight::SIDECAR_RED_FROM
+  end
+
+  test "the words name Nightscout, and the tooltip says how often we look" do
+    sidecar!
+    reading_at NOW - 3.hours
+
+    light = Beacon::LoopLight.current(now: NOW)
+
+    assert_equal "Checked 3 h ago", light.chip_text
+    assert_equal "Checked Nightscout 3 hours ago · Diaberry checks every 6 hours",
+                 light.tooltip_text
+    assert_no_match(/Loop/, light.tooltip_text)
+  end
+
+  test "a stopped Nightscout still says so, by the clock" do
+    sidecar!
+    reading_at NOW - 20.hours
+
+    light = Beacon::LoopLight.current(now: NOW)
+
+    assert_equal :red, light.state
+    assert_match(/\ANothing from Nightscout since \d\d:\d\d/, light.tooltip_text)
+  end
+
   private
+
+  def sidecar!
+    @user.update!(source_mode: "sidecar")
+    Current.user = @user.reload
+  end
 
   def reading_at(at)
     GlucoseReading.import([ { measured_at: at, value_mgdl: 120, day: at.to_date,
