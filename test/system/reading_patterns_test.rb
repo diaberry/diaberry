@@ -120,9 +120,17 @@ class ReadingPatternsTest < ApplicationSystemTestCase
 
     skip "no insight offered a question for this data" if all(".insight__ask").empty?
 
-    despite_a_document_swap { click_on "Ask about this", match: :first }
+    # The button is a plain form submit (turbo: false), so pressing it replaces
+    # the document — which makes the press the one thing here that must not be
+    # retried. fe76efb states the rule and keeps to it for the onboarding step,
+    # but this call site kept an older rescue wrapped around the click itself:
+    # the first press files the question and starts the navigation, and the
+    # retries then spend their tries resolving against a document mid-swap
+    # until they run out and re-raise. Resolving is idempotent, and so is
+    # reading the page afterwards, so those are what get the patience.
+    despite_a_document_swap { find(".insight__ask", match: :first) }.click
 
-    assert_text "Added to my questions"
+    despite_a_document_swap { assert_text "Added to my questions" }
     assert_equal 1, Question.count
   end
 
