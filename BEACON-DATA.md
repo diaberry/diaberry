@@ -594,6 +594,85 @@ inference — items 11–17 below.
 - [ ] **16.** `loop.iob.iob`/`loop.cob.cob` land as samples; the on-board lane draws; `override.duration` (seconds) is relayed verbatim to followers.
 - [ ] **17.** Loop therapy-settings import from Diaberry → `GET /profile/current` parses (`store.*.timezone` as `ETC/GMT±N` — record whether Loop accepts what it uploaded).
 
+## AndroidAPS, read from source 2026-08-31 — not supported, and why
+
+`nightscout/AndroidAPS` at `master`, `core/nssdk` and `plugins/sync` read in
+full. **Diaberry cannot accept an AndroidAPS upload today**, and the block in
+onboarding is correct. The reason is not a missing field or a wrong shape: AAPS
+speaks a protocol Diaberry does not implement at all, and it has **two of them,
+neither of which is the v1 REST door**.
+
+### Its two sync plugins, and what each one speaks
+
+**`nsclientV3`** — `core/nssdk/networking/NightscoutRemoteService.kt` is the
+whole contract, and it is **API v3 end to end, writes included**:
+
+```
+GET    v3/status                        POST   v3/entries
+GET    v3/lastModified                  PATCH  v3/entries/{identifier}
+GET    v3/entries?sort$desc=date&type=sgv   DELETE v3/entries/{identifier}
+GET    v3/entries/history/{from}        POST   v3/treatments
+GET    v3/treatments?sort=created_at    PATCH  v3/treatments/{identifier}
+GET    v3/treatments/history/{from}     DELETE v3/treatments/{identifier}
+GET    v3/devicestatus/history/{from}   POST   v3/devicestatus
+GET    v3/profile?sort$desc=date&limit=1    POST   v3/profile
+GET    v3/profile/history/{from}        GET/POST/PATCH/DELETE v3/food
+```
+
+There is **no v1 anywhere in it** and no fallback: it is v3 or nothing.
+
+**`nsclient`** (the legacy plugin) — **socket.io only**.
+`services/NSClientService.kt` opens `IO.socket(nsURL)` and writes with
+`emit("authorize")`, `emit("dbAdd")`, `emit("dbUpdate")`. It never makes a REST
+write at all. So the old plugin is **not** a cheaper way in; it is the
+expensive socket.io option, and worse, because the uploads ride the socket too.
+
+### What already works
+
+- **Authentication.** `NSAuthInterceptor` gets its Bearer JWT from
+  `GET /api/v2/authorization/request/{token}` and reads `token` off the
+  response — the handshake built for GlucoseBar (§5.13). An AAPS user would
+  paste Diaberry's **upload password** as their access token, hit the write
+  door, and get `permissionGroups: [["*"]]`.
+- **The v3 read half**, for entries, treatments and devicestatus (§5.15) —
+  though it lives on the read door, not at the root AAPS points at.
+- **Everything behind the door.** `Beacon::Intake` already upserts on
+  `source_uid`, which is exactly the deduplication v3 describes.
+
+### What is missing
+
+1. **`GET /api/v3/status`** — the gate. AAPS reads `apiPermissions` off it
+   (`{devicestatus, entries, food, profile, settings, treatments}`, each a CRUD
+   string like `"crud"`) and will not upload a collection it is not told it may
+   create. Also wants `version`, `apiVersion`, `srvDate` and a `storage` block.
+2. **The v3 writes.** `POST` takes a **single document, not an array**, and
+   answers `{identifier, isDeduplication, deduplicatedIdentifier, lastModified}`
+   — a different contract from v1's echo-the-array-back.
+3. **`PATCH` and `DELETE` by `{identifier}`** on entries and treatments.
+4. **`GET /api/v3/lastModified` and the `history/{from}` routes** — v3's delta
+   sync. Answering them needs a **server-modified stamp per row**: the tables
+   carry Rails' `updated_at` but none of them index it.
+5. **`v3/food`** — a collection Diaberry has no table for. An empty list is
+   probably an honest answer; a real one is a new table and a new screen.
+6. **A routing decision.** v3 is deliberately absent from the origin root so
+   nightguard's `v3/version` probe 404s and its v1 fallback fires (§5.15). AAPS
+   points at the root and needs v3 there. The two are reconcilable — AAPS asks
+   for `v3/status`, nightguard for `v3/version` — but it stops being an
+   accident and becomes something to hold deliberately.
+
+### One trap to remember if this is ever built
+
+`NSAuthInterceptor` sends its own `Date` header and
+`DateHeaderOutOfToleranceException` is thrown when the **response body contains
+a date-tolerance message**. Nightscout rejects a request whose clock is too far
+off. Diaberry need only never emit that string; but a server behind a proxy
+that rewrites `Date` is a failure mode worth knowing the name of.
+
+### Not measured
+
+No Android phone. Everything here is source, and nothing has been sent to or
+received from a real AndroidAPS.
+
 **Sidecar → Default switch**
 - [ ] **18.** Start in Sidecar with a real Nightscout; switch to Default in Manage; point Trio at Diaberry; confirm *Waiting for your first upload…* → overlap sentence → the same bolus arriving via both doors is one row (`Treatment.count` before/after a sync); *Stop reading now* deletes the connection.
 
