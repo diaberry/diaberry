@@ -2019,7 +2019,10 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 
 /* ------------------------------------------------ 16 profile details */
 
+.avatar-field{display:flex;flex-direction:column;align-items:center;gap:8px;flex:none}
 .avatar-field__label{position:relative;display:inline-flex;cursor:pointer;flex:none}
+.avatar-field__remove{font-size:var(--fs-13);color:var(--ink-400);text-decoration:none}
+.avatar-field__remove:hover{color:var(--ink-700);text-decoration:underline}
 .avatar-field__overlay{
   position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   border-radius:var(--radius-pill);background:rgba(60,50,40,.55);color:var(--white);

@@ -12,6 +12,48 @@ class ProfileTest < ActionDispatch::IntegrationTest
 
   teardown { travel_back }
 
+  ICON = Rails.root.join("app/assets/images/icon-192.png")
+
+  def upload(path = ICON, type: "image/png")
+    Rack::Test::UploadedFile.new(path, type)
+  end
+
+  # There was no way to take a photo off again: once chosen it was permanent.
+  test "a photo can be removed, and the initials come back" do
+    @user.avatar.attach(io: File.open(ICON), filename: "icon.png", content_type: "image/png")
+    assert @user.reload.avatar.attached?
+
+    patch profile_path, params: { user: { remove_avatar: "1" } }
+
+    assert_redirected_to profile_path
+    assert_not @user.reload.avatar.attached?
+    follow_redirect!
+    assert_select "img.photo--72", 0
+  end
+
+  # The offer is only there when there is something to take off.
+  test "the remove link appears only once a photo is set" do
+    get profile_path
+    assert_select ".avatar-field__remove", 0
+
+    @user.avatar.attach(io: File.open(ICON), filename: "icon.png", content_type: "image/png")
+
+    get profile_path
+    assert_select ".avatar-field__remove", text: "Remove photo"
+  end
+
+  # A phone JPEG is commonly 5-15 MB, so the old five-megabyte wall refused
+  # ordinary photos. What is stored is the downscale, not what was sent.
+  test "an uploaded photo is stored as the small square, not the original" do
+    skip "libvips is not installed on this machine" unless Avatar.resizes?
+
+    patch profile_path, params: { user: { avatar: upload } }
+
+    @user.reload
+    assert @user.avatar.attached?
+    assert_equal "image/jpeg", @user.avatar.content_type
+  end
+
   def seed_a_day(date, value: 120)
     midnight = date.in_time_zone("UTC").beginning_of_day
     GlucoseReading.import((0...1440).step(30).map { |minute|

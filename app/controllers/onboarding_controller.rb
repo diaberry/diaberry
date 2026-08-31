@@ -233,14 +233,27 @@ class OnboardingController < ApplicationController
     unless file.respond_to?(:open) && file.content_type.to_s.start_with?("image/")
       return refuse_photo("That does not look like a photo. A JPG or PNG works.")
     end
-    return refuse_photo("That photo is larger than 5 MB. A smaller one, please.") if file.size > 5.megabytes
+    if file.size > Avatar::MAX_UPLOAD_BYTES
+      return refuse_photo("That photo is larger than " \
+                          "#{Avatar::MAX_UPLOAD_BYTES / 1.megabyte} MB. A smaller one, please.")
+    end
 
     # A second upload replaces the first rather than stacking up behind the
     # nightly sweep of unattached blobs.
     forget_photo
 
-    blob = ActiveStorage::Blob.create_and_upload!(io: file.open, filename: file.original_filename,
-                                                 content_type: file.content_type)
+    # Only the downscale is kept. What a phone hands over is megapixels the app
+    # has no use for, and this runs before any account exists, where the disk is
+    # least defended (SPEC §6.5).
+    small = Avatar.downscale(file.open)
+    blob =
+      if small
+        ActiveStorage::Blob.create_and_upload!(io: small, filename: "avatar.jpg",
+                                               content_type: "image/jpeg")
+      else
+        ActiveStorage::Blob.create_and_upload!(io: file.open, filename: file.original_filename,
+                                               content_type: file.content_type)
+      end
     @state.photo_signed_id = blob.signed_id
     true
   end

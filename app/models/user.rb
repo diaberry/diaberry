@@ -140,6 +140,8 @@ class User < ApplicationRecord
   def avatar_is_a_reasonable_image
     return unless avatar.attached?
     errors.add(:avatar, "needs to be an image") unless avatar.content_type.to_s.start_with?("image/")
-    errors.add(:avatar, "is larger than 5 MB")  if avatar.byte_size > 5.megabytes
+    return if avatar.byte_size <= Avatar::MAX_UPLOAD_BYTES
+
+    errors.add(:avatar, "is larger than #{Avatar::MAX_UPLOAD_BYTES / 1.megabyte} MB")
   end
 end

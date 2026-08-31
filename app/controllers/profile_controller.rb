@@ -9,6 +9,8 @@ class ProfileController < ApplicationController
   # Every section of the profile submits here; each one sends only its own
   # fields (SPEC §8.8).
   def update
+    return remove_avatar if params.dig(:user, :remove_avatar).present?
+
     attributes = profile_params
     return refuse if @profile_error.present?
 
@@ -26,6 +28,14 @@ class ProfileController < ApplicationController
 
   private
 
+  # Taking the photo off is not an attribute to write but a thing to delete, so
+  # it never reaches `update`. The initials circle is what the page falls back
+  # to, which is what it drew before a photo was ever chosen.
+  def remove_avatar
+    Current.user.avatar.purge
+    redirect_to profile_path, notice: "Your photo is removed."
+  end
+
   def refuse
     load_profile_page
     render :show, status: :unprocessable_entity
@@ -36,8 +46,11 @@ class ProfileController < ApplicationController
                                       :avatar, :low_display, :high_display,
                                       :dob_day, :dob_month, :dob_year,
                                       :dx_day, :dx_month, :dx_year, :reset_range,
-                                      :count_carbs, :aid_app ])
+                                      :count_carbs, :aid_app, :remove_avatar ])
     attributes = permitted.slice(:name, :units, :avatar, :aid_app).to_h.compact_blank
+    if attributes[:avatar].respond_to?(:open)
+      attributes[:avatar] = downscaled(attributes[:avatar])
+    end
     # "0" is the whole point of this one, and compact_blank would keep it while
     # slice(:count_carbs) on an absent key would write a nil and un-pin the
     # choice. Only ever set it when the toggle actually sent something.
@@ -45,6 +58,16 @@ class ProfileController < ApplicationController
     attributes.merge(date_of_birth_attribute(permitted))
               .merge(diagnosed_on_attribute(permitted))
               .merge(range_attributes(permitted))
+  end
+
+  # What gets stored is the small square, not the twelve megapixels a phone
+  # sends. A machine without libvips keeps the original and the size validation
+  # is what answers for it.
+  def downscaled(file)
+    small = Avatar.downscale(file.open)
+    return file if small.nil?
+
+    { io: small, filename: "avatar.jpg", content_type: "image/jpeg" }
   end
 
   def date_of_birth_attribute(permitted)

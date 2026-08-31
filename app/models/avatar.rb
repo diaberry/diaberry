@@ -7,7 +7,43 @@ module Avatar
     who-green who-grey who-teal who-olive who-plum who-sky
   ].freeze
 
+  # An avatar is never drawn larger than 72 CSS pixels, so 512 is generous even
+  # on a three-times display. Storing the 12-megapixel original a phone hands
+  # over would be keeping ten megabytes to draw a circle the size of a thumbnail.
+  STORED_PX = 512
+
+  # What a phone actually produces, not what is convenient to store. A current
+  # iPhone or Android JPEG is commonly 5-15 MB, so the old five-megabyte wall
+  # refused ordinary photos. This ceiling is a guard against someone filling a
+  # small VPS's disk, which is a different question, and it is only ever met by
+  # the original — what gets kept is the downscale below.
+  MAX_UPLOAD_BYTES = 25.megabytes
+
   class << self
+    # The bytes worth keeping: the photo squared down to STORED_PX and stripped.
+    # Returns nil when this machine cannot resize, and the caller stores the
+    # original instead — the Docker image ships libvips, a laptop may not.
+    #
+    # `strip` is not only about size. A photo off a phone carries EXIF, and EXIF
+    # carries where it was taken. Diaberry has no use for that, and a diabetes
+    # diary is the last place to keep a home address by accident.
+    def downscale(file)
+      return nil unless resizes?
+
+      ImageProcessing::Vips
+        .source(file)
+        .flatten(background: [ 255, 255, 255 ])
+        .resize_to_limit(STORED_PX, STORED_PX)
+        .convert("jpeg")
+        .saver(quality: 82, strip: true)
+        .call
+    rescue StandardError => e
+      # An image vips cannot read is not a crash: the original goes to the
+      # validations, which say something a person can act on.
+      Rails.logger.info("Avatar downscale skipped: #{e.class}: #{e.message}")
+      nil
+    end
+
     # Resizing an uploaded photo needs libvips (or ImageMagick) on the machine,
     # not only the gems that talk to it. The Docker image installs libvips; a
     # laptop that has only run `bundle install` may not have it, and a missing

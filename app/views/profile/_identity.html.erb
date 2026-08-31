@@ -1,15 +1,25 @@
 <div class="stack stack-4">
   <div class="row row-wrap">
-    <%# The avatar is its own tiny form: choosing a file saves it. %>
-    <%= form_with model: user, url: profile_path, method: :patch, class: "avatar-field",
-          data: { controller: "auto-submit" } do |form| %>
-      <label class="avatar-field__label" title="Choose a photo">
-        <%= avatar_for user, size: 72 %>
-        <span class="avatar-field__overlay">Edit</span>
-        <%= form.file_field :avatar, accept: "image/*", class: "visually-hidden",
-              data: { action: "change->auto-submit#submit" } %>
-      </label>
-    <% end %>
+    <div class="avatar-field">
+      <%# The avatar is its own tiny form: choosing a file saves it. %>
+      <%= form_with model: user, url: profile_path, method: :patch,
+            data: { controller: "auto-submit" } do |form| %>
+        <label class="avatar-field__label" title="Choose a photo">
+          <%= avatar_for user, size: 72 %>
+          <span class="avatar-field__overlay">Edit</span>
+          <%= form.file_field :avatar, accept: "image/*", class: "visually-hidden",
+                data: { action: "change->auto-submit#submit" } %>
+        </label>
+      <% end %>
+
+      <%# Only worth offering when there is one to take off; removing it puts
+          the initials circle back, which is what the page drew before. %>
+      <% if user.avatar.attached? %>
+        <%= button_to "Remove photo", profile_path, method: :patch,
+              params: { user: { remove_avatar: "1" } },
+              class: "link-button avatar-field__remove" %>
+      <% end %>
+    </div>
 
     <div class="stack stack-2">
       <%= form_with model: user, url: profile_path, method: :patch,

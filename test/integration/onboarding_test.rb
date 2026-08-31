@@ -223,6 +223,49 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_select "form[enctype=?]", "multipart/form-data"
   end
 
+  # A current phone JPEG is commonly 5-15 MB, so the old five-megabyte wall
+  # refused an ordinary photo. The ceiling that is left guards the disk against
+  # someone filling it, which is a different question.
+  test "a photo larger than the old five-megabyte wall is accepted" do
+    walk_to_the_questions
+
+    big = Tempfile.new([ "big", ".png" ], binmode: true)
+    big.write(File.binread(Rails.root.join("app/assets/images/icon-192.png")))
+    big.write("\0" * 6.megabytes)
+    big.flush
+
+    assert_difference "ActiveStorage::Blob.count", 1 do
+      patch onboarding_path(step: "photo"),
+            params: { action_name: "stay",
+                      onboarding: { photo: Rack::Test::UploadedFile.new(big.path, "image/png") } }
+    end
+
+    assert_redirected_to onboarding_path(step: "photo")
+  ensure
+    big&.close!
+  end
+
+  # The ceiling is still a ceiling: the open pre-account window is not a way to
+  # fill a small VPS's disk (SPEC §6.5).
+  test "a photo past the ceiling is still refused" do
+    walk_to_the_questions
+
+    huge = Tempfile.new([ "huge", ".png" ], binmode: true)
+    huge.write("\0" * (Avatar::MAX_UPLOAD_BYTES + 1))
+    huge.flush
+
+    assert_no_difference "ActiveStorage::Blob.count" do
+      patch onboarding_path(step: "photo"),
+            params: { action_name: "stay",
+                      onboarding: { photo: Rack::Test::UploadedFile.new(huge.path, "image/png") } }
+    end
+
+    assert_response :unprocessable_entity
+    assert_match(/larger than 25 MB/, response.body)
+  ensure
+    huge&.close!
+  end
+
   # The photo route is open before an account exists, so a bad upload must be
   # refused before any blob lands on disk — not at account creation.
   test "a file that is not an image is refused before any blob is written" do

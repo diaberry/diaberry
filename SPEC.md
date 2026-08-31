@@ -861,7 +861,7 @@ The accurate sentence, and the one the README must carry: *encrypted against a s
 
 - Brakeman + `bundle audit` + `importmap audit` in CI, on every push and every pull request — which is what actually catches a dependency with a known advisory. Dependabot's *version* updates are off: a weekly pull request for every routine bump is noise on a one-person project, and the audits above already fail the build for anything with a CVE. Dependabot's *security* updates stay enabled at the repository, so a real vulnerability still opens a pull request on its own.
 - No third-party analytics, no CDNs, no telemetry. Ever.
-- Avatar uploads validated (content-type image/*, ≤ 5 MB) and served through Active Storage redirects. The onboarding photo step is rate limited (10/minute) and replaces rather than accumulates: it writes a blob before any account exists, and a 512 MB VPS has little disk to spare. The rest of the wizard is deliberately not limited — nudging a target range is forty taps of a button.
+- Avatar uploads validated (content-type image/*, ≤ **25 MB**) and served through Active Storage redirects. **Only the downscale is kept** (`Avatar.downscale`): the photo is squared down to 512px, converted to JPEG and stripped, at both upload sites — the wizard's photo step and the profile. The ceiling is a guard against filling the disk, not a limit a person is meant to meet: a current phone JPEG is commonly 5–15 MB, and the old 5 MB wall refused ordinary photos. Stripping is also a privacy measure — EXIF carries where a photo was taken. A machine without libvips keeps the original instead, and the size validation answers for it. **A photo can be removed** (`user[remove_avatar]`), which purges the blob and puts the initials circle back. The onboarding photo step is rate limited (10/minute) and replaces rather than accumulates: it writes a blob before any account exists, and a 512 MB VPS has little disk to spare. The rest of the wizard is deliberately not limited — nudging a target range is forty taps of a button.
 - No `html_safe` anywhere in `app/`. Attributes that vary are built with `tag.attributes`, which escapes for HTML; `String#inspect` does not (it writes `\"`, which HTML reads as the end of the attribute) and must never be used to quote one.
 - Nightscout URL validated http(s), and the sync job never follows redirects off the configured host.
 - Logs filter `api_secret`, WebAuthn payloads, and all 🔒 params (`config.filter_parameters`).
@@ -1046,7 +1046,7 @@ name  photo  dob  diagnosed  units  target  account  setup
 7. **NSQ** *(Default only)* — *"Have you used Nightscout before?"* **No** stays on the step and reveals what happens instead; **Yes** goes to the import.
 8. **Import** *(Default + yes)* — four pills, `2w | 3m | all | none`. Picking a range other than *none* reveals the credentials and the sentence that makes the deal explicit: *"When the import finishes we delete these two from Diaberry."* (`forget_after_import`, §3.3).
 9. **Name** — required: every report carries one.
-10. **Photo** — optional, skippable, replaces rather than accumulates (§6.5).
+10. **Photo** — optional, skippable, replaces rather than accumulates, and stored as the 512px downscale rather than the megapixels a phone sends (§6.5).
 11. **Date of birth** — required: every report carries one.
 12. **Diagnosed** — optional and skippable (§3.1).
 13. **Units** · 14. **Target range** — as before.
