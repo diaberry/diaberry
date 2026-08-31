@@ -4,7 +4,7 @@
       <%= button_to "Set up Diaberry", onboarding_path(step: "welcome"), method: :patch,
             class: "pill pill--primary" %>
     <% else %>
-      <%= link_to "Skip", onboarding_path(step: "treatment"), class: "link-button" %>
+      <%= link_to "Skip", onboarding_path(step: state.next_step("intro")), class: "link-button" %>
     <% end %>
   <% else %>
     <%# Back is hidden where there is nothing behind: the first question, the

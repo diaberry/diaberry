@@ -1037,8 +1037,8 @@ welcome  intro  treatment  [mdi]  aid  connect  [nsq]  [import]
 name  photo  dob  diagnosed  units  target  account  setup
 ```
 
-1. **Welcome** — big berry, *"Diabetes data, made simple."*, *Set up Diaberry*.
-2. **Intro** — three timed lines, auto-advances, reduced motion skips straight through.
+1. **Welcome** — big berry, two lines: *"Type 1 Diabetes."* / *"Made simple."*, *Set up Diaberry*.
+2. **Intro** — three timed lines (*"Diaberry helps you understand your diabetes"* · *"And makes it easy to share with the people who care about you"* · *"Let's set it up. It shouldn't take more than 5 minutes."*), each holding the stage for a moment inside one 5.1s window, staggered 1.7s apart. It **auto-advances to `next_step("intro")`, never to a named step** — pointing it at `name` skipped every question the path hangs off and left Back walking through steps that were never asked. Reduced motion skips straight through, and Skip goes to the same place the timer does.
 3. **Treatment** — *"How do you take your insulin?" / "This decides whether Diaberry can be any use to you."* Two cards: **A looping app runs my insulin** · **I inject with pens**. Picking advances; there is no Back, because this is the question everything else hangs off.
 4. **MDI** *(pens only)* — *"Diaberry cannot help you yet."* A dead end, said plainly rather than letting someone finish a setup that will never fill. One link to an external waitlist form (`DIABERRY_PENS_WAITLIST_URL`), so Diaberry needs no mail server and stores no address; and a way back for someone who picked wrong. **Everything after this step is unreachable.**
 5. **AID** — *"Which AID app you use right now?"* Four cards. Trio, Loop and Other set **Default** mode and advance. **AndroidAPS is greyed**: it cannot upload to us yet (§9.1 item 5), so it stays on the step and says so rather than letting anyone find out later. Below, *Give Diaberry a test drive first, via Nightscout* → **Sidecar**, which is also the AndroidAPS user's way forward.

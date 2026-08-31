@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 // The intro's three lines each hold the stage for a moment, then the wizard
 // moves on by itself. People who asked for less motion go straight through.
 export default class extends Controller {
-  static values = { url: String, delay: { type: Number, default: 5600 } }
+  static values = { url: String, delay: { type: Number, default: 5400 } }
 
   connect() {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches

@@ -796,18 +796,20 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .onboard__foot{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4)}
 .onboard--welcome .onboard__foot{justify-content:center}
 .onboard__foot-right{display:flex;align-items:center;gap:var(--space-4)}
-.onboard__hero{display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:4px}
-.onboard__hero span{
-  font:var(--type-page-title);font-size:var(--fs-34);line-height:var(--lh-tight);
+.onboard__hero{display:flex;flex-direction:column;align-items:center;gap:22px;padding-top:4px}
+.onboard__hero-lines{display:flex;flex-direction:column;align-items:center;gap:2px}
+.onboard__hero-lines span{
+  font:var(--type-page-title);font-size:var(--fs-30);line-height:var(--lh-tight);
   color:var(--ink-800);text-align:center;text-wrap:pretty;max-width:20ch;
 }
 .onboard__intro{position:relative;height:132px;display:flex;align-items:center;justify-content:center}
-.onboard__intro span{
+.onboard__intro > span{
   position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   text-align:center;text-wrap:pretty;font:var(--type-page-title);font-size:27px;
-  line-height:1.25;color:var(--ink-800);opacity:0;
-  animation:ob-line 1.9s var(--ease-in-out) both;
+  line-height:1.35;color:var(--ink-800);padding:0 24px;opacity:0;
+  animation:ob-line 5.1s var(--ease-in-out) 1 both;
 }
+.onboard__intro > span > span{max-width:26ch}
 .onboard__photo{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
 .onboard__photo-note{font-size:var(--fs-15);color:var(--ink-500);max-width:30ch;text-wrap:pretty}
 .onboard__signin{font-size:14px;color:var(--ink-400)}
@@ -832,7 +834,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 @keyframes om-pop{from{opacity:0;transform:scale(.97) translateY(-4px)}to{opacity:1;transform:none}}
 @keyframes om-fade{from{opacity:0}to{opacity:1}}
 @keyframes om-berry{0%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(-4deg)}100%{transform:translateY(0) rotate(0)}}
-@keyframes ob-line{0%{opacity:0;transform:translateY(8px)}22%{opacity:1;transform:none}78%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
+@keyframes ob-line{0%{opacity:0;transform:translateY(6px)}6%,26%{opacity:1;transform:none}32%,100%{opacity:0;transform:translateY(-6px)}}
 
 @media (prefers-reduced-motion:reduce){
   *{animation:none !important;transition:none !important}
@@ -906,15 +908,17 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 }
 
 /* The three intro lines each hold the stage for a moment, then hand over. */
-/* Scoped past `.onboard__intro span`, which sets the animation shorthand: the
-   shorthand resets animation-delay, and at (0,1,1) it outranked a bare class.
-   All three lines were starting together, on top of each other. */
-.onboard__intro .onboard__intro-line-1{animation-delay:0s}
-.onboard__intro .onboard__intro-line-2{animation-delay:1.7s}
-.onboard__intro .onboard__intro-line-3{animation-delay:3.4s}
+/* Scoped past `.onboard__intro > span`, which sets the animation shorthand:
+   the shorthand resets animation-delay, and at (0,1,1) it outranked a bare
+   class. All three lines were starting together, on top of each other.
+   The child combinator matters now that each line wraps its own measure span:
+   a descendant selector would animate the inner one too, at delay 0. */
+.onboard__intro > .onboard__intro-line-1{animation-delay:0s}
+.onboard__intro > .onboard__intro-line-2{animation-delay:1.7s}
+.onboard__intro > .onboard__intro-line-3{animation-delay:3.4s}
 @media (prefers-reduced-motion:reduce){
-  .onboard__intro span{opacity:0}
-  .onboard__intro .onboard__intro-line-1{opacity:1}
+  .onboard__intro > span{opacity:0}
+  .onboard__intro > .onboard__intro-line-1{opacity:1}
 }
 
 .dialog__panel--padded{padding:36px 38px;align-items:flex-start}

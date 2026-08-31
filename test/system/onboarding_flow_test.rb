@@ -46,7 +46,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
 
     visit onboarding_path
 
-    assert_no_text "Diabetes data, made simple."
+    assert_no_text "Type 1 Diabetes."
   end
 
   test "the progress ring fills as the wizard advances" do
@@ -84,17 +84,18 @@ class OnboardingFlowTest < ApplicationSystemTestCase
 
     assert_operator all("circle[fill*='green-500']").size, :<, in_range_before
   end
-  # The three lines take turns. `.onboard__intro span` sets the animation
+  # The three lines take turns. `.onboard__intro span` set the animation
   # shorthand, which resets animation-delay, and at (0,1,1) it outranked the
   # bare per-line classes — so all three started together, on top of each other.
+  # The selector is a child one now, because each line wraps its own text span.
   # Their delays are the thing to check: sampling the fades races the wizard,
-  # which moves itself on at 5.6s.
+  # which moves itself on at 5.4s.
   test "the intro's lines take turns rather than starting together" do
     visit onboarding_path(step: "intro")
     assert_selector ".onboard__intro"
 
     lines = page.evaluate_script(<<~JS)
-      [...document.querySelectorAll(".onboard__intro span")].map(s => {
+      [...document.querySelectorAll(".onboard__intro > span")].map(s => {
         const c = getComputedStyle(s)
         return { delay: c.animationDelay, duration: c.animationDuration, name: c.animationName }
       })
@@ -102,8 +103,9 @@ class OnboardingFlowTest < ApplicationSystemTestCase
 
     assert_equal %w[0s 1.7s 3.4s], lines.map { it["delay"] }
     assert_equal [ "ob-line" ] * 3, lines.map { it["name"] }
-    # 1.9s each, 1.7s apart: only the cross-fade overlaps.
-    assert_equal [ "1.9s" ] * 3, lines.map { it["duration"] }
+    # One 5.1s window each, 1.7s apart; the keyframes, not the duration, decide
+    # how long a line holds the stage.
+    assert_equal [ "5.1s" ] * 3, lines.map { it["duration"] }
 
     # Leave deliberately: the intro moves the wizard on by itself, and a timer
     # left pending navigates whichever test runs next.

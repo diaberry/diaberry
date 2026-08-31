@@ -1,7 +1,10 @@
-<%# Three lines, each in view for a moment. The page moves on by itself. %>
+<%# Three lines, each in view for a moment. The page moves on by itself — to
+    whatever the path says comes next, which is the first question, not the
+    name step. %>
 <div class="onboard__intro" aria-live="polite"
-     data-controller="intro" data-intro-url-value="<%= onboarding_path(step: "name") %>">
-  <span class="onboard__intro-line-1">Six quick questions.</span>
-  <span class="onboard__intro-line-2">Then we go and get your readings.</span>
-  <span class="onboard__intro-line-3">That is the whole setup.</span>
+     data-controller="intro"
+     data-intro-url-value="<%= onboarding_path(step: state.next_step("intro")) %>">
+  <span class="onboard__intro-line-1"><span>Diaberry helps you understand your diabetes</span></span>
+  <span class="onboard__intro-line-2"><span>And makes it easy to share with the people who care about you</span></span>
+  <span class="onboard__intro-line-3"><span>Let's set it up. It shouldn't take more than 5 minutes.</span></span>
 </div>

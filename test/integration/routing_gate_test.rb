@@ -10,7 +10,7 @@ class RoutingGateTest < ActionDispatch::IntegrationTest
 
     get onboarding_path
     assert_response :success
-    assert_select "span", text: "Diabetes data, made simple."
+    assert_select "span", text: "Type 1 Diabetes."
   end
 
   test "the sign in screen sends you to onboarding while there is no account" do

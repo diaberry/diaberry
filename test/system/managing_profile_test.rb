@@ -161,7 +161,7 @@ class ManagingProfileTest < ApplicationSystemTestCase
       fill_in "confirm", with: "DELETE"
       click_on "Delete everything"
 
-      assert_text "Diabetes data, made simple."
+      assert_text "Type 1 Diabetes."
       assert_equal 0, User.count
       assert_equal 0, GlucoseReading.count
     end

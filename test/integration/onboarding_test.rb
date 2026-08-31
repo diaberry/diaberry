@@ -19,8 +19,30 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     get onboarding_path
 
     assert_response :success
-    assert_select "span", text: "Diabetes data, made simple."
+    assert_select "span", text: "Type 1 Diabetes."
     assert_select "a[href=?]", new_session_path, 0
+  end
+
+  # It pointed at "name" and skipped every question the path hangs off, so a
+  # person who let the intro play landed on "What is your name?" and Back
+  # walked them into steps they had never been asked. Both ways out of the
+  # intro - the timer and Skip - go where the path says.
+  test "the intro hands over to the first question, not to the name step" do
+    get onboarding_path(step: "intro")
+
+    assert_response :success
+    assert_select "[data-intro-url-value=?]", onboarding_path(step: "treatment")
+    assert_select "a[href=?]", onboarding_path(step: "treatment"), text: "Skip"
+    assert_select "[data-intro-url-value=?]", onboarding_path(step: "name"), 0
+  end
+
+  test "the intro says what Diaberry is, and never counts the steps" do
+    get onboarding_path(step: "intro")
+
+    assert_select ".onboard__intro", text: /helps you understand your diabetes/
+    assert_select ".onboard__intro", text: /share with the people who care about you/
+    assert_select ".onboard__intro", text: /no more than|shouldn't take more than 5 minutes/
+    assert_select ".onboard__intro", text: /quick questions/, count: 0
   end
 
   test "each step remembers what the one before collected" do
