@@ -635,7 +635,7 @@ Where the on-board numbers come from (§3.6b, §4.8). Field-level evidence in `N
 
 In Default mode Diaberry **is** the Nightscout the AID is configured with, so this speaks Nightscout's dialect exactly. `Beacon::WriteDoorController < Beacon::DoorController` (an `ActionController::API`: no session, no CSRF, no layout, no `Authentication` concern) owns every `/api/v1/*` route, at the origin root — both clients discard any site path and build URLs from scheme, host and port. What the two clients actually send is evidenced in `BEACON-DATA.md`, the way §5 is evidenced by `NIGHTSCOUT-DATA.md`.
 
-**Auth on every request, GETs included.** `api-secret` (the SHA-1 or SHA-512 hex of the password, §6.6) or `?secret=`, verified by `UploadCredential.authenticate`. Anything else is `401 {"status":401,"message":"Unauthorized","description":"Invalid/Missing"}`. In **Sidecar the door is shut, not absent** — every request 401s, because an app still pointed here after a switch back should be told its password is no good rather than left believing its readings are landing. While `User.none?` a **pending** credential authenticates (§3.13), so the AID can be uploading before the wizard finishes.
+**Auth on every request, GETs included.** `api-secret` (the SHA-1 or SHA-512 hex of the password, §6.6) or `?secret=`, verified by `UploadCredential.authenticate`. Anything else is `401 {"status":401,"message":"Unauthorized","description":"Invalid/Missing"}` — **with one exception, §5.14**: a valid share token offered as `?token=` reads here, and only reads. In **Sidecar the door is shut, not absent** — every request 401s, because an app still pointed here after a switch back should be told its password is no good rather than left believing its readings are landing. While `User.none?` a **pending** credential authenticates (§3.13), so the AID can be uploading before the wizard finishes.
 
 **Two shapes the clients demand, and neither gets to be almost right:**
 - **Loop treats a POST as failed unless the answer is a JSON array of the same length, in the same order, each element carrying a string `_id`** — 201 and 204 are failures, and it re-sends the whole batch on the next trigger until it gets one. So every write echoes the documents it was handed, whether or not there was a row to put them in: an `mbg` fingerstick is not a sensor reading and is still answered for.
@@ -698,6 +698,29 @@ The body is Nightscout's, key for key, read out of `cgm-remote-monitor`'s `lib/a
 - **Neither token is ever in a logged path.** `Beacon::TokenToQuery` (§6.6) moves the last segment to `auth_token=` exactly as it moves `/b/<token>` to `share_token=`. Without it the **upload password** would be written into the log in full, which `/api/v1` has never done.
 
 **Not a JWT.** Nightscout mints and signs one; Diaberry has no second credential to mint, no key to sign with, and an address that already *is* the credential. So the token that came in comes back out — which is also what makes accepting `?token=` at the root the natural next step, if the handshake alone turns out not to be enough: an app that stores what this returned then holds something that works, rather than a signature nothing here would verify.
+
+### 5.14 A share reading at the origin root — `?token=`
+
+**Why this exists.** `/b/<token>` was chosen so a follower needs one string and no separate password (§5.11). Some apps cannot use it. xDrip4iOS — which Zukka is built on — constructs every request from **host and scheme with the path as a constant**:
+
+```swift
+return Endpoint(host: host, scheme: scheme, path: "/api/v1/entries/sgv.json", …)
+```
+
+so the `/b/<token>` prefix is discarded before the URL exists. Observed against a real phone and then confirmed in that source: twenty-eight requests to `/api/v1/*` at the root, every one refused, and the tenth failure locked the address (`BEACON-DATA.md`). **Every path it asked for is already implemented and already correct.** The only thing missing was knowing which share was asking.
+
+**The rule.** When no upload password authenticates a request to `/api/v1/*`, a **share token** is tried: `?token=` (Nightscout's own scheme, and what xDrip4iOS appends) or the raw `api-secret` header (what nightguard sends on the calls it routes that way). It resolves through `Share.authenticate` — the same digest lookup, constant-time compare and `servable?` as the read door — and the request is then served exactly as `/b/<token>` would serve it.
+
+- **A share reads and only reads.** `READABLE_BY_SHARE` is a **whitelist** of the nine collection actions, so a write action added later is refused by default rather than exposed by omission. Anything else, including every POST, PUT and DELETE, is the same `401` as no credential at all.
+- **`verifyauth` answers `canWrite: false`**, which is the only way a follower app can tell what it is holding.
+- **Everything else is the read door's rule, kept.** Default mode only; refused when the share is dormant or a device never connected; `share.fetched!` on a response actually served, never on a refusal; failures feed the same counter; a second `rate_limit` of 120/minute **per share** rather than per address, applied only when a token is offered so anonymous requests do not share one bucket.
+- **Never the upload password.** The two credentials cannot be confused: the password is only ever offered hashed (§6.6), a share token only ever in the clear.
+
+**Refusals here are `401`, not the read door's `404`.** The address is the origin root, which is a real address whether or not a token is any good, so there is nothing to conceal by pretending it does not exist — and `401` is what tells a follower app its credential is wrong rather than its URL.
+
+**`/api/v3` is deliberately not served here** — see §5.15. nightguard probes `/api/v3/version` and treats `404` as *use v1 instead*, which is exactly the fallback that makes it work at this address; answering that probe would take the fallback away.
+
+---
 
 ---
 

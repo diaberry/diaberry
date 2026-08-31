@@ -20,12 +20,28 @@ module Beacon
     # one upload password and no subject behind it, so it says what it is.
     SUBJECT = "uploader".freeze
 
+    # What a **share** may ask for here (SPEC §5.14). A whitelist rather than a
+    # list of forbidden writes: a new write action added later is refused by
+    # default, which is the direction the mistake should fall in.
+    READABLE_BY_SHARE = %w[site_status experiments_test verifyauth entries entries_current
+                           treatments_index devicestatus_index profile_index
+                           profile_current].freeze
+
     # `not_found` asks for no password because there is nothing behind it to
     # protect; `authorization_request` asks for none *here* because the password
     # it checks is in the request itself.
     before_action :authenticate!, except: [ :not_found, :authorization_request ]
+    after_action :note_the_fetch
     rate_limit to: 300, within: 1.minute, by: -> { request.remote_ip },
                with: -> { render_status(429, "Too Many Requests") }
+    # A share reading here is limited the way it is on the read door - per
+    # share, so a household behind one router cannot lock each other out - and
+    # only when one is actually offered, or every anonymous request would share
+    # a single bucket.
+    rate_limit to: 120, within: 1.minute, name: "share",
+               by: -> { offered_share_token.to_s },
+               with: -> { render_status(429, "Too Many Requests") },
+               if: -> { offered_share_token.present? }
 
     # ---- writes --------------------------------------------------------
 
@@ -87,7 +103,9 @@ module Beacon
 
     private
 
-    def can_write? = true
+    # False for a share, which is what `verifyauth` reports and the only thing
+    # a follower app can use to know what it is holding.
+    def can_write? = @share.nil?
 
     def write(status: :echo)
       intake = Intake.new(user: User.sole_user, credential: @credential)
@@ -104,11 +122,27 @@ module Beacon
     def authenticate!
       @credential = UploadCredential.authenticate(offered_secret)
 
-      return refuse if @credential.nil?
+      # No upload password is not the end of it any more: a follower app that
+      # discarded the path offers a share token instead (SPEC §5.14).
+      return authenticate_as_a_share if @credential.nil?
+
       # The door is shut in Sidecar, and shut for a wizard's leftover credential
       # once an account exists by some other route.
       return refuse if user_is_sidecar? || (@credential.pending? && User.exists?)
 
+      FailureCounter.forget(request.remote_ip)
+    end
+
+    # The same three questions the read door asks - is the token real, is this
+    # share still one we serve, is the owner in Default - plus one this door
+    # has to ask and that one does not: is this a **read**.
+    def authenticate_as_a_share
+      @share = Share.authenticate(offered_share_token)
+
+      return refuse if @share.nil? || owner_is_sidecar?
+      return refuse unless READABLE_BY_SHARE.include?(action_name)
+
+      Current.user = User.sole_user
       FailureCounter.forget(request.remote_ip)
     end
 
@@ -117,9 +151,29 @@ module Beacon
         params[:secret].presence
     end
 
+    # `?token=` is Nightscout's own scheme and what xDrip4iOS appends; the raw
+    # header is what nightguard sends on the calls it routes that way. Neither
+    # is ever the upload password, which is only ever offered hashed (§6.6).
+    def offered_share_token
+      params[:token].presence ||
+        request.headers["api-secret"].presence || request.headers["API-SECRET"].presence
+    end
+
     def user_is_sidecar?
       user = User.sole_user
       user.present? && user.sidecar?
+    end
+
+    # A share needs an owner to serve, where an upload does not: the wizard's
+    # pending credential accepts writes before the account exists.
+    def owner_is_sidecar?
+      user = User.sole_user
+      user.nil? || user.sidecar?
+    end
+
+    # Only what we actually served counts, the same rule as the read door.
+    def note_the_fetch
+      @share&.fetched! if response.successful?
     end
 
     def refuse
