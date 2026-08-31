@@ -114,13 +114,20 @@ echo "    · your data       Docker volume '$VOLUME'"
 echo "    · your secret     $CONF_DIR"
 echo "    · the app itself  the downloaded Docker image"
 echo ""
-echo "  Deleting them too means every reading, every note and every"
-echo "  backup on this machine — there is no undo."
-echo ""
-printf "  Type delete-my-data to delete them, or press Enter to keep them: "
-IFS= read -r answer <&3
-if [ "$answer" = "delete-my-data" ]; then
-  purge_everything
+# Only worth asking when somebody is there to answer. Unattended, keeping
+# is the only safe reading of silence — "--purge-data --yes" is how you say
+# delete, and it was honoured above. Reading fd 3 here unconditionally was a
+# bug: it is opened only when there is a terminal, so "--yes" on a machine
+# without one died on "Bad file descriptor" instead of keeping the data.
+if [ "$TTY_OK" = true ] && [ "$YES" = false ]; then
+  echo "  Deleting them too means every reading, every note and every"
+  echo "  backup on this machine — there is no undo."
+  echo ""
+  printf "  Type delete-my-data to delete them, or press Enter to keep them: "
+  IFS= read -r answer <&3
+  if [ "$answer" = "delete-my-data" ]; then
+    purge_everything
+  fi
 fi
 
 echo ""
