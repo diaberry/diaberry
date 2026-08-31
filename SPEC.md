@@ -655,7 +655,7 @@ Default mode only. `Beacon::ReadDoorController` shares `Beacon::ServesCollection
 
 **The path is the credential.** `Share.authenticate(token)` — digest lookup, constant-time compare, then `servable?` (§3.15). `Beacon::TokenToQuery` (§6.6) has already moved the token into the query string before routing, so nothing logs it. `api-secret`, `?token=`, `?secret=` and `Authorization` are **ignored, never rejected** — a follower app sends whatever its settings screen collected, and refusing it would be a support problem for no gain.
 
-**The handshake comes first.** A real follower app will not touch `/api/v1` until `/api/v2/authorization/request/<token>` has answered (§5.13). That is one route out of `/api/v2` and not the version as a whole; everything else under `/api/v2` and all of `/api/v3` is still `404`.
+**The handshake comes first.** A real follower app will not touch `/api/v1` until `/api/v2/authorization/request/<token>` has answered (§5.13). That is one route out of `/api/v2` and not the version as a whole; everything else under `/api/v2` is still `404`. Four `/api/v3` routes are served here as well (§5.15), because two of the three tested follower apps speak v3 and one speaks nothing else.
 
 > **Known limitation, 2026-08-30.** Zukka also polls `/socket.io/` **at the
 > origin root with the path stripped** — sixty-three times in twenty seconds.
@@ -674,13 +674,14 @@ Each accepted request calls `share.fetched!` (`first_fetched_at` once, `last_fet
 
 ### 5.12 Serializers
 
-`Beacon::Serializers::{Entries,Treatments,Devicestatus,Profile,Status,Authorization}` — the mirror image of `Nightscout::Mapper`, beside it in `app/models/`. Shapes exactly as Nightscout serves them; plain Ruby hashes and `render json:`, no Jbuilder, no serializer gem.
+`Beacon::Serializers::{Entries,Treatments,Devicestatus,Profile,Status,Authorization,V3}` — the mirror image of `Nightscout::Mapper`, beside it in `app/models/`. Shapes exactly as Nightscout serves them; plain Ruby hashes and `render json:`, no Jbuilder, no serializer gem.
 
 - **Entries**: `_id` (the `source_uid`), `type`, `sgv`, `date` (ms), `dateString`/`sysTime` (ISO with milliseconds, `Z`), `mills`, `utcOffset: 0`, and `direction`/`device` **omitted rather than null** when absent, because a follower that sees the key expects an arrow behind it. `sgv` is mg/dL by definition — Nightscout's own unit for the field — so nothing here goes through `Glucose::Units`.
 - **Treatments**: the client's document **verbatim**, then `_id`, `created_at` normalised to UTC ms, `carbs` and `insulin` always present (null when absent, as Nightscout serves them), `utcOffset` 0 unless the client sent one. Verbatim because a treatment carries notes, a bolus calculator's working, an override's target — fields Diaberry has no column for, and a round trip through us should not lose what a round trip through Nightscout keeps.
 - **Devicestatus** and **Profile**: the stored document, untouched.
 - **Status** (§4.6 of the plan): `units` in Nightscout's spellings (`"mmol"` / `"mg/dl"`), thresholds as mg/dL integers, and **every alarm flag false** — alarms belong to the follower's app, which is the same promise the invite page makes to the person receiving the link.
 - **Authorization** (§5.13): `token`, `sub`, `permissionGroups`, `iat`, `exp` — Nightscout's five keys, in seconds, `permissionGroups` a list of lists.
+- **V3** (§5.15): the same documents inside `{"status", "result"}`, with `identifier`, `srvModified`, `srvCreated` and `mills` added — and `units` never added to an entry.
 
 ### 5.13 The handshake — `/api/v2/authorization/request/:token`
 
@@ -719,6 +720,36 @@ so the `/b/<token>` prefix is discarded before the URL exists. Observed against 
 **Refusals here are `401`, not the read door's `404`.** The address is the origin root, which is a real address whether or not a token is any good, so there is nothing to conceal by pretending it does not exist — and `401` is what tells a follower app its credential is wrong rather than its URL.
 
 **`/api/v3` is deliberately not served here** — see §5.15. nightguard probes `/api/v3/version` and treats `404` as *use v1 instead*, which is exactly the fallback that makes it work at this address; answering that probe would take the fallback away.
+
+---
+
+### 5.15 API v3, on the read door — `/b/:token/api/v3/*`
+
+**Why this exists.** Of the three follower apps read in full, **two speak v3 and one of them speaks nothing else**. GlucoseBar asks for `/api/v3/entries` one second after the handshake and has no v1 path at all; nightguard prefers v3 and falls back to v1; Zukka is v1 only (`BEACON-DATA.md`). v3 here is not a richer API — it is the same rows, in a different envelope, because that is what the clients ask for.
+
+**Four routes, `GET` only, under `/b/<token>` and nowhere else:** `version`, `entries`, `treatments`, `devicestatus`. Everything else under `/api/v3` is `404`.
+
+**Not at the origin root, deliberately.** nightguard probes `/api/v3/version` and reads `404` or `405` as *this server is v1, use the compatibility path*; a `401` there is a hard failure it does not recover from. Leaving the root free of v3 is what makes its v1 fallback fire, and that fallback is how nightguard works at an address where the token is not in the path (§5.14). Answering the probe there would take the fallback away and give nothing back.
+
+**The envelope** is `{"status": 200, "result": [ … ]}`. Inside it is **v1's document with v3's names added** — `identifier` beside `_id`, plus `srvModified`, `srvCreated` and `mills` — never a different document, because nightguard unwraps `result` and hands the inside to the same reader it uses for v1.
+
+> **`units` is deliberately absent from an entry.** nightguard's `units(from:)` prefers an entry's own `units` over the one in `status.json`, so emitting it would show mg/dL to somebody who reads mmol/L. The units belong in `status.json` (§5.12), which is the only place that knows the owner's preference.
+
+**`Beacon::Query.parse_v3`** understands v3's spelling of the questions v1 already answers, and produces the **same `Parsed`** — so every collection is read by the code that was already there, and only the query language differs:
+
+| v3 | v1 | |
+|---|---|---|
+| `date$gte=`, `created_at$gte=`, `$gt`, `$lte`, `$lt` | `find[date][$gte]=` | epoch ms or ISO 8601, either way |
+| `limit=` | `count=` | clamped to 1000 |
+| `skip=` | — | only a positive one changes the query, so v1's SQL is untouched |
+| `eventType$eq=`, `eventType$in=A\|B` | `find[eventType]=` | `where` takes the one or the list |
+| `sort$desc=date` | — | newest first is the only order either door serves |
+| `type$in=sgv\|mbg` | `find[type]=` | ignored: every row in `glucose_readings` is an sgv |
+| `fields=`, `fields=_all` | — | **ignored** — the whole document is returned |
+
+**`fields` is ignored on purpose.** Every client here decodes with a reader that skips keys it did not ask for, so a superset cannot break one, where a subset filtered wrongly can. It is the same rule as the rest of `Beacon::Query`: understand what is sent, ignore what cannot be honoured, never fail the request over a filter.
+
+Everything else is §5.11 unchanged — Default mode only, `DEPTH` of seven days whatever is asked for, `share.fetched!` on a response actually served, refusals `404`, and the per-share rate limit.
 
 ---
 

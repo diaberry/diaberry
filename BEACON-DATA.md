@@ -387,15 +387,50 @@ new stored digest — the share token is already looked up by digest. That is
 option (b) of the three the plan listed, and it is now the one with evidence
 behind it.
 
-**Two apps, two fixes, and neither replaces the other:**
+### The three follower apps, read in full
 
-| | GlucoseBar (macOS) | Zukka (iOS, xDrip4iOS-based) |
-|---|---|---|
-| the `/b/<token>` path | keeps it | **discards it** — host and scheme only |
-| API version | v3 | v1 |
-| authentication | `/api/v2/authorization/request/<token>` | `API-SECRET` header or `?token=` |
-| socket.io | polls, but falls back to HTTP | not seen |
-| what it needs from us | `/api/v3/entries` under `/b/<token>` | `?token=` at the root |
+Read from source on 2026-08-30/31, at `master`: `johandegraeve/xdripswift`
+(what Zukka is built on), `t1dtools/GlucoseBar`, `nightscout/nightguard`.
+**nightguard is iOS and watchOS, not Android** — 166 Swift files, no Kotlin.
+
+| | **Zukka** (xDrip4iOS) | **GlucoseBar** (macOS) | **nightguard** (iOS/watchOS) |
+|---|---|---|---|
+| the `/b/<token>` path | **discards it** — `Endpoint(host:scheme:path:)` with the path a constant | keeps it | keeps it (`appendPathComponent` onto the configured URL) |
+| API version | v1 only | v3 only | v3, **falls back to v1** on 404/405/401 |
+| authentication | `API-SECRET: sha1(secret)` or `?token=` | v2 handshake → `Authorization: Bearer` | v2 handshake → Bearer; legacy `API-SECRET: <raw token>` or `?token=` |
+| socket.io | not seen | polls constantly, but `fetch()` returns early only *if* the socket connected — HTTP is the working path | not seen |
+| what it needed from us | `?token=` at the root (§5.14) | `/api/v3/entries` under `/b/<token>` (§5.15) | nothing — its v1 fallback already fits the read door |
+
+Three details from those sources that each changed what got built:
+
+- **nightguard treats `401` on `/api/v3/version` as a hard failure**, and only
+  `404`/`405` as *use v1 instead*. So v3 is served **under `/b/<token>` only**
+  and the origin root still answers `404` there — answering the probe at the
+  root would take away the fallback that makes nightguard work at all.
+- **`units` on an entry outranks `settings.units` from `status.json`** in
+  `NightscoutService.swift`'s `units(from:)`. Emitting it on a v3 entry would
+  show mg/dL to someone who reads mmol/L, so v3 entries carry no `units`.
+- **GlucoseBar's `Test Connection` can report failure while the server answers
+  perfectly.** `authenticate()` guards on an `isAuthenticating` flag that is
+  never lowered on an early return or on any response over 299 — so one failed
+  attempt jams every later one until the app restarts, and the button builds a
+  fresh provider whose initialiser races the check it then performs. The log
+  shows the handshake returning `200` and the app going on to fetch entries at
+  the same time as its UI reported a credential problem. Not ours to fix; worth
+  knowing before reading its UI as evidence.
+
+### What Diaberry answers now
+
+Built 2026-08-31 from those three sources, **none of it yet confirmed against a
+phone** — items 19–25 stay unticked.
+
+```
+GET /b/<token>/api/v3/{version,entries,treatments,devicestatus}   → 200 {status, result}
+GET /api/v1/*?token=<share token>                                 → 200, read only
+GET /api/v1/* with API-SECRET: <raw share token>                  → 200, read only
+POST/PUT/DELETE /api/v1/* with a share token                      → 401
+GET /api/v3/* at the origin root                                  → 404, on purpose
+```
 
 **Not yet seen from Trio:** any read (`find[carbs][$exists]`) — that needs
 "download" turned on — and a profile upload.

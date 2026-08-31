@@ -27,6 +27,26 @@ module Beacon
     rate_limit to: 120, within: 1.minute, by: -> { params[:share_token].to_s },
                with: -> { render_status(429, "Too Many Requests") }
 
+    # ---- API v3 (SPEC §5.15) ---------------------------------------------
+    #
+    # Only here, never at the origin root: nightguard reads a 404 on the version
+    # probe as "use v1 instead", and that fallback is what makes it work at an
+    # address where the token is not in the path (§5.14).
+
+    def v3_version = render_json Serializers::V3.version
+
+    def v3_entries
+      render_json Serializers::V3.entries(v3_query(:entries).readings)
+    end
+
+    def v3_treatments
+      render_json Serializers::V3.treatments(v3_query(:treatments).treatments)
+    end
+
+    def v3_devicestatus
+      render_json Serializers::V3.devicestatus(v3_query(:devicestatus).devicestatus)
+    end
+
     # Nightscout's modern auth handshake, which a real follower app asks for
     # before it will use anything else (SPEC §5.13).
     #
@@ -55,6 +75,8 @@ module Beacon
     private
 
     def can_write? = false
+
+    def v3_query(collection) = Query.parse_v3(params, collection: collection)
 
     def load_share
       @share = Share.authenticate(params[:share_token])

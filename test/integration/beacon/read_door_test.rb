@@ -133,7 +133,9 @@ class Beacon::ReadDoorTest < ActionDispatch::IntegrationTest
   # A real follower app asks for both of these before it settles down, and an
   # HTML error page is not an answer (seen 2026-08-30).
   test "the versions we do not implement, and socket.io, are JSON 404s" do
-    [ "/b/#{@token}/api/v3/entries",
+    # `/api/v3/entries` is served now (SPEC §5.15); these are not.
+    [ "/b/#{@token}/api/v3/food",
+      "/b/#{@token}/api/v4/entries",
       "/b/#{@token}/socket.io/?transport=polling" ].each do |path|
       get path
 

@@ -24,6 +24,18 @@ module Beacon
 
     OPERATORS = { "$gte" => :since, "$gt" => :after, "$lte" => :until, "$lt" => :before }.freeze
 
+    # v3 spells the same four operators as a suffix on the field name -
+    # `date$gte=…` where v1 writes `find[date][$gte]=…` (SPEC §5.15).
+    V3_OPERATORS = { "gte" => :since, "gt" => :after, "lte" => :until, "lt" => :before }.freeze
+
+    # v3 names the collections' time fields the same way v1 does, and adds the
+    # server-side one every v3 document carries.
+    V3_DATE_FIELDS = {
+      entries: %w[date dateString sysTime srvModified],
+      treatments: %w[created_at date srvModified],
+      devicestatus: %w[created_at date srvModified]
+    }.freeze
+
     DATE_FIELDS = {
       entries: %w[date dateString sysTime],
       treatments: %w[created_at],
@@ -35,23 +47,25 @@ module Beacon
     # in here: Nightscout's `duration` is our `duration_min`.
     EXISTS_FIELDS = { "carbs" => :carbs, "insulin" => :insulin, "duration" => :duration_min }.freeze
 
-    Parsed = Struct.new(:collection, :count, :since, :until, :type, :event_type, :exists,
+    Parsed = Struct.new(:collection, :count, :skip, :since, :until, :type, :event_type, :exists,
                         :eq_created_at, :eq_date_string, :eq_client_id, keyword_init: true) do
       def readings
-        GlucoseReading.where(measured_at: since..self.until)
-                      .order(measured_at: :desc).limit(count)
+        page GlucoseReading.where(measured_at: since..self.until)
+                           .order(measured_at: :desc).limit(count)
       end
 
+      # `event_type` is a single label from v1's `find[eventType]` and a list
+      # from v3's `eventType$in`; `where` takes either.
       def treatments
         scope = Treatment.where(occurred_at: since..self.until)
         scope = scope.where(label: event_type) if event_type.present?
         exists.each { scope = scope.where.not(it => nil) }
-        scope.order(occurred_at: :desc).limit(count)
+        page scope.order(occurred_at: :desc).limit(count)
       end
 
       def devicestatus
-        DeviceStatusDocument.where(recorded_at: since..self.until)
-                            .order(recorded_at: :desc).limit(count)
+        page DeviceStatusDocument.where(recorded_at: since..self.until)
+                                 .order(recorded_at: :desc).limit(count)
       end
 
       # Profiles are a handful of rows and carry no history worth capping, so
@@ -59,6 +73,12 @@ module Beacon
       def profiles
         BasalProfile.where.not(document: nil).order(starts_at: :desc).limit(count)
       end
+
+      private
+
+      # Only v3 has `skip`, and only a positive one changes the query - so a v1
+      # request's SQL is exactly what it was before this existed.
+      def page(scope) = skip.to_i.positive? ? scope.offset(skip) : scope
     end
 
     class << self
@@ -81,7 +101,61 @@ module Beacon
         ).freeze
       end
 
+      # The same questions in v3's spelling (SPEC §5.15). It produces the same
+      # `Parsed`, so every collection is read by the code v1 already uses -
+      # only the query language differs, and the data does not.
+      def parse_v3(params, collection:)
+        raw = normalize(params)
+        bounds = v3_date_bounds(raw, collection)
+
+        Parsed.new(
+          collection: collection,
+          count: v3_count(raw["limit"], collection),
+          skip: Integer(raw["skip"].to_s, exception: false).to_i.clamp(0, MAX),
+          since: [ bounds[:since] || DEPTH.ago, DEPTH.ago ].max,
+          until: bounds[:until],
+          # `type$in=sgv|mbg` asks for a distinction we do not have: every row
+          # in `glucose_readings` is an sgv, so the filter selects all of them.
+          type: nil,
+          event_type: v3_event_type(raw),
+          exists: []
+        ).freeze
+      end
+
       private
+
+      def v3_count(value, collection)
+        asked = Integer(value.to_s, exception: false)
+        return asked.clamp(1, MAX) if asked&.positive?
+
+        DEFAULTS.fetch(collection)
+      end
+
+      # `eventType$eq=Note` is one label; `eventType$in=A|B` is a list, which
+      # `where` takes as readily as it takes the one.
+      def v3_event_type(raw)
+        return raw["eventType$eq"].presence if raw["eventType$eq"].present?
+
+        list = raw["eventType$in"].to_s.split("|").map(&:strip).reject(&:blank?)
+        list.presence
+      end
+
+      def v3_date_bounds(raw, collection)
+        out = {}
+        V3_DATE_FIELDS.fetch(collection).each do |field|
+          V3_OPERATORS.each do |suffix, edge|
+            at = time_value(raw["#{field}$#{suffix}"])
+            next if at.nil?
+
+            if edge == :since || edge == :after
+              out[:since] = [ out[:since], at ].compact.max
+            else
+              out[:until] = [ out[:until], at ].compact.min
+            end
+          end
+        end
+        out
+      end
 
       def normalize(params)
         hash = params.respond_to?(:to_unsafe_h) ? params.to_unsafe_h : params

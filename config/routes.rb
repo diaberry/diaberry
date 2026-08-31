@@ -153,6 +153,15 @@ Rails.application.routes.draw do
   # `/socket.io/` (seen 2026-08-30); the first is answered (SPEC §5.13), and
   # the second - like anything else here - is told so in JSON rather than with
   # an HTML error page (SPEC §5.11).
+  # API v3, on the read door only (SPEC §5.15). Two of the three tested
+  # follower apps speak it and one of them speaks nothing else.
+  scope "b/_/api/v3", module: "beacon", as: "share_api_v3", defaults: { format: :json } do
+    get "version",      to: "read_door#v3_version"
+    get "entries",      to: "read_door#v3_entries"
+    get "treatments",   to: "read_door#v3_treatments"
+    get "devicestatus", to: "read_door#v3_devicestatus"
+  end
+
   scope "b/_", module: "beacon", as: "share_root", defaults: { format: :json } do
     get "api/v2/authorization/request/_", to: "read_door#authorization_request",
         as: "authorization_request"
