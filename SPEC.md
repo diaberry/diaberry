@@ -1066,6 +1066,8 @@ name  photo  dob  diagnosed  units  target  account  setup
 
 **The door opens** at fourteen days covered, or when the backfill finishes, or when a first upload lands with nothing to import — whichever comes first. Every stalled state offers a way past, because the alternative is a person stuck on a screen watching a bar that will never move.
 
+**Closing the wizard behind you** (`refuse_once_an_account_exists`). Once the account exists the wizard is gone, but *how* it is gone depends on who is asking, because only one of the two answers is a secret. **Signed in: redirect to the diary.** Every step just answered is still in the browser's history, so Back walks into one — and there is nothing to keep from someone who already owns the account. **Signed out: 404.** Whether this deployment has an account is not a stranger's to learn (§6.1), so the answer stays "there is nothing here". The setup surfaces are the exception at both ends: they run after sign-in and stay reachable until `setup_finished_at` is set.
+
 
 ### 8.2 Diary — calendar view
 

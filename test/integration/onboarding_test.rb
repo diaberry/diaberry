@@ -614,7 +614,30 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_not_nil user.reload.setup_finished_at
 
     get onboarding_path(step: "setup")
-    assert_response :not_found, "the first session is over"
+    assert_redirected_to root_path, "the first session is over"
+  end
+
+  # Every step of the wizard is still in the browser's history the moment the
+  # account exists, and Back walks into one. A signed-in person met a routing
+  # error there; they now land where they already are.
+  test "Back into the wizard after signing up lands on the diary, not an error" do
+    finish_the_wizard
+    post enter_onboarding_path
+
+    %w[account name target connect welcome].each do |step|
+      get onboarding_path(step: step)
+      assert_redirected_to root_path, "Back to the #{step} step should go home"
+    end
+  end
+
+  # The other side of that door: what a stranger learns is still nothing.
+  test "a signed-out visitor still gets nothing once an account exists" do
+    finish_the_wizard
+    post enter_onboarding_path
+    delete session_path
+
+    get onboarding_path(step: "account")
+    assert_response :not_found
   end
 
   test "Enter Diaberry finishes setup and lands on the diary" do

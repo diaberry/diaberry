@@ -414,6 +414,14 @@ class OnboardingController < ApplicationController
     return unless User.exists?
     return if signed_in? && Current.user.setup_finished_at.nil? && setup_surface?
 
+    # Signed in, the wizard is behind you — and the browser's Back button walks
+    # straight into it, because every step you answered is still in the history.
+    # There is no secret to keep from someone who already has the account, so
+    # this is a door home rather than a 404 in their face.
+    return redirect_to(root_path) if signed_in?
+
+    # Signed out, the answer stays "there is nothing here". Whether this
+    # deployment has an account is not a stranger's to learn (SPEC §6.1).
     raise ActionController::RoutingError, "Not Found"
   end
 
