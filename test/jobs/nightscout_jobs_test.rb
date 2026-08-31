@@ -3,7 +3,14 @@ require "test_helper"
 class NightscoutJobsTest < ActiveJob::TestCase
   URL = "https://mia-cgm.example.com".freeze
 
+  # Same reason as Nightscout::BackfillTest: the backfill windows off
+  # `Time.current`, the fixtures carry an absolute date, and an unpinned clock
+  # slides the one off the other until the imported document falls outside
+  # every window and the count quietly reads zero.
+  NOW = Time.utc(2026, 8, 19, 9).freeze
+
   setup do
+    travel_to NOW
     @user = create_user(timezone: "UTC")
     Current.user = @user
     Nightscout::Backfill.clear_progress

@@ -3,7 +3,17 @@ require "test_helper"
 class Nightscout::BackfillTest < ActiveSupport::TestCase
   URL = "https://mia-cgm.example.com".freeze
 
+  # The walk is windowed off `Time.current`, and the fixtures below are stamped
+  # with an absolute date. Left to the real clock the two drift apart: on the
+  # day these were written 18 August sat inside the second window, and thirteen
+  # days later it had slid past the edge, so pages the walk should have
+  # followed were never asked for. Pinning the clock is what makes a test about
+  # paging a test about paging. The morning after the fixtures, so 18 August is
+  # a finished day in the middle of the first window rather than today.
+  NOW = Time.utc(2026, 8, 19, 9).freeze
+
   setup do
+    travel_to NOW
     @user = create_user(timezone: "UTC")
     Current.user = @user
     @connection = @user.create_nightscout_connection!(url: URL, api_secret: "secret", status: "ok")
@@ -219,7 +229,6 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
 
   test "the samples a window does hold are imported alongside the readings" do
     at = Time.utc(2026, 8, 18, 12)
-    travel_to at + 1.hour
     stub_request(:get, %r{#{URL}/api/v1/entries})
       .to_return({ body: [ entry(at, 120, "one") ].to_json, headers: json },
                  { body: "[]", headers: json })
@@ -232,8 +241,6 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
 
     assert_equal 1, OnBoardSample.count
     assert_in_delta(-0.55, OnBoardSample.sole.iob, 0.0001)
-  ensure
-    travel_back
   end
 
   test "a backfill against an instance with no devicestatus still completes" do
