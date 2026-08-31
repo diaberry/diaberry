@@ -32,7 +32,12 @@ module Avatar
 
       ImageProcessing::Vips
         .source(file)
-        .flatten(background: [ 255, 255, 255 ])
+        # Flatten only where there is transparency to flatten. `flatten` wants a
+        # background with one value per colour band *underneath* the alpha, so
+        # an unconditional three-value background is a size mismatch on an
+        # ordinary RGB photo — which is to say on almost every photo. It raised,
+        # the rescue below swallowed it, and nothing was ever downscaled.
+        .custom { |image| image.has_alpha? ? image.flatten(background: [ 255 ] * (image.bands - 1)) : image }
         .resize_to_limit(STORED_PX, STORED_PX)
         .convert("jpeg")
         .saver(quality: 82, strip: true)
