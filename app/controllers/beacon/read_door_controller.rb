@@ -17,7 +17,7 @@ module Beacon
     # The known collections, so a POST to one of them can be told it is the
     # wrong verb rather than that the address does not exist.
     KNOWN = %w[status experiments/test verifyauth entries entries/sgv entries/current
-               treatments devicestatus profile profile/current].freeze
+               treatments devicestatus profile profiles profile/current].freeze
 
     before_action :load_share
     after_action :note_the_fetch

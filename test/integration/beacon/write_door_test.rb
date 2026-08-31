@@ -350,6 +350,23 @@ class Beacon::WriteDoorTest < ActionDispatch::IntegrationTest
     assert_equal({ "status" => 400, "message" => "Bad Request" }, body)
   end
 
+  # NightscoutKit reads profiles from the **plural** path, with a startDate
+  # window (`NightscoutClient.swift`, `fetchProfiles`), where it writes them to
+  # the singular one. Loop and every follower built on that kit ask this way.
+  test "Loop reads profiles from the plural path, with its startDate window" do
+    BasalProfile.create!(starts_at: NOW - 1.day, source_uid: "p-1",
+                         schedule: [ { "minutes" => 0, "rate" => 0.8 } ],
+                         document: { "defaultProfile" => "Default",
+                                     "store" => { "Default" => { "basal" => [] } } })
+
+    as_trio :get, "/api/v1/profiles.json?find[startDate][$gte]=#{(NOW - 7.days).iso8601}" \
+                  "&find[startDate][$lte]=#{NOW.iso8601}&count=400"
+
+    assert_response :success
+    assert_equal 1, body.length
+    assert_equal "Default", body.first["defaultProfile"]
+  end
+
   # ---- the handshake (SPEC §5.13) --------------------------------------
 
   test "the v2 handshake takes the password as a person typed it" do

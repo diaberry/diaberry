@@ -111,6 +111,10 @@ Rails.application.routes.draw do
     post   "devicestatus",     to: "write_door#create_devicestatus"
     get    "profile/current",  to: "write_door#profile_current"
     get    "profile",          to: "write_door#profile_index"
+    # NightscoutKit writes profiles to the singular path and reads them from
+    # the plural one (`NightscoutClient.swift`), so Loop and every follower
+    # built on that kit need both spellings of the same collection.
+    get    "profiles",         to: "write_door#profile_index"
     post   "profile",          to: "write_door#create_profile"
     put    "profile",          to: "write_door#update_profile"
     # Everything else Nightscout answers and we do not: JSON, never an HTML 404.
@@ -145,6 +149,7 @@ Rails.application.routes.draw do
     get "devicestatus",     to: "read_door#devicestatus_index"
     get "profile/current",  to: "read_door#profile_current"
     get "profile",          to: "read_door#profile_index"
+    get "profiles",         to: "read_door#profile_index"
     match "*path", to: "read_door#not_found", via: :all
   end
 

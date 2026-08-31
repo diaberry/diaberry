@@ -100,6 +100,19 @@ class Beacon::ReadDoorTest < ActionDispatch::IntegrationTest
     assert_not body.dig("message", "isAdmin")
   end
 
+  # LoopFollow and LoopCaregiver are built on the same NightscoutKit as Loop,
+  # which reads profiles from the plural path (SPEC §5.10).
+  test "the plural profiles path serves the same collection" do
+    BasalProfile.create!(starts_at: NOW - 1.day, source_uid: "p-1",
+                         schedule: [ { "minutes" => 0, "rate" => 0.8 } ],
+                         document: { "defaultProfile" => "Default" })
+
+    fetch "/api/v1/profiles.json"
+
+    assert_response :success
+    assert_equal "Default", body.first["defaultProfile"]
+  end
+
   # ---- what it refuses -------------------------------------------------
 
   test "an api-secret header and ?token= are ignored, not rejected" do

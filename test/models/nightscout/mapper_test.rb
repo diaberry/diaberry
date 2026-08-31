@@ -287,6 +287,21 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
     assert_equal "loop://iPhone", row[:device]
   end
 
+  # Loop's own `IOBStatus` carries `iob` and `basaliob` and no `bolusiob`
+  # (NightscoutKit `Models/IOBStatus.swift`), so the split it does send is
+  # taken and the half it does not is left alone rather than worked out - the
+  # numbers on this row are the loop's, never ours (SPEC §5.8).
+  test "Loop's own basal IOB is taken where it sends one" do
+    row = on_board("_id" => "loop-2", "device" => "loop://iPhone",
+                   "created_at" => "2026-08-25T13:57:31Z",
+                   "loop" => { "iob" => { "iob" => -0.35, "basaliob" => -0.8 },
+                               "cob" => { "cob" => 12.0 } })
+
+    assert_in_delta(-0.35, row[:iob], 0.0001)
+    assert_in_delta(-0.8, row[:basal_iob], 0.0001)
+    assert_nil row[:bolus_iob], "Loop sends no bolusiob and nothing here invents one"
+  end
+
   # Unverified — NIGHTSCOUT-DATA.md §10. Some OpenAPS rigs upload the block as
   # an array of forecast points, index 0 being now.
   test "an array-form openaps.iob is read at index zero" do

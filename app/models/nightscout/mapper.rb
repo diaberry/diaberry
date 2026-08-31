@@ -123,14 +123,20 @@ module Nightscout
 
         openaps = iob_block(document.dig("openaps", "iob"))
         loop_iob = document.dig("loop", "iob")
-        iob = float(openaps["iob"]) || float(loop_iob.is_a?(Hash) ? loop_iob["iob"] : nil)
+        loop_iob = {} unless loop_iob.is_a?(Hash)
+        iob = float(openaps["iob"]) || float(loop_iob["iob"])
         return nil if iob.nil?
 
         {
           sampled_at: at,
           day: at.in_time_zone(timezone).to_date,
           iob: iob,
-          basal_iob: float(openaps["basaliob"]),
+          # Loop's `IOBStatus` sends `iob` and `basaliob` and no `bolusiob`
+          # (NightscoutKit `Models/IOBStatus.swift`). Take the half it sends;
+          # the other half stays nil rather than being worked out from the
+          # difference, because these are the loop's numbers and not ours
+          # (SPEC §5.8).
+          basal_iob: float(openaps["basaliob"]) || float(loop_iob["basaliob"]),
           bolus_iob: float(openaps["bolusiob"]),
           cob: cob_of(document),
           device: document["device"].presence,

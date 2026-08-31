@@ -452,6 +452,112 @@ GET /api/v3/* at the origin root                                  → 404, on pu
 - [ ] **9.** Trio's own status screen after 12 minutes of airplane mode: our ring is red at 10, Trio catches up afterwards; our count of readings matches Trio's.
 - [ ] **10.** *Give me a new password* → Trio's next upload fails until the new password is pasted; then resumes; no duplicate rows.
 
+## Loop, read from source 2026-08-31
+
+`LoopKit/Loop` delegates every Nightscout request to **`LoopKit/NightscoutKit`**
+(`Sources/NightscoutKit/NightscoutClient.swift` and `Models/`), read whole and
+checked against the write door. **Loop has still never been pointed at
+Diaberry** — items 11–17 stay unticked and everything here is source, not
+traffic. Two gaps were found and closed.
+
+### Every endpoint NightscoutKit knows
+
+| Path | Verb | Diaberry |
+|---|---|---|
+| `/api/v1/experiments/test` | GET | ✅ — `checkAuth` needs only a `200`, and `401` means unauthorized to it |
+| `/api/v1/entries` | POST | ✅ |
+| `/api/v1/entries` | GET | ✅ — `find[dateString][$gte]`/`$lte` + `count`, both parsed |
+| `/api/v1/treatments` | POST, **PUT**, GET | ✅ — PUT is one request per edited treatment, not a batch |
+| `/api/v1/treatments/<id>` | DELETE | ✅ — both `deleteTreatmentsById` and `deleteTreatmentsByObjectId` build this same path |
+| `/api/v1/devicestatus` | POST, GET | ✅ |
+| `/api/v1/profile` | POST, PUT | ✅ — `updateProfile` puts the document with `_id` set |
+| `/api/v1/profile/current` | GET | ✅ |
+| **`/api/v1/profiles`** | GET | **was 404 — now served** (below) |
+| `/api/v2/notifications/loop` | POST | 404, **by decision** (below) |
+
+**The POST contract is confirmed, exactly as SPEC §5.10 states it.** `postToNS`
+refuses anything that is not an array of dictionaries *of the same length as
+what it sent*, and reads `_id` from each; a missing `_id` is tolerated and
+stored as `"NA"` rather than failing. Our echo satisfies both halves.
+
+**Auth** is `apiSecret.sha1` in an `api-secret` header, on every call.
+
+### The nine event types Loop uploads
+
+`Models/Treatments/NightscoutTreatment.swift`, `enum TreatmentType`:
+
+| Loop `eventType` | `Nightscout::Mapper` kind |
+|---|---|
+| `Correction Bolus` | `smb` when carb-free and ≤3 U (Loop's `enteredBy` matches the automated-uploader pattern), else `bolus` |
+| `Meal Bolus` | `bolus` |
+| `Carb Correction` | `carbs` |
+| `Temp Basal` | `temp_basal`, automatic |
+| `Note` | `note` |
+| `Temporary Override` | `other` |
+| `BG Check` | `other` |
+| `Sensor Start` | `other` |
+| `Site Change` | `other` |
+
+**Nothing is dropped.** An `other` treatment is stored with its `raw` document
+whole, its `eventType` as the label and a stable `source_uid`, and is handed
+back to a follower verbatim — the four that land there are simply not drawn as
+their own thing on the diary. Trio's overrides arrive as `Exercise` and land in
+`other` too, so this is the same treatment for both loops, not a Loop-shaped
+hole.
+
+### 🐛 Fixed: Loop's basal IOB was thrown away
+
+`Models/IOBStatus.swift` sends `iob` **and `basaliob`** (and no `bolusiob`).
+`Mapper#on_board_sample` read `basaliob` only from the `openaps` block, so for a
+Loop user the column was always nil — including in the export, where "take your
+data with you" is the promise (DECISIONS 7).
+
+It now reads `basaliob` from whichever block carried it. **`bolus_iob` is still
+nil for Loop and is not derived from `iob - basaliob`**: these are the loop's
+own numbers, and computing the missing half locally is the regression
+`AGENTS.md` names. Test: `"Loop's own basal IOB is taken where it sends one"`.
+
+### 🐛 Fixed: `/api/v1/profiles` was a 404
+
+`NightscoutClient.fetchProfiles` reads from the **plural** path — with
+`find[startDate][$gte]`/`$lte` and `count` — where `uploadProfile` writes to the
+singular one. Diaberry served only the singular, so a Loop asking for its
+profile history got a 404. Both doors serve both spellings of the one
+collection now; `Beacon::Query` already understood the `startDate` window.
+
+This matters beyond Loop: **LoopFollow and LoopCaregiver are built on the same
+kit**, so a follower would have hit it too.
+
+### `/api/v2/notifications/loop` stays a 404, on purpose
+
+`postNotification` is how Loop asks Nightscout to **relay a remote command** to
+another device — `startOverride`, `cancelOverride`, `deliverBolus`,
+`deliverCarbs` all post through it. Diaberry relays nothing and initiates
+nothing (SPEC §14, Law 4), so this is a stated non-goal rather than a gap. It
+answers a JSON `404` like every other path we do not implement, which is what
+tells the app the feature is absent rather than broken.
+
+### What the entry and devicestatus documents carry
+
+- **`GlucoseEntry`**: `sgv`, `date`, `dateString`, `direction`, `device`,
+  `type`, `_id`, plus `mbg`, `trend`, `trendRate`, `isCalibration`,
+  `condition`. An `mbg` fingerstick has no `sgv`, so it is **echoed but not
+  stored as a reading** — §5.10's rule, and correct.
+- **`DeviceStatus`**: `loop`, `override`, `pump`, `uploader`, `radioAdapter`,
+  `created_at`, `device`, `_id`, `identifier`. Stored whole in the ring buffer,
+  so `override.duration` reaches a follower verbatim without us understanding
+  it.
+- **`LoopStatus`** nests `iob`, `cob`, `enacted`, `predicted`,
+  `automaticDoseRecommendation`, `recommendedBolus`, `failureReason` — the two
+  `Mapper#on_board_sample` needs are `loop.iob.iob` and `loop.cob.cob`, both
+  present.
+
+### Still not measured
+
+No request in this section was sent by a real Loop. Batch sizes, the first
+connect, and how Loop behaves when an upload is refused are all still
+inference — items 11–17 below.
+
 **Loop (write door)**
 - [ ] **11.** Settings → Services → Nightscout: URL + secret → `GET /experiments/test` 200; Loop shows the service configured.
 - [ ] **12.** First connect: batches of up to 1000 entries/treatments, 50 devicestatus, up to 400 profiles — no 413, no 429, every echo the same length; Loop's `RemoteDataServicesManager` logs no failed uploads.
