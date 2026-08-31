@@ -9,8 +9,13 @@ module ApplicationHelper
   def avatar_for(user, size: 34, decorative: false)
     name = user&.name.presence || "You"
     if user&.avatar&.attached?
+      # Width and height on the tag, not only a class. A size with no
+      # `.photo--N` rule behind it used to render the photo at whatever the
+      # camera gave it — the header's 28 had no rule, so a real portrait filled
+      # the screen. The attributes cannot go missing the way a class can.
       image_tag photo_at(user.avatar, size),
-                class: "photo photo--#{size}", alt: "", aria: { hidden: true }
+                class: "photo photo--#{size}", width: size, height: size,
+                alt: "", aria: { hidden: true }
     else
       render "shared/initials_avatar", name: name, size: size, decorative: decorative
     end
