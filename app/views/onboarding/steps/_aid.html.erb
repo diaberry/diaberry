@@ -2,8 +2,7 @@
     app uploads to. AndroidAPS cannot do that yet, so it says so rather than
     letting someone find out later. %>
 <div class="stack stack-3">
-  <% [ [ "trio", "Trio" ], [ "loop", "Loop" ], [ "androidaps", "AndroidAPS" ],
-       [ "other", "Other AID System" ] ].each do |key, label| %>
+  <% [ [ "trio", "Trio" ], [ "loop", "Loop" ], [ "androidaps", "AndroidAPS" ] ].each do |key, label| %>
     <% blocked = key == "androidaps" %>
     <%= button_to onboarding_path(step: "aid"), method: :patch,
           params: { onboarding: { aid_app: key },

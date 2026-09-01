@@ -72,7 +72,7 @@ module Onboarding
     def aid_label = User::AID_LABELS[aid_app]
 
     # The name to put inside a sentence, the way `User#aid_name` does.
-    def aid_name = aid_app.in?(%w[trio loop androidaps]) ? aid_label : "your AID app"
+    def aid_name = aid_label || "your AID app"
 
 
 

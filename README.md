@@ -229,11 +229,13 @@ Nightscout's API v3 rather than the v1 one Trio and Loop use, and Diaberry now
 answers the whole of it. It is written from AAPS's own source and covered by
 tests, but **no Android phone has ever been pointed at it**, so the setup wizard
 still greys the AndroidAPS card and points you at Sidecar. If you want to try it
-anyway, pick *Other AID System*, then in AAPS go to **Config Builder → NSClient
-V3**, paste the address as the URL and the password as the token, and **turn Use
-WebSockets off** — Diaberry has no websocket channel, and with the setting on
-AAPS will not fall back to plain HTTP. Tell us how it goes; that is what turns
-the card back on.
+anyway, finish setup in Sidecar, then go to **Profile → Where my data comes
+from** and press **Connect your AID app directly to Diaberry** — that puts you in
+Default mode and gives you the address and password. In AAPS go to **Config
+Builder → NSClient V3**, paste the address as the URL and the password as the
+token, and **turn Use WebSockets off** — Diaberry has no websocket channel, and
+with the setting on AAPS will not fall back to plain HTTP. Tell us how it goes;
+that is what turns the card back on.
 
 **Sidecar** reads a Nightscout you already run, every five minutes, and never
 writes a thing to it. It is the way to try Diaberry without changing anything:

@@ -5,11 +5,10 @@ class User < ApplicationRecord
   # five minutes, Default is the endpoint the AID uploads to (SPEC §3.1).
   SOURCE_MODES = %w[default sidecar].freeze
 
-  AID_APPS = %w[trio loop androidaps other].freeze
+  AID_APPS = %w[trio loop androidaps].freeze
 
   AID_LABELS = {
-    "trio" => "Trio", "loop" => "Loop", "androidaps" => "AndroidAPS",
-    "other" => "Other AID System"
+    "trio" => "Trio", "loop" => "Loop", "androidaps" => "AndroidAPS"
   }.freeze
 
   has_many :passkeys, dependent: :destroy
@@ -70,10 +69,10 @@ class User < ApplicationRecord
   # The name on a chip or in a list.
   def aid_label = AID_LABELS[aid_app]
 
-  # The name inside a sentence. "Other AID System hasn't sent any readings" is
-  # not a sentence, and neither is the empty string we have before the person
-  # picks an app, so both become a subject that reads.
-  def aid_name = aid_app.in?(%w[trio loop androidaps]) ? AID_LABELS[aid_app] : "Your AID app"
+  # The name inside a sentence. Before the person picks an app — and for the
+  # whole of Sidecar mode, where we never learn what is behind the Nightscout —
+  # there is no name, so it becomes a subject that reads.
+  def aid_name = AID_LABELS[aid_app] || "Your AID app"
 
   def mgdl? = Glucose::Units.mgdl?(units)
 

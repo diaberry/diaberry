@@ -43,7 +43,7 @@ module Beacon
       lines = user.default_mode? ? SUB_LINES : SIDECAR_SUB_LINES
 
       State.new(state: state,
-                name: user.default_mode? ? user.aid_label : "Following Nightscout",
+                name: user.default_mode? ? user.aid_name : "Following Nightscout",
                 sub_line: refusal(user) || lines[state],
                 icon_aria: ICON_ARIA[state])
     end

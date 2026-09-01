@@ -113,10 +113,6 @@ class UserTest < ActiveSupport::TestCase
     assert_equal "Trio", user.aid_label
     assert_equal "Trio", user.aid_name
 
-    user.update!(aid_app: "other")
-    assert_equal "Other AID System", user.aid_label
-    assert_equal "Your AID app", user.aid_name
-
     user.update!(aid_app: nil)
     assert_nil user.aid_label
     assert_equal "Your AID app", user.aid_name

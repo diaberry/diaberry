@@ -46,13 +46,14 @@ class Beacon::SourceStateTest < ActiveSupport::TestCase
     assert_equal "mia-cgm.example.com", connection.host, "the host is known, and still never shown"
   end
 
-  test "the line names the app even when the app is Other" do
-    user = default_mode(aid_app: "other")
+  # Switching to Default from the Manage panel never asks which app it is, so
+  # the card has to have something to say when nobody has picked one.
+  test "the line still names something when no app has been picked" do
+    user = default_mode(aid_app: nil)
 
     state = with_light(:red) { |light| Beacon::SourceState.for(user, light: light) }
 
-    assert_equal "Other AID System", state.name
-    assert_equal "Your AID app", user.aid_name, "and the name for a sentence differs"
+    assert_equal "Your AID app", state.name
   end
 
 

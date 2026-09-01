@@ -49,9 +49,10 @@ class SourceCardTest < ActionDispatch::IntegrationTest
     assert_select ".source__value", text: UploadCredential.address
     assert_select ".source-field__label", text: "Password"
     assert_select ".source__value", text: "••••••••••••"
-    [ "Trio", "Loop", "AndroidAPS", "Other AID System" ].each do |app|
+    [ "Trio", "Loop", "AndroidAPS" ].each do |app|
       assert_select ".source__apps .chip", text: app
     end
+    assert_select ".source__apps .chip", count: 3
     assert_select "form[action=?]", source_mode_path
     assert_select "button", text: "Read from a Nightscout instead"
   end
@@ -125,8 +126,7 @@ class SourceCardTest < ActionDispatch::IntegrationTest
     {
       "trio" => "In Trio: Settings → Services → Nightscout.",
       "loop" => "In Loop: Settings → Services → Nightscout.",
-      "androidaps" => "For now, run AndroidAPS alongside your Nightscout.",
-      "other" => "Wherever your app asks to connect Nightscout."
+      "androidaps" => "For now, run AndroidAPS alongside your Nightscout."
     }.each do |app, sentence|
       @user.update!(aid_app: app)
 
