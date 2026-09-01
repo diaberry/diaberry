@@ -121,6 +121,17 @@ Rails.application.routes.draw do
     match "*path", to: "write_door#not_found", via: :all
   end
 
+  # API v3 at the origin root: the door AndroidAPS uploads through (SPEC §5.16).
+  # Declared before the `api/*path` catch-all below, and deliberately **without
+  # a `version` route** - nightguard probes `/api/v3/version` here and reads the
+  # 404 as "this server is v1, use the compatibility path", which is the
+  # fallback that makes it work at an address where the token is not in the
+  # path (§5.14). AAPS never asks for it; it reads the version off `status`.
+  scope "api/v3", module: "beacon", as: "api_v3", defaults: { format: :json } do
+    get "status",       to: "v3_door#site_status"
+    get "lastModified", to: "v3_door#last_modified", as: :last_modified
+  end
+
   # Nightscout's modern auth handshake, the one thing a real follower app asks
   # for before it will use anything else (SPEC §5.13). `Beacon::TokenToQuery`
   # has already moved the token out of the path, so the `_` is the token.
