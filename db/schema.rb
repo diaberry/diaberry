@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_01_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_01_130000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -61,6 +61,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_01_120000) do
     t.datetime "updated_at", null: false
     t.index ["source_uid"], name: "index_basal_profiles_on_source_uid", unique: true
     t.index ["starts_at"], name: "index_basal_profiles_on_starts_at"
+    t.index ["updated_at"], name: "index_basal_profiles_on_updated_at"
   end
 
   create_table "day_stats", force: :cascade do |t|
@@ -107,6 +108,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_01_120000) do
     t.datetime "updated_at", null: false
     t.index ["recorded_at"], name: "index_device_status_documents_on_recorded_at"
     t.index ["source_uid"], name: "index_device_status_documents_on_source_uid", unique: true
+    t.index ["updated_at"], name: "index_device_status_documents_on_updated_at"
   end
 
   create_table "devices", force: :cascade do |t|
@@ -139,6 +141,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_01_120000) do
     t.index ["day", "measured_at"], name: "index_glucose_readings_on_day_and_measured_at"
     t.index ["measured_at"], name: "index_glucose_readings_on_measured_at"
     t.index ["source_uid"], name: "index_glucose_readings_on_source_uid", unique: true
+    t.index ["updated_at"], name: "index_glucose_readings_on_updated_at"
   end
 
   create_table "nightscout_connections", force: :cascade do |t|
@@ -175,6 +178,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_01_120000) do
     t.datetime "updated_at", null: false
     t.index ["day", "sampled_at"], name: "index_on_board_samples_on_day_and_sampled_at"
     t.index ["source_uid"], name: "index_on_board_samples_on_source_uid", unique: true
+    t.index ["updated_at"], name: "index_on_board_samples_on_updated_at"
   end
 
   create_table "passkeys", force: :cascade do |t|
@@ -265,6 +269,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_01_120000) do
     t.datetime "updated_at", null: false
     t.index ["day", "occurred_at"], name: "index_treatments_on_day_and_occurred_at"
     t.index ["source_uid"], name: "index_treatments_on_source_uid", unique: true
+    t.index ["updated_at"], name: "index_treatments_on_updated_at"
     t.check_constraint "kind IN ('bolus', 'smb', 'carbs', 'temp_basal', 'profile_basal', 'note', 'other')", name: "treatments_kind_is_known"
   end
 
