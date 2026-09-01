@@ -331,6 +331,41 @@ class Beacon::V3DoorTest < ActionDispatch::IntegrationTest
     assert_equal({ "status" => 200, "result" => [] }, body)
   end
 
+  # AAPS master never uploads food. If a later version does, a 404 would be the
+  # one refusal it does not take for an answer - it logs an error and re-sends
+  # the same record on every cycle for ever. So it is accepted, answered, and
+  # dropped: nothing here has anywhere to put it.
+  test "a food upload is answered with an identifier and stored nowhere" do
+    aid :post, "/api/v3/food",
+        { "identifier" => "AAPS-FOOD-1", "app" => "AAPS", "type" => "food",
+          "category" => "Bread", "name" => "Rugbrød", "carbs" => 18, "portion" => 1 }
+
+    assert_response :created
+    assert_equal "AAPS-FOOD-1", body["identifier"]
+    assert_equal false, body["isDeduplication"]
+    assert_equal [ 0, 0, 0, 0 ],
+                 [ GlucoseReading.count, Treatment.count, OnBoardSample.count,
+                   BasalProfile.count ]
+
+    aid :get, "/api/v3/food"
+    assert_equal [], body["result"], "and it does not come back"
+  end
+
+  test "a food upload carrying no identifier still gets one" do
+    aid :post, "/api/v3/food", { "name" => "Rugbrød", "carbs" => 18 }
+
+    assert_response :created
+    assert body["identifier"].present?, "a create without one is retried for ever"
+  end
+
+  test "a food upload is refused in Sidecar like everything else here" do
+    @user.update!(source_mode: "sidecar")
+
+    aid :post, "/api/v3/food", { "identifier" => "AAPS-FOOD-1", "name" => "Rugbrød" }
+
+    assert_response :unauthorized
+  end
+
   # ---- the delta sync -----------------------------------------------------
 
   test "history from zero hands back everything, oldest first, with an ETag" do

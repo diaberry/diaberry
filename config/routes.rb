@@ -154,9 +154,11 @@ Rails.application.routes.draw do
     get "entries",    to: "v3_door#entries"
     get "treatments", to: "v3_door#treatments"
     get "profile",    to: "v3_door#profile"
-    # A collection with no table behind it, answered empty rather than 404:
-    # AAPS reads food and never writes it (SPEC §5.16).
-    get "food",       to: "v3_door#food"
+    # A collection with no table behind it: read as an empty list, and a write
+    # accepted and dropped rather than refused - a 404 on a create is the one
+    # refusal AAPS retries for ever (SPEC §5.16).
+    get  "food",      to: "v3_door#food"
+    post "food",      to: "v3_door#create_food"
   end
 
   # Nightscout's modern auth handshake, the one thing a real follower app asks

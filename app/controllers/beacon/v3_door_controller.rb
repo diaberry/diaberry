@@ -81,7 +81,7 @@ module Beacon
     def profile = render_json Serializers::V3.profiles(read(:profile))
 
     # A collection Diaberry has no table for, answered honestly rather than
-    # left to 404. AAPS reads food and never writes it - the upload is
+    # left to 404. AAPS reads food and never writes it today - the upload is
     # commented out in its own source - so an empty list is the whole truth.
     def food = render_json Serializers::V3.envelope([])
 
@@ -108,6 +108,27 @@ module Beacon
     def create_devicestatus = create(:devicestatus)
 
     def create_profile = create(:profile)
+
+    # **A food document is answered and thrown away**, and that is deliberate
+    # (SPEC §5.16). Diaberry has no food table and no screen that would want
+    # one, but a `404` on a create is the one refusal this client does not take
+    # for an answer: it logs an error and re-uploads the same record on every
+    # cycle for ever, where a 404 on an edit or a delete is read as success.
+    # And the permission cannot be withheld either - `isFull()` checks all six
+    # collections together, so a food that says no turns the whole sync off.
+    #
+    # So it is accepted, given an identifier, and dropped. That is the rule the
+    # v1 door already lives by for an `mbg` fingerstick: echoed, with nowhere
+    # to put it (§5.10). AAPS master never sends one; this is what happens if a
+    # later version does.
+    def create_food
+      document = single_document
+      return render_status(400, "Bad Request") if document.nil?
+
+      render_json Serializers::V3Write.created(food_identifier(document),
+                                               Serializers.ms(Time.current)),
+                  status: :created
+    end
 
     # An edit. AAPS sends the whole document back, so the patch is merged over
     # what is stored rather than replacing it, and the mapper reads the result:
@@ -206,6 +227,12 @@ module Beacon
       else
         render_json Serializers::V3Write.created(identifier, stamp), status: :created
       end
+    end
+
+    # Whatever the client filed it under, or one minted for it - the only thing
+    # that matters is that a create never answers without one.
+    def food_identifier(document)
+      document["identifier"].presence || document["_id"].presence || SecureRandom.uuid
     end
 
     def already_here?(collection, identifier)

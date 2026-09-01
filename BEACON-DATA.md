@@ -656,7 +656,8 @@ expensive socket.io option, and worse, because the uploads ride the socket too.
 | `GET v3/entries?sort$desc=date&date$gt=&limit=`, `GET v3/treatments?sort=created_at&created_at$gt=` | `NightscoutRemoteService.kt` | ✅ — `Beacon::Query.parse_v3` already spoke this |
 | `GET v3/{entries,treatments,devicestatus,profile}/history/{from}` + `ETag` | same | ✅ — `updated_at > from`, oldest touch first, `ETag: W/"<ms>"` |
 | `GET v3/food` | same | ✅ — `{status: 200, result: []}`; the permission is claimed and the collection is empty |
-| `POST v3/food`, settings of any kind | — | ❌ and never sent: food upload is commented out in `DataSyncSelectorV3.kt` (`// NSCv3 doesn't support food update`) and no settings endpoint exists in the Retrofit interface at all |
+| `POST v3/food` | `DataSyncSelectorV3.kt` — **commented out**, `// NSCv3 doesn't support food update` | ✅ — never sent by master, and answered anyway: an identifier back and the document dropped. A `404` here is the one refusal AAPS retries for ever, and withholding the permission instead turns the **whole** sync off, because `isFull()` checks all six together |
+| settings of any kind | — | ❌ and never sent: no settings endpoint exists in the Retrofit interface at all |
 | WebSockets (`NsClient3UseWs`, **default true**) | `BooleanKey.kt:101`, `NSClientV3Plugin.kt` | ❌ by decision (SPEC §14). **Setup copy must tell the user to turn it off**; with it off, `runLoop` polls over REST every 5 minutes (1 minute when the last BG is stale) |
 | the legacy `NSClient` plugin | `NSClientService.kt` | ❌ — socket.io only, `emit("dbAdd")`, no REST write anywhere in it. Not a cheaper path in; the expensive one |
 
