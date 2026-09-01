@@ -741,7 +741,14 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   font-family:var(--font-sans);font-size:var(--fs-15);
 }
 .stepper button:hover{background:var(--white)}
-.stepper span{min-width:78px;text-align:center;font-size:var(--fs-18);color:var(--ink-800)}
+/* Tabular figures and a width that fits the longest reading either unit can
+   show. The digits are not the same width in this face, so "3.9 mmol/L" and
+   "4.0 mmol/L" measured differently and the row shuffled sideways on every
+   press — the second stepper moved when you nudged the first. */
+.stepper span{
+  min-width:108px;text-align:center;font-size:var(--fs-18);color:var(--ink-800);
+  font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;
+}
 
 .tint-panel{background:var(--tint-cool);border-radius:var(--radius-card);padding:20px 22px}
 .summary-row{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-4)}

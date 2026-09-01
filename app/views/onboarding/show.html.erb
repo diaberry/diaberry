@@ -1,4 +1,16 @@
 <% content_for :title, @step == "welcome" ? "Welcome" : "Set up Diaberry" %>
+<%# Several steps answer a tap by re-rendering themselves: nudging the target
+    range, switching units, picking an app that cannot upload. Each of those is
+    a redirect back to the same address, which Turbo replaces the whole document
+    for — so `.onboard__step` was rebuilt from scratch and played its entrance
+    animation again, and the card's whole contents jumped on every press. A
+    morph patches the nodes that changed and leaves the rest, animation and
+    scroll position and the focused button included. Steps that move to a new
+    address are a different URL, not a refresh, so they still rise in. %>
+<% content_for :head do %>
+  <meta name="turbo-refresh-method" content="morph">
+  <meta name="turbo-refresh-scroll" content="preserve">
+<% end %>
 <div class="onboard <%= "onboard--welcome" if @step == "welcome" %>">
   <div class="onboard__inner">
     <% unless @step == "welcome" %>

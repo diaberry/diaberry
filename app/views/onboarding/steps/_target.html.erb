@@ -3,18 +3,18 @@
     <div class="row row-wrap">
       <span>Above</span>
       <div class="stepper">
-        <%= button_tag "−", type: "submit", name: "onboarding[bump]", value: "low_down",
+        <%= button_tag "−", type: "submit", name: "onboarding[bump]", value: "low_down", id: "bump-low-down",
               aria: { label: "Lower the bottom of your range" } %>
         <span id="range-low"><%= glucose_in(state.low_mgdl, state.units, with_unit: true) %></span>
-        <%= button_tag "+", type: "submit", name: "onboarding[bump]", value: "low_up",
+        <%= button_tag "+", type: "submit", name: "onboarding[bump]", value: "low_up", id: "bump-low-up",
               aria: { label: "Raise the bottom of your range" } %>
       </div>
       <span>and below</span>
       <div class="stepper">
-        <%= button_tag "−", type: "submit", name: "onboarding[bump]", value: "high_down",
+        <%= button_tag "−", type: "submit", name: "onboarding[bump]", value: "high_down", id: "bump-high-down",
               aria: { label: "Lower the top of your range" } %>
         <span id="range-high"><%= glucose_in(state.high_mgdl, state.units, with_unit: true) %></span>
-        <%= button_tag "+", type: "submit", name: "onboarding[bump]", value: "high_up",
+        <%= button_tag "+", type: "submit", name: "onboarding[bump]", value: "high_up", id: "bump-high-up",
               aria: { label: "Raise the top of your range" } %>
       </div>
     </div>
