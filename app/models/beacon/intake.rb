@@ -40,7 +40,7 @@ module Beacon
       rows = []
       echoed = Array.wrap(documents).map do |document|
         document = document.dup
-        document["created_at"] = iso(@now) if document["created_at"].blank?
+        stamp_the_arrival(document)
         Nightscout::Mapper.normalize_client_id!(document)
         row = Nightscout::Mapper.treatment(document, timezone: @timezone)
         rows << row if row
@@ -91,6 +91,37 @@ module Beacon
       end
     end
 
+    # ---- identity ------------------------------------------------------
+
+    # The key a document will be filed under, worked out **before** anything is
+    # written and without writing anything (SPEC §5.16).
+    #
+    # The v3 door answers every create with this string and has to know
+    # beforehand whether the row is already here, because a create answered
+    # without an identifier is retried by AndroidAPS forever - including for a
+    # document that maps to no row at all. The v1 echo hands back the same
+    # string, so a document has one identity whichever door it arrived through.
+    #
+    # `nil` means "nothing to file it under yet": devicestatus and profile are
+    # filed under the id they arrive with and one is minted at write time when
+    # there is none, so a document carrying neither is new by definition.
+    def identifier_for(collection, document)
+      document = document.dup
+
+      case collection
+      when :entries
+        Nightscout::Mapper.normalize_client_id!(document)
+        entry_uid(document, Nightscout::Mapper.reading(document, timezone: @timezone))
+      when :treatments
+        stamp_the_arrival(document)
+        Nightscout::Mapper.normalize_client_id!(document)
+        row = Nightscout::Mapper.treatment(document, timezone: @timezone)
+        row ? row[:source_uid] : document["_id"].presence
+      else
+        document["_id"].presence || document["identifier"].presence
+      end
+    end
+
     # ---- deletes -------------------------------------------------------
 
     # Never a mass delete: a query we do not recognise removes nothing, because
@@ -109,6 +140,11 @@ module Beacon
     def delete_treatment_by_id(id)
       return 0 if id.blank?
       destroy(Treatment.where(source_uid: id))
+    end
+
+    def delete_entry_by_id(id)
+      return 0 if id.blank?
+      destroy(GlucoseReading.where(source_uid: id))
     end
 
     def delete_entries(query)
@@ -144,10 +180,32 @@ module Beacon
       count
     end
 
+    # Only a treatment carrying **no time at all** is stamped with now. Trio's
+    # connect note is one; an AndroidAPS treatment is not - it carries `date`
+    # in epoch milliseconds and often no `created_at`, and stamping over that
+    # would file every one of them at the moment it was uploaded rather than
+    # the moment it happened. `treatment_time` asks the same three fields in
+    # the same order the mapper does.
+    def stamp_the_arrival(document)
+      return if Nightscout::Mapper.treatment_time(document).present?
+
+      document["created_at"] = iso(@now)
+    end
+
+    # An entry that maps to no row - an `mbg` fingerstick, a calibration - is
+    # still answered for, so the uid rule has to hold whether or not there was
+    # somewhere to put it.
+    def entry_uid(document, row)
+      return row[:source_uid] if row
+
+      at = Nightscout::Mapper.entry_time(document)
+      "#{document["type"].presence || "sgv"}-#{at&.to_i}"
+    end
+
     def echo_entry(document, row)
       at = row ? row[:measured_at] : Nightscout::Mapper.entry_time(document)
       out = document.merge("utcOffset" => 0)
-      out["_id"] = row ? row[:source_uid] : "#{document["type"].presence || "sgv"}-#{at&.to_i}"
+      out["_id"] = entry_uid(document, row)
       if at
         out["sysTime"] = iso(at)
         out["dateString"] = iso(at) if document.key?("dateString")

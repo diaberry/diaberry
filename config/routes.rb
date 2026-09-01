@@ -130,6 +130,20 @@ Rails.application.routes.draw do
   scope "api/v3", module: "beacon", as: "api_v3", defaults: { format: :json } do
     get "status",       to: "v3_door#site_status"
     get "lastModified", to: "v3_door#last_modified", as: :last_modified
+
+    # One document per request, never an array, and one request per record.
+    post "entries",      to: "v3_door#create_entries"
+    post "treatments",   to: "v3_door#create_treatments"
+    post "devicestatus", to: "v3_door#create_devicestatus"
+    post "profile",      to: "v3_door#create_profile"
+
+    # An identifier is a `source_uid` - `sgv-1787303700`, a client's own UUID,
+    # `tr-<ms>-meal-bolus` - so it is matched the way the v1 door matches a
+    # treatment id, everything up to the next slash.
+    patch  "entries/:identifier",    to: "v3_door#update_entry", constraints: { identifier: %r{[^/]+} }
+    delete "entries/:identifier",    to: "v3_door#destroy_entry", constraints: { identifier: %r{[^/]+} }
+    patch  "treatments/:identifier", to: "v3_door#update_treatment", constraints: { identifier: %r{[^/]+} }
+    delete "treatments/:identifier", to: "v3_door#destroy_treatment", constraints: { identifier: %r{[^/]+} }
   end
 
   # Nightscout's modern auth handshake, the one thing a real follower app asks
