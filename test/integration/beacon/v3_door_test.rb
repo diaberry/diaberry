@@ -407,6 +407,20 @@ class Beacon::V3DoorTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # ---- the first connect --------------------------------------------------
+
+  # `resetToNextFullSync()` zeroes every checkpoint but devicestatus, so a
+  # first connect is the phone's whole local history at one HTTP request per
+  # record, ten milliseconds apart. On a LAN that passes 300 a minute in
+  # twenty seconds, and a 429 aborts the round.
+  test "an AndroidAPS first connect is not cut off at three hundred a minute" do
+    400.times do |i|
+      aid :post, "/api/v3/entries", entry.merge("date" => ms(NOW) + (i * 1000))
+
+      assert_response :created, "record #{i + 1} was refused with #{response.status}"
+    end
+  end
+
   private
 
   def entry

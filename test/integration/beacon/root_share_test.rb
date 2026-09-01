@@ -102,6 +102,19 @@ class Beacon::RootShareTest < ActionDispatch::IntegrationTest
     assert_response :too_many_requests
   end
 
+  # The uploader's budget went up to 1200 a minute for AndroidAPS's first
+  # connect (SPEC §5.16); a follower's did not, and the split keys on what the
+  # request **authenticated as**. This is the half that has to stay put.
+  test "a share is still held to a follower's hundred and twenty a minute" do
+    120.times do |i|
+      fetch "/api/v1/entries/sgv.json"
+      assert_response :success, "read #{i + 1} was refused with #{response.status}"
+    end
+
+    fetch "/api/v1/entries/sgv.json"
+    assert_response :too_many_requests
+  end
+
   test "a share reads nothing in Sidecar" do
     @user.update!(source_mode: "sidecar")
 
