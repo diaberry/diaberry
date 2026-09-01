@@ -693,14 +693,15 @@ Each accepted request calls `share.fetched!` (`first_fetched_at` once, `last_fet
 
 ### 5.12 Serializers
 
-`Beacon::Serializers::{Entries,Treatments,Devicestatus,Profile,Status,Authorization,V3}` — the mirror image of `Nightscout::Mapper`, beside it in `app/models/`. Shapes exactly as Nightscout serves them; plain Ruby hashes and `render json:`, no Jbuilder, no serializer gem.
+`Beacon::Serializers::{Entries,Treatments,Devicestatus,Profile,Status,Authorization,V3,V3Write}` — the mirror image of `Nightscout::Mapper`, beside it in `app/models/`. Shapes exactly as Nightscout serves them; plain Ruby hashes and `render json:`, no Jbuilder, no serializer gem.
 
 - **Entries**: `_id` (the `source_uid`), `type`, `sgv`, `date` (ms), `dateString`/`sysTime` (ISO with milliseconds, `Z`), `mills`, `utcOffset: 0`, and `direction`/`device` **omitted rather than null** when absent, because a follower that sees the key expects an arrow behind it. `sgv` is mg/dL by definition — Nightscout's own unit for the field — so nothing here goes through `Glucose::Units`.
 - **Treatments**: the client's document **verbatim**, then `_id`, `created_at` normalised to UTC ms, `carbs` and `insulin` always present (null when absent, as Nightscout serves them), `utcOffset` 0 unless the client sent one. Verbatim because a treatment carries notes, a bolus calculator's working, an override's target — fields Diaberry has no column for, and a round trip through us should not lose what a round trip through Nightscout keeps.
 - **Devicestatus** and **Profile**: the stored document, untouched.
 - **Status** (§4.6 of the plan): `units` in Nightscout's spellings (`"mmol"` / `"mg/dl"`), thresholds as mg/dL integers, and **every alarm flag false** — alarms belong to the follower's app, which is the same promise the invite page makes to the person receiving the link.
 - **Authorization** (§5.13): `token`, `sub`, `permissionGroups`, `iat`, `exp` — Nightscout's five keys, in seconds, `permissionGroups` a list of lists.
-- **V3** (§5.15): the same documents inside `{"status", "result"}`, with `identifier`, `srvModified`, `srvCreated` and `mills` added — and `units` never added to an entry.
+- **V3** (§5.15): the same documents inside `{"status", "result"}`, with `identifier`, `srvModified`, `srvCreated` and `mills` added — and `units` never added to an entry. One keyword, `stamped:`, swaps `srvModified`/`srvCreated` for the row's own `updated_at`/`created_at`, which is what a delta sync's checkpoint is built from (§5.16) and what the read door never asks for.
+- **V3Write** (§5.16): the documents only the root v3 door serves — the `status` gate with its six `"crud"` permissions, `lastModified`, and the two **bare** create answers. Bare because AAPS parses a create straight into `CreateUpdateResponse`; an envelope leaves `identifier` null and the record uploads for ever.
 
 ### 5.13 The handshake — `/api/v2/authorization/request/:token`
 
@@ -738,7 +739,7 @@ so the `/b/<token>` prefix is discarded before the URL exists. Observed against 
 
 **Refusals here are `401`, not the read door's `404`.** The address is the origin root, which is a real address whether or not a token is any good, so there is nothing to conceal by pretending it does not exist — and `401` is what tells a follower app its credential is wrong rather than its URL.
 
-**`/api/v3` is deliberately not served here** — see §5.15. nightguard probes `/api/v3/version` and treats `404` as *use v1 instead*, which is exactly the fallback that makes it work at this address; answering that probe would take the fallback away.
+**A share reads no `/api/v3` here** — see §5.15 and §5.16. v3 *is* served at the origin root, but only to the uploader (§5.16); a share token offered there is `401`. And `/api/v3/version` is answered by nobody at the root: nightguard probes it and treats `404` as *use v1 instead*, which is exactly the fallback that makes it work at this address, so answering that one probe would take the fallback away.
 
 ---
 
@@ -748,7 +749,7 @@ so the `/b/<token>` prefix is discarded before the URL exists. Observed against 
 
 **Four routes, `GET` only, under `/b/<token>` and nowhere else:** `version`, `entries`, `treatments`, `devicestatus`. Everything else under `/api/v3` is `404`.
 
-**Not at the origin root, deliberately.** nightguard probes `/api/v3/version` and reads `404` or `405` as *this server is v1, use the compatibility path*; a `401` there is a hard failure it does not recover from. Leaving the root free of v3 is what makes its v1 fallback fire, and that fallback is how nightguard works at an address where the token is not in the path (§5.14). Answering the probe there would take the fallback away and give nothing back.
+**Not at the origin root for a follower, deliberately.** nightguard probes `/api/v3/version` and reads `404` or `405` as *this server is v1, use the compatibility path*; a `401` there is a hard failure it does not recover from. That one probe going unanswered at the root is what makes its v1 fallback fire, and that fallback is how nightguard works at an address where the token is not in the path (§5.14). The rest of v3 *is* served at the root, for the AID that uploads (§5.16) — AAPS never asks for `version`, so the two reconcile — and a share token opens none of it.
 
 **The envelope** is `{"status": 200, "result": [ … ]}`. Inside it is **v1's document with v3's names added** — `identifier` beside `_id`, plus `srvModified`, `srvCreated` and `mills` — never a different document, because nightguard unwraps `result` and hands the inside to the same reader it uses for v1.
 
@@ -769,6 +770,47 @@ so the `/b/<token>` prefix is discarded before the URL exists. Observed against 
 **`fields` is ignored on purpose.** Every client here decodes with a reader that skips keys it did not ask for, so a superset cannot break one, where a subset filtered wrongly can. It is the same rule as the rest of `Beacon::Query`: understand what is sent, ignore what cannot be honoured, never fail the request over a filter.
 
 Everything else is §5.11 unchanged — Default mode only, `DEPTH` of seven days whatever is asked for, `share.fetched!` on a response actually served, refusals `404`, and the per-share rate limit.
+
+---
+
+### 5.16 The v3 write door — `/api/v3/*` at the origin root
+
+**Why this exists.** AndroidAPS's `NSClientV3` plugin is API v3 end to end — reads, writes, edits and deletes — with no v1 path anywhere in it and no fallback (`core/nssdk/networking/NightscoutRemoteService.kt`, read at `master` on 2026-09-01). Its predecessor, the legacy `NSClient` plugin, writes only over socket.io, which Diaberry does not have and will not add (§14). So there is one way for an AAPS user to upload here and this is it. Everything is evidenced from that source in `BEACON-DATA.md`, the way §5.10–§5.12 are; **nothing in this section has been sent by or received from a real phone yet.**
+
+`Beacon::V3DoorController < Beacon::DoorController`. `Beacon::Intake`, `Beacon::Query` and `Nightscout::Mapper` are shared with the v1 door underneath — this is a second dialect over the same tables, not a second API. **Nothing branches on `users.aid_app`**; the routes are always on and the password is the gate.
+
+**Auth is §5.10's, plus one shape.** `Beacon::UploaderCredential` collects the three ways a client offers the password: `api-secret`, `?secret=`, and `Authorization: Bearer <token>` — which is what AAPS puts on every request. The Bearer is the **raw** password, because the handshake (§5.13) hands the pasted credential straight back rather than minting a JWT, so `UploadCredential.authenticate_token` is the form that takes it. The first request of a cold cycle carries an **empty** Bearer, expects the `401`, calls the handshake, and retries; the handshake's `FailureCounter.forget` means that dance cannot accumulate a lockout however many times it runs. Bearer applies to the v1 door too.
+
+**A share token opens nothing here.** v3 at the root is the uploader's door; a follower reads at `/b/<token>/api/v3` (§5.15) and gets `401` at the root. **Shut, not absent, in Sidecar**, like §5.10: every route answers `401`.
+
+**`GET /api/v3/version` is deliberately not routed, and that is load bearing.** nightguard probes it at the root and reads the `404` as *this server is v1, use the compatibility path* — the fallback that makes it work at an address where the token is not in the path (§5.14). AAPS never asks for it; it reads the version off `status`. Three tests pin the 404.
+
+**Two shapes, and mixing them up fails silently on the phone.** A **create answers bare** — `{identifier, isDeduplication, deduplicatedIdentifier, lastModified}`, no envelope — because AAPS parses it straight into `CreateUpdateResponse`; an envelope leaves `identifier` null, the record is never marked synced, and it uploads again on every cycle for ever. **Every other answer is enveloped**, `{"status": 200, "result": …}`, exactly as §5.15 serves it. `identifier` is present in **every** create response, including for a document that mapped to no row: an `mbg` fingerstick is answered for the same way §5.10's echo answers for one.
+
+**The status document is the gate.** `GET status` reports `version`, `apiVersion`, `srvDate`, a `storage` block and `apiPermissions` — every field present and non-null, because the Kotlin models declare them so and Gson will hand Kotlin a null it then trips over. `ApiPermissions.isFull()` demands `"crud"` on **all six** collections (`devicestatus, entries, food, profile, settings, treatments`) and `hasWritePermission` derives from it, so one missing collection turns the whole sync off. `version` is **Nightscout's**, `"15.0.3"`, not `Diaberry::VERSION`: the legacy v1 plugin refuses a server below 15.0.0 outright and NSClientV3 surfaces the string in its UI, so a future release gating on it would be a silent stop. The real version is one field down, as `storage.version`. The read door's `v3/version` still reports `Diaberry::VERSION` (§5.15) and does not change.
+
+**Food and settings are claimed and answered honestly.** Neither is ever written by AAPS master — food upload is commented out, and no settings endpoint exists in its Retrofit interface — so `GET food` answers an empty result and anything else falls to the JSON `404` the catch-all already gives. Claiming `"crud"` on the two Diaberry has no table for costs nothing and is what `isFull()` needs.
+
+**The routes.** `GET status`, `GET lastModified`; `POST entries|treatments|devicestatus|profile`, one document per request and never an array; `PATCH` and `DELETE` on `entries/:identifier` and `treatments/:identifier`; `GET entries|treatments|profile`, `GET food`, and `GET {entries,treatments,devicestatus,profile}/history/:from`. An identifier is a `source_uid` and is matched as everything up to the next slash, like the v1 door's `treatments/:id`.
+
+- **Writes** run the document through the same `Intake` methods the v1 door uses. `201` when the `source_uid` was new, `200` with `isDeduplication` when the upsert hit an existing one — known by one indexed lookup before the write, through `Intake#identifier_for`, which is the same rule the v1 echo hands back. `lastModified` is the row's `updated_at` in milliseconds.
+- **`PATCH`** merges the body over the stored document, re-reads it through the mapper and upserts; an edit that moves the key the row is filed under takes the old row with it. **`PATCH` and `DELETE` answer `200 {}` when the row is here and `404` when it is not** — AAPS treats 2xx and 404 alike and moves its cursor on, so there is no `409` or `410` to invent.
+- **Nothing is ever `400`ed over the shape of a field.** A `400` naming `utcOffset` makes AAPS retry once; a `400` saying a field *cannot be modified by the client* makes it give up for good. §5.10's tolerance is the model.
+- **A response body must never contain the string `Date header out of tolerance`.** AAPS throws `DateHeaderOutOfToleranceException` on a 401 or 403 whose body carries it and stops. Its own `Date` header is **epoch milliseconds as a string**, not an HTTP date; it is ignored and never rejected on.
+
+**`lastModified` and `history/{from}` are v3's delta sync.** `lastModified` is `MAX(updated_at)` per table in milliseconds, `0` for an empty one, with `food` and `settings` left out — the client defaults them to zero. `history/{from}` reads `updated_at > from` **strictly**, oldest touch first, so an old reading arriving late is still new to the client. `srvModified` in a history page is the row's own `updated_at` rather than the document's instant; `Serializers::V3` takes one keyword for that and the read door (§5.15) is unchanged.
+
+The page carries **`ETag: W/"<max updated_at in ms>"`**, which is the checkpoint the client stores and which it parses **positionally** — `substring(3, length - 1)` — so the weak-validator wrapping is not decoration. An empty page hands the checkpoint back rather than no header at all. The millisecond arithmetic is exact on both sides (`Time#to_r`, `Rational(ms, 1000)`): `updated_at` is SQLite's own clock to the millisecond and `(t.to_f * 1000)` lands either side of the whole number depending on the value, so rounding down there hands the newest row back for ever.
+
+**Hard deletes are not replayed** — there are no tombstones, and a row that is gone is simply absent from every page after it. The AID is the only writer of its own documents and learns nothing from its own deletes coming back.
+
+**`history/{from}` is not capped to `DEPTH`** and defaults its page to 1000 rather than a follower's ten: it is the download half of a sync rather than a screen showing the last few readings, and it is windowed by the client's own checkpoint against an indexed column. `updated_at` is indexed on all five tables for exactly these two questions; §11's rule that multi-day screens read `day_stats` is untouched.
+
+**Limits.** The per-address budget on both write doors is **1200 a minute for a request that authenticated as the uploader** and 300 for everything else. A first connect is `resetToNextFullSync()` — the phone's whole local history at one HTTP request per record ten milliseconds apart, past 300 in twenty seconds on a LAN, and a `429` aborts the round. The split keys on what the request **authenticated as**, never on what was offered, which is the same rule §5.14's per-share limit is gated on. The share limit is unchanged at 120.
+
+> **Not built, deliberately.** WebSockets — `NsClient3UseWs` defaults **true** in AAPS and must be turned off by the user; Diaberry has no socket.io (§14). The legacy `NSClient` plugin, which is socket.io only. `/api/v2/notifications/loop`-style remote commands, which Diaberry relays nothing of (§14). Food **uploads**, which AAPS master does not send.
+
+> **Not verified.** Everything here is read from AAPS's source. `BEACON-DATA.md` items 26 onwards are the emulator or phone run that would change that, and until they are ticked the onboarding card for AndroidAPS stays greyed (§8.1) — the door exists and is tested, and nobody is invited through an unverified one.
 
 ---
 
@@ -1059,7 +1101,7 @@ name  photo  dob  diagnosed  units  target  account  setup
 2. **Intro** — three timed lines (*"Diaberry helps you understand your diabetes"* · *"And makes it easy to share with the people who care about you"* · *"Let's set it up. It shouldn't take more than 5 minutes."*), each holding the stage for a moment inside one 5.1s window, staggered 1.7s apart. It **auto-advances to `next_step("intro")`, never to a named step** — pointing it at `name` skipped every question the path hangs off and left Back walking through steps that were never asked. Reduced motion skips straight through, and Skip goes to the same place the timer does.
 3. **Treatment** — *"How do you take your insulin?" / "This decides whether Diaberry can be any use to you."* Two cards: **A looping app runs my insulin** · **I inject with pens**. Picking advances; there is no Back, because this is the question everything else hangs off.
 4. **MDI** *(pens only)* — *"Diaberry cannot help you yet."* A dead end, said plainly rather than letting someone finish a setup that will never fill. One link to an external waitlist form (`DIABERRY_PENS_WAITLIST_URL`), so Diaberry needs no mail server and stores no address; and a way back for someone who picked wrong. **Everything after this step is unreachable.**
-5. **AID** — *"Which AID app you use right now?"* Four cards. Trio, Loop and Other set **Default** mode and advance. **AndroidAPS is greyed**: it cannot upload to us yet (§9.1 item 5), so it stays on the step and says so rather than letting anyone find out later. Below, *Give Diaberry a test drive first, via Nightscout* → **Sidecar**, which is also the AndroidAPS user's way forward.
+5. **AID** — *"Which AID app you use right now?"* Four cards. Trio, Loop and Other set **Default** mode and advance. **AndroidAPS is greyed**, and the reason has moved: the door it needs is now built and tested (§5.16), but nothing about it has been sent by or received from a real Android phone, so the card stays as it is and nobody is invited through an unverified door. It unlocks when `BEACON-DATA.md` items 26 onwards are ticked, and not before. Below, *Give Diaberry a test drive first, via Nightscout* → **Sidecar**, which is the AndroidAPS user's way forward until then.
 6. **Connect** — the one step whose words depend on the path (`Onboarding.copy_for`). **Default:** *"Connect Trio."* with that app's settings path, the **Address** and **Password** to paste, *Set it up from another device* (a QR or a `/s/` link, both carrying the same reveal-once URL, §8.10), and a polled frame that says *"Waiting for the first reading."* until an upload lands and then *"Your first reading is in."* Continue is always live — there is nothing to fill in. **Sidecar:** *"Where is your Nightscout?"*, address and password, probed on Continue so a wrong one is answered here rather than left to the poll to discover quietly.
 7. **NSQ** *(Default only)* — *"Have you used Nightscout before?"* **No** stays on the step and reveals what happens instead; **Yes** goes to the import.
 8. **Import** *(Default + yes)* — four pills, `2w | 3m | all | none`. Picking a range other than *none* reveals the credentials and the sentence that makes the deal explicit: *"When the import finishes we delete these two from Diaberry."* (`forget_after_import`, §3.3).

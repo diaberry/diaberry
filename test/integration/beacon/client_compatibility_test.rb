@@ -97,6 +97,114 @@ class Beacon::ClientCompatibilityTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # AndroidAPS's NSClientV3 plugin, from `NightscoutRemoteService.kt` and the
+  # client that calls it. Its whole conversation in order, because the pieces
+  # only work together: the handshake mints the Bearer, `status` decides
+  # whether it may write at all, and `lastModified` decides what it asks for.
+  #
+  # Read from source on 2026-09-01 and **never yet sent by a phone** —
+  # `BEACON-DATA.md` items 26 onwards are what would change that.
+  test "AndroidAPS uploads and syncs exactly as its source says" do
+    # 1. The opening move: an empty Bearer, the 401 it expects, the handshake.
+    post "/api/v3/entries", params: entry.to_json,
+         headers: { "HTTP_AUTHORIZATION" => "Bearer ", "CONTENT_TYPE" => "application/json" }
+    assert_response :unauthorized
+    refute_match(/Date header out of tolerance/, response.body,
+                 "that string makes the client give up for good")
+
+    reset_body
+    get "/api/v2/authorization/request/#{@password}"
+    assert_response :success
+    bearer = body["token"]
+    assert_equal @password, bearer
+
+    # 2. The gate. It will not upload a collection it is not told it may write.
+    aaps :get, "/api/v3/status"
+    assert_response :success
+    assert_equal %w[crud], body["result"]["apiPermissions"].values.uniq
+    assert_equal "15.0.3", body["result"]["version"]
+
+    aaps :get, "/api/v3/lastModified"
+    assert_response :success
+    assert_equal 0, body["result"]["collections"]["treatments"]
+
+    # 3. One document per request, and a **bare** answer carrying `identifier` —
+    # an envelope leaves it null and the record uploads again for ever.
+    aaps :post, "/api/v3/entries", entry
+    assert_response :created
+    assert_equal "sgv-#{NOW.to_i}", body["identifier"]
+    assert_nil body["result"], "a create is bare, only a GET is enveloped"
+
+    aaps :post, "/api/v3/treatments", temp_basal
+    assert_response :created
+    assert_equal "AAPS-TB-1", body["identifier"]
+    assert_equal "temp_basal", Treatment.find_by(source_uid: "AAPS-TB-1").kind
+
+    aaps :post, "/api/v3/treatments", smb
+    assert_response :created
+    assert_equal "smb", Treatment.find_by(source_uid: "AAPS-SMB-1").kind
+
+    # The same document again is a deduplication, not a second row.
+    aaps :post, "/api/v3/treatments", smb
+    assert_response :success
+    assert_equal true, body["isDeduplication"]
+    assert_equal "AAPS-SMB-1", body["deduplicatedIdentifier"]
+
+    # 4. An edit, then a delete. 2xx and 404 are both success to this client.
+    aaps :patch, "/api/v3/treatments/AAPS-TB-1", temp_basal.merge("rate" => 1.4)
+    assert_response :success
+    assert_in_delta 1.4, Treatment.find_by(source_uid: "AAPS-TB-1").rate, 0.001
+
+    aaps :delete, "/api/v3/treatments/AAPS-TB-1"
+    assert_response :success
+    assert_nil Treatment.find_by(source_uid: "AAPS-TB-1")
+
+    aaps :delete, "/api/v3/treatments/AAPS-TB-1"
+    assert_response :not_found
+
+    # 5. The on-board lane is the loop's own numbers, read where AAPS puts them.
+    aaps :post, "/api/v3/devicestatus", devicestatus
+    assert_response :created
+    sample = OnBoardSample.sole
+    assert_in_delta 2.1, sample.iob, 0.001
+    assert_in_delta 0.6, sample.basal_iob, 0.001
+    assert_in_delta 34.0, sample.cob, 0.001
+    assert_equal 1, DeviceStatusDocument.count, "the ring buffer holds one row per document"
+
+    aaps :post, "/api/v3/profile", profile_store
+    assert_response :created
+    assert_equal 0.85, BasalProfile.find_by(source_uid: "AAPS-PROFILE-1").schedule.first["rate"]
+
+    # 6. The download half, and the checkpoint it pages by.
+    aaps :get, "/api/v3/entries/history/0"
+    assert_response :success
+    # Everything the server has touched, oldest touch first - the two seeded
+    # readings and then the one this test uploaded.
+    assert_equal 3, body["result"].length
+    assert_equal 142, body["result"].last["sgv"]
+    checkpoint = response.headers["ETag"]
+    assert_match(%r{\AW/"\d+"\z}, checkpoint, "parsed positionally, substring(3, len - 1)")
+
+    aaps :get, "/api/v3/entries/history/#{checkpoint[3..-2]}"
+    assert_equal [], body["result"], "the checkpoint moves past its own page"
+
+    aaps :get, "/api/v3/food?limit=1000"
+    assert_equal({ "status" => 200, "result" => [] }, body)
+
+    # 7. And the two things about the root that must not move.
+    reset_body
+    get "/api/v3/version", headers: { "HTTP_AUTHORIZATION" => "Bearer #{bearer}" }
+    assert_response :not_found, "nightguard's v1 fallback reads this 404"
+
+    reset_body
+    get "/api/v3/entries?token=#{@token}"
+    assert_response :unauthorized, "root v3 is the uploader's door, not a follower's"
+
+    @user.update!(source_mode: "sidecar")
+    aaps :get, "/api/v3/status"
+    assert_response :unauthorized, "shut, not absent"
+  end
+
   # ---- the three followers ----------------------------------------------
 
   test "GlucoseBar: the v2 handshake, then v3 entries under the path" do
@@ -151,6 +259,18 @@ class Beacon::ClientCompatibilityTest < ActionDispatch::IntegrationTest
     post "/b/#{@token}/api/v1/entries.json", params: "[]",
          headers: { "CONTENT_TYPE" => "application/json" }
     assert_response :method_not_allowed
+
+    # And not through the v3 one either, however the token is offered.
+    reset_body
+    post "/api/v3/entries?token=#{@token}", params: "{}",
+         headers: { "CONTENT_TYPE" => "application/json" }
+    assert_response :unauthorized
+
+    reset_body
+    post "/api/v3/entries", params: "{}",
+         headers: { "HTTP_AUTHORIZATION" => "Bearer #{@token}",
+                    "CONTENT_TYPE" => "application/json" }
+    assert_response :unauthorized
   end
 
   private
@@ -172,6 +292,49 @@ class Beacon::ClientCompatibilityTest < ActionDispatch::IntegrationTest
   def aid_get(verb, path)
     reset_body
     send(verb, path, headers: secret_header)
+  end
+
+  # AAPS puts the password in a Bearer, because the handshake handed it back.
+  def aaps(verb, path, payload = nil)
+    reset_body
+    send(verb, path, params: payload && payload.to_json,
+         headers: { "HTTP_AUTHORIZATION" => "Bearer #{@password}",
+                    "CONTENT_TYPE" => "application/json" })
+  end
+
+  def entry
+    { "type" => "sgv", "sgv" => 142, "date" => ms(NOW), "direction" => "Flat",
+      "device" => "openaps://samsung SM-G970F", "app" => "AAPS", "utcOffset" => 120 }
+  end
+
+  def temp_basal
+    { "eventType" => "Temp Basal", "rate" => 0.85, "duration" => 30, "date" => ms(NOW),
+      "enteredBy" => "AndroidAPS", "app" => "AAPS", "identifier" => "AAPS-TB-1" }
+  end
+
+  def smb
+    { "eventType" => "Correction Bolus", "insulin" => 0.25, "type" => "SMB", "isSMB" => true,
+      "date" => ms(NOW), "enteredBy" => "AndroidAPS", "app" => "AAPS",
+      "identifier" => "AAPS-SMB-1" }
+  end
+
+  def devicestatus
+    { "_id" => "AAPS-DS-1", "app" => "AAPS", "device" => "openaps://samsung SM-G970F",
+      "created_at" => NOW.iso8601, "uploaderBattery" => 84, "isCharging" => false,
+      "pump" => { "battery" => { "percent" => 70 }, "reservoir" => 122.5 },
+      "openaps" => { "iob" => { "iob" => 2.1, "basaliob" => 0.6 },
+                     "suggested" => { "COB" => 34.0, "reason" => "SMB 0.25U" },
+                     "enacted" => { "COB" => 34.0, "rate" => 0.85 } },
+      "configuration" => { "insulin" => "Rapid-Acting Oref" } }
+  end
+
+  def profile_store
+    { "_id" => "AAPS-PROFILE-1", "app" => "AAPS", "defaultProfile" => "Adult",
+      "startDate" => NOW.iso8601,
+      "store" => { "Adult" => { "dia" => 6, "timezone" => "Europe/Oslo", "units" => "mmol",
+                                "basal" => [ { "time" => "00:00", "value" => 0.85 } ],
+                                "carbratio" => [ { "time" => "00:00", "value" => 9 } ],
+                                "sens" => [ { "time" => "00:00", "value" => 2.4 } ] } } }
   end
 
   def seed

@@ -219,11 +219,21 @@ Diaberry can get your readings two ways, and **Profile → Where my data comes
 from** switches between them at any time.
 
 **Default** is the one to want. Diaberry *is* the Nightscout your looping app
-uploads to — you paste an address and a password into Trio, Loop or AndroidAPS,
-turn Upload on, and readings arrive within a few minutes of your app sending
-them. There is no Nightscout in the picture at all. This is also the only mode
-that can share with anyone, because sharing needs data of Diaberry's own to
-serve.
+uploads to — you paste an address and a password into Trio or Loop, turn Upload
+on, and readings arrive within a few minutes of your app sending them. There is
+no Nightscout in the picture at all. This is also the only mode that can share
+with anyone, because sharing needs data of Diaberry's own to serve.
+
+**AndroidAPS: the door is built, and not yet proven.** AAPS uploads over
+Nightscout's API v3 rather than the v1 one Trio and Loop use, and Diaberry now
+answers the whole of it. It is written from AAPS's own source and covered by
+tests, but **no Android phone has ever been pointed at it**, so the setup wizard
+still greys the AndroidAPS card and points you at Sidecar. If you want to try it
+anyway, pick *Other AID System*, then in AAPS go to **Config Builder → NSClient
+V3**, paste the address as the URL and the password as the token, and **turn Use
+WebSockets off** — Diaberry has no websocket channel, and with the setting on
+AAPS will not fall back to plain HTTP. Tell us how it goes; that is what turns
+the card back on.
 
 **Sidecar** reads a Nightscout you already run, every five minutes, and never
 writes a thing to it. It is the way to try Diaberry without changing anything:

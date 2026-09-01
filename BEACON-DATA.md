@@ -9,7 +9,14 @@ records what real phones send us and what they do with what we answer.
 evidence.** Where the two disagree, this file is the observation and SPEC is the
 intent — and the serializers or `Beacon::Query` get fixed, in that order.
 
-## Status: Trio verified 2026-08-30, Loop and followers not yet
+## Status: Trio verified 2026-08-30, Loop, followers and AndroidAPS not yet
+
+> **2026-09-01.** Two things in the paragraphs below have been overtaken and are
+> kept as the record rather than corrected in place: API v3 **is** served now,
+> on the read door for followers (SPEC §5.15) and at the origin root for an AID
+> that uploads (§5.16), and Zukka reads at the root through `?token=` (§5.14).
+> AndroidAPS's whole write contract is built and tested from its source and has
+> never been sent by a phone — items 26–32.
 
 First real client: **Trio 0.8.4 on iOS**, over a Tailscale HTTPS name to a
 development server (`tailscale serve` → `localhost:3200`). Everything below
@@ -33,6 +40,10 @@ way `NIGHTSCOUT-DATA.md` does, with real request lines from the Puma log at
 - **Loop has not been tested at all.** Every Loop request shape in `SPEC.md`
   §5.10 is still derived from `NightscoutKit`'s source rather than observed.
 - **No follower app has read from the read door.** Items 19–24.
+- **AndroidAPS has not been tested at all.** The whole v3 write door (SPEC
+  §5.16) is derived from `nightscout/AndroidAPS` at `master`, read 2026-08-31
+  and re-verified 2026-09-01, and pinned by tests. Not one request in it has
+  been made by a phone. Items 26-32.
 - **Nothing has run for more than an hour.** The overnight behaviours - the
   ring buffer staying bounded, the 4am sweep, the seven-day overlap ending -
   need a machine that stays up. That is the VPS.
@@ -594,13 +605,19 @@ inference — items 11–17 below.
 - [ ] **16.** `loop.iob.iob`/`loop.cob.cob` land as samples; the on-board lane draws; `override.duration` (seconds) is relayed verbatim to followers.
 - [ ] **17.** Loop therapy-settings import from Diaberry → `GET /profile/current` parses (`store.*.timezone` as `ETC/GMT±N` — record whether Loop accepts what it uploaded).
 
-## AndroidAPS, read from source 2026-08-31 — not supported, and why
+## AndroidAPS, read from source 2026-08-31, built 2026-09-01
 
 `nightscout/AndroidAPS` at `master`, `core/nssdk` and `plugins/sync` read in
-full. **Diaberry cannot accept an AndroidAPS upload today**, and the block in
-onboarding is correct. The reason is not a missing field or a wrong shape: AAPS
-speaks a protocol Diaberry does not implement at all, and it has **two of them,
-neither of which is the v1 REST door**.
+full on 08-31, and every claim below re-verified against the same tree on
+09-01 before the code was written. **Diaberry now answers the whole NSClientV3
+contract** (SPEC §5.16). AAPS speaks a protocol Diaberry did not implement, and
+it has **two of them, neither of which is the v1 REST door** — the one that is
+REST is now built; the one that is socket.io is not and will not be.
+
+**AndroidAPS has still never been pointed at Diaberry.** Everything in this
+section is source, not traffic — the same standing as the Loop section above.
+Items 26–32 below are what would change that, and until they are ticked the
+onboarding card stays greyed.
 
 ### Its two sync plugins, and what each one speaks
 
@@ -627,51 +644,74 @@ There is **no v1 anywhere in it** and no fallback: it is v3 or nothing.
 write at all. So the old plugin is **not** a cheaper way in; it is the
 expensive socket.io option, and worse, because the uploads ride the socket too.
 
-### What already works
+### What Diaberry answers now, none of it yet confirmed against a phone
 
-- **Authentication.** `NSAuthInterceptor` gets its Bearer JWT from
-  `GET /api/v2/authorization/request/{token}` and reads `token` off the
-  response — the handshake built for GlucoseBar (§5.13). An AAPS user would
-  paste Diaberry's **upload password** as their access token, hit the write
-  door, and get `permissionGroups: [["*"]]`.
-- **The v3 read half**, for entries, treatments and devicestatus (§5.15) —
-  though it lives on the read door, not at the root AAPS points at.
-- **Everything behind the door.** `Beacon::Intake` already upserts on
-  `source_uid`, which is exactly the deduplication v3 describes.
+| What AAPS does | Where it is in its source | Diaberry |
+|---|---|---|
+| `Authorization: Bearer <token>` on every request; first one **empty**, expects 401, then `GET /api/v2/authorization/request/{token}` and reads `token` off the answer | `NSAuthInterceptor.kt`, `NightscoutAuthRefreshService.kt` | ✅ — the handshake built for GlucoseBar (§5.13) hands the pasted credential straight back, so the Bearer *is* the raw upload password; `Beacon::UploaderCredential` takes it, and the handshake forgets the 401 it just caused so the dance cannot lock an address out |
+| `GET v3/status` → `apiPermissions` on six collections | `NSAndroidClientImpl.kt`, `ApiPermissions.isFull()` | ✅ — all six `"crud"`, every field non-null, `version` `"15.0.3"` |
+| `GET v3/lastModified` | same | ✅ — `MAX(updated_at)` per table in ms, `0` for an empty one |
+| `POST v3/{entries,treatments,devicestatus,profile}`, one document per request | `DataSyncSelectorV3.kt` | ✅ — **bare** answer, `201` new / `200` + `isDeduplication`, `identifier` always present |
+| `PATCH`/`DELETE v3/{entries,treatments}/{identifier}` | `NSAndroidClientImpl.updateTreatment` | ✅ — `200 {}` found, `404` not; it treats both as success |
+| `GET v3/entries?sort$desc=date&date$gt=&limit=`, `GET v3/treatments?sort=created_at&created_at$gt=` | `NightscoutRemoteService.kt` | ✅ — `Beacon::Query.parse_v3` already spoke this |
+| `GET v3/{entries,treatments,devicestatus,profile}/history/{from}` + `ETag` | same | ✅ — `updated_at > from`, oldest touch first, `ETag: W/"<ms>"` |
+| `GET v3/food` | same | ✅ — `{status: 200, result: []}`; the permission is claimed and the collection is empty |
+| `POST v3/food`, settings of any kind | — | ❌ and never sent: food upload is commented out in `DataSyncSelectorV3.kt` (`// NSCv3 doesn't support food update`) and no settings endpoint exists in the Retrofit interface at all |
+| WebSockets (`NsClient3UseWs`, **default true**) | `BooleanKey.kt:101`, `NSClientV3Plugin.kt` | ❌ by decision (SPEC §14). **Setup copy must tell the user to turn it off**; with it off, `runLoop` polls over REST every 5 minutes (1 minute when the last BG is stale) |
+| the legacy `NSClient` plugin | `NSClientService.kt` | ❌ — socket.io only, `emit("dbAdd")`, no REST write anywhere in it. Not a cheaper path in; the expensive one |
 
-### What is missing
+**The routing question is answered, deliberately rather than by accident.** v3
+is served at the origin root now, and `GET /api/v3/version` is the one route
+that is not: nightguard probes it and reads the 404 as *use v1 instead*, which
+is the fallback that makes it work at the root (§5.14). AAPS never asks for
+`version` — it reads the version off `status` — so the two reconcile. Three
+tests pin the 404, one of them in this file's companion,
+`client_compatibility_test.rb`.
 
-1. **`GET /api/v3/status`** — the gate. AAPS reads `apiPermissions` off it
-   (`{devicestatus, entries, food, profile, settings, treatments}`, each a CRUD
-   string like `"crud"`) and will not upload a collection it is not told it may
-   create. Also wants `version`, `apiVersion`, `srvDate` and a `storage` block.
-2. **The v3 writes.** `POST` takes a **single document, not an array**, and
-   answers `{identifier, isDeduplication, deduplicatedIdentifier, lastModified}`
-   — a different contract from v1's echo-the-array-back.
-3. **`PATCH` and `DELETE` by `{identifier}`** on entries and treatments.
-4. **`GET /api/v3/lastModified` and the `history/{from}` routes** — v3's delta
-   sync. Answering them needs a **server-modified stamp per row**: the tables
-   carry Rails' `updated_at` but none of them index it.
-5. **`v3/food`** — a collection Diaberry has no table for. An empty list is
-   probably an honest answer; a real one is a new table and a new screen.
-6. **A routing decision.** v3 is deliberately absent from the origin root so
-   nightguard's `v3/version` probe 404s and its v1 fallback fires (§5.15). AAPS
-   points at the root and needs v3 there. The two are reconcilable — AAPS asks
-   for `v3/status`, nightguard for `v3/version` — but it stops being an
-   accident and becomes something to hold deliberately.
+**`Nightscout::Mapper` took AAPS unchanged**, as expected: `treatment` reads
+`created_at || timestamp || date`, `classify` knows `isSMB`, the `SMB` event and
+`AUTOMATED_UPLOADERS = /openaps|loop|aaps|androidaps|trio/i`, and IOB at
+`openaps.iob.iob` with COB at `suggested.COB` is exactly what `on_board_sample`
+and `cob_of` already read. There is no per-app branch and no room for one.
 
-### One trap to remember if this is ever built
+### 🐛 Fixed: an AAPS treatment would have been filed at the moment it uploaded
 
-`NSAuthInterceptor` sends its own `Date` header and
+`Beacon::Intake#treatments` stamped `created_at` with now whenever the field was
+blank, **before** the mapper ran. Trio and Loop always send `created_at`, so it
+never showed. AAPS carries `date` in epoch milliseconds and often no
+`created_at` at all — so every AAPS bolus, carb entry and temp basal would have
+landed at upload time rather than its own, and a first sync of a phone's whole
+history would have piled the lot onto one minute.
+
+Only a treatment carrying **no time in any field** is stamped now, which is
+still Trio's connect note. Found by a test asserting the obvious thing.
+
+### 🐛 Fixed: the delta checkpoint drifted under floating point
+
+`upsert_all` takes its timestamps from **SQLite's own clock**, not
+`Time.current` — so `updated_at` ignores `travel_to` in tests and carries
+millisecond precision from `STRFTIME('%f')`. `(t.to_f * 1000)` then lands either
+side of the whole number depending on the value: `1788261179044.9998` for a row
+stored at `.045`. Rounding the `ETag` down there means the newest row is handed
+back on every cycle for ever, and the client's cursor never leaves it.
+
+The arithmetic is exact on both sides now — `Time#to_r` for the ETag,
+`Rational(ms, 1000)` for the checkpoint coming back. The test for it failed two
+runs in three before that, which is the only reason it was caught.
+
+### One trap to remember
+
+`NSAuthInterceptor` sends its own `Date` header — **epoch milliseconds as a
+string**, not an HTTP date, so it is ignored and never rejected on. And
 `DateHeaderOutOfToleranceException` is thrown when the **response body contains
-a date-tolerance message**. Nightscout rejects a request whose clock is too far
-off. Diaberry need only never emit that string; but a server behind a proxy
-that rewrites `Date` is a failure mode worth knowing the name of.
+a date-tolerance message**: Diaberry need only never emit that string, and a
+test asserts the 401 body does not. A server behind a proxy that rewrites `Date`
+is a failure mode worth knowing the name of.
 
 ### Not measured
 
-No Android phone. Everything here is source, and nothing has been sent to or
-received from a real AndroidAPS.
+No Android phone. Everything above is source and a passing test suite, and
+nothing has been sent to or received from a real AndroidAPS.
 
 **Sidecar → Default switch**
 - [ ] **18.** Start in Sidecar with a real Nightscout; switch to Default in Manage; point Trio at Diaberry; confirm *Waiting for your first upload…* → overlap sentence → the same bolus arriving via both doors is one row (`Treatment.count` before/after a sync); *Stop reading now* deletes the connection.
@@ -693,6 +733,21 @@ should now hold in Sidecar as well as in Default. Check it in both modes.
 - [x] **24.** Record which apps **discard the `/b/<token>` path** and hit `/api/v1/*` at the root (401) — NightscoutKit-based followers (LoopFollow, LoopCaregiver) are expected to; this decides whether a host-based token is ever worth building.
       **GlucoseBar, 2026-08-30: partly** — it polled `/socket.io/` at the origin root 63 times but kept the path for everything else. **Zukka, 2026-08-30: completely** — it is the 401 case this check anticipated, confirmed from `xdripswift`'s source: the endpoint is built from host and scheme only and the path is a constant.
 - [ ] **25.** On the Tailscale install: the loop uploads fine; a follower off the tailnet cannot reach the address; *Add a person* shows the tailnet sentence.
+
+**AndroidAPS (the v3 write door, SPEC §5.16)** — AAPS in the Android-Studio
+emulator on the Mac, full build with the **Virtual Pump** driver (or the
+AAPSClient flavour for the read half), pointed at the Tailscale dev rig the way
+Trio was. Puma at `debug`, request lines recorded here in the style above. Every
+one of these is unticked, and **Phase G of `docs/AAPS.md` — un-greying the
+AndroidAPS card in onboarding — lands only when they are not.**
+
+- [ ] **26.** Config Builder → **NSClient V3**, URL + password pasted, **Use WebSockets off**. Record: the empty-Bearer 401, the `/api/v2/authorization/request/<password>` that answers it, and whether AAPS shows *Authorized* off our `status`. If it does not, `apiPermissions` is the first thing to look at.
+- [ ] **27.** First connect. `resetToNextFullSync()` uploads the phone's whole local entries and treatments history at one request per record, ~10 ms apart, and does **not** backfill devicestatus. Record: how many requests, over how long, whether any `429` appeared (the uploader budget is 1200/min, SPEC §5.16), and whether the round completed or restarted.
+- [ ] **28.** A bolus, a carb entry, an SMB and a temp basal → one row each, right time, right `kind`; the SMB reads as `smb` and the temp basal as automatic. **Watch the times especially** — the `created_at`-over-`date` bug above is the one that would show here first.
+- [ ] **29.** Edit and then delete a carb entry in AAPS → `PATCH v3/treatments/{identifier}` and `DELETE`, one row throughout, no orphan left behind. Record whether AAPS sends the whole document on a PATCH or only the changed fields.
+- [ ] **30.** Leave it running an hour. `openaps.iob.iob` and `suggested.COB` land as `on_board_samples`; the on-board lane draws; the ring buffer stays bounded; the loop light goes green and the device name reads `openaps://…`.
+- [ ] **31.** The download half: `history/{from}` pages advance, the `ETag` moves each time and never repeats a page, and AAPS's own record count settles rather than climbing. Record the exact `ETag` strings — the checkpoint arithmetic is the thing most likely to be subtly wrong.
+- [ ] **32.** A profile switch in AAPS → `POST v3/profile` with the whole store; the schedule Diaberry derives matches what AAPS shows. Then rotate the upload password and confirm AAPS stops with an auth error rather than silently doing nothing.
 
 
 Whatever any of these contradicts in §4 is fixed in the serializers or `Beacon::Query` and written down in `BEACON-DATA.md` first.

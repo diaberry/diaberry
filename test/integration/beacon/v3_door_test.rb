@@ -89,6 +89,25 @@ class Beacon::V3DoorTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # `NSAuthInterceptor` sends its own `Date` header and it is
+  # `currentTimeMillis().toString()`, not an HTTP date. Nightscout rejects a
+  # request whose clock is too far off; nothing here reads the header at all.
+  test "the epoch-millisecond Date header AAPS sends is ignored, not rejected" do
+    get "/api/v3/status", headers: { "HTTP_AUTHORIZATION" => "Bearer #{@password}",
+                                     "HTTP_DATE" => "1756739200000" }
+
+    assert_response :success
+  end
+
+  # A body carrying this makes the client throw
+  # `DateHeaderOutOfToleranceException` and give up for good.
+  test "no refusal ever names the date tolerance" do
+    get "/api/v3/status"
+
+    assert_response :unauthorized
+    refute_match(/Date header out of tolerance/, response.body)
+  end
+
   # nightguard's fallback depends on this and nothing else does.
   test "GET version at the root is still 404, without asking for a password" do
     get "/api/v3/version"
