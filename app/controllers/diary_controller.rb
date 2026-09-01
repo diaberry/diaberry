@@ -10,8 +10,10 @@ class DiaryController < ApplicationController
     @backfill = Nightscout::Backfill.progress
     @library = Tag.ordered.to_a
 
-    # A poll changes at most one day's worth of rows, so an unchanged diary
-    # comes back as a 304 rather than a re-render (SPEC §11.6).
+    # The diary revalidates itself every 60 seconds while it is open (SPEC
+    # §8.2), and this key is what that costs: a poll changes at most one day's
+    # worth of rows, so a tick that lands on an unchanged diary comes back as a
+    # 304 rather than a re-render (SPEC §11.6). Never put a clock in here.
     fresh_when etag: [ @window.to_params, latest_stat_change, DayTag.maximum(:updated_at),
                        Current.user.updated_at, Current.user.counts_carbs?,
                        @selected&.date, @period.open?, @backfill,

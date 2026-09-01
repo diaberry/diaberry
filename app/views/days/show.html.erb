@@ -2,6 +2,7 @@
 <% content_for :header_left do %>
   <%= render "days/day_stepper", date: @date %>
 <% end %>
+<%= render "shared/live_refresh" %>
 
 <div class="layout">
   <div class="card" data-print="page">

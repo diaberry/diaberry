@@ -1,0 +1,11 @@
+<%# The screens that show "now" keep themselves current while open: a polite
+    60 s Turbo refresh, morphed in place so nothing flickers or jumps, answered
+    with a 304 whenever nothing landed (SPEC §11.6). The backend is fresh to
+    ~5 min in both modes (SPEC §5.5, §5.9); this stops the page falling behind
+    the server it is talking to. The interval lives here and nowhere else. %>
+<% content_for :head do %>
+  <meta name="turbo-refresh-method" content="morph">
+  <meta name="turbo-refresh-scroll" content="preserve">
+<% end %>
+<span data-controller="live-refresh"
+      data-live-refresh-interval-value="<%= 60.seconds.in_milliseconds %>" hidden></span>

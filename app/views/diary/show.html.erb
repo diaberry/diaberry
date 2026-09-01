@@ -2,6 +2,9 @@
 <% content_for :header_left do %>
   <%= render "shared/period_control", window: @window %>
 <% end %>
+<%# One poller per page: while the first import runs the backfill panel below is
+    already refreshing this same page every three seconds (SPEC §8.2). %>
+<% unless importing? %><%= render "shared/live_refresh" %><% end %>
 
 <div class="layout"
      data-controller="tag-paint"
