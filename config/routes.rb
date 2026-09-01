@@ -144,6 +144,19 @@ Rails.application.routes.draw do
     delete "entries/:identifier",    to: "v3_door#destroy_entry", constraints: { identifier: %r{[^/]+} }
     patch  "treatments/:identifier", to: "v3_door#update_treatment", constraints: { identifier: %r{[^/]+} }
     delete "treatments/:identifier", to: "v3_door#destroy_treatment", constraints: { identifier: %r{[^/]+} }
+
+    # The download half. `history/:from` is v3's delta sync - epoch
+    # milliseconds, and `0` on a first connect.
+    get "entries/history/:from",      to: "v3_door#entries_history", constraints: { from: /\d+/ }
+    get "treatments/history/:from",   to: "v3_door#treatments_history", constraints: { from: /\d+/ }
+    get "devicestatus/history/:from", to: "v3_door#devicestatus_history", constraints: { from: /\d+/ }
+    get "profile/history/:from",      to: "v3_door#profile_history", constraints: { from: /\d+/ }
+    get "entries",    to: "v3_door#entries"
+    get "treatments", to: "v3_door#treatments"
+    get "profile",    to: "v3_door#profile"
+    # A collection with no table behind it, answered empty rather than 404:
+    # AAPS reads food and never writes it (SPEC §5.16).
+    get "food",       to: "v3_door#food"
   end
 
   # Nightscout's modern auth handshake, the one thing a real follower app asks

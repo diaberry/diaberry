@@ -162,10 +162,15 @@ class Beacon::ReadDoorTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert_equal({ "status" => 404, "message" => "Not Found" }, JSON.parse(response.body))
 
-    # No password needed to be told an address does not exist.
-    get "/api/v3/entries"
+    # No password needed to be told an address does not exist. `/api/v3/entries`
+    # is not one of those any more - it is the uploader's door (SPEC §5.16) -
+    # but `/api/v3/version` still is, which is what nightguard's fallback reads.
+    get "/api/v3/version"
     assert_response :not_found
     assert_equal({ "status" => 404, "message" => "Not Found" }, JSON.parse(response.body))
+
+    get "/api/v3/entries"
+    assert_response :unauthorized
   end
 
   # ---- the handshake a real follower makes first (SPEC §5.13) -----------

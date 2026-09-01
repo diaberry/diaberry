@@ -46,6 +46,12 @@ module Beacon
                devicestatus: DeviceStatusDocument, profile: BasalProfile }.freeze
     # Only the two collections AAPS edits and deletes by identifier.
     REMOVE = { entries: :delete_entry_by_id, treatments: :delete_treatment_by_id }.freeze
+    # How each collection is read out of a `Query::Parsed`, and how it is
+    # written back into v3's envelope.
+    READS = { entries: :readings, treatments: :treatments,
+              devicestatus: :devicestatus, profile: :profiles }.freeze
+    SERIALIZE = { entries: :entries, treatments: :treatments,
+                  devicestatus: :devicestatus, profile: :profiles }.freeze
 
     # Not `status`: `ActionController::Metal` already defines that, so Rails
     # excludes it from `action_methods` and would never dispatch to it.
@@ -61,6 +67,32 @@ module Beacon
         "profile" => newest(BasalProfile)
       )
     end
+
+    # ---- reads -------------------------------------------------------------
+    #
+    # The download half of the sync, in v3's spelling. `Beacon::Query` already
+    # understood `sort$desc=date`, `date$gt=` and `limit=`; these are the same
+    # rows the v1 door and the read door serve, through the same parser.
+
+    def entries = render_json Serializers::V3.entries(read(:entries))
+
+    def treatments = render_json Serializers::V3.treatments(read(:treatments))
+
+    def profile = render_json Serializers::V3.profiles(read(:profile))
+
+    # A collection Diaberry has no table for, answered honestly rather than
+    # left to 404. AAPS reads food and never writes it - the upload is
+    # commented out in its own source - so an empty list is the whole truth.
+    def food = render_json Serializers::V3.envelope([])
+
+    def entries_history = history(:entries)
+
+    def treatments_history = history(:treatments)
+
+    # Two hours deep, because that is what the ring buffer holds (SPEC §3.14).
+    def devicestatus_history = history(:devicestatus)
+
+    def profile_history = history(:profile)
 
     # ---- writes ----------------------------------------------------------
     #
@@ -89,6 +121,38 @@ module Beacon
     def destroy_treatment = remove(:treatments)
 
     private
+
+    def read(collection)
+      Query.parse_v3(params, collection: collection).public_send(READS.fetch(collection))
+    end
+
+    # A delta page, and the checkpoint that comes with it.
+    #
+    # **Hard deletes are not replayed here** - there are no tombstones, and a
+    # row that is gone is simply absent from every page after it. That is
+    # acceptable because the AID is the only writer of its own documents and
+    # learns nothing from its own deletes coming back (SPEC §5.16).
+    def history(collection)
+      parsed = Query.parse_v3_history(params, collection: collection, from: params[:from])
+      rows = parsed.public_send(READS.fetch(collection)).to_a
+      response.headers["ETag"] = etag_for(rows, parsed.modified_since)
+
+      render_json Serializers::V3.public_send(SERIALIZE.fetch(collection), rows, stamped: true)
+    end
+
+    # The checkpoint the client stores, and it reads it **positionally** -
+    # `substring(3, length - 1)` - so the weak-validator wrapping is load
+    # bearing rather than decoration. An empty page hands the checkpoint back
+    # unchanged rather than no header at all, which Gson would read as null.
+    #
+    # Rounded up, and in exact arithmetic: `updated_at` is SQLite's own clock
+    # to the millisecond, and `(t.to_f * 1000)` lands either side of the whole
+    # number depending on the value. Rounding down there means the newest row
+    # is handed back on every cycle for ever; `to_r` cannot drift.
+    def etag_for(rows, from)
+      newest = rows.filter_map { it.updated_at }.max
+      %(W/"#{((newest || from).to_r * 1000).ceil}")
+    end
 
     def create(collection)
       document = single_document

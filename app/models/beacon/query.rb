@@ -33,7 +33,8 @@ module Beacon
     V3_DATE_FIELDS = {
       entries: %w[date dateString sysTime srvModified],
       treatments: %w[created_at date srvModified],
-      devicestatus: %w[created_at date srvModified]
+      devicestatus: %w[created_at date srvModified],
+      profile: %w[date startDate created_at srvModified]
     }.freeze
 
     DATE_FIELDS = {
@@ -48,8 +49,11 @@ module Beacon
     EXISTS_FIELDS = { "carbs" => :carbs, "insulin" => :insulin, "duration" => :duration_min }.freeze
 
     Parsed = Struct.new(:collection, :count, :skip, :since, :until, :type, :event_type, :exists,
-                        :eq_created_at, :eq_date_string, :eq_client_id, keyword_init: true) do
+                        :eq_created_at, :eq_date_string, :eq_client_id, :modified_since,
+                        keyword_init: true) do
       def readings
+        return delta(GlucoseReading) if modified_since
+
         page GlucoseReading.where(measured_at: since..self.until)
                            .order(measured_at: :desc).limit(count)
       end
@@ -57,6 +61,8 @@ module Beacon
       # `event_type` is a single label from v1's `find[eventType]` and a list
       # from v3's `eventType$in`; `where` takes either.
       def treatments
+        return delta(Treatment) if modified_since
+
         scope = Treatment.where(occurred_at: since..self.until)
         scope = scope.where(label: event_type) if event_type.present?
         exists.each { scope = scope.where.not(it => nil) }
@@ -64,6 +70,8 @@ module Beacon
       end
 
       def devicestatus
+        return delta(DeviceStatusDocument) if modified_since
+
         page DeviceStatusDocument.where(recorded_at: since..self.until)
                                  .order(recorded_at: :desc).limit(count)
       end
@@ -71,10 +79,21 @@ module Beacon
       # Profiles are a handful of rows and carry no history worth capping, so
       # the depth rule does not apply to them.
       def profiles
+        return delta(BasalProfile.where.not(document: nil)) if modified_since
+
         BasalProfile.where.not(document: nil).order(starts_at: :desc).limit(count)
       end
 
       private
+
+      # v3's delta sync asks a different question of the same rows: not "what
+      # happened between these two instants" but "what has the **server**
+      # touched since my checkpoint" (SPEC §5.16). Strictly after, oldest
+      # first, and bounded by the limit rather than by `DEPTH` - the window is
+      # the client's own checkpoint, so a five-year table is never scanned.
+      def delta(scope)
+        scope.where("updated_at > ?", modified_since).order(:updated_at).limit(count)
+      end
 
       # Only v3 has `skip`, and only a positive one changes the query - so a v1
       # request's SQL is exactly what it was before this existed.
@@ -120,6 +139,37 @@ module Beacon
           event_type: v3_event_type(raw),
           exists: []
         ).freeze
+      end
+
+      # `history/{from}` in v3's spelling: the same rows, paged by when the
+      # server last touched them. `from` is epoch milliseconds and `0` is what
+      # a client sends on its first connect; anything unreadable is read as
+      # the beginning of time rather than failing the request.
+      #
+      # A delta sync asks for everything it has not seen, so an absent `limit`
+      # means a full page rather than the ten a follower app gets - this is the
+      # download half of a sync, not a screen showing the last few readings.
+      def parse_v3_history(params, collection:, from:)
+        raw = normalize(params)
+        asked = Integer(raw["limit"].to_s, exception: false)
+
+        Parsed.new(
+          collection: collection,
+          count: asked&.positive? ? asked.clamp(1, MAX) : MAX,
+          skip: 0,
+          exists: [],
+          modified_since: milliseconds(from)
+        ).freeze
+      end
+
+      # A checkpoint, back into an instant, **exactly**. `updated_at` is written
+      # by SQLite to the millisecond and a client's checkpoint is milliseconds
+      # too, so the two have to compare as equal or the newest row comes back
+      # on every cycle for ever - and `ms / 1000.0` in floating point lands a
+      # hair either side of the stored value depending on the value (SPEC
+      # §5.16). A rational divides exactly.
+      def milliseconds(value)
+        Time.at(Rational(value.to_s[/\A\d+\z/].to_i, 1000)).utc
       end
 
       private

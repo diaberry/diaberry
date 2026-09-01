@@ -268,6 +268,145 @@ class Beacon::V3DoorTest < ActionDispatch::IntegrationTest
     assert_equal 0, GlucoseReading.count
   end
 
+  # ---- reads --------------------------------------------------------------
+
+  test "the entries request AAPS makes is answered in v3's envelope" do
+    aid :post, "/api/v3/entries", entry
+    aid :post, "/api/v3/entries", entry.merge("date" => ms(NOW - 5.minutes), "sgv" => 128)
+
+    aid :get, "/api/v3/entries?sort$desc=date&date$gt=#{ms(NOW - 1.hour)}&limit=100"
+
+    assert_response :success
+    assert_equal 200, body["status"]
+    assert_equal [ 142, 128 ], body["result"].map { it["sgv"] }
+    assert_equal "sgv-#{NOW.to_i}", body["result"].first["identifier"]
+  end
+
+  test "treatments read back the way AAPS asks for them" do
+    aid :post, "/api/v3/treatments",
+        { "eventType" => "Carb Correction", "carbs" => 30, "date" => ms(NOW),
+          "app" => "AAPS", "identifier" => "AAPS-CARB-1" }
+
+    aid :get, "/api/v3/treatments?sort=created_at&created_at$gt=#{ms(NOW - 1.hour)}&limit=100"
+
+    assert_response :success
+    assert_equal "AAPS-CARB-1", body["result"].sole["identifier"]
+    assert_equal 30, body["result"].sole["carbs"]
+  end
+
+  test "the newest profile is one enveloped document" do
+    aid :post, "/api/v3/profile", profile
+
+    aid :get, "/api/v3/profile?sort$desc=date&limit=1"
+
+    assert_response :success
+    assert_equal 1, body["result"].length
+    assert_equal "AAPS-PROFILE-1", body["result"].first["identifier"]
+    assert_equal "Adult", body["result"].first["defaultProfile"]
+  end
+
+  test "food is an empty result, not a 404" do
+    aid :get, "/api/v3/food?limit=1000"
+
+    assert_response :success
+    assert_equal({ "status" => 200, "result" => [] }, body)
+  end
+
+  # ---- the delta sync -----------------------------------------------------
+
+  test "history from zero hands back everything, oldest first, with an ETag" do
+    aid :post, "/api/v3/entries", entry.merge("date" => ms(NOW - 10.minutes), "sgv" => 110)
+    aid :post, "/api/v3/entries", entry
+
+    aid :get, "/api/v3/entries/history/0"
+
+    assert_response :success
+    assert_equal [ 110, 142 ], body["result"].map { it["sgv"] }, "oldest touched first"
+    assert_match(%r{\AW/"\d+"\z}, response.headers["ETag"])
+  end
+
+  # The ETag is parsed positionally - substring(3, length - 1) - and stored as
+  # the checkpoint, so it has to move past everything in the page it came with.
+  test "the ETag a page hands back leaves that page behind" do
+    aid :post, "/api/v3/entries", entry
+    aid :get, "/api/v3/entries/history/0"
+    checkpoint = response.headers["ETag"][3..-2]
+
+    aid :get, "/api/v3/entries/history/#{checkpoint}"
+
+    assert_response :success
+    assert_equal [], body["result"], "the checkpoint has to move past its own page"
+    assert_equal %(W/"#{checkpoint}"), response.headers["ETag"], "an empty page keeps the checkpoint"
+  end
+
+  test "history pages by when the server was touched, not by when the reading was taken" do
+    aid :post, "/api/v3/entries", entry.merge("date" => ms(NOW - 3.days), "sgv" => 90)
+    checkpoint = 0
+
+    travel 1.minute
+    aid :post, "/api/v3/entries", entry
+    aid :get, "/api/v3/entries/history/#{checkpoint}"
+    assert_equal 2, body["result"].length
+
+    # An old reading arriving late is still new to the client.
+    first_page = response.headers["ETag"][3..-2]
+    travel 1.minute
+    aid :post, "/api/v3/entries", entry.merge("date" => ms(NOW - 5.days), "sgv" => 88)
+
+    aid :get, "/api/v3/entries/history/#{first_page}"
+    assert_equal [ 88 ], body["result"].map { it["sgv"] }
+  end
+
+  test "srvModified in a history page is the row's own updated_at" do
+    aid :post, "/api/v3/entries", entry
+
+    aid :get, "/api/v3/entries/history/0"
+
+    document = body["result"].sole
+    assert_equal((GlucoseReading.sole.updated_at.to_f * 1000).round, document["srvModified"])
+    assert_equal((NOW.to_f * 1000).round, document["date"], "the reading's own instant is untouched")
+  end
+
+  test "treatments, devicestatus and profile all page by history too" do
+    aid :post, "/api/v3/treatments",
+        { "eventType" => "Note", "notes" => "hi", "date" => ms(NOW),
+          "app" => "AAPS", "identifier" => "AAPS-NOTE-1" }
+    aid :post, "/api/v3/devicestatus", devicestatus
+    aid :post, "/api/v3/profile", profile
+
+    { "treatments" => "AAPS-NOTE-1", "devicestatus" => "AAPS-DS-1",
+      "profile" => "AAPS-PROFILE-1" }.each do |collection, identifier|
+      aid :get, "/api/v3/#{collection}/history/0"
+
+      assert_response :success, collection
+      assert_equal identifier, body["result"].sole["identifier"], collection
+      assert_match(%r{\AW/"\d+"\z}, response.headers["ETag"], collection)
+    end
+  end
+
+  # A hard delete leaves no tombstone; the row is simply absent from every page
+  # after it. The AID is the only writer of its own documents and learns
+  # nothing from its own deletes coming back.
+  test "a deleted row is absent from history rather than replayed as a deletion" do
+    aid :post, "/api/v3/treatments",
+        { "eventType" => "Note", "notes" => "hi", "date" => ms(NOW),
+          "app" => "AAPS", "identifier" => "AAPS-NOTE-1" }
+    aid :delete, "/api/v3/treatments/AAPS-NOTE-1"
+
+    aid :get, "/api/v3/treatments/history/0"
+
+    assert_equal [], body["result"]
+  end
+
+  test "the reads are shut in Sidecar too" do
+    @user.update!(source_mode: "sidecar")
+
+    [ "/api/v3/entries", "/api/v3/food", "/api/v3/entries/history/0" ].each do |path|
+      aid :get, path
+      assert_response :unauthorized, path
+    end
+  end
+
   private
 
   def entry

@@ -124,16 +124,26 @@ class Beacon::ReadDoorV3Test < ActionDispatch::IntegrationTest
   end
 
   # nightguard reads 404 on the version probe as "use v1 instead", and its v1
-  # fallback is what makes it work at the root at all (SPEC §5.14).
-  test "v3 stays absent at the origin root, so nightguard falls back to v1" do
+  # fallback is what makes it work at the root at all (SPEC §5.14). The rest of
+  # v3 is served at the root now, for AndroidAPS (§5.16) - which never asks for
+  # `version`, so the two reconcile. This is the half that must not move.
+  test "the version probe stays absent at the origin root, whoever asks" do
     _credential, password = UploadCredential.mint!(claimed: true)
 
-    [ "/api/v3/version", "/api/v3/entries" ].each do |path|
-      get path, headers: { "HTTP_API_SECRET" => Digest::SHA1.hexdigest(password) }
+    [ {}, { "HTTP_API_SECRET" => Digest::SHA1.hexdigest(password) } ].each do |headers|
+      get "/api/v3/version", headers: headers
 
-      assert_response :not_found, path
-      assert_equal({ "status" => 404, "message" => "Not Found" }, JSON.parse(response.body), path)
+      assert_response :not_found
+      assert_equal({ "status" => 404, "message" => "Not Found" }, JSON.parse(response.body))
     end
+  end
+
+  # And the rest of root v3 is the **uploader's** door, never a follower's: a
+  # share token opens the path-scoped one above and nothing at the root.
+  test "root v3 is the uploader's door, and a share token is not a key to it" do
+    get "/api/v3/entries?token=#{@token}"
+
+    assert_response :unauthorized
   end
 
   test "a v3 read stamps the share like any other" do
