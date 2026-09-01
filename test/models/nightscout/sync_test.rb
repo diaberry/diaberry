@@ -16,7 +16,7 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
     stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(body: "[]", headers: json)
   end
 
-  test "it asks for everything since the last sync, overlapping by six hours" do
+  test "a deep sweep asks for everything since the last sync, overlapping by six hours" do
     asked_from = nil
     stub_request(:get, %r{#{URL}/api/v1/entries}).to_return do |request|
       asked_from = CGI.parse(request.uri.query)["find[date][$gte]"].first.to_i
@@ -25,10 +25,118 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
 
     previously_synced_at = @connection.last_synced_at
-    Nightscout::Sync.new(@connection, capabilities: standard).run
+    Nightscout::Sync.new(@connection, depth: :deep, capabilities: standard).run
 
     expected = ((previously_synced_at - Nightscout::Sync::OVERLAP).to_f * 1000).round
     assert_in_delta expected, asked_from, 1000
+  end
+
+  # ---- the two depths (SPEC §5.5) ----
+  #
+  # The fast poll runs every five minutes, so re-reading six hours of already
+  # imported data would import the same window some seventy times over. It
+  # overlaps by fifteen minutes and leaves the sweep to catch late uploads.
+
+  test "a fast poll only overlaps by fifteen minutes" do
+    asked_from = nil
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return do |request|
+      asked_from = CGI.parse(request.uri.query)["find[date][$gte]"].first.to_i
+      { body: "[]", headers: json }
+    end
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+
+    previously_synced_at = @connection.last_synced_at
+    Nightscout::Sync.new(@connection, depth: :fast, capabilities: standard).run
+
+    expected = ((previously_synced_at - Nightscout::Sync::FAST_OVERLAP).to_f * 1000).round
+    assert_in_delta expected, asked_from, 1000
+  end
+
+  # A basal profile changes when a person edits it, which is a few times a
+  # year. The sweep refreshes it four times a day; the poll asking as well
+  # would be 288 requests a day for a document that did not move.
+  test "a fast poll does not ask for the profile, and a deep sweep does" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+
+    Nightscout::Sync.new(@connection, depth: :fast, capabilities: standard).run
+    assert_not_requested :get, %r{#{URL}/api/v1/profile.json}
+
+    Nightscout::Sync.new(@connection, depth: :deep, capabilities: standard).run
+    assert_requested :get, %r{#{URL}/api/v1/profile.json}
+  end
+
+  test "a fast poll still imports readings, treatments and what was on board" do
+    at = Time.utc(2026, 8, 18, 12, 5)
+    stub_request(:get, %r{#{URL}/api/v1/entries})
+      .to_return(body: [ entry(at, 100, "a") ].to_json, headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json})
+      .to_return(body: [ bolus(at, 1.5, "t1") ].to_json, headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json})
+      .to_return(body: [ status_doc(at, 0.9, "d1") ].to_json, headers: json)
+
+    assert Nightscout::Sync.new(@connection, depth: :fast, capabilities: standard).run
+
+    assert_equal 1, GlucoseReading.count
+    assert_equal 1, Treatment.count
+    assert_equal 1, OnBoardSample.count
+    assert_equal 1, DayStat.where(day: Date.new(2026, 8, 18)).count
+  end
+
+  # A first run has no last sync to overlap from, so there is no short window
+  # to be fast about: both depths reach back the same couple of days.
+  test "a first fast poll still reaches back the way a first sweep does" do
+    @connection.update!(last_synced_at: nil)
+    asked_from = nil
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return do |request|
+      asked_from = CGI.parse(request.uri.query)["find[date][$gte]"].first.to_i
+      { body: "[]", headers: json }
+    end
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+
+    Nightscout::Sync.new(@connection, depth: :fast, capabilities: standard).run
+
+    expected = ((Nightscout::Sync::FIRST_RUN_REACH.ago - Nightscout::Sync::OVERLAP).to_f * 1000).round
+    assert_in_delta expected, asked_from, 5000
+  end
+
+  # ---- what a failed check costs (SPEC §5.5) ----
+
+  test "a success stamps the check and clears the failure count" do
+    @connection.update!(consecutive_failures: 4, last_checked_at: 2.hours.ago)
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+
+    Nightscout::Sync.new(@connection, capabilities: standard).run
+
+    @connection.reload
+    assert_equal 0, @connection.consecutive_failures
+    assert_in_delta Time.current, @connection.last_checked_at, 5
+  end
+
+  test "a refusal counts, and counts again" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_timeout
+
+    2.times { Nightscout::Sync.new(@connection, capabilities: standard).run }
+
+    @connection.reload
+    assert_equal 2, @connection.consecutive_failures
+    assert_in_delta Time.current, @connection.last_checked_at, 5
+    # A failed check is not a sync, and the sentence that says "last synced"
+    # must not be moved by one.
+    assert_equal Time.utc(2026, 8, 18, 12), @connection.last_synced_at
+  end
+
+  # A crash is not Nightscout answering; the job's own retry owns that case,
+  # and counting it would back the poll off for something on this side.
+  test "a crash marks the attempt but does not count as a refusal" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_raise(RuntimeError.new("boom"))
+
+    assert_raises(RuntimeError) { Nightscout::Sync.new(@connection, capabilities: standard).run }
+
+    @connection.reload
+    assert_equal 0, @connection.consecutive_failures
+    assert_in_delta Time.current, @connection.last_checked_at, 5
   end
 
   test "it imports readings and rebuilds the days they touch" do

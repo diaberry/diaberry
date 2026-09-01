@@ -1,13 +1,25 @@
-# Diaberry syncs on a slow schedule on purpose: Nightscout is the real-time
-# layer, this is the reflective one (SPEC §5.5, §10). Four times a day is still
-# slow, and it is what puts last night in front of a morning appointment.
+# Two entries, one job, two depths (SPEC §5.5, §10).
 #
-# Fugit reads this as `0 */6 * * *` on the server's clock. An operator who
-# wants fixed local times can put a zoned cron string here instead — see
-# SPEC §5.5.
+# The **poll** is the one that makes Sidecar feel live: every five minutes it
+# asks for the quarter of an hour since the last run and nothing else — three
+# small requests, a handful of documents, one day's aggregate rebuilt.
+#
+# The **sweep** is what the poll deliberately does not do: six hours of
+# overlap, profiles included, four times a day. That is what catches a phone
+# that was offline all evening and uploaded it all at once, and it is why the
+# poll can afford to look at so little.
+#
+# Fugit reads `every 5 minutes` as `*/5 * * * *` and `every 6 hours` as
+# `0 */6 * * *`, both on the server's clock. An operator who wants a different
+# cadence can edit these — see SPEC §5.5.
 production: &schedule
   nightscout_sync:
     class: SyncNightscoutJob
+    queue: default
+    schedule: every 5 minutes
+  nightscout_sweep:
+    class: SyncNightscoutJob
+    args: [ deep ]
     queue: default
     schedule: every 6 hours
   cleanup:

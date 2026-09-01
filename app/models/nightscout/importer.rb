@@ -26,6 +26,18 @@ module Nightscout
     BULK_ENTRIES = 30_000
     BULK_TREATMENTS = 20_000
 
+    # And a third, smaller first rung for the five-minute poll (SPEC §5.5).
+    # Against a filter-ignoring instance the sync page is ~400 KB, which at 288
+    # runs a day is over 100 MB of the same documents fetched again. A window
+    # reaching back no further than an hour cannot hold more than ~60 readings
+    # even on a one-minute sensor, or more than a handful of treatments at the
+    # ~114/day observed live (NIGHTSCOUT-DATA.md §8). These leave room to spare
+    # and still grow to the large page if the window turns out not to be
+    # covered, exactly as the sync-sized rung does.
+    FAST_WINDOW = 1.hour
+    FAST_ENTRIES = 100
+    FAST_TREATMENTS = 60
+
     # One fetched page and how far back it turned out to reach.
     BulkPage = Struct.new(:documents, :asked, :oldest) do
       # A page covers a window whose start it holds a document older than —
@@ -111,8 +123,9 @@ module Nightscout
     #
     # Failure is survivable here and does not fail the sync: an instance with
     # the collection disabled answers 404, and an MDI user's has nothing to
-    # give. Not cached anywhere either — one cheap request every six hours is
-    # fine, and a transient error must not switch the feature off for good.
+    # give. Not cached anywhere either — a poll's window is ~8 documents, which
+    # is cheap enough to ask for every five minutes, and a transient error must
+    # not switch the feature off for good.
     def import_on_board(from:, to:)
       documents = fetch_paged(from: from, to: to, overlap: ON_BOARD_OVERLAP,
                               counter: :@samples_seen) { |cursor|
@@ -175,7 +188,8 @@ module Nightscout
     # window reaches back further than the page it already holds. Every window
     # is `slice`d out of it, which is what makes an over-wide page harmless.
     def bulk_entries(from)
-      @bulk_entries = grown(@bulk_entries, from, SYNC_ENTRIES, BULK_ENTRIES) do |count|
+      @bulk_entries = grown(@bulk_entries, from, first_rung(from, FAST_ENTRIES, SYNC_ENTRIES),
+                            BULK_ENTRIES) do |count|
         documents = Array(@client.entries(from: nil, to: nil, count: count))
         @entries_seen += documents.length
         bulk_page(documents, count) { Mapper.entry_time(it) }
@@ -184,7 +198,8 @@ module Nightscout
     end
 
     def bulk_treatments(from)
-      @bulk_treatments = grown(@bulk_treatments, from, SYNC_TREATMENTS, BULK_TREATMENTS) do |count|
+      @bulk_treatments = grown(@bulk_treatments, from, first_rung(from, FAST_TREATMENTS, SYNC_TREATMENTS),
+                               BULK_TREATMENTS) do |count|
         documents = Array(@client.treatments(from: nil, to: nil, count: count))
         @treatments_seen += documents.length
         bulk_page(documents, count) { Mapper.treatment_time(it) }
@@ -192,13 +207,22 @@ module Nightscout
       @bulk_treatments.documents
     end
 
-    # Nothing fetched yet means the small page; a page that reaches the window
-    # is the answer; anything else means the large one, and there is no third
-    # size to try.
+    # Nothing fetched yet means the first page; a page that reaches the window
+    # is the answer; anything else means the large one, and there is no size
+    # after that to try.
     def grown(page, from, small, large)
       page ||= yield(small)
       return page if page.reaches?(from) || page.asked >= large
       yield(large)
+    end
+
+    # How big the first page has to be is a question about the window, not
+    # about who is asking (SPEC §5.4). A window that starts inside the last
+    # hour is the five-minute poll's; anything reaching further back — a
+    # backfill window, a sweep, a Refresh after an outage — takes the
+    # sync-sized page it always did.
+    def first_rung(from, fast, sync)
+      from >= FAST_WINDOW.ago ? fast : sync
     end
 
     # The oldest timestamp in the page, read across all of it rather than off

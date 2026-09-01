@@ -1,7 +1,7 @@
 # Diaberry
 
 A self-hosted diabetes diary. It connects to your existing Nightscout, pulls
-readings, treatments and your loop's status on a slow schedule, and turns them
+readings, treatments and your loop's status every five minutes, and turns them
 into a diary, a set of patterns worth noticing, and clinic-grade reports.
 
 It is built for **exactly one person on exactly one machine**. There is no
@@ -225,7 +225,7 @@ them. There is no Nightscout in the picture at all. This is also the only mode
 that can share with anyone, because sharing needs data of Diaberry's own to
 serve.
 
-**Sidecar** reads a Nightscout you already run, every six hours, and never
+**Sidecar** reads a Nightscout you already run, every five minutes, and never
 writes a thing to it. It is the way to try Diaberry without changing anything:
 your setup keeps working exactly as it does now.
 
@@ -256,11 +256,22 @@ The setup wizard asks for it. Afterwards: **Profile → Where my data comes from
 
 Paste the address and your API secret (or an access token — Diaberry works out
 which you gave it). Saving runs a live check, so a wrong secret is reported
-there and then rather than discovered by a silent job six hours later.
+there and then rather than left for a background job to discover quietly.
 
 The first import walks back 2 weeks, which is enough for the diary to be worth
-opening and arrives in a couple of minutes. After that it syncs every six hours,
-plus whenever you press **Refresh now**. Diaberry never writes to Nightscout.
+opening and arrives in a couple of minutes. After that Diaberry checks every
+**five minutes**, asking only for the quarter of an hour since the last check —
+three small requests and a handful of documents, which is less than any follower
+app already asks of your Nightscout. Four times a day it does a deeper sweep
+that re-reads the last six hours and your basal profiles, so anything your phone
+uploaded late — an evening out of signal, say — is still picked up. Pressing
+**Refresh now** runs that deeper sweep straight away.
+
+If your Nightscout stops answering, Diaberry gives up gracefully: after three
+failed checks in a row it drops to one attempt every half hour until it gets an
+answer, then goes straight back to five minutes. The six-hourly sweep keeps
+trying either way, and so does **Refresh now**. Diaberry never writes to
+Nightscout.
 
 Your loop's status is the one thing that first import cannot reach far back
 into: Nightscout keeps it for about a month, where it keeps readings and
@@ -570,7 +581,7 @@ application. The server computes your time in range, your percentiles, your
 insights, and renders your reports — it must be able to read the numbers. Doing
 that in the browser instead would mean rebuilding the whole app as a JavaScript
 client holding keys, and the Nightscout credentials would *still* have to live
-server-side for the six-hourly sync to work at all.
+server-side for the scheduled sync to work at all.
 
 The answer Diaberry gives instead is that **the server is yours**. Your data
 never touches a third party. Combined with TLS in transit, encrypted identifying

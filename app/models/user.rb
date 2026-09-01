@@ -1,8 +1,8 @@
 # The one and only account. Diaberry is single-account by construction: a
 # before_create guard makes a second row impossible (SPEC §3.1).
 class User < ApplicationRecord
-  # Where the readings come from: Sidecar reads someone else's Nightscout every
-  # six hours, Default is the endpoint the AID uploads to (SPEC §3.1).
+  # Where the readings come from: Sidecar polls someone else's Nightscout every
+  # five minutes, Default is the endpoint the AID uploads to (SPEC §3.1).
   SOURCE_MODES = %w[default sidecar].freeze
 
   AID_APPS = %w[trio loop androidaps other].freeze

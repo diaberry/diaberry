@@ -138,13 +138,13 @@ class Beacon::LoopLightTest < ActiveSupport::TestCase
 
   # ---- Sidecar --------------------------------------------------------------
   #
-  # Nothing arrives between polls. A loop's ten minutes made a healthy install
-  # red within ten minutes of every sync and kept it there until the next one —
-  # some ninety-seven percent of the day, with nothing wrong.
+  # Nothing arrives between polls, so the light asks the same question against
+  # the clock that delivers: a poll cycle is five minutes, and the thresholds
+  # allow one source cycle, one poll cycle and some slack before they worry.
 
-  test "a poll-shaped wait is green, where a loop's minutes called it dead" do
+  test "a poll-shaped wait is green, where a tighter threshold would not be" do
     sidecar!
-    reading_at NOW - 3.hours
+    reading_at NOW - 12.minutes
 
     light = Beacon::LoopLight.current(now: NOW)
 
@@ -166,25 +166,27 @@ class Beacon::LoopLightTest < ActiveSupport::TestCase
   # The thresholds follow the cadence rather than being numbers of their own,
   # so changing the schedule cannot leave the light describing the old one.
   test "the thresholds come from the sync cadence" do
-    assert_equal Nightscout::Sync::EVERY + 1.hour, Beacon::LoopLight::SIDECAR_AMBER_FROM
-    assert_equal (Nightscout::Sync::EVERY * 2) + 1.hour, Beacon::LoopLight::SIDECAR_RED_FROM
+    assert_equal Nightscout::Sync::EVERY * 3, Beacon::LoopLight::SIDECAR_AMBER_FROM
+    assert_equal Nightscout::Sync::EVERY * 5, Beacon::LoopLight::SIDECAR_RED_FROM
+    assert_equal 15.minutes, Beacon::LoopLight::SIDECAR_AMBER_FROM
+    assert_equal 25.minutes, Beacon::LoopLight::SIDECAR_RED_FROM
   end
 
   test "the words name Nightscout, and the tooltip says how often we look" do
     sidecar!
-    reading_at NOW - 3.hours
+    reading_at NOW - 3.minutes
 
     light = Beacon::LoopLight.current(now: NOW)
 
-    assert_equal "Checked 3 h ago", light.chip_text
-    assert_equal "Checked Nightscout 3 hours ago · Diaberry checks every 6 hours",
+    assert_equal "Checked 3 min ago", light.chip_text
+    assert_equal "Checked Nightscout 3 minutes ago · Diaberry checks every 5 minutes",
                  light.tooltip_text
     assert_no_match(/Loop/, light.tooltip_text)
   end
 
   test "a stopped Nightscout still says so, by the clock" do
     sidecar!
-    reading_at NOW - 20.hours
+    reading_at NOW - 40.minutes
 
     light = Beacon::LoopLight.current(now: NOW)
 

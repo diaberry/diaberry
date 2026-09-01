@@ -677,6 +677,13 @@ received from a real AndroidAPS.
 - [ ] **18.** Start in Sidecar with a real Nightscout; switch to Default in Manage; point Trio at Diaberry; confirm *Waiting for your first upload…* → overlap sentence → the same bolus arriving via both doors is one row (`Treatment.count` before/after a sync); *Stop reading now* deletes the connection.
 
 **Followers (read door)** — for each of GlucoseBar (macOS), Zukka (iPhone), Sweet Dreams (iPhone), Nightwatch (Android):
+
+*Note, 2026-09-01, not yet measured:* a **Sidecar** install now relays near-live
+data to its own followers. The ring buffer is fed from `import_on_board` on
+every poll (SPEC §3.14, §5.5), and the poll runs every five minutes rather than
+every six hours — so what item 20 below asks about ("within 5–15 minutes")
+should now hold in Sidecar as well as in Default. Check it in both modes.
+
 - [x] **19.** Paste the address (and the password where a field is mandatory). Record every request the app makes (path, query, headers, `Accept`), whether it sent `api-secret`, `?token=`, or tried `/api/v2/authorization`.
       **GlucoseBar, 2026-08-30: failed.** It sends no `api-secret` and no `?token=`; it asks only for the v2 handshake and socket.io. **Zukka, 2026-08-30: failed differently** — it discards the path and asks `/api/v1/*` at the origin root with no credential at all, so every request is a 401 and the tenth locks the address. Both are written up below.
 - [ ] **20.** Glucose, delta, arrow and age appear within 5–15 minutes; IOB/COB where the app shows them; basal now; pump reservoir/battery; last loop time; temp target / override where shown; the profile's targets and units colour the app correctly (`status.json` `settings.units`/`thresholds`).

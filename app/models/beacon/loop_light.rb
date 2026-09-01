@@ -17,14 +17,15 @@ module Beacon
     AMBER_FROM = 6.minutes
     RED_FROM = 10.minutes
 
-    # Sidecar: nothing arrives *between* polls, so those same minutes called a
-    # healthy install dead ten minutes after every sync — red for some
-    # ninety-seven percent of the day, on an install with nothing wrong with it.
-    # The question is the same one, "has the next delivery arrived?", asked
-    # against the cadence that actually delivers: one missed poll is amber, two
-    # is red. The hour of slack is for a sync that starts late or runs long.
-    SIDECAR_AMBER_FROM = Nightscout::Sync::EVERY + 1.hour
-    SIDECAR_RED_FROM = (Nightscout::Sync::EVERY * 2) + 1.hour
+    # Sidecar: nothing arrives *between* polls, so the question is the same one,
+    # "has the next delivery arrived?", asked against the cadence that actually
+    # delivers. Now that the poll runs every five minutes, that cadence is
+    # nearly the loop's own, and the thresholds can be honest again: fifteen
+    # minutes is one source cycle plus one poll cycle plus slack, and
+    # twenty-five is that gap having happened twice. A phone that stops
+    # uploading ambers within a quarter of an hour, the way Default's does.
+    SIDECAR_AMBER_FROM = Nightscout::Sync::EVERY * 3
+    SIDECAR_RED_FROM = Nightscout::Sync::EVERY * 5
 
     Reading = Struct.new(:state, :last_at, :age_minutes, :sidecar, keyword_init: true) do
       def green? = state == :green
@@ -76,8 +77,8 @@ module Beacon
       private
 
       def cadence_phrase
-        hours = (Nightscout::Sync::EVERY / 3600).to_i
-        "#{hours} hour#{"s" unless hours == 1}"
+        minutes = (Nightscout::Sync::EVERY / 60).to_i
+        "#{minutes} minute#{"s" unless minutes == 1}"
       end
 
       def sentence(short:)
@@ -104,8 +105,11 @@ module Beacon
         "#{green? ? "Loop ran" : "Loop last ran"} #{age_phrase(short)} ago"
       end
 
-      # Minutes while there are minutes to say; hours once a poll-shaped wait
-      # makes "412 minutes ago" a number nobody reads as a duration.
+      # Minutes while there are minutes to say. At both modes' thresholds a
+      # green or amber light is always minutes old, so the hours branch is for
+      # an operator who slowed the schedule down by hand (SPEC §5.5): past an
+      # hour, "412 minutes ago" stops being a number anyone reads as a
+      # duration.
       def age_phrase(short)
         if age_minutes < 60
           # "min" is what the chip has room for and it does not pluralise; the

@@ -85,6 +85,83 @@ class NightscoutJobsTest < ActiveJob::TestCase
     assert_nil NightscoutConnection.find_by(id: connection.id)
   end
 
+  # ---- the two depths and the backoff (SPEC §5.5) ----
+
+  test "the poll runs fast, and the sweep runs deep" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok",
+                                        last_synced_at: 1.hour.ago)
+    stub_all(entries: [])
+
+    SyncNightscoutJob.perform_now
+    assert_not_requested :get, %r{#{URL}/api/v1/profile.json}
+
+    SyncNightscoutJob.perform_now("deep")
+    assert_requested :get, %r{#{URL}/api/v1/profile.json}
+  end
+
+  # A Nightscout that has gone away is otherwise asked 288 times a day for
+  # nothing. Three refusals is enough to be sure, and half an hour is short
+  # enough that nobody notices the difference once it comes back.
+  test "three failed checks in a row stand the poll down for half an hour" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "unreachable",
+                                        last_synced_at: 1.day.ago,
+                                        consecutive_failures: 3, last_checked_at: 1.minute.ago)
+    stub_all(entries: [])
+
+    SyncNightscoutJob.perform_now
+
+    assert_not_requested :get, %r{#{URL}/api/v1/entries}
+  end
+
+  test "the poll tries again once the half hour is up" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "unreachable",
+                                        last_synced_at: 1.day.ago,
+                                        consecutive_failures: 3, last_checked_at: 31.minutes.ago)
+    stub_all(entries: [])
+
+    SyncNightscoutJob.perform_now
+
+    assert_requested :get, %r{#{URL}/api/v1/entries}, at_least_times: 1
+  end
+
+  test "two failures are not three, and the poll keeps polling" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "unreachable",
+                                        last_synced_at: 1.day.ago,
+                                        consecutive_failures: 2, last_checked_at: 1.minute.ago)
+    stub_all(entries: [])
+
+    SyncNightscoutJob.perform_now
+
+    assert_requested :get, %r{#{URL}/api/v1/entries}, at_least_times: 1
+  end
+
+  # The sweep is four requests a day whatever the instance is doing. Standing
+  # it down as well would mean an instance that came back overnight waited for
+  # a poll that had already given up on it.
+  test "the deep sweep ignores the backoff" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "unreachable",
+                                        last_synced_at: 1.day.ago,
+                                        consecutive_failures: 9, last_checked_at: 1.minute.ago)
+    stub_all(entries: [])
+
+    SyncNightscoutJob.perform_now("deep")
+
+    assert_requested :get, %r{#{URL}/api/v1/entries}, at_least_times: 1
+  end
+
+  test "a successful check snaps the poll back to five minutes" do
+    connection = @user.create_nightscout_connection!(
+      url: URL, api_secret: "s", status: "unreachable", last_synced_at: 1.day.ago,
+      consecutive_failures: 3, last_checked_at: 31.minutes.ago
+    )
+    stub_all(entries: [])
+
+    SyncNightscoutJob.perform_now
+
+    assert_equal 0, connection.reload.consecutive_failures
+    assert_equal "ok", connection.status
+  end
+
   test "the recompute job brings stale aggregates in line with the current range" do
     day = Date.new(2026, 8, 18)
     GlucoseReading.import([

@@ -100,6 +100,21 @@ class Beacon::SourceStateTest < ActiveSupport::TestCase
 
     assert_equal "No data for more than 10 minutes.", state.sub_line
   end
+
+  # This is the panel a worried person opens, so it says the cadence out loud —
+  # and the last line counts from the light's own red threshold, so the two can
+  # never tell them different things (SPEC §5.5, §7.2).
+  test "Sidecar says how often we look, and how long is too long" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok")
+
+    waiting = with_light(:amber) { |light| Beacon::SourceState.for(@user, light: light) }
+    assert_equal "Nothing new since the last check. Diaberry checks every 5 minutes.",
+                 waiting.sub_line
+
+    none = with_light(:red) { |light| Beacon::SourceState.for(@user, light: light) }
+    assert_equal "Nothing new for more than 25 minutes.", none.sub_line
+    assert_equal Beacon::LoopLight::SIDECAR_RED_FROM, 25.minutes
+  end
 end
 
   private

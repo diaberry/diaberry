@@ -51,6 +51,35 @@ class Nightscout::NocturneInstanceTest < ActiveSupport::TestCase
     assert_equal [ Nightscout::Importer::SYNC_TREATMENTS ], page_requests(:treatments)
   end
 
+  # The trap the five-minute poll would otherwise walk into: against a server
+  # that ignores date filters, every run fetches a newest-N page whole. At the
+  # sync-sized page that is ~400 KB × 288 runs a day of the same documents. A
+  # window that only reaches back a quarter of an hour asks for a page to
+  # match (SPEC §5.5).
+  test "a fast poll asks for a page the size of its window, not the sync page" do
+    @connection.update!(last_synced_at: NEWEST)
+
+    Nightscout::Sync.new(@connection, depth: :fast).run
+
+    assert_includes @asked[:entries], Nightscout::Importer::FAST_ENTRIES
+    assert_includes @asked[:treatments], Nightscout::Importer::FAST_TREATMENTS
+    assert_empty @asked[:entries].select { it >= Nightscout::Importer::SYNC_ENTRIES },
+                 "a fifteen-minute window pulled the sync-sized page anyway"
+    assert_empty @asked[:treatments].select { it >= Nightscout::Importer::SYNC_TREATMENTS },
+                 "a fifteen-minute window pulled the sync-sized page anyway"
+  end
+
+  # The rung is decided by the window, not by who asked for it: a sweep, or a
+  # poll after an outage, reaches back further than the small page covers.
+  test "a deep sweep still takes the sync-sized page" do
+    @connection.update!(last_synced_at: NEWEST)
+
+    Nightscout::Sync.new(@connection, depth: :deep).run
+
+    assert_equal [ Nightscout::Importer::SYNC_ENTRIES ], page_requests(:entries)
+    assert_equal [ Nightscout::Importer::SYNC_TREATMENTS ], page_requests(:treatments)
+  end
+
   test "it works out that neither collection filters by date" do
     capabilities = Nightscout::Capabilities.detect(
       Nightscout::Client.new(url: URL, secret: TOKEN, auth_kind: "token")

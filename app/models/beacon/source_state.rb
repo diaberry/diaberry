@@ -18,14 +18,16 @@ module Beacon
       none: "No data for more than 10 minutes."
     }.freeze
 
-    # Sidecar: nothing arrives between polls, so a sub-line counting minutes
-    # described a fault that was only the schedule doing its job. The cadence
-    # is said out loud here, because this is the panel a worried person opens.
+    # Sidecar: nothing arrives between polls, so the waiting line says the
+    # cadence out loud — this is the panel a worried person opens, and a gap
+    # is only alarming while nobody has said how often it moves. The last line
+    # counts from the light's own red threshold (§7.2), so the two can never
+    # tell a person different things.
     SIDECAR_SUB_LINES = {
       ok: nil,
       waiting: "Nothing new since the last check. Diaberry checks every " \
-               "#{(Nightscout::Sync::EVERY / 3600).to_i} hours.",
-      none: "Nothing new for longer than two checks."
+               "#{(Nightscout::Sync::EVERY / 60).to_i} minutes.",
+      none: "Nothing new for more than #{(LoopLight::SIDECAR_RED_FROM / 60).to_i} minutes."
     }.freeze
 
     ICON_ARIA = { ok: "Arriving", waiting: "Waiting", none: "Nothing arriving" }.freeze

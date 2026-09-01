@@ -2,8 +2,8 @@ class NightscoutConnectionController < ApplicationController
   include ProfilePage
 
   # Saving a Nightscout site re-runs the connect probe (SPEC §5.3), so a wrong
-  # address or secret is reported here rather than discovered by a silent job
-  # six hours later.
+  # address or secret is reported here rather than left to the poll to discover
+  # quietly.
   def update
     @connection = Current.user.nightscout_connection || Current.user.build_nightscout_connection
     @connection.url = connection_params[:url]
@@ -27,15 +27,22 @@ class NightscoutConnectionController < ApplicationController
     first_connection = @connection.new_record?
     @connection.assign_attributes(
       status: "ok", auth_kind: result.auth_kind, last_error: nil,
-      empty_source: result.empty_source?, timezone: result.timezone
+      empty_source: result.empty_source?, timezone: result.timezone,
+      # The probe just answered, so whatever the poll had been backing off from
+      # is over (SPEC §5.5).
+      consecutive_failures: 0
     )
     @connection.save!
 
-    # A brand new connection walks the history; an existing one only catches up.
+    # A brand new connection walks the history; an existing one only catches
+    # up, and deeply. Either depth would reach the whole gap — the window
+    # starts at the last *successful* sync — but only the deep one re-reads
+    # `profile.json`, and a connection that was just repaired is exactly where
+    # the basal schedule may have moved, or be a different instance's.
     if first_connection || !GlucoseReading.exists?
       BackfillJob.perform_later
     else
-      SyncNightscoutJob.perform_later
+      SyncNightscoutJob.perform_later("deep")
     end
 
     redirect_to profile_path, notice: notice_for(result)
@@ -43,6 +50,11 @@ class NightscoutConnectionController < ApplicationController
 
   # "Check again" on the empty diary, and "Refresh now" in Profile. Both only
   # ever enqueue work; the status dot reports what happened (SPEC §8.8).
+  #
+  # A person pressing this means "go and get everything I might have missed",
+  # so it asks for the deep sweep rather than the poll's quarter of an hour,
+  # and it clears the backoff: pressing it is also how you say "try again now"
+  # to an instance the poll has stood down from (SPEC §5.5).
   def refresh
     connection = Current.user.nightscout_connection
     if connection.nil?
@@ -50,10 +62,12 @@ class NightscoutConnectionController < ApplicationController
       return
     end
 
+    connection.update!(consecutive_failures: 0)
+
     if connection.empty_source? || connection.status != "ok"
       BackfillJob.perform_later
     else
-      SyncNightscoutJob.perform_later
+      SyncNightscoutJob.perform_later("deep")
     end
 
     redirect_back fallback_location: profile_path, notice: "Looking for new readings now."

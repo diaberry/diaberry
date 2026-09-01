@@ -106,19 +106,20 @@ class LoopLightTest < ActionDispatch::IntegrationTest
 
   # ---- Sidecar (SPEC §7.2) ------------------------------------------------
   #
-  # Nothing arrives between polls, so a loop's minutes called a healthy install
-  # dead ten minutes after every sync — red for most of the day, with nothing
-  # wrong. The thresholds follow the cadence that actually delivers.
+  # Nothing arrives between polls, so the thresholds follow the cadence that
+  # actually delivers. At five minutes that cadence is nearly the loop's own,
+  # and the light behaves the way Default's does — with room for one source
+  # cycle and one poll cycle before it worries.
 
-  test "a Sidecar install polled three hours ago is green, not red" do
+  test "a Sidecar install checked a poll ago is green" do
     @user.update!(source_mode: "sidecar")
-    reading_at 3.hours.ago
+    reading_at 12.minutes.ago
 
     get diary_path
 
     assert_select ".avatar-button[data-loop=green]"
     assert_select ".avatar-button[aria-label=?]",
-                  "Checked Nightscout 3 hours ago · Diaberry checks every 6 hours."
+                  "Checked Nightscout 12 minutes ago · Diaberry checks every 5 minutes."
     # The line above the card is for a source that has stopped, and this one
     # has not.
     assert_select ".status-line", count: 0
@@ -126,15 +127,16 @@ class LoopLightTest < ActionDispatch::IntegrationTest
 
   test "Sidecar turns amber on a missed poll and red on two" do
     @user.update!(source_mode: "sidecar")
-    reading_at 8.hours.ago
+    reading_at 16.minutes.ago
 
     get diary_path
     assert_select ".avatar-button[data-loop=amber]"
 
-    travel 6.hours
+    travel 10.minutes
     get diary_path
     assert_select ".avatar-button[data-loop=red]"
-    assert_select ".avatar-button[aria-label=?]", "Nothing from Nightscout since 06:30 · Diaberry checks every 6 hours"
+    assert_select ".avatar-button[aria-label=?]",
+                  "Nothing from Nightscout since 14:14 · Diaberry checks every 5 minutes"
   end
 
   # There is no loop in Sidecar. Naming one was naming a thing that does not
@@ -157,13 +159,13 @@ class LoopLightTest < ActionDispatch::IntegrationTest
 
   test "the Sidecar chip is the short form, and carries no cadence" do
     @user.update!(source_mode: "sidecar")
-    reading_at 3.hours.ago
+    reading_at 3.minutes.ago
 
     get profile_path
 
     # The cadence belongs in the tooltip, which has room for it; the chip sits
     # beside the tabs and does not.
-    assert_select ".chip--loop[data-loop=green]", text: "Checked 3 h ago"
+    assert_select ".chip--loop[data-loop=green]", text: "Checked 3 min ago"
   end
 
   private

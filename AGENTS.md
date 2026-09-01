@@ -1,6 +1,6 @@
 # Diaberry — instructions for agents working on this app
 
-Diaberry is a self-hosted, single-account diabetes diary: Ruby on Rails 8 + SQLite. It connects read-only to the user's own Nightscout instance, syncs readings and treatments on a slow schedule, and turns them into a diary, pattern insights, and clinic-grade printable reports. One person, one server, nothing leaves it.
+Diaberry is a self-hosted, single-account diabetes diary: Ruby on Rails 8 + SQLite. It connects read-only to the user's own Nightscout instance, polls readings and treatments every five minutes with a six-hourly deep sweep behind it, and turns them into a diary, pattern insights, and clinic-grade printable reports. One person, one server, nothing leaves it.
 
 ## The two documents
 

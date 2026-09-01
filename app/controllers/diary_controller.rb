@@ -10,8 +10,8 @@ class DiaryController < ApplicationController
     @backfill = Nightscout::Backfill.progress
     @library = Tag.ordered.to_a
 
-    # Data changes at most every six hours, so an unchanged diary comes back
-    # as a 304 rather than a re-render (SPEC §11.6).
+    # A poll changes at most one day's worth of rows, so an unchanged diary
+    # comes back as a 304 rather than a re-render (SPEC §11.6).
     fresh_when etag: [ @window.to_params, latest_stat_change, DayTag.maximum(:updated_at),
                        Current.user.updated_at, Current.user.counts_carbs?,
                        @selected&.date, @period.open?, @backfill,
