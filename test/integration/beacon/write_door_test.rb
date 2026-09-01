@@ -76,6 +76,63 @@ class Beacon::WriteDoorTest < ActionDispatch::IntegrationTest
     assert_equal 2, GlucoseReading.count
   end
 
+  # AndroidAPS sends the password as a Bearer, because the v2 handshake hands
+  # the pasted credential straight back rather than minting a JWT (SPEC §5.13).
+  # The Bearer is therefore the raw password, and this door takes it.
+  test "the raw password as a Bearer is accepted" do
+    post "/api/v1/entries.json", params: "[]",
+         headers: { "HTTP_AUTHORIZATION" => "Bearer #{@password}",
+                    "CONTENT_TYPE" => "application/json" }
+
+    assert_response :success
+  end
+
+  test "the hashed password as a Bearer is accepted too" do
+    post "/api/v1/entries.json", params: "[]",
+         headers: { "HTTP_AUTHORIZATION" => "Bearer #{Digest::SHA1.hexdigest(@password)}",
+                    "CONTENT_TYPE" => "application/json" }
+
+    assert_response :success
+  end
+
+  test "an empty Bearer is 401 and not an attempt at a password" do
+    post "/api/v1/entries.json", params: "[]",
+         headers: { "HTTP_AUTHORIZATION" => "Bearer ", "CONTENT_TYPE" => "application/json" }
+
+    assert_response :unauthorized
+  end
+
+  test "a Bearer is never read as a share token" do
+    _share, token = Share.mint!(name: "Mum", kind: "person")
+
+    get "/api/v1/entries.json", headers: { "HTTP_AUTHORIZATION" => "Bearer #{token}" }
+
+    assert_response :unauthorized
+  end
+
+  # AndroidAPS's opening move, every time its token cache is cold: an empty
+  # Bearer, the 401 it expects, the handshake, then the same request again.
+  # Ten cycles must not lock the address out - the handshake forgets the
+  # failure it just caused.
+  test "the empty-Bearer, handshake, retry dance never accumulates a lockout" do
+    12.times do
+      post "/api/v1/entries.json", params: "[]",
+           headers: { "HTTP_AUTHORIZATION" => "Bearer ", "CONTENT_TYPE" => "application/json" }
+      assert_response :unauthorized
+
+      get "/api/v2/authorization/request/#{@password}"
+      assert_response :success
+      assert_equal @password, body["token"], "the credential comes back as the Bearer to use"
+
+      @body = nil
+      post "/api/v1/entries.json", params: "[]",
+           headers: { "HTTP_AUTHORIZATION" => "Bearer #{@password}",
+                      "CONTENT_TYPE" => "application/json" }
+      assert_response :success
+      @body = nil
+    end
+  end
+
   test "ten failed secrets in a minute lock the address out for a minute" do
     10.times do
       post "/api/v1/entries.json", params: "[]", headers: header("deadbeef")

@@ -12,6 +12,7 @@ module Beacon
   # password is no good rather than left to think its data is landing.
   class WriteDoorController < DoorController
     include ServesCollections
+    include UploaderCredential
 
     # A path we do not implement is answered without asking for a password:
     # there is nothing behind it to protect, and a 401 would tell a follower
@@ -32,8 +33,17 @@ module Beacon
     # it checks is in the request itself.
     before_action :authenticate!, except: [ :not_found, :authorization_request ]
     after_action :note_the_fetch
-    rate_limit to: 300, within: 1.minute, by: -> { request.remote_ip },
-               with: -> { render_status(429, "Too Many Requests") }
+    # Two budgets for one address, chosen by what the request authenticated as
+    # (SPEC §5.16): an AndroidAPS first connect is one request per record and
+    # would spend 300 a minute in twenty seconds.
+    rate_limit to: UPLOADER_BUDGET, within: 1.minute, name: "uploader",
+               by: -> { request.remote_ip },
+               with: -> { render_status(429, "Too Many Requests") },
+               if: -> { @credential.present? }
+    rate_limit to: ANONYMOUS_BUDGET, within: 1.minute,
+               by: -> { request.remote_ip },
+               with: -> { render_status(429, "Too Many Requests") },
+               if: -> { @credential.nil? }
     # A share reading here is limited the way it is on the read door - per
     # share, so a household behind one router cannot lock each other out.
     #
@@ -125,7 +135,7 @@ module Beacon
     end
 
     def authenticate!
-      @credential = UploadCredential.authenticate(offered_secret)
+      @credential = uploader_credential
 
       # No upload password is not the end of it any more: a follower app that
       # discarded the path offers a share token instead (SPEC §5.14).
@@ -151,22 +161,12 @@ module Beacon
       FailureCounter.forget(request.remote_ip)
     end
 
-    def offered_secret
-      request.headers["api-secret"].presence || request.headers["API-SECRET"].presence ||
-        params[:secret].presence
-    end
-
     # `?token=` is Nightscout's own scheme and what xDrip4iOS appends; the raw
     # header is what nightguard sends on the calls it routes that way. Neither
     # is ever the upload password, which is only ever offered hashed (§6.6).
     def offered_share_token
       params[:token].presence ||
         request.headers["api-secret"].presence || request.headers["API-SECRET"].presence
-    end
-
-    def user_is_sidecar?
-      user = User.sole_user
-      user.present? && user.sidecar?
     end
 
     # A share needs an owner to serve, where an upload does not: the wizard's
@@ -179,11 +179,6 @@ module Beacon
     # Only what we actually served counts, the same rule as the read door.
     def note_the_fetch
       @share&.fetched! if response.successful?
-    end
-
-    def refuse
-      FailureCounter.hit!(request.remote_ip)
-      render_status(401, "Unauthorized", "description" => "Invalid/Missing")
     end
   end
 end
