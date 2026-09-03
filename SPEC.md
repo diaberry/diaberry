@@ -1353,6 +1353,71 @@ The reveal is a `POST` carrying the token in the query string (the middleware on
 - `/d/` names the screen the owner named, and reveals that share's `/b/` address and token.
 - A link of the *other* kind reads exactly like one that never existed: an invite cannot be opened as a setup page, and opening it as one does not spend it.
 
+### 8.11 Therapy (`/therapy`)
+
+The user runs a DIY closed loop. The loop app keeps its settings on the phone and **Diaberry cannot read them.** So this page is not a mirror of the pump: it is a sheet the user keeps by hand of the settings their loop runs on, plus a timeline of every change they made to it.
+
+The whole page is designed backwards from one gesture: *tap a setting row → a small sheet opens with the old value struck through → set the new value → one line of why → save → the row updates and a timeline entry is written.*
+
+Two consequences worth stating plainly:
+
+- **Nothing here syncs. Ever.** No pump read, no Nightscout pull, no reconciliation, and no pre-fill from an uploaded profile document — not for Trio, not for Loop, not for AndroidAPS. The value on screen is whatever the user last typed. (All three apps *do* upload a profile, and Loop's and AndroidAPS's carry their presets; a "fill this in from your phone" door could exist one day, and today it does not.)
+- **The timeline is the actual product.** The sheet exists so the timeline can be written cheaply. When a user asks *"what did I change before that good week"*, the timeline answers.
+
+**The tab exists only once an AID app is known.** `users.aid_app` nil is Sidecar mode, where Diaberry never learns what is behind the Nightscout it reads — so `shared/_tabs` skips `:therapy` and `TherapyController` redirects to the diary. There is nothing honest to put on the page.
+
+#### 8.11.1 The tree is data
+
+The sheet reproduces the loop app's own hierarchy, because the user's mental model is their phone's Settings screen. Names, grouping and order match each app's source exactly: `Insulin Sensitivities` not "Insulin Sensitiveness", `Skip Neutral Temps`, `Target Behavior` in US spelling, `Max UAM SMB Basal Minutes`. Read from source 2026-09-02 and written up in `docs/2.0/{trio,loop,aaps}-settings-tree.md`.
+
+One file per app under `app/models/therapy/trees/`, read by a small DSL (`Therapy::Tree`, `Therapy::Row`). **Adding a setting to track is adding one line there, and nothing else changes**: the sheet, the editors, the seed, the first-run gate and the timeline all read the tree. A tree is built once at boot and frozen.
+
+```ruby
+Trio = Tree.define(:trio, title: "Trio") do
+  section :devices, "Devices" do
+    group do
+      enum :pump, "Insulin Pump", options: [ … ]          # no default → class one
+      bool :smooth, "Smooth Glucose Value", default: false # default → pre-filled
+    end
+  end
+  section :algo, "Algorithm" do
+    group "Additionals", fold: true, note: "Most users do not need to adjust these." do … end
+  end
+  section :adjust, "Adjustments", presets: [ :adjustment, :temp_target ]
+  preset_template :adjustment, caption: "Adjustment", label: "Adjustment",
+                               placeholder: "Name it, like Sleep" do … end
+end
+```
+
+**Row types.** `num`, `bool`, `enum`, `boolnum`, `sched`, `text`, plus `range` and `sched … range: true`. Freestyle text was the first prototype and it was wrong: the user retyped the unit, could write `7U` or `7 u` or `7`, and the diffs became unreadable. **Every setting has a type, and the unit belongs to the setting, so the unit is never typed.**
+
+Row attributes: `unit`, `dec`, `step`, `min`, `max`, `options`, `default`, `child: true`; per group `fold:` and `note:`; per section `note:` and `presets:`.
+
+- **`unit: "@g"`** resolves to the user's glucose unit at format time, and `"@g/U"` to that unit per unit of insulin. It is also the marker that says *this number is a glucose value*, which is what makes its `default`, `min` and `max` **mg/dL in the tree** (§4.1) and its places and step follow the unit rather than the tree — 5.6 mmol/L is one decimal place stepping by 0.1, and 101 mg/dL is none stepping by 1. A test asserts every glucose value in every tree is a whole number of mg/dL, because a `default: 6.1` would be mmol/L that never got converted.
+- **Ratios stay ratios.** Trio stores and shows `Autosens Max 1.2`, `SMB Delivery Ratio 0.50`, `Noisy CGM Target Increase 1.3`. An earlier draft showed those as 120% / 50% / 130%; that was wrong. The user is copying numbers off a phone, so the sheet shows the phone's numbers.
+- **The Units row is cut from all three trees.** The sheet is in the user's own unit throughout, so the row would only repeat a Profile setting. A test asserts no tree has one.
+- **`range` is a real type**, not a single number drawn twice. Loop's Correction Range and AndroidAPS's Target are schedules of a low–high pair; Loop's Pre-Meal and Workout are single pairs. The designs drew single numbers; the sheet holds what the phone holds.
+
+**Three classes of row, and the class is not declared** — it falls out of whether the app ships a default at all:
+
+1. **No default survives the app's own onboarding.** The schedules, the delivery limits, the devices. Those values are provably the user's own, so the row is blank until they write it down, and the first run's gate counts them (§8.11.6). **Trio 12** (pump, CGM, insulin type, 4 schedules, 5 limits) · **Loop 13** (pump, CGM, insulin type, and all ten Therapy Settings rows — Loop's onboarding walks every one, so not one of them is a default anyone kept) · **AndroidAPS 13** (pump, BG source, insulin type, insulin curve, profile name, DIA, 4 schedules, patient type, max allowed bolus, max allowed carbs — the last three ship defaults and are asked anyway, because they scale everything else).
+2. **Shown once during the app's onboarding, pre-filled.** Very likely still the default.
+3. **Never shown until the user goes digging.** Almost certainly still the default.
+
+2 and 3 are the same row here: a default is a default. What separates them is only how much a change to one tells you, and that is the timeline's business rather than the sheet's. A `default:` of `false`, `0` or `nil` **is** a default — Trio's Max IOB ships at 0 on purpose, which delivers no SMBs at all, so it is class one for a different reason: its own onboarding step demands a number.
+
+**Sections.** Trio five (Devices · Therapy · Algorithm · Features · Adjustments), Loop four (Devices · Therapy Settings · Dosing and algorithm · Presets), AndroidAPS six (Devices · Profile · Loop and safety · OpenAPS SMB · Absorption · Temp Target presets). Deliberately out of scope everywhere: Notifications, User Interface, Services, watches, Shortcuts, Bolus Calculator, Wear, SMS, Protection — none of them shape glucose outcomes.
+
+**One folded group per app**, collapsed by default with a right-aligned note saying why: Trio's *Additionals*, Loop's *Algorithm Experiments*, AndroidAPS's *Dynamic ISF*.
+
+**Presets are not rows in the tree.** Trio's Adjustments screen lives on its home screen rather than under Settings, and its contents are objects the user built — so the preset section declares which `preset_template` kinds this app has, and the templates say what rows a new one is built with and what the add flow calls it. Trio has two kinds (Adjustment, Temporary Target), Loop one (Preset), AndroidAPS one (Temporary Target — it has no override presets at all). Every template row ships a default, so a new preset is never blank.
+
+Three app facts the trees encode that the docs disagree about:
+
+- **Loop has no DIA at all.** Insulin duration follows the chosen model — six hours for every rapid preset, five for Afrezza — so the user picks a model and never hours. Trio ships DIA 10 h as an editable number; AndroidAPS's is user-set with a 5 h floor and lives in the profile.
+- **AndroidAPS master ships the SMB family ON** — SMB, SMB-always, with-COB, with-low-TT, after-carbs, UAM — where older documentation says off. Its source comments literally say *"change from default false"*.
+- **AndroidAPS's therapy schedules are not settings.** They live in named profiles the user switches between with a percentage and a time shift, which is why a profile switch is a treatment at the Beacon door (§5.6) and why the Profile section carries a name row and says so in its note.
+
 ---
 
 ## 9. Insights catalogue

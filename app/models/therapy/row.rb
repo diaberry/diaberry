@@ -1,0 +1,107 @@
+module Therapy
+  # One row of the sheet: one setting the user copies off their phone
+  # (SPEC §8.11.1).
+  #
+  # Freestyle text was the first prototype and it was wrong — the user retyped
+  # the unit, could write `7U` or `7 u` or `7`, and the diffs became
+  # unreadable. **Every setting has a type, and the unit belongs to the
+  # setting, so the unit is never typed.**
+  #
+  # Three classes of row, and the class is not declared: it falls out of
+  # whether the loop app ships a default at all.
+  #
+  # 1. **No default survives** — the schedules, the delivery limits, the
+  #    devices. Those values are provably the user's own, so the row is blank
+  #    until they write it down, and the first run's gate counts them.
+  # 2. **Shown once during the app's own onboarding, pre-filled** — very
+  #    likely still the default.
+  # 3. **Never shown until the user goes digging** — almost certainly still the
+  #    default.
+  #
+  # 2 and 3 are the same row here: a default is a default. What separates them
+  # is only how much a change to one tells you, and that is the timeline's
+  # business rather than the sheet's.
+  class Row
+    TYPES = %w[num bool enum boolnum sched range text].freeze
+
+    # A unit written `@g` resolves to the user's glucose unit at format time,
+    # and `@g/U` to that unit per unit of insulin. It is the marker that says
+    # "this number is a glucose value", which is also what says its default and
+    # its bounds are stored in mg/dL (SPEC §4.1).
+    GLUCOSE = "@g".freeze
+
+    # The sentinel for "this app ships no default", which is not the same as a
+    # default of nil, false or zero — Trio's Max IOB ships at 0 on purpose.
+    NO_DEFAULT = :__none__
+
+    attr_reader :id, :name, :type, :unit, :options, :section
+
+    def initialize(id:, name:, type:, section:, unit: "", dec: 0, step: 1,
+                   min: nil, max: nil, options: nil, default: NO_DEFAULT,
+                   child: false, range: false)
+      raise ArgumentError, "#{type} is not a row type" unless TYPES.include?(type.to_s)
+
+      @id = id.to_s
+      @name = name
+      @type = type.to_s
+      @section = section.to_s
+      @unit = unit.to_s
+      @dec = dec
+      @step = step
+      @min = min
+      @max = max
+      @options = options&.map(&:to_s)&.freeze
+      @default = default
+      @child = child
+      @range = range
+      freeze
+    end
+
+    # `"therapy/basal"`. What the URL carries and what a `therapy_settings` row
+    # is keyed on, so it has to be stable — renaming a row id orphans its value.
+    def key = "#{section}/#{id}"
+
+    # Class one: the app ships nothing, so the user has to write it down, and
+    # the first run will not let them start tracking until they have (§8.11.6).
+    def class_one? = @default == NO_DEFAULT
+
+    # In the canonical unit: mg/dL for a glucose row, as written for the rest.
+    def default = class_one? ? nil : @default
+
+    def child? = @child
+
+    # A schedule whose value is a low–high pair rather than one number: Loop's
+    # Correction Range and AndroidAPS's Target (SPEC §8.11.1).
+    def range? = @range
+
+    def schedule? = type == "sched"
+
+    def glucose? = unit.start_with?(GLUCOSE)
+
+    # `"mmol/L"`, `"mg/dL/U"`, `"U/h"`, `""`.
+    def unit_label(units) = unit.sub(GLUCOSE, Glucose::Units.label(units))
+
+    # How many decimal places the editor rounds to. A glucose row's answer is
+    # the unit's, not the tree's: 5.6 mmol/L is one place and 101 mg/dL is none.
+    def dec_for(units)
+      return @dec unless glucose?
+      Glucose::Units.mgdl?(units) ? 0 : 1
+    end
+
+    # What one press of the stepper moves, in the unit on screen.
+    def step_for(units)
+      return @step unless glucose?
+      Glucose::Units.mgdl?(units) ? 1 : 0.1
+    end
+
+    def min_for(units) = bound(@min, units)
+    def max_for(units) = bound(@max, units)
+
+    private
+
+    def bound(value, units)
+      return value if value.nil? || !glucose?
+      Glucose::Units.display(value, units: units)
+    end
+  end
+end
