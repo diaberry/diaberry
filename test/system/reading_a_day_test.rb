@@ -294,6 +294,149 @@ class ReadingADayTest < ApplicationSystemTestCase
     travel_back
   end
 
+  # ---- the adjustments lane (SPEC §8.3.5) ------------------------------
+
+  # Four runs, arranged so the lane has to stack: an override with a temp
+  # target overlapping inside it, one in from the evening before, and one with
+  # no end time at the end of the day.
+  def seed_adjustments
+    midnight = @date.in_time_zone("UTC").beginning_of_day
+    Treatment.import([
+      { occurred_at: midnight - 90.minutes, day: @date - 1, kind: "override",
+        label: "Sleep", duration_min: 450.0, source_uid: "adj-sleep" },
+      { occurred_at: midnight + 600.minutes, day: @date, kind: "override",
+        label: "🔌 Charging", duration_min: 240.0, percentage: 130.0,
+        target_low: 90.0, target_high: 108.0, source_uid: "adj-charging" },
+      { occurred_at: midnight + 660.minutes, day: @date, kind: "temp_target",
+        label: "Walk", duration_min: 60.0, target_low: 144.0, target_high: 144.0,
+        source_uid: "adj-walk" },
+      { occurred_at: midnight + 1260.minutes, day: @date, kind: "override",
+        label: "Cruise", indefinite: true, source_uid: "adj-cruise" }
+    ])
+  end
+
+  # The card is the point of the lane: a pill on its own is a shape, and the
+  # hover is what makes it an explanation.
+  test "hovering a pill explains it, and the glucose readout gets out of the way" do
+    seed_adjustments
+    visit day_path(@date)
+
+    assert_selector ".adjust-lane__pill", count: 4, visible: :all
+    assert_no_selector "[data-adjust-tip]", visible: true
+
+    # Reading the trace first, so the test proves the card takes the readout
+    # away rather than finding it already absent.
+    hover_at(".chart--glucose", 0.5)
+    assert_selector "[data-chart='glucose'] .chart-tip:not(.chart-tip--adjust)", visible: true
+
+    charging = all(".adjust-lane__pill", visible: :all).find { it["data-adj-name"] == "🔌 Charging" }
+    charging.hover
+
+    within("[data-adjust-tip]") do
+      assert_text "ADJUSTMENT"
+      assert_text "🔌 Charging"
+      assert_text "10:00 am – 2:00 pm"
+      assert_text "Duration"
+      assert_text "4h"
+      assert_text "130% of usual"
+      assert_text "5.0–6.0 mmol/L"
+    end
+    # The pill wins: the trace's own card and crosshair are gone.
+    assert_no_selector "[data-chart='glucose'] .chart-tip:not(.chart-tip--adjust)", visible: true
+    assert_selector "[data-chart='glucose'] .chart-crosshair[hidden]", visible: :all
+  end
+
+  test "a run with no end time says so instead of claiming a duration" do
+    seed_adjustments
+    visit day_path(@date)
+
+    cruise = all(".adjust-lane__pill", visible: :all).find { it["data-adj-name"] == "Cruise" }
+    cruise.hover
+
+    within("[data-adjust-tip]") do
+      assert_text "9:00 pm onwards"
+      assert_text "no end time set"
+      assert_no_text "Duration"
+    end
+  end
+
+  test "the card opens leftwards rather than off the right of the plot" do
+    seed_adjustments
+    visit day_path(@date)
+
+    cruise = all(".adjust-lane__pill", visible: :all).find { it["data-adj-name"] == "Cruise" }
+    cruise.hover
+    assert_selector "[data-adjust-tip]", visible: true
+
+    measured = page.evaluate_script(<<~JS)
+      (() => {
+        const tip = document.querySelector("[data-adjust-tip]").getBoundingClientRect()
+        const plot = document.querySelector(".chart--glucose").getBoundingClientRect()
+        return { tipRight: tip.right, plotRight: plot.right }
+      })()
+    JS
+
+    assert_operator measured["tipRight"], :<=, measured["plotRight"] + 1,
+                    "a card at the end of the day should not run off the plot"
+  end
+
+  # Before this rule, mousing along the pills kept scrubbing glucose behind
+  # the card, which was the original complaint (Timeline.md §4).
+  test "the pointer below the plot reads nothing out of it" do
+    seed_adjustments
+    visit day_path(@date)
+
+    hover_at(".chart--glucose", 0.5)
+    assert_selector "[data-chart='glucose'] .chart-tip:not(.chart-tip--adjust)", visible: true
+
+    # The hour labels, which are inside the same block and below the plot.
+    find(".chart-block--laned .chart-hours").hover
+
+    assert_no_selector "[data-chart='glucose'] .chart-tip:not(.chart-tip--adjust)", visible: true
+  end
+
+  test "leaving the pill hands the scrub back" do
+    seed_adjustments
+    visit day_path(@date)
+
+    all(".adjust-lane__pill", visible: :all).first.hover
+    assert_selector "[data-adjust-tip]", visible: true
+
+    hover_at(".chart--glucose", 0.5)
+
+    assert_no_selector "[data-adjust-tip]", visible: true
+    assert_selector "[data-chart='glucose'] .chart-tip:not(.chart-tip--adjust)", visible: true
+  end
+
+  # No room for a card on a phone, so the scrub bar carries the name instead —
+  # and only on a day that has one, the same rule the IOB slot follows.
+  test "on a phone the scrub bar names the adjustment running at that minute" do
+    seed_adjustments
+    resize_to PHONE
+    visit day_path(@date)
+
+    # 11:30 am, inside Charging and inside Walk, where the later one wins.
+    hover_at(".chart--glucose", (46 + (690 / 1440.0) * 954) / 1000.0)
+
+    assert_selector ".scrub-bar", visible: true
+    within(".scrub-bar__stat--adjust") { assert_text "Walk" }
+
+    # And an hour later, when only Charging is still running.
+    hover_at(".chart--glucose", (46 + (780 / 1440.0) * 954) / 1000.0)
+    within(".scrub-bar__stat--adjust") { assert_text "Charging" }
+  end
+
+  test "a day with no adjustments has no lane and no slot for one" do
+    resize_to PHONE
+    visit day_path(@date)
+
+    assert_no_selector ".adjust-lane", visible: :all
+    assert_no_selector ".scrub-bar__stat--adjust", visible: :all
+
+    hover_at(".chart--glucose", 0.5)
+    assert_selector ".scrub-bar", visible: true
+  end
+
   private
 
   # Today, up to a few minutes ago.

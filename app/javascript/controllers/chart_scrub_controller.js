@@ -345,6 +345,24 @@ export default class extends Controller {
       const cob = board?.cob
       this.cobReadoutTarget.textContent = cob === null || cob === undefined ? "—" : `${Math.round(cob)} g`
     }
+    // On a phone there is no room for the hover card, so the name of whatever
+    // was running is the whole of it — and the name is the half that answers
+    // the question (SPEC §8.3.5).
+    if (this.hasAdjustReadoutTarget) {
+      this.adjustReadoutTarget.textContent = this.adjustmentAt(minute) ?? "—"
+    }
+  }
+
+  // The last adjustment to have started wins, the way the lane itself reads it:
+  // presets are activated one on top of another, and the newest is in force.
+  adjustmentAt(minute) {
+    let best = null
+    for (const [from, to, name] of this.adjustmentsValue) {
+      if (minute >= from && minute < to && (best === null || from >= best[0])) {
+        best = [from, name]
+      }
+    }
+    return best?.[1] ?? null
   }
 
   get compact() {
