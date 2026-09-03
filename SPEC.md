@@ -1491,6 +1491,11 @@ README covers: restoring, storing the boot secret (`SECRET_KEY_BASE`; `master.ke
 - **The sharing-failure status line** — *"Something is wrong on Diaberry's side…"* with a *Contact support* button. Deferred 2026-08-29: the server cannot see its own unreachability honestly, and there is no support destination to send anyone to (§7.2).
 - **Dark mode** — the design is a deliberate single (light, paper-warm) theme.
 - **True E2EE** — see §6.4; the README states the actual guarantees.
+- **AndroidAPS's running modes in the adjustments lane** (§8.3.5) — pump disconnected, suspended, open loop, LGS. They arrive as `OpenAPS Offline` treatments and stay `other`: they are a fact about the pump, not an instruction to the loop.
+- **Joining a lane pill to a Therapy preset**, or to the preset list inside an uploaded profile document (§8.3.5). Trio's overrides show the name and the duration the wire carries and nothing more.
+- **Before/after payoff lines under a Therapy timeline entry** ("time in range went from 61% to 68% in the fortnight after") — sketched and dropped for now.
+- **The adjustments lane on the printed report's day pages** (§8.7) — the report has no hover, so a pill there would be a shape with no explanation.
+- **A target band that follows a temp target** — the design reshapes the glucose plot's white band so its ceiling rises under a temp target. The pill and its card already say it, and a moving band is a second thing to learn on the chart people read most.
 
 **No longer out of scope**, as of 2.0: Diaberry **accepts uploads** (Default mode, §5.10) and **serves followers** (Default mode, §5.11). Both are read-only in the direction that matters — the write door takes what an AID sends and the read door hands it on, and neither ever reaches out to anything.
 

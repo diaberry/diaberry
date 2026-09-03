@@ -37,6 +37,13 @@ draw, and the chart is not there at all.
 They describe a day you have already had, and they are not a dose. Your pump or
 loop is the only thing that knows what is in you now.
 
+Under the day's glucose plot sits a thin row of dashed pills: every time you
+told your loop to behave differently — a temporary target, an override or a
+preset, a profile switch — spanning the hours it was running. Hover one and it
+says what it was and what it changed. It needs nothing from you: your loop
+already uploads these, and this is what turns a flat afternoon from a
+coincidence into something you did.
+
 ---
 
 ## Requirements
