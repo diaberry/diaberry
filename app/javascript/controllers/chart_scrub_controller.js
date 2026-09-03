@@ -17,11 +17,15 @@ const BOLUS_WINDOW_MIN = 15
 const BOLUS_REACH = 26
 const VERY_LOW_MGDL = 54
 const VERY_HIGH_MGDL = 250
+// Past this much of the way across the plot the adjustment card would run off
+// the right edge, so it opens leftwards instead.
+const ADJUST_TIP_FLIP_PCT = 72
+const ADJUST_TIP_GAP = 7
 
 export default class extends Controller {
   static targets = [
     "stack", "guide", "bar", "hint", "time", "glucose", "bolusReadout", "basalReadout",
-    "iobReadout", "cobReadout"
+    "iobReadout", "cobReadout", "adjustReadout"
   ]
   static values = {
     readings: { type: Array, default: [] },
@@ -34,6 +38,8 @@ export default class extends Controller {
     mmol: { type: Boolean, default: true },
     low: Number,
     high: Number,
+    // [start minute, end minute, name] per adjustment, for the phone's slot.
+    adjustments: { type: Array, default: [] },
     // Where today stops. The plot is a whole day wide, so on today the right of
     // it is a future with nothing in it to read (SPEC §8.3).
     cut: { type: Number, default: MINUTES }
@@ -44,6 +50,10 @@ export default class extends Controller {
   hover(event) {
     const block = event.currentTarget
     if (this.compact) return this.hide(block)
+    // The pill wins. While one is hovered the glucose crosshair and readout
+    // stay out of the way, because the card explaining the pill is the answer
+    // the pointer asked for (Timeline.md §4).
+    if (this.adjustHovered) return this.hide(block)
 
     const minute = this.minuteAt(event, block)
     if (minute === null) return this.hide(block)
@@ -197,10 +207,87 @@ export default class extends Controller {
 
   minuteAt(event, block) {
     const box = block.querySelector("svg.chart").getBoundingClientRect()
+    // The pointer only drives the readout while it is inside the plot. Below
+    // the plot's bottom edge — the pill lane, the hour labels — there is
+    // nothing to read, and before this rule mousing along the pills kept
+    // scrubbing glucose behind the card (Timeline.md §4).
+    if (event.clientY > box.bottom) return null
     const x = ((event.clientX - box.left) / box.width) * WIDTH
     if (x < GUTTER) return null
     const minute = Math.min(MINUTES - 1, Math.max(0, Math.round(((x - GUTTER) / PLOT) * MINUTES)))
     return minute > this.cutValue ? null : minute
+  }
+
+  // ---- the adjustments lane ---------------------------------------------
+
+  // Everything the card says was rendered onto the rect by the server. This
+  // reads attributes and builds text nodes; it fetches nothing and writes no
+  // markup (SPEC §7.3).
+  adjustEnter(event) {
+    const rect = event.currentTarget
+    const tip = this.adjustTip(rect)
+    if (!tip) return
+
+    tip.querySelector("[data-adjust-tip-family]").textContent = rect.dataset.adjFamily
+    tip.querySelector("[data-adjust-tip-name]").textContent = rect.dataset.adjName
+    tip.querySelector("[data-adjust-tip-when]").textContent = rect.dataset.adjWhen
+    this.fillMetrics(tip.querySelector("[data-adjust-tip-metrics]"), rect.dataset.adjRows)
+
+    // The pill's own left edge, as a fraction of the plot, so the card starts
+    // where the run started. Past 72% it would run off the right, so it flips
+    // to open leftwards instead.
+    const left = (parseFloat(rect.getAttribute("x")) / WIDTH) * 100
+    tip.style.left = `${left}%`
+    tip.style.top = `${this.adjustTipTop(rect)}px`
+    tip.style.transform = left > ADJUST_TIP_FLIP_PCT ? "translateX(-100%)" : "none"
+    tip.hidden = false
+
+    // The pill wins: the glucose readout behind the card goes, and stays gone
+    // until the pointer leaves the pill. Without the flag a pointermove landing
+    // on the block after this would put it straight back.
+    this.adjustHovered = true
+    const block = rect.closest(".chart-block")
+    if (block) this.hide(block)
+  }
+
+  adjustLeave(event) {
+    const tip = this.adjustTip(event.currentTarget)
+    if (tip) tip.hidden = true
+    this.adjustHovered = false
+  }
+
+  adjustTip(rect) {
+    return rect.closest(".chart-block")?.querySelector("[data-adjust-tip]")
+  }
+
+  // Under the row the pill sits in, so a card never covers the pill it explains
+  // — the lane's viewBox scales to the page, so the row's height has to be
+  // measured rather than assumed.
+  adjustTipTop(rect) {
+    const svg = rect.ownerSVGElement
+    const scale = svg.getBoundingClientRect().height / svg.viewBox.baseVal.height
+    const bottom = parseFloat(rect.getAttribute("y")) + parseFloat(rect.getAttribute("height"))
+    return bottom * scale + ADJUST_TIP_GAP
+  }
+
+  fillMetrics(container, json) {
+    container.replaceChildren()
+    let rows = []
+    try {
+      rows = JSON.parse(json ?? "[]")
+    } catch {
+      rows = []
+    }
+    for (const [label, value] of rows) {
+      const row = document.createElement("span")
+      row.className = "chart-tip__metric"
+      const name = document.createElement("span")
+      name.textContent = label
+      const number = document.createElement("span")
+      number.textContent = value
+      row.append(name, number)
+      container.append(row)
+    }
   }
 
   // ---- the phone's scrub bar --------------------------------------------
@@ -214,6 +301,9 @@ export default class extends Controller {
     if (!point) return
 
     const box = this.stackTarget.getBoundingClientRect()
+    // The same vertical bounds as the pointer, on the same reasoning: a finger
+    // below the stack has left the day (Timeline.md §4).
+    if (point.clientY > box.bottom) return this.clear()
     const x = ((point.clientX - box.left) / box.width) * WIDTH
     if (x < GUTTER) return this.clear()
 

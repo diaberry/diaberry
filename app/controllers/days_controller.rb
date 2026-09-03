@@ -22,6 +22,11 @@ class DaysController < ApplicationController
     # single day's worth of rows on one index, so it stays inside §11's rule
     # against multi-day raw reads.
     @onboard = Charts::OnBoardLane.new(@date, carbs: Current.user.counts_carbs?, marker: @marker)
+    # When the loop was told to behave differently (SPEC §8.3.5). Reads
+    # yesterday too, for the runs that cross midnight, plus one indexed lookup
+    # for a standing adjustment — the same shape of bounded read as the lane
+    # above it, so §11's rule holds.
+    @adjust = Charts::AdjustmentLane.new(@date, units: units, marker: @marker)
     @rail = Rail.new(Glucose::Aggregate.new([ @stat ].compact, days: 1), units: units,
                      insulin_label: "Insulin", carbs_label: "Carbs",
                      low: Current.user.low_mgdl, high: Current.user.high_mgdl)
@@ -36,10 +41,12 @@ class DaysController < ApplicationController
     # The on-board lane is the same shape of problem: `day_stats` knows nothing
     # about it, so a sync that lands the loop's first samples for this day would
     # otherwise be answered with the version that had no lane. Its etag reuses
-    # the rows already loaded and costs no query.
+    # the rows already loaded and costs no query, and the adjustments lane's
+    # etag is there for the same reason: an override landing or being cut short
+    # changes nothing else in this key.
     fresh_when etag: [ @date, @stat&.updated_at, DayTag.maximum(:updated_at),
                        Current.user.updated_at, Current.user.counts_carbs?,
-                       readings.length, @onboard.etag, install_banner_state,
+                       readings.length, @onboard.etag, @adjust.etag, install_banner_state,
                        Current.loop_light.etag,
                        params[:pick], params[:cal] ], public: false
   end

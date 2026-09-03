@@ -25,6 +25,15 @@
       </span>
     <% end %>
   <% end %>
+  <%# Same rule as the IOB slot: only on a day that has adjustments, because a
+      slot that could never say anything but a dash is worse than no slot. On a
+      phone this is the whole of the hover card — there is no room for one, and
+      the name is the half that answers the question (SPEC §8.3.5). %>
+  <% if adjustments %>
+    <span class="scrub-bar__stat scrub-bar__stat--adjust">
+      <span>adjustment</span><b data-chart-scrub-target="adjustReadout">—</b>
+    </span>
+  <% end %>
 </div>
 
 <span class="scrub-hint" data-chart-scrub-target="hint">Drag across the charts to read your day.</span>

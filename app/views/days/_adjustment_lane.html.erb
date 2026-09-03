@@ -1,0 +1,30 @@
+<%# The thin row of dashed pills between the glucose plot and the hour labels
+    (SPEC §8.3.5). It belongs to the graph, not to the labels: same x scale, so
+    a pill's edges line up with the clock.
+
+    Dashed on purpose. These are instructions to the loop, not measured data,
+    and dashed reads as "requested, not recorded" against the solid trace above
+    (Timeline.md §1). The resting and hover fills are CSS, so the hover costs
+    no JavaScript and no inline style.
+
+    Each rect carries everything its card says. The controller reads attributes
+    and never fetches. %>
+<div class="adjust-lane">
+  <svg class="adjust-lane__svg" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= adjust.height %>"
+       role="img" aria-label="Adjustments through the day">
+    <% adjust.pills.each do |pill| %>
+      <rect class="adjust-lane__pill"
+            x="<%= pill.x %>" y="<%= pill.y %>" width="<%= pill.width %>"
+            height="<%= pill.height %>" rx="<%= pill.rx %>"
+            data-adj-family="<%= pill.family_label %>"
+            data-adj-name="<%= pill.name %>"
+            data-adj-when="<%= pill.when_text %>"
+            data-adj-rows="<%= pill.rows.to_json %>"
+            data-action="mouseenter->chart-scrub#adjustEnter mouseleave->chart-scrub#adjustLeave">
+        <title><%= pill.family_label %> · <%= pill.name %>, <%= pill.when_text %></title>
+      </rect>
+    <% end %>
+  </svg>
+
+  <%= render "days/adjustment_tip" %>
+</div>

@@ -20,7 +20,7 @@
       </div>
 
       <% if @trace.any? %>
-        <%= render "days/charts", trace: @trace, bolus: @bolus, basal: @basal,
+        <%= render "days/charts", trace: @trace, bolus: @bolus, basal: @basal, adjust: @adjust,
               onboard: @onboard, marker: @marker, stale: Current.loop_light.stale? %>
       <% else %>
         <div class="empty-panel">

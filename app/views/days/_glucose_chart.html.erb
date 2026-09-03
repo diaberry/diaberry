@@ -1,4 +1,8 @@
-<div class="chart-block" data-chart="glucose"
+<%# `--laned` marks a day that has adjustments under the plot. Without them the
+    lane is not rendered at all and the hour labels tuck up under the trace —
+    absence of pills is the message (Timeline.md §1, §6). %>
+<div class="<%= class_names("chart-block", "chart-block--laned" => adjust.any?) %>"
+     data-chart="glucose"
      data-action="pointermove->chart-scrub#hover pointerleave->chart-scrub#leave">
   <div class="chart-block__head">
     <span>Glucose <b><%= Glucose::Units.label(trace.units) %></b></span>
@@ -64,5 +68,6 @@
   </svg>
 
   <%= render "days/chart_tip", kind: "glucose" %>
+  <%= render "days/adjustment_lane", adjust: adjust if adjust.any? %>
   <%= render "days/hour_labels" %>
 </div>

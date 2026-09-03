@@ -8,6 +8,7 @@
      data-chart-scrub-boluses-value="<%= bolus.samples.to_json %>"
      data-chart-scrub-basals-value="<%= basal.samples.to_json %>"
      data-chart-scrub-onboard-value="<%= (onboard.any? ? onboard.samples : []).to_json %>"
+     data-chart-scrub-adjustments-value="<%= adjust.samples.to_json %>"
      data-chart-scrub-carbs-value="<%= onboard.carbs?.to_s %>"
      data-chart-scrub-unit-value="<%= Glucose::Units.label(trace.units) %>"
      data-chart-scrub-mmol-value="<%= (!Glucose::Units.mgdl?(trace.units)).to_s %>"
@@ -15,7 +16,8 @@
      data-chart-scrub-high-value="<%= trace.high %>"
      data-chart-scrub-cut-value="<%= marker.cut_minute || Charts::DayGeometry::MINUTES %>">
 
-  <%= render "days/scrub_bar", onboard: onboard.any?, carbs: onboard.carbs? %>
+  <%= render "days/scrub_bar", onboard: onboard.any?, carbs: onboard.carbs?,
+        adjustments: adjust.any? %>
 
   <div class="day-charts__stack" data-chart-scrub-target="stack"
        data-action="pointermove->chart-scrub#move pointerleave->chart-scrub#clear
@@ -23,7 +25,8 @@
                     touchend->chart-scrub#clear">
     <span class="day-charts__guide" data-chart-scrub-target="guide" hidden></span>
 
-    <%= render "days/glucose_chart", trace: trace, marker: marker, stale: stale %>
+    <%= render "days/glucose_chart", trace: trace, marker: marker, stale: stale,
+          adjust: adjust %>
     <%# No samples, no lane: never an empty loop chart in front of someone on
         injections, or on a day before Diaberry was installed (SPEC §8.3.4). %>
     <%= render "days/onboard_chart", onboard: onboard, marker: marker, stale: stale if onboard.any? %>

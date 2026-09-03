@@ -294,6 +294,143 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select ".end-circle--stale", count: 1
   end
 
+  # ---- the adjustments lane (SPEC §8.3.5) ------------------------------
+
+  def adjustment(minute:, duration: 120, kind: "override", label: "Charging",
+                 day: @date, **extra)
+    { occurred_at: @midnight + minute.minutes, day: day, kind: kind, label: label,
+      duration_min: duration&.to_f,
+      source_uid: "adj-#{minute}-#{label}" }.merge(extra)
+  end
+
+  test "one dashed pill per adjustment, on the plot's own x scale" do
+    seed_day(treatments: [
+      adjustment(minute: 600, duration: 240, label: "Charging"),
+      adjustment(minute: 1020, duration: 60, label: "Walk", kind: "temp_target")
+    ])
+
+    get day_path(@date)
+
+    assert_response :success
+    assert_select "[data-chart='glucose'] .adjust-lane .adjust-lane__pill", 2
+    assert_select ".adjust-lane__pill[x=?]", Charts::DayGeometry.x(600).to_s
+    # Dashed on purpose: an instruction to the loop is not measured data.
+    assert_select ".adjust-lane__pill[stroke-dasharray]", 0,
+                  "the dash is CSS, so a hover costs no JavaScript"
+  end
+
+  test "each pill carries everything its card says" do
+    seed_day(treatments: [
+      adjustment(minute: 1320, duration: 90, label: "🌙 Sleep", percentage: 80.0,
+                 target_low: 100.0, target_high: 120.0)
+    ])
+
+    get day_path(@date)
+
+    pill = css_select(".adjust-lane__pill").sole
+    assert_equal "Adjustment", pill["data-adj-family"]
+    assert_equal "🌙 Sleep", pill["data-adj-name"]
+    assert_equal "10:00 – 11:30 pm", pill["data-adj-when"]
+    assert_equal [ [ "Duration", "1h 30m" ], [ "Insulin", "80% of usual" ],
+                   [ "Target", "5.5–6.7 mmol/L" ] ],
+                 JSON.parse(pill["data-adj-rows"])
+    assert_match "chart-scrub#adjustEnter", pill["data-action"]
+    assert_match "chart-scrub#adjustLeave", pill["data-action"]
+  end
+
+  test "the card is an empty shell in the glucose tooltip's family" do
+    seed_day(treatments: [ adjustment(minute: 600) ])
+
+    get day_path(@date)
+
+    assert_select ".adjust-lane .chart-tip.chart-tip--adjust[hidden]", 1
+    assert_select "[data-adjust-tip-family]", 1
+    assert_select "[data-adjust-tip-name]", 1
+    assert_select "[data-adjust-tip-when]", 1
+    assert_select "[data-adjust-tip-metrics]", 1
+  end
+
+  # Absence of pills is the message: no lane element at all, and the hour
+  # labels tuck up under the trace (Timeline.md §1, §6).
+  test "a day with no adjustments has no lane and tucks its hour labels up" do
+    seed_day(treatments: [ bolus(455, 6.0) ])
+
+    get day_path(@date)
+
+    assert_response :success
+    assert_select ".adjust-lane", 0
+    assert_select ".chart-block--laned", 0
+    assert_select ".chart-hours span", 8, "the labels are still there, and still eight"
+    assert_select ".day-charts[data-chart-scrub-adjustments-value=?]", "[]"
+  end
+
+  test "a run in from yesterday is clipped to the plot's left edge" do
+    seed_day(treatments: [
+      adjustment(minute: -90, duration: 450, label: "Sleep", day: @date - 1)
+    ])
+
+    get day_path(@date)
+
+    pill = css_select(".adjust-lane__pill").sole
+    assert_equal Charts::DayGeometry::GUTTER, pill["x"].to_f
+    assert_equal "12:00 – 6:00 am, from yesterday", pill["data-adj-when"]
+  end
+
+  test "a run with no end time reaches the right edge and says so" do
+    seed_day(treatments: [
+      adjustment(minute: 1260, duration: nil, indefinite: true, label: "Cruise")
+    ])
+
+    get day_path(@date)
+
+    pill = css_select(".adjust-lane__pill").sole
+    assert_equal Charts::DayGeometry::WIDTH,
+                 (pill["x"].to_f + pill["width"].to_f).round
+    assert_equal [ [ "Ends", "no end time set" ] ], JSON.parse(pill["data-adj-rows"])
+  end
+
+  test "the scrub bar gains an adjustment slot only on a day that has one" do
+    seed_day(treatments: [ adjustment(minute: 600, duration: 240, label: "Charging") ])
+
+    get day_path(@date)
+
+    assert_select ".scrub-bar__stat--adjust", 1
+    assert_select ".day-charts[data-chart-scrub-adjustments-value=?]",
+                  '[[600,840,"Charging"]]'
+
+    Treatment.delete_all
+    seed_day(treatments: [ bolus(455, 6.0) ])
+    get day_path(@date)
+
+    assert_select ".scrub-bar__stat--adjust", 0
+  end
+
+  # `day_stats` knows nothing about adjustments, so nothing else in the day's
+  # key would notice one landing (SPEC §8.3).
+  test "an adjustment landing changes the etag" do
+    seed_day
+    get day_path(@date)
+    before = response.headers["ETag"]
+
+    get day_path(@date), headers: { "If-None-Match" => before }
+    assert_response :not_modified
+
+    Treatment.import([ adjustment(minute: 600, duration: 240) ])
+    get day_path(@date), headers: { "If-None-Match" => before }
+
+    assert_response :success
+    assert_not_equal before, response.headers["ETag"]
+  end
+
+  test "a cancelled run of no length draws nothing" do
+    seed_day(treatments: [ adjustment(minute: 600, duration: 0, kind: "temp_target",
+                                      label: "Eating Soon") ])
+
+    get day_path(@date)
+
+    assert_select ".adjust-lane", 0
+  end
+
   test "the charts stack in the order glucose, on board, basal, bolus" do
     seed_today
 
