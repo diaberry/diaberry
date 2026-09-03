@@ -1,0 +1,35 @@
+<%# `＋ Add new` → the kinds this app actually has → a name → **Add it**
+    (SPEC §8.11.5). Three steps, each a state in the URL, so the flow survives
+    a back button and closes the change sheet on the way in. %>
+<span class="th-add">
+  <% if page.adding.nil? %>
+    <%= link_to "＋ Add new",
+          therapy_path(window_params.merge(section: section.id, add: "pick")),
+          class: "th-add__open" %>
+
+  <% elsif page.picking_kind? %>
+    <span class="th-add__row">
+      <% section.preset_kinds.each do |kind| %>
+        <%= link_to page.tree.preset_template(kind).label,
+              therapy_path(window_params.merge(section: section.id, add: kind)),
+              class: "chip" %>
+      <% end %>
+      <%= link_to "Cancel", therapy_path(window_params.merge(section: section.id)),
+            class: "th-add__cancel" %>
+    </span>
+
+  <% elsif page.naming %>
+    <%= form_with url: therapy_presets_path, class: "th-add__row" do %>
+      <%= hidden_field_tag "kind", page.naming.kind %>
+      <%= hidden_field_tag "section", section.id %>
+      <%# Named after what it is for rather than after itself: "Sleep", not
+          "Preset 1". %>
+      <%= text_field_tag "name", nil, class: "th-add__name", required: true,
+            placeholder: page.naming.placeholder, autofocus: true,
+            autocomplete: "off", aria: { label: page.naming.placeholder } %>
+      <%= submit_tag "Add it", class: "th-add__go" %>
+      <%= link_to "Cancel", therapy_path(window_params.merge(section: section.id)),
+            class: "th-add__cancel" %>
+    <% end %>
+  <% end %>
+</span>

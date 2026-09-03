@@ -1567,6 +1567,19 @@ The response is a **redirect**, not a turbo stream. The stream pattern exists to
 - **The origin takes no reason and cannot be removed**: it is where the record begins.
 - **Only one of these at a time, and opening any of them closes the change sheet.** The date and the removal confirm ride in `?edit=date-<id>` / `delete-<id>`, which is also what `Page#open_row` reads to close the sheet — so the rule is the URL's and needs no JavaScript. The reason editor is `inline_edit` and therefore client-side, so it is the one that does not close the sheet; it renders no extra chrome and competes with nothing.
 
+#### 8.11.5 Presets
+
+Trio's Adjustments screen lives on its home screen rather than under Settings, and its contents are **objects the user built** — so this section is not a fixed list of rows, and adding to it is adding a row to a table (§3.18).
+
+- **Each preset is a group**, captioned with the app's own word for it: `Adjustment · Sleep`, `Temp Target · Walk`, Loop's `Preset · Cruise`. "Adjustment", not "Override" — that is what Trio's UI calls them.
+- **`＋ Add new` → the kinds this app actually has → a name → Add it.** Three steps, each a state in `?add=` (`pick`, then the kind), so the flow survives a back button and closes the change sheet on the way in. Trio offers **Adjustment** and **Temporary Target**, Loop offers **Preset**, AndroidAPS offers **Temporary Target** and nothing else — it has no override presets at all. The name field is placeheld *"Name it, like Sleep"* or *"Name it, like Walk"*: a preset is named for what it is for.
+- **A new preset arrives with its template's rows at their template defaults, all of them `own`** — the user made this object, so every value in it is theirs by construction and none is a default standing in. Trio's adjustment is six rows (percentage of insulin needs, duration, override target, apply to ISF and CR, disable SMBs, and a child Custom Max SMB minutes), its temp target two; Loop's preset three; AndroidAPS's temp target two. Trio's adjustment **duration is an enum** — Indefinite · 30 min · 1 h · 2 h · 4 h · 8 h — not a number of minutes.
+- **Removal** is a `✕` on the caption row → inline *"Remove this preset?"* → **Remove**. The caption row holds a fixed height and the confirm's buttons are smaller than it, so **nothing below the caption moves** when the question appears — a system test measures the top of the rows before and after. Its settings go with it: they belong to the object, and the object is gone.
+- **A preset's rows are ordinary settings**, keyed `preset:<id>/<row>` off the preset's **id** so two presets called Sleep never collide, and they edit through the same change sheet as any other row — same editors, same two gates, same timeline entry.
+- **Neither adding nor removing a preset writes a timeline entry.** The timeline is a record of settings changing, and a preset that has never run has changed nothing. Worth revisiting: a preset is part of the behaviour the loop has available, and the timeline will never show that Sleep was created.
+
+The definitions live here and never leave the phone in either direction. When a preset actually *runs* it arrives at the Beacon door as a treatment and the day's adjustments lane draws it (§8.3.5) — and the two are deliberately **never joined**: the lane displays what the wire carries.
+
 #### 8.11.7 One formatter, one differ
 
 `Therapy::Value` is **the only place a therapy setting becomes a string** — the sheet's rows, the change sheet's struck-through old value, the timeline's deltas and the lines beneath them all go through it, so a row and its own history can never disagree about how a number reads.

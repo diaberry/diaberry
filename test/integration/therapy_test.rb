@@ -1074,6 +1074,238 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_nil @entry.reload.reason
   end
 
+  # ---- presets (SPEC §8.11.5) ------------------------------------------
+
+  def add_preset(kind:, name:, section: "adjust")
+    post therapy_presets_path, params: { kind: kind, name: name, section: section }
+  end
+
+  test "each app offers exactly the kinds of preset it has" do
+    sign_in_running("trio")
+    get therapy_path(section: "adjust", add: "pick")
+    assert_equal [ "Adjustment", "Temporary Target" ],
+                 css_select(".th-add__row .chip").map(&:text)
+
+    @user.update!(aid_app: "loop")
+    get therapy_path(section: "adjust", add: "pick")
+    assert_equal [ "Preset" ], css_select(".th-add__row .chip").map(&:text)
+
+    # AndroidAPS has no override presets at all.
+    @user.update!(aid_app: "androidaps")
+    get therapy_path(section: "adjust", add: "pick")
+    assert_equal [ "Temporary Target" ], css_select(".th-add__row .chip").map(&:text)
+  end
+
+  test "the add flow is three steps, each a state in the URL" do
+    sign_in_running("trio")
+
+    get therapy_path(section: "adjust")
+    assert_select ".th-add__open", text: "＋ Add new"
+    assert_select ".th-add__row", 0
+
+    get therapy_path(section: "adjust", add: "pick")
+    assert_select ".th-add__open", 0
+    assert_select ".th-add__row .chip", 2
+    assert_select ".th-add__name", 0
+
+    get therapy_path(section: "adjust", add: "temp_target")
+    assert_select ".th-add__name[placeholder=?]", "Name it, like Walk"
+    assert_select "input[name=kind][value=?]", "temp_target"
+    assert_select ".th-add__go[value=?]", "Add it"
+
+    get therapy_path(section: "adjust", add: "adjustment")
+    assert_select ".th-add__name[placeholder=?]", "Name it, like Sleep"
+  end
+
+  test "adding a preset builds it from its template, all of it the user's own" do
+    sign_in_running("trio")
+
+    add_preset(kind: "adjustment", name: "Sleep")
+
+    assert_redirected_to therapy_path(length: 14, section: "adjust")
+    preset = Therapy::Sheet.current.presets.sole
+    assert_equal "Sleep", preset.name
+    assert_equal "adjustment", preset.kind
+    assert_equal 6, preset.settings.count
+    assert preset.settings.all?(&:own?), "the user made this object, so it is all theirs"
+    assert_equal 100, preset.settings.first.data
+
+    follow_redirect!
+    assert_select ".th-group__caption", text: "Adjustment · Sleep"
+    assert_select ".th-row__name", text: "Percentage of insulin needs"
+    assert_select ".th-row__value", text: "100%"
+  end
+
+  test "a preset's caption uses the app's own word for it" do
+    sign_in_running("trio")
+    add_preset(kind: "adjustment", name: "Sleep")
+    add_preset(kind: "temp_target", name: "Walk")
+    get therapy_path(section: "adjust")
+    assert_equal [ "Adjustment · Sleep", "Temp Target · Walk" ],
+                 css_select(".th-group__caption").map(&:text)
+
+    @user.update!(aid_app: "loop")
+    add_preset(kind: "preset", name: "Cruise")
+    get therapy_path(section: "adjust")
+    assert_equal [ "Preset · Cruise" ], css_select(".th-group__caption").map(&:text)
+  end
+
+  test "presets keep the order they were added in" do
+    sign_in_running("trio")
+    %w[Sleep Cruise Charging].each { add_preset(kind: "adjustment", name: it) }
+
+    get therapy_path(section: "adjust")
+
+    assert_equal [ "Adjustment · Sleep", "Adjustment · Cruise", "Adjustment · Charging" ],
+                 css_select(".th-group__caption").map(&:text)
+  end
+
+  # A preset is part of the loop's behaviour options, not a setting changing —
+  # so nothing is logged either way (D13).
+  test "neither adding nor removing a preset writes a timeline entry" do
+    sign_in_running("trio")
+    Therapy::Sheet.current.update!(started_on: Current.today)
+
+    add_preset(kind: "adjustment", name: "Sleep")
+    assert_equal 0, Therapy::Sheet.current.entries.count
+
+    delete therapy_preset_path(Therapy::Sheet.current.presets.sole,
+                               section: "adjust")
+    assert_equal 0, Therapy::Sheet.current.entries.count
+  end
+
+  test "removing a preset asks first, on a row that does not move" do
+    sign_in_running("trio")
+    add_preset(kind: "adjustment", name: "Sleep")
+    preset = Therapy::Sheet.current.presets.sole
+
+    get therapy_path(section: "adjust")
+    assert_select ".th-group__drop", 1
+    assert_select ".th-group__confirm", 0
+
+    get therapy_path(section: "adjust", edit: "preset-#{preset.id}")
+    assert_select ".th-group__drop", 0
+    assert_select ".th-group__ask", text: "Remove this preset?"
+    assert_select ".th-group__confirm form[action^=?]", therapy_preset_path(preset)
+    # Its rows are still there while the question stands.
+    assert_select ".th-row__name", text: "Percentage of insulin needs"
+  end
+
+  test "removing a preset takes its rows and leaves the rest of the sheet" do
+    sign_in_running("trio")
+    add_preset(kind: "adjustment", name: "Sleep")
+    add_preset(kind: "temp_target", name: "Walk")
+    sheet = Therapy::Sheet.current
+    # `name` is encrypted non-deterministically, so it is never a query.
+    sleep_preset = sheet.presets.find { it.name == "Sleep" }
+
+    delete therapy_preset_path(sleep_preset, section: "adjust")
+
+    assert_redirected_to therapy_path(length: 14, section: "adjust")
+    assert_equal [ "Walk" ], sheet.presets.reload.map(&:name)
+    assert_equal 0, sheet.settings.where(therapy_preset_id: sleep_preset.id).count
+    # And the tree's own rows are untouched.
+    assert_equal 59, sheet.settings.where(therapy_preset_id: nil).count
+    assert_equal 1.2, sheet.setting("algo/asmax").data
+  end
+
+  # A preset's rows are ordinary settings, so they edit through the same sheet.
+  test "a preset's row opens the change sheet and saves like any other" do
+    sign_in_running("trio")
+    add_preset(kind: "adjustment", name: "Sleep")
+    preset = Therapy::Sheet.current.presets.sole
+    key = preset.setting_key("pct")
+
+    get therapy_path(section: "adjust", open: key)
+    assert_select ".th-open__name", text: "Percentage of insulin needs"
+    assert_select ".th-step__input[value=?]", "100"
+
+    patch therapy_setting_path(key: key), params: { value: "80", section: "adjust" }
+
+    assert_equal 80, Therapy::Sheet.current.setting(key).data
+    follow_redirect!
+    assert_select ".th-row__value", text: "80%"
+  end
+
+  test "a preset's boolnum and enum rows carry their own editors" do
+    sign_in_running("trio")
+    add_preset(kind: "adjustment", name: "Sleep")
+    preset = Therapy::Sheet.current.presets.sole
+
+    get therapy_path(section: "adjust", open: preset.setting_key("target"))
+    assert_select ".th-open__boolnum", 1
+
+    get therapy_path(section: "adjust", open: preset.setting_key("dur"))
+    assert_select ".th-open__chips .chip", 6
+    assert_select ".th-open__chips .chip", text: "30 min"
+  end
+
+  test "the section says None yet until there is one, and then says nothing" do
+    sign_in_running("trio")
+
+    get therapy_path
+    assert_select ".th-section__count", text: /None yet/
+
+    add_preset(kind: "temp_target", name: "Walk")
+    get therapy_path
+
+    assert_select ".th-section__count", text: /None yet/, count: 0
+  end
+
+  test "a preset with no name or an unknown kind is not made" do
+    sign_in_running("trio")
+
+    add_preset(kind: "adjustment", name: "   ")
+    assert_redirected_to therapy_path(length: 14, section: "adjust", add: "adjustment")
+    assert_equal 0, Therapy::Sheet.current.presets.count
+
+    # AndroidAPS has no adjustment presets, so it cannot be talked into one.
+    @user.update!(aid_app: "androidaps")
+    add_preset(kind: "adjustment", name: "Sleep")
+    assert_equal 0, Therapy::Sheet.current.presets.count
+    assert_redirected_to therapy_path(length: 14, section: "adjust", add: "pick")
+  end
+
+  test "another sheet's preset cannot be removed" do
+    sign_in_running("trio")
+    stray = Therapy::Sheet.create_for("loop").presets.create!(kind: "preset", name: "Theirs")
+
+    delete therapy_preset_path(stray)
+
+    assert_response :not_found
+    assert stray.reload.persisted?
+  end
+
+  test "a Sidecar user can neither add nor remove a preset" do
+    sign_in_running("trio")
+    add_preset(kind: "adjustment", name: "Sleep")
+    preset = Therapy::Sheet.current.presets.sole
+    @user.update!(aid_app: nil, source_mode: "sidecar")
+
+    add_preset(kind: "adjustment", name: "Another")
+    assert_redirected_to diary_path(length: 14)
+
+    delete therapy_preset_path(preset)
+    assert_redirected_to diary_path(length: 14)
+    assert_equal 1, Therapy::Sheet.find_by!(aid_app: "trio").presets.count
+  end
+
+  # Exactly one thing open at a time.
+  test "the add flow and a remove confirm each close the change sheet" do
+    sign_in_running("trio")
+    add_preset(kind: "adjustment", name: "Sleep")
+    preset = Therapy::Sheet.current.presets.sole
+    key = preset.setting_key("pct")
+
+    get therapy_path(section: "adjust", open: key, add: "pick")
+    assert_select ".th-sheet-open", 0
+    assert_select ".th-add__row .chip", 2
+
+    get therapy_path(section: "adjust", open: key, edit: "preset-#{preset.id}")
+    assert_select ".th-sheet-open", 0
+    assert_select ".th-group__ask", text: "Remove this preset?"
+  end
+
   private
 
   def row_values

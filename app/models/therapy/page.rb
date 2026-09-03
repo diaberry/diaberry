@@ -21,12 +21,15 @@ module Therapy
       def presets? = preset_kinds.any?
     end
 
-    Group = Struct.new(:key, :caption, :note, :fold, :open, :rows, :preset,
+    Group = Struct.new(:key, :caption, :note, :fold, :open, :rows, :preset, :removing,
                        keyword_init: true) do
       def fold? = !!fold
       def open? = !fold? || !!open
       def captioned? = caption.present?
       def preset? = preset.present?
+      # The caption row holds a fixed height and the confirm's buttons are
+      # smaller than it, so nothing below moves when the question appears.
+      def confirming_remove? = !!removing
     end
 
     Line = Struct.new(:key, :name, :value, :bare, :state, :child, :row, :setting, :open,
@@ -59,9 +62,26 @@ module Therapy
 
     def open_fold = @params[:fold].presence
 
-    # The row whose change sheet is open. Exactly one of this and an open
-    # timeline editor at a time: opening either closes the other.
-    def open_row = @params[:edit].present? ? nil : @params[:open].presence
+    # The row whose change sheet is open. Exactly one thing open at a time:
+    # a timeline editor, a preset's remove confirm or the add flow all close it.
+    def open_row
+      return nil if @params[:edit].present? || @params[:add].present?
+      @params[:open].presence
+    end
+
+    # The add flow, which is three steps and each is a state in the URL:
+    # nothing, `pick` for the kind chips, then the kind itself for the name.
+    def adding = @params[:add].presence
+
+    def picking_kind? = adding == "pick"
+
+    # The template being named, or nil if the add flow is not that far along.
+    # Not an endless method: a trailing `if` there would guard the definition
+    # rather than the body, and the method would simply never exist.
+    def naming
+      return nil if adding.blank?
+      tree.preset_template(adding)
+    end
 
     # Whether the timeline exists yet. Before it does, nothing is logged, so
     # the change sheet drops the reason, the date line and the warning: a
@@ -136,11 +156,14 @@ module Therapy
     end
 
     def preset_groups(_source)
+      removing = @params[:edit].to_s.delete_prefix("preset-")
+
       @presets.map do |preset|
         template = preset.template(tree)
         rows = Array(template&.rows).map { line_for(it, preset.setting_key(it.id)) }
         Group.new(key: "preset-#{preset.id}", caption: preset.caption(tree),
-                  fold: false, rows: rows, preset: preset)
+                  fold: false, rows: rows, preset: preset,
+                  removing: removing == preset.id.to_s)
       end
     end
 

@@ -873,4 +873,148 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   ensure
     travel_back
   end
+
+  # ---- presets (SPEC §8.11.5) -------------------------------------------
+
+  # Each step navigates, so each one is waited for: `click_on` takes what is on
+  # the page at that instant, and on a stale one "Adjustment" matches the
+  # section header rather than the chip.
+  def add_a_preset(kind, name)
+    click_on "＋ Add new"
+    assert_selector ".th-add__row .chip", minimum: 1
+    click_on kind
+    assert_selector ".th-add__name"
+    fill_in find(".th-add__name")["placeholder"], with: name
+    click_on "Add it"
+    # The caption is uppercased in CSS, so that is what the browser reads out.
+    assert_selector ".th-group__caption", text: /#{Regexp.escape(name)}/i
+  end
+
+  test "a preset is added by naming it, and arrives with its own rows" do
+    visit therapy_path(section: "adjust")
+
+    assert_selector ".th-section__count", text: "None yet"
+    add_a_preset("Adjustment", "Sleep")
+
+    assert_selector ".th-group__caption", text: /\AADJUSTMENT · SLEEP\z/
+    assert_selector ".th-row__name", text: "Percentage of insulin needs"
+    assert_selector ".th-row__name", text: "Custom Max SMB minutes"
+    assert_selector ".th-row", count: 6
+    assert_no_selector ".th-section__count", text: "None yet"
+  end
+
+  test "a temporary target is named for what it is for" do
+    visit therapy_path(section: "adjust")
+
+    click_on "＋ Add new"
+    assert_selector ".th-add__row .chip", minimum: 1
+    click_on "Temporary Target"
+
+    # Named for what it is for, and the hint says so in the app's own words.
+    assert_selector ".th-add__name[placeholder='Name it, like Walk']"
+    fill_in "Name it, like Walk", with: "Walk"
+    click_on "Add it"
+
+    assert_selector ".th-group__caption", text: /\ATEMP TARGET · WALK\z/
+    assert_selector ".th-row", count: 2
+    assert_selector ".th-row__value", text: "8.0 mmol/L"
+    assert_selector ".th-row__value", text: "60 min"
+  end
+
+  test "cancelling the add flow leaves nothing behind" do
+    visit therapy_path(section: "adjust")
+
+    click_on "＋ Add new"
+    assert_selector ".th-add__row .chip", minimum: 1
+    click_on "Adjustment"
+    assert_selector ".th-add__name"
+
+    click_on "Cancel"
+
+    assert_selector ".th-add__open", text: "＋ Add new"
+    assert_no_selector ".th-group__caption"
+    assert_equal 0, Therapy::Sheet.current.presets.count
+  end
+
+  # AndroidAPS has no override presets at all, so there is nothing to pick
+  # between — but the flow still asks, because the chip names what is coming.
+  test "AndroidAPS offers one kind of preset" do
+    @user.update!(aid_app: "androidaps")
+    visit therapy_path(section: "adjust")
+
+    click_on "＋ Add new"
+
+    assert_selector ".th-add__row .chip", count: 1
+    assert_selector ".th-add__row .chip", text: "Temporary Target"
+    assert_no_selector ".chip", text: "Adjustment"
+  end
+
+  test "Loop calls them presets" do
+    @user.update!(aid_app: "loop")
+    visit therapy_path(section: "adjust")
+
+    add_a_preset("Preset", "Cruise")
+
+    assert_selector ".th-group__caption", text: /\APRESET · CRUISE\z/
+    assert_selector ".th-row__name", text: "Overall Insulin Needs"
+    assert_selector ".th-row__name", text: "Target Range"
+  end
+
+  # The caption row holds a fixed height and the confirm's buttons are smaller
+  # than it, so nothing below moves when the question appears.
+  test "removing a preset asks first, and the rows below do not move" do
+    visit therapy_path(section: "adjust")
+    add_a_preset("Adjustment", "Sleep")
+    assert_selector ".th-row", count: 6
+
+    before = page.evaluate_script(
+      "document.querySelector('.th-rows').getBoundingClientRect().top"
+    )
+
+    find(".th-group__drop").click
+
+    assert_selector ".th-group__ask", text: "Remove this preset?"
+    after = page.evaluate_script(
+      "document.querySelector('.th-rows').getBoundingClientRect().top"
+    )
+    assert_in_delta before, after, 1, "the rows below the caption should not move"
+
+    click_on "Remove"
+
+    assert_no_selector ".th-group__caption"
+    assert_selector ".th-section__count", text: "None yet"
+    assert_equal 0, Therapy::Sheet.current.presets.count
+  end
+
+  test "cancelling the remove leaves the preset where it was" do
+    visit therapy_path(section: "adjust")
+    add_a_preset("Adjustment", "Sleep")
+
+    find(".th-group__drop").click
+    assert_selector ".th-group__ask"
+    within(".th-group__confirm") { click_on "Cancel" }
+
+    assert_selector ".th-group__caption", text: /\AADJUSTMENT · SLEEP\z/
+    assert_equal 1, Therapy::Sheet.current.presets.count
+  end
+
+  # A preset's rows are ordinary settings, so they edit through the same sheet.
+  test "a preset's row edits through the change sheet like any other" do
+    start_tracking
+    visit therapy_path(section: "adjust")
+    add_a_preset("Adjustment", "Sleep")
+
+    find(".th-row__tap", text: "Percentage of insulin needs").click
+
+    assert_selector ".th-open__name", text: "Percentage of insulin needs"
+    assert_selector ".th-open__was", text: "100%"
+    find(".th-step__input").set("80")
+    click_on "Save the change"
+
+    assert_selector ".th-row__value", text: "80%"
+    within(".th-log") do
+      assert_selector ".th-entry__name", text: "Percentage of insulin needs"
+      assert_selector ".th-entry__delta", text: "100 → 80%"
+    end
+  end
 end

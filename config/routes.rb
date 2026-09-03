@@ -62,6 +62,9 @@ Rails.application.routes.draw do
     # A timeline entry's reason and date, and removing one. No :create — an
     # entry is written by saving a setting, never by hand (SPEC §8.11.4).
     resources :changes, only: [ :update, :destroy ]
+    # The user's own preset groups (SPEC §8.11.5). No :update — a preset's rows
+    # are ordinary settings and edit through the change sheet like any other.
+    resources :presets, only: [ :create, :destroy ]
   end
 
   # /appointment reads better than /appointment_desk; the helper keeps the

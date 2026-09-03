@@ -24,6 +24,12 @@
       <% section.groups.each do |group| %>
         <%= render "therapy/group", group: group, section: section, page: page %>
       <% end %>
+
+      <%# Trio's Adjustments screen lives on its home screen, and its contents
+          are objects the user built — so this section is not a fixed list. %>
+      <% if section.presets? %>
+        <%= render "therapy/preset_add", section: section, page: page %>
+      <% end %>
     </div>
   <% end %>
 </div>

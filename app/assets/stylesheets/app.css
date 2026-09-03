@@ -2657,3 +2657,39 @@ a.th-day__date:hover{
 
 .th-cal--entry{margin:2px 0 4px}
 .th-cal__cell{display:contents}
+
+/* The user's own presets (SPEC §8.11.5). The caption row holds its height and
+   the confirm's buttons are smaller than it, so nothing below moves when the
+   question appears. */
+.pill--xs{padding:0 12px;height:22px;line-height:20px;font-size:12.5px}
+.th-group__drop{
+  flex:none;padding:0 2px;font-size:var(--fs-13);color:var(--ink-300);
+  text-decoration:none;transition:var(--transition-hover);
+}
+.th-group__drop:hover{color:var(--coral-500)}
+.th-group__confirm{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.th-group__ask{font-size:12.5px;color:var(--ink-400);white-space:nowrap}
+.th-group__form{display:contents}
+
+.th-add{display:flex;flex-direction:column;gap:10px;padding:2px 2px 0}
+.th-add__row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.th-add__open{
+  align-self:flex-start;font-size:14px;color:var(--green-700);text-decoration:none;
+}
+.th-add__name{
+  min-width:200px;font-family:var(--font-sans);font-size:var(--fs-15);
+  color:var(--ink-800);background:var(--paper-band);
+  border:var(--border-1) solid var(--warm-300);border-radius:var(--radius-md);
+  padding:9px 12px;
+}
+.th-add__name:focus{outline:none;border-color:var(--green-400);box-shadow:var(--shadow-focus)}
+.th-add__go{
+  appearance:none;cursor:pointer;background:var(--green-500);border:none;
+  border-radius:var(--radius-pill);padding:9px 18px;font-family:var(--font-sans);
+  font-size:14px;font-weight:var(--fw-semibold);color:var(--white);
+  transition:var(--transition-hover);
+}
+.th-add__go:hover{background:var(--green-700)}
+.th-add__cancel{
+  font-size:14px;color:var(--ink-400);text-decoration:none;white-space:nowrap;
+}
