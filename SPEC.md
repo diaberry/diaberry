@@ -1488,6 +1488,35 @@ Three app facts the trees encode that the docs disagree about:
 - **AndroidAPS master ships the SMB family ON** — SMB, SMB-always, with-COB, with-low-TT, after-carbs, UAM — where older documentation says off. Its source comments literally say *"change from default false"*.
 - **AndroidAPS's therapy schedules are not settings.** They live in named profiles the user switches between with a percentage and a time shift, which is why a profile switch is a treatment at the Beacon door (§5.6) and why the Profile section carries a name row and says so in its note.
 
+#### 8.11.2 One formatter, one differ
+
+`Therapy::Value` is **the only place a therapy setting becomes a string** — the sheet's rows, the change sheet's struck-through old value, the timeline's deltas and the lines beneath them all go through it, so a row and its own history can never disagree about how a number reads.
+
+`Value.format(row, value, units:)`:
+
+| type | reads |
+|---|---|
+| `num` | `7 U`, `0.70 U/h`, `55 min`, `20%` — **no space before a per-cent sign, one space before every other unit, and nothing at all for a ratio** (`1.2`) |
+| `bool` | `On` / `Off` |
+| `boolnum` | `On · 55 min` / `Off` — the number is only worth showing when the toggle is on |
+| `enum`, `text` | as they are, including an option the user typed under *Other…* |
+| `range` | `6.7–8.3 mmol/L`, en dash; a pair whose ends round to one number reads as that number |
+| `sched` | the collapsed preview: `0.70–0.90 U/h  |  6 segments`, or plainly `9 g/U` when there is one segment. Listing six values was unreadable at a glance. A range-valued schedule spans from its lowest low to its highest high |
+| nothing written down | `—` |
+
+- **Glucose resolves at format time**, so a value stored in mg/dL prints as mmol/L with nothing converted in the database (§4.1).
+- **`Value.bare`** is the same value with its unit left off, for the left-hand side of a delta: `30 → 90 min` says the unit once because both halves share it.
+- **`Value.same?`** is the honest test of *did this change* — the two values as the reader would see them. Two mg/dL values a hair apart are one number in mmol/L, and a change nobody can see is not a change, which is what stops a save from logging one.
+- **False and zero are values.** Only `blank` means nothing has been written down.
+
+`Therapy::Diff.delta(row, old, new, units:, first_write:)` gives the one line beside the setting's name, and `Diff.lines` the lines rendered underneath. Both are computed at render time from what the entry stored (§3.20).
+
+- Scalars: one line, `old → new`, with the unit once at the end.
+- **A schedule change is never old → new.** It is a segment's value changed (`07:30 · 5.3 → 5.0 mmol/L`), a start time moved (`07:30 → 08:00 · start moved`), a segment added (`added 12:30 · 0.80 U/h`) or one removed (`removed 12:30 · 0.80 U/h`) — or several at once, and then the delta is `3 segments changed` with each line beneath it. The most clinically important changes would otherwise be the least legible: *"0.70 · 0.85 · 0.80 · 0.90 · 0.85 · 0.75 → 0.70 · 0.85 · 0.80 · 0.90 · 0.85 · 0.80"* says nothing at all.
+- **A boundary that moved is one edit, not a removal and an addition.** A segment whose value is unchanged and whose start time is not is paired up and reported as a move, which is what the user actually did; whatever is left unpaired really was added or removed.
+- Lines come in the order of the times they concern.
+- `first_write: true` — a blank row getting a value after tracking began — reads `written down as 7 U`, because there is no old value to point at.
+
 ---
 
 ## 9. Insights catalogue
