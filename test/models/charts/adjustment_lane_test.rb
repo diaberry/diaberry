@@ -24,6 +24,45 @@ class Charts::AdjustmentLaneTest < ActiveSupport::TestCase
     Charts::AdjustmentLane.new(DAY, timezone: "UTC", rows: rows.flatten, units: units)
   end
 
+  # ---- the target band that follows the lane (SPEC §8.3.5) -------------
+
+  test "a run carrying a target is handed to the band, clipped to the day" do
+    runs = lane(
+      adjustment(kind: "temp_target", minute: 600, duration: 60, label: "Walk",
+                 target_low: 144.0, target_high: 144.0)
+    ).target_runs
+
+    assert_equal [ 600, 660, 144.0 ], runs.sole.to_h.values_at(:start_min, :end_min, :target_mgdl)
+  end
+
+  test "a run with no target of its own leaves the band alone" do
+    runs = lane(
+      adjustment(kind: "profile_switch", minute: 600, duration: 60, label: "Weekend",
+                 percentage: 80.0)
+    ).target_runs
+
+    assert_empty runs, "a percentage the loop was given is not a target it was given"
+  end
+
+  test "the high end of a range is the one the band follows" do
+    runs = lane(
+      adjustment(kind: "override", minute: 600, duration: 60, label: "Sleep",
+                 target_low: 100.0, target_high: 120.0)
+    ).target_runs
+
+    assert_equal 120.0, runs.sole.target_mgdl
+  end
+
+  test "a run in from yesterday hands the band a start of zero" do
+    runs = lane(
+      adjustment(kind: "temp_target", minute: -60, duration: 120, label: "Walk",
+                 day: DAY - 1, target_low: 144.0, target_high: 144.0)
+    ).target_runs
+
+    assert_equal 0, runs.sole.start_min
+    assert_equal 60, runs.sole.end_min
+  end
+
   # ---- geometry --------------------------------------------------------
 
   test "a pill spans the hours it ran, on the plot's own x scale" do

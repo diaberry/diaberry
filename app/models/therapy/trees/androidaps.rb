@@ -159,9 +159,7 @@ module Therapy
       end
 
       # AndroidAPS has no override presets at all, so the add flow offers one
-      # kind. Its shipped temp-target presets (Eating Soon, Activity, Hypo) are
-      # numbers in settings rather than objects the user built, so the sheet
-      # starts empty and the user adds the ones they actually use.
+      # kind.
       section :adjust, "Temp Target presets", presets: [ :temp_target ]
 
       preset_template :temp_target, caption: "Temp Target", label: "Temporary Target",
@@ -169,6 +167,16 @@ module Therapy
         num :tgt, "Target", unit: "@g", min: 72, max: 270, default: 144
         num :dur, "Duration", unit: "min", dec: 0, step: 15, min: 15, max: 480, default: 60
       end
+
+      # And these three are on every AndroidAPS phone, shipped as numbers in
+      # settings rather than as objects the user built (2026-09-03).
+      # A sheet that started at "None yet" was wrong about what the user's loop
+      # can already do — and these are the three temp targets an AAPS user
+      # actually reaches for. Removing one removes it for good: `Seed.ship`
+      # runs once, when the sheet is created, and never again.
+      ships_preset :temp_target, "Eating Soon", tgt: 90, dur: 45
+      ships_preset :temp_target, "Activity", tgt: 140, dur: 90
+      ships_preset :temp_target, "Hypo", tgt: 160, dur: 60
     end
   end
 end

@@ -25,20 +25,42 @@ module Charts
     # value greys.
     AGE_LEADS_FROM = 15
 
+    # How much clearance a moved ceiling keeps above the bottom of the range, so
+    # that a low temp target narrows the band rather than closing it: 1.5
+    # mmol/L, which is the design's number and is written here in mg/dL because
+    # everything on this chart is (SPEC §4.1).
+    MIN_CEILING_GAP_MGDL = 1.5 * Glucose::Units::MGDL_PER_MMOL
+
+    # The band is walked in five-minute steps, which is the sensor's own
+    # cadence: a boundary can only land where a reading could.
+    BAND_STEP_MIN = 5
+
     Point = Struct.new(:x, :y, :fill, :minute, :value_mgdl, keyword_init: true)
+
+    # One run of the target band at one ceiling. `moved` is the ones a temp
+    # target or a preset lifted or lowered, which are the ones that get an edge
+    # drawn along the top (SPEC §8.3.5).
+    BandSegment = Struct.new(:x, :y, :width, :height, :moved, keyword_init: true) do
+      def moved? = !!moved
+    end
 
     # The readout that sits against the now-marker on today.
     NowPill = Struct.new(:value, :qualifier, :fill, :age_leads, keyword_init: true)
 
     attr_reader :low, :high, :units
 
-    def initialize(readings, low:, high:, units:, timezone: Current.timezone, marker: nil)
+    # `targets:` are `Charts::AdjustmentLane::TargetRun`s — the hours the user
+    # told the loop to aim somewhere else. Empty everywhere but the daily view,
+    # where an empty list draws exactly the one full-width band it always drew.
+    def initialize(readings, low:, high:, units:, timezone: Current.timezone, marker: nil,
+                   targets: [])
       @readings = readings
       @low = low
       @high = high
       @units = units
       @timezone = timezone
       @marker = marker
+      @targets = targets
     end
 
     def points
@@ -112,6 +134,30 @@ module Charts
     def band_y = y(@high)
     def band_height = (y(@low) - y(@high)).round(1)
 
+    # The same band, in runs, because its ceiling follows a temp target
+    # (SPEC §8.3.5).
+    #
+    # An hour spent at 9 mmol/L during a walk you set an 8.0 target for is not
+    # a drift towards high: it is the number you asked for. The band says so by
+    # rising for exactly those hours and dropping back after, which is the one
+    # thing on this chart that answers "was I in range" — leaving it flat under
+    # a temp target makes it answer the wrong question.
+    #
+    # The floor never moves. Only the ceiling does, and only when a run
+    # carrying a target is in force: the latest one to have started wins,
+    # because presets are activated one on top of another.
+    def band_segments
+      @band_segments ||= build_band_segments
+    end
+
+    # A dashed line along the top of each moved run, so the raised ceiling
+    # reads as a boundary rather than as a step in a white shape.
+    def band_edges
+      band_segments.select(&:moved?).map do
+        { x1: it.x, x2: (it.x + it.width).round(1), y: it.y }
+      end
+    end
+
     # Dashed guides at the range edges and at the very-high threshold.
     def guide_lines
       [ @low, @high, Glucose::Buckets::VERY_HIGH_MGDL ].map do |value|
@@ -130,6 +176,46 @@ module Charts
     end
 
     private
+
+    def build_band_segments
+      segments = []
+      from = 0
+      ceiling = ceiling_at(0)
+
+      (BAND_STEP_MIN..DayGeometry::MINUTES).step(BAND_STEP_MIN) do |minute|
+        if minute == DayGeometry::MINUTES
+          segments << band_segment(from, minute, ceiling)
+          break
+        end
+
+        found = ceiling_at(minute)
+        next if found == ceiling
+
+        segments << band_segment(from, minute, ceiling)
+        from = minute
+        ceiling = found
+      end
+
+      segments
+    end
+
+    def band_segment(from, to, ceiling)
+      x = DayGeometry.x(from)
+      BandSegment.new(x: x, y: y(ceiling), width: (DayGeometry.x(to) - x).round(1),
+                      height: (y(@low) - y(ceiling)).round(1), moved: ceiling != @high)
+    end
+
+    # The target the loop was aiming at, plus half the width of the range the
+    # user reads by — a target with no room around it would draw a band too
+    # thin to see. Floored so that a low temp target narrows the band from the
+    # top rather than inverting it.
+    def ceiling_at(minute)
+      run = @targets.select { minute >= it.start_min && minute < it.end_min }
+                    .max_by(&:start_min)
+      return @high if run.nil?
+
+      [ @low + MIN_CEILING_GAP_MGDL, run.target_mgdl + (@high - @low) / 2.0 ].max
+    end
 
     # The newest reading there was, whether or not it fell inside the scale:
     # a sensor that has gone off the top is exactly the case the pill exists to

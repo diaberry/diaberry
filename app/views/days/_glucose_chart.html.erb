@@ -18,7 +18,18 @@
   <svg class="chart chart--glucose" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::DayTrace::HEIGHT %>"
        preserveAspectRatio="none" role="img" aria-label="Glucose through the day">
     <rect x="46" y="8" width="954" height="196" fill="var(--tint-cool)"/>
-    <rect x="46" y="<%= trace.band_y %>" width="954" height="<%= trace.band_height %>" fill="var(--white)"/>
+    <%# The band's ceiling follows a temp target, so it is drawn in runs rather
+        than as one rectangle: an hour spent where you asked the loop to aim is
+        not an hour out of range (SPEC §8.3.5). With no adjustments this is the
+        single full-width band it has always been. %>
+    <% trace.band_segments.each do |band| %>
+      <rect x="<%= band.x %>" y="<%= band.y %>" width="<%= band.width %>"
+            height="<%= band.height %>" fill="var(--white)"/>
+    <% end %>
+    <% trace.band_edges.each do |edge| %>
+      <line x1="<%= edge[:x1] %>" y1="<%= edge[:y] %>" x2="<%= edge[:x2] %>" y2="<%= edge[:y] %>"
+            stroke="var(--green-500)" stroke-width="1" stroke-dasharray="2 4"/>
+    <% end %>
 
     <% Charts::DayGeometry.grid_lines.each do |x| %>
       <line x1="<%= x %>" y1="8" x2="<%= x %>" y2="204" stroke="var(--border-hairline)" stroke-width="1"/>

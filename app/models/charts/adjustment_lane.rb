@@ -100,6 +100,24 @@ module Charts
       pills.map { [ it.start_min, it.end_min, it.name ] }
     end
 
+    # The target each run asked the loop to aim at, for the band that follows
+    # them (SPEC §8.3.5). Only the runs that carry one: a profile switch that
+    # moves a percentage and nothing else leaves the target where it was, and a
+    # band that shifted for it would be saying something the loop never said.
+    #
+    # The high end of a range is the one that matters, because it is the band's
+    # ceiling that moves. Trio and AndroidAPS send a single number as both ends.
+    def target_runs
+      @target_runs ||= drawable.filter_map do |treatment, start_min, end_min|
+        target = treatment.target_high || treatment.target_low
+        next if target.nil?
+
+        TargetRun.new(start_min: start_min.clamp(0, DayGeometry::MINUTES),
+                      end_min: end_min.clamp(0, DayGeometry::MINUTES),
+                      target_mgdl: target)
+      end
+    end
+
     # What was running at this minute, for the scrub bar's adjustment slot. The
     # latest one to have started wins: presets are activated one on top of
     # another, and the newest is the one in force.
@@ -107,6 +125,8 @@ module Charts
       pills.select { minute >= it.start_min && minute < it.end_min }
            .max_by(&:start_min)&.name
     end
+
+    TargetRun = Struct.new(:start_min, :end_min, :target_mgdl, keyword_init: true)
 
     Pill = Struct.new(:id, :x, :width, :row, :y, :height, :rx, :family_label, :name,
                       :when_text, :rows, :ends_row, :start_min, :end_min,

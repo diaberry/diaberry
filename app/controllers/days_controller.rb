@@ -13,8 +13,6 @@ class DaysController < ApplicationController
     # of it that has not happened yet is not data (SPEC §8.3).
     @marker = Charts::NowMarker.new(@date)
 
-    @trace = Charts::DayTrace.new(readings, low: Current.user.low_mgdl,
-                                  high: Current.user.high_mgdl, units: units, marker: @marker)
     @bolus = Charts::BolusBars.new(treatments)
     @basal = Charts::BasalPath.new(@date, temp_basals: treatments.select { it.kind == "temp_basal" })
     # What the loop said was on board, its own numbers (SPEC §5.8). Reads the
@@ -27,6 +25,13 @@ class DaysController < ApplicationController
     # for a standing adjustment — the same shape of bounded read as the lane
     # above it, so §11's rule holds.
     @adjust = Charts::AdjustmentLane.new(@date, units: units, marker: @marker)
+    # The trace is built after the lane because its target band follows the
+    # lane's runs: an hour you told the loop to aim higher for is drawn with a
+    # higher ceiling, so the band answers "was I in range" about the range that
+    # was actually in force (SPEC §8.3.5).
+    @trace = Charts::DayTrace.new(readings, low: Current.user.low_mgdl,
+                                  high: Current.user.high_mgdl, units: units, marker: @marker,
+                                  targets: @adjust.target_runs)
     @rail = Rail.new(Glucose::Aggregate.new([ @stat ].compact, days: 1), units: units,
                      insulin_label: "Insulin", carbs_label: "Carbs",
                      low: Current.user.low_mgdl, high: Current.user.high_mgdl)

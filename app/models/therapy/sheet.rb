@@ -32,6 +32,10 @@ module Therapy
     def self.create_for(app)
       sheet = create!(aid_app: app)
       Seed.fill(sheet)
+      # Once, here, and never again: a preset the app ships is on the user's
+      # phone from the day they installed it, and one they remove from the
+      # sheet must stay removed (§8.11.5).
+      Seed.ship(sheet)
       sheet
     rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
       # Two requests arriving together, which the unique index settles.

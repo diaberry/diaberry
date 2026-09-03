@@ -35,7 +35,14 @@ module Therapy
     PresetTemplate = Struct.new(:kind, :caption, :label, :placeholder, :rows,
                                 keyword_init: true)
 
-    attr_reader :aid_app, :title, :sections, :preset_templates
+    # A preset the **app itself** ships, created with the sheet rather than by
+    # the user (SPEC §8.11.5). Only AndroidAPS has any: Eating Soon, Activity
+    # and Hypo are on every AAPS phone, so a sheet that started at "None yet"
+    # was wrong about what the user's loop can do. `values` is keyed by row id
+    # and holds canonical values, mg/dL for a glucose row like everything else.
+    ShippedPreset = Struct.new(:kind, :name, :values, keyword_init: true)
+
+    attr_reader :aid_app, :title, :sections, :preset_templates, :shipped_presets
 
     def self.define(aid_app, title:, &block)
       Builder.new(aid_app, title).build(&block)
@@ -54,11 +61,12 @@ module Therapy
     # Built once at boot and frozen: a tree is the same for the life of the
     # process, so everything derived from it is worked out here rather than
     # memoised behind a lazy reader that a frozen object cannot write to.
-    def initialize(aid_app:, title:, sections:, preset_templates:)
+    def initialize(aid_app:, title:, sections:, preset_templates:, shipped_presets: [])
       @aid_app = aid_app.to_s
       @title = title
       @sections = sections.freeze
       @preset_templates = preset_templates.freeze
+      @shipped_presets = shipped_presets.freeze
       @rows = sections.flat_map(&:rows).freeze
       @groups = sections.flat_map(&:groups).freeze
       @by_key = @rows.index_by(&:key).freeze
@@ -89,12 +97,20 @@ module Therapy
         @title = title
         @sections = []
         @templates = []
+        @shipped = []
       end
 
       def build(&block)
         instance_eval(&block)
         Tree.new(aid_app: @aid_app, title: @title, sections: @sections,
-                 preset_templates: @templates)
+                 preset_templates: @templates, shipped_presets: @shipped)
+      end
+
+      # One preset the app ships with. Values are keyed by row id and any the
+      # line leaves out keep the template's default.
+      def ships_preset(kind, name, **values)
+        @shipped << ShippedPreset.new(kind: kind.to_s, name: name,
+                                      values: values.transform_keys(&:to_s).freeze)
       end
 
       def section(id, name, note: nil, presets: [])

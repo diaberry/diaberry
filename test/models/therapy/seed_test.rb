@@ -10,11 +10,16 @@ class Therapy::SeedTest < ActiveSupport::TestCase
       sheet = Therapy::Sheet.create_for(app)
       tree = Therapy::Tree.for(app)
 
-      assert_equal tree.rows.length, sheet.settings.count, app
+      # The tree's own rows, plus the rows of any preset the app ships —
+      # AndroidAPS's three temp targets, and nothing for the other two.
+      shipped_rows = tree.shipped_presets.sum { tree.preset_template(it.kind).rows.length }
+
+      assert_equal tree.rows.length + shipped_rows, sheet.settings.count, app
       assert_equal tree.class_one_rows.length, sheet.settings.blank_rows.count, app
       assert_equal tree.rows.length - tree.class_one_rows.length,
                    sheet.settings.on_defaults.count, app
-      assert_equal 0, sheet.settings.own.count, "#{app}: nothing is the user's own yet"
+      assert_equal shipped_rows, sheet.settings.own.count,
+                   "#{app}: nothing but a shipped preset is the user's own yet"
     end
   end
 
@@ -123,5 +128,45 @@ class Therapy::SeedTest < ActiveSupport::TestCase
     preset = sheet.presets.create!(kind: "preset", name: "Nothing")
     assert_equal 0, Therapy::Seed.fill_preset(preset)
     assert_equal 0, preset.settings.count
+  end
+end
+
+# The three temp targets on every AndroidAPS phone (2026-09-03). They
+# are numbers in settings rather than objects the user built, but a sheet that
+# said "None yet" was wrong about what the loop can already do.
+class Therapy::ShippedPresetsTest < ActiveSupport::TestCase
+  test "an AndroidAPS sheet ships Eating Soon, Activity and Hypo" do
+    sheet = Therapy::Sheet.create_for("androidaps")
+
+    assert_equal [ "Eating Soon", "Activity", "Hypo" ], sheet.presets.map(&:name)
+    assert sheet.presets.all? { it.kind == "temp_target" }
+    assert_equal [ 0, 1, 2 ], sheet.presets.map(&:position)
+  end
+
+  test "each ships the numbers AndroidAPS itself ships, and they are the user's own" do
+    sheet = Therapy::Sheet.create_for("androidaps")
+    values = sheet.presets.to_h do |preset|
+      [ preset.name, %w[tgt dur].map { sheet.setting(preset.setting_key(it)).data } ]
+    end
+
+    assert_equal({ "Eating Soon" => [ 90, 45 ], "Activity" => [ 140, 90 ],
+                   "Hypo" => [ 160, 60 ] }, values)
+    assert sheet.settings.where.not(therapy_preset_id: nil).all? { it.own? }
+  end
+
+  test "Trio and Loop ship none, because their apps ship none" do
+    assert_empty Therapy::Sheet.create_for("trio").presets
+    assert_empty Therapy::Sheet.create_for("loop").presets
+  end
+
+  # `Seed.fill` runs again whenever a row is added to a tree, so it must not be
+  # the thing that ships these.
+  test "a preset the user removes stays removed" do
+    sheet = Therapy::Sheet.create_for("androidaps")
+    sheet.presets.find { it.name == "Hypo" }.destroy!
+
+    Therapy::Seed.fill(sheet.reload)
+
+    assert_equal [ "Eating Soon", "Activity" ], sheet.reload.presets.map(&:name)
   end
 end

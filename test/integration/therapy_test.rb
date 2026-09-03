@@ -658,7 +658,11 @@ class TherapyTest < ActionDispatch::IntegrationTest
     notices = JSON.parse(css_select(".th-sheet-open").sole["data-therapy-editor-notices-value"])
     assert_equal "You changed Max IOB today. See what that does before changing more.",
                  notices[Current.today.iso8601]
-    assert_equal "You changed 2 settings today. See what that does before changing more.",
+    # A day that is not today says which day it was: "today" about last Tuesday
+    # would be the one sentence on the page that is not true (2026-09-03).
+    two_days_ago = I18n.l(Current.today - 2, format: "%-d %B %Y")
+    assert_equal "You changed 2 settings on #{two_days_ago}. " \
+                 "See what that does before changing more.",
                  notices[(Current.today - 2).iso8601]
     assert_not notices.key?((Current.today - 9).iso8601), "the origin is not a change"
     assert_equal Current.today.iso8601,
@@ -1259,10 +1263,12 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_redirected_to therapy_path(length: 14, section: "adjust", add: "adjustment")
     assert_equal 0, Therapy::Sheet.current.presets.count
 
-    # AndroidAPS has no adjustment presets, so it cannot be talked into one.
+    # AndroidAPS has no adjustment presets, so it cannot be talked into one —
+    # and the three temp targets it ships are still all it has (§8.11.5).
     @user.update!(aid_app: "androidaps")
     add_preset(kind: "adjustment", name: "Sleep")
-    assert_equal 0, Therapy::Sheet.current.presets.count
+    assert_equal 3, Therapy::Sheet.current.presets.count
+    assert Therapy::Sheet.current.presets.none? { it.kind == "adjustment" }
     assert_redirected_to therapy_path(length: 14, section: "adjust", add: "pick")
   end
 
@@ -1318,7 +1324,9 @@ class TherapyTest < ActionDispatch::IntegrationTest
   test "the gate counts the rows each app ships no default for" do
     sign_in_running("trio")
 
-    { "trio" => [ 12, 59 ], "loop" => [ 13, 17 ], "androidaps" => [ 13, 48 ] }
+    # The row counts include the six that AndroidAPS's three shipped temp
+    # targets bring with them; the gate counts class-one rows and is untouched.
+    { "trio" => [ 12, 59 ], "loop" => [ 13, 17 ], "androidaps" => [ 13, 54 ] }
       .each do |app, (gate, rows)|
       @user.update!(aid_app: app)
       label = User::AID_LABELS.fetch(app)

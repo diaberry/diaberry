@@ -45,11 +45,12 @@ module Therapy
 
     attr_reader :sheet, :tree, :units
 
-    def initialize(sheet, params: {}, units: nil)
+    def initialize(sheet, params: {}, units: nil, today: Current.today)
       @sheet = sheet
       @tree = sheet.tree
       @units = units || Current.user&.units
       @params = params
+      @today = today
       @settings = sheet.settings.to_a.index_by(&:key)
       @presets = sheet.presets.to_a
     end
@@ -133,19 +134,26 @@ module Therapy
     # strings on a year-old sheet.
     def same_day_notices
       @same_day_notices ||= sheet.entries.real_changes.group_by(&:changed_on)
-                                 .transform_keys(&:iso8601)
-                                 .transform_values { notice_for(it) }
+                                 .to_h { |date, entries| [ date.iso8601, notice_for(date, entries) ] }
     end
 
     private
 
-    def notice_for(entries)
+    # "today" only when the day being saved is today. Backdating onto a busy
+    # day is exactly the case this warning is for, and a line that said "today"
+    # about last Tuesday would be the one sentence on the page that is not true
+    # (2026-09-03).
+    def notice_for(date, entries)
       what = if entries.one?
         entries.sole.setting_name
       else
         "#{entries.length} settings"
       end
-      "You changed #{what} today. See what that does before changing more."
+      "You changed #{what} #{when_text(date)}. See what that does before changing more."
+    end
+
+    def when_text(date)
+      date == @today ? "today" : "on #{I18n.l(date, format: '%-d %B %Y')}"
     end
 
     def section_for(source)

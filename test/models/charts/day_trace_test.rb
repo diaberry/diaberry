@@ -11,8 +11,13 @@ class Charts::DayTraceTest < ActiveSupport::TestCase
     GlucoseReading.new(measured_at: @midnight + minute.minutes, value_mgdl: value, day: DAY)
   end
 
-  def trace(readings, units: "mmol")
-    Charts::DayTrace.new(readings, low: LOW, high: HIGH, units: units, timezone: "UTC")
+  def trace(readings, units: "mmol", targets: [])
+    Charts::DayTrace.new(readings, low: LOW, high: HIGH, units: units, timezone: "UTC",
+                         targets: targets)
+  end
+
+  def target_run(from, to, mgdl)
+    Charts::AdjustmentLane::TargetRun.new(start_min: from, end_min: to, target_mgdl: mgdl)
   end
 
   test "a reading lands at its own minute and value" do
@@ -211,5 +216,97 @@ class Charts::DayTraceTest < ActiveSupport::TestCase
     marker = Charts::NowMarker.new(at.to_date, today: NOW.to_date, timezone: "UTC")
     Charts::DayTrace.new(readings, low: 70.0, high: 180.0, units: "mmol",
                          timezone: "UTC", marker: marker)
+  end
+end
+
+# The target band follows a temp target (SPEC §8.3.5). An hour spent at 9
+# mmol/L during a walk you set an 8.0 target for is not a drift towards high:
+# it is the number you asked for, and the band is the one thing on this chart
+# that answers "was I in range".
+class Charts::DayTraceBandTest < Charts::DayTraceTest
+  test "a day with no adjustments draws the one band it always drew" do
+    band = trace([]).band_segments.sole
+
+    assert_equal Charts::DayGeometry.x(0), band.x
+    assert_in_delta Charts::DayGeometry.x(1440) - Charts::DayGeometry.x(0), band.width, 0.1
+    assert_equal trace([]).band_y, band.y
+    assert_equal trace([]).band_height, band.height
+    assert_not band.moved?
+    assert_empty trace([]).band_edges
+  end
+
+  test "a temp target lifts the ceiling for its own hours and drops it back" do
+    # 8.0 mmol/L for an hour from 10:00, against a 70-180 range.
+    subject = trace([], targets: [ target_run(600, 660, 144) ])
+    before, during, after = subject.band_segments
+
+    assert_equal 3, subject.band_segments.length
+    assert_equal [ false, true, false ], subject.band_segments.map(&:moved?)
+
+    assert_equal subject.band_y, before.y
+    assert_equal subject.band_y, after.y
+    # 144 + half of (180 - 70) = 199 mg/dL, which is above the range's own top.
+    assert_equal subject.y(199), during.y
+    assert_operator during.y, :<, before.y, "a raised ceiling sits higher on the chart"
+    # The floor never moves.
+    assert_in_delta subject.y(LOW), during.y + during.height, 0.05
+  end
+
+  test "the moved run starts and ends on the minutes the adjustment did" do
+    during = trace([], targets: [ target_run(600, 660, 144) ]).band_segments.second
+
+    assert_equal Charts::DayGeometry.x(600), during.x
+    assert_in_delta Charts::DayGeometry.x(660) - Charts::DayGeometry.x(600), during.width, 0.1
+  end
+
+  test "only a moved run gets an edge along its top" do
+    edge = trace([], targets: [ target_run(600, 660, 144) ]).band_edges.sole
+
+    assert_equal Charts::DayGeometry.x(600), edge[:x1]
+    assert_in_delta Charts::DayGeometry.x(660), edge[:x2], 0.1
+    assert_equal trace([], targets: [ target_run(600, 660, 144) ]).y(199), edge[:y]
+  end
+
+  test "a low temp target narrows the band from the top" do
+    # 3.0 mmol/L, an eating-soon target: 54 + half of (180 - 70) = 109, well
+    # under the range's own 180, so the band closes down rather than opening up.
+    subject = trace([], targets: [ target_run(600, 660, 54) ])
+    during = subject.band_segments.second
+
+    assert during.moved?
+    assert_equal subject.y(109), during.y
+    assert_operator during.y, :>, subject.band_y, "a lowered ceiling sits lower on the chart"
+    assert_operator during.height, :>, 0
+  end
+
+  test "a ceiling that would drop through the floor is held off it" do
+    # A narrow 70-100 range leaves only 15 mg/dL of half-width, so a target at
+    # the bottom of it would put the ceiling under the floor. It is held 1.5
+    # mmol/L above instead, and the band stays a band.
+    narrow = Charts::DayTrace.new([], low: 70.0, high: 100.0, units: "mmol", timezone: "UTC",
+                                  targets: [ target_run(600, 660, 70) ])
+    during = narrow.band_segments.second
+
+    assert during.moved?
+    assert_operator during.height, :>, 0
+    assert_in_delta narrow.y(70.0 + Charts::DayTrace::MIN_CEILING_GAP_MGDL), during.y, 0.05
+  end
+
+  test "the run that started latest is the one in force" do
+    subject = trace([], targets: [ target_run(600, 720, 144), target_run(630, 690, 108) ])
+
+    # 00:00, the first target, the second on top of it, the first again, then
+    # back to the range's own ceiling.
+    assert_equal [ false, true, true, true, false ], subject.band_segments.map(&:moved?)
+    assert_equal subject.y(163), subject.band_segments.third.y
+  end
+
+  test "a run reaching the end of the day leaves no segment after it" do
+    subject = trace([], targets: [ target_run(600, 1440, 144) ])
+
+    assert_equal 2, subject.band_segments.length
+    assert subject.band_segments.last.moved?
+    assert_in_delta Charts::DayGeometry.x(1440),
+                    subject.band_segments.last.x + subject.band_segments.last.width, 0.1
   end
 end

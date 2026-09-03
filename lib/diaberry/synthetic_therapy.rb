@@ -262,14 +262,10 @@ module Diaberry
               why: "Trying dynamic ISF after the forum thread." },
             { days_ago: 175, key: "profile/dia", from: 6, why: fiasp_tail }
           ],
-          presets: [
-            { kind: "temp_target", name: "Eating Soon",
-              values: { tgt: mgdl(5.0), dur: 45 } },
-            { kind: "temp_target", name: "Activity",
-              values: { tgt: mgdl(7.8), dur: 90 } },
-            { kind: "temp_target", name: "Hypo",
-              values: { tgt: mgdl(8.9), dur: 60 } }
-          ]
+          # None of its own: Eating Soon, Activity and Hypo are shipped with
+          # every AndroidAPS sheet (§8.11.5), which is the same three the
+          # design's AAPS page draws.
+          presets: []
         }
       end
     end
