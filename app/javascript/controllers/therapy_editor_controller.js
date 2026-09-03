@@ -22,13 +22,19 @@ const MINUTES_IN_DAY = 24 * 60
 export default class extends Controller {
   static targets = [
     "form", "save", "saveIdle", "whenDirty", "number", "other", "flag",
-    "schedule", "step", "from", "to", "template", "cancel"
+    "schedule", "step", "from", "to", "template", "cancel",
+    "saveWarn", "warning", "warningText", "calendar", "onDate", "dateToday",
+    "dateChosen", "dateLabel"
   ]
   static values = {
     dec: { type: Number, default: 0 },
     step: { type: Number, default: 1 },
     min: Number,
-    max: Number
+    max: Number,
+    today: String,
+    // One line per day that already carries a change, rendered by the server
+    // so the copy and the setting names never come from here.
+    notices: { type: Object, default: {} }
   }
 
   connect() {
@@ -43,10 +49,30 @@ export default class extends Controller {
   refresh() {
     const dirty = this.snapshot() !== this.baseline
     const valid = this.formTarget.checkValidity()
+    const ready = dirty && valid
+    const notice = this.notice()
 
-    this.saveTarget.hidden = !(dirty && valid)
-    this.saveIdleTarget.hidden = dirty && valid
+    // Three buttons, one shown. The coral one never blocks: it says "anyway"
+    // and saves — we recommend, the user decides.
+    this.saveIdleTarget.hidden = ready
+    this.saveTarget.hidden = !ready || !!notice
+    if (this.hasSaveWarnTarget) this.saveWarnTarget.hidden = !ready || !notice
+
+    if (this.hasWarningTarget) {
+      this.warningTarget.hidden = !(dirty && notice)
+      if (notice) this.warningTextTarget.textContent = notice
+    }
     this.whenDirtyTargets.forEach((element) => { element.hidden = !dirty })
+  }
+
+  // What the day being saved already carries, if anything.
+  notice() {
+    return this.noticesValue[this.chosenDate()] ?? null
+  }
+
+  chosenDate() {
+    const chosen = this.hasOnDateTarget ? this.onDateTarget.value : ""
+    return chosen || this.todayValue
   }
 
   // Everything the form would submit, in order. `FormData` skips a disabled or
@@ -70,6 +96,43 @@ export default class extends Controller {
     if (event.key !== "Escape") return
     event.preventDefault()
     if (this.hasCancelTarget) this.cancelTarget.click()
+  }
+
+  // ---- the date (SPEC §8.11.3) -------------------------------------------
+
+  // Today, stated as text rather than offered as a control — it is today
+  // almost every time. This is where the answer becomes no.
+  openCalendar(event) {
+    event.preventDefault()
+    this.calendarTarget.hidden = false
+  }
+
+  // A plain button rather than a link, so writing the date down does not
+  // navigate away from the value and the reason the user has typed.
+  pickDay(event) {
+    event.preventDefault()
+    const { date, label } = event.currentTarget.dataset
+
+    this.onDateTarget.value = date === this.todayValue ? "" : date
+    this.dateLabelTarget.textContent = label
+    this.showDateLine()
+    // Picking a day closes the calendar, which is the whole of the gesture.
+    this.calendarTarget.hidden = true
+    this.refresh()
+  }
+
+  pickToday(event) {
+    event.preventDefault()
+    this.onDateTarget.value = ""
+    this.showDateLine()
+    this.calendarTarget.hidden = true
+    this.refresh()
+  }
+
+  showDateLine() {
+    const backdated = this.onDateTarget.value !== ""
+    this.dateTodayTarget.hidden = backdated
+    this.dateChosenTarget.hidden = !backdated
   }
 
   // ---- the stepper -------------------------------------------------------

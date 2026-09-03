@@ -540,6 +540,172 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_equal 1.2, Therapy::Sheet.find_by!(aid_app: "trio").setting("algo/asmax").data
   end
 
+  # ---- the date, and the same-day warning (SPEC §8.11.3) ---------------
+
+  test "the date line and the warning only exist once tracking has started" do
+    sign_in_running("trio")
+
+    get therapy_path(section: "algo", open: "algo/asmax")
+    assert_select ".th-date", 0
+    assert_select ".th-warn", 0
+    assert_select ".th-open__save--warn", 0
+
+    Therapy::Sheet.current.update!(started_on: Current.today)
+    get therapy_path(section: "algo", open: "algo/asmax")
+
+    # All present, all hidden: you cannot date a change you have not made.
+    assert_select ".th-date[hidden]", 1
+    assert_select ".th-date", text: /Saved as today's change/
+    assert_select ".th-date__link", text: "It was earlier"
+    assert_select ".th-date__link", text: "Pick another day"
+    assert_select ".th-warn[hidden]", 1
+    assert_select ".th-open__save--warn[hidden]", text: "Save this change anyway"
+  end
+
+  # Its own frame, so stepping months cannot take the half-typed change sheet
+  # with it — and loaded with the sheet rather than lazily, because a month
+  # stepped before a lazy first response lands is overwritten by it.
+  test "the calendar is a frame of its own, there before it is asked for" do
+    sign_in_running("trio")
+    Therapy::Sheet.current.update!(started_on: Current.today)
+
+    get therapy_path(section: "algo", open: "algo/asmax")
+
+    frame = css_select("turbo-frame#therapy-calendar").sole
+    assert_nil frame["loading"]
+    # The window rides along, as it does in every link on this page.
+    assert_equal therapy_calendar_path(length: 14), frame["src"]
+    assert_select ".th-cal[hidden]", 1
+  end
+
+  test "the calendar is the app's own month grid, with the future out of reach" do
+    sign_in_running("trio")
+    travel_to Time.utc(2026, 9, 3, 12)
+
+    get therapy_calendar_path
+
+    assert_response :success
+    assert_select "turbo-frame#therapy-calendar", 1
+    assert_select ".th-cal__month", text: "September 2026"
+    assert_select ".mini-calendar__head", 7
+    # A setting cannot have been changed tomorrow.
+    assert_select ".mini-calendar button[disabled]", 27
+    assert_select ".mini-calendar button[data-date='2026-09-03']", 1
+    assert_select ".mini-calendar button[data-date='2026-09-04']", 0
+    assert_select ".th-cal__today", text: "It was today after all"
+    # Never the browser's own date input.
+    assert_select "input[type=date]", 0
+  ensure
+    travel_back
+  end
+
+  test "a day carries the words the date line will show" do
+    sign_in_running("trio")
+    travel_to Time.utc(2026, 9, 3, 12)
+
+    get therapy_calendar_path(cal: "2026-08")
+
+    cell = css_select(".mini-calendar button[data-date='2026-08-14']").sole
+    assert_equal "14 August 2026", cell["data-label"]
+    assert_select ".th-cal__month", text: "August 2026"
+  ensure
+    travel_back
+  end
+
+  test "the month steppers stop at this month and stay inside the frame" do
+    sign_in_running("trio")
+    travel_to Time.utc(2026, 9, 3, 12)
+
+    get therapy_calendar_path
+    assert_select ".month-step[href]", 1, "only the earlier month is reachable"
+    assert_select ".month-step--spent", 1
+
+    get therapy_calendar_path(cal: "2026-08")
+    assert_select ".month-step[href]", 2
+    assert_select ".month-step--spent", 0
+  ensure
+    travel_back
+  end
+
+  test "a Sidecar user has no calendar either" do
+    sign_in_running(nil)
+
+    get therapy_calendar_path
+
+    assert_redirected_to diary_path(length: 14)
+  end
+
+  # One line per day that already carries a change, all rendered, and the
+  # editor picks the one for the day being saved.
+  test "the sheet carries a warning for every day that already has a change" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    sheet.update!(started_on: Current.today)
+    sheet.entries.create!(kind: "change", setting_key: "therapy/iob",
+                          setting_name: "Max IOB", changed_on: Current.today,
+                          old_value: JSON.dump(0), new_value: JSON.dump(3))
+    sheet.entries.create!(kind: "change", setting_key: "algo/uam",
+                          setting_name: "Enable UAM", changed_on: Current.today - 2,
+                          old_value: JSON.dump(false), new_value: JSON.dump(true))
+    sheet.entries.create!(kind: "change", setting_key: "algo/asmin",
+                          setting_name: "Autosens Min", changed_on: Current.today - 2,
+                          old_value: JSON.dump(0.7), new_value: JSON.dump(0.6))
+    # Starting to track is not something the user did to a setting.
+    sheet.entries.create!(kind: "origin", changed_on: Current.today - 9)
+
+    get therapy_path(section: "algo", open: "algo/asmax")
+
+    notices = JSON.parse(css_select(".th-sheet-open").sole["data-therapy-editor-notices-value"])
+    assert_equal "You changed Max IOB today. See what that does before changing more.",
+                 notices[Current.today.iso8601]
+    assert_equal "You changed 2 settings today. See what that does before changing more.",
+                 notices[(Current.today - 2).iso8601]
+    assert_not notices.key?((Current.today - 9).iso8601), "the origin is not a change"
+    assert_equal Current.today.iso8601,
+                 css_select(".th-sheet-open").sole["data-therapy-editor-today-value"]
+  end
+
+  test "a sheet with nothing logged carries no warnings at all" do
+    sign_in_running("trio")
+    Therapy::Sheet.current.update!(started_on: Current.today)
+
+    get therapy_path(section: "algo", open: "algo/asmax")
+
+    assert_equal({}, JSON.parse(css_select(".th-sheet-open")
+                                  .sole["data-therapy-editor-notices-value"]))
+  end
+
+  test "a backdated save is filed on the day the user chose" do
+    sign_in_running("trio")
+    Therapy::Sheet.current.update!(started_on: Current.today - 30)
+
+    patch therapy_setting_path(key: "algo/smbmin"),
+          params: { value: "90", on: (Current.today - 20).iso8601 }
+
+    setting = Therapy::Sheet.current.setting("algo/smbmin")
+    assert_equal Current.today - 20, setting.changed_on
+    assert_equal Current.today - 20, Therapy::Sheet.current.entries.sole.changed_on
+  end
+
+  test "a day that has not happened is read as today rather than refused" do
+    sign_in_running("trio")
+    Therapy::Sheet.current.update!(started_on: Current.today)
+
+    patch therapy_setting_path(key: "algo/smbmin"),
+          params: { value: "90", on: (Current.today + 5).iso8601 }
+
+    assert_equal Current.today, Therapy::Sheet.current.entries.sole.changed_on
+  end
+
+  test "a date that is not a date is read as today" do
+    sign_in_running("trio")
+    Therapy::Sheet.current.update!(started_on: Current.today)
+
+    patch therapy_setting_path(key: "algo/smbmin"), params: { value: "90", on: "not-a-day" }
+
+    assert_equal Current.today, Therapy::Sheet.current.entries.sole.changed_on
+  end
+
   private
 
   def row_values

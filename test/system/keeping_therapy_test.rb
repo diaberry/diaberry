@@ -444,4 +444,179 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_equal 1.3, Therapy::Sheet.current.setting("algo/asmax").data
     assert_equal 0, Therapy::Sheet.current.entries.count
   end
+
+  # ---- the date and the same-day warning (SPEC §8.11.3) -----------------
+
+  test "the date line reads as today until the answer is no" do
+    start_tracking
+    visit therapy_path(section: "algo", open: "algo/asmax")
+
+    assert_no_selector ".th-date", visible: true
+    find(".th-step__nudge", text: "＋").click
+
+    assert_selector ".th-date", visible: true, text: "Saved as today's change."
+    assert_no_selector ".th-cal", visible: true
+
+    click_on "It was earlier"
+
+    assert_selector ".th-cal", visible: true
+    assert_selector ".mini-calendar button", minimum: 28
+    # Never the browser's own date input.
+    assert_no_selector "input[type=date]"
+  end
+
+  test "picking a day closes the calendar and says which day" do
+    start_tracking
+    travel_to Time.utc(2026, 9, 3, 12)
+    visit therapy_path(section: "algo", open: "algo/asmax")
+
+    find(".th-step__nudge", text: "＋").click
+    click_on "It was earlier"
+    find(".month-step[aria-label='Earlier month']").click
+
+    assert_selector ".th-cal__month", text: "August 2026"
+    find(".mini-calendar button[data-date='2026-08-14']").click
+
+    assert_no_selector ".th-cal", visible: true
+    assert_selector ".th-date", text: "Saved as 14 August 2026."
+    assert_no_selector ".th-date", text: "Saved as today's change."
+  ensure
+    travel_back
+  end
+
+  # Stepping months must not take the half-typed change with it, which is the
+  # whole reason the calendar is a frame of its own.
+  test "the calendar keeps the value and the reason typed beside it" do
+    start_tracking
+    visit therapy_path(section: "algo", open: "algo/smbmin")
+
+    find(".th-step__input").set("90")
+    fill_in "Because…", with: "SMBs too timid after meals."
+    click_on "It was earlier"
+    find(".month-step[aria-label='Earlier month']").click
+    assert_selector ".mini-calendar button", minimum: 28
+
+    assert_equal "90", find(".th-step__input").value
+    assert_equal "SMBs too timid after meals.", find(".th-open__why").value
+  end
+
+  test "it was today after all puts the line back" do
+    start_tracking
+    travel_to Time.utc(2026, 9, 3, 12)
+    visit therapy_path(section: "algo", open: "algo/asmax")
+
+    find(".th-step__nudge", text: "＋").click
+    click_on "It was earlier"
+    find(".mini-calendar button[data-date='2026-09-01']").click
+    assert_selector ".th-date", text: "Saved as 1 September 2026."
+
+    click_on "Pick another day"
+    click_on "It was today after all"
+
+    assert_selector ".th-date", text: "Saved as today's change."
+    assert_no_selector ".th-cal", visible: true
+  ensure
+    travel_back
+  end
+
+  test "a backdated change is filed on the day that was chosen" do
+    start_tracking
+    travel_to Time.utc(2026, 9, 3, 12)
+    visit therapy_path(section: "algo", open: "algo/smbmin")
+
+    find(".th-step__input").set("90")
+    click_on "It was earlier"
+    find(".month-step[aria-label='Earlier month']").click
+    find(".mini-calendar button[data-date='2026-08-14']").click
+    click_on "Save the change"
+
+    assert_selector ".th-row__value", text: "90 min"
+    entry = Therapy::Sheet.current.entries.sole
+    assert_equal Date.new(2026, 8, 14), entry.changed_on
+    assert_equal Date.new(2026, 8, 14), Therapy::Sheet.current.setting("algo/smbmin").changed_on
+  ensure
+    travel_back
+  end
+
+  # We recommend; the user decides. The notice never blocks.
+  test "a second change the same day is warned about and still saves" do
+    start_tracking
+    visit therapy_path(section: "algo", open: "algo/smbmin")
+    find(".th-step__input").set("90")
+    click_on "Save the change"
+    assert_selector ".th-row__value", text: "90 min"
+
+    find(".th-row__tap", text: "Autosens Max").click
+    assert_no_selector ".th-warn", visible: true
+
+    find(".th-step__nudge", text: "＋").click
+
+    assert_selector ".th-warn",
+                    text: "You changed Max SMB Basal Minutes today. " \
+                          "See what that does before changing more."
+    assert_selector ".th-open__save--warn", text: "Save this change anyway"
+    assert_no_selector "[data-therapy-editor-target='save']", visible: true
+
+    click_on "Save this change anyway"
+
+    assert_selector ".th-row__value", text: "1.3"
+    assert_equal 2, Therapy::Sheet.current.entries.count
+  end
+
+  test "two changes on a day make the warning count them" do
+    start_tracking
+    sheet = Therapy::Sheet.current
+    [ [ "therapy/iob", "Max IOB" ], [ "algo/uam", "Enable UAM" ] ].each do |key, name|
+      sheet.entries.create!(kind: "change", setting_key: key, setting_name: name,
+                            changed_on: Date.current, old_value: JSON.dump(1),
+                            new_value: JSON.dump(2))
+    end
+
+    visit therapy_path(section: "algo", open: "algo/asmax")
+    find(".th-step__nudge", text: "＋").click
+
+    assert_selector ".th-warn",
+                    text: "You changed 2 settings today. " \
+                          "See what that does before changing more."
+  end
+
+  # The warning follows the day being saved, not the day it is being typed on.
+  test "backdating away from a busy day takes the warning with it" do
+    start_tracking
+    travel_to Time.utc(2026, 9, 3, 12)
+    Therapy::Sheet.current.entries.create!(
+      kind: "change", setting_key: "therapy/iob", setting_name: "Max IOB",
+      changed_on: Date.new(2026, 9, 3), old_value: JSON.dump(0), new_value: JSON.dump(3)
+    )
+
+    visit therapy_path(section: "algo", open: "algo/asmax")
+    find(".th-step__nudge", text: "＋").click
+    assert_selector ".th-warn", visible: true
+
+    click_on "It was earlier"
+    find(".month-step[aria-label='Earlier month']").click
+    find(".mini-calendar button[data-date='2026-08-14']").click
+
+    assert_no_selector ".th-warn", visible: true
+    assert_selector "[data-therapy-editor-target='save']", visible: true
+  ensure
+    travel_back
+  end
+
+  test "the calendar never offers a day that has not happened" do
+    start_tracking
+    travel_to Time.utc(2026, 9, 3, 12)
+    visit therapy_path(section: "algo", open: "algo/asmax")
+
+    find(".th-step__nudge", text: "＋").click
+    click_on "It was earlier"
+
+    assert_selector ".mini-calendar button[data-date='2026-09-03']"
+    assert_no_selector ".mini-calendar button[data-date='2026-09-04']"
+    assert_selector ".mini-calendar button[disabled]", count: 27
+    # And there is no later month to step to.
+    assert_selector ".month-step--spent"
+  ensure
+    travel_back
+  end
 end

@@ -1,0 +1,45 @@
+<%# The app's own month grid, never the browser's date input (Therapy.md §5).
+    Future days are out of reach: a setting cannot have been changed tomorrow.
+
+    The month steppers are links that reload **this frame only**, so the change
+    sheet around it keeps the value and the reason the user has typed. A day is
+    a plain button rather than a link, for the same reason — the editor writes
+    it into the form and closes the calendar without leaving the page. %>
+<%= turbo_frame_tag "therapy-calendar", class: "th-cal__frame" do %>
+  <div class="th-cal__head">
+    <span class="th-cal__month"><%= picker.month_label %> <%= picker.year_label %></span>
+    <span class="spacer"></span>
+    <%= link_to "‹", therapy_calendar_path(cal: picker.previous_month.strftime("%Y-%m"),
+                                           on: picker.chosen&.iso8601),
+          class: "month-step", aria: { label: "Earlier month" } %>
+    <% if picker.next_month <= Date.new(picker.today.year, picker.today.month, 1) %>
+      <%= link_to "›", therapy_calendar_path(cal: picker.next_month.strftime("%Y-%m"),
+                                             on: picker.chosen&.iso8601),
+            class: "month-step", aria: { label: "Later month" } %>
+    <% else %>
+      <span class="month-step month-step--spent" aria-hidden="true">›</span>
+    <% end %>
+  </div>
+
+  <div class="mini-calendar">
+    <% MonthGrid::MINI_HEADINGS.each do |heading| %>
+      <span class="mini-calendar__head"><%= heading %></span>
+    <% end %>
+    <% picker.cells.each do |cell| %>
+      <% if cell.blank? %>
+        <span></span>
+      <% elsif cell.future? %>
+        <button type="button" class="<%= cell.state %>" disabled><%= cell.label %></button>
+      <% else %>
+        <button type="button" class="<%= cell.state %>"
+                data-action="therapy-editor#pickDay"
+                data-date="<%= cell.date.iso8601 %>"
+                data-label="<%= picker.label(cell.date) %>"><%= cell.label %></button>
+      <% end %>
+    <% end %>
+  </div>
+
+  <button type="button" class="th-cal__today" data-action="therapy-editor#pickToday">
+    It was today after all
+  </button>
+<% end %>

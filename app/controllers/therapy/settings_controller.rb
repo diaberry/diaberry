@@ -1,18 +1,20 @@
 module Therapy
   # Writing one setting down (SPEC §8.11.3).
   #
-  # The date line, the same-day warning and the timeline entry are the next
-  # task; what this does today is the patch itself, so the Save button the
-  # change sheet renders is a button that works.
+  # One transaction: the setting is patched and — only once tracking has
+  # started — an entry is appended. The response is a redirect rather than a
+  # turbo stream, which is the plainer half of the two and the right one here:
+  # there is nothing else half-typed on this page to protect, the URL then says
+  # which section is open, and the timeline below re-renders with it.
   class SettingsController < ApplicationController
-    before_action :load_window
-    before_action :require_an_aid_app
+    include TherapySheet
+
     before_action :load_row
 
     def update
       Therapy::Change.record!(sheet: @sheet, key: params[:key], value: params[:value],
                               extra: extra_params, units: Current.user.units,
-                              reason: params[:reason])
+                              reason: params[:reason], on: chosen_date)
       redirect_to therapy_path(back_params)
     rescue Therapy::Change::NotAChange
       # Nothing the reader could see moved, so nothing is written and the sheet
@@ -23,14 +25,17 @@ module Therapy
 
     private
 
-    def require_an_aid_app
-      redirect_to diary_path(@window.to_params) if Current.user&.aid_app.blank?
-    end
-
     def load_row
-      @sheet = Therapy::Sheet.current
       @row = @sheet&.setting(params[:key])&.row(@sheet.tree)
       raise ActionController::RoutingError, "Not Found" if @row.nil?
+    end
+
+    # Today unless the user said otherwise, and never a day that has not
+    # happened: the calendar disables the future, and a hand-made request that
+    # names one is read as today rather than refused.
+    def chosen_date
+      picked = Therapy::DatePicker.new(params: params, today: Current.today).chosen
+      picked && picked <= Current.today ? picked : Current.today
     end
 
     # Everything an editor can send besides the single value: a range's top, a

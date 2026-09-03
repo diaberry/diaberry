@@ -1,0 +1,30 @@
+<%# The date, stated as text rather than offered as a control: it is today
+    almost every time, and only becomes a calendar when the answer is no
+    (Therapy.md §5).
+
+    Three states, all rendered, one shown — and the whole line is hidden until
+    the value is actually different, because you cannot date a change you have
+    not made. %>
+<div class="th-date" data-therapy-editor-target="whenDirty" hidden>
+  <input type="hidden" name="on" data-therapy-editor-target="onDate">
+
+  <span class="th-date__line" data-therapy-editor-target="dateToday">
+    Saved as today's change.
+    <button type="button" class="th-date__link"
+            data-action="therapy-editor#openCalendar">It was earlier</button>
+  </span>
+
+  <span class="th-date__line" data-therapy-editor-target="dateChosen" hidden>
+    Saved as <span data-therapy-editor-target="dateLabel"></span>.
+    <button type="button" class="th-date__link"
+            data-action="therapy-editor#openCalendar">Pick another day</button>
+  </span>
+
+  <%# Loaded with the sheet rather than lazily. Lazily was tried and is a race:
+      the frame loads when it is revealed, and a month stepped before that first
+      response lands is overwritten by it. One small request when a row opens
+      buys a calendar that is already there when it is asked for. %>
+  <div class="th-cal" data-therapy-editor-target="calendar" hidden>
+    <%= turbo_frame_tag "therapy-calendar", src: therapy_calendar_path %>
+  </div>
+</div>

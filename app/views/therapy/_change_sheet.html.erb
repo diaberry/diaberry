@@ -18,7 +18,9 @@
      data-therapy-editor-dec-value="<%= row.dec_for(page.units) %>"
      data-therapy-editor-step-value="<%= row.step_for(page.units) %>"
      data-therapy-editor-min-value="<%= row.min_for(page.units) %>"
-     data-therapy-editor-max-value="<%= row.max_for(page.units) %>">
+     data-therapy-editor-max-value="<%= row.max_for(page.units) %>"
+     data-therapy-editor-today-value="<%= Current.today.iso8601 %>"
+     data-therapy-editor-notices-value="<%= page.same_day_notices.to_json %>">
   <%= form_with url: therapy_setting_path(key: line.key), method: :patch,
         data: { therapy_editor_target: "form",
                 action: "input->therapy-editor#refresh change->therapy-editor#refresh " \
@@ -47,15 +49,27 @@
     <% if page.started? %>
       <input type="text" name="reason" class="th-open__why" placeholder="Because…"
              data-therapy-editor-target="whenDirty" hidden>
+
+      <%# We recommend; the user decides. The notice never blocks — the save
+          button beside it turns coral and reads "anyway", and stays enabled. %>
+      <div class="th-warn" data-therapy-editor-target="warning" hidden>
+        <span data-therapy-editor-target="warningText"></span>
+      </div>
+
+      <%= render "therapy/date_line" %>
     <% end %>
 
     <div class="th-open__foot">
-      <%# Two save buttons, both rendered here, and the controller shows one.
-          The coral one is D2's same-day warning; until then the calm one is
-          the only one that appears. %>
+      <%# Three save buttons, all rendered here, and the controller shows one:
+          inert until the value is really different, green once it is, and
+          coral when the chosen day already carries a change. %>
       <button type="submit" class="th-open__save" data-therapy-editor-target="save" hidden>
         <%= page.started? ? "Save the change" : "Save" %>
       </button>
+      <% if page.started? %>
+        <button type="submit" class="th-open__save th-open__save--warn" hidden
+                data-therapy-editor-target="saveWarn">Save this change anyway</button>
+      <% end %>
       <button type="button" class="th-open__save th-open__save--idle" disabled
               data-therapy-editor-target="saveIdle">
         <%= page.started? ? "Save the change" : "Save" %>

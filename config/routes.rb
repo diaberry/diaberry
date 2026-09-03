@@ -56,6 +56,9 @@ Rails.application.routes.draw do
   resource :therapy, only: :show, controller: "therapy"
   namespace :therapy do
     patch "settings/*key", to: "settings#update", as: :setting, format: false
+    # The month grid behind "It was earlier", in a frame of its own so that
+    # stepping months does not take the half-typed change sheet with it.
+    get "calendar", to: "calendar#show"
   end
 
   # /appointment reads better than /appointment_desk; the helper keeps the

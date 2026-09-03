@@ -70,7 +70,34 @@ module Therapy
 
     def sections = @sections ||= tree.sections.map { section_for(it) }
 
+    # The same-day warning, one line per day that already carries a change
+    # (SPEC §8.11.3).
+    #
+    # Loop users fall into a settings doom loop: change three things, learn
+    # nothing, change three more. The page pushes back **once** and never
+    # blocks — it recommends, and the user decides.
+    #
+    # Every day's line is rendered at once and the editor picks the one for the
+    # date being saved, because the alternative is asking the server on every
+    # tap of the calendar, and that would take the half-typed change with it.
+    # Only days that carry something have a line, so this is a handful of
+    # strings on a year-old sheet.
+    def same_day_notices
+      @same_day_notices ||= sheet.entries.real_changes.group_by(&:changed_on)
+                                 .transform_keys(&:iso8601)
+                                 .transform_values { notice_for(it) }
+    end
+
     private
+
+    def notice_for(entries)
+      what = if entries.one?
+        entries.sole.setting_name
+      else
+        "#{entries.length} settings"
+      end
+      "You changed #{what} today. See what that does before changing more."
+    end
 
     def section_for(source)
       rows = lines_in(source)

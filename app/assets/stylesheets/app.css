@@ -2535,3 +2535,39 @@ input:checked ~ .th-open__revealed{display:flex}
   background:none;border:none;padding:0;font-family:var(--font-sans);
   font-size:14px;color:var(--ink-400);text-decoration:none;
 }
+
+/* The date, stated as text rather than offered as a control: it is today
+   almost every time (SPEC §8.11.3). */
+.th-date{display:flex;flex-direction:column;gap:10px;font-size:var(--fs-13);color:var(--ink-300)}
+.th-date__line{display:block}
+.th-date__link{
+  appearance:none;background:none;border:none;padding:0;cursor:pointer;
+  font-family:var(--font-sans);font-size:var(--fs-13);color:var(--green-700);
+  text-decoration:underline;text-underline-offset:3px;
+}
+.th-cal{
+  background:var(--paper-band);border:var(--border-1) solid var(--warm-200);
+  border-radius:var(--radius-md);padding:12px;max-width:300px;
+}
+.th-cal__frame{display:flex;flex-direction:column;gap:10px}
+.th-cal__head{display:flex;align-items:center;gap:8px}
+.th-cal__month{font-size:var(--fs-15);color:var(--ink-800)}
+/* There is no later month than this one: a setting cannot have been changed
+   tomorrow. */
+.month-step--spent{color:var(--ink-200);cursor:default}
+.th-cal__today{
+  appearance:none;background:none;border:none;padding:0;cursor:pointer;
+  align-self:flex-start;font-family:var(--font-sans);font-size:var(--fs-13);
+  color:var(--green-700);text-decoration:underline;text-underline-offset:3px;
+}
+
+/* Loop users fall into a settings doom loop: change three things, learn
+   nothing, change three more. The page pushes back once and never blocks. */
+.th-warn{
+  display:flex;align-items:center;gap:10px;padding:12px 16px;
+  background:var(--blob-butter);border-radius:var(--radius-md);
+}
+.th-warn span{font-size:14px;line-height:1.5;color:var(--ink-700);text-wrap:pretty}
+.th-open__save--warn{background:var(--coral-500)}
+/* The same darkening `.pill--danger` uses; there is no coral-600 token. */
+.th-open__save--warn:hover{background:color-mix(in oklab, var(--coral-500) 82%, #3B2A22)}

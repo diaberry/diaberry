@@ -1509,6 +1509,39 @@ State rides in the query string the way the calendar dialogs already do (`?secti
 
 **Hairline arbitration**, and it is a rule because it caused visible bugs. A row's top hairline is hidden when it is the first row, when it is open, when the row above it is open, when it is hovered, or when the row above it is hovered. Otherwise `var(--border-hairline)`. Without it, hover and open states cut a line through the middle of the highlighted area. All five cases are CSS — `:first-child`, `:hover`, `:hover + .th-row`, `.is-open`, `.is-open + .th-row` — so the only thing the server decides is which row is open.
 
+#### 8.11.3 The change sheet
+
+`?open=<key>` renders the sheet **in place of the row**, inside the section. Not a modal — a modal costs a dismiss tap, and this is a thing you do twenty times a year. Exactly one of `open` and `edit` (§8.11.5) at a time: opening either closes the other.
+
+Top to bottom: the setting's **name**, its **old value struck through** — visible for the whole edit, because it is what the user is reasoning against, and reading *"not written down"* on a row nobody has filled in — then *"{app}'s default, not yours yet"* when the row is standing on a shipped value, and *"since {date}"* when it has a history. That last one is deliberately **not** on the collapsed row: it made the row cramped, and it belongs where the user is deciding whether to touch the setting again.
+
+Then the typed editor, one per row type: a stepper (`−` / input / `＋`) with the unit baked in beside the field and the input **sized to its content** — a full-width input made every sheet look like a form; a Toggle; pick-one chips with **the current option removed**, because you cannot pick what you already have, and *Other…* revealing a text field placeheld *"Type it as {app} calls it"*; a Toggle that reveals a stepper when on; two steppers for a range; a single line for text; and the segment editor for a schedule.
+
+**Two separate gates, and both are needed.**
+
+- **`valid`** is the browser's own answer. Every number field carries the row's own `step`, `min` and `max` resolved for the unit on screen, so `checkValidity()` is the whole test and the native input does the clamping and the rounding.
+- **`dirty`** is the form compared against a snapshot taken when the sheet opened — `FormData`, so it needs no knowledge of what a setting means. A value put back the way it was stops being a change.
+
+Save is enabled only on both. This closes a real hole: the user could otherwise pick their current option, write a reason, and log a change that was not a change. `Because…`, the date line and the warning are gated on `dirty` too — you cannot write a reason for a change you have not made. A `bool` keeps **both** states, unlike the enum chips: a toggle stuck on one state reads as broken, and `dirty` is what stops a non-change there.
+
+**Most of the revealing is CSS, not JavaScript.** *Other…* reveals its field, a `boolnum`'s stepper appears when its toggle is on, and a chip lights up when picked — all off `:checked` on a `visually-hidden` radio or checkbox, which also makes choosing the browser's job. What is left for `therapy_editor_controller.js` is the two gates, the stepper, the date, and the schedule's circular day. It reads data attributes and the form's own fields and submits the form; it fetches nothing.
+
+**Schedules.** One row per segment: `from [00:00] to [06:00]`, the value, its unit, and an `×`. **The day is a circle**: editing a segment's `to` moves the *next* segment's start, and the last segment's `to` is the first segment's start — so the two rows that share a boundary always agree and the day is covered with no gaps. A `to` is therefore never stored and never submitted; it is a second way of editing one boundary. `＋ Add a step` clones a `<template>` whose fields carry no name until they are in the list, so an unused template submits nothing. The `×` is not offered on the last step: a day has to be covered.
+
+**The date.** Stated as text, not offered as a control — it is today almost every time. *"Saved as today's change. [It was earlier]"* opens **the app's own month calendar**, never the browser's date input, with the future out of reach. Picking a day closes the calendar and the line becomes *"Saved as 14 August 2026. [Pick another day]"*, with *"It was today after all"* inside the calendar.
+
+The calendar is **its own turbo frame** (`GET /therapy/calendar?cal=YYYY-MM&on=YYYY-MM-DD`), for one reason: the value and the reason the user has typed live in the sheet's form, and a month-stepping navigation would take both with it — so the frame navigates and the form does not. A day is a plain `<button>` rather than a link, for the same reason: the controller writes it into a hidden field and closes the calendar without leaving the page. The frame is **eager, not lazy** — lazy was tried and is a race, because a month stepped before the first response lands is overwritten by it.
+
+**The same-day warning.** Loop users fall into a settings doom loop: change three things, learn nothing, change three more. The page pushes back **once** and never blocks. When the day being saved already carries a non-origin entry, an inline notice appears above the save row: *"You changed Max IOB today. See what that does before changing more."* for one, *"You changed 2 settings today. …"* for more. The save button then turns coral and reads **Save this change anyway** — still fully enabled. We recommend; the user decides.
+
+One line per day that carries a change is rendered at once and the editor picks the one for the date being saved. The alternative is asking the server on every tap of the calendar, which would take the half-typed change with it; only days that carry something have a line, so this is a handful of strings even on a year-old sheet.
+
+**`Therapy::Change.record!`** does the whole save in one transaction: read what the editor sent through `Therapy::Input`, refuse it if it is unreadable or reads the same as what is there, patch the setting (`value`, `state: "own"`, `changed_on`), and append an entry — `change` normally, `written_down` when the row was blank, and **nothing at all when the sheet has not started** (§8.11.6).
+
+**`Therapy::Input` is `Value`'s mirror**: what an editor sent, read back into the shape the column stores. Two rules run through it. A **glucose value comes back as whole mg/dL**, the way the phone holds it and the way the trees write their defaults — it still round-trips, 7.8 mmol/L storing 141 and reading back 7.8. And **a number outside the row's bounds is refused rather than clamped**: the editor clamps as you type, so a request that arrives out of range was not made by the page. Two segments starting at the same minute, a range the wrong way round, and an enum option nobody offered are refused on the same reasoning. A toggle turned off keeps the number it was holding.
+
+The response is a **redirect**, not a turbo stream. The stream pattern exists to protect half-typed state elsewhere on a page, and there is none here — only one sheet is open at a time — while the redirect keeps the URL honest about which section is open and re-renders the timeline below with it.
+
 #### 8.11.7 One formatter, one differ
 
 `Therapy::Value` is **the only place a therapy setting becomes a string** — the sheet's rows, the change sheet's struck-through old value, the timeline's deltas and the lines beneath them all go through it, so a row and its own history can never disagree about how a number reads.
