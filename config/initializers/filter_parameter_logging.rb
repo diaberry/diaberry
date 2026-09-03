@@ -13,5 +13,10 @@ Rails.application.config.filter_parameters += [
   :password, :api_secret_header, :share_token, :link_token,
 
   :name, :date_of_birth, :dob_day, :dob_month, :dob_year,
-  :text, :agreed_text, :questions_text, :questions_snapshot, :confirm
+  :text, :agreed_text, :questions_text, :questions_snapshot, :confirm,
+
+  # The Therapy sheet (SPEC §3.17-§3.20): a basal rate says as much about a
+  # person as a glucose reading does, and the line of why they changed it says
+  # more. `value` covers the setting and both halves of a logged change.
+  :value, :reason, :why, :steps, :lo, :hi
 ]

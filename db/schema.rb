@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_03_120002) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_03_120003) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -253,6 +253,59 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_03_120002) do
     t.index "LOWER(name)", name: "index_tags_on_lower_name", unique: true
   end
 
+  create_table "therapy_changes", force: :cascade do |t|
+    t.date "changed_on", null: false
+    t.integer "count"
+    t.datetime "created_at", null: false
+    t.string "kind", null: false
+    t.text "new_value"
+    t.text "old_value"
+    t.text "reason"
+    t.string "setting_key"
+    t.text "setting_name"
+    t.integer "therapy_sheet_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["therapy_sheet_id", "changed_on"], name: "index_therapy_changes_on_therapy_sheet_id_and_changed_on"
+    t.index ["therapy_sheet_id"], name: "index_therapy_changes_on_therapy_sheet_id"
+    t.check_constraint "kind IN ('change', 'written_down', 'origin', 'kept_defaults', 'app_switched')", name: "therapy_changes_kind_is_known"
+  end
+
+  create_table "therapy_presets", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "kind", null: false
+    t.text "name", null: false
+    t.integer "position", default: 0, null: false
+    t.integer "therapy_sheet_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["therapy_sheet_id", "position"], name: "index_therapy_presets_on_therapy_sheet_id_and_position"
+    t.index ["therapy_sheet_id"], name: "index_therapy_presets_on_therapy_sheet_id"
+    t.check_constraint "kind IN ('adjustment', 'temp_target', 'preset')", name: "therapy_presets_kind_is_known"
+  end
+
+  create_table "therapy_settings", force: :cascade do |t|
+    t.date "changed_on"
+    t.datetime "created_at", null: false
+    t.string "key", null: false
+    t.string "state", default: "blank", null: false
+    t.integer "therapy_preset_id"
+    t.integer "therapy_sheet_id", null: false
+    t.datetime "updated_at", null: false
+    t.text "value"
+    t.index ["therapy_preset_id"], name: "index_therapy_settings_on_therapy_preset_id"
+    t.index ["therapy_sheet_id", "key"], name: "index_therapy_settings_on_therapy_sheet_id_and_key", unique: true
+    t.index ["therapy_sheet_id"], name: "index_therapy_settings_on_therapy_sheet_id"
+    t.check_constraint "state IN ('blank', 'default', 'own')", name: "therapy_settings_state_is_known"
+  end
+
+  create_table "therapy_sheets", force: :cascade do |t|
+    t.string "aid_app", null: false
+    t.datetime "created_at", null: false
+    t.date "started_on"
+    t.datetime "updated_at", null: false
+    t.index ["aid_app"], name: "index_therapy_sheets_on_aid_app", unique: true
+    t.check_constraint "aid_app IN ('trio', 'loop', 'androidaps')", name: "therapy_sheets_aid_app_is_known"
+  end
+
   create_table "treatments", force: :cascade do |t|
     t.boolean "automatic", default: false, null: false
     t.float "carbs"
@@ -319,4 +372,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_03_120002) do
   add_foreign_key "nightscout_connections", "users"
   add_foreign_key "passkeys", "users"
   add_foreign_key "reveal_links", "shares", on_delete: :cascade
+  add_foreign_key "therapy_changes", "therapy_sheets"
+  add_foreign_key "therapy_presets", "therapy_sheets"
+  add_foreign_key "therapy_settings", "therapy_presets"
+  add_foreign_key "therapy_settings", "therapy_sheets"
 end

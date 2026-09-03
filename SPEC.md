@@ -315,9 +315,16 @@ questions_snapshot text 🔒 — the questions frozen at creation, for the visit
 User 1—n Passkey
 User 1—n Device        (Passkey 1—n Device, dependent: :destroy)
 User 1—1 NightscoutConnection
+Therapy::Sheet 1—n Therapy::Preset   (dependent: :destroy)
+Therapy::Sheet 1—n Therapy::Setting  (dependent: :destroy)
+Therapy::Sheet 1—n Therapy::Change   (as `entries`, dependent: :destroy)
+Therapy::Preset 1—n Therapy::Setting (dependent: :destroy — a preset's rows go with it)
+
 GlucoseReading, Treatment, OnBoardSample, BasalProfile, DayStat, Tag/DayTag,
-Question, Appointment, Report — all global (single-user app, no user_id needed
-beyond users/passkeys/connection; keep them user-less for simplicity)
+Question, Appointment, Report, Therapy::Sheet — all global (single-user app, no
+user_id needed beyond users/passkeys/connection; keep them user-less for
+simplicity). A therapy sheet is keyed on `aid_app` instead, which is what makes
+switching apps keep the old one (§3.17).
 ```
 
 ### 3.13 `upload_credentials` — at most one row
@@ -388,6 +395,69 @@ app_label           string   (nullable) — upload_setup only: the AID the page 
 - `upload_setup` links carry no `share_id`. What they reveal is the upload credential, whose plaintext is not stored (§3.13) — so the link holds the password 🔒 for its seven-day life, and the nightly sweep nulls it.
 - **The plaintext token is kept beside its digest**, encrypted, exactly as `shares.token` is (§3.15) and for the same reason: the share panel prints an invite's URL every time it is opened, and that is a `GET`. A digest cannot be turned back into a link. It costs nothing that was not already spent — a database read with the keys already yields `shares.token`, which is a permanent address, where this is a link that expires in a week and dies the moment it is opened.
 - **One live setup link per share.** Opening *Set it up from another device* reuses the `share_setup` link nobody has opened yet, and mints a fresh one once the old has been revealed or has run out.
+
+### 3.17–3.20 The Therapy sheet — four tables
+
+The settings the loop runs on, kept by hand, plus a log of every change to them (§8.11). **Nothing in these tables ever syncs**: there is no `synced_at`, no remote id, and no column that could hold one.
+
+The shape answers the open question in the design notes with **both** — the current value of every setting *and* an append-only change log. Deriving the values from the log alone would be cleaner, and it would make the origin snapshot a required record; keeping both means every datum is kept, which is what later Patterns work needs to correlate a change with what happened after it.
+
+#### 3.17 `therapy_sheets` — one per AID app the user has ever had
+
+```
+aid_app     string, unique index — CHECK in ('trio','loop','androidaps')
+started_on  date (nullable) — nil until "Start tracking changes"; then the origin entry's date
+```
+
+Keyed on the app rather than being one row, because switching apps leaves the old sheet and its whole log exactly as they were (§8.11.7). `Sheet.current` finds or creates the sheet for `users.aid_app` and fills it from that app's tree on creation; it returns **nil** when `aid_app` is nil, which is Sidecar mode and has no tab.
+
+#### 3.18 `therapy_presets` — the user's own preset groups
+
+```
+therapy_sheet_id  references
+kind              string — CHECK in ('adjustment','temp_target','preset')
+name              text 🔒
+position          integer, default 0
+```
+
+Not tree rows: these are objects the user built on their phone (§8.11.5). A preset's own settings are keyed off its **id**, so two presets called Sleep never collide and renaming one does not orphan its values.
+
+#### 3.19 `therapy_settings` — the standing value of every setting
+
+```
+therapy_sheet_id   references
+therapy_preset_id  references (nullable)
+key                string — "section/row", or "preset:<id>/row"; unique with sheet_id
+value              text 🔒 (nullable) — JSON; nil while the row is blank
+state              string, default "blank" — CHECK in ('blank','default','own')
+changed_on         date (nullable) — the sheet's "since {date}" line
+```
+
+- **`value` is JSON** because one column has to hold every type the tree has: a number, a boolean, a string, `{on:, val:}` for a `boolnum`, `[lo, hi]` for a `range`, or `[{t:, v:}, …]` for a schedule — where `v` is itself a pair on a range-valued one. Glucose values are stored canonically in **mg/dL** (§4.1).
+- **The three states are the three classes of row** (§8.11.1). `blank` — nobody has written it down, so the row reads `—` and the first run counts it. `default` — the app's shipped value standing in, which the change sheet says out loud (*"Trio's default, not yours yet"*). `own` — the user's own number. A stored `false` or `0` **is** a value; only `blank` means nothing has been written down.
+- `key` is deliberately **not** encrypted: `therapy/basal` is the same string for everyone running the same app, and it is what the URL carries and what the unique index is on.
+- Seeding writes through `insert_all`, which casts every value through its attribute type — and for an encrypted attribute that type *is* the cipher, so the plaintext JSON goes in and lands enciphered. Encrypting by hand first put it through twice.
+
+#### 3.20 `therapy_changes` — the timeline
+
+```
+therapy_sheet_id  references
+setting_key       string (nullable)
+setting_name      text 🔒 — denormalised, so the log survives a tree edit
+kind              string — CHECK in ('change','written_down','origin','kept_defaults','app_switched')
+changed_on        date, not null — indexed with sheet_id
+old_value         text 🔒 (nullable) — JSON, the same shapes as therapy_settings.value
+new_value         text 🔒 (nullable) — JSON
+reason            text 🔒 (nullable)
+count             integer (nullable) — kept_defaults only: how many rows it covered
+```
+
+- **The delta is not stored.** The line the user reads — `30 → 90 min`, `07:30 · 5.3 → 5.0 mmol/L`, `3 segments changed` — is computed at render time from `old_value` and `new_value` through the one formatter (§8.11.3), so switching display unit or fixing a piece of copy reaches entries written a year ago.
+- `setting_name` is denormalised beside `setting_key` for the mirror-image reason: the log has to survive a row being renamed in the tree, or a preset being removed.
+- **Newest first, and within a day the newest write first.** Several changes on one day share one dot and one date and stack under it — which is the shape the same-day warning is designed to produce (§8.11.3).
+- The `origin` entry is not counted among a day's real changes: starting to track is not something the user did to a setting.
+- The association on `Sheet` is `entries`, not `changes` — Active Record owns that word for dirty tracking, and an entry is what the timeline calls one of these anyway.
+- **Every field is sensitive by default** (§6.3). A basal rate says as much about a person as a glucose reading does, and the line of why they changed it says more. A test dumps every column of all four tables out of SQLite and asserts no value, reason or preset name is readable; `filter_parameters` covers `value`, `reason`, `why`, `steps`, `lo` and `hi` alongside `name`.
 
 ---
 

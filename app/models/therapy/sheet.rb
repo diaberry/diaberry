@@ -1,0 +1,62 @@
+module Therapy
+  # One sheet per AID app the user has ever had (SPEC §3.17, §8.11).
+  #
+  # It is a sheet the user keeps by hand, so there is nothing here that reads
+  # from a phone, from Nightscout or from an uploaded profile — and nothing
+  # that could be added later without saying so out loud.
+  class Sheet < ApplicationRecord
+    self.table_name = "therapy_sheets"
+
+    has_many :presets, -> { ordered }, class_name: "Therapy::Preset",
+             foreign_key: :therapy_sheet_id, dependent: :destroy, inverse_of: :sheet
+    has_many :settings, class_name: "Therapy::Setting",
+             foreign_key: :therapy_sheet_id, dependent: :destroy, inverse_of: :sheet
+    # `entries`, not `changes`: Active Record owns that word for dirty
+    # tracking, and an entry is what the timeline calls one of these anyway.
+    has_many :entries, -> { newest_first }, class_name: "Therapy::Change",
+             foreign_key: :therapy_sheet_id, dependent: :destroy, inverse_of: :sheet
+
+    validates :aid_app, inclusion: { in: User::AID_APPS }
+    validates :aid_app, uniqueness: true
+
+    # The sheet for the app the user is running now, made if it is not there
+    # yet and filled from that app's tree on creation (§8.11.1). Nil in Sidecar
+    # mode, where there is no app to keep a sheet for and no tab to show one.
+    def self.current(user = Current.user)
+      app = user&.aid_app
+      return nil if app.blank?
+
+      find_by(aid_app: app) || create_for(app)
+    end
+
+    def self.create_for(app)
+      sheet = create!(aid_app: app)
+      Seed.fill(sheet)
+      sheet
+    rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
+      # Two requests arriving together, which the unique index settles.
+      find_by!(aid_app: app)
+    end
+
+    def tree = Tree.for(aid_app)
+
+    def label = User::AID_LABELS.fetch(aid_app, aid_app)
+
+    # Whether the timeline exists yet. Before this nothing is logged: the user
+    # is still filling the sheet in, and a change to a value that was never
+    # written down is not a change (§8.11.6).
+    def started? = started_on.present?
+
+    # The rows the app ships no default for that nobody has written down yet.
+    # The first run will not let tracking start until this is empty.
+    def blank_keys
+      class_one = tree.class_one_rows.map(&:key)
+      written = settings.where(key: class_one).where.not(state: "blank").pluck(:key)
+      class_one - written
+    end
+
+    def settings_by_key = settings.index_by(&:key)
+
+    def setting(key) = settings.find_by(key: key.to_s)
+  end
+end
