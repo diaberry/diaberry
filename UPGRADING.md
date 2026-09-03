@@ -20,3 +20,12 @@ data. To adopt the official image, the automatic updates and the nightly
 backups, run the install script on the same machine — it finds the
 existing `diaberry_storage` volume and carries on with your data. Do the
 key rotation above first if you still deploy with `RAILS_MASTER_KEY`.
+
+## Installs updating to the adjustments lane (2.0)
+
+One of this release's migrations widens the `treatments` CHECK constraint so a
+temp target, an override and a profile switch can be stored as themselves.
+SQLite cannot alter a constraint in place, so Rails rebuilds the table and
+copies every row — the one slow step in the update, a few seconds on five
+years of data. **Take the usual backup first** (README, *Backups*). Nothing
+else in the release rewrites a row you already have.

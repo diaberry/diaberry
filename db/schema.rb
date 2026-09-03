@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_01_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_03_120001) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -259,18 +259,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_01_130000) do
     t.datetime "created_at", null: false
     t.date "day", null: false
     t.float "duration_min"
+    t.boolean "indefinite", default: false, null: false
     t.float "insulin"
     t.string "kind", null: false
     t.string "label"
     t.datetime "occurred_at", null: false
+    t.float "percentage"
     t.float "rate"
     t.json "raw"
     t.string "source_uid", null: false
+    t.float "target_high"
+    t.float "target_low"
+    t.float "timeshift_min"
     t.datetime "updated_at", null: false
     t.index ["day", "occurred_at"], name: "index_treatments_on_day_and_occurred_at"
     t.index ["source_uid"], name: "index_treatments_on_source_uid", unique: true
     t.index ["updated_at"], name: "index_treatments_on_updated_at"
-    t.check_constraint "kind IN ('bolus', 'smb', 'carbs', 'temp_basal', 'profile_basal', 'note', 'other')", name: "treatments_kind_is_known"
+    t.check_constraint "kind IN ('bolus', 'smb', 'carbs', 'temp_basal', 'profile_basal', 'note', 'temp_target', 'override', 'profile_switch', 'other')", name: "treatments_kind_is_known"
   end
 
   create_table "upload_credentials", force: :cascade do |t|

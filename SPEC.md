@@ -165,16 +165,26 @@ day          date, indexed      — measured_at converted to the user's tz at in
 ```
 occurred_at   datetime — UTC; every reader filters on day first, so the composite index below is the only one it needs
 day           date, indexed (with occurred_at) — same denormalization as readings
-kind          string — enum: bolus | smb | carbs | temp_basal | profile_basal | note | other; CHECK-constrained, since rows arrive by upsert and skip validations
+kind          string — enum: bolus | smb | carbs | temp_basal | profile_basal | note | temp_target | override | profile_switch | other; CHECK-constrained, since rows arrive by upsert and skip validations
 insulin       float  (nullable) — units, for bolus/smb
 carbs         float  (nullable) — grams
 rate          float  (nullable) — U/hr, for temp_basal
-duration_min  float  (nullable) — for temp_basal
+duration_min  float  (nullable) — for temp_basal, and for a finite adjustment; nil when `indefinite`
 automatic     boolean, default false — SMB / automated temp basal (detected from eventType, §5.4)
-label         string — e.g. "Meal Bolus", "Correction"
+label         string — e.g. "Meal Bolus", "Correction"; on the three adjustment kinds it is the **display name** the user would recognise (the preset name, the temp target's reason, the profile's name), not the eventType — the eventType stays in `raw`
 source_uid    string, unique index — the client's own identifier, or the time and event type (§5.6)
 raw           json — the original Nightscout document, for future-proofing
+percentage    float  (nullable) — insulin needs as a percentage of usual; 100 = unchanged
+target_low    float  (nullable) — mg/dL
+target_high   float  (nullable) — mg/dL; equal to `target_low` on a single target, a real pair on Loop's `correctionRange`
+timeshift_min float  (nullable) — minutes the profile's whole schedule was shifted; AndroidAPS only
+indefinite    boolean, default false, not null — no end time was ever set
 ```
+
+**The three adjustment kinds** — `temp_target`, `override`, `profile_switch` — are what the user told the loop to *do*, as against what the loop then did. All three arrive as ordinary treatments from all three AID apps (§5.6), and they are what the adjustments lane draws (§8.3.5). They are purely additive: `bolus?`, `boluses`, `temp_basals`, `DayStat.recompute` and both doors are untouched by them, and `Treatment.adjustments` is the only scope that selects them.
+
+- `percentage`, `target_low`, `target_high`, `timeshift_min` and `indefinite` are **not encrypted**, the same standing as `treatments.insulin` and `glucose_readings.value_mgdl`: they are already inside an at-rest-encrypted database (§6.3), and a column-level cipher on a value a chart reads every render buys nothing.
+- Changing the CHECK constraint rebuilds the table in SQLite, so it has a migration of its own and `UPGRADING.md` says to back up first.
 
 ### 3.6 `basal_profiles`
 
