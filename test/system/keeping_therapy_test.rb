@@ -314,6 +314,9 @@ class KeepingTherapyTest < ApplicationSystemTestCase
                                   { "t" => "06:00", "v" => 0.85 } ])
 
     visit therapy_path(section: "therapy", open: "therapy/basal")
+    # `all` takes what is there rather than waiting for it, so the count comes
+    # first or a slow render reads as an empty schedule.
+    assert_selector ".th-sched__step", count: 2
 
     all(".th-sched__step")[1].find("[aria-label='From']").set("08:00")
 
@@ -420,6 +423,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
                                   { "t" => "06:00", "v" => 0.9 } ])
 
     visit therapy_path(section: "therapy", open: "therapy/basal")
+    assert_selector ".th-sched__step", count: 2
     all(".th-sched__step")[1].find("[aria-label='Value']").set("0.85")
     click_on "Save the change"
 
@@ -618,5 +622,105 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector ".month-step--spent"
   ensure
     travel_back
+  end
+
+  # ---- the timeline (SPEC §8.11.4) --------------------------------------
+
+  def seed_a_log
+    sheet = Therapy::Sheet.current
+    sheet.update!(started_on: Date.new(2025, 12, 14))
+    [ [ "algo/asmax", "Autosens Max", Date.new(2026, 7, 20), 1.2, 1.3 ],
+      [ "algo/smbmin", "Max SMB Basal Minutes", Date.new(2026, 7, 20), 30, 90 ],
+      [ "algo/dia", "Duration of Insulin Action", Date.new(2026, 3, 12), 6, 7 ] ]
+      .each do |key, name, on, old, new|
+      sheet.entries.create!(kind: "change", setting_key: key, setting_name: name,
+                            changed_on: on, old_value: JSON.dump(old),
+                            new_value: JSON.dump(new))
+    end
+    sheet.entries.create!(kind: "origin", changed_on: Date.new(2025, 12, 14))
+  end
+
+  # Hover drops every other entry and every other dot to .42: the rest of the
+  # sheet steps back so you can read one change. Opacity only, and CSS only.
+  test "hovering one entry steps the rest of the timeline back" do
+    seed_a_log
+    visit therapy_path
+
+    assert_selector ".th-entry", count: 4
+    before = page.evaluate_script(<<~JS)
+      [...document.querySelectorAll(".th-entry")].map((e) => getComputedStyle(e).opacity)
+    JS
+    assert_equal [ "1", "1", "1", "1" ], before
+
+    find(".th-entry", text: "Autosens Max").hover
+
+    measured = page.evaluate_script(<<~JS)
+      (() => {
+        const entries = [...document.querySelectorAll(".th-entry")]
+        const named = (text) => entries.find((e) => e.textContent.includes(text))
+        const days = [...document.querySelectorAll(".th-day")]
+        return {
+          hovered: getComputedStyle(named("Autosens Max")).opacity,
+          other: getComputedStyle(named("Duration of Insulin Action")).opacity,
+          sameDay: getComputedStyle(named("Max SMB Basal Minutes")).opacity,
+          liveDot: getComputedStyle(days[0].querySelector(".th-dot")).opacity,
+          dimDot: getComputedStyle(days[1].querySelector(".th-dot")).opacity,
+          dimDate: getComputedStyle(days[1].querySelector(".th-day__date")).opacity
+        }
+      })()
+    JS
+
+    assert_equal "1", measured["hovered"]
+    assert_equal "0.42", measured["other"]
+    # Its neighbour under the same dot steps back too: one change at a time.
+    assert_equal "0.42", measured["sameDay"]
+    # The day the pointer is in keeps its dot and its date.
+    assert_equal "1", measured["liveDot"]
+    assert_equal "0.42", measured["dimDot"]
+    assert_equal "0.42", measured["dimDate"]
+  end
+
+  test "the spine runs from the first dot to the last and no further" do
+    seed_a_log
+    visit therapy_path
+
+    measured = page.evaluate_script(<<~JS)
+      (() => {
+        const days = [...document.querySelectorAll(".th-day")]
+        const spine = (d) => {
+          const style = getComputedStyle(d, "::before")
+          return style.content === "none" ? null : style.backgroundColor
+        }
+        const dot = (d) => d.querySelector(".th-dot").getBoundingClientRect()
+        return { spines: days.map(spine),
+                 dotLefts: days.map((d) => Math.round(dot(d).left)),
+                 dotSize: Math.round(dot(days[0]).width) }
+      })()
+    JS
+
+    # Three days for four entries — two of them share 20 July — and every day
+    # but the last draws its own length of the spine.
+    assert_equal 3, measured["spines"].length
+    assert_equal 2, measured["spines"].compact.length
+    assert_nil measured["spines"].last
+    # One column, so the dots line up into a spine.
+    assert_equal 1, measured["dotLefts"].uniq.length
+    assert_equal 9, measured["dotSize"]
+  end
+
+  test "a change made in the browser appears in the timeline under today" do
+    start_tracking
+    visit therapy_path(section: "algo", open: "algo/smbmin")
+
+    find(".th-step__input").set("90")
+    fill_in "Because…", with: "SMBs too timid after meals."
+    click_on "Save the change"
+
+    within(".th-log") do
+      assert_selector ".th-entry__name", text: "Max SMB Basal Minutes"
+      assert_selector ".th-entry__delta", text: "30 → 90 min"
+      assert_selector ".th-entry__why", text: "SMBs too timid after meals."
+    end
+    assert_selector ".th-day__date", text: I18n.l(Date.current, format: "%-d %b")
   end
 end

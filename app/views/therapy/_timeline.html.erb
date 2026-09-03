@@ -1,0 +1,32 @@
+<%# The timeline, which is the actual product (SPEC §8.11.4). Newest first,
+    grouped by day, one dot per day on a hairline spine.
+
+    Hover drops every other entry and every other dot to .42 — the rest of the
+    sheet steps back so you can read one change. All of it CSS. %>
+<div class="stack stack-3">
+  <%= render "shared/section_rule", label: "Timeline" %>
+
+  <div class="th-log">
+    <% timeline.days.each do |day| %>
+      <div class="<%= class_names("th-day", "th-day--linked" => day.spine?) %>">
+        <span class="th-day__mark">
+          <%# A starting point, not a change, so the origin's dot is warmer. %>
+          <span class="<%= class_names("th-dot", "th-dot--origin" => day.origin?) %>"></span>
+          <span class="th-day__when">
+            <%# Months always abbreviated, so a long one cannot break the column. %>
+            <span class="th-day__date"><%= day.label %></span>
+            <% if day.show_year? %>
+              <span class="th-day__year"><%= day.year %></span>
+            <% end %>
+          </span>
+        </span>
+
+        <div class="th-day__entries">
+          <% day.entries.each do |entry| %>
+            <%= render "therapy/entry", entry: entry %>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>

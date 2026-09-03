@@ -1542,6 +1542,23 @@ One line per day that carries a change is rendered at once and the editor picks 
 
 The response is a **redirect**, not a turbo stream. The stream pattern exists to protect half-typed state elsewhere on a page, and there is none here — only one sheet is open at a time — while the redirect keeps the URL honest about which section is open and re-renders the timeline below with it.
 
+#### 8.11.4 The timeline
+
+**The timeline is the actual product.** The sheet exists so this can be written cheaply; when the user asks *"what did I change before that good week"*, these lines answer. Heading via `shared/_section_rule`, newest first, grouped by day — and **hidden entirely until `started_on`**, because before that nothing is logged and a timeline with nothing in it is not one (§8.11.6).
+
+- **Date column 84 px**, `13px --ink-300`, format `3 Aug` — **months always abbreviated**, so a long one cannot break the column. **The year hangs under the date** in `11.5px --ink-200` when the day belongs to a different year than the day above it; on the newest day, only when it is not this year, so a timeline never opens by stating the obvious.
+- **One 9 px dot per day** on a 1 px `--warm-200` spine. **Each day draws its own segment**, from its own dot to the next day's, so the line is continuous with **no stub above the first dot or below the last** and no gap between days. The dot has no white halo — the halo was the "gap" bug. The `origin` dot is `--warm-300`: a starting point, not a change.
+- **Several changes on one day share one dot and one date** and stack under it, which is the shape the same-day warning is designed to produce (§8.11.3).
+- **Entry line**: the setting's **name** in `--ink-800`, then the **delta** in a lighter weight and colour. They must not read as one long title. A schedule that moved in more than one place says `3 segments changed` and then says which, one line beneath per changed segment.
+- **Reason** underneath in `--ink-400`; an entry without one offers **Add a reason**.
+- The `origin` entry reads *"You wrote your settings down"* with the sub-line *"Anything before this exists only if you remember it."*, takes no reason, and is **always the last line of the whole timeline** — a section's kept defaults written the same day sit above it.
+- `kept_defaults` renders the **section's** name with the delta *"kept {app}'s defaults for {n} settings"* — one entry for a section's worth, not one per row. `app_switched` renders *"Switched from Trio to Loop"* and nothing else, because that is the whole of what it says.
+- **Hover drops every other entry and every other dot to `.42`** over 160 ms, opacity only: the rest of the sheet steps back so you can read one change. All of it CSS — `:has(.th-entry:hover)` is what lets a day's own dot, date and year follow the entry the pointer is actually over, including when two entries share that day.
+
+**Nothing here is read out of a text column.** Every delta and every per-segment line is computed at render time from the values the entry stored, through the one formatter (§8.11.7) — so a change of display unit or a fix to a piece of copy reaches an entry written a year ago, and `therapy_changes` has no `delta` column for a test to find.
+
+**The log survives the sheet changing under it.** An entry keeps its own copy of the setting's name, so a row renamed in the tree or a preset the user has since removed still says *what* changed. A removed preset's row is still found by its id among the templates, so its numbers still format; where even that fails the entry keeps its name and simply does not claim to know how the numbers read.
+
 #### 8.11.7 One formatter, one differ
 
 `Therapy::Value` is **the only place a therapy setting becomes a string** — the sheet's rows, the change sheet's struck-through old value, the timeline's deltas and the lines beneath them all go through it, so a row and its own history can never disagree about how a number reads.

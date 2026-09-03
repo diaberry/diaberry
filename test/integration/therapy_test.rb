@@ -706,6 +706,166 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_equal Current.today, Therapy::Sheet.current.entries.sole.changed_on
   end
 
+  # ---- the timeline (SPEC §8.11.4) -------------------------------------
+
+  def logged(sheet, key:, name:, on:, old: nil, new: nil, kind: "change", **extra)
+    sheet.entries.create!({ kind: kind, setting_key: key, setting_name: name,
+                            changed_on: on,
+                            old_value: old.nil? ? nil : JSON.dump(old),
+                            new_value: new.nil? ? nil : JSON.dump(new) }.merge(extra))
+  end
+
+  test "the whole timeline is absent until the user has started" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    logged(sheet, key: "algo/asmax", name: "Autosens Max", on: Current.today,
+           old: 1.2, new: 1.3)
+
+    get therapy_path
+    assert_select ".th-log", 0
+    assert_select ".section-rule", text: /Timeline/, count: 0
+
+    sheet.update!(started_on: Current.today)
+    get therapy_path
+
+    assert_select ".th-log", 1
+    assert_select ".section-rule span", text: "Timeline"
+  end
+
+  test "the timeline draws one dot per day and stacks that day's changes under it" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    sheet.update!(started_on: Date.new(2025, 12, 14))
+    travel_to Time.utc(2026, 9, 3, 12)
+    logged(sheet, key: "therapy/basal", name: "Basal Rates", on: Date.new(2026, 8, 3),
+           old: [ { "t" => "00:00", "v" => 0.7 }, { "t" => "06:00", "v" => 0.9 },
+                  { "t" => "23:00", "v" => 0.8 } ],
+           new: [ { "t" => "00:00", "v" => 0.7 }, { "t" => "06:00", "v" => 0.85 },
+                  { "t" => "23:00", "v" => 0.75 } ],
+           reason: "Waking up low too often.")
+    logged(sheet, key: "algo/asmax", name: "Autosens Max", on: Date.new(2026, 7, 20),
+           old: 1.2, new: 1.3, reason: "Letting it lean harder.")
+    logged(sheet, key: "algo/smbmin", name: "Max SMB Basal Minutes",
+           on: Date.new(2026, 7, 20), old: 30, new: 90)
+    logged(sheet, key: "algo/dia", name: "Duration of Insulin Action",
+           on: Date.new(2025, 12, 20), old: 6, new: 7)
+    logged(sheet, key: nil, name: nil, on: Date.new(2025, 12, 14), kind: "origin")
+
+    get therapy_path
+
+    assert_select ".th-day", 4
+    assert_select ".th-dot", 4
+    assert_equal [ "3 Aug", "20 Jul", "20 Dec", "14 Dec" ],
+                 css_select(".th-day__date").map(&:text)
+    # Two changes on one day share one dot and one date.
+    assert_select ".th-day:nth-of-type(2) .th-entry", 2
+    # The year hangs under the date only where it changes.
+    assert_equal [ "2025" ], css_select(".th-day__year").map(&:text)
+    # No stub below the last dot.
+    assert_select ".th-day--linked", 3
+    # And the origin's dot is a starting point rather than a change.
+    assert_select ".th-day:last-of-type .th-dot--origin", 1
+    assert_select ".th-dot--origin", 1
+  ensure
+    travel_back
+  end
+
+  # Nothing in the row holds "2 segments changed": it is worked out at render
+  # time from the values the entry stored (SPEC §3.20).
+  test "a delta and its lines are computed, not stored" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    sheet.update!(started_on: Current.today)
+    logged(sheet, key: "therapy/basal", name: "Basal Rates", on: Current.today,
+           old: [ { "t" => "00:00", "v" => 0.7 }, { "t" => "06:00", "v" => 0.9 },
+                  { "t" => "23:00", "v" => 0.8 } ],
+           new: [ { "t" => "00:00", "v" => 0.7 }, { "t" => "06:00", "v" => 0.85 },
+                  { "t" => "23:00", "v" => 0.75 } ])
+
+    get therapy_path
+
+    assert_select ".th-entry__name", text: "Basal Rates"
+    assert_select ".th-entry__delta", text: "2 segments changed"
+    assert_equal [ "06:00 · 0.90 → 0.85 U/h", "23:00 · 0.80 → 0.75 U/h" ],
+                 css_select(".th-entry__line").map(&:text)
+    # Nothing stored says any of that.
+    assert_nil Therapy::Change.column_names.find { it.include?("delta") }
+  end
+
+  test "the same entry reads in mg/dL for a reader who uses mg/dL" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    sheet.update!(started_on: Current.today)
+    logged(sheet, key: "algo/hbet", name: "Half Basal Exercise Target",
+           on: Current.today, old: 160, new: 140)
+
+    get therapy_path
+    assert_select ".th-entry__delta", text: "8.9 → 7.8 mmol/L"
+
+    @user.update!(units: "mgdl")
+    get therapy_path
+    assert_select ".th-entry__delta", text: "160 → 140 mg/dL"
+  end
+
+  test "an entry with no reason offers to take one" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    sheet.update!(started_on: Current.today)
+    logged(sheet, key: "algo/asmax", name: "Autosens Max", on: Current.today,
+           old: 1.2, new: 1.3)
+    logged(sheet, key: "algo/asmin", name: "Autosens Min", on: Current.today,
+           old: 0.7, new: 0.6, reason: "Trying it lower.")
+
+    get therapy_path
+
+    assert_select ".th-entry__why", text: "Trying it lower."
+    assert_select ".th-entry__ask", text: "Add a reason"
+  end
+
+  test "the origin says what it is and what it cannot know" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    sheet.update!(started_on: Date.new(2025, 12, 14))
+    logged(sheet, key: nil, name: nil, on: Date.new(2025, 12, 14), kind: "origin")
+
+    get therapy_path
+
+    assert_select ".th-entry__name", text: "You wrote your settings down"
+    assert_select ".th-entry__sub",
+                  text: "Anything before this exists only if you remember it."
+    # A starting point takes no reason.
+    assert_select ".th-entry__ask", 0
+    assert_select ".th-entry__delta", 0
+  end
+
+  test "a section's kept defaults are one line under its own name" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    sheet.update!(started_on: Current.today)
+    logged(sheet, key: "algo", name: "Algorithm", on: Current.today,
+           kind: "kept_defaults", count: 23)
+
+    get therapy_path
+
+    assert_select ".th-entry__name", text: "Algorithm"
+    assert_select ".th-entry__delta", text: "kept Trio's defaults for 23 settings"
+  end
+
+  test "a save lands in the timeline it wrote to" do
+    sign_in_running("trio")
+    Therapy::Sheet.current.update!(started_on: Current.today)
+
+    patch therapy_setting_path(key: "algo/smbmin"),
+          params: { value: "90", section: "algo", reason: "SMBs too timid after meals." }
+    follow_redirect!
+
+    assert_select ".th-log .th-entry__name", text: "Max SMB Basal Minutes"
+    assert_select ".th-entry__delta", text: "30 → 90 min"
+    assert_select ".th-entry__why", text: "SMBs too timid after meals."
+    # And the row above shows the new value.
+    assert_select ".th-row__value", text: "90 min"
+  end
+
   private
 
   def row_values

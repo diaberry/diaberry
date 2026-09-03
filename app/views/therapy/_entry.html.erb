@@ -1,0 +1,30 @@
+<%# One line of the timeline. The setting's **name** and then the **delta** in
+    a lighter weight and colour — they must not read as one long title. %>
+<div class="th-entry">
+  <span class="th-entry__head">
+    <span class="th-entry__name"><%= entry.name %></span>
+    <% if entry.delta? %>
+      <span class="th-entry__delta"><%= entry.delta %></span>
+    <% end %>
+  </span>
+
+  <%# A schedule that moved in more than one place says how many, and then
+      says which — one line per changed segment. %>
+  <% if entry.lines? %>
+    <span class="th-entry__lines">
+      <% entry.lines.each do |line| %>
+        <span class="th-entry__line"><%= line %></span>
+      <% end %>
+    </span>
+  <% end %>
+
+  <% if entry.reason? %>
+    <span class="th-entry__why"><%= entry.reason %></span>
+  <% elsif !entry.origin? %>
+    <span class="th-entry__ask">Add a reason</span>
+  <% end %>
+
+  <% if entry.origin? %>
+    <span class="th-entry__sub">Anything before this exists only if you remember it.</span>
+  <% end %>
+</div>
