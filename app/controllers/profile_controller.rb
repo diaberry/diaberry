@@ -14,7 +14,14 @@ class ProfileController < ApplicationController
     attributes = profile_params
     return refuse if @profile_error.present?
 
+    # Captured before the write: the Therapy sheet's log needs to say which app
+    # was left behind, and `previous_changes` is not read until after.
+    was_running = Current.user.aid_app
+
     if Current.user.update(attributes)
+      # Switching app keeps the old sheet and its log, and writes one line in
+      # the new one (SPEC §8.11.8). Nothing is migrated between them.
+      Therapy::Sheet.switch!(from: was_running, to: Current.user.aid_app)
       # Buckets are mg/dL-canonical, so a unit change costs nothing. A range
       # change makes every aggregate stale.
       RecomputeDayStatsJob.perform_later if range_changed?
@@ -121,6 +128,11 @@ class ProfileController < ApplicationController
     return "Now showing #{Glucose::Units.label(Current.user.units)}." if changed.include?("units")
     if changed.include?("count_carbs")
       return Current.user.counts_carbs? ? "Now counting carbohydrates." : "Carbohydrates are hidden."
+    end
+    # Its own sentence, because switching app is the one change here that opens
+    # a whole page the user has not seen (SPEC §8.11.8).
+    if changed.include?("aid_app")
+      return "Now set up for #{Current.user.aid_label}. Your old Therapy sheet is kept."
     end
     "Saved."
   end

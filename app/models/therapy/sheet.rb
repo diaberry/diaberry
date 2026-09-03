@@ -38,6 +38,39 @@ module Therapy
       find_by!(aid_app: app)
     end
 
+    # Switching AID app keeps the old sheet and its whole log exactly as they
+    # were, shows a fresh sheet for the new app, and writes **one** line in the
+    # new sheet's log saying what happened (SPEC §8.11.8).
+    #
+    # Nothing is migrated. A basal rate that came off a Trio screen is not a
+    # fact about Loop, and the two apps do not even agree on which settings
+    # exist — Loop has no DIA at all. So the new sheet starts where every sheet
+    # starts, and the old one is still there if the user goes back.
+    def self.switch!(from:, to:)
+      return nil if to.blank? || from.to_s == to.to_s
+
+      sheet = find_by(aid_app: to) || create_for(to)
+      note_the_switch(sheet, from)
+      sheet
+    end
+
+    # Only when the old sheet had a history to explain. A sheet the user never
+    # started has nothing to say about what came before it.
+    def self.note_the_switch(sheet, from)
+      return if from.blank?
+
+      previous = find_by(aid_app: from)
+      return unless previous&.started?
+
+      what = "Switched from #{User::AID_LABELS.fetch(from, from)} to #{sheet.label}"
+      # Back and forth in one day is one line, not a stutter.
+      return if sheet.entries.on_day(Current.today)
+                     .any? { it.kind == "app_switched" && it.setting_name == what }
+
+      sheet.entries.create!(kind: "app_switched", setting_name: what,
+                            changed_on: Current.today)
+    end
+
     def tree = Tree.for(aid_app)
 
     def label = User::AID_LABELS.fetch(aid_app, aid_app)

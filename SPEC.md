@@ -1631,6 +1631,20 @@ Pressing it sets `started_on` to today and writes the `origin` entry, dated toda
 - Lines come in the order of the times they concern.
 - `first_write: true` — a blank row getting a value after tracking began — reads `written down as 7 U`, because there is no old value to point at.
 
+#### 8.11.8 Switching AID app
+
+The Profile chips in *Where my data comes from* are the only thing that changes `users.aid_app` after the account exists (the wizard sets the first one, and switching to Sidecar mode does not clear it). `Therapy::Sheet.switch!(from:, to:)` is called there, explicitly, because the sheet's log has to say which app was left behind and only the save site knows that.
+
+**Nothing is migrated.** A basal rate that came off a Trio screen is not a fact about Loop, and the two apps do not even agree on which settings exist — Loop has no DIA at all. So:
+
+- **The old sheet and its whole log stay exactly as they were**, which is what keying a sheet on `aid_app` rather than on the user is for (§3.17). Switching back finds it again, started date, values, presets and timeline intact.
+- **The new app gets a fresh sheet**, filled from its own tree and unstarted, so the first run runs again for it (§8.11.6).
+- **One `app_switched` line is written in the new sheet's log**, dated today, reading *"Switched from Trio to Loop"*. It is written **only when the old sheet had started** — a sheet the user never started has no history to explain. Being in the new sheet's log, it stays invisible until that sheet starts, and then sits above the origin as the first thing that happened.
+- **Back and forth in one day is one line, not a stutter**: a switch to an app that already has an `app_switched` line for the same journey today writes nothing.
+- Profile's notice says so out loud: *"Now set up for Loop. Your old Therapy sheet is kept."*
+
+`aid_app` nil is Sidecar's shape: no sheet, no tab, and nothing lost — `Sheet.current` returns nil and creates nothing, and picking an app later is a first sheet rather than a switch.
+
 ---
 
 ## 9. Insights catalogue

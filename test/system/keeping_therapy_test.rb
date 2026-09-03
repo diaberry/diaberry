@@ -1153,4 +1153,102 @@ class KeepingTherapyTest < ApplicationSystemTestCase
       assert_selector ".th-entry__why", text: "Letting it lean harder."
     end
   end
+
+  # ---- switching AID app (SPEC §8.11.8) ---------------------------------
+
+  # The app chips live in Profile's Manage panel, which is the Default-mode
+  # shape of it: the address and password an AID uploads to.
+  def uploading_to_us
+    UploadCredential.mint!(claimed: true) if UploadCredential.none?
+    @user.update!(source_mode: "default")
+  end
+
+  # Waited for, not fired and forgotten: the click navigates, and reading the
+  # new sheet out of the database before it lands finds nothing.
+  def switch_to(app)
+    visit profile_path(manage: 1)
+    within(".source__apps") { click_on app }
+    assert_text "Now set up for #{app}."
+  end
+
+  # Nothing is migrated between them. A basal rate off a Trio screen is not a
+  # fact about Loop, and the two apps do not even agree on which settings
+  # exist — so the old sheet is kept and the new one starts where every sheet
+  # starts.
+  test "switching app in Profile keeps the old sheet and hands over a fresh one" do
+    uploading_to_us
+    sheet = Therapy::Sheet.current
+    sheet.settings.where(key: sheet.tree.class_one_rows.map(&:key)).update_all(state: "own")
+    visit therapy_path
+    click_on "Start tracking changes"
+    assert_selector ".th-log"
+
+    visit therapy_path(section: "algo", open: "algo/asmax")
+    find(".th-step__nudge", text: "＋").click
+    click_on "Save the change"
+    assert_selector ".th-entry__delta", text: "1.2 → 1.3"
+
+    switch_to "Loop"
+    assert_text "Your old Therapy sheet is kept."
+
+    # Profile is the one data screen with no tab strip (SPEC §7.2).
+    visit therapy_path
+    assert_selector ".page-title", text: "How my Loop is set up right now"
+    assert_selector ".th-section", count: 4
+    assert_selector ".th-start__note", text: "13 of your 13 settings still to write down."
+    # Loop's own row that Trio does not have, and no sign of Trio's.
+    visit therapy_path(section: "therapy")
+    assert_selector ".th-row__name", text: "Glucose Safety Limit"
+    assert_no_selector ".th-row__name", text: "Max IOB"
+
+    # And Trio's sheet is still whole underneath.
+    trio = Therapy::Sheet.find_by!(aid_app: "trio")
+    assert trio.started?
+    assert_equal 1.3, trio.setting("algo/asmax").data
+    assert_equal 2, trio.entries.count
+  end
+
+  test "switching back brings the old sheet and its timeline with it" do
+    uploading_to_us
+    sheet = Therapy::Sheet.current
+    sheet.update!(started_on: Date.current - 60)
+    sheet.setting("therapy/iob").update!(state: "own", data: 3)
+    sheet.entries.create!(kind: "written_down", setting_key: "therapy/iob",
+                          setting_name: "Max IOB", changed_on: Date.current - 20,
+                          new_value: JSON.dump(3))
+
+    switch_to "Loop"
+    # Profile is the one data screen with no tab strip (SPEC §7.2).
+    visit therapy_path
+    assert_selector ".page-title", text: "How my Loop is set up right now"
+    assert_no_selector ".th-log"
+
+    switch_to "Trio"
+    # Profile is the one data screen with no tab strip (SPEC §7.2).
+    visit therapy_path
+
+    assert_selector ".page-title", text: "How my Trio is set up right now"
+    assert_selector ".th-entry__name", text: "Max IOB"
+    assert_selector ".th-entry__delta", text: "written down as 3 U"
+  end
+
+  test "the switch is the first line of the new sheet's timeline once it starts" do
+    uploading_to_us
+    Therapy::Sheet.current.update!(started_on: Date.current - 60)
+
+    switch_to "AndroidAPS"
+
+    loop_sheet = Therapy::Sheet.find_by!(aid_app: "androidaps")
+    loop_sheet.settings.where(key: loop_sheet.tree.class_one_rows.map(&:key))
+              .update_all(state: "own")
+
+    visit therapy_path
+    click_on "Start tracking changes"
+
+    within(".th-log") do
+      assert_selector ".th-entry__name", text: "Switched from Trio to AndroidAPS"
+      assert_selector ".th-entry__name", text: "You wrote your settings down"
+    end
+    assert_selector ".th-day", count: 1
+  end
 end

@@ -97,4 +97,111 @@ class Therapy::SheetTest < ActiveSupport::TestCase
     assert_equal 0, Therapy::Preset.count
     assert_equal 0, Therapy::Change.count
   end
+
+  # ---- switching AID app (SPEC §8.11.8) ---------------------------------
+
+  # Nothing is migrated. A basal rate that came off a Trio screen is not a fact
+  # about Loop, and the two apps do not even agree on which settings exist.
+  test "switching app keeps the old sheet and starts a fresh one" do
+    trio = Therapy::Sheet.create_for("trio")
+    trio.update!(started_on: Date.new(2026, 1, 5))
+    trio.setting("algo/asmax").update!(state: "own", data: 1.4,
+                                       changed_on: Date.new(2026, 7, 20))
+    trio.entries.create!(kind: "change", setting_key: "algo/asmax",
+                         setting_name: "Autosens Max", changed_on: Date.new(2026, 7, 20),
+                         old_value: JSON.dump(1.2), new_value: JSON.dump(1.4))
+
+    loop_sheet = Therapy::Sheet.switch!(from: "trio", to: "loop")
+
+    assert_equal "loop", loop_sheet.aid_app
+    assert_equal 17, loop_sheet.settings.count
+    assert_not loop_sheet.started?, "a fresh sheet starts where every sheet starts"
+
+    # The old one is exactly as it was.
+    trio.reload
+    assert_equal Date.new(2026, 1, 5), trio.started_on
+    assert_equal 1.4, trio.setting("algo/asmax").data
+    assert_equal 1, trio.entries.count
+  end
+
+  test "the new sheet's log says which app was left behind" do
+    trio = Therapy::Sheet.create_for("trio")
+    trio.update!(started_on: Date.new(2026, 1, 5))
+
+    loop_sheet = Therapy::Sheet.switch!(from: "trio", to: "loop")
+
+    entry = loop_sheet.entries.sole
+    assert_equal "app_switched", entry.kind
+    assert_equal "Switched from Trio to Loop", entry.setting_name
+    assert_equal Current.today, entry.changed_on
+    assert_nil entry.setting_key
+    # And nothing was written into the sheet that was left.
+    assert_equal 0, trio.entries.count
+  end
+
+  # A sheet the user never started has nothing to say about what came before it.
+  test "leaving a sheet that never started writes no line" do
+    Therapy::Sheet.create_for("trio")
+
+    loop_sheet = Therapy::Sheet.switch!(from: "trio", to: "loop")
+
+    assert_equal 0, loop_sheet.entries.count
+  end
+
+  test "switching back finds the old sheet, with everything still on it" do
+    trio = Therapy::Sheet.create_for("trio")
+    trio.update!(started_on: Date.new(2026, 1, 5))
+    trio.setting("therapy/iob").update!(state: "own", data: 3)
+    Therapy::Sheet.switch!(from: "trio", to: "loop")
+    Therapy::Sheet.find_by!(aid_app: "loop").update!(started_on: Current.today)
+
+    back = Therapy::Sheet.switch!(from: "loop", to: "trio")
+
+    assert_equal trio.id, back.id
+    assert_equal Date.new(2026, 1, 5), back.started_on
+    assert_equal 3, back.setting("therapy/iob").data
+    assert_equal "Switched from Loop to Trio", back.entries.first.setting_name
+    assert_equal 2, Therapy::Sheet.count, "and no third sheet was made"
+  end
+
+  # Back and forth in one day is one line, not a stutter under one dot.
+  test "switching to the same app twice in a day writes one line" do
+    Therapy::Sheet.create_for("trio").update!(started_on: Date.new(2026, 1, 5))
+    Therapy::Sheet.switch!(from: "trio", to: "loop")
+    Therapy::Sheet.switch!(from: "loop", to: "trio")
+
+    loop_sheet = Therapy::Sheet.find_by!(aid_app: "loop")
+    Therapy::Sheet.switch!(from: "trio", to: "loop")
+
+    assert_equal 1, loop_sheet.entries.count
+  end
+
+  test "switching to the app already running does nothing at all" do
+    trio = Therapy::Sheet.create_for("trio")
+    trio.update!(started_on: Current.today)
+
+    assert_nil Therapy::Sheet.switch!(from: "trio", to: "trio")
+    assert_equal 0, trio.entries.count
+    assert_equal 1, Therapy::Sheet.count
+  end
+
+  # A user who never picked an app, and a user who somehow loses theirs: no
+  # sheet, no tab, and nothing lost when it comes back.
+  test "a switch to no app at all leaves every sheet where it is" do
+    trio = Therapy::Sheet.create_for("trio")
+    trio.update!(started_on: Current.today)
+
+    assert_nil Therapy::Sheet.switch!(from: "trio", to: nil)
+
+    assert_equal 1, Therapy::Sheet.count
+    assert_equal 59, trio.reload.settings.count
+    assert trio.started?
+  end
+
+  test "the first app a user ever picks is not a switch" do
+    sheet = Therapy::Sheet.switch!(from: nil, to: "trio")
+
+    assert_equal "trio", sheet.aid_app
+    assert_equal 0, sheet.entries.count
+  end
 end

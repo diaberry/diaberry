@@ -1565,6 +1565,115 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_equal 1.4, entry.new_data
   end
 
+  # ---- switching AID app (SPEC §8.11.8) --------------------------------
+
+  test "switching app in Profile keeps the old sheet and opens a fresh one" do
+    sign_in_running("trio")
+    trio = Therapy::Sheet.current
+    trio.update!(started_on: Current.today - 60)
+    trio.setting("algo/asmax").update!(state: "own", data: 1.4)
+    logged(trio, key: "algo/asmax", name: "Autosens Max", on: Current.today - 20,
+           old: 1.2, new: 1.4)
+
+    patch profile_path, params: { user: { aid_app: "loop" } }
+
+    assert_redirected_to profile_path
+    assert_equal "Now set up for Loop. Your old Therapy sheet is kept.",
+                 flash[:notice]
+
+    get therapy_path
+    assert_select ".page-title", text: "How my Loop is set up right now"
+    assert_select ".th-section", 4
+    assert_select ".th-start__note", text: "13 of your 13 settings still to write down."
+    # The new sheet's log is written but not shown: it has not started.
+    assert_select ".th-log", 0
+
+    loop_sheet = Therapy::Sheet.find_by!(aid_app: "loop")
+    assert_equal "Switched from Trio to Loop", loop_sheet.entries.sole.setting_name
+
+    # And Trio's sheet is exactly as it was.
+    assert_equal 1.4, trio.reload.setting("algo/asmax").data
+    assert_equal 1, trio.entries.count
+    assert trio.started?
+  end
+
+  test "the switch shows up in the new sheet's timeline once it starts" do
+    sign_in_running("trio")
+    Therapy::Sheet.current.update!(started_on: Current.today - 60)
+
+    patch profile_path, params: { user: { aid_app: "loop" } }
+    loop_sheet = Therapy::Sheet.find_by!(aid_app: "loop")
+    loop_sheet.settings.where(key: loop_sheet.tree.class_one_rows.map(&:key))
+              .update_all(state: "own")
+    post start_therapy_path
+    follow_redirect!
+
+    assert_select ".th-log .th-entry__name", text: "Switched from Trio to Loop"
+    assert_select ".th-entry__name", text: "You wrote your settings down"
+    # Both today, so one dot, and the origin is still the last line.
+    assert_select ".th-day", 1
+    assert_equal "You wrote your settings down",
+                 css_select(".th-entry__name").last.text
+  end
+
+  test "switching back finds the old sheet and the Therapy tab follows" do
+    sign_in_running("trio")
+    trio = Therapy::Sheet.current
+    trio.update!(started_on: Current.today - 60)
+    trio.setting("therapy/iob").update!(state: "own", data: 3)
+    logged(trio, key: "therapy/iob", name: "Max IOB", on: Current.today - 20,
+           kind: "written_down", new: 3)
+
+    patch profile_path, params: { user: { aid_app: "loop" } }
+    get therapy_path
+    assert_select ".page-title", text: "How my Loop is set up right now"
+
+    patch profile_path, params: { user: { aid_app: "trio" } }
+    get therapy_path
+
+    assert_select ".page-title", text: "How my Trio is set up right now"
+    assert_select ".th-log .th-entry__name", text: "Max IOB"
+    assert_equal 3, Therapy::Sheet.find_by!(aid_app: "trio").setting("therapy/iob").data
+    assert_equal 2, Therapy::Sheet.count
+  end
+
+  test "saving Profile without touching the app writes no switch" do
+    sign_in_running("trio")
+    Therapy::Sheet.current.update!(started_on: Current.today)
+
+    patch profile_path, params: { user: { name: "Mia M" } }
+
+    assert_equal 1, Therapy::Sheet.count
+    assert_equal 0, Therapy::Sheet.current.entries.count
+  end
+
+  test "picking the app already running writes nothing" do
+    sign_in_running("trio")
+    Therapy::Sheet.current.update!(started_on: Current.today)
+
+    patch profile_path, params: { user: { aid_app: "trio" } }
+
+    assert_equal 1, Therapy::Sheet.count
+    assert_equal 0, Therapy::Sheet.current.entries.count
+  end
+
+  # A user who never picked an app has no sheet and no tab, and picking one
+  # later is a first sheet rather than a switch.
+  test "a Sidecar user picking an app for the first time gets a plain new sheet" do
+    sign_in_running(nil)
+    assert_equal 0, Therapy::Sheet.count
+
+    patch profile_path, params: { user: { aid_app: "androidaps" } }
+
+    get diary_path
+    assert_select ".tabs a", text: "Therapy"
+
+    get therapy_path
+    assert_response :success
+    assert_select ".page-title", text: "How my AndroidAPS is set up right now"
+    assert_equal 0, Therapy::Sheet.find_by!(aid_app: "androidaps").entries.count
+  end
+
   private
 
   def row_values
