@@ -1,0 +1,27 @@
+<%# The foot of the sheet before the user has started, and one quiet line after
+    (SPEC §8.11.6).
+
+    **The gate is on all of the class-one rows, deliberately.** The button stays
+    grey and inert while any of them is blank, with the note counting down; at
+    zero it turns green and the note says what pressing it means. %>
+<% if page.started? %>
+  <span class="th-intro"><%= page.intro %></span>
+<% else %>
+  <div class="th-start">
+    <span class="th-start__intro"><%= page.intro %></span>
+    <div class="th-start__row">
+      <span class="th-start__note"><%= page.start_note %></span>
+      <span class="spacer"></span>
+      <% if page.ready_to_start? %>
+        <%= button_to "Start tracking changes", start_therapy_path(window_params),
+              class: "th-start__go", form_class: "th-start__form" %>
+      <% else %>
+        <%# Rendered, and inert: the button is the shape of the thing that is
+            not ready, so hiding it would hide what the note is counting to. %>
+        <button type="button" class="th-start__go th-start__go--idle" disabled>
+          Start tracking changes
+        </button>
+      <% end %>
+    </div>
+  </div>
+<% end %>

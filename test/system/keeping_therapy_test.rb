@@ -1017,4 +1017,140 @@ class KeepingTherapyTest < ApplicationSystemTestCase
       assert_selector ".th-entry__delta", text: "100 → 80%"
     end
   end
+
+  # ---- the first run (SPEC §8.11.6) -------------------------------------
+
+  # An empty Therapy page is not an empty page: the loop app ships a value for
+  # most of its settings, and only the ones it does not are genuinely unknown.
+  test "a fresh sheet counts down the rows only the user can know" do
+    visit therapy_path
+
+    assert_selector ".th-start__intro",
+                    text: "12 settings are yours to write down. " \
+                          "The rest are Trio's defaults until you change them."
+    assert_selector ".th-start__note", text: "12 of your 12 settings still to write down."
+    assert_selector ".th-start__go--idle"
+    assert_no_selector ".th-log"
+
+    # A blank row reads as absent; a shipped default reads as standing in.
+    visit therapy_path(section: "therapy")
+    assert_selector ".th-row__value--blank", text: "—", count: 9
+    visit therapy_path(section: "algo")
+    assert_selector ".th-row__value--default", text: "1.2"
+  end
+
+  # Filling a blank row is not a change: there is nothing to change from.
+  test "filling a blank row before the start says less and logs nothing" do
+    visit therapy_path(section: "therapy", open: "therapy/iob")
+
+    assert_selector ".th-open__was", text: "not written down"
+    assert_no_selector ".th-open__why", visible: :all
+    assert_no_selector ".th-date", visible: :all
+    assert_selector ".th-open__save--idle", text: "Save"
+
+    find(".th-step__input").set("3")
+    click_on "Save"
+
+    assert_selector ".th-row__value", text: "3 U"
+    assert_selector ".th-start__note", text: "11 of your 12 settings still to write down."
+    assert_equal 0, Therapy::Sheet.current.entries.count
+    assert_no_selector ".th-log"
+  end
+
+  test "keeping a section's defaults confirms them all in one tap" do
+    visit therapy_path(section: "algo")
+
+    assert_selector ".th-section__count", text: "At Trio's defaults"
+    click_on "Keep Trio's defaults for these 38"
+
+    assert_no_selector ".th-keep"
+    # The rows are the user's own now, so they read at full strength — the
+    # twenty-four on screen, and the fourteen inside the closed fold too.
+    assert_selector ".th-row__value--own", count: 24
+    assert_no_selector ".th-row__value--default"
+    assert_equal 38, Therapy::Sheet.current.settings
+                       .where(key: Therapy::Tree.for("trio").section("algo").rows.map(&:key))
+                       .own.count
+    # One entry, not thirty-eight — and not shown until the timeline opens.
+    assert_equal 1, Therapy::Sheet.current.entries.count
+    assert_no_selector ".th-log"
+  end
+
+  # The gate is on all twelve, deliberately: the user is recording a starting
+  # point, and a starting point with holes in it is not one.
+  test "the button stays inert until the last row is written down, then starts" do
+    sheet = Therapy::Sheet.current
+    # Eleven of the twelve, leaving one for the browser to do.
+    sheet.settings.where(key: sheet.tree.class_one_rows.map(&:key).drop(1))
+         .update_all(state: "own")
+
+    visit therapy_path
+    assert_selector ".th-start__note", text: "1 of your 12 settings still to write down."
+    assert_selector ".th-start__go--idle[disabled]"
+    assert_no_selector ".th-start__form"
+
+    visit therapy_path(section: "devices", open: "devices/pump")
+    find(".chip", text: "Omnipod DASH").click
+    click_on "Save"
+
+    assert_selector ".th-start__note",
+                    text: "Your setup is written down. From here, Diaberry tracks what you change."
+    assert_no_selector ".th-start__go--idle"
+
+    click_on "Start tracking changes"
+
+    assert_selector ".th-log"
+    assert_selector ".th-entry__name", text: "You wrote your settings down"
+    assert_selector ".th-entry__sub",
+                    text: "Anything before this exists only if you remember it."
+    assert_no_selector ".th-start"
+    assert_selector ".th-intro", text: "Every change you make from here is tracked over time."
+    assert_equal Date.current, Therapy::Sheet.current.started_on
+  end
+
+  # What the first run actually is, start to finish.
+  test "a section confirmed before the start shows up above the origin after it" do
+    visit therapy_path(section: "algo")
+    click_on "Keep Trio's defaults for these 38"
+
+    sheet = Therapy::Sheet.current
+    sheet.settings.where(key: sheet.tree.class_one_rows.map(&:key)).update_all(state: "own")
+
+    visit therapy_path
+    click_on "Start tracking changes"
+
+    within(".th-log") do
+      assert_selector ".th-entry__name", text: "Algorithm"
+      assert_selector ".th-entry__delta", text: "kept Trio's defaults for 38 settings"
+      assert_selector ".th-entry__name", text: "You wrote your settings down"
+    end
+    # Both on today, so one dot — and the origin is the last line.
+    assert_selector ".th-day", count: 1
+    assert_equal "You wrote your settings down",
+                 all(".th-entry__name").last.text
+  end
+
+  # After the start, a default row is changed through the sheet like any other
+  # and the one-tap confirmation is gone.
+  test "once tracking has started a default row logs old to new" do
+    sheet = Therapy::Sheet.current
+    sheet.settings.where(key: sheet.tree.class_one_rows.map(&:key)).update_all(state: "own")
+    visit therapy_path
+    click_on "Start tracking changes"
+
+    visit therapy_path(section: "algo")
+    assert_no_selector ".th-keep"
+
+    find(".th-row__tap", text: "Autosens Max").click
+    assert_selector ".th-open__hint", text: "Trio's default, not yours yet"
+    find(".th-step__nudge", text: "＋").click
+    fill_in "Because…", with: "Letting it lean harder."
+    click_on "Save the change"
+
+    within(".th-log") do
+      assert_selector ".th-entry__name", text: "Autosens Max"
+      assert_selector ".th-entry__delta", text: "1.2 → 1.3"
+      assert_selector ".th-entry__why", text: "Letting it lean harder."
+    end
+  end
 end

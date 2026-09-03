@@ -53,7 +53,11 @@ Rails.application.routes.draw do
   # The hand-kept settings sheet and its timeline (SPEC §8.11). A setting's key
   # is "section/row" or "preset:<id>/row", so it carries a slash and is matched
   # the way a treatment id is: everything up to the end.
-  resource :therapy, only: :show, controller: "therapy"
+  resource :therapy, only: :show, controller: "therapy" do
+    # The first run's one irreversible step: from here the timeline exists and
+    # every change is recorded (SPEC §8.11.6).
+    post :start
+  end
   namespace :therapy do
     patch "settings/*key", to: "settings#update", as: :setting, format: false
     # The month grid behind "It was earlier", in a frame of its own so that
@@ -65,6 +69,10 @@ Rails.application.routes.draw do
     # The user's own preset groups (SPEC §8.11.5). No :update — a preset's rows
     # are ordinary settings and edit through the change sheet like any other.
     resources :presets, only: [ :create, :destroy ]
+    # "Keep Trio's defaults for these 23" — a whole section confirmed in one
+    # tap rather than twenty-three rows opened (SPEC §8.11.6).
+    post "sections/:id/keep_defaults", to: "sections#keep_defaults",
+         as: :section_keep_defaults
   end
 
   # /appointment reads better than /appointment_desk; the helper keeps the

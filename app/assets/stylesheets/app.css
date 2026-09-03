@@ -2693,3 +2693,42 @@ a.th-day__date:hover{
 .th-add__cancel{
   font-size:14px;color:var(--ink-400);text-decoration:none;white-space:nowrap;
 }
+
+/* The first run (SPEC §8.11.6). An empty Therapy page is not an empty page:
+   only the rows the app ships no default for are genuinely unknown, and the
+   foot of the sheet counts them down. */
+.th-start{
+  display:flex;flex-direction:column;gap:10px;background:var(--paper-band);
+  border:var(--border-1) solid var(--warm-200);border-radius:var(--radius-md);
+  padding:16px 18px;margin-top:2px;
+}
+.th-start__intro{font-size:14px;line-height:1.5;color:var(--ink-500);text-wrap:pretty}
+.th-start__row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.th-start__note{
+  flex:1;min-width:220px;font-size:14px;line-height:1.5;color:var(--ink-400);
+  text-wrap:pretty;
+}
+.th-start__form{display:contents}
+.th-start__go{
+  appearance:none;cursor:pointer;background:var(--green-500);border:none;
+  border-radius:var(--radius-pill);padding:10px 22px;font-family:var(--font-sans);
+  font-size:14.5px;font-weight:var(--fw-semibold);color:var(--white);
+  white-space:nowrap;transition:var(--transition-hover);
+}
+.th-start__go:hover{background:var(--green-700)}
+/* Grey and inert while any class-one row is blank. Rendered rather than
+   hidden: the button is the shape of the thing the note is counting to. */
+.th-start__go--idle{background:var(--warm-100);color:var(--ink-300);cursor:default}
+.th-start__go--idle:hover{background:var(--warm-100)}
+
+.th-intro{font-size:14px;line-height:1.5;color:var(--ink-400);text-wrap:pretty}
+
+/* One link at a section's foot, not twenty-three rows to open. */
+.th-keep__form{display:contents}
+.th-keep{
+  appearance:none;background:none;border:none;padding:0;cursor:pointer;
+  align-self:flex-start;font-family:var(--font-sans);font-size:14px;
+  color:var(--green-700);text-decoration:underline;text-underline-offset:3px;
+  text-decoration-color:var(--warm-300);
+}
+.th-keep:hover{text-decoration-color:var(--green-700)}

@@ -1306,6 +1306,265 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_select ".th-group__ask", text: "Remove this preset?"
   end
 
+  # ---- the first run (SPEC §8.11.6) ------------------------------------
+
+  def write_down_everything(sheet)
+    sheet.settings.where(key: sheet.tree.class_one_rows.map(&:key))
+         .update_all(state: "own", value: nil)
+  end
+
+  # An empty Therapy page is not an empty page: class two and three are already
+  # correct on a fresh install, and only these are genuinely unknown.
+  test "the gate counts the rows each app ships no default for" do
+    sign_in_running("trio")
+
+    { "trio" => [ 12, 59 ], "loop" => [ 13, 17 ], "androidaps" => [ 13, 48 ] }
+      .each do |app, (gate, rows)|
+      @user.update!(aid_app: app)
+      label = User::AID_LABELS.fetch(app)
+
+      get therapy_path
+
+      assert_select ".th-start__intro",
+                    text: "#{gate} settings are yours to write down. " \
+                          "The rest are #{label}'s defaults until you change them."
+      assert_select ".th-start__note",
+                    text: "#{gate} of your #{gate} settings still to write down."
+      assert_select ".th-start__go--idle[disabled]", 1
+      assert_select ".th-start__form", 0, "and no way to press it"
+      assert_equal rows, Therapy::Sheet.current.settings.count
+    end
+  end
+
+  test "the note counts down as rows are written down" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+
+    get therapy_path
+    assert_select ".th-start__note", text: "12 of your 12 settings still to write down."
+
+    sheet.setting("therapy/iob").update!(state: "own", data: 3)
+    get therapy_path
+    assert_select ".th-start__note", text: "11 of your 12 settings still to write down."
+    assert_select ".th-start__go--idle", 1
+  end
+
+  test "at zero the note says what pressing it means and the button turns real" do
+    sign_in_running("trio")
+    write_down_everything(Therapy::Sheet.current)
+
+    get therapy_path
+
+    assert_select ".th-start__note",
+                  text: "Your setup is written down. From here, Diaberry tracks what you change."
+    assert_select ".th-start__go--idle", 0
+    assert_select ".th-start__form button", text: "Start tracking changes"
+  end
+
+  test "starting writes the origin, dated today, and opens the timeline" do
+    sign_in_running("trio")
+    travel_to Time.utc(2026, 9, 3, 12)
+    write_down_everything(Therapy::Sheet.current)
+
+    post start_therapy_path
+
+    assert_redirected_to therapy_path(length: 14)
+    sheet = Therapy::Sheet.current
+    assert_equal Date.new(2026, 9, 3), sheet.started_on
+    origin = sheet.entries.sole
+    assert_equal "origin", origin.kind
+    assert_equal Date.new(2026, 9, 3), origin.changed_on
+
+    follow_redirect!
+    assert_select ".th-log", 1
+    assert_select ".th-entry__name", text: "You wrote your settings down"
+    # And the foot of the sheet now says what happens from here.
+    assert_select ".th-start", 0
+    assert_select ".th-intro", text: "Every change you make from here is tracked over time."
+  ensure
+    travel_back
+  end
+
+  # The user is recording a starting point, and a starting point with holes in
+  # it is not one — so a hand-made request cannot start a sheet the page would
+  # not let them.
+  test "starting is refused while any of the rows is blank" do
+    sign_in_running("trio")
+
+    post start_therapy_path
+
+    assert_redirected_to therapy_path(length: 14)
+    assert_not Therapy::Sheet.current.started?
+    assert_equal 0, Therapy::Sheet.current.entries.count
+  end
+
+  test "starting twice writes one origin" do
+    sign_in_running("trio")
+    write_down_everything(Therapy::Sheet.current)
+
+    post start_therapy_path
+    was = Therapy::Sheet.current.started_on
+    travel 3.days
+    post start_therapy_path
+
+    assert_equal was, Therapy::Sheet.current.started_on
+    assert_equal 1, Therapy::Sheet.current.entries.count
+  ensure
+    travel_back
+  end
+
+  # ---- keeping a section's defaults ------------------------------------
+
+  test "a section with shipped values offers to confirm the lot in one tap" do
+    sign_in_running("trio")
+
+    get therapy_path(section: "algo")
+
+    assert_select ".th-keep", text: "Keep Trio's defaults for these 38"
+    # Devices has one defaulted row of four.
+    get therapy_path(section: "devices")
+    assert_select ".th-keep", text: "Keep Trio's defaults for these 1"
+    # Therapy is all class one, so there is nothing to confirm.
+    get therapy_path(section: "therapy")
+    assert_select ".th-keep", 0
+  end
+
+  test "keeping a section's defaults writes one entry, not one per row" do
+    sign_in_running("trio")
+    travel_to Time.utc(2026, 9, 3, 12)
+    sheet = Therapy::Sheet.current
+
+    post therapy_section_keep_defaults_path("algo")
+
+    assert_redirected_to therapy_path(length: 14, section: "algo")
+    entry = sheet.entries.sole
+    assert_equal "kept_defaults", entry.kind
+    assert_equal "Algorithm", entry.setting_name
+    assert_equal "algo", entry.setting_key
+    assert_equal 38, entry.count
+    assert_equal Date.new(2026, 9, 3), entry.changed_on
+
+    # Every one of them is the user's own now, and none claims a date it does
+    # not have: they confirmed these values, they did not change them.
+    algo = sheet.settings.where(key: sheet.tree.section("algo").rows.map(&:key))
+    assert_equal 38, algo.own.count
+    assert_equal 0, algo.on_defaults.count
+    assert algo.all? { it.changed_on.nil? }
+    # And nothing outside the section moved.
+    assert_equal "default", sheet.setting("devices/smooth").state
+  ensure
+    travel_back
+  end
+
+  test "the offer goes once the section has been confirmed" do
+    sign_in_running("trio")
+
+    post therapy_section_keep_defaults_path("algo")
+    follow_redirect!
+
+    assert_select ".th-keep", 0
+    # Algorithm has nothing left to say; Features still stands on its own.
+    assert_equal [ "3 to write down", "9 to write down", "At Trio's defaults", "None yet" ],
+                 css_select(".th-section__count").map { it.text.strip }
+  end
+
+  # The entry is written before the start, and simply not shown until the
+  # timeline opens (D4).
+  test "an entry written before the start is invisible until the timeline opens" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+
+    post therapy_section_keep_defaults_path("algo")
+    follow_redirect!
+
+    assert_equal 1, sheet.entries.count
+    assert_select ".th-log", 0
+
+    write_down_everything(sheet)
+    post start_therapy_path
+    follow_redirect!
+
+    assert_select ".th-log .th-entry__name", text: "Algorithm"
+    assert_select ".th-entry__delta", text: "kept Trio's defaults for 38 settings"
+    # The origin is the last line of the whole timeline.
+    assert_equal "You wrote your settings down",
+                 css_select(".th-day:last-of-type .th-entry__name").last.text
+  end
+
+  # Once tracking has started, a default row is changed through the sheet like
+  # any other — the one-tap confirmation is a first-run affordance.
+  test "the offer is gone once tracking has started" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    write_down_everything(sheet)
+    post start_therapy_path
+
+    get therapy_path(section: "algo")
+    assert_select ".th-keep", 0
+
+    # And the endpoint refuses too.
+    post therapy_section_keep_defaults_path("algo")
+    assert_equal 1, sheet.entries.count, "only the origin"
+    assert_equal 38, sheet.settings.where(key: sheet.tree.section("algo").rows.map(&:key))
+                        .on_defaults.count
+  end
+
+  test "keeping the defaults of a section nobody has heard of is not found" do
+    sign_in_running("trio")
+
+    post therapy_section_keep_defaults_path("nothing")
+
+    assert_response :not_found
+  end
+
+  test "a Sidecar user can neither start nor keep defaults" do
+    sign_in_running("trio")
+    Therapy::Sheet.current
+    @user.update!(aid_app: nil, source_mode: "sidecar")
+
+    post start_therapy_path
+    assert_redirected_to diary_path(length: 14)
+
+    post therapy_section_keep_defaults_path("algo")
+    assert_redirected_to diary_path(length: 14)
+    assert_not Therapy::Sheet.find_by!(aid_app: "trio").started?
+  end
+
+  # Filling a blank row before the start is not a change: there is nothing to
+  # change from, so the sheet says less and logs nothing (§8.11.3).
+  test "before the start the sheet drops the reason, the date and the warning" do
+    sign_in_running("trio")
+
+    get therapy_path(section: "therapy", open: "therapy/iob")
+
+    assert_select ".th-open__was", text: "not written down"
+    assert_select ".th-open__why", 0
+    assert_select ".th-date", 0
+    assert_select ".th-warn", 0
+    assert_select ".th-open__save--idle", text: "Save"
+    assert_select ".th-open__save--warn", 0
+  end
+
+  # And after it, a default row's change says so and logs old → new.
+  test "after the start a default row says it is not yours yet and logs both values" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    write_down_everything(sheet)
+    post start_therapy_path
+
+    get therapy_path(section: "algo", open: "algo/asmax")
+    assert_select ".th-open__hint", text: "Trio's default, not yours yet"
+    assert_select ".th-open__why", 1
+    assert_select ".th-date", 1
+
+    patch therapy_setting_path(key: "algo/asmax"), params: { value: "1.4" }
+
+    entry = sheet.entries.first
+    assert_equal "change", entry.kind
+    assert_equal 1.2, entry.old_data
+    assert_equal 1.4, entry.new_data
+  end
+
   private
 
   def row_values

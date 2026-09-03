@@ -19,6 +19,8 @@
         <% end %>
       </div>
 
+      <%= render "therapy/start", page: @page %>
+
       <%# The timeline does not exist until the user has started: before that
           nothing is logged, and a timeline with nothing in it is not one. %>
       <% if @timeline.any? %>

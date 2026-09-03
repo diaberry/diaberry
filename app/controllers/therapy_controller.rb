@@ -14,4 +14,22 @@ class TherapyController < ApplicationController
     @rail = Rail.new(Glucose::Aggregate.for_window(@window), units: Current.user.units,
                      low: Current.user.low_mgdl, high: Current.user.high_mgdl)
   end
+
+  # The first run's one irreversible step (SPEC §8.11.6). From here the
+  # timeline exists and every change is recorded.
+  #
+  # The gate is on all of the class-one rows, deliberately: the user is
+  # recording a starting point, and a starting point with holes in it is not
+  # one. The button is inert until then, and this refuses too — a hand-made
+  # request should not be able to start a sheet the page would not.
+  def start
+    if !@sheet.started? && @sheet.blank_keys.empty?
+      Therapy::Sheet.transaction do
+        @sheet.update!(started_on: Current.today)
+        @sheet.entries.create!(kind: "origin", changed_on: Current.today)
+      end
+    end
+
+    redirect_to therapy_path(@window.to_params)
+  end
 end

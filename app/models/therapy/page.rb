@@ -16,7 +16,9 @@ module Therapy
       def note? = note.present?
       def count? = count.present?
       # A section holding the app's shipped defaults offers to confirm the lot
-      # in one tap rather than making the user open twenty-three rows.
+      # in one tap rather than making the user open twenty-three rows. A
+      # first-run affordance only: once tracking has started, a default row is
+      # changed through the sheet like any other.
       def offer_defaults? = defaults_count.positive?
       def presets? = preset_kinds.any?
     end
@@ -90,6 +92,33 @@ module Therapy
 
     def sections = @sections ||= tree.sections.map { section_for(it) }
 
+    # ---- the first run (SPEC §8.11.6) ---------------------------------
+
+    # The rows this app ships no default for. **An empty Therapy page is not an
+    # empty page**: class two and three are already correct on a fresh install,
+    # and only these are genuinely unknown.
+    def class_one_total = tree.class_one_rows.length
+
+    def blank_left = @blank_left ||= sheet.blank_keys.length
+
+    # The gate is on all of them, deliberately. The user is recording a
+    # starting point, and a starting point with holes in it is not one.
+    def ready_to_start? = blank_left.zero?
+
+    def intro
+      return "Every change you make from here is tracked over time." if started?
+
+      "#{class_one_total} settings are yours to write down. " \
+        "The rest are #{app}'s defaults until you change them."
+    end
+
+    def start_note
+      return "Your setup is written down. From here, Diaberry tracks what you change." if
+        ready_to_start?
+
+      "#{blank_left} of your #{class_one_total} settings still to write down."
+    end
+
     # The same-day warning, one line per day that already carries a change
     # (SPEC §8.11.3).
     #
@@ -130,7 +159,7 @@ module Therapy
         open: open_section == source.id, groups: groups,
         count: count_for(source, groups, blanks, defaults),
         count_tone: blanks.positive? ? "wanted" : "quiet",
-        defaults_count: defaults, preset_kinds: source.preset_kinds
+        defaults_count: started? ? 0 : defaults, preset_kinds: source.preset_kinds
       )
     end
 

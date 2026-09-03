@@ -25,6 +25,14 @@
         <%= render "therapy/group", group: group, section: section, page: page %>
       <% end %>
 
+      <%# One tap for a section's worth of shipped values, rather than
+          twenty-three rows opened and saved (SPEC §8.11.6). %>
+      <% if section.offer_defaults? %>
+        <%= button_to "Keep #{page.app}'s defaults for these #{section.defaults_count}",
+              therapy_section_keep_defaults_path(section.id, window_params),
+              class: "th-keep", form_class: "th-keep__form" %>
+      <% end %>
+
       <%# Trio's Adjustments screen lives on its home screen, and its contents
           are objects the user built — so this section is not a fixed list. %>
       <% if section.presets? %>

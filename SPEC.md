@@ -1580,6 +1580,28 @@ Trio's Adjustments screen lives on its home screen rather than under Settings, a
 
 The definitions live here and never leave the phone in either direction. When a preset actually *runs* it arrives at the Beacon door as a treatment and the day's adjustments lane draws it (§8.3.5) — and the two are deliberately **never joined**: the lane displays what the wire carries.
 
+#### 8.11.6 The first run
+
+The first-run state is **the same page**, not a separate onboarding layout. And the reasoning that makes it work is this:
+
+**An empty Therapy page is not an empty page.** The loop app ships a value for most of its settings, and on a fresh install those values are correct — so class two and three rows already hold the right thing, and only the class-one rows are genuinely unknown (§8.11.1). For Trio that is 12 rows out of 59.
+
+- **A blank row reads `—` in `--ink-200`**; a row standing on a shipped default reads it in `--ink-400`, quieter than the user's own. The section header carries the state in its one slot, as always.
+- **Filling a blank row is not a change.** There is nothing to change from, so the sheet drops `Because…`, the date line and the same-day warning, the button reads **Save**, and the struck-through old value reads *"not written down"*. Nothing is logged (§8.11.3).
+- **The timeline does not exist yet.** The whole block is hidden until `started_on`.
+
+**Keeping a section's defaults.** A section holding shipped values offers one link at its foot: **"Keep {app}'s defaults for these 23"**. It flips those rows to `own` and writes **one** `kept_defaults` entry — not twenty-three — because the timeline records what the user did, and what they did was confirm a section. The entry renders as the **section's** name with the delta *"kept {app}'s defaults for {n} settings"*.
+
+- It is written **immediately, dated today**, even before the start; the timeline simply does not show it yet. Today is the honest date: it is when the user confirmed these values, not when the app shipped them.
+- The rows' `changed_on` stays **nil**. They confirmed these values, they did not change them, so the sheet must not claim a date it does not have — and the change sheet's *"since {date}"* line stays quiet.
+- It is a **first-run affordance only**. Once tracking has started the link is gone and the endpoint refuses: from then on a default row is changed through the change sheet like any other, and says *"{app}'s default, not yours yet"* while it does.
+
+**The foot of the sheet, before the start.** An intro — *"{N} settings are yours to write down. The rest are {app}'s defaults until you change them."* — then a note counting down, *"{n} of your {N} settings still to write down."*, and a grey inert **Start tracking changes**. The button is rendered rather than hidden: it is the shape of the thing the note is counting to. At zero the note reads *"Your setup is written down. From here, Diaberry tracks what you change."* and the button turns green.
+
+**The gate is on all of the class-one rows, deliberately** — Trio 12, Loop 13, AndroidAPS 13. The user is recording a starting point, and a starting point with holes in it is not one. `POST therapy/start` refuses too, not only the button: a hand-made request should not be able to start a sheet the page would not.
+
+Pressing it sets `started_on` to today and writes the `origin` entry, dated today, and the timeline opens with **the origin as its last line** — a section's defaults confirmed the same day sit above it. After the start the foot of the sheet is one quiet line: *"Every change you make from here is tracked over time."*
+
 #### 8.11.7 One formatter, one differ
 
 `Therapy::Value` is **the only place a therapy setting becomes a string** — the sheet's rows, the change sheet's struck-through old value, the timeline's deltas and the lines beneath them all go through it, so a row and its own history can never disagree about how a number reads.
