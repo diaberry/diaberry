@@ -1,0 +1,21 @@
+<%# A toggle, and the number under it only when it is on — which is CSS, not
+    JavaScript: the stepper is a sibling of the checkbox. %>
+<% data = line.setting&.data %>
+<% on = data.is_a?(Hash) ? !!data["on"] : false %>
+<% amount = data.is_a?(Hash) ? data["val"] : nil %>
+<div class="th-open__boolnum">
+  <%= check_box_tag "on", "1", on, id: "th-on-#{line.key.parameterize}",
+        class: "visually-hidden", data: { therapy_editor_target: "flag" } %>
+  <div class="th-open__toggle-row">
+    <label class="th-toggle" for="th-on-<%= line.key.parameterize %>"><span></span></label>
+    <span class="th-toggle__label">
+      <span class="th-toggle__off">Off</span>
+      <span class="th-toggle__on">On</span>
+    </span>
+  </div>
+  <div class="th-open__revealed">
+    <%= render "therapy/stepper", row: row, page: page, name: "value",
+          value: (amount && Therapy::Value.segment(row, amount, units: page.units,
+                                                   with_unit: false)) %>
+  </div>
+</div>

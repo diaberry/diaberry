@@ -1,0 +1,15 @@
+<%# One Toggle, and it keeps both states: a toggle stuck on one of them reads
+    as broken, so unlike the enum chips this one does not hide where you are.
+    The gate that stops a non-change being saved is `dirty` (Therapy.md §5). %>
+<% on = line.setting&.data == true %>
+<div class="th-open__toggle-row">
+  <%= check_box_tag "value", "true", on, id: "th-on-#{line.key.parameterize}",
+        class: "visually-hidden", data: { therapy_editor_target: "flag" } %>
+  <label class="th-toggle" for="th-on-<%= line.key.parameterize %>">
+    <span></span>
+  </label>
+  <span class="th-toggle__label">
+    <span class="th-toggle__off">Off</span>
+    <span class="th-toggle__on">On</span>
+  </span>
+</div>

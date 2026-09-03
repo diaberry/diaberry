@@ -29,10 +29,13 @@ module Therapy
       def preset? = preset.present?
     end
 
-    Line = Struct.new(:key, :name, :value, :state, :child, :row, :setting,
+    Line = Struct.new(:key, :name, :value, :bare, :state, :child, :row, :setting, :open,
                       keyword_init: true) do
       def child? = !!child
       def blank? = state == "blank"
+      # The row whose change sheet is open. It renders in place of the row
+      # rather than over it — a modal would cost a dismiss tap.
+      def open? = !!open
     end
 
     attr_reader :sheet, :tree, :units
@@ -55,6 +58,15 @@ module Therapy
     def open_section = @params[:section].presence
 
     def open_fold = @params[:fold].presence
+
+    # The row whose change sheet is open. Exactly one of this and an open
+    # timeline editor at a time: opening either closes the other.
+    def open_row = @params[:edit].present? ? nil : @params[:open].presence
+
+    # Whether the timeline exists yet. Before it does, nothing is logged, so
+    # the change sheet drops the reason, the date line and the warning: a
+    # change to a value that was never written down is not a change.
+    def started? = sheet.started?
 
     def sections = @sections ||= tree.sections.map { section_for(it) }
 
@@ -113,9 +125,14 @@ module Therapy
 
     def line_for(row, key)
       setting = @settings[key]
+      state = setting&.state || "blank"
       Line.new(key: key, name: row.name, row: row, setting: setting,
-               state: setting&.state || "blank", child: row.child?,
-               value: Value.format(row, setting&.data, units: units))
+               state: state, child: row.child?, open: open_row == key,
+               value: Value.format(row, setting&.data, units: units),
+               # What an editor's field starts holding: the standing value in
+               # the unit on screen and without its unit, or nothing at all on
+               # a row nobody has written down.
+               bare: (Value.bare(row, setting.data, units: units) unless state == "blank"))
     end
   end
 end

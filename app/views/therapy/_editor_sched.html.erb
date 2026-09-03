@@ -1,0 +1,26 @@
+<%# The segment editor. A schedule is edited as segments and never as one text
+    blob, because the most clinically important changes would otherwise be the
+    least legible ones (SPEC §8.11.1).
+
+    **The day is a circle**: editing a segment's `to` moves the *next*
+    segment's start, and the last segment's `to` is the first segment's start —
+    so the two rows that share a boundary always agree and the day is covered
+    with no gaps. That rule is the controller's. %>
+<% steps = Therapy::Value.steps(line.setting&.data) %>
+<div class="th-sched" data-therapy-editor-target="schedule">
+  <% steps.each_with_index do |step, index| %>
+    <%= render "therapy/sched_step", row: row, page: page, step: step,
+          index: index, count: steps.length %>
+  <% end %>
+
+  <button type="button" class="th-sched__add" data-action="therapy-editor#addStep">
+    ＋ Add a step
+  </button>
+
+  <%# The row a new step is cloned from. Its fields carry no name until it is
+      in the list, so an unused template submits nothing. %>
+  <template data-therapy-editor-target="template">
+    <%= render "therapy/sched_step", row: row, page: page, step: nil,
+          index: nil, count: 2 %>
+  </template>
+</div>

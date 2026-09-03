@@ -307,6 +307,239 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_equal [ "M1 1l4.5 4.5L10 1" ], carets.map { it["d"] }.uniq
   end
 
+  # ---- the change sheet (SPEC §8.11.3) ---------------------------------
+
+  test "a row opens its change sheet in place of itself" do
+    sign_in_running("trio")
+
+    get therapy_path(section: "algo", open: "algo/asmax")
+
+    assert_select ".th-row.is-open", 1
+    assert_select ".th-sheet-open", 1
+    assert_select ".th-open__name", text: "Autosens Max"
+    assert_select ".th-open__was", text: "1.2"
+    assert_select ".th-open__hint", text: "Trio's default, not yours yet"
+    # The row it replaced has no tap target any more, and no other row opened.
+    assert_select ".th-row.is-open .th-row__tap", 0
+    assert_select ".th-sheet-open", 1
+  end
+
+  test "each type of row opens the editor it needs" do
+    sign_in_running("trio")
+
+    get therapy_path(section: "algo", open: "algo/asmax")
+    assert_select ".th-step__input[type=number][step='0.1'][min='1'][max='3']", 1
+
+    get therapy_path(section: "devices", open: "devices/smooth")
+    assert_select ".th-toggle", 1
+    assert_select "input[type=checkbox][name=value]", 1
+
+    get therapy_path(section: "devices", open: "devices/pump")
+    assert_select ".th-open__chips .chip", 9
+    assert_select ".th-open__other[placeholder=?]", "Type it as Trio calls it"
+
+    get therapy_path(section: "algo", open: "algo/wtdd")
+    assert_select ".th-open__boolnum input[type=checkbox][name=on]", 1
+    assert_select ".th-open__revealed .th-step__input", 1
+
+    get therapy_path(section: "therapy", open: "therapy/basal")
+    assert_select ".th-sched", 1
+    assert_select ".th-sched__add", 1
+
+    @user.update!(aid_app: "loop")
+    get therapy_path(section: "therapy", open: "therapy/premeal")
+    assert_select ".th-open__pair .th-step", 2
+
+    @user.update!(aid_app: "androidaps")
+    get therapy_path(section: "profile", open: "profile/pname")
+    assert_select "input[type=text][name=value]", 1
+  end
+
+  # A glucose row's bounds and step are the unit's, not the tree's.
+  test "an editor's bounds follow the unit on screen" do
+    sign_in_running("trio")
+
+    get therapy_path(section: "algo", open: "algo/hbet")
+    assert_select ".th-step__input[step='0.1'][min='5.0'][max='20.0']", 1
+    assert_select ".th-step__unit", text: "mmol/L"
+
+    @user.update!(units: "mgdl")
+    get therapy_path(section: "algo", open: "algo/hbet")
+    assert_select ".th-step__input[step='1'][min='90'][max='360']", 1
+    assert_select ".th-step__unit", text: "mg/dL"
+  end
+
+  test "a range-valued schedule gives every segment two numbers" do
+    sign_in_running("loop")
+    Therapy::Sheet.current.setting("therapy/correction").update!(
+      state: "own", data: [ { "t" => "00:00", "v" => [ 100, 120 ] } ]
+    )
+
+    get therapy_path(section: "therapy", open: "therapy/correction")
+
+    assert_select ".th-sched__step input[name='steps[][v]']", 1
+    assert_select ".th-sched__step input[name='steps[][high]']", 1
+  end
+
+  # Exactly one of the change sheet and a timeline editor at a time.
+  test "opening a timeline editor closes the change sheet" do
+    sign_in_running("trio")
+
+    get therapy_path(section: "algo", open: "algo/asmax", edit: "7")
+
+    assert_select ".th-sheet-open", 0
+    assert_select ".th-row__tap", minimum: 1
+  end
+
+  # ---- saving ----------------------------------------------------------
+
+  test "a save patches the setting and comes back to the section it came from" do
+    sign_in_running("trio")
+
+    patch therapy_setting_path(key: "algo/smbmin"), params: { value: "90", section: "algo" }
+
+    assert_redirected_to therapy_path(length: 14, section: "algo")
+    setting = Therapy::Sheet.current.setting("algo/smbmin")
+    assert_equal 90, setting.data
+    assert_equal "own", setting.state
+    assert_equal Current.today, setting.changed_on
+  end
+
+  test "a save logs an entry once tracking has started, and none before" do
+    sign_in_running("trio")
+
+    patch therapy_setting_path(key: "algo/asmax"), params: { value: "1.4" }
+    assert_equal 0, Therapy::Sheet.current.entries.count
+    assert_equal 1.4, Therapy::Sheet.current.setting("algo/asmax").data
+
+    Therapy::Sheet.current.update!(started_on: Current.today)
+    patch therapy_setting_path(key: "algo/asmax"),
+          params: { value: "1.5", reason: "Letting it lean harder." }
+
+    entry = Therapy::Sheet.current.entries.sole
+    assert_equal "change", entry.kind
+    assert_equal "Autosens Max", entry.setting_name
+    assert_equal 1.4, entry.old_data
+    assert_equal 1.5, entry.new_data
+    assert_equal "Letting it lean harder.", entry.reason
+    assert_equal Current.today, entry.changed_on
+  end
+
+  test "the first value a blank row gets is its own kind of entry" do
+    sign_in_running("trio")
+    Therapy::Sheet.current.update!(started_on: Current.today)
+
+    patch therapy_setting_path(key: "therapy/iob"), params: { value: "3" }
+
+    entry = Therapy::Sheet.current.entries.sole
+    assert_equal "written_down", entry.kind
+    assert_nil entry.old_data
+    assert_equal 3, entry.new_data
+    assert_equal "written down as 3 U",
+                 Therapy::Diff.delta(Therapy::Tree.for("trio").row("therapy/iob"),
+                                     entry.old_data, entry.new_data, units: "mmol",
+                                     first_write: true)
+  end
+
+  test "a value that reads the same is not saved and not logged" do
+    sign_in_running("trio")
+    Therapy::Sheet.current.update!(started_on: Current.today)
+
+    patch therapy_setting_path(key: "algo/asmax"), params: { value: "1.2" }
+
+    assert_redirected_to therapy_path(length: 14)
+    assert_equal 0, Therapy::Sheet.current.entries.count
+    assert_equal "default", Therapy::Sheet.current.setting("algo/asmax").state
+  end
+
+  test "a number outside the row's bounds is refused rather than clamped" do
+    sign_in_running("trio")
+
+    patch therapy_setting_path(key: "algo/asmax"), params: { value: "9" }
+
+    assert_equal 1.2, Therapy::Sheet.current.setting("algo/asmax").data
+    assert_equal "default", Therapy::Sheet.current.setting("algo/asmax").state
+  end
+
+  test "a glucose value comes back as whole mg/dL, whichever unit it was typed in" do
+    sign_in_running("trio")
+
+    patch therapy_setting_path(key: "algo/hbet"), params: { value: "7.8" }
+    assert_equal 141, Therapy::Sheet.current.setting("algo/hbet").data
+
+    @user.update!(units: "mgdl")
+    patch therapy_setting_path(key: "algo/smbhightgt"), params: { value: "120" }
+    assert_equal 120, Therapy::Sheet.current.setting("algo/smbhightgt").data
+  end
+
+  test "an option typed under Other… is what gets written down" do
+    sign_in_running("trio")
+
+    patch therapy_setting_path(key: "devices/pump"),
+          params: { value: "__other__", other: "Omnipod 5" }
+
+    assert_equal "Omnipod 5", Therapy::Sheet.current.setting("devices/pump").data
+  end
+
+  test "an option nobody offered is refused" do
+    sign_in_running("trio")
+
+    patch therapy_setting_path(key: "devices/insulintype"), params: { value: "Actrapid" }
+
+    assert Therapy::Sheet.current.setting("devices/insulintype").blank?
+  end
+
+  test "a schedule arrives as segments and is stored in time order" do
+    sign_in_running("trio")
+
+    patch therapy_setting_path(key: "therapy/basal"), params: {
+      steps: [ { t: "06:00", v: "0.85" }, { t: "00:00", v: "0.70" } ]
+    }
+
+    assert_equal [ { "t" => "00:00", "v" => 0.7 }, { "t" => "06:00", "v" => 0.85 } ],
+                 Therapy::Sheet.current.setting("therapy/basal").data
+  end
+
+  test "two segments starting at the same minute are refused" do
+    sign_in_running("trio")
+
+    patch therapy_setting_path(key: "therapy/basal"), params: {
+      steps: [ { t: "00:00", v: "0.70" }, { t: "00:00", v: "0.85" } ]
+    }
+
+    assert Therapy::Sheet.current.setting("therapy/basal").blank?
+  end
+
+  test "a toggle turned off keeps the number it was holding" do
+    sign_in_running("trio")
+
+    patch therapy_setting_path(key: "algo/wtdd"), params: { value: "40", on: "1" }
+    assert_equal({ "on" => true, "val" => 40 }, Therapy::Sheet.current.setting("algo/wtdd").data)
+
+    patch therapy_setting_path(key: "algo/wtdd"), params: { value: "40" }
+    assert_equal({ "on" => false, "val" => 40 },
+                 Therapy::Sheet.current.setting("algo/wtdd").data)
+  end
+
+  test "a setting nobody has heard of is not found" do
+    sign_in_running("trio")
+
+    patch therapy_setting_path(key: "algo/nothing"), params: { value: "1" }
+
+    assert_response :not_found
+  end
+
+  test "a Sidecar user cannot write a setting down" do
+    sign_in_running("trio")
+    Therapy::Sheet.current
+    @user.update!(aid_app: nil, source_mode: "sidecar")
+
+    patch therapy_setting_path(key: "algo/asmax"), params: { value: "1.4" }
+
+    assert_redirected_to diary_path(length: 14)
+    assert_equal 1.2, Therapy::Sheet.find_by!(aid_app: "trio").setting("algo/asmax").data
+  end
+
   private
 
   def row_values

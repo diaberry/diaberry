@@ -22,7 +22,7 @@
   <% if group.open? %>
     <div class="th-rows">
       <% group.rows.each do |line| %>
-        <%= render "therapy/row", line: line, section: section %>
+        <%= render "therapy/row", line: line, section: section, page: page %>
       <% end %>
     </div>
   <% end %>

@@ -49,6 +49,48 @@ module Therapy
     def kept_defaults? = kind == "kept_defaults"
     def first_write? = kind == "written_down"
 
+    # What the editor sent could not be read as a value of this row's type, or
+    # was not a change at all. Both are refusals rather than errors: the change
+    # sheet's own gates mean neither is reachable by using the page.
+    class NotAChange < StandardError; end
+
+    # One setting written down, in one transaction (SPEC §8.11.3).
+    #
+    # The setting is patched and — only once tracking has started — an entry is
+    # appended. Before the start nothing is logged at all: the user is still
+    # filling the sheet in, and a change to a value that was never written
+    # down is not a change (§8.11.6).
+    def self.record!(sheet:, key:, value:, extra: {}, units: nil, reason: nil, on: nil)
+      setting = sheet.setting(key)
+      raise NotAChange, "no such setting" if setting.nil?
+
+      row = setting.row(sheet.tree)
+      raise NotAChange, "no such row" if row.nil?
+
+      units ||= Current.user&.units
+      wanted = Input.read(row, value, extra: extra, units: units)
+      raise NotAChange, "unreadable" if wanted == Input::UNREADABLE
+      raise NotAChange, "the same value" if Value.same?(row, setting.data, wanted, units: units)
+
+      transaction { write!(sheet, setting, row, wanted, reason, on || Current.today) }
+    end
+
+    # The value rows and the log are written together or not at all.
+    def self.write!(sheet, setting, row, wanted, reason, on)
+      was_blank = setting.blank?
+      previous = setting.data
+      setting.update!(data: wanted, state: "own", changed_on: on)
+      return setting unless sheet.started?
+
+      sheet.entries.create!(
+        kind: was_blank ? "written_down" : "change",
+        setting_key: setting.key, setting_name: row.name, changed_on: on,
+        old_value: was_blank ? nil : JSON.dump(previous), new_value: JSON.dump(wanted),
+        reason: reason.presence
+      )
+      setting
+    end
+
     def old_data = parse(old_value)
     def new_data = parse(new_value)
 

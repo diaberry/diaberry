@@ -1,0 +1,24 @@
+<%# Pick-one chips, and **the current option is not among them**: you cannot
+    pick what you already have (Therapy.md §5). `Other…` reveals a text field,
+    because a device list trimmed to what a person might own will always be
+    missing somebody's — and it says whose words to use.
+
+    Radios with labels, so choosing is the browser's job and the reveal is CSS. %>
+<% current = line.setting&.data %>
+<% options = row.options.reject { it == current } %>
+<div class="th-open__chips">
+  <% options.each_with_index do |option, index| %>
+    <% id = "th-opt-#{line.key.parameterize}-#{index}" %>
+    <%= radio_button_tag "value", option, false, id: id, class: "visually-hidden" %>
+    <label class="chip" for="<%= id %>"><%= option %></label>
+  <% end %>
+
+  <% other_id = "th-other-#{line.key.parameterize}" %>
+  <%= radio_button_tag "value", "__other__", false, id: other_id, class: "visually-hidden",
+        data: { therapy_editor_target: "other" } %>
+  <label class="chip" for="<%= other_id %>">Other…</label>
+
+  <input type="text" name="other" class="th-open__text th-open__other"
+         placeholder="Type it as <%= page.app %> calls it"
+         aria-label="<%= row.name %>, in <%= page.app %>'s own words">
+</div>

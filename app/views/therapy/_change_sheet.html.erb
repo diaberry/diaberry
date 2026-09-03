@@ -1,0 +1,67 @@
+<%# The one gesture the whole page is designed backwards from: tap a row, the
+    old value stays struck through in front of you, set the new one, one line of
+    why, save (SPEC §8.11.3).
+
+    It opens **in place of the row**, inside the section. Not a modal — a modal
+    costs a dismiss tap, and this is a thing you do twenty times a year.
+
+    Two separate gates, and both are needed. `valid` is "is the input
+    well-formed", which the native number fields answer for nothing. `dirty` is
+    "is this different from what was there", which closes a real hole: the user
+    could otherwise pick their current option, write a reason, and log a change
+    that was not a change. The reason, the date line and the warning are all
+    gated on dirty too — you cannot write a reason for a change you have not
+    made. %>
+<% row = line.row %>
+<div class="th-sheet-open"
+     data-controller="therapy-editor"
+     data-therapy-editor-dec-value="<%= row.dec_for(page.units) %>"
+     data-therapy-editor-step-value="<%= row.step_for(page.units) %>"
+     data-therapy-editor-min-value="<%= row.min_for(page.units) %>"
+     data-therapy-editor-max-value="<%= row.max_for(page.units) %>">
+  <%= form_with url: therapy_setting_path(key: line.key), method: :patch,
+        data: { therapy_editor_target: "form",
+                action: "input->therapy-editor#refresh change->therapy-editor#refresh " \
+                        "keydown->therapy-editor#key" } do %>
+    <%= hidden_field_tag "section", section.id %>
+
+    <%# The old value stays visible for the whole edit: it is what the user is
+        reasoning against. %>
+    <div class="th-open__head">
+      <span class="th-open__name"><%= line.name %></span>
+      <span class="th-open__was"><%= line.blank? ? "not written down" : line.value %></span>
+      <% if line.state == "default" %>
+        <span class="th-open__hint"><%= page.app %>'s default, not yours yet</span>
+      <% end %>
+      <%# Not shown on the collapsed row — it made the row cramped. It belongs
+          where the user is deciding whether to touch the setting again. %>
+      <% if line.setting&.changed_on %>
+        <span class="th-open__hint">since <%= l line.setting.changed_on, format: "%-d %b" %></span>
+      <% end %>
+    </div>
+
+    <%= render "therapy/editor_#{row.type}", row: row, line: line, page: page %>
+
+    <%# You cannot write a reason for a change you have not made, and nothing
+        is logged at all until tracking has started (§8.11.6). %>
+    <% if page.started? %>
+      <input type="text" name="reason" class="th-open__why" placeholder="Because…"
+             data-therapy-editor-target="whenDirty" hidden>
+    <% end %>
+
+    <div class="th-open__foot">
+      <%# Two save buttons, both rendered here, and the controller shows one.
+          The coral one is D2's same-day warning; until then the calm one is
+          the only one that appears. %>
+      <button type="submit" class="th-open__save" data-therapy-editor-target="save" hidden>
+        <%= page.started? ? "Save the change" : "Save" %>
+      </button>
+      <button type="button" class="th-open__save th-open__save--idle" disabled
+              data-therapy-editor-target="saveIdle">
+        <%= page.started? ? "Save the change" : "Save" %>
+      </button>
+      <%= link_to "Cancel", therapy_path(window_params.merge(section: section.id)),
+            class: "th-open__cancel", data: { therapy_editor_target: "cancel" } %>
+    </div>
+  <% end %>
+</div>

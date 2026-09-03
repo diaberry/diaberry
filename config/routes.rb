@@ -49,7 +49,14 @@ Rails.application.routes.draw do
   end
 
   resource :patterns, only: :show, controller: "patterns"
+
+  # The hand-kept settings sheet and its timeline (SPEC §8.11). A setting's key
+  # is "section/row" or "preset:<id>/row", so it carries a slash and is matched
+  # the way a treatment id is: everything up to the end.
   resource :therapy, only: :show, controller: "therapy"
+  namespace :therapy do
+    patch "settings/*key", to: "settings#update", as: :setting, format: false
+  end
 
   # /appointment reads better than /appointment_desk; the helper keeps the
   # longer name because `appointment_path` already belongs to a filed visit.

@@ -2369,3 +2369,169 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 .th-row__value--blank{color:var(--ink-200)}
 .th-row__value--default{color:var(--ink-400)}
 .th-row__more{flex:none;font-size:14px;color:var(--warm-400)}
+
+/* ---- the change sheet (SPEC §8.11.3) */
+
+/* Opens in place of the row, inside the section. Not a modal — a modal costs a
+   dismiss tap, and this is a thing you do twenty times a year. */
+.th-sheet-open{
+  background:var(--white);border:var(--border-1) solid var(--warm-200);
+  border-radius:var(--radius-md);box-shadow:var(--shadow-card);
+  padding:16px 16px 18px;animation:om-pop .18s var(--ease-out) both;
+}
+.th-sheet-open form{display:flex;flex-direction:column;gap:var(--space-4)}
+
+.th-open__head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.th-open__name{
+  flex:1;min-width:120px;font-size:var(--fs-16);font-weight:var(--fw-medium);
+  color:var(--ink-800);
+}
+/* The old value stays visible for the whole edit: it is what the user is
+   reasoning against. */
+.th-open__was{
+  font-size:var(--fs-15);color:var(--ink-300);text-decoration:line-through;
+  text-decoration-color:var(--warm-300);
+}
+.th-open__hint{font-size:var(--fs-13);color:var(--ink-300);white-space:nowrap}
+
+/* The stepper. The unit is baked in beside the field, so it is never typed. */
+.th-step{display:inline-flex;align-items:center;gap:6px}
+.th-step__nudge{
+  appearance:none;cursor:pointer;width:28px;height:32px;line-height:1;
+  border:var(--border-1) solid var(--warm-300);border-radius:var(--radius-sm);
+  background:var(--white);font-size:var(--fs-15);color:var(--ink-500);
+}
+.th-step__nudge:hover{background:var(--paper-band);color:var(--ink-700)}
+.th-step__box{
+  display:inline-flex;align-items:baseline;gap:4px;background:var(--paper-band);
+  border:var(--border-1) solid var(--warm-300);border-radius:var(--radius-sm);
+  padding:6px 10px;
+}
+/* Sized to its content: a full-width input made every sheet look like a form.
+   `field-sizing` where it exists, a floor of three characters where it does
+   not. */
+.th-step__input{
+  width:5ch;field-sizing:content;min-width:3ch;max-width:12ch;border:none;
+  background:none;outline:none;padding:0;font-family:var(--font-sans);
+  font-size:var(--fs-15);color:var(--ink-800);text-align:right;
+}
+.th-step__input::-webkit-outer-spin-button,
+.th-step__input::-webkit-inner-spin-button{appearance:none;margin:0}
+.th-step__unit{font-size:var(--fs-13);color:var(--ink-400);white-space:nowrap}
+
+.th-open__pair{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.th-open__to{font-size:12.5px;color:var(--ink-300)}
+
+.th-open__text{
+  width:100%;box-sizing:border-box;font-family:var(--font-sans);
+  font-size:var(--fs-15);color:var(--ink-800);background:var(--paper-band);
+  border:var(--border-1) solid var(--warm-300);border-radius:var(--radius-md);
+  padding:10px 12px;
+}
+.th-open__text:focus{outline:none;border-color:var(--green-400);box-shadow:var(--shadow-focus)}
+.th-open__why{
+  width:100%;box-sizing:border-box;font-family:var(--font-sans);
+  font-size:var(--fs-15);color:var(--ink-800);background:var(--paper-band);
+  border:var(--border-1) solid var(--warm-300);border-radius:var(--radius-md);
+  padding:10px 12px;
+}
+.th-open__why:focus{outline:none;border-color:var(--green-400);box-shadow:var(--shadow-focus)}
+
+/* A toggle keeps both states: one stuck on a single state reads as broken. */
+.th-open__toggle-row{display:flex;align-items:center;gap:12px}
+.th-toggle{
+  width:52px;height:30px;border-radius:var(--radius-pill);background:var(--warm-300);
+  flex:none;display:flex;align-items:center;padding:3px;cursor:pointer;
+  transition:background-color var(--dur-base) var(--ease-out);
+}
+.th-toggle span{
+  width:24px;height:24px;border-radius:var(--radius-pill);background:var(--white);
+  box-shadow:0 1px 3px rgba(60,50,40,.22);
+  transition:margin-left var(--dur-base) var(--ease-out);
+}
+.th-toggle__label{font-size:var(--fs-15);color:var(--ink-600)}
+.th-toggle__on{display:none}
+input:checked ~ .th-open__toggle-row .th-toggle,
+input:checked + .th-toggle{background:var(--green-500)}
+input:checked ~ .th-open__toggle-row .th-toggle span,
+input:checked + .th-toggle span{margin-left:22px}
+input:checked ~ .th-open__toggle-row .th-toggle__on,
+input:checked ~ .th-toggle__label .th-toggle__on{display:inline}
+input:checked ~ .th-open__toggle-row .th-toggle__off,
+input:checked ~ .th-toggle__label .th-toggle__off{display:none}
+.visually-hidden:focus-visible + .th-toggle{
+  outline:2px solid var(--focus-ring);outline-offset:2px;
+}
+
+/* The number under a boolnum's toggle appears only when the toggle is on, and
+   that is CSS: the stepper is a sibling of the checkbox. */
+.th-open__boolnum{display:flex;flex-direction:column;gap:12px}
+.th-open__revealed{display:none}
+input:checked ~ .th-open__revealed{display:flex}
+
+/* Pick-one chips, and `Other…` reveals a text field — also CSS. */
+.th-open__chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.th-open__chips .visually-hidden:checked + .chip{
+  background:var(--ink-800);border-color:var(--ink-800);color:var(--white);
+}
+.th-open__chips .visually-hidden:focus-visible + .chip{
+  outline:2px solid var(--focus-ring);outline-offset:2px;
+}
+.th-open__other{display:none;margin-top:4px}
+[data-therapy-editor-target="other"]:checked ~ .th-open__other{display:block}
+
+/* The segment editor. */
+.th-sched{
+  display:flex;flex-direction:column;background:var(--paper-band);
+  border:var(--border-1) solid var(--warm-200);border-radius:var(--radius-md);
+  overflow:hidden;
+}
+.th-sched__step{
+  display:flex;align-items:center;gap:10px;padding:8px 10px;
+  border-top:var(--border-1) solid var(--border-hairline);
+}
+.th-sched__step:first-child{border-top-color:transparent}
+.th-sched__label{font-size:12.5px;color:var(--ink-400);white-space:nowrap}
+.th-sched__label--quiet{color:var(--ink-300)}
+.th-sched__time,.th-sched__value{
+  font-family:var(--font-sans);font-size:var(--fs-15);color:var(--ink-800);
+  background:var(--white);border:var(--border-1) solid var(--warm-300);
+  border-radius:var(--radius-sm);padding:7px 8px;
+}
+/* Wide enough for the browser's own time control, clock icon and all. */
+.th-sched__time{width:112px;text-align:center}
+.th-sched__value{width:76px;text-align:right}
+.th-sched__value::-webkit-outer-spin-button,
+.th-sched__value::-webkit-inner-spin-button{appearance:none;margin:0}
+.th-sched__time:focus,.th-sched__value:focus{
+  outline:none;border-color:var(--green-400);box-shadow:var(--shadow-focus);
+}
+.th-sched__unit{font-size:var(--fs-13);color:var(--ink-400);white-space:nowrap;min-width:56px}
+.th-sched__drop{
+  appearance:none;cursor:pointer;background:none;border:none;padding:0;
+  width:20px;height:20px;font-size:var(--fs-15);color:var(--ink-300);
+}
+.th-sched__drop:hover{color:var(--ink-600)}
+.th-sched__add{
+  appearance:none;cursor:pointer;background:none;border:none;text-align:left;
+  border-top:var(--border-1) solid var(--border-hairline);padding:10px;
+  font-family:var(--font-sans);font-size:14px;color:var(--green-700);
+}
+.th-sched__add:hover{background:var(--white)}
+
+.th-open__foot{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.th-open__save{
+  appearance:none;cursor:pointer;background:var(--green-500);border:none;
+  border-radius:var(--radius-pill);padding:9px 20px;font-family:var(--font-sans);
+  font-size:14.5px;font-weight:var(--fw-semibold);color:var(--white);
+  white-space:nowrap;transition:var(--transition-hover);
+}
+.th-open__save:hover{background:var(--green-700)}
+.th-open__save--idle{
+  background:var(--warm-100);color:var(--ink-300);cursor:default;
+}
+.th-open__save--idle:hover{background:var(--warm-100)}
+.th-open__cancel{
+  background:none;border:none;padding:0;font-family:var(--font-sans);
+  font-size:14px;color:var(--ink-400);text-decoration:none;
+}

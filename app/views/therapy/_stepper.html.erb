@@ -1,0 +1,21 @@
+<%# The stepper: −, an input sized to what is in it, ＋, and the unit baked in
+    so it is never typed. The native number input does the clamping and the
+    rounding — `step`, `min` and `max` are the row's own, resolved for the unit
+    on screen (SPEC §8.11.3). %>
+<span class="th-step">
+  <button type="button" class="th-step__nudge" data-action="therapy-editor#down"
+          aria-label="Less">−</button>
+  <span class="th-step__box">
+    <input type="number" name="<%= name %>" value="<%= value %>"
+           step="<%= row.step_for(page.units) %>"
+           min="<%= row.min_for(page.units) %>" max="<%= row.max_for(page.units) %>"
+           inputmode="decimal" required
+           class="th-step__input" aria-label="<%= local_assigns[:label] || row.name %>"
+           data-therapy-editor-target="number">
+    <% if row.unit_label(page.units).present? %>
+      <span class="th-step__unit"><%= row.unit_label(page.units) %></span>
+    <% end %>
+  </span>
+  <button type="button" class="th-step__nudge" data-action="therapy-editor#up"
+          aria-label="More">＋</button>
+</span>

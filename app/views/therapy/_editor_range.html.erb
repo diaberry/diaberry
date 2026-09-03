@@ -1,0 +1,12 @@
+<%# Two steppers, because Loop's Pre-Meal and Workout really are a low and a
+    high and the sheet holds what the phone holds (SPEC §8.11.1). %>
+<% low, high = Array(line.setting&.data) %>
+<div class="th-open__pair">
+  <%= render "therapy/stepper", row: row, page: page, name: "value",
+        label: "#{row.name}, from",
+        value: (Glucose::Units.format(low, units: page.units) if low) %>
+  <span class="th-open__to">to</span>
+  <%= render "therapy/stepper", row: row, page: page, name: "high",
+        label: "#{row.name}, to",
+        value: (Glucose::Units.format(high, units: page.units) if high) %>
+</div>

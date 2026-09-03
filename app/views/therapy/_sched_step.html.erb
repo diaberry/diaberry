@@ -1,0 +1,39 @@
+<%# One segment: `from [00:00] to [06:00]`, the value, its unit, and an × that
+    is not offered on the last one — a day has to be covered. %>
+<div class="th-sched__step" data-therapy-editor-target="step">
+  <span class="th-sched__label">from</span>
+  <input type="time" value="<%= step&.dig("t") %>" required
+         class="th-sched__time" aria-label="From"
+         data-therapy-editor-target="from"
+         data-action="change->therapy-editor#retime"
+         name="<%= "steps[][t]" if step %>">
+  <span class="th-sched__label th-sched__label--quiet">to</span>
+  <%# The next segment's start, and the last one's is the first one's: editing
+      it moves that boundary rather than storing one of its own. %>
+  <input type="time" class="th-sched__time" aria-label="To"
+         data-therapy-editor-target="to"
+         data-action="change->therapy-editor#boundary">
+  <span class="spacer"></span>
+  <% if row.range? %>
+    <input type="number" value="<%= step && Glucose::Units.format(Array(step["v"]).first, units: page.units) %>"
+           step="<%= row.step_for(page.units) %>" min="<%= row.min_for(page.units) %>"
+           max="<%= row.max_for(page.units) %>" required inputmode="decimal"
+           class="th-sched__value" aria-label="From value"
+           data-therapy-editor-target="number" name="<%= "steps[][v]" if step %>">
+    <span class="th-sched__label th-sched__label--quiet">to</span>
+    <input type="number" value="<%= step && Glucose::Units.format(Array(step["v"]).last, units: page.units) %>"
+           step="<%= row.step_for(page.units) %>" min="<%= row.min_for(page.units) %>"
+           max="<%= row.max_for(page.units) %>" required inputmode="decimal"
+           class="th-sched__value" aria-label="To value"
+           data-therapy-editor-target="number" name="<%= "steps[][high]" if step %>">
+  <% else %>
+    <input type="number" value="<%= step && Therapy::Value.segment(row, step["v"], units: page.units, with_unit: false) %>"
+           step="<%= row.step_for(page.units) %>" min="<%= row.min_for(page.units) %>"
+           max="<%= row.max_for(page.units) %>" required inputmode="decimal"
+           class="th-sched__value" aria-label="Value"
+           data-therapy-editor-target="number" name="<%= "steps[][v]" if step %>">
+  <% end %>
+  <span class="th-sched__unit"><%= row.unit_label(page.units) %></span>
+  <button type="button" class="th-sched__drop" data-action="therapy-editor#dropStep"
+          aria-label="Remove this step" <%= "hidden" if count.to_i < 2 %>>×</button>
+</div>

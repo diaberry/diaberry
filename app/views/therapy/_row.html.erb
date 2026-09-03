@@ -3,13 +3,17 @@
 
     `.is-open` is what the hairline arbitration keys off — a row whose change
     sheet is open, and the row after it, draw no top hairline, because a line
-    through the middle of a highlighted area is the bug this rule exists for.
-    Nothing sets it until the change sheet lands. %>
-<div class="<%= class_names("th-row", "th-row--child" => line.child?) %>">
-  <%= link_to therapy_path(window_params.merge(section: section.id, open: line.key)),
-        class: "th-row__tap" do %>
-    <span class="th-row__name"><%= line.name %></span>
-    <span class="th-row__value th-row__value--<%= line.state %>"><%= line.value %></span>
-    <span class="th-row__more" aria-hidden="true">›</span>
+    through the middle of a highlighted area is the bug that rule exists for. %>
+<div class="<%= class_names("th-row", "th-row--child" => line.child?,
+                            "is-open" => line.open?) %>">
+  <% if line.open? %>
+    <%= render "therapy/change_sheet", line: line, section: section, page: page %>
+  <% else %>
+    <%= link_to therapy_path(window_params.merge(section: section.id, open: line.key)),
+          class: "th-row__tap" do %>
+      <span class="th-row__name"><%= line.name %></span>
+      <span class="th-row__value th-row__value--<%= line.state %>"><%= line.value %></span>
+      <span class="th-row__more" aria-hidden="true">›</span>
+    <% end %>
   <% end %>
 </div>

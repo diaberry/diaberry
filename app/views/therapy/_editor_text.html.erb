@@ -1,0 +1,4 @@
+<%# One line, free text: a profile's name, and nothing else so far. %>
+<input type="text" name="value" value="<%= line.blank? ? nil : line.setting.data %>"
+       required class="th-open__text" aria-label="<%= row.name %>"
+       placeholder="how it reads now">

@@ -152,4 +152,296 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_no_selector ".th-sheet"
     assert_no_selector ".page-title", text: /How my/
   end
+
+  # ---- the change sheet (SPEC §8.11.3) ---------------------------------
+
+  def start_tracking
+    Therapy::Sheet.current.update!(started_on: Date.current)
+  end
+
+  def write_down(key, data, changed_on: nil)
+    Therapy::Sheet.current.setting(key)
+      .update!(state: "own", data: data, changed_on: changed_on)
+  end
+
+  test "tapping a row opens the sheet in place of it, with the old value struck through" do
+    visit therapy_path(section: "algo")
+
+    find(".th-row__tap", text: "Autosens Max").click
+
+    assert_selector ".th-sheet-open"
+    assert_selector ".th-open__name", text: "Autosens Max"
+    assert_selector ".th-open__was", text: "1.2"
+    assert_selector ".th-open__hint", text: "Trio's default, not yours yet"
+    # In place of the row, not over it: the tap target is gone.
+    assert_no_selector ".th-row.is-open .th-row__tap"
+    assert_selector ".th-row.is-open", count: 1
+  end
+
+  test "a row nobody has written down says so instead of showing a dash" do
+    visit therapy_path(section: "devices", open: "devices/pump")
+
+    assert_selector ".th-open__was", text: "not written down"
+  end
+
+  test "a row with a history says when it last changed" do
+    write_down("algo/asmax", 1.4, changed_on: Date.new(2026, 7, 20))
+
+    visit therapy_path(section: "algo", open: "algo/asmax")
+
+    assert_selector ".th-open__hint", text: "since 20 Jul"
+    assert_no_selector ".th-open__hint", text: "not yours yet"
+  end
+
+  # Two gates, and both are needed. Valid is "is the input well-formed"; dirty
+  # is "is this different from what was there" — which closes a real hole.
+  test "Save stays inert until the value is actually different" do
+    visit therapy_path(section: "algo", open: "algo/asmax")
+
+    assert_selector ".th-open__save--idle", visible: true
+    assert_no_selector "[data-therapy-editor-target='save']", visible: true
+
+    find(".th-step__nudge", text: "＋").click
+
+    assert_selector "[data-therapy-editor-target='save']", visible: true
+    assert_no_selector ".th-open__save--idle", visible: true
+
+    # And back where it started is not a change again.
+    find(".th-step__nudge", text: "−").click
+
+    assert_selector ".th-open__save--idle", visible: true
+  end
+
+  test "the stepper moves by the row's own step and stops at its bounds" do
+    visit therapy_path(section: "algo", open: "algo/asmax")
+
+    field = find(".th-step__input")
+    assert_equal "1.2", field.value
+
+    find(".th-step__nudge", text: "＋").click
+    assert_equal "1.3", find(".th-step__input").value
+
+    # Autosens Max tops out at 3, and no amount of pressing goes past it.
+    25.times { find(".th-step__nudge", text: "＋").click }
+    assert_equal "3", find(".th-step__input").value
+
+    40.times { find(".th-step__nudge", text: "−").click }
+    assert_equal "1", find(".th-step__input").value, "and it stops at the bottom too"
+  end
+
+  test "a number outside the row's bounds cannot be saved" do
+    visit therapy_path(section: "algo", open: "algo/asmax")
+
+    find(".th-step__input").set("9")
+
+    # 9 is past Autosens Max's ceiling of 3.
+    assert_selector ".th-open__save--idle", visible: true
+
+    find(".th-step__input").set("1.5")
+    assert_selector "[data-therapy-editor-target='save']", visible: true
+  end
+
+  # You cannot pick what you already have: the current option is not among the
+  # chips at all (Therapy.md §5).
+  test "the option already chosen is not offered" do
+    write_down("devices/insulintype", "Fiasp")
+
+    visit therapy_path(section: "devices", open: "devices/insulintype")
+
+    assert_selector ".th-open__chips .chip", text: "Lyumjev"
+    assert_selector ".th-open__chips .chip", text: "Other…"
+    assert_no_selector ".th-open__chips .chip", text: "Fiasp"
+  end
+
+  test "Other… reveals a field that says whose words to use" do
+    visit therapy_path(section: "devices", open: "devices/pump")
+
+    assert_no_selector ".th-open__other", visible: true
+
+    find(".chip", text: "Other…").click
+
+    field = find(".th-open__other")
+    assert_equal "Type it as Trio calls it", field["placeholder"]
+    field.fill_in with: "Omnipod 5"
+    assert_selector "[data-therapy-editor-target='save']", visible: true
+  end
+
+  # A toggle keeps both states: one stuck on a single state reads as broken.
+  test "a toggle shows both states and only a real flip is a change" do
+    visit therapy_path(section: "devices", open: "devices/smooth")
+
+    assert_selector ".th-toggle__label", text: "Off"
+    assert_selector ".th-open__save--idle", visible: true
+
+    find(".th-toggle").click
+
+    assert_selector ".th-toggle__label", text: "On"
+    assert_selector "[data-therapy-editor-target='save']", visible: true
+  end
+
+  test "a toggle with a number under it shows the number only when it is on" do
+    visit therapy_path(section: "algo", open: "algo/wtdd")
+
+    assert_no_selector ".th-open__revealed", visible: true
+
+    find(".th-toggle").click
+
+    assert_selector ".th-open__revealed", visible: true
+    assert_equal "35", find(".th-open__revealed .th-step__input").value
+  end
+
+  # The day is a circle: the two rows that share a boundary always agree, so
+  # there are no gaps and no overlaps.
+  test "editing a segment's end moves the next segment's start" do
+    write_down("therapy/basal", [ { "t" => "00:00", "v" => 0.7 },
+                                  { "t" => "06:00", "v" => 0.85 },
+                                  { "t" => "12:30", "v" => 0.8 } ])
+
+    visit therapy_path(section: "therapy", open: "therapy/basal")
+
+    assert_selector ".th-sched__step", count: 3
+    # The last segment's end is the first segment's start.
+    assert_equal "00:00", all(".th-sched__step").last.find("[aria-label='To']").value
+
+    all(".th-sched__step").first.find("[aria-label='To']").set("07:30")
+
+    assert_equal "07:30", all(".th-sched__step")[1].find("[aria-label='From']").value
+    assert_selector "[data-therapy-editor-target='save']", visible: true
+  end
+
+  test "moving a start moves the boundary it shares" do
+    write_down("therapy/basal", [ { "t" => "00:00", "v" => 0.7 },
+                                  { "t" => "06:00", "v" => 0.85 } ])
+
+    visit therapy_path(section: "therapy", open: "therapy/basal")
+
+    all(".th-sched__step")[1].find("[aria-label='From']").set("08:00")
+
+    assert_equal "08:00", all(".th-sched__step").first.find("[aria-label='To']").value
+  end
+
+  test "a step can be added and removed, but never the last one" do
+    write_down("therapy/basal", [ { "t" => "00:00", "v" => 0.7 },
+                                  { "t" => "06:00", "v" => 0.85 } ])
+
+    visit therapy_path(section: "therapy", open: "therapy/basal")
+    assert_selector ".th-sched__step", count: 2
+
+    click_on "＋ Add a step"
+    assert_selector ".th-sched__step", count: 3
+
+    all(".th-sched__step").last.find(".th-sched__drop").click
+    all(".th-sched__step").last.find(".th-sched__drop").click
+    assert_selector ".th-sched__step", count: 1
+
+    # A day has to be covered, so the last one is not offered.
+    assert_no_selector ".th-sched__drop", visible: true
+  end
+
+  test "a whole schedule can be written down from nothing" do
+    visit therapy_path(section: "therapy", open: "therapy/cr")
+
+    assert_selector ".th-sched__step", count: 0
+    assert_selector ".th-open__save--idle", visible: true
+
+    click_on "＋ Add a step"
+
+    assert_selector ".th-sched__step", count: 1
+    find(".th-sched__step [aria-label='From']").set("00:00")
+    find(".th-sched__step [aria-label='Value']").set("9")
+
+    assert_selector "[data-therapy-editor-target='save']", visible: true
+  end
+
+  test "the reason and the buttons say less before tracking has started" do
+    visit therapy_path(section: "algo", open: "algo/asmax")
+
+    assert_selector ".th-open__save--idle", text: "Save"
+    assert_no_selector ".th-open__why", visible: :all
+
+    start_tracking
+    visit therapy_path(section: "algo", open: "algo/asmax")
+
+    assert_selector ".th-open__save--idle", text: "Save the change"
+    # Present but hidden: you cannot write a reason for a change you have not
+    # made.
+    assert_selector ".th-open__why", visible: :all
+    assert_no_selector ".th-open__why", visible: true
+
+    find(".th-step__nudge", text: "＋").click
+
+    assert_selector ".th-open__why", visible: true
+    assert_equal "Because…", find(".th-open__why")["placeholder"]
+  end
+
+  test "Cancel and Escape both put the sheet back" do
+    visit therapy_path(section: "algo", open: "algo/asmax")
+    click_on "Cancel"
+
+    assert_no_selector ".th-sheet-open"
+    assert_selector ".th-row__tap", text: "Autosens Max"
+
+    visit therapy_path(section: "algo", open: "algo/asmax")
+    find(".th-step__input").send_keys(:escape)
+
+    assert_no_selector ".th-sheet-open"
+    assert_selector ".th-section.is-open .th-section__name", text: "Algorithm"
+  end
+
+  # ---- and the change actually lands -----------------------------------
+
+  test "saving writes the value down and closes the sheet" do
+    start_tracking
+    visit therapy_path(section: "algo", open: "algo/smbmin")
+
+    find(".th-step__input").set("90")
+    fill_in "Because…", with: "SMBs too timid after meals."
+    click_on "Save the change"
+
+    assert_no_selector ".th-sheet-open"
+    assert_selector ".th-row__value", text: "90 min"
+
+    setting = Therapy::Sheet.current.setting("algo/smbmin")
+    assert_equal 90, setting.data
+    assert_equal "own", setting.state
+    assert_equal Date.current, setting.changed_on
+
+    entry = Therapy::Sheet.current.entries.sole
+    assert_equal "change", entry.kind
+    assert_equal "Max SMB Basal Minutes", entry.setting_name
+    assert_equal 30, entry.old_data
+    assert_equal 90, entry.new_data
+    assert_equal "SMBs too timid after meals.", entry.reason
+  end
+
+  test "a schedule saves as segments, in order, and logs both whole lists" do
+    start_tracking
+    write_down("therapy/basal", [ { "t" => "00:00", "v" => 0.7 },
+                                  { "t" => "06:00", "v" => 0.9 } ])
+
+    visit therapy_path(section: "therapy", open: "therapy/basal")
+    all(".th-sched__step")[1].find("[aria-label='Value']").set("0.85")
+    click_on "Save the change"
+
+    assert_selector ".th-row__value", text: "0.70–0.85 U/h"
+
+    setting = Therapy::Sheet.current.setting("therapy/basal")
+    assert_equal [ { "t" => "00:00", "v" => 0.7 }, { "t" => "06:00", "v" => 0.85 } ],
+                 setting.data
+
+    entry = Therapy::Sheet.current.entries.sole
+    assert_equal 0.9, entry.old_data.last["v"]
+    assert_equal 0.85, entry.new_data.last["v"]
+  end
+
+  test "nothing is logged until tracking has started, and the value still lands" do
+    visit therapy_path(section: "algo", open: "algo/asmax")
+
+    find(".th-step__nudge", text: "＋").click
+    click_on "Save"
+
+    assert_selector ".th-row__value", text: "1.3"
+    assert_equal 1.3, Therapy::Sheet.current.setting("algo/asmax").data
+    assert_equal 0, Therapy::Sheet.current.entries.count
+  end
 end

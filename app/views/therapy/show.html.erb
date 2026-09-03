@@ -15,7 +15,7 @@
 
       <div class="th-sheet">
         <% @page.sections.each do |section| %>
-          <%= render "therapy/section", section: section %>
+          <%= render "therapy/section", section: section, page: @page %>
         <% end %>
       </div>
     </div>
