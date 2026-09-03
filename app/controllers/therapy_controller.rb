@@ -10,7 +10,7 @@ class TherapyController < ApplicationController
 
   def show
     @page = Therapy::Page.new(@sheet, params: params, units: Current.user.units)
-    @timeline = Therapy::Timeline.new(@sheet, units: Current.user.units)
+    @timeline = Therapy::Timeline.new(@sheet, units: Current.user.units, params: params)
     @rail = Rail.new(Glucose::Aggregate.for_window(@window), units: Current.user.units,
                      low: Current.user.low_mgdl, high: Current.user.high_mgdl)
   end

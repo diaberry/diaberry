@@ -723,4 +723,154 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     end
     assert_selector ".th-day__date", text: I18n.l(Date.current, format: "%-d %b")
   end
+
+  # ---- editing the timeline in place (SPEC §8.11.4) ---------------------
+
+  test "tapping a reason edits it in place, and Enter saves it" do
+    seed_a_log
+    visit therapy_path
+
+    entry = find(".th-entry", text: "Autosens Max")
+    entry.find(".th-entry__ask", text: "Add a reason").click
+
+    field = entry.find(".th-entry__edit input")
+    field.set("Letting it lean harder on the same afternoons.")
+    field.send_keys(:enter)
+
+    assert_selector ".th-entry__why", text: "Letting it lean harder on the same afternoons."
+    assert_no_selector ".th-entry__ask", text: "Add a reason", count: 4
+  end
+
+  test "Escape puts a reason back the way it was" do
+    seed_a_log
+    Therapy::Sheet.current.entries.find_by!(setting_key: "algo/asmax")
+                  .update!(reason: "The original words.")
+    visit therapy_path
+
+    entry = find(".th-entry", text: "Autosens Max")
+    entry.find(".th-entry__why").click
+    field = entry.find(".th-entry__edit input")
+    field.set("Something else entirely")
+    field.send_keys(:escape)
+
+    assert_selector ".th-entry__why", text: "The original words."
+    assert_equal "The original words.",
+                 Therapy::Sheet.current.entries.find_by!(setting_key: "algo/asmax").reason
+  end
+
+  # A date belongs to the whole day: several changes share one dot and one
+  # date, and moving it moves all of them.
+  test "tapping a date opens the calendar and picking a day moves that whole day" do
+    seed_a_log
+    travel_to Time.utc(2026, 9, 3, 12)
+    visit therapy_path
+
+    assert_no_selector ".th-cal--entry"
+    find("a.th-day__date", text: "20 Jul").click
+
+    assert_selector ".th-cal--entry"
+    assert_selector ".th-cal__month", text: "July 2026"
+
+    find(".mini-calendar", match: :first).find("button", text: "13", exact_text: true).click
+
+    assert_no_selector ".th-cal--entry"
+    assert_selector "a.th-day__date", text: "13 Jul"
+    assert_no_selector "a.th-day__date", text: "20 Jul"
+    # Both entries that shared 20 July moved together.
+    moved = Therapy::Sheet.current.entries.on_day(Date.new(2026, 7, 13))
+    assert_equal 2, moved.count
+  ensure
+    travel_back
+  end
+
+  test "leaving it where it was closes the calendar and changes nothing" do
+    seed_a_log
+    travel_to Time.utc(2026, 9, 3, 12)
+    visit therapy_path
+
+    find("a.th-day__date", text: "20 Jul").click
+    assert_selector ".th-cal--entry"
+
+    click_on "Leave it where it was"
+
+    assert_no_selector ".th-cal--entry"
+    assert_selector "a.th-day__date", text: "20 Jul"
+  ensure
+    travel_back
+  end
+
+  # Removal follows the sharing-settings pattern: affordance on hover, an
+  # inline confirm, no dialog and no toast.
+  test "removing an entry asks first, and leaves the setting alone" do
+    start_tracking
+    visit therapy_path(section: "algo", open: "algo/smbmin")
+    find(".th-step__input").set("90")
+    click_on "Save the change"
+    assert_selector ".th-row__value", text: "90 min"
+
+    # The affordance appears on hover and nowhere else.
+    assert_equal "0", page.evaluate_script(
+      "getComputedStyle(document.querySelector('.th-entry__drop')).opacity"
+    )
+    find(".th-entry", text: "Max SMB Basal Minutes").hover
+    assert_equal "1", page.evaluate_script(
+      "getComputedStyle(document.querySelector('.th-entry__drop')).opacity"
+    )
+
+    find(".th-entry__drop").click
+
+    assert_selector ".th-entry__ask-remove", text: "Remove this change?"
+    click_on "Remove"
+
+    assert_no_selector ".th-log"
+    # The history of the change is gone; the change is not.
+    assert_selector ".th-row__value", text: "90 min"
+    assert_equal 90, Therapy::Sheet.current.setting("algo/smbmin").data
+  end
+
+  test "cancelling the confirm leaves the entry where it was" do
+    seed_a_log
+    visit therapy_path
+
+    find(".th-entry", text: "Autosens Max").hover
+    find(".th-entry", text: "Autosens Max").find(".th-entry__drop").click
+    assert_selector ".th-entry__ask-remove"
+
+    click_on "Cancel"
+
+    assert_no_selector ".th-entry__ask-remove"
+    assert_selector ".th-entry__name", text: "Autosens Max"
+    assert_equal 4, Therapy::Sheet.current.entries.count
+  end
+
+  # Only one at a time, and opening any of them closes the change sheet.
+  test "opening a timeline editor closes the change sheet" do
+    seed_a_log
+    visit therapy_path(section: "algo", open: "algo/asmax")
+    assert_selector ".th-sheet-open"
+
+    find(".th-entry", text: "Duration of Insulin Action").hover
+    find(".th-entry", text: "Duration of Insulin Action").find(".th-entry__drop").click
+
+    assert_no_selector ".th-sheet-open"
+    assert_selector ".th-entry__ask-remove"
+    assert_selector ".th-row__tap", text: "Autosens Max"
+  end
+
+  test "opening a second timeline editor closes the first" do
+    seed_a_log
+    travel_to Time.utc(2026, 9, 3, 12)
+    visit therapy_path
+
+    find(".th-entry", text: "Autosens Max").hover
+    find(".th-entry", text: "Autosens Max").find(".th-entry__drop").click
+    assert_selector ".th-entry__ask-remove"
+
+    find("a.th-day__date", text: "12 Mar").click
+
+    assert_selector ".th-cal--entry"
+    assert_no_selector ".th-entry__ask-remove"
+  ensure
+    travel_back
+  end
 end

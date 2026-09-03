@@ -12,7 +12,10 @@ module Therapy
     # Several changes on one day share one dot and one date, and stack under
     # it — the shape the same-day warning is designed to produce.
     Day = Struct.new(:date, :label, :year, :show_year, :origin, :spine, :entries,
-                     keyword_init: true) do
+                     :editing_date, :anchor, keyword_init: true) do
+      # The date is edited for the whole day: picking a new one rewrites every
+      # entry on it, so any one of them identifies the day to the server.
+      def editing_date? = !!editing_date
       def show_year? = !!show_year
       def origin? = !!origin
       # Each day draws its own segment from its dot to the next, so the line is
@@ -20,18 +23,24 @@ module Therapy
       def spine? = !!spine
     end
 
-    Entry = Struct.new(:id, :name, :delta, :lines, :reason, :kind, keyword_init: true) do
+    Entry = Struct.new(:id, :name, :delta, :lines, :reason, :kind, :editing,
+                       keyword_init: true) do
       def delta? = delta.present?
       def lines? = lines.present?
       def reason? = reason.present?
       def origin? = kind == "origin"
+      # Only one of these open at a time, and opening any of them closes the
+      # change sheet (§8.11.4).
+      def editing_reason? = editing == "reason"
+      def confirming_delete? = editing == "delete"
     end
 
     attr_reader :sheet, :units
 
-    def initialize(sheet, units: nil, today: Current.today)
+    def initialize(sheet, units: nil, params: {}, today: Current.today)
       @sheet = sheet
       @units = units || Current.user&.units
+      @params = params
       @today = today
       @tree = sheet.tree
     end
@@ -41,6 +50,17 @@ module Therapy
     def any? = sheet.started? && entries.any?
 
     def days = @days ||= build_days
+
+    # The day whose date is being edited, if any. Only one at a time.
+    def editing_day = days.find(&:editing_date?)
+
+    # The month grid for that day, opening on the month it already sits in.
+    def date_picker
+      day = editing_day
+      return nil if day.nil?
+
+      DatePicker.new(params: @params, today: @today, anchor: day.date)
+    end
 
     private
 
@@ -57,10 +77,13 @@ module Therapy
         show = index.zero? ? year != @today.year : year != previous_year
         previous_year = year
 
+        ordered_rows = ordered(rows)
         Day.new(date: date, label: I18n.l(date, format: "%-d %b"), year: year.to_s,
                 show_year: show, origin: rows.any? { it.kind == "origin" },
                 spine: index < grouped.length - 1,
-                entries: ordered(rows).map { entry_for(it) })
+                anchor: ordered_rows.first.id,
+                editing_date: ordered_rows.any? { editing(it) == "date" },
+                entries: ordered_rows.map { entry_for(it) })
       end
     end
 
@@ -73,7 +96,16 @@ module Therapy
 
     def entry_for(change)
       Entry.new(id: change.id, kind: change.kind, reason: change.reason,
-                name: name_for(change), delta: delta_for(change), lines: lines_for(change))
+                name: name_for(change), delta: delta_for(change), lines: lines_for(change),
+                editing: editing(change))
+    end
+
+    # `?edit=reason-7`, `date-7`, `delete-7` — one param, self-describing, and
+    # read by the sheet too: any of them closes it.
+    def editing(change)
+      what, id = @params[:edit].to_s.split("-", 2)
+      return nil unless id.to_i == change.id && %w[reason date delete].include?(what)
+      what
     end
 
     def name_for(change)

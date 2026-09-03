@@ -866,6 +866,214 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_select ".th-row__value", text: "90 min"
   end
 
+  # ---- editing the timeline in place (SPEC §8.11.4) --------------------
+
+  def a_log(started: Current.today - 30)
+    sheet = Therapy::Sheet.current
+    sheet.update!(started_on: started)
+    @entry = logged(sheet, key: "algo/smbmin", name: "Max SMB Basal Minutes",
+                    on: Current.today - 5, old: 30, new: 90)
+    sheet
+  end
+
+  test "the reason edits in place, and Escape puts it back" do
+    sign_in_running("trio")
+    a_log
+
+    get therapy_path
+
+    assert_select ".th-entry__reason[data-controller=inline-edit]", 1
+    assert_select ".th-entry__ask[data-inline-edit-target=label]", text: "Add a reason"
+    field = css_select(".th-entry__edit input[name=reason]").sole
+    assert_equal "keydown->inline-edit#key blur->inline-edit#commit", field["data-action"]
+    # Hidden by class, not attribute: the controller toggles it and the initial
+    # state has to be unambiguous.
+    assert_select ".th-entry__edit.is-hidden", 1
+  end
+
+  test "a reason is written, changed and taken away again" do
+    sign_in_running("trio")
+    a_log
+
+    patch therapy_change_path(@entry), params: { reason: "SMBs too timid after meals." }
+    assert_redirected_to therapy_path(length: 14)
+    assert_equal "SMBs too timid after meals.", @entry.reload.reason
+
+    patch therapy_change_path(@entry), params: { reason: "Actually the other way round." }
+    assert_equal "Actually the other way round.", @entry.reload.reason
+
+    patch therapy_change_path(@entry), params: { reason: "  " }
+    assert_nil @entry.reload.reason, "a reason wiped out is no reason, not an empty one"
+  end
+
+  test "the origin takes no reason and cannot be removed" do
+    sign_in_running("trio")
+    sheet = a_log
+    logged(sheet, key: nil, name: nil, on: Current.today - 30, kind: "origin")
+
+    get therapy_path
+
+    origin = css_select(".th-day:last-of-type .th-entry").sole
+    assert_equal 0, origin.css(".th-entry__reason").length
+    assert_equal 0, origin.css(".th-entry__drop").length
+    assert_select ".th-entry__sub",
+                  text: "Anything before this exists only if you remember it."
+  end
+
+  # A date belongs to the whole day, not to one line.
+  test "the date opens the same in-app calendar, anchored on the day it is on" do
+    sign_in_running("trio")
+    travel_to Time.utc(2026, 9, 3, 12)
+    sheet = Therapy::Sheet.current
+    sheet.update!(started_on: Date.new(2026, 1, 1))
+    entry = logged(sheet, key: "algo/smbmin", name: "Max SMB Basal Minutes",
+                   on: Date.new(2026, 8, 14), old: 30, new: 90)
+
+    get therapy_path
+    assert_select ".th-cal--entry", 0
+    assert_equal therapy_path(length: 14, edit: "date-#{entry.id}"),
+                 css_select("a.th-day__date").sole["href"]
+
+    get therapy_path(edit: "date-#{entry.id}")
+
+    assert_select ".th-cal--entry", 1
+    # The month it already sits in, not this one.
+    assert_select ".th-cal__month", text: "August 2026"
+    assert_select ".mini-calendar form[action*=?]", "on=2026-08-03"
+    assert_select ".th-cal__today", text: "Leave it where it was"
+    # And tapping the date again closes it.
+    assert_equal therapy_path(length: 14), css_select("a.th-day__date").sole["href"]
+  ensure
+    travel_back
+  end
+
+  test "picking a day moves every entry that shared it" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    sheet.update!(started_on: Current.today - 60)
+    was = Current.today - 5
+    first = logged(sheet, key: "algo/smbmin", name: "Max SMB Basal Minutes",
+                   on: was, old: 30, new: 90)
+    second = logged(sheet, key: "algo/asmax", name: "Autosens Max", on: was,
+                    old: 1.2, new: 1.3)
+    elsewhere = logged(sheet, key: "algo/dia", name: "DIA", on: Current.today - 9,
+                       old: 6, new: 7)
+    wanted = Current.today - 3
+
+    patch therapy_change_path(first), params: { on: wanted.iso8601 }
+
+    assert_equal wanted, first.reload.changed_on
+    assert_equal wanted, second.reload.changed_on, "several changes share one date"
+    assert_equal Current.today - 9, elsewhere.reload.changed_on, "and other days do not move"
+  end
+
+  test "a day cannot be moved into the future" do
+    sign_in_running("trio")
+    a_log
+    was = @entry.changed_on
+
+    patch therapy_change_path(@entry), params: { on: (Current.today + 3).iso8601 }
+    assert_equal was, @entry.reload.changed_on
+
+    patch therapy_change_path(@entry), params: { on: "not-a-day" }
+    assert_equal was, @entry.reload.changed_on
+  end
+
+  # Removing a line removes the history of a change, not the change: the sheet
+  # still says what the setting is, because it still is that (D9).
+  test "removing an entry leaves the setting exactly as it was" do
+    sign_in_running("trio")
+    a_log
+    Therapy::Sheet.current.setting("algo/smbmin")
+      .update!(state: "own", data: 90, changed_on: Current.today - 5)
+
+    get therapy_path(edit: "delete-#{@entry.id}")
+    assert_select ".th-entry__ask-remove", text: "Remove this change?"
+    # `button_to` carries the section through, so the form's action keeps it.
+    assert_select ".th-entry__confirm form[action^=?]",
+                  therapy_change_path(@entry.id), 1
+    assert_select ".th-entry__drop", 0, "the ✕ is replaced by the question"
+
+    delete therapy_change_path(@entry)
+
+    assert_redirected_to therapy_path(length: 14)
+    assert_equal 0, Therapy::Sheet.current.entries.count
+    setting = Therapy::Sheet.current.setting("algo/smbmin")
+    assert_equal 90, setting.data
+    assert_equal "own", setting.state
+    assert_equal Current.today - 5, setting.changed_on
+  end
+
+  test "removing the last entry leaves the timeline gone but the sheet started" do
+    sign_in_running("trio")
+    a_log
+
+    delete therapy_change_path(@entry)
+    follow_redirect!
+
+    assert_select ".th-log", 0
+    assert Therapy::Sheet.current.started?
+  end
+
+  # Only one of them at a time, and opening any of them closes the change sheet.
+  test "opening one editor closes the change sheet and every other editor" do
+    sign_in_running("trio")
+    sheet = a_log
+    other = logged(sheet, key: "algo/asmax", name: "Autosens Max",
+                   on: Current.today - 9, old: 1.2, new: 1.3)
+
+    get therapy_path(section: "algo", open: "algo/asmax", edit: "delete-#{@entry.id}")
+
+    assert_select ".th-sheet-open", 0, "the change sheet closes"
+    assert_select ".th-entry__confirm", 1
+    assert_select ".th-cal--entry", 0
+
+    get therapy_path(edit: "date-#{other.id}")
+
+    assert_select ".th-cal--entry", 1
+    assert_select ".th-entry__confirm", 0
+  end
+
+  test "an edit param naming nothing real opens nothing" do
+    sign_in_running("trio")
+    a_log
+
+    [ "delete-999999", "nonsense", "reason-", "-#{@entry.id}" ].each do |edit|
+      get therapy_path(edit: edit)
+
+      assert_response :success
+      assert_select ".th-entry__confirm", 0, edit
+      assert_select ".th-cal--entry", 0, edit
+    end
+  end
+
+  test "another sheet's entry cannot be touched" do
+    sign_in_running("trio")
+    a_log
+    stray = Therapy::Sheet.create_for("loop").entries.create!(
+      kind: "change", setting_key: "algo/dosing", setting_name: "Dosing Strategy",
+      changed_on: Current.today
+    )
+
+    patch therapy_change_path(stray), params: { reason: "not mine" }
+    assert_response :not_found
+
+    delete therapy_change_path(stray)
+    assert_response :not_found
+    assert stray.reload.persisted?
+  end
+
+  test "a Sidecar user cannot edit a timeline" do
+    sign_in_running("trio")
+    a_log
+    @user.update!(aid_app: nil, source_mode: "sidecar")
+
+    patch therapy_change_path(@entry), params: { reason: "nope" }
+
+    assert_redirected_to diary_path(length: 14)
+    assert_nil @entry.reload.reason
+  end
+
   private
 
   def row_values

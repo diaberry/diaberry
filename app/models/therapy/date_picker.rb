@@ -10,9 +10,12 @@ module Therapy
 
     attr_reader :today, :chosen
 
-    def initialize(params:, today: Current.today)
+    # `anchor:` is the month to open on when nothing has been picked yet — the
+    # day a timeline entry already sits on, rather than this month.
+    def initialize(params:, today: Current.today, anchor: nil)
       @params = params
       @today = today
+      @anchor = anchor
       @chosen = parse(params[:on])
     end
 
@@ -28,7 +31,7 @@ module Therapy
 
     private
 
-    def anchor_date = date
+    def anchor_date = chosen || @anchor || today
 
     def state_for(date)
       classes = []

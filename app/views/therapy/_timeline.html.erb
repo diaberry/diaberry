@@ -13,8 +13,13 @@
           <%# A starting point, not a change, so the origin's dot is warmer. %>
           <span class="<%= class_names("th-dot", "th-dot--origin" => day.origin?) %>"></span>
           <span class="th-day__when">
-            <%# Months always abbreviated, so a long one cannot break the column. %>
-            <span class="th-day__date"><%= day.label %></span>
+            <%# Months always abbreviated, so a long one cannot break the column.
+                Tapping it opens the same in-app calendar, and picking a day
+                there moves every entry on this one. %>
+            <%= link_to day.label,
+                  therapy_path(window_params.merge(section: section,
+                                                   edit: ("date-#{day.anchor}" unless day.editing_date?))),
+                  class: "th-day__date" %>
             <% if day.show_year? %>
               <span class="th-day__year"><%= day.year %></span>
             <% end %>
@@ -23,7 +28,12 @@
 
         <div class="th-day__entries">
           <% day.entries.each do |entry| %>
-            <%= render "therapy/entry", entry: entry %>
+            <%= render "therapy/entry", entry: entry, section: section %>
+          <% end %>
+
+          <% if day.editing_date? %>
+            <%= render "therapy/entry_calendar", picker: picker, anchor: day.anchor,
+                  section: section, edit: "date-#{day.anchor}" %>
           <% end %>
         </div>
       </div>

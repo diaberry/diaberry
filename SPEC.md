@@ -1559,6 +1559,14 @@ The response is a **redirect**, not a turbo stream. The stream pattern exists to
 
 **The log survives the sheet changing under it.** An entry keeps its own copy of the setting's name, so a row renamed in the tree or a preset the user has since removed still says *what* changed. A removed preset's row is still found by its id among the templates, so its numbers still format; where even that fails the entry keeps its name and simply does not claim to know how the numbers read.
 
+**Editing in place.** Three things about a line the user already wrote can change, and each is a tap on the thing itself. `PATCH`/`DELETE therapy/changes/:id`; there is no `create` — an entry is written by saving a setting, never by hand.
+
+- **The reason** edits inline (`inline_edit`): tap the text, Enter saves, Escape puts it back, and the underline is on the text only. An entry without one shows **Add a reason**, which is the same editor.
+- **The date** opens the same in-app month calendar, anchored on the month the day already sits in rather than on this one, with **"Leave it where it was"** to close it. **Picking a day rewrites `changed_on` for every entry on that day** — several changes share one dot and one date, and anything else would split a day in two under the user's hand. A day cannot be moved into the future.
+- **Removal** follows the sharing-settings pattern: the `✕` appears on hover (CSS `:hover`, plus `:focus-visible` for a keyboard), then an inline confirm *"Remove this change?"* → **Remove** — **no dialog and no toast**. **The setting's value is untouched**: removing a line removes the history of a change, not the change, because the sheet still says what the setting is and it still is that.
+- **The origin takes no reason and cannot be removed**: it is where the record begins.
+- **Only one of these at a time, and opening any of them closes the change sheet.** The date and the removal confirm ride in `?edit=date-<id>` / `delete-<id>`, which is also what `Page#open_row` reads to close the sheet — so the rule is the URL's and needs no JavaScript. The reason editor is `inline_edit` and therefore client-side, so it is the one that does not close the sheet; it renders no extra chrome and competes with nothing.
+
 #### 8.11.7 One formatter, one differ
 
 `Therapy::Value` is **the only place a therapy setting becomes a string** — the sheet's rows, the change sheet's struck-through old value, the timeline's deltas and the lines beneath them all go through it, so a row and its own history can never disagree about how a number reads.

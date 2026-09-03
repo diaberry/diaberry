@@ -1,10 +1,35 @@
 <%# One line of the timeline. The setting's **name** and then the **delta** in
-    a lighter weight and colour — they must not read as one long title. %>
+    a lighter weight and colour — they must not read as one long title.
+
+    Everything on it edits in place (SPEC §8.11.4): the reason inline, the
+    date through the same in-app calendar, and removal behind an inline confirm
+    that follows the sharing-settings pattern — affordance on hover, no dialog
+    and no toast. %>
 <div class="th-entry">
   <span class="th-entry__head">
     <span class="th-entry__name"><%= entry.name %></span>
     <% if entry.delta? %>
       <span class="th-entry__delta"><%= entry.delta %></span>
+    <% end %>
+    <span class="spacer"></span>
+
+    <%# A starting point cannot be removed: it is where the record begins. %>
+    <% unless entry.origin? %>
+      <% if entry.confirming_delete? %>
+        <span class="th-entry__confirm">
+          <span class="th-entry__ask-remove">Remove this change?</span>
+          <%= button_to "Remove", therapy_change_path(entry.id, section: section),
+                method: :delete, class: "pill pill--sm pill--danger",
+                form_class: "th-entry__form" %>
+          <%= link_to "Cancel", therapy_path(window_params.merge(section: section)),
+                class: "th-entry__cancel" %>
+        </span>
+      <% else %>
+        <%= link_to "✕", therapy_path(window_params.merge(section: section,
+                                                          edit: "delete-#{entry.id}")),
+              class: "th-entry__drop", title: "Remove this change",
+              aria: { label: "Remove this change" } %>
+      <% end %>
     <% end %>
   </span>
 
@@ -18,10 +43,30 @@
     </span>
   <% end %>
 
-  <% if entry.reason? %>
-    <span class="th-entry__why"><%= entry.reason %></span>
-  <% elsif !entry.origin? %>
-    <span class="th-entry__ask">Add a reason</span>
+  <%# Tap the reason to edit it: Enter saves, Escape puts it back, and the
+      underline is on the text only. %>
+  <% unless entry.origin? %>
+    <span class="th-entry__reason" data-controller="inline-edit">
+      <% if entry.reason? %>
+        <span class="th-entry__why" data-inline-edit-target="label"
+              data-action="click->inline-edit#start" tabindex="0"><%= entry.reason %></span>
+      <% else %>
+        <span class="th-entry__ask" data-inline-edit-target="label"
+              data-action="click->inline-edit#start" tabindex="0">Add a reason</span>
+      <% end %>
+
+      <%# Hidden by class, not by attribute: the controller toggles it, and the
+          initial state has to be unambiguous. %>
+      <%= form_with url: therapy_change_path(entry.id, section: section), method: :patch,
+            class: "th-entry__edit is-hidden",
+            data: { inline_edit_target: "form editor" } do %>
+        <%= text_field_tag "reason", entry.reason, class: "input input--inline",
+              placeholder: "Why did you change this?",
+              aria: { label: "Why did you change this?" },
+              data: { inline_edit_target: "field",
+                      action: "keydown->inline-edit#key blur->inline-edit#commit" } %>
+      <% end %>
+    </span>
   <% end %>
 
   <% if entry.origin? %>

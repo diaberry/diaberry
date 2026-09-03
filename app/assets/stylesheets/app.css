@@ -2624,3 +2624,36 @@ input:checked ~ .th-open__revealed{display:flex}
 .th-log:hover .th-day:not(:has(.th-entry:hover)) .th-dot,
 .th-log:hover .th-day:not(:has(.th-entry:hover)) .th-day__date,
 .th-log:hover .th-day:not(:has(.th-entry:hover)) .th-day__year{opacity:.42}
+
+/* Editing the timeline in place (SPEC §8.11.4). The date and the reason are
+   both taps on the thing itself, and the underline is on the text only. */
+a.th-day__date{text-decoration:none;color:var(--ink-300)}
+a.th-day__date:hover{
+  color:var(--ink-500);text-decoration:underline;text-decoration-color:var(--warm-300);
+}
+.th-entry__reason{display:flex;flex-direction:column;align-self:flex-start}
+.th-entry__why,.th-entry__ask{cursor:pointer;text-align:left}
+.th-entry__why:hover{
+  color:var(--ink-700);text-decoration:underline;text-decoration-color:var(--warm-300);
+}
+.th-entry__ask{text-decoration:underline;text-underline-offset:2px}
+.th-entry__edit .input--inline{min-width:220px}
+
+/* Removal follows the sharing-settings pattern: affordance on hover, an inline
+   confirm, no dialog and no toast. The row is a fixed height either way, so
+   nothing below it moves when the confirm appears. */
+.th-entry__drop{
+  flex:none;padding:0 2px;font-size:14px;color:var(--ink-300);text-decoration:none;
+  opacity:0;transition:opacity .14s ease,color var(--dur-fast) var(--ease-out);
+}
+.th-entry:hover .th-entry__drop,.th-entry__drop:focus-visible{opacity:1}
+.th-entry__drop:hover{color:var(--coral-500)}
+.th-entry__confirm{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
+.th-entry__ask-remove{font-size:var(--fs-13);color:var(--ink-400);white-space:nowrap}
+.th-entry__form{display:contents}
+.th-entry__cancel{
+  font-size:14px;color:var(--ink-400);text-decoration:none;white-space:nowrap;
+}
+
+.th-cal--entry{margin:2px 0 4px}
+.th-cal__cell{display:contents}

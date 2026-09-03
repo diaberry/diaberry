@@ -59,6 +59,9 @@ Rails.application.routes.draw do
     # The month grid behind "It was earlier", in a frame of its own so that
     # stepping months does not take the half-typed change sheet with it.
     get "calendar", to: "calendar#show"
+    # A timeline entry's reason and date, and removing one. No :create — an
+    # entry is written by saving a setting, never by hand (SPEC §8.11.4).
+    resources :changes, only: [ :update, :destroy ]
   end
 
   # /appointment reads better than /appointment_desk; the helper keeps the
