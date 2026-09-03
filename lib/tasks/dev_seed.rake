@@ -7,6 +7,12 @@ namespace :dev do
 
     days = (ENV["DAYS"] || 120).to_i
     quiet = ENV["QUIET"].present?
+    # Which loop app the seeded user runs, which picks the settings tree the
+    # Therapy tab sheets (SPEC §8.11.1): AID=loop, AID=androidaps.
+    aid_app = ENV["AID"].to_s.downcase.presence_in(User::AID_APPS) || "trio"
+    # THERAPY=fresh seeds the first run instead: an unstarted sheet with the
+    # rows the app ships no default for still blank (§8.11.6).
+    started_therapy = ENV["THERAPY"].to_s.downcase != "fresh"
 
     user = User.sole_user || User.create!(
       name: "Mia Molvik",
@@ -15,7 +21,7 @@ namespace :dev do
       # Default mode with a claimed credential, so the write door, the loop
       # light and the sharing section are all developable out of the box.
       source_mode: "default",
-      aid_app: "trio",
+      aid_app: aid_app,
       setup_finished_at: Time.current,
       units: "mmol",
       low_mgdl: 70.0,
@@ -24,7 +30,7 @@ namespace :dev do
     )
     Current.user = user
     Tag.seed_library!
-    seed_default_mode(user)
+    seed_default_mode(user, aid_app)
 
     zone = ActiveSupport::TimeZone[user.timezone] || Time.zone
     today = Time.current.in_time_zone(zone).to_date
@@ -144,6 +150,11 @@ namespace :dev do
     end
     puts "" unless quiet
 
+    # The Therapy tab, with the demo values and a year of timeline behind them
+    # (SPEC §8.11, §10.5). Nothing about it comes off the wire: it is a sheet
+    # the user keeps by hand, so the seed is the only thing that can fill one.
+    sheet = Diaberry::SyntheticTherapy.fill(aid_app, started: started_therapy, today: today)
+
     # A few tagged days so the diary and the tags-explain section have material.
     tags = Tag.ordered.to_a
     dates.each_with_index do |date, i|
@@ -156,6 +167,9 @@ namespace :dev do
            "#{Treatment.count} treatments, #{OnBoardSample.count} loop samples, " \
            "#{DayStat.count} day stats."
       puts "Default mode, #{Share.count} shares, #{DeviceStatusDocument.count} status documents."
+      puts "Therapy: #{user.aid_label} sheet, " \
+           "#{sheet.started? ? "started #{sheet.started_on}" : 'not started yet'}, " \
+           "#{sheet.entries.count} timeline entries, #{sheet.presets.count} presets."
       puts "Timezone: #{user.timezone}"
       puts ""
       if Account.unclaimed?
@@ -175,7 +189,8 @@ namespace :dev do
 
     ActiveRecord::Base.transaction do
       [ DayTag, Tag, DayStat, GlucoseReading, Treatment, OnBoardSample,
-        BasalProfile, Question, Appointment, Report, Device, Passkey,
+        BasalProfile, Question, Appointment, Report, Therapy::Change,
+        Therapy::Setting, Therapy::Preset, Therapy::Sheet, Device, Passkey,
         NightscoutConnection, User ].each(&:delete_all)
     end
     ActiveStorage::Attachment.delete_all
@@ -185,7 +200,11 @@ namespace :dev do
     puts "Cleared. Open http://localhost:3000 to run the sign-up wizard."
   end
 
-  desc "Drop everything a seed or a test run left behind, keeping the account, its passkeys and its Nightscout connection"
+  # The Therapy sheet is deliberately not in here. It is the one thing in the
+  # database nothing can refetch: hand-typed, never synced (SPEC §8.11), and a
+  # year of it would go for the sake of tidiness. `dev:reset` empties it along
+  # with the account; re-seeding replaces it.
+  desc "Drop everything a seed or a test run left behind, keeping the account, its passkeys, its Nightscout connection and its Therapy sheet"
   task clear_data: :environment do
     abort "dev:clear_data never runs in production." if Rails.env.production?
 
@@ -208,7 +227,7 @@ namespace :dev do
     counts.each { |what, n| puts format("  cleared %-13s %d", what, n) }
     puts "  tag library restored: #{Tag.ordered.pluck(:name).join(', ')}"
     puts ""
-    puts "Your account, passkeys and Nightscout connection are untouched."
+    puts "Your account, passkeys, Nightscout connection and Therapy sheet are untouched."
     puts "Press Refresh now in Profile to pull your own readings back in."
   end
 
@@ -228,15 +247,16 @@ namespace :dev do
   # What Default mode needs to be worth looking at: a claimed upload password,
   # a working share and one that is still waiting, and a couple of devicestatus
   # documents so the loop light is green rather than red.
-  def seed_default_mode(user)
+  def seed_default_mode(user, aid_app = "trio")
     # Re-runnable: the task is additive, so an account seeded before this
-    # existed gets moved over rather than refusing.
-    user.update!(source_mode: "default", aid_app: "trio",
+    # existed gets moved over rather than refusing — and AID= moves it again.
+    user.update!(source_mode: "default", aid_app: aid_app,
                  setup_finished_at: user.setup_finished_at || Time.current)
+    device = User::AID_LABELS.fetch(aid_app)
 
     credential = UploadCredential.first || UploadCredential.mint!(claimed: true).first
     credential.claim! if credential.pending?
-    credential.saw_upload!(device: "Trio")
+    credential.saw_upload!(device: device)
 
     if Share.none?
       live, = Share.mint!(name: "Mum", kind: "person")
@@ -248,11 +268,11 @@ namespace :dev do
     2.times do |i|
       at = Time.current - (i * 5).minutes
       Beacon::RingBuffer.store(
-        { "_id" => "seed-ds-#{i}", "device" => "Trio",
+        { "_id" => "seed-ds-#{i}", "device" => device,
           "openaps" => { "iob" => { "iob" => 2.4 - i, "basaliob" => -0.3, "bolusiob" => 2.7 },
                          "suggested" => { "COB" => 18 } },
           "pump" => { "reservoir" => 132.5, "battery" => { "percent" => 74 } } },
-        recorded_at: at, device: "Trio"
+        recorded_at: at, device: device
       )
     end
   end

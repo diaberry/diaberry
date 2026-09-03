@@ -119,6 +119,98 @@ class DevSeedTest < ActiveSupport::TestCase
     end
   end
 
+  # The Therapy tab is hand-kept, so the seed is the only thing that can fill
+  # one — and a sheet with no timeline behind it is not the page (SPEC §8.11,
+  # §10.5). The values and the log are the ones the design pages demo.
+  test "the default seed writes a started Trio sheet with the demo timeline behind it" do
+    run_seed("DAYS" => "2")
+
+    user = User.sole_user
+    Current.user = user
+    assert_equal "trio", user.aid_app
+
+    sheet = Therapy::Sheet.current(user)
+    assert_equal "trio", sheet.aid_app
+    assert sheet.started?
+    assert_empty sheet.blank_keys, "a started sheet cannot leave a class-one row blank"
+    assert_equal 5, sheet.presets.count
+
+    entries = sheet.entries.to_a
+    assert_equal 1, entries.count(&:origin?)
+    assert_equal 7, entries.count { it.kind == "change" }
+    assert entries.all? { it.setting_name.present? }
+    # The delta is rendered from these two, never stored (SPEC §8.11.7).
+    assert entries.reject(&:origin?).all? { it.old_value.present? && it.new_value.present? }
+  end
+
+  # §8.11.4's fiddliest rendering: the year hangs under a date only when it
+  # differs from the day above it, so a seeded timeline has to cross one.
+  test "the seeded timeline spans more than a year and crosses a year boundary" do
+    run_seed("DAYS" => "2")
+
+    user = User.sole_user
+    Current.user = user
+    sheet = Therapy::Sheet.current(user)
+    dates = sheet.entries.map(&:changed_on)
+
+    assert_operator (dates.max - dates.min).to_i, :>, 365
+    assert_operator dates.map(&:year).uniq.length, :>, 1
+
+    days = Therapy::Timeline.new(sheet, units: "mmol").days
+    assert_operator days.count(&:show_year?), :>, 0
+  end
+
+  test "THERAPY=fresh seeds the first run instead, with nothing written down yet" do
+    run_seed("DAYS" => "2", "THERAPY" => "fresh")
+
+    Current.user = User.sole_user
+    sheet = Therapy::Sheet.find_by!(aid_app: "trio")
+
+    assert_not sheet.started?
+    assert_empty sheet.entries
+    assert_empty sheet.presets
+    assert_equal Therapy::Tree.for("trio").class_one_rows.length, sheet.blank_keys.length
+    assert_equal 12, sheet.blank_keys.length
+  end
+
+  test "AID seeds a different app, and the tab sheets that app's tree" do
+    run_seed("DAYS" => "2", "AID" => "androidaps")
+
+    user = User.sole_user
+    Current.user = user
+    assert_equal "androidaps", user.aid_app
+
+    sheet = Therapy::Sheet.current(user)
+    assert_equal "androidaps", sheet.aid_app
+    assert sheet.started?
+    assert_empty sheet.blank_keys
+    assert_equal 3, sheet.presets.count
+    assert_equal 6, sheet.entries.count { it.kind == "change" }
+  end
+
+  # Every app, without paying for a whole seed each time. The demo values and
+  # the demo log have to agree: an entry says a setting arrived at a value, and
+  # that is the value the sheet is standing on.
+  test "every seeded entry ends at the value its row now holds" do
+    User::AID_APPS.each do |app|
+      sheet = Diaberry::SyntheticTherapy.fill(app, today: Date.new(2026, 9, 3))
+      Current.user = User.sole_user || User.new(units: "mmol")
+      settings = sheet.settings.index_by(&:key)
+
+      assert sheet.started?, "#{app} seeded a sheet nobody started"
+      assert_empty sheet.blank_keys, "#{app} left a class-one row blank"
+
+      sheet.entries.reject(&:origin?).each do |entry|
+        row = sheet.tree.row(entry.setting_key)
+        assert row.present?, "#{app}: #{entry.setting_key} is not a row of its tree"
+        assert_equal settings.fetch(entry.setting_key).data, entry.new_data,
+                     "#{app}: #{entry.setting_name} ends somewhere the sheet does not"
+        assert_not_equal entry.old_data, entry.new_data,
+                         "#{app}: #{entry.setting_name} is not a change"
+      end
+    end
+  end
+
   test "the same day always generates the same readings" do
     day = Date.new(2026, 8, 18)
     first = Diaberry::SyntheticDay.new(day)
@@ -161,6 +253,18 @@ class DevSeedTest < ActiveSupport::TestCase
       assert_operator values.min, :>=, 2.3, "#{kind} dipped below the sensor floor"
       assert_operator values.max, :<=, 19.5, "#{kind} climbed above the sensor ceiling"
       assert_operator values.length, :>, 200, "#{kind} produced too few readings"
+    end
+  end
+
+  private
+
+  def run_seed(env)
+    require "rake"
+    Rails.application.load_tasks unless Rake::Task.task_defined?("dev:seed_synthetic")
+    Rake::Task["dev:seed_synthetic"].reenable
+
+    with_env({ "QUIET" => "1", "TZ" => nil, "THERAPY" => nil, "AID" => nil }.merge(env)) do
+      Rake::Task["dev:seed_synthetic"].invoke
     end
   end
 end
