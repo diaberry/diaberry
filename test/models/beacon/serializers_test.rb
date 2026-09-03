@@ -76,6 +76,29 @@ class Beacon::SerializersTest < ActiveSupport::TestCase
     assert_equal 120, Beacon::Serializers::Treatments.document(treatment)["utcOffset"]
   end
 
+  # A row the reclassification pass rewrote is a new `kind` and five filled
+  # columns over the same document, so the read door answers exactly what it
+  # answered before (SPEC §5.6, §5.12). Nothing here reads `label`, which on
+  # an adjustment is a preset's name rather than the eventType.
+  test "a reclassified adjustment still echoes its document verbatim" do
+    document = JSON.parse(
+      Rails.root.join("test/fixtures/files/adjustments/loop/override.json").read
+    )
+    Treatment.import([ { occurred_at: AT, day: AT.to_date, kind: "other",
+                         label: "Temporary Override", duration_min: 90.0,
+                         source_uid: "old-override", raw: document } ])
+    before = Beacon::Serializers::Treatments.document(Treatment.sole)
+
+    Diaberry::ReclassifyAdjustments.run!
+
+    row = Treatment.sole
+    assert_equal "override", row.kind
+    assert_equal "🌙 Sleep", row.label
+    assert_equal before, Beacon::Serializers::Treatments.document(row)
+    assert_equal 0.8, before["insulinNeedsScaleFactor"]
+    assert_equal [ 100, 120 ], before["correctionRange"]
+  end
+
   test "a treatment with no raw document still answers" do
     treatment = Treatment.new(occurred_at: AT, day: AT.to_date, kind: "bolus", insulin: 4.0,
                               label: "Meal Bolus", source_uid: "b2")

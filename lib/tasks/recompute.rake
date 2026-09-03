@@ -13,4 +13,11 @@ namespace :diaberry do
     puts ""
     puts "Done."
   end
+
+  desc "Read every kind: other treatment again, so adjustments already in the diary become adjustments (SPEC §5.6)"
+  task reclassify_adjustments: :environment do
+    changed = Diaberry::ReclassifyAdjustments.run!(log: ->(line) { puts line })
+    puts "reclassified #{changed} treatments"
+    puts "day_stats are untouched: nothing in them reads these kinds."
+  end
 end

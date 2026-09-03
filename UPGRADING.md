@@ -27,5 +27,11 @@ One of this release's migrations widens the `treatments` CHECK constraint so a
 temp target, an override and a profile switch can be stored as themselves.
 SQLite cannot alter a constraint in place, so Rails rebuilds the table and
 copies every row — the one slow step in the update, a few seconds on five
-years of data. **Take the usual backup first** (README, *Backups*). Nothing
-else in the release rewrites a row you already have.
+years of data. **Take the usual backup first** (README, *Backups*).
+
+A second migration then reads every `kind: "other"` treatment again, so the
+temp targets and overrides already in your diary become adjustments and show up
+in the lane on days from before the update. It touches nothing else — not the
+times, not the keys, not the documents — and running it twice is harmless:
+`bin/rails diaberry:reclassify_adjustments` repeats it if the migration dies
+halfway. Your day summaries are untouched and need no recompute.

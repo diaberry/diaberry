@@ -290,7 +290,10 @@ module Nightscout
       end
 
       # Trio names its target after the preset it came from in `notes`;
-      # AndroidAPS puts one of its six fixed reasons in `reason`.
+      # AndroidAPS puts one of its six fixed reasons in `reason`. Neither has
+      # an open-ended temp target, so `indefinite` is stated as false rather
+      # than left out: every adjustment row carries the flag, which is what
+      # lets a caller write these columns straight onto a row (§5.6).
       def temp_target_of(document)
         low = target_mgdl(document["targetBottom"])
         high = target_mgdl(document["targetTop"])
@@ -298,7 +301,8 @@ module Nightscout
           automatic: false,
           label: document["notes"].presence || document["reason"].presence || "Temp Target",
           target_low: low || high,
-          target_high: high || low
+          target_high: high || low,
+          indefinite: false
         } ]
       end
 

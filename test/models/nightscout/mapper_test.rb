@@ -442,7 +442,9 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
     assert_equal 144.0, row[:target_low]
     assert_equal 144.0, row[:target_high]
     assert_equal 60.0, row[:duration_min]
-    assert_not row[:indefinite]
+    # False and not nil: every adjustment row states the flag, so a caller can
+    # write these columns straight onto a row that is `null: false`.
+    assert_equal false, row[:indefinite]
     # The eventType stays where every other reader expects to find it.
     assert_equal "Temporary Target", row[:raw]["eventType"]
   end

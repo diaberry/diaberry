@@ -615,6 +615,8 @@ Because `label` on these three kinds holds a display name rather than the eventT
 
 Rows imported before this rule are keyed on Nightscout's `_id`. `Diaberry::Rekey` (run once by a migration, repeatable as `bin/rails diaberry:rekey`) rewrites them in batches of 5,000; where two rows collapse onto one key it keeps the treatment whose document carries an `identifier`, else the lower `id`. It is idempotent, and `day_stats` need no recompute — the keys change, the values do not.
 
+Every adjustment the diary already holds is filed as `kind: "other"` with the whole document in `raw`, because until this release there was no kind for it. `Diaberry::ReclassifyAdjustments` (run once by a migration, repeatable as `bin/rails diaberry:reclassify_adjustments`) reads those documents again in batches of 5,000 and writes back the kind and the five adjustment columns — **never the time, the key or the document**. It reads only `kind: "other"` rows, so nothing that already means something can be turned into something else, and it writes only rows the mapper now reads as one of the three adjustment kinds, so an ordinary sensor-start note is left byte-identical. It is idempotent: after one pass those rows are no longer `other`, and a second run changes nothing. `day_stats` need no recompute — nothing in them reads these kinds, and a test asserts the same day summarises to the same numbers before and after.
+
 ### 5.7 Building the basal series for a day (for charts + `basal_units`)
 
 1. Start from the active `basal_profiles.schedule` → step function over the day.
