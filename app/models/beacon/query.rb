@@ -60,11 +60,20 @@ module Beacon
 
       # `event_type` is a single label from v1's `find[eventType]` and a list
       # from v3's `eventType$in`; `where` takes either.
+      #
+      # Matched against the document's own `eventType` and not against `label`,
+      # which on the three adjustment kinds holds a display name instead
+      # (SPEC §3.5). `label` is still the fallback, for a row imported before
+      # `raw` was kept — on those two it was always the eventType anyway.
       def treatments
         return delta(Treatment) if modified_since
 
         scope = Treatment.where(occurred_at: since..self.until)
-        scope = scope.where(label: event_type) if event_type.present?
+        if event_type.present?
+          scope = scope.where(
+            "COALESCE(json_extract(raw, '$.eventType'), label) IN (?)", Array(event_type)
+          )
+        end
         exists.each { scope = scope.where.not(it => nil) }
         page scope.order(occurred_at: :desc).limit(count)
       end

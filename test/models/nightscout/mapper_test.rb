@@ -429,7 +429,195 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
     assert_equal "kept", both["identifier"]
   end
 
+  # ---- the three adjustment kinds (SPEC §5.6, §8.3.5) -------------------
+  #
+  # One fixture per case, built from each app's source as read on 2026-09-02
+  # and written up in BEACON-DATA.md, "Adjustments on the wire".
+
+  test "Trio's temporary target becomes a temp_target named after its preset" do
+    row = treatment(adjustment("trio/temp_target"))
+
+    assert_equal "temp_target", row[:kind]
+    assert_equal "Walk", row[:label]
+    assert_equal 144.0, row[:target_low]
+    assert_equal 144.0, row[:target_high]
+    assert_equal 60.0, row[:duration_min]
+    assert_not row[:indefinite]
+    # The eventType stays where every other reader expects to find it.
+    assert_equal "Temporary Target", row[:raw]["eventType"]
+  end
+
+  # Trio compares targets in mg/dL internally, but a value under the sensor
+  # floor cannot be mg/dL — it is a mmol/L number that missed its conversion.
+  test "a temporary target under thirty is read as mmol/L and converted" do
+    row = treatment(adjustment("trio/temp_target_in_mmol"))
+
+    assert_equal "temp_target", row[:kind]
+    assert_in_delta 144.1, row[:target_low], 0.1
+    assert_in_delta 144.1, row[:target_high], 0.1
+  end
+
+  # Trio cancels a target by uploading a second document with the same
+  # `created_at` and the minutes that actually elapsed, and no DELETE. Both
+  # documents key the same, so the shorter one wins the row.
+  test "a cancelled Trio target keys identically to the one it replaces" do
+    original = treatment(adjustment("trio/temp_target"))
+    cancelled = treatment(adjustment("trio/temp_target_cancelled"))
+
+    assert_equal original[:source_uid], cancelled[:source_uid]
+    assert_equal "tr-#{(original[:occurred_at].to_f * 1000).round}-temporary-target",
+                 original[:source_uid]
+    assert_equal 22.0, cancelled[:duration_min]
+  end
+
+  test "Trio's Exercise becomes an override carrying its name and nothing else" do
+    row = treatment(adjustment("trio/override"))
+
+    assert_equal "override", row[:kind]
+    assert_equal "Charging", row[:label]
+    assert_equal 240.0, row[:duration_min]
+    assert_not row[:indefinite]
+    # Trio uploads no percentage and no target, even when the preset sets both.
+    assert_nil row[:percentage]
+    assert_nil row[:target_low]
+  end
+
+  test "Trio's thirty-day override is an override with no end time" do
+    row = treatment(adjustment("trio/override_indefinite"))
+
+    assert_equal "override", row[:kind]
+    assert_equal "Sleep", row[:label]
+    assert row[:indefinite]
+    assert_nil row[:duration_min], "43200 minutes is Trio's way of saying no end time"
+  end
+
+  # Trio is not identifiable from `enteredBy` alone, and in Sidecar mode the
+  # document has been through someone else's Nightscout, so the kind is read
+  # off the eventType and never off the uploader.
+  test "an Exercise from an unknown uploader still maps, unnamed" do
+    row = treatment(adjustment("trio/override_unnamed"))
+
+    assert_equal "override", row[:kind]
+    assert_equal "Custom Override", row[:label]
+    assert_equal 90.0, row[:duration_min]
+  end
+
+  test "Loop's temporary override carries the scale factor and the range" do
+    row = treatment(adjustment("loop/override"))
+
+    assert_equal "override", row[:kind]
+    assert_equal "🌙 Sleep", row[:label], "the preset's emoji is part of its name"
+    assert_equal 80.0, row[:percentage]
+    assert_equal 100.0, row[:target_low]
+    assert_equal 120.0, row[:target_high]
+    assert_equal 90.0, row[:duration_min]
+    assert_not row[:indefinite]
+  end
+
+  test "Loop's indefinite override sends a durationType instead of a duration" do
+    row = treatment(adjustment("loop/override_indefinite"))
+
+    assert_equal "override", row[:kind]
+    assert_equal "🏃 Workout", row[:label]
+    assert_equal 70.0, row[:percentage]
+    assert row[:indefinite]
+    assert_nil row[:duration_min]
+  end
+
+  test "a Loop override built on the spot has a name and no numbers" do
+    row = treatment(adjustment("loop/override_custom"))
+
+    assert_equal "override", row[:kind]
+    assert_equal "Custom Override", row[:label]
+    assert_nil row[:percentage]
+    assert_nil row[:target_low]
+    assert_equal 45.0, row[:duration_min]
+  end
+
+  # Loop edits, extends and ends an override by re-POSTing the same UUID with
+  # the real duration, so the two documents are one row.
+  test "an edited Loop override keys on the UUID it was created with" do
+    first = adjustment("loop/override")
+    again = adjustment("loop/override_shortened")
+    Nightscout::Mapper.normalize_client_id!(first)
+    Nightscout::Mapper.normalize_client_id!(again)
+
+    assert_equal "F0E1D2C3-B4A5-6978-8A9B-0C1D2E3F4A5B", treatment(first)[:source_uid]
+    assert_equal treatment(first)[:source_uid], treatment(again)[:source_uid]
+    assert_equal 25.0, treatment(again)[:duration_min]
+  end
+
+  test "each of AndroidAPS's temp-target reasons becomes the label" do
+    activity = treatment(adjustment("aaps/temp_target_activity"))
+    assert_equal "temp_target", activity[:kind]
+    assert_equal "Activity", activity[:label]
+    assert_equal 140.0, activity[:target_low]
+    assert_equal 90.0, activity[:duration_min]
+
+    assert_equal "Hypo", treatment(adjustment("aaps/temp_target_hypo"))[:label]
+    assert_equal "Eating Soon", treatment(adjustment("aaps/temp_target_eating_soon"))[:label]
+  end
+
+  test "a temporary profile switch is an adjustment, with the shift in minutes" do
+    row = treatment(adjustment("aaps/profile_switch_temporary"))
+
+    assert_equal "profile_switch", row[:kind]
+    assert_equal "Weekend(120%,1h)", row[:label]
+    assert_equal 120.0, row[:percentage]
+    # AndroidAPS sends the time shift in milliseconds, beside a duration in
+    # minutes. One hour is 60, not 3_600_000.
+    assert_equal 60.0, row[:timeshift_min]
+    assert_equal 120.0, row[:duration_min]
+    assert_not row[:indefinite]
+  end
+
+  test "a permanent profile switch that changes nothing stays other" do
+    row = treatment(adjustment("aaps/profile_switch_permanent"))
+
+    assert_equal "other", row[:kind]
+    assert_nil row[:percentage]
+    assert_equal "Profile Switch", row[:label], "the eventType, as every other row"
+  end
+
+  test "a profile switch at 115 per cent with no end is an adjustment with no end" do
+    row = treatment(adjustment("aaps/profile_switch_stronger_forever"))
+
+    assert_equal "profile_switch", row[:kind]
+    assert_equal 115.0, row[:percentage]
+    assert row[:indefinite]
+    assert_nil row[:duration_min]
+  end
+
+  # AndroidAPS writes one Note per profile the pump accepted. It is the echo of
+  # a switch, not something the user typed, so it must never read as a note.
+  test "an effective profile switch is not a note and is not drawn" do
+    row = treatment(adjustment("aaps/effective_profile_switch"))
+
+    assert_equal "other", row[:kind]
+  end
+
+  test "an ordinary note is still a note" do
+    row = treatment("_id" => "n2", "created_at" => "2026-08-18T08:00:00Z",
+                    "eventType" => "Note", "notes" => "sensor felt sore")
+
+    assert_equal "note", row[:kind]
+  end
+
+  # AndroidAPS's running modes are out of scope for the lane on purpose; they
+  # are a fact about the pump, not an instruction to the loop.
+  test "an OpenAPS Offline document is left as other" do
+    assert_equal "other", treatment(adjustment("aaps/running_mode_offline"))[:kind]
+  end
+
+  test "a treatment marked invalid is not stored at all" do
+    assert_nil treatment(adjustment("aaps/temp_target_invalid"))
+  end
+
   private
+
+  def adjustment(name)
+    JSON.parse(Rails.root.join("test/fixtures/files/adjustments/#{name}.json").read)
+  end
 
   def uid(document) = Nightscout::Mapper.reading(document, timezone: "UTC")[:source_uid]
 

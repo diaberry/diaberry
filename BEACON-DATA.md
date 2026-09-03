@@ -455,7 +455,7 @@ GET /api/v3/* at the origin root                                  → 404, on pu
       **Seen 2026-08-30.** Confirmed, 200, row gone.
 - [x] **4.** Start and cancel an override → `Exercise` treatment, then `DELETE …?find[created_at][$eq]` + re-POST; one row with the new duration.
       **Seen 2026-08-30.** The `DELETE …find[created_at][$eq]` half is confirmed (six of them, all 200). The re-POST half not yet checked in isolation.
-- [ ] **5.** Set a temporary target → `Temporary Target`; it is re-POSTed every cycle while enabled; still one row.
+- [ ] **5.** Set a temporary target → `Temporary Target`; still one row. **Corrected 2026-09-02 from source:** Trio does *not* re-POST it every cycle — uploads happen on change. A cancel is a **second document with the same `created_at` and the elapsed duration, and no DELETE**, so the two share `tr-<ms>-temporary-target` and the upsert leaves one row with the shorter duration. Also record whether `targetTop`/`targetBottom` arrive in mg/dL: Trio compares targets in mg/dL internally, but a value under 30 would be a unit slip and the mapper converts it defensively (SPEC §5.6).
 - [ ] **6.** Change a basal rate → `POST /profile.json` → `basal_profiles` gains a row with `document`; the day view's basal step follows.
       **Tried 2026-08-30 and did NOT happen** — no profile POST arrived at all. See "Second round" above.
 - [ ] **7.** Turn "download" on in Trio → every minute `GET treatments.json?find[carbs][$exists]=…` answers our carbs; Trio shows no duplicates and logs no decode errors.
@@ -745,13 +745,68 @@ AndroidAPS card in onboarding — lands only when they are not.**
 - [ ] **26.** Config Builder → **NSClient V3**, URL + password pasted, **Use WebSockets off**. Record: the empty-Bearer 401, the `/api/v2/authorization/request/<password>` that answers it, and whether AAPS shows *Authorized* off our `status`. If it does not, `apiPermissions` is the first thing to look at.
 - [ ] **27.** First connect. `resetToNextFullSync()` uploads the phone's whole local entries and treatments history at one request per record, ~10 ms apart, and does **not** backfill devicestatus. Record: how many requests, over how long, whether any `429` appeared (the uploader budget is 1200/min, SPEC §5.16), and whether the round completed or restarted.
 - [ ] **28.** A bolus, a carb entry, an SMB and a temp basal → one row each, right time, right `kind`; the SMB reads as `smb` and the temp basal as automatic. **Watch the times especially** — the `created_at`-over-`date` bug above is the one that would show here first.
-- [ ] **29.** Edit and then delete a carb entry in AAPS → `PATCH v3/treatments/{identifier}` and `DELETE`, one row throughout, no orphan left behind. Record whether AAPS sends the whole document on a PATCH or only the changed fields.
+- [ ] **29.** Edit and then delete a carb entry in AAPS → `PATCH v3/treatments/{identifier}` and `DELETE`, one row throughout, no orphan left behind. Record whether AAPS sends the whole document on a PATCH or only the changed fields. **Note, 2026-09-02:** re-reading the plugin code, a delete in AAPS is a **hard `DELETE v3/treatments/{id}`**, not a PATCH setting `isValid: false` — which contradicts the earlier reading here. The mapper handles both: an `isValid: false` treatment is not stored, and a PATCH that turns a stored row invalid removes it. Confirm which one the phone actually sends.
 - [ ] **30.** Leave it running an hour. `openaps.iob.iob` and `suggested.COB` land as `on_board_samples`; the on-board lane draws; the ring buffer stays bounded; the loop light goes green and the device name reads `openaps://…`.
 - [ ] **31.** The download half: `history/{from}` pages advance, the `ETag` moves each time and never repeats a page, and AAPS's own record count settles rather than climbing. Record the exact `ETag` strings — the checkpoint arithmetic is the thing most likely to be subtly wrong.
 - [ ] **32.** A profile switch in AAPS → `POST v3/profile` with the whole store; the schedule Diaberry derives matches what AAPS shows. Then rotate the upload password and confirm AAPS stops with an auth error rather than silently doing nothing.
 
+**Adjustments (the lane, SPEC §8.3.5)** — three more, one per app, added 2026-09-02 with the section below.
+
+- [ ] **33.** AndroidAPS: set a Temporary Target, shorten it, then delete it → `POST v3/treatments`, `PATCH v3/treatments/{identifier}` with the elapsed duration, `DELETE v3/treatments/{identifier}`. One row throughout, `kind: "temp_target"`, `label` the reason (Custom · Hypo · Activity · Eating Soon · Automation · Wear), and the pill on the day view follows the shortened duration. Record whether the PATCH carries the whole document.
+- [ ] **34.** AndroidAPS: a 120 % / 2 h profile switch → `kind: "profile_switch"`, `percentage: 120`, `timeshift_min` in **minutes** not milliseconds, `duration_min: 120`. Then a plain permanent switch (100 %, no shift, no duration) → `other`, drawn nowhere. Confirm the `Note` twin carrying `originalProfileName` arrives and is filed as `other` rather than as a note the user wrote.
+- [ ] **35.** Loop: enable an override, edit its duration, then end it early → the **same UUID** re-POSTed each time, one row, the final duration. Record whether `insulinNeedsScaleFactor` and `correctionRange` are present on every POST or only on the first, and whether an indefinite override really omits `duration` and sends `durationType: "indefinite"`.
 
 Whatever any of these contradicts in §4 is fixed in the serializers or `Beacon::Query` and written down in `BEACON-DATA.md` first.
+
+---
+
+## Adjustments on the wire, read from source 2026-09-02
+
+Three apps, four `eventType`s, and no two of them agree on a field. Read from
+`nightscout/Trio` @ `dev`, `LoopKit/Loop` + `NightscoutKit` @ `dev`, and
+`nightscout/AndroidAPS` @ `master`. **None of it has been sent by a phone** —
+items 5, 33, 34 and 35 above are what would confirm it. All targets are mg/dL
+on the wire for all three apps.
+
+### Trio
+
+| Event | `eventType` | Fields | Notes |
+|---|---|---|---|
+| Temp target | `Temporary Target` | `duration` (min), `created_at`, `enteredBy: "Trio"`, `notes` = preset name or `"Temp Target"`, `targetTop` = `targetBottom` = target | No `reason`, no `id`. Early cancel: a **second** document with the same `created_at` and the elapsed duration, **no DELETE** — the two share a `source_uid` (`tr-<ms>-temporary-target`) so the upsert leaves one row with the shorter duration. Never yet observed live (item 5). Trio compares targets in mg/dL internally; a value under 30 would be a unit slip and is converted defensively. |
+| Override ("Adjustment") | `Exercise` | `duration`, `created_at`, `enteredBy: "Trio"`, `notes` = preset name or `"Custom Override"`, `id` | **Nothing else**: no percentage, no target. Indefinite = `duration: 43200` (30 days). Early cancel: `DELETE …?find[created_at][$eq]` then re-POST with the actual minutes (seen 2026-08-30, item 4). |
+
+Uploads happen on change, not every cycle.
+
+### Loop
+
+| Event | `eventType` | Fields | Notes |
+|---|---|---|---|
+| Override | `Temporary Override` | `created_at` (start), `enteredBy: "Loop"`, `_id` = UUID (→ `identifier` after `normalize_client_id!`), `duration` (min, **only when finite**), `durationType: "indefinite"` (only when indefinite; then no `duration`), `reason` = `"<emoji> <preset name>"` or `"Custom Override"`, `insulinNeedsScaleFactor` (float, optional), `correctionRange: [low, high]` mg/dL (optional) | No temp targets at all; Pre-Meal and Workout are **not uploaded**. Edit / early end / extend: the same UUID re-POSTed with the real duration → one row via `source_uid`. Only changed events re-upload. |
+| Pump suspend | `Temp Basal` with `reason: "suspend"` | | Already a `temp_basal`; not an adjustment. |
+
+### AndroidAPS (v3 door)
+
+| Event | `eventType` | Fields | Notes |
+|---|---|---|---|
+| Temp target | `Temporary Target` | `date` (ms), `utcOffset` (min), `identifier`, `isValid`, `app: "AAPS"`, `duration` (min) + `durationInMilliseconds`, `targetTop`/`targetBottom` mg/dL, `units: "mg/dl"`, `reason` ∈ Custom · Hypo · Activity · Eating Soon · Automation · Wear | Early cancel: the same record PATCHed with the elapsed duration. Delete in AAPS: hard `DELETE v3/treatments/{id}` (see the note on item 29). |
+| Profile switch | `Profile Switch` | `profile` (customised name, e.g. `Weekend(120%,1h)`), `originalProfileName`, `percentage` (int, 100 = unchanged), `timeshift` (**ms**), `duration` (min; **0 = permanent**), `profileJson` | An adjustment when `duration > 0 \|\| percentage != 100 \|\| timeshift != 0`. A permanent switch (0 / 100 / 0) is a settings change, not an adjustment, and stays `other`. No cancel path exists; a new switch supersedes. |
+| Effective profile switch | `Note` with `originalProfileName` present | | One per profile the pump accepted. **Must not be drawn and must not be treated as a user note.** |
+| Running modes | `OpenAPS Offline` | `mode`, `duration` | Out of scope for the lane; stays `other`. |
+
+**Identity needed no change.** `source_uid` already handles all of the above
+(client `identifier` → Loop `syncIdentifier` → `tr-<ms>-<event-slug>`), so
+re-POSTs and PATCHes collapse onto one row exactly as they did before. Nothing
+in the intake or in either door's responses changed for this — the read door
+still serves each document verbatim out of `raw`.
+
+**One thing it did break, and how it was caught.** `Beacon::Query` matched
+`find[eventType]` against `treatments.label`, which had always been the
+eventType. On the three adjustment kinds `label` is a display name instead
+("Charging", not "Exercise"), so a client downloading its own overrides back
+would have got an empty list. The filter now reads
+`COALESCE(json_extract(raw, '$.eventType'), label)`. Caught by the existing
+`GET treatments.json by eventType and duration` test going red; pinned by a new
+one that asks for `Exercise` and gets a row labelled `Charging`.
 
 ---
 

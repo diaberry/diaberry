@@ -137,6 +137,48 @@ class Beacon::IntakeTest < ActiveSupport::TestCase
     assert Treatment.exists?(source_uid: "F0E1D2C3-B4A5-6978-8A9B-0C1D2E3F4A5B")
   end
 
+  # Trio's own cancel is not a DELETE: it uploads a second `Temporary Target`
+  # with the same `created_at` and the minutes that actually ran. Both key on
+  # the time and the event type, so the upsert leaves one row — the shorter one
+  # (SPEC §5.6, BEACON-DATA.md Trio item 5).
+  test "a cancelled Trio temporary target is one row with the shorter duration" do
+    intake { it.treatments([ adjustment("trio/temp_target") ]) }
+    assert_equal 1, Treatment.count
+
+    intake { it.treatments([ adjustment("trio/temp_target_cancelled") ]) }
+
+    assert_equal 1, Treatment.count
+    row = Treatment.sole
+    assert_equal "temp_target", row.kind
+    assert_equal "Walk", row.label
+    assert_in_delta 22.0, row.duration_min, 0.0001
+    assert_in_delta 144.0, row.target_low, 0.0001
+  end
+
+  test "a Loop override shortened to its real length is one row" do
+    intake { it.treatments([ adjustment("loop/override") ]) }
+    intake { it.treatments([ adjustment("loop/override_shortened") ]) }
+
+    assert_equal 1, Treatment.count
+    row = Treatment.sole
+    assert_equal "override", row.kind
+    assert_in_delta 25.0, row.duration_min, 0.0001
+    assert_in_delta 80.0, row.percentage, 0.0001
+  end
+
+  # A document marked invalid stores nothing and is still answered for: Loop
+  # reads an echo of the wrong length as a failed upload and re-sends the batch.
+  test "an invalid AndroidAPS treatment is echoed but not stored" do
+    echoed = intake do
+      it.treatments([ adjustment("aaps/temp_target_activity"),
+                      adjustment("aaps/temp_target_invalid") ])
+    end
+
+    assert_equal 2, echoed.length
+    assert_equal 1, Treatment.count
+    assert_equal "Activity", Treatment.sole.label
+  end
+
   test "a treatment with no created_at is stamped now" do
     echoed = intake { it.treatments([ { "eventType" => "Note", "notes" => "Trio connected" } ]) }
 
@@ -242,5 +284,9 @@ class Beacon::IntakeTest < ActiveSupport::TestCase
 
   def fixture(name)
     JSON.parse(Rails.root.join("test/fixtures/files/beacon/#{name}.json").read)
+  end
+
+  def adjustment(name)
+    JSON.parse(Rails.root.join("test/fixtures/files/adjustments/#{name}.json").read)
   end
 end

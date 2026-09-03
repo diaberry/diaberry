@@ -279,6 +279,22 @@ class Beacon::WriteDoorTest < ActionDispatch::IntegrationTest
     assert_equal "Temporary Target", body.first["eventType"]
   end
 
+  # An adjustment's `label` is the preset's name, not its eventType (SPEC
+  # §3.5), so the filter has to read the document. Trio downloads its own
+  # treatments back with exactly this query.
+  test "GET treatments.json by eventType finds an override named after its preset" do
+    as_trio :post, "/api/v1/treatments.json",
+            [ { "eventType" => "Exercise", "duration" => 240, "notes" => "Charging",
+                "enteredBy" => "Trio", "created_at" => "2026-08-21T10:00:00.000Z" } ]
+    assert_equal "Charging", Treatment.sole.label
+
+    as_trio :get, "/api/v1/treatments.json?find[eventType]=Exercise"
+
+    assert_equal 1, body.length
+    assert_equal "Exercise", body.first["eventType"]
+    assert_equal "Charging", body.first["notes"], "the document comes back verbatim"
+  end
+
   # ---- devicestatus and profile ---------------------------------------
 
   test "POST devicestatus.json single Trio object stamps created_at and lights the loop" do

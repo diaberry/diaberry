@@ -1,0 +1,13 @@
+{
+  "identifier": "b3f9c7d8-b0aa-42e4-9178-2d6e3f4a5b67",
+  "eventType": "Profile Switch",
+  "date": 1787230800000,
+  "utcOffset": 120,
+  "isValid": true,
+  "app": "AAPS",
+  "profile": "Weekday(115%)",
+  "originalProfileName": "Weekday",
+  "percentage": 115,
+  "timeshift": 0,
+  "duration": 0
+}

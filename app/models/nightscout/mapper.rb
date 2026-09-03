@@ -15,6 +15,25 @@ module Nightscout
     # bigger is a person deciding to eat, even if it came through the loop.
     MAX_AUTOMATED_BOLUS_UNITS = 3.0
 
+    # The four event types the three AID apps use to say the user asked for
+    # something different (SPEC §5.6, §8.3.5). One `eventType` per app per
+    # idea, and no two of them agree on the fields.
+    TEMP_TARGET_EVENT   = "Temporary Target".freeze   # Trio and AndroidAPS
+    TRIO_OVERRIDE_EVENT = "Exercise".freeze           # Trio's "Adjustment"
+    LOOP_OVERRIDE_EVENT = "Temporary Override".freeze # Loop's presets
+    PROFILE_SWITCH_EVENT = "Profile Switch".freeze    # AndroidAPS only
+
+    # Trio has no "indefinite" on the wire: an override with no end time is
+    # uploaded as thirty days, which nobody sets by hand.
+    TRIO_INDEFINITE_MINUTES = 43_200
+
+    # A glucose target below this cannot be mg/dL — it is under the floor both
+    # sensors report — so it is a mmol/L value that missed its conversion.
+    # Trio compares targets in mg/dL internally but has a path that could send
+    # the other unit (BEACON-DATA.md, Trio item 5), and the same guard costs
+    # nothing on the other two apps.
+    MMOL_TARGET_CEILING = 30
+
     class << self
       # Entries without an `sgv` (calibrations, finger sticks) are skipped, and
       # so are ones the server has marked invalid — `isValid` is a Nocturne
@@ -55,10 +74,19 @@ module Nightscout
         document
       end
 
+      # A treatment the server has been told to forget. AndroidAPS marks a
+      # record invalid rather than deleting it in some paths, and a row nobody
+      # should draw is better not stored at all — both doors still echo the
+      # document they were handed, so the client is none the wiser.
       def treatment(document, timezone:)
+        return nil if document["isValid"] == false
+
         at = time_of(document["created_at"] || document["timestamp"] || document["date"])
         return nil if at.nil?
 
+        # `classify` returns whatever the row's own kind needs on top of this:
+        # an adjustment's label is a name rather than an eventType, and an
+        # indefinite one has no duration to state.
         kind, extra = classify(document)
         {
           occurred_at: at,
@@ -225,12 +253,118 @@ module Nightscout
           return [ "temp_basal", { automatic: automated_uploader?(document) || truthy?(smb) } ]
         end
 
+        adjustment = adjustment_of(event, document)
+        return adjustment if adjustment
+
         return [ "carbs", { automatic: false } ] if event.casecmp("carb correction").zero?
         return [ "note", { automatic: false } ] if event.casecmp("note").zero?
         return [ "bolus", { automatic: false } ] if float(document["insulin"]).to_f.positive?
         return [ "carbs", { automatic: false } ] if float(document["carbs"]).to_f.positive?
 
         [ "other", { automatic: false } ]
+      end
+
+      # The three adjustment kinds, or nil when this is not one of them
+      # (SPEC §5.6, §8.3.5). Read from each app's source 2026-09-02; the
+      # evidence is in BEACON-DATA.md, "Adjustments on the wire".
+      #
+      # Deliberately keyed on `eventType` alone and never on who uploaded it:
+      # Trio is not reliably identifiable from `enteredBy`, an `Exercise`
+      # relayed through someone else's Nightscout in Sidecar mode carries
+      # whatever that server put there, and the fields are what tell the apps
+      # apart anyway.
+      def adjustment_of(event, document)
+        case event
+        when TEMP_TARGET_EVENT   then temp_target_of(document)
+        when TRIO_OVERRIDE_EVENT then trio_override_of(document)
+        when LOOP_OVERRIDE_EVENT then loop_override_of(document)
+        when PROFILE_SWITCH_EVENT then profile_switch_of(document)
+        else
+          # AndroidAPS writes one `Note` per profile the pump accepted, an
+          # "effective profile switch". It is not a note the user wrote and it
+          # is not an adjustment either — it is the echo of one — so it is kept
+          # and drawn nowhere.
+          [ "other", { automatic: false } ] if event.casecmp("note").zero? &&
+                                               document["originalProfileName"].present?
+        end
+      end
+
+      # Trio names its target after the preset it came from in `notes`;
+      # AndroidAPS puts one of its six fixed reasons in `reason`.
+      def temp_target_of(document)
+        low = target_mgdl(document["targetBottom"])
+        high = target_mgdl(document["targetTop"])
+        [ "temp_target", {
+          automatic: false,
+          label: document["notes"].presence || document["reason"].presence || "Temp Target",
+          target_low: low || high,
+          target_high: high || low
+        } ]
+      end
+
+      # Trio's "Adjustment" carries a name and a duration and nothing else — no
+      # percentage, no target, even when the preset sets both. Display what the
+      # wire carries.
+      def trio_override_of(document)
+        minutes = float(document["duration"])
+        forever = minutes.nil? || minutes >= TRIO_INDEFINITE_MINUTES
+        [ "override", {
+          automatic: false,
+          label: document["notes"].presence || "Custom Override",
+          indefinite: forever,
+          duration_min: forever ? nil : minutes
+        } ]
+      end
+
+      # Loop's is the rich one: the preset's emoji and name, the insulin scale
+      # factor and the correction range all travel.
+      def loop_override_of(document)
+        minutes = float(document["duration"])
+        # Loop sends `duration` only on a finite override and `durationType`
+        # only on an indefinite one, so either half of the pair answers.
+        forever = document["durationType"].to_s == "indefinite" || minutes.nil?
+        range = Array(document["correctionRange"]).map { target_mgdl(it) }
+        scale = float(document["insulinNeedsScaleFactor"])
+        [ "override", {
+          automatic: false,
+          label: document["reason"].presence || "Custom Override",
+          percentage: scale && (scale * 100).round.to_f,
+          target_low: range[0],
+          target_high: range[1] || range[0],
+          indefinite: forever,
+          duration_min: forever ? nil : minutes
+        } ]
+      end
+
+      # A switch that changes nothing about the profile it activates — full
+      # strength, no time shift, no end — is a settings change and not an
+      # adjustment, so it stays `other` and the lane never draws it.
+      def profile_switch_of(document)
+        minutes = float(document["duration"]).to_f
+        # An absent percentage means the profile at its own strength.
+        percentage = float(document["percentage"]) || 100.0
+        # AndroidAPS sends the time shift in milliseconds; the `duration`
+        # beside it is in minutes, which is exactly the trap it looks like.
+        shift_min = float(document["timeshift"]).to_f / 60_000.0
+        adjusting = minutes.positive? || percentage != 100.0 || !shift_min.zero?
+        return [ "other", { automatic: false } ] unless adjusting
+
+        [ "profile_switch", {
+          automatic: false,
+          label: document["profile"].presence || document["originalProfileName"].presence ||
+            "Profile switch",
+          percentage: percentage,
+          timeshift_min: shift_min,
+          indefinite: minutes.zero?,
+          duration_min: minutes.zero? ? nil : minutes
+        } ]
+      end
+
+      # mg/dL is canonical (SPEC §4.1), and every app claims to send it.
+      def target_mgdl(value)
+        number = float(value)
+        return nil if number.nil?
+        number < MMOL_TARGET_CEILING ? (number * Glucose::Units::MGDL_PER_MMOL).round(1) : number
       end
 
       def automated_uploader?(document)

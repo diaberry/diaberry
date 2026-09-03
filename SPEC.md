@@ -587,10 +587,20 @@ production:
 | `SMB` or `Bolus` with `automatic: true` / `isSMB` | `smb` | `automatic: true` |
 | `Temp Basal` | `temp_basal` | `rate` (from `rate` or `absolute`), `duration_min`; `automatic: true` when `enteredBy` matches `/openaps|loop|aaps|Trio/i` |
 | `Carb Correction` | `carbs` | grams only |
+| `Temporary Target` | `temp_target` | Trio and AndroidAPS. `target_low`/`target_high` from `targetBottom`/`targetTop`; `label` from `notes` (Trio's preset name) or `reason` (AAPS's six fixed reasons), else `"Temp Target"` |
+| `Exercise` | `override` | Trio's "Adjustment". `label` from `notes`, else `"Custom Override"`. **Nothing else travels** — no percentage, no target, even when the preset sets both. `duration >= 43200` (thirty days) is Trio's way of saying no end time: `indefinite: true`, `duration_min: nil` |
+| `Temporary Override` | `override` | Loop's presets, the rich one. `label` from `reason` (`"🌙 Sleep"` — the emoji is part of the name); `percentage` from `insulinNeedsScaleFactor × 100`; `target_low`/`target_high` from `correctionRange`. `durationType: "indefinite"` **or** an absent `duration` → `indefinite: true` |
+| `Profile Switch` | `profile_switch` **or** `other` | AndroidAPS only, and an adjustment only when it changes something: `duration > 0 \|\| percentage != 100 \|\| timeshift != 0`. `label` from `profile` (the customised name, `Weekend(120%,1h)`); `timeshift` arrives in **milliseconds** beside a `duration` in minutes and is stored as `timeshift_min`. `duration == 0` → `indefinite: true`. A switch that changes nothing is a settings change, not an adjustment, and stays `other` |
+| `Note` carrying `originalProfileName` | `other` | AndroidAPS's "effective profile switch" — one per profile the pump accepted. It is the echo of a switch, not something the user typed, so it must never read as a `note` and is drawn nowhere |
+| `OpenAPS Offline` | `other` | AndroidAPS's running modes (pump disconnected, suspended, open loop, LGS). Out of scope for the lane: a fact about the pump, not an instruction to the loop |
 | anything else with insulin | `bolus` | defensive |
 | anything else | `other` | kept in `raw`, ignored by UI |
 
-Entries with no `sgv` (calibrations, `mbg`) are skipped.
+Entries with no `sgv` (calibrations, `mbg`) are skipped. **A treatment carrying `isValid: false` is not stored at all** — AndroidAPS marks a record invalid rather than deleting it on some paths, and a row nobody should draw is better absent than filed. Both doors still echo the document they were handed, so the client is none the wiser and Loop's same-length-echo rule holds.
+
+**The adjustment kinds are read off `eventType` alone, never off who uploaded it.** Trio is not reliably identifiable from `enteredBy`, an `Exercise` relayed through someone else's Nightscout in Sidecar mode carries whatever that server put there, and the fields are what tell the three apps apart anyway. All targets on the wire are mg/dL from all three apps; a target below **30** cannot be — it is under the floor both sensors report — so it is read as mmol/L and converted (Trio has a path that could send the other unit, `BEACON-DATA.md` Trio item 5).
+
+Because `label` on these three kinds holds a display name rather than the eventType, `Beacon::Query`'s `find[eventType]` filter matches `COALESCE(json_extract(raw, '$.eventType'), label)` — the document first, `label` only for rows imported before `raw` was kept, where the two were the same thing.
 
 **Identity — the one rule for both doors.** `source_uid` is what makes a document arriving twice one row: during a mode switch (§5.9) the same reading and the same dose come in through Nightscout *and* through the write door, and Trio and Loop both re-post their own documents. So the key is derived in `Nightscout::Mapper` **from client-stable fields only**, never from Nightscout's minted `_id` — the same document carries a different `_id` on each path.
 

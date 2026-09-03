@@ -1,0 +1,14 @@
+{
+  "identifier": "a2e8b6c7-af99-41d3-8067-1c5d2e3f4a56",
+  "eventType": "Profile Switch",
+  "date": 1787227200000,
+  "utcOffset": 120,
+  "isValid": true,
+  "app": "AAPS",
+  "profile": "Weekday",
+  "originalProfileName": "Weekday",
+  "percentage": 100,
+  "timeshift": 0,
+  "duration": 0,
+  "profileJson": "{\"dia\":7,\"carbratio\":[{\"time\":\"00:00\",\"value\":9}]}"
+}

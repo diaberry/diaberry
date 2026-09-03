@@ -1,0 +1,10 @@
+{
+  "_id": "7A6B5C4D-3E2F-1A0B-9C8D-7E6F5A4B3C2D",
+  "eventType": "Temporary Override",
+  "durationType": "indefinite",
+  "reason": "🏃 Workout",
+  "insulinNeedsScaleFactor": 0.7,
+  "correctionRange": [ 140, 160 ],
+  "enteredBy": "Loop",
+  "created_at": "2026-08-18T07:15:00Z"
+}

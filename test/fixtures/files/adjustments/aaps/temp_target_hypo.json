@@ -1,0 +1,14 @@
+{
+  "identifier": "c8a4d2e3-6b55-4d9f-8c23-7e1f8a9b0c12",
+  "eventType": "Temporary Target",
+  "date": 1787337600000,
+  "utcOffset": 120,
+  "isValid": true,
+  "app": "AAPS",
+  "duration": 60,
+  "durationInMilliseconds": 3600000,
+  "targetTop": 160,
+  "targetBottom": 160,
+  "units": "mg/dl",
+  "reason": "Hypo"
+}

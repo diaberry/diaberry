@@ -1,0 +1,10 @@
+{
+  "identifier": "d5b1e9f0-d2cc-4406-939a-4f8a5b6c7d89",
+  "eventType": "OpenAPS Offline",
+  "date": 1787317200000,
+  "utcOffset": 120,
+  "isValid": true,
+  "app": "AAPS",
+  "mode": "DISCONNECTED_PUMP",
+  "duration": 30
+}

@@ -1,0 +1,12 @@
+{
+  "identifier": "c4a0d8e9-c1bb-43f5-8289-3e7f4a5b6c78",
+  "eventType": "Note",
+  "date": 1787313620000,
+  "utcOffset": 120,
+  "isValid": true,
+  "app": "AAPS",
+  "originalProfileName": "Weekend",
+  "originalCustomizedName": "Weekend(120%,1h)",
+  "originalDuration": 7200000,
+  "originalEnd": 1787320800000
+}
