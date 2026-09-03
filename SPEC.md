@@ -1163,10 +1163,23 @@ end
 
 resource  :patterns, only: :show                     # params: length, start, hide[]=Sick, dows[]=1..7, mode=usual|full
 
-resource  :therapy, only: :show                      # the hand-kept settings sheet (§8.11).
-                                                     # params: section=algo (one open),
-                                                     # fold=algo/additionals (one open group).
+resource  :therapy, only: :show do                   # the hand-kept settings sheet (§8.11).
+  post :start                                        # params: section=algo (one open),
+end                                                  # fold=algo/additionals (one open group),
+                                                     # open=<key>, edit=reason|date|delete-<id>,
+                                                     # add=pick|<kind>, cal=<iso month>.
                                                      # Redirects to the diary when aid_app is nil.
+namespace :therapy do
+  patch "settings/*key" => "settings#update"         # a key carries a slash: "algo/dia",
+                                                     # "preset:7/pct" (§8.11.3)
+  get    "calendar"     => "calendar#show"           # the month grid, in its own frame (§8.11.3)
+  resources :changes, only: [:update, :destroy]      # reason, date, remove (§8.11.4).
+                                                     # No :create — an entry is written by
+                                                     # saving a setting, never by hand
+  resources :presets, only: [:create, :destroy]      # the user's own preset groups (§8.11.5).
+                                                     # No :update — its rows are settings
+  post "sections/:id/keep_defaults" => "sections#keep_defaults"   # a whole section in one tap
+end
 
 resource  :appointment_desk, only: :show, controller: "appointment_desk" # the "next visit" screen
 resources :questions,    only: [:create, :update, :destroy] { patch :move, on: :member }

@@ -19,6 +19,8 @@ Diaberry is a self-hosted, single-account diabetes diary: Ruby on Rails 8 + SQLi
 - **Health data: every field is sensitive by default.** Encrypted columns are marked 🔒 in SPEC §3 (Active Record Encryption). Logs filter secrets and 🔒 params.
 - **Develop against synthetic data**: `bin/rails dev:seed_synthetic DAYS=120`. Never require a live Nightscout to work on the app.
 - **Domain logic lives in POROs** under `app/models/` namespaces (`Glucose::*`, `Charts::*`, `Nightscout::*`, `Insights::*`) — not in controllers, not in a `services/` drawer. Charts are server-rendered inline SVG; Stimulus controllers only read data attributes, never fetch.
+- **Therapy is a hand-kept sheet; never sync it or pre-fill it from uploads.** `therapy_*` has no `synced_at`, no remote id and no column that could hold one (SPEC §8.11). Diaberry cannot read a phone's settings, and a page that pretended otherwise would be worse than one that admits it — not for Loop, not for AndroidAPS, not from a profile document that happens to carry basal rates.
+- **Settings trees are data under `app/models/therapy/trees/`; add a row there, nowhere else.** The sheet, the editors, the seed, the first-run gate and the timeline all read the tree, so adding a setting to track is adding one line (SPEC §8.11.1). Row ids are keys in the database — renaming one orphans its value and its history.
 - **Design tokens**: edit the seven files under `app/assets/stylesheets/tokens/`, then run `bin/rails tokens:bundle` to regenerate the `tokens.css` the page links — a test fails if the two drift.
 
 ## Testing & CI

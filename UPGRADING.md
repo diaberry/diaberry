@@ -35,3 +35,9 @@ in the lane on days from before the update. It touches nothing else — not the
 times, not the keys, not the documents — and running it twice is harmless:
 `bin/rails diaberry:reclassify_adjustments` repeats it if the migration dies
 halfway. Your day summaries are untouched and need no recompute.
+
+The same release adds the four tables behind the Therapy tab. They are created
+empty and nothing fills them: the sheet is kept by hand and never syncs, so
+there is no import step, no back-fill and nothing to wait for. The tab appears
+by itself once Diaberry knows which loop app you run — Profile → *Where my data
+comes from* — and is simply absent in Sidecar mode.

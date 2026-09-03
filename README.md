@@ -15,6 +15,7 @@ sign-up for a second account, no multi-tenancy, and nothing leaves your server.
 |---|---|
 | **Diary** | Every day as a cell: time in range, a coloured bar, the tags you put on it. Tap a day to read it hour by hour. |
 | **Patterns** | What stands out, your day in four parts, your week, what your tags explain, and an hour-by-hour percentile chart. |
+| **Therapy** | The settings your loop runs on, written down by hand, and a timeline of every change you have made to them. |
 | **Appointments** | A list of what you want to ask, and an archive of past visits with the numbers frozen as you brought them. |
 | **Reports** | A clinic summary or your full record, printed straight from the browser. The print stylesheet *is* the PDF. |
 
@@ -43,6 +44,16 @@ preset, a profile switch — spanning the hours it was running. Hover one and it
 says what it was and what it changed. It needs nothing from you: your loop
 already uploads these, and this is what turns a flat afternoon from a
 coincidence into something you did.
+
+The Therapy tab is your loop app's own settings tree — Trio's, Loop's or
+AndroidAPS's, laid out and spelled the way the phone in your hand spells it —
+and you keep it by hand. Diaberry cannot read your phone, and it never fills the
+sheet in from anything your loop uploads. **Nothing on this page syncs, in
+either direction, ever.** What the sheet is for is the timeline under it: tap a
+row, change the value, say why in one line, save. Months later, when a fortnight
+went unusually well, that timeline is what tells you what you changed before it.
+The tab appears once Diaberry knows which app you run; in Sidecar mode, where it
+only reads a Nightscout and never learns what is behind it, there is no tab.
 
 ---
 

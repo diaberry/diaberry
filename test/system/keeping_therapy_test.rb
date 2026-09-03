@@ -13,6 +13,10 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   test "the tab opens the sheet, with every section shut" do
     visit diary_path
 
+    # Turbo can paint a cached diary from an earlier test for an instant, and a
+    # cached strip has no Therapy tab on it. Wait for this page's own strip
+    # before clicking, or the click lands on the preview and finds nothing.
+    assert_selector ".tabs a", text: "Therapy"
     click_on "Therapy"
 
     assert_selector ".page-title", text: "How my Trio is set up right now"
@@ -967,16 +971,23 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     add_a_preset("Adjustment", "Sleep")
     assert_selector ".th-row", count: 6
 
-    before = page.evaluate_script(
-      "document.querySelector('.th-rows').getBoundingClientRect().top"
-    )
+    # Measured from the group's own top, not the viewport's: clicking scrolls
+    # the ✕ into view, and a viewport-relative reading then calls a few pixels
+    # of scroll a layout shift.
+    where_the_rows_start = <<~JS
+      (() => {
+        const rows = document.querySelector(".th-rows");
+        return rows.getBoundingClientRect().top -
+               rows.parentElement.getBoundingClientRect().top;
+      })()
+    JS
+
+    before = page.evaluate_script(where_the_rows_start)
 
     find(".th-group__drop").click
 
     assert_selector ".th-group__ask", text: "Remove this preset?"
-    after = page.evaluate_script(
-      "document.querySelector('.th-rows').getBoundingClientRect().top"
-    )
+    after = page.evaluate_script(where_the_rows_start)
     assert_in_delta before, after, 1, "the rows below the caption should not move"
 
     click_on "Remove"

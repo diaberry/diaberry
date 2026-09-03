@@ -157,6 +157,10 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
       assert_selector "h1", text: "Have you used Nightscout before?"
       find(".choice", text: "No, this is my first time").click
+      # "No" stays on the step and re-renders it, so Continue can be pressed
+      # before the answer has landed and the wizard then does not move. Wait
+      # for what that answer draws.
+      assert_selector ".onboard__infobox-title", text: "Then we start from today."
       click_on "Continue"
     end
 
