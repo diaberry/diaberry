@@ -1,6 +1,6 @@
 require "test_helper"
 
-# What changed, in the words the timeline uses (SPEC §8.11.3, §8.11.4).
+# What changed, in the words the timeline uses (SPEC §8.11.7, §8.11.4).
 class Therapy::DiffTest < ActiveSupport::TestCase
   def row(**attributes)
     Therapy::Row.new(**{ id: :x, name: "X", type: "num", section: "s" }.merge(attributes))

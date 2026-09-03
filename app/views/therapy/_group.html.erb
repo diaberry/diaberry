@@ -1,0 +1,29 @@
+<%# A captioned run of rows. A plain caption is a label; a foldable one is a
+    button with the page's caret and a right-aligned note saying why it is
+    folded away (SPEC §8.11.2). %>
+<div class="th-group">
+  <% if group.fold? %>
+    <%= link_to therapy_path(window_params.merge(section: section.id,
+              fold: (group.key unless group.open?))),
+          class: class_names("th-group__fold", "is-open" => group.open?) do %>
+      <span class="th-group__caption"><%= group.caption %></span>
+      <%= render "therapy/caret" %>
+      <span class="spacer"></span>
+      <span class="th-group__note"><%= group.note %></span>
+    <% end %>
+  <% elsif group.captioned? %>
+    <span class="th-group__head">
+      <span class="th-group__caption"><%= group.caption %></span>
+      <span class="spacer"></span>
+      <%= yield if block_given? %>
+    </span>
+  <% end %>
+
+  <% if group.open? %>
+    <div class="th-rows">
+      <% group.rows.each do |line| %>
+        <%= render "therapy/row", line: line, section: section %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

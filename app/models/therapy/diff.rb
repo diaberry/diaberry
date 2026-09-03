@@ -1,5 +1,5 @@
 module Therapy
-  # What changed, in the words the timeline uses (SPEC §8.11.3, §8.11.4).
+  # What changed, in the words the timeline uses (SPEC §8.11.7, §8.11.4).
   #
   # Computed at render time from the values the entry stored, never read out of
   # a text column — so a change of display unit, or a fix to a piece of copy,

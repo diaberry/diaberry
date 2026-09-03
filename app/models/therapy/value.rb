@@ -1,5 +1,5 @@
 module Therapy
-  # The one place a therapy setting becomes a string (SPEC §8.11.3).
+  # The one place a therapy setting becomes a string (SPEC §8.11.7).
   #
   # Used by the sheet's rows, by the change sheet's struck-through old value,
   # by the timeline's deltas and by the per-segment lines beneath them — one

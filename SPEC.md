@@ -409,7 +409,7 @@ aid_app     string, unique index — CHECK in ('trio','loop','androidaps')
 started_on  date (nullable) — nil until "Start tracking changes"; then the origin entry's date
 ```
 
-Keyed on the app rather than being one row, because switching apps leaves the old sheet and its whole log exactly as they were (§8.11.7). `Sheet.current` finds or creates the sheet for `users.aid_app` and fills it from that app's tree on creation; it returns **nil** when `aid_app` is nil, which is Sidecar mode and has no tab.
+Keyed on the app rather than being one row, because switching apps leaves the old sheet and its whole log exactly as they were (§8.11.8). `Sheet.current` finds or creates the sheet for `users.aid_app` and fills it from that app's tree on creation; it returns **nil** when `aid_app` is nil, which is Sidecar mode and has no tab.
 
 #### 3.18 `therapy_presets` — the user's own preset groups
 
@@ -452,7 +452,7 @@ reason            text 🔒 (nullable)
 count             integer (nullable) — kept_defaults only: how many rows it covered
 ```
 
-- **The delta is not stored.** The line the user reads — `30 → 90 min`, `07:30 · 5.3 → 5.0 mmol/L`, `3 segments changed` — is computed at render time from `old_value` and `new_value` through the one formatter (§8.11.3), so switching display unit or fixing a piece of copy reaches entries written a year ago.
+- **The delta is not stored.** The line the user reads — `30 → 90 min`, `07:30 · 5.3 → 5.0 mmol/L`, `3 segments changed` — is computed at render time from `old_value` and `new_value` through the one formatter (§8.11.7), so switching display unit or fixing a piece of copy reaches entries written a year ago.
 - `setting_name` is denormalised beside `setting_key` for the mirror-image reason: the log has to survive a row being renamed in the tree, or a preset being removed.
 - **Newest first, and within a day the newest write first.** Several changes on one day share one dot and one date and stack under it — which is the shape the same-day warning is designed to produce (§8.11.3).
 - The `origin` entry is not counted among a day's real changes: starting to track is not something the user did to a setting.
@@ -1071,7 +1071,7 @@ One application layout:
   The briefing's third case — a sharing failure, CTA *Contact support* — is **not in this release and nothing computes it**: the server cannot see its own unreachability honestly, and there is no support destination.
 - The light's fallback reading is `MAX(measured_at)` on `glucose_readings`, and the low line's newest reading is one `ORDER BY measured_at DESC LIMIT 1`, fetched **only on a green light**. Those two are the whole exception to "multi-day screens never touch the readings table" (§11.2) — both served by the `measured_at` index, both stopping after one row, so they cost the same with five years of data as with five days. The tests that guard the rule exclude those two queries by name and nothing else.
 - Below: the Tabs strip — **Diary · Patterns · Therapy · Appointments · Reports** (Turbo visits, `aria-current` styling; horizontally scrollable with a right-edge fade under 700px) with the bulk-tag pen button pinned top-right on Diary ≥ 700px.
-  - **Therapy** is the settings the loop runs on — basal schedule, ratios, targets — read from the profile the AID uploads. The tab exists from Phase 2 and says *"Nothing here yet."*: the profile document only starts arriving with the write door (§5.10), and a tab that pretends otherwise is worse than one that admits it.
+  - **Therapy** is a sheet the user keeps by hand of the settings their loop runs on, plus a timeline of every change to it (§8.11). **Nothing on it syncs**, and it never pre-fills from an uploaded profile — Diaberry cannot read a phone's settings, and a page that pretended otherwise would be worse than one that admits it. **The tab exists only once an AID app is known**: with `users.aid_app` nil — which is the whole of Sidecar mode, where Diaberry never learns what is behind the Nightscout it reads — `shared/_tabs` skips it and `/therapy` redirects to the diary. Profile is the one data screen that draws no strip at all, so it neither gains nor loses the tab.
 - Content card (`.card`, radius-page, shadow-card) + right rail (`320px`, `258px` under 1200px, stacked full-width grid under 860px; sticky top otherwise).
 - Footer berry logo on phones (<700px).
 - Viewport breakpoints: **480, 520, 560, 600, 640, 700, 860, 1160, 1200** — plain CSS media queries. The two real *behavior* switches — phone calendar vs desktop calendar, tooltip vs scrub — key off 700px and 860px.
@@ -1162,6 +1162,11 @@ resources :day_tags, only: [:create] do
 end
 
 resource  :patterns, only: :show                     # params: length, start, hide[]=Sick, dows[]=1..7, mode=usual|full
+
+resource  :therapy, only: :show                      # the hand-kept settings sheet (§8.11).
+                                                     # params: section=algo (one open),
+                                                     # fold=algo/additionals (one open group).
+                                                     # Redirects to the diary when aid_app is nil.
 
 resource  :appointment_desk, only: :show, controller: "appointment_desk" # the "next visit" screen
 resources :questions,    only: [:create, :update, :destroy] { patch :move, on: :member }
@@ -1488,7 +1493,23 @@ Three app facts the trees encode that the docs disagree about:
 - **AndroidAPS master ships the SMB family ON** — SMB, SMB-always, with-COB, with-low-TT, after-carbs, UAM — where older documentation says off. Its source comments literally say *"change from default false"*.
 - **AndroidAPS's therapy schedules are not settings.** They live in named profiles the user switches between with a percentage and a time shift, which is why a profile switch is a treatment at the Beacon door (§5.6) and why the Profile section carries a name row and says so in its note.
 
-#### 8.11.2 One formatter, one differ
+#### 8.11.2 The sheet
+
+Header: the title **"How my {app} is set up right now"** and no subtitle — the section headers carry the state instead. The right rail is the same rail Reports and Appointments draw, over the same window, and the period control rides in the header with it. The page never claims to know anything about the pump: no *synced*, no *current*, no *active*.
+
+State rides in the query string the way the calendar dialogs already do (`?section=`, `?fold=`), so a section left open survives a save and the back button, and the window rides along with it.
+
+- **One white bordered container holds every section.** The section is the container; rows inside it are separated by hairlines, not by cards.
+- **All sections are collapsed on load, and exactly one can be open** (`?section=algo`). About 55 rows on a Trio sheet, and two open sections made the page unreadable — every row is still one tap away. Tapping an open section's own header shuts it.
+- **The header carries one state slot**, in this order: *"{n} to write down"* in `--green-700` while anything in the section is blank; otherwise *"At {app}'s defaults"* in `--ink-300` while anything is standing on a shipped default; otherwise *"None yet"* for a preset section with no presets; otherwise nothing at all.
+- **Row: 44 px tall, name 15.5 px, value right-aligned, then a `›`.** A blank value reads `—` in `--ink-200`; a shipped default reads in `--ink-400`, quieter than the user's own `--ink-700`, so a default is visibly standing in rather than chosen.
+- **Child rows** — the six settings that are "a toggle, and if on, these fields apply" — are indented 22 px and drop to `--ink-600`, so the pair reads as one thing.
+- **Foldable groups** render their caption as a fold header with the page's caret and a right-aligned note saying why they are folded away; one open group at a time (`?fold=algo/additionals`).
+- **Every caret on the page is the same glyph** — `M1 1l4.5 4.5L10 1`, 11×7, stroke 1.2, `currentColor`, rotated 180° when open — on section headers and group folds alike. One partial, and a test asserts there is only one `d`.
+
+**Hairline arbitration**, and it is a rule because it caused visible bugs. A row's top hairline is hidden when it is the first row, when it is open, when the row above it is open, when it is hovered, or when the row above it is hovered. Otherwise `var(--border-hairline)`. Without it, hover and open states cut a line through the middle of the highlighted area. All five cases are CSS — `:first-child`, `:hover`, `:hover + .th-row`, `.is-open`, `.is-open + .th-row` — so the only thing the server decides is which row is open.
+
+#### 8.11.7 One formatter, one differ
 
 `Therapy::Value` is **the only place a therapy setting becomes a string** — the sheet's rows, the change sheet's struck-through old value, the timeline's deltas and the lines beneath them all go through it, so a row and its own history can never disagree about how a number reads.
 

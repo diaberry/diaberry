@@ -1,0 +1,15 @@
+<%# One setting: its name, its standing value, and a chevron saying it opens.
+    44px tall, the name at 15.5px, the value right-aligned (SPEC §8.11.2).
+
+    `.is-open` is what the hairline arbitration keys off — a row whose change
+    sheet is open, and the row after it, draw no top hairline, because a line
+    through the middle of a highlighted area is the bug this rule exists for.
+    Nothing sets it until the change sheet lands. %>
+<div class="<%= class_names("th-row", "th-row--child" => line.child?) %>">
+  <%= link_to therapy_path(window_params.merge(section: section.id, open: line.key)),
+        class: "th-row__tap" do %>
+    <span class="th-row__name"><%= line.name %></span>
+    <span class="th-row__value th-row__value--<%= line.state %>"><%= line.value %></span>
+    <span class="th-row__more" aria-hidden="true">›</span>
+  <% end %>
+</div>

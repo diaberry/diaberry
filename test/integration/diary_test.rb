@@ -224,7 +224,17 @@ class DiaryTest < ActionDispatch::IntegrationTest
     assert_select ".empty-panel .bar", count: 0
   end
 
-  test "the Therapy tab exists and says nothing yet" do
+  # Changed with the Therapy sheet (SPEC §8.11): the tab used to exist for
+  # everyone and say "Nothing here yet." It now exists only once an AID app is
+  # known, because the sheet is of *that app's* settings and Sidecar mode never
+  # learns which app is behind the Nightscout it reads. This user has none.
+  test "the Therapy tab is absent until an AID app is known" do
+    get diary_path
+
+    assert_select ".tabs a", text: "Therapy", count: 0
+    assert_select ".tabs a", 4
+
+    @user.update!(source_mode: "default", aid_app: "trio")
     get diary_path
 
     assert_select ".tabs a", text: "Therapy"
@@ -232,7 +242,7 @@ class DiaryTest < ActionDispatch::IntegrationTest
     get therapy_path
 
     assert_select ".tabs a[aria-current=page]", text: "Therapy"
-    assert_select ".empty-panel .meta", text: "Nothing here yet."
+    assert_select ".page-title", text: "How my Trio is set up right now"
   end
 
   test "the Default-mode empty diary names the app" do

@@ -1,9 +1,14 @@
-<%# Diary · Patterns · Appointments · Reports. `active` is a symbol. %>
+<%# Diary · Patterns · Therapy · Appointments · Reports. `active` is a symbol.
+
+    Therapy is skipped when no AID app is known — Sidecar mode, where Diaberry
+    never learns what is behind the Nightscout it reads, so there is nothing
+    honest to keep a settings sheet of (SPEC §7.2, §8.11). %>
 <div class="tabs-wrap" data-print="hide">
   <div class="tabs-scroll">
     <div class="tabs-inner">
       <nav class="tabs" aria-label="Sections">
         <% Diaberry::TABS.each do |tab| %>
+          <% next if tab[:key] == :therapy && Current.user&.aid_app.blank? %>
           <%= link_to tab[:label], send(tab[:path], window_params),
                 aria: { current: ("page" if active == tab[:key]) } %>
         <% end %>

@@ -1,13 +1,25 @@
 <% content_for :title, "Therapy" %>
+<% content_for :header_left do %>
+  <%= render "shared/period_control", window: @window %>
+<% end %>
 
 <div class="layout">
-  <div class="card">
+  <div class="card" data-print="page">
     <%= render "shared/tabs", active: :therapy %>
 
-    <div class="card__body view-rise">
-      <div class="empty-panel">
-        <span class="meta">Nothing here yet.</span>
+    <div class="card__body view-rise stack stack-6">
+      <%# No subtitle: the section headers carry the state instead, and the page
+          never claims to know anything about the pump — no "synced", no
+          "current", no "active" (SPEC §8.11). %>
+      <span class="page-title"><%= @page.title %></span>
+
+      <div class="th-sheet">
+        <% @page.sections.each do |section| %>
+          <%= render "therapy/section", section: section %>
+        <% end %>
       </div>
     </div>
   </div>
+
+  <%= render "shared/rail", rail: @rail %>
 </div>

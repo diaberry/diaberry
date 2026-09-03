@@ -1,6 +1,6 @@
 require "test_helper"
 
-# The one place a therapy setting becomes a string (SPEC §8.11.3).
+# The one place a therapy setting becomes a string (SPEC §8.11.7).
 class Therapy::ValueTest < ActiveSupport::TestCase
   def row(**attributes)
     Therapy::Row.new(**{ id: :x, name: "X", type: "num", section: "s" }.merge(attributes))

@@ -2277,3 +2277,95 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 }
 .install-steps li{font-size:var(--fs-15);color:var(--ink-700);text-wrap:pretty}
 .install-dialog__foot{display:flex;justify-content:flex-end;padding:20px 32px 28px}
+
+/* ------------------------------------------------ Therapy (SPEC §8.11) */
+
+/* One white bordered container holding every section: the section is the
+   container, and rows inside it are separated by hairlines rather than by
+   cards. */
+.th-sheet{
+  display:flex;flex-direction:column;background:var(--white);
+  border:var(--border-1) solid var(--border-subtle);border-radius:var(--radius-page);
+  overflow:hidden;
+}
+.th-section{display:flex;flex-direction:column;border-top:var(--border-1) solid var(--border-hairline)}
+.th-section:first-child{border-top-color:transparent}
+.th-section__head{
+  display:flex;align-items:center;gap:10px;min-height:54px;padding:14px 16px;
+  text-decoration:none;color:inherit;transition:background-color .14s ease;
+}
+.th-section__head:hover{background:var(--paper-band)}
+.th-section__name{font-size:var(--fs-16);font-weight:var(--fw-medium);color:var(--ink-800)}
+.th-section.is-open .th-section__name{color:var(--ink-900)}
+/* The header's one slot. Green while the section still wants something from
+   the user; quiet once it is only standing on the app's defaults. */
+.th-section__count{font-size:var(--fs-13);white-space:nowrap}
+.th-section__count--wanted{color:var(--green-700)}
+.th-section__count--quiet{color:var(--ink-300)}
+.th-section__body{
+  display:flex;flex-direction:column;gap:var(--space-4);padding:12px 16px 22px;
+  animation:om-fade .16s var(--ease-out) both;
+}
+.th-section__note{
+  font-size:13.5px;line-height:1.5;color:var(--ink-400);padding:0 14px 4px;
+  max-width:620px;text-wrap:pretty;
+}
+
+/* The one caret glyph on the page, on section headers and group folds alike. */
+.th-caret{
+  flex:none;width:12px;height:12px;display:inline-flex;align-items:center;
+  justify-content:center;color:var(--ink-300);
+  transition:transform .2s var(--ease-out);
+}
+.th-caret svg{display:block}
+.th-section.is-open > .th-section__head .th-caret,
+.th-group__fold.is-open .th-caret{transform:rotate(180deg)}
+.th-group__fold .th-caret{color:var(--warm-400)}
+
+.th-group{display:flex;flex-direction:column;gap:7px}
+.th-group__head,.th-group__fold{
+  display:flex;align-items:center;gap:10px;min-height:26px;padding:4px 2px 0;
+  text-decoration:none;color:inherit;
+}
+.th-group__caption{
+  font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-300);
+}
+.th-group__note{font-size:12.5px;color:var(--ink-300);text-align:right}
+
+.th-rows{
+  display:flex;flex-direction:column;background:var(--tint-cool);
+  border-radius:var(--radius-card);padding:6px;
+}
+
+/* Hairline arbitration, and it is a rule because it caused visible bugs: a
+   row's top hairline goes when it is the first row, when it is open, when the
+   row above it is open, when it is hovered, or when the row above it is
+   hovered. Without it, hover and open states cut a line through the middle of
+   the highlighted area. All five cases are CSS; none needs a class from the
+   server except `.is-open`. */
+.th-row{
+  display:flex;flex-direction:column;
+  border-top:var(--border-1) solid var(--border-hairline);
+}
+.th-row:first-child,
+.th-row:hover,
+.th-row:hover + .th-row,
+.th-row.is-open,
+.th-row.is-open + .th-row{border-top-color:transparent}
+
+.th-row__tap{
+  display:flex;align-items:center;gap:12px;min-height:44px;padding:12px;
+  border-radius:var(--radius-md);text-decoration:none;color:inherit;
+  transition:background-color .14s ease;
+}
+.th-row__tap:hover{background:var(--white)}
+.th-row__name{flex:1;min-width:0;font-size:15.5px;color:var(--ink-800)}
+/* Six settings are "a toggle, and if on, these fields apply". A child is
+   indented and quieter, so the pair reads as one thing. */
+.th-row--child .th-row__name{padding-left:22px;color:var(--ink-600)}
+.th-row__value{font-size:var(--fs-15);text-align:right;color:var(--ink-700)}
+/* Nothing written down yet reads as absent; the app's own shipped value reads
+   as standing in rather than chosen (Therapy.md §8). */
+.th-row__value--blank{color:var(--ink-200)}
+.th-row__value--default{color:var(--ink-400)}
+.th-row__more{flex:none;font-size:14px;color:var(--warm-400)}
