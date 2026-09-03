@@ -78,6 +78,25 @@ namespace :dev do
         }
       end
 
+      # When the loop was told to behave differently (SPEC §8.3.5). A negative
+      # minute is a run that began the evening before, so the row lands on the
+      # day it actually started — the `day` column is always occurred_at in the
+      # user's timezone (SPEC §3.4), and the lane reads yesterday too.
+      generated.adjustments.each do |adjustment|
+        at = midnight + adjustment.minute.minutes
+        next if cutoff && at > cutoff
+        treatments << {
+          occurred_at: at, day: at.in_time_zone(zone).to_date,
+          kind: adjustment.kind, label: adjustment.label,
+          duration_min: adjustment.duration_min, percentage: adjustment.percentage,
+          target_low: adjustment.target_low, target_high: adjustment.target_high,
+          timeshift_min: adjustment.timeshift_min, indefinite: adjustment.indefinite,
+          source_uid: "seed-a-#{date.iso8601}-#{adjustment.minute}-#{adjustment.kind}",
+          raw: adjustment.document.merge("created_at" => at.utc.iso8601(3),
+                                         "synthetic" => true)
+        }
+      end
+
       generated.basal.each do |segment|
         at = midnight + segment.minute.minutes
         next if cutoff && at > cutoff

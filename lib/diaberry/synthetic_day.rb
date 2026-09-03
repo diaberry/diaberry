@@ -14,6 +14,8 @@ module Diaberry
 
     INTERVAL_MIN = 5
     MINUTES = 1440
+    # What Trio uploads instead of "no end time" (SPEC §5.6).
+    TRIO_INDEFINITE_MINUTES = Nightscout::Mapper::TRIO_INDEFINITE_MINUTES
 
     Reading = Struct.new(:minute, :mmol)
     Dose    = Struct.new(:minute, :units, :kind, :label)
@@ -23,9 +25,17 @@ module Diaberry
     # board, and this exists so the fourth daily chart is developable and
     # system-testable without a Nightscout to sync from.
     Sample  = Struct.new(:minute, :iob, :basal_iob, :bolus_iob, :cob)
+    # When the user told the loop to behave differently, and for how long
+    # (SPEC §8.3.5). `minute` is negative on a run that began the day before;
+    # `duration_min` is nil when no end time was ever set. `document` is the
+    # shape the app it came from actually uploads, so the seeded row and a real
+    # one are the same row — the whole point of keeping `raw`.
+    Adjustment = Struct.new(:minute, :duration_min, :kind, :label, :percentage,
+                            :target_low, :target_high, :timeshift_min, :indefinite,
+                            :document, keyword_init: true)
 
     attr_reader :day, :kind, :readings, :doses, :basal, :meals, :on_board,
-                :sensor_pct, :auto_pct
+                :adjustments, :sensor_pct, :auto_pct
 
     # `index` is the day's epoch-day number, so a given date always generates
     # the same day.
@@ -50,7 +60,8 @@ module Diaberry
       gain  = MEAL_GAIN.fetch(@kind)
 
       @meals = build_meals
-      dips = build_dips
+      @dips = build_dips
+      dips = @dips
 
       @readings = []
       value = 6.1 + shift + r * 1.7
@@ -80,6 +91,111 @@ module Diaberry
       thin_readings!
       mark_automated_basal!
       @on_board = build_on_board
+      # Last, and it has to stay last: every `r` call moves the stream on, so
+      # anything drawing from it before this point would change the readings a
+      # date has always generated.
+      @adjustments = build_adjustments
+    end
+
+    # The adjustments lane's material (SPEC §8.3.5, §10.5). Shaped so the lane
+    # and its hover card have every case they have to draw, and shaped **per
+    # app**, because the three of them put wildly different amounts on the wire
+    # and the card is only as rich as the document behind it:
+    #
+    # - a Trio `Exercise`, which carries a name and a duration and nothing
+    #   else, so the thinnest card is the ordinary one;
+    # - a Loop `Temporary Override` with a scale factor and a correction range,
+    #   so the three-row card is developable;
+    # - an AndroidAPS `Profile Switch` with a percentage and a time shift, the
+    #   only app with that idea;
+    # - one run **in from the day before** and one with **no end time**, the
+    #   two cases the geometry has to clip.
+    #
+    # Some days get none, deliberately: the empty state — no lane at all, hour
+    # labels tucked up — is a case too, and the design ships it on today.
+    def build_adjustments
+      out = []
+      out << charging_override if @kind == "high" || @kind == "rocky"
+      out << low_treatment_target if @kind == "lows" || @kind == "verylow"
+      out << walk_target if r > 0.6
+      out << sleep_override if (@index % 5).zero?
+      out << cruise_override if r > 0.85
+      out << weekend_profile_switch if (@index % 7) == 3
+      out.sort_by(&:minute)
+    end
+
+    # Loop-shaped: the rich one. A preset that leans on insulin and moves the
+    # target while a phone is charging on the desk.
+    def charging_override
+      start = 660 + (r * 4).floor * 30
+      Adjustment.new(
+        minute: start, duration_min: 240.0, kind: "override", label: "🔌 Charging",
+        percentage: 130.0, target_low: 90.0, target_high: 108.0, indefinite: false,
+        document: { "eventType" => "Temporary Override", "reason" => "🔌 Charging",
+                    "duration" => 240, "insulinNeedsScaleFactor" => 1.3,
+                    "correctionRange" => [ 90, 108 ], "enteredBy" => "Loop" }
+      )
+    end
+
+    # A target set by hand on the way into a low, which is the commonest reason
+    # anyone touches one.
+    def low_treatment_target
+      start = @dips.any? ? [ 0, @dips.first[:at] - 20 ].max : 240
+      target_target(start, 60, "Low treatment", 100.0)
+    end
+
+    def walk_target
+      target_target(1020 + (r * 6).floor * 10, 60, "Walk", 144.0)
+    end
+
+    # Trio-shaped, and the one that runs in from yesterday: 22:30 the evening
+    # before to 06:00 this morning.
+    def sleep_override
+      trio_override(-90, 450.0, "Sleep")
+    end
+
+    # Trio-shaped and open-ended. Trio has no "indefinite" on the wire — it
+    # uploads thirty days — so that is what the document says and the row is
+    # what the mapper makes of it.
+    def cruise_override
+      Adjustment.new(
+        minute: 1260, duration_min: nil, kind: "override", label: "Cruise",
+        indefinite: true,
+        document: { "eventType" => "Exercise", "notes" => "Cruise",
+                    "duration" => TRIO_INDEFINITE_MINUTES, "enteredBy" => "Trio" }
+      )
+    end
+
+    # AndroidAPS-shaped: the only app that can shift the whole schedule in
+    # time, and the only source of a `profile_switch` row.
+    def weekend_profile_switch
+      Adjustment.new(
+        minute: 480, duration_min: 180.0, kind: "profile_switch",
+        label: "Weekend(120%,1h)", percentage: 120.0, timeshift_min: 60.0,
+        indefinite: false,
+        document: { "eventType" => "Profile Switch", "profile" => "Weekend(120%,1h)",
+                    "originalProfileName" => "Weekend", "percentage" => 120,
+                    "timeshift" => 3_600_000, "duration" => 180, "app" => "AAPS" }
+      )
+    end
+
+    def target_target(start, minutes, name, mgdl)
+      Adjustment.new(
+        minute: start, duration_min: minutes.to_f, kind: "temp_target", label: name,
+        target_low: mgdl, target_high: mgdl, indefinite: false,
+        document: { "eventType" => "Temporary Target", "notes" => name,
+                    "duration" => minutes, "targetTop" => mgdl.round,
+                    "targetBottom" => mgdl.round, "enteredBy" => "Trio" }
+      )
+    end
+
+    def trio_override(start, minutes, name)
+      Adjustment.new(
+        minute: start, duration_min: minutes, kind: "override", label: name,
+        indefinite: false,
+        document: { "eventType" => "Exercise", "notes" => name,
+                    "duration" => minutes.round, "enteredBy" => "Trio" }
+      )
     end
 
     # A loop's own IOB/COB, at its own five-minute cadence. Shaped so the lane

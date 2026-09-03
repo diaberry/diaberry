@@ -40,6 +40,83 @@ class DevSeedTest < ActiveSupport::TestCase
     assert_operator stat.bolus_units, :>, 0
     assert_operator stat.basal_units, :>, 0
     assert_operator stat.sensor_pct, :>, 70
+
+    # The lane needs adjustments or there is nothing to develop against
+    # (SPEC §8.3.5, §10.5). Six days is enough for all three kinds because the
+    # archetypes cycle every eight and the profile switch lands every seventh.
+    assert_operator Treatment.adjustments.count, :>, 0
+    assert Treatment.adjustments.all? { it.label.present? }
+  end
+
+  # Every case the lane and its hover card have to draw, over a stretch long
+  # enough to see all of them (SPEC §8.3.5).
+  test "the seeded adjustments cover all three kinds, both clipped ends, and an empty day" do
+    days = (0..27).map { Diaberry::SyntheticDay.new(Date.new(2026, 8, 1) + it) }
+    all = days.flat_map(&:adjustments)
+
+    assert_equal Treatment::ADJUSTMENT_KINDS.to_set, all.map(&:kind).to_set
+
+    assert all.any? { it.minute.negative? },
+           "no run comes in from the day before, so the clip at midnight is untested"
+    assert all.any? { it.indefinite && it.duration_min.nil? },
+           "no run is open-ended, so the Ends row and the clip at 1440 are untested"
+    assert days.any? { it.adjustments.empty? },
+           "every day has a lane, so the empty state is untested"
+
+    # Trio's thinnest card and Loop's richest, both developable.
+    assert all.any? { it.percentage.nil? && it.target_low.nil? }
+    assert all.any? { it.percentage.present? && it.target_low != it.target_high }
+    assert all.any? { it.timeshift_min.present? }
+  end
+
+  # The document is the shape the app it came from actually uploads, so a
+  # seeded row and a real one are the same row — which means the mapper reads
+  # a seeded document back to exactly the row the seed wrote.
+  test "a seeded adjustment maps back to itself through the mapper" do
+    at = Time.utc(2026, 8, 5, 12)
+
+    (0..27).flat_map { Diaberry::SyntheticDay.new(Date.new(2026, 8, 1) + it).adjustments }
+           .each do |adjustment|
+      document = adjustment.document.merge("created_at" => at.iso8601(3))
+      row = Nightscout::Mapper.treatment(document, timezone: "UTC")
+
+      assert_equal adjustment.kind, row[:kind], adjustment.label
+      assert_equal adjustment.label, row[:label]
+      assert_equal adjustment.indefinite, row[:indefinite]
+      %i[duration_min percentage target_low target_high timeshift_min].each do |field|
+        message = "#{adjustment.label} disagrees on #{field}"
+        if adjustment[field].nil?
+          assert_nil row[field], message
+        else
+          assert_equal adjustment[field], row[field], message
+        end
+      end
+    end
+  end
+
+  test "the seeded adjustments import, and a run in from yesterday lands on yesterday" do
+    require "rake"
+    Rails.application.load_tasks unless Rake::Task.task_defined?("dev:seed_synthetic")
+    Rake::Task["dev:seed_synthetic"].reenable
+
+    with_env("DAYS" => "30", "QUIET" => "1", "TZ" => "UTC") do
+      Rake::Task["dev:seed_synthetic"].invoke
+    end
+
+    rows = Treatment.adjustments.to_a
+    assert_operator rows.length, :>, 5
+    assert_equal Treatment::ADJUSTMENT_KINDS.to_set, rows.map(&:kind).to_set
+    assert_operator rows.count(&:indefinite?), :>, 0
+
+    # The Sleep override starts at 22:30 the evening before, so its row is
+    # filed on that evening's date and the lane reads it as yesterday's.
+    overnight = rows.select { it.label == "Sleep" }
+    assert_operator overnight.length, :>, 0
+    overnight.each do |row|
+      local = row.occurred_at.in_time_zone("UTC")
+      assert_equal [ 22, 30 ], [ local.hour, local.min ]
+      assert_equal local.to_date, row.day
+    end
   end
 
   test "the same day always generates the same readings" do
