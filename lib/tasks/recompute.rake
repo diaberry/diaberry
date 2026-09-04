@@ -1,5 +1,6 @@
 namespace :diaberry do
-  desc "Rebuild every day_stats row from the readings and treatments it summarises"
+  desc "Rebuild every day_stats row from the readings and treatments it summarises, " \
+       "including the hourly day vector (SPEC §3.7) that rows written before it hold as nil"
   task recompute_all: :environment do
     user = User.sole_user
     abort "There is no account yet." if user.nil?

@@ -60,7 +60,8 @@ class DayStat < ApplicationRecord
       gap_minutes: [ (expected - readings.length) * interval, 0 ].max,
       sensor_pct: [ readings.length * 100.0 / expected, 100.0 ].min,
       range_low_mgdl: low,
-      range_high_mgdl: high
+      range_high_mgdl: high,
+      hourly: hourly_from(readings, low: low, high: high, timezone: timezone)
     }
 
     # Two writers can race to create the same day (a backfill window and a
@@ -72,6 +73,31 @@ class DayStat < ApplicationRecord
       row
     rescue ActiveRecord::RecordNotUnique
       find_by!(day: day).tap { it.update!(attributes.except(:day)) }
+    end
+  end
+
+  # The day vector (SPEC §3.7): 24 entries, one per local hour, each
+  # `[count, mean_mgdl, sd_mgdl, n_below, n_above]`, with an empty hour reading
+  # `[0, nil, nil, 0, 0]`. `readings` is `[[measured_at, value_mgdl], …]` —
+  # pure, so the recompute above and the planted-effect suite compute the same
+  # column without a database between them.
+  #
+  # The edges are `Glucose::Buckets`': below is `< low`, above is `> high`, and
+  # `low ≤ v ≤ high` is in range, which is what makes `DayVector#tir` exact.
+  # On the two DST days an hour holds none or twice its readings; that is the
+  # truth of that day and is stored as such.
+  def self.hourly_from(readings, low:, high:, timezone:)
+    zone = ActiveSupport::TimeZone[timezone] || Time.zone
+    buckets = Array.new(24) { [] }
+    readings.each { |measured_at, value| buckets[measured_at.in_time_zone(zone).hour] << value }
+
+    buckets.map do |values|
+      next [ 0, nil, nil, 0, 0 ] if values.empty?
+
+      mean = values.sum.to_f / values.length
+      sd = Math.sqrt(values.sum { (it - mean)**2 } / values.length)
+      [ values.length, mean.round(2), sd.round(2),
+        values.count { it < low }, values.count { it > high } ]
     end
   end
 

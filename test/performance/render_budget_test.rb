@@ -106,6 +106,7 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
     end
 
     day_stats = []
+    hourly_cache = {}
     (0...DAYS).each_slice(60) do |slice|
       readings = []
       treatments = []
@@ -127,6 +128,11 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
                         label: "Automated basal", source_uid: "pt-#{date}", raw: nil }
 
         stats = Glucose::Stats.new(values, low: @user.low_mgdl, high: @user.high_mgdl)
+        # The shape is the same every day but for the jitter, and the readings
+        # sit at the same UTC minutes, so eleven vectors cover 1,825 days.
+        hourly = hourly_cache[jitter] ||= DayStat.hourly_from(
+          values.each_with_index.map { |value, i| [ midnight + (i * INTERVAL_MIN).minutes, value ] },
+          low: @user.low_mgdl, high: @user.high_mgdl, timezone: "UTC")
         day_stats << {
           day: date, readings_count: values.length, expected_count: READINGS_PER_DAY,
           avg_mgdl: stats.average_mgdl, sd_mgdl: stats.sd_mgdl,
@@ -135,7 +141,7 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
           pct_high: stats.pct(:high), pct_vhigh: stats.pct(:vhigh),
           bolus_units: 6.0, basal_units: 20.4, carbs_g: 140.0, auto_pct: 100.0,
           sensor_pct: 100.0, range_low_mgdl: @user.low_mgdl, range_high_mgdl: @user.high_mgdl,
-          created_at: Time.current, updated_at: Time.current
+          hourly: hourly, created_at: Time.current, updated_at: Time.current
         }
       end
       GlucoseReading.insert_all(readings)

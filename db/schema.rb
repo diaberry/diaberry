@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_03_120003) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_04_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -74,6 +74,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_03_120003) do
     t.date "day", null: false
     t.integer "expected_count", default: 288, null: false
     t.integer "gap_minutes", default: 0, null: false
+    t.json "hourly"
     t.integer "max_mgdl"
     t.integer "min_mgdl"
     t.float "pct_high", default: 0.0, null: false

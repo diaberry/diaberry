@@ -41,3 +41,19 @@ empty and nothing fills them: the sheet is kept by hand and never syncs, so
 there is no import step, no back-fill and nothing to wait for. The tab appears
 by itself once Diaberry knows which loop app you run — Profile → *Where my data
 comes from* — and is simply absent in Sidecar mode.
+
+## Installs updating to Patterns 3.0
+
+This release adds one column to your day summaries: `hourly`, a small vector of
+the 24 hours of each day (SPEC §3.7). It is what lets an experiment compare a
+part of the day across six months without ever reading half a million raw
+readings. Adding the column is instant, but it starts out empty, so run
+
+```
+bin/rails diaberry:recompute_all
+```
+
+once after updating. It rebuilds every day summary from the readings already on
+disk — tens of seconds at five years — and changes nothing else about them.
+Until it has run, days from before the update read as days the sensor did not
+cover, which is exactly what the screens say about them.

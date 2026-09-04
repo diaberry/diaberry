@@ -214,4 +214,49 @@ class DayStatTest < ActiveSupport::TestCase
   ensure
     travel_back
   end
+
+  # ---- the day vector (SPEC §3.7) --------------------------------------
+
+  test "recompute stores the day vector beside the day's numbers" do
+    add_readings(Array.new(12) { 60 }, from: 60)       # 01:00–01:55, below range
+    add_readings(Array.new(12) { 250 }, from: 720)     # 12:00–12:55, above range
+
+    stat = DayStat.recompute(DAY, user: @user)
+
+    assert_equal 24, stat.hourly.length
+    assert_equal [ 0, nil, nil, 0, 0 ], stat.hourly[0]
+    assert_equal [ 12, 60.0, 0.0, 12, 0 ], stat.hourly[1]
+    assert_equal [ 12, 250.0, 0.0, 0, 12 ], stat.hourly[12]
+  end
+
+  test "the vector is in the user's own hours, not the server's" do
+    @user.update!(timezone: "Europe/Oslo")
+    # 22:00 UTC on the day before is midnight in Oslo on this day.
+    GlucoseReading.import([ { measured_at: DAY.in_time_zone("Europe/Oslo").beginning_of_day,
+                              value_mgdl: 120, source_uid: "oslo-0", day: DAY } ])
+
+    stat = DayStat.recompute(DAY, user: @user)
+
+    assert_equal 1, stat.hourly[0][0]
+    assert_equal 1, stat.hourly.sum { it[0] }
+  end
+
+  test "a day with a treatment and no readings keeps an empty vector" do
+    add_treatment(occurred_at: @midnight + 8.hours, kind: "bolus", insulin: 6.0)
+
+    stat = DayStat.recompute(DAY, user: @user)
+
+    assert_equal Array.new(24) { [ 0, nil, nil, 0, 0 ] }, stat.hourly
+    # The column is there and says the honest thing: nothing to report.
+    assert_nil DayVector.new(stat).tir(0...24)
+    assert_in_delta 0.0, DayVector.new(stat).coverage(0...24), 0.001
+  end
+
+  test "the vector's time in range is the row's own time in range" do
+    add_readings([ 40, 60, 100, 150, 200, 300 ])
+
+    stat = DayStat.recompute(DAY, user: @user)
+
+    assert_in_delta stat.pct_target, DayVector.new(stat).tir(0...24), 1e-9
+  end
 end
