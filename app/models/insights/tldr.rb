@@ -13,8 +13,6 @@ module Insights
   class Tldr
     T = Thresholds
 
-    PARTS = Context::DAY_WINDOWS.map { (it[:from]...it[:to]) }.freeze
-
     SEAL_FILL = {
       improvement: "var(--green-500)",
       stable: "var(--ink-400)",
@@ -155,29 +153,11 @@ module Insights
 
     # ---- the lows, from `hourly`, both periods --------------------------
 
-    # A low day is a day whose vector holds a reading below range, and its part
-    # is the part of the day holding the most of them (ties to the earlier
-    # part). The same definition serves both periods, so "moved to" compares
-    # like with like and the previous period is never read raw (SPEC §11.2).
-    def low_parts(rows)
-      Array(rows).filter_map do |row|
-        vector = DayVector.new(row)
-        next unless vector.present?
-        counts = PARTS.map { vector.below(it) }
-        next if counts.sum.zero?
-        counts.each_with_index.max_by { |count, index| [ count, -index ] }.last
-      end
-    end
-
-    def now  = @now  ||= tally(low_parts(context.day_stats))
-    def prev = @prev ||= tally(low_parts(context.previous_stats))
-
-    def tally(parts)
-      counts = Array.new(PARTS.length, 0)
-      parts.each { counts[it] += 1 }
-      top = counts.each_with_index.max_by { |count, index| [ count, -index ] }.last
-      { days: parts.length, part: top, count: counts[top] }
-    end
+    # `Context#low_part_tally` is the same definition for both periods, so
+    # "moved to" compares like with like and the previous period is never read
+    # raw (SPEC §11.2).
+    def now  = @now  ||= context.low_part_tally(context.day_stats)
+    def prev = @prev ||= context.low_part_tally(context.previous_stats)
 
     def lows = now[:days]
     def low_part = now[:part]

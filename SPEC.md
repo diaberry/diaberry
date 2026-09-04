@@ -1392,6 +1392,42 @@ Widths are clamped to 2–100% and drawn as SVG attributes, like every other bar
 
 The card is fluid — headline and bars both grow with the window. Below ~1180px the bars wrap onto their own row and are indented 132px so they line up with the headline rather than with the seal.
 
+#### 8.4.2 What's true right now
+
+Each row was a dead statement: *"Lows on 4 days in the last 2 weeks. Most often overnight."* is true, and impossible to check. Every row is now a disclosure that opens onto the **days the claim was computed from**.
+
+The disclosure is a link carrying `?open=<rule key>` in the URL — one open at a time, no JavaScript, the same idiom as Therapy's sections (§8.11.2). Each row is `id="pattern-<rule key>"`, so the markup says which claim is which. A rule with no days to show (*No lows in this period*) renders no chevron and does not open.
+
+**A source row is one day**: weekday and date, a 112×26 sparkline of that day's trace with the in-range band drawn behind it and a dot on the moment that matters, then a short note and a metric. The whole row links to `/days/:date`. `Insights::Evidence` (lead, rows, counterweight), `Insights::SourceRow` (day, label, note, meta, focus) and `Charts::Spark`.
+
+**Evidence is lazy.** Thirteen rules run and three survive `Insights::Engine`; only those three are ever asked for their days, and each builds them once. Nothing here queries: the rows are sliced in Ruby from the period's readings the controller already loaded (§11.2), and `Context` loads the period's treatments **once**, every kind, for the same reason.
+
+| rule | lead | one row per | note · meta | dot | order |
+|---|---|---|---|---|---|
+| Time-of-day highs | *Days behind this* | day where ≥ 25% of that window was above range | *{pct}% of the window above range.* · *peak {v} at {t} · {g} logged* / *nothing logged* | the peak | above share, worst first |
+| Low days | *Every low in this period* | low day | *Low at {t}.* · *down to {v}* | the day's deepest reading | newest first |
+| Overnight lows | *Every overnight low* | overnight **episode** | *Low at {t}.* · *down to {v}* | the nadir | newest first |
+| Toughest weekday | *Every {weekday} in this period* | instance of that weekday | *{pct}% in range.* · *lows recorded* / *mostly above range* / *no lows, no highs* | — | newest first |
+| Period-over-period | *Weakest days in this period* | the six lowest-TIR days | *{pct}% in range.* · *lows recorded* / *time above range* | — | lowest first |
+| Dawn climb | *Mornings that climbed* | morning whose 8 am reading beat its 4 am reading by ≥ 2 mmol/L, both measured within half an hour of the mark | *{a} at 4 am, {b} by 8 am.* · *up {d}* | the 8 am reading | biggest climb first |
+| Rebound highs | *Lows that turned into highs* | episode that rebounded | *Low at {t1}, {v2} by {t2}.* · *{gap}* | **the high** | newest first |
+| Lows after big boluses | *Big boluses that ended low* | (large bolus, low) pair | *{u} at {t1}, low at {t2}.* · *{gap}* | the low | newest first |
+| Weekend gap | *Every weekend day in this period* | Saturday or Sunday | *{pct}% in range.* · *Saturday* / *Sunday* | — | newest first |
+| Best stretch | *The run* | day of the run | *{pct}% in range.* | — | chronological |
+| Choppy days | *Days that swung* | day with CV > 40 | *Variability {cv}%.* · *{min}–{max}* | — | widest first |
+| Sensor gaps | *Days with the sensor off* | day under 70% wear | *Sensor off {h} h.* · *{pct}% covered* | — | thinnest first |
+| No lows | — | none | | | |
+
+**Truncation.** Three rows show; the rest sit behind *"{n} more days like this."* with **See those too** (*1 more day like this.* / **See this too** in the singular), which is `?open=<rule>&all=1`. Earlier the count was dead text; making it the action was the point.
+
+**The counterweight** is one grey line under the rows: a claim without its denominator is a horoscope. Per rule, in words — *Eleven days had nothing under 3.9 mmol/L.*, *Six afternoons in this period stayed in range.*, *Your other days averaged 100%.* For the day-shaped rules the count is the period's days with data minus the days the claim named; "fully covered" for the sensor rule means ≥ 95% wear, since a day with a warm-up in it never reaches 100. *Best stretch* and *No lows* carry none.
+
+**The sparkline** (`Charts::Spark`) is drawn on the day's own scale, padded 15% past whichever of the day's extremes and the target range is wider — so a day that never left range fills the band and a day that spiked flattens against the top. Comparing two sparklines is not what they are for; checking one claim is. At most about forty points of the day are drawn (`SPARK_POINTS`, a target rather than a cap: the stride is whole readings), stretched with `preserveAspectRatio="none"` and a non-scaling stroke. The dot is the reading nearest the focus minute, ties to the earlier, coloured coral below range, violet above, green inside; no focus minute draws no dot, and a day with no readings draws the band alone.
+
+**Low episodes.** A low is an episode, not a reading: a run of readings under range is one event, and two runs within `EPISODE_GAP_MIN` (30 minutes) of each other are the same event still going. Crossing midnight does not close one. `Context#low_episodes` records where it bottomed out (ties to the earlier reading), which part of the day that was, when it came back into range within three hours, and whether a reading went above range between its end and two hours from its start — the rebound, and which reading did it.
+
+**Actions.** *Ask my clinic* posts the rule's own question to `Question.add_unless_present`; once it is on the list the control reads *On your appointment list*. Two more arrive with their behaviour: *Ignore* (§8.4.2, `pattern_mutes`) and *Try an experiment* (§8.4.3).
+
 ### 8.5 Appointments
 
 The screen follows the shape of the day: you write the questions before you go in, the note straight after, and the previous visit is reference material below both. Reference does not belong between the two things you came to do.
@@ -1739,6 +1775,8 @@ The Profile chips in *Where my data comes from* are the only thing that changes 
 ## 9. Insights catalogue
 
 `Insights::Engine.for(window, hidden_tags:)` runs every rule, collects candidates `{rank:, dot:, title:, body:, ask: (nullable)}`, returns the **top 3 by rank**. All copy is plain-words, second person, no jargon. Percent/window figures are always the *filtered* window (hidden tags excluded).
+
+Every candidate also carries what the tab needs around the claim: **`evidence`** (the days behind it, §8.4.2, built lazily and only for the three that survive), **`subject`** (what an Ignore applies to when a rule can fire about more than one thing — an afternoon, a Friday — and `""` otherwise) and **`window`** (the part of the day an experiment started from this pattern watches).
 
 **Every number the tab is decided by lives in `Insights::Thresholds`** — the card's three points of time in range, two of time low and four of CV; the 70% sensor wear and seven days under which the card says it cannot tell; a verdict's three points and 90% interval; how long an ignored pattern stays ignored; and each lever's own gate (§8.4). A threshold hidden in a rule body is one nobody can find and nobody can tune, so there are none. `Insights::Words` holds what the sentences interpolate — number words nought to twelve for anything read as a sentence, digits for a readout — and `Insights::Stats` the mean, median and seeded bootstrap interval behind a verdict (§8.4.3).
 

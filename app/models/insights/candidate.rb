@@ -2,7 +2,22 @@ module Insights
   # One thing worth saying, in the app's own voice: a claim, a quiet detail,
   # and — where there is something to ask a clinic — the question already
   # written in the first person (SPEC §9).
-  Candidate = Struct.new(:rule, :rank, :tone, :title, :body, :ask, :group, keyword_init: true) do
+  #
+  # `subject` is what an Ignore applies to when a rule can fire about more than
+  # one thing (an afternoon, a Friday); `window` is the part of the day an
+  # experiment started from this pattern watches.
+  Candidate = Struct.new(:rule, :rank, :tone, :title, :body, :ask, :group,
+                         :subject, :window, :evidence_source, keyword_init: true) do
     def ask? = ask.present?
+
+    # Evidence costs a pass over the period's readings, so it is built when
+    # something asks for it. Thirteen rules run; three survive the engine, and
+    # only those three are ever asked (SPEC §8.4.2).
+    def evidence
+      return @evidence if defined?(@evidence)
+      @evidence = evidence_source&.call
+    end
+
+    def sources? = evidence&.any? || false
   end
 end

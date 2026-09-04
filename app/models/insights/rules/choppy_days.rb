@@ -17,6 +17,21 @@ module Insights
                "How do I find what they had in common?"
         )
       end
+
+      # The days that swung, widest first, each with the range it covered.
+      def evidence
+        choppy = context.choppy_days.sort_by { [ -it.cv, -it.day.jd ] }
+        rows = choppy.map { row_for(it) }
+        steady = context.day_stats.count(&:any_readings?) - choppy.length
+        sources(:choppy_days, rows, counter: counterweight(steady))
+      end
+
+      private
+
+      def row_for(stat)
+        source_row(stat.day, note: note(:variability, cv: pct(stat.cv)),
+                   meta: meta(:spread, min: fmt(stat.min_mgdl), max: fmt(stat.max_mgdl), unit: unit))
+      end
     end
   end
 end

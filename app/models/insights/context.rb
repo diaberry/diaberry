@@ -9,6 +9,8 @@ module Insights
       { from: 17, to: 24, name: "in the evening" }
     ].freeze
 
+    PART_HOURS = DAY_WINDOWS.map { (it[:from]...it[:to]) }.freeze
+
     CHOPPY_CV = 40.0
     GOOD_TIR = Glucose::Aggregate::GOOD_TIR
 
@@ -65,17 +67,31 @@ module Insights
       end
     end
 
-    def boluses
-      @boluses ||= begin
-        return [] if @dates.empty?
-        # BOLUS_KINDS, not "bolus" alone: on a looping pump SMBs are insulin
-        # too, and day_stats already counts them — the rules must see the same
-        # insulin story the diary shows.
-        Treatment.where(day: @dates, kind: Treatment::BOLUS_KINDS).where.not(insulin: nil)
-                 .order(:day, :occurred_at).pluck(:occurred_at, :insulin)
-                 .map { |at, units| { at: at, units: units } }
-      end
+    # Every reading, grouped by the day it belongs to, insertion order kept —
+    # which is chronological, since `readings` is. What the sparklines draw
+    # from, and what every per-day rule slices (SPEC §8.4.2).
+    def readings_by_day = @readings_by_day ||= readings.group_by { it[:day] }
+
+    # One treatments query for the whole period, every kind, and every rule
+    # filters it in Ruby. This replaced the boluses-only query: the levers need
+    # carbs, temp basals and adjustments too, and four queries for one period
+    # would be four (SPEC §11.2).
+    def treatments
+      @treatments ||= @dates.empty? ? [] : load_treatments
     end
+
+    # BOLUS_KINDS, not "bolus" alone: on a looping pump SMBs are insulin too,
+    # and day_stats already counts them — the rules must see the same insulin
+    # story the diary shows.
+    def boluses
+      @boluses ||= treatments.select { Treatment::BOLUS_KINDS.include?(it[:kind]) && it[:insulin] }
+                             .map { { at: it[:at], units: it[:insulin], minute: it[:minute],
+                                      day: it[:day], automatic: it[:automatic] } }
+    end
+
+    # Any treatment carrying grams. Most food arrives as a meal bolus with a
+    # carb count rather than as a carbs-only entry (SPEC §5.6).
+    def carb_entries = @carb_entries ||= treatments.select { it[:carbs].to_f.positive? }
 
     # Reuses the readings already loaded rather than asking again.
     def slots
@@ -87,13 +103,55 @@ module Insights
 
     def low_days = @low_days ||= lows.map { it[:day] }.uniq.sort
 
+    # A low is an episode, not a reading. A run of readings under range is one
+    # event, and two runs half an hour apart are the same event still going —
+    # so `EPISODE_GAP_MIN` closes an episode, and crossing midnight does not
+    # (SPEC §9). Every rule that counts lows counts these.
+    #
+    # Each episode knows where it bottomed out, when it came back up, and
+    # whether it turned into a high, because that is what the rules ask.
+    Episode = Struct.new(:start_at, :end_at, :nadir, :day, :part, :recovery_at,
+                         :rebounded, :rebound_at, :rebound_value, keyword_init: true) do
+      def minute = nadir[:minute]
+      def value = nadir[:value]
+    end
+
+    def low_episodes = @low_episodes ||= build_low_episodes
+
+    # The part of the day each low day's below-range readings mostly fell in,
+    # read from `hourly` rather than from the nadir, so the previous period can
+    # be compared without a second raw read (SPEC §8.4.1, §11.2). One entry per
+    # low day; ties go to the earlier part.
+    def low_day_parts(rows = day_stats)
+      Array(rows).filter_map do |row|
+        vector = DayVector.new(row)
+        next unless vector.present?
+        counts = PART_HOURS.map { vector.below(it) }
+        next if counts.sum.zero?
+        counts.each_with_index.max_by { |count, index| [ count, -index ] }.last
+      end
+    end
+
+    # `{ days:, part:, count: }` — how many low days, which part holds most of
+    # them, and how many that is.
+    def low_part_tally(rows = day_stats)
+      parts = low_day_parts(rows)
+      counts = Array.new(PART_HOURS.length, 0)
+      parts.each { counts[it] += 1 }
+      top = counts.each_with_index.max_by { |count, index| [ count, -index ] }.last
+      { days: parts.length, part: top, count: counts[top] }
+    end
+
     # Share of readings above range inside each part of the day.
     def day_window_stats
-      @day_window_stats ||= DAY_WINDOWS.map do |part|
+      @day_window_stats ||= DAY_WINDOWS.each_with_index.map do |part, index|
         inside = readings.select { it[:minute] >= part[:from] * 60 && it[:minute] < part[:to] * 60 }
         total = inside.length
         {
+          index: index,
           name: part[:name],
+          from_hour: part[:from],
+          to_hour: part[:to],
           from: clock_hour(part[:from]),
           to: clock_hour(part[:to]),
           above: total.zero? ? 0 : (inside.count { it[:value] > @high } * 100.0 / total).round,
@@ -123,6 +181,67 @@ module Insights
       display = hour % 12
       display = 12 if display.zero?
       "#{display} #{hour < 12 || hour == 24 ? 'am' : 'pm'}"
+    end
+
+    private
+
+    # One pass over the period's readings. A reading under range opens an
+    # episode; the next low reading continues it while it is within
+    # `EPISODE_GAP_MIN` minutes of the last one, whatever the clock says about
+    # midnight.
+    def build_low_episodes
+      episodes = []
+      open = nil
+
+      readings.each do |reading|
+        if reading[:value] < @low
+          if open && (reading[:at] - open.last[:at]) / 60.0 > Thresholds::EPISODE_GAP_MIN
+            episodes << close_episode(open)
+            open = nil
+          end
+          (open ||= []) << reading
+        end
+      end
+      episodes << close_episode(open) if open
+      episodes
+    end
+
+    def close_episode(lows_in_episode)
+      nadir = lows_in_episode.min_by { |reading| [ reading[:value], reading[:at] ] }
+      start_at = lows_in_episode.first[:at]
+      end_at = lows_in_episode.last[:at]
+      rebound = first_high_after(end_at, start_at + Thresholds::REBOUND_WINDOW)
+
+      Episode.new(
+        start_at: start_at, end_at: end_at,
+        nadir: { at: nadir[:at], minute: nadir[:minute], value: nadir[:value] },
+        day: nadir[:day], part: part_of(nadir[:minute]),
+        recovery_at: first_recovery_after(end_at),
+        rebounded: rebound.present?,
+        rebound_at: rebound&.dig(:at), rebound_value: rebound&.dig(:value))
+    end
+
+    def first_high_after(from, deadline)
+      readings.find { it[:at] > from && it[:at] <= deadline && it[:value] > @high }
+    end
+
+    def first_recovery_after(from)
+      deadline = from + Thresholds::RECOVERY_WINDOW
+      readings.find { it[:at] > from && it[:at] <= deadline && it[:value] >= @low }&.dig(:at)
+    end
+
+    def part_of(minute)
+      PART_HOURS.index { it.cover?(minute / 60) } || 0
+    end
+
+    def load_treatments
+      Treatment.where(day: @dates).order(:day, :occurred_at).map do |row|
+        { at: row.occurred_at, minute: row.minute_of_day(@timezone), day: row.day,
+          kind: row.kind, insulin: row.insulin, carbs: row.carbs, rate: row.rate,
+          duration_min: row.duration_min, label: row.label, automatic: row.automatic,
+          target_low: row.target_low, target_high: row.target_high,
+          percentage: row.percentage, indefinite: row.indefinite }
+      end
     end
   end
 end

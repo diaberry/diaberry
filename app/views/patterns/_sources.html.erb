@@ -1,0 +1,53 @@
+<%# The days behind one pattern (SPEC §8.4.2): a small-caps lead, one row per
+    day with that day's trace and a dot on the moment that matters, the
+    truncation line, the counterweight, and what you can do about it. %>
+<% all = params[:all].present? %>
+<% rows = all ? evidence.rows : evidence.shown %>
+
+<div class="pattern__sources">
+  <span class="pattern__lead"><%= evidence.lead %></span>
+
+  <% rows.each do |row| %>
+    <%= link_to day_path(row.day), class: "source-row" do %>
+      <span class="source-row__label"><%= row.label %></span>
+      <%= render "patterns/spark", row: row, readings: context.readings_by_day[row.day],
+                                   low: context.low, high: context.high %>
+      <span class="source-row__say">
+        <span class="source-row__note"><%= row.note %></span>
+        <span class="source-row__meta"><%= row.meta %></span>
+      </span>
+    <% end %>
+  <% end %>
+
+  <%# The count used to be dead text. Making it the action was the point. %>
+  <% if evidence.more? && !all %>
+    <span class="source-more">
+      <span class="source-more__count">
+        <%= evidence.rest == 1 ? t("patterns.sources.more_one") : t("patterns.sources.more", n: evidence.rest) %>
+      </span>
+      <%= link_to(evidence.rest == 1 ? t("patterns.sources.see_one") : t("patterns.sources.see_more"),
+                  patterns_path(patterns_params(open: insight.rule, all: 1)),
+                  class: "source-more__link") %>
+    </span>
+  <% end %>
+
+  <%# A claim without its denominator is a horoscope. %>
+  <% if evidence.counterweight.present? %>
+    <span class="pattern__counter"><%= evidence.counterweight %></span>
+  <% end %>
+
+  <% if insight.ask? %>
+    <div class="pattern__actions">
+      <% if asked.include?(insight.ask) %>
+        <span class="pattern__action pattern__action--done"><%= t("patterns.actions.on_list") %></span>
+      <% else %>
+        <%# A plain submit: the desk's Turbo Streams have no target on this
+            page, and the row itself has to change. %>
+        <%= button_to t("patterns.actions.ask"), questions_path,
+              params: { question: { text: insight.ask } },
+              class: "pattern__action pattern__action--ask", form_class: "pattern__action-form",
+              form: { data: { turbo: false } } %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

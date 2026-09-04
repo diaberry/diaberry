@@ -73,3 +73,78 @@ en:
         low: "Time low"
         cv: "Ups and downs"
       variability_hover: "How much your glucose swings; the same number as Ups and downs on the card"
+
+    # What sits behind a pattern (SPEC §8.4.2). A pattern row was a dead
+    # statement — true, and impossible to check. These are the days it was
+    # computed from.
+    sources:
+      lead:
+        time_of_day_highs: "Days behind this"
+        low_days: "Every low in this period"
+        overnight_lows: "Every overnight low"
+        toughest_weekday: "Every %{weekday} in this period"
+        period_over_period: "Weakest days in this period"
+        dawn_climb: "Mornings that climbed"
+        rebound_highs: "Lows that turned into highs"
+        lows_after_big_boluses: "Big boluses that ended low"
+        weekend_gap: "Every weekend day in this period"
+        best_stretch: "The run"
+        choppy_days: "Days that swung"
+        sensor_gaps: "Days with the sensor off"
+      note:
+        window_above: "%{pct}% of the window above range."
+        low_at: "Low at %{t}."
+        in_range: "%{pct}% in range."
+        dawn: "%{a} at 4 am, %{b} by 8 am."
+        rebound: "Low at %{t1}, %{v2} %{unit} by %{t2}."
+        big_bolus: "%{u} at %{t1}, low at %{t2}."
+        variability: "Variability %{cv}%."
+        sensor_off: "Sensor off %{h} h."
+      meta:
+        peak_with_carbs: "peak %{v} %{unit} at %{t} · %{g} logged"
+        peak_alone: "peak %{v} %{unit} at %{t} · nothing logged"
+        down_to: "down to %{v} %{unit}"
+        up_by: "up %{d} %{unit}"
+        gap: "%{gap}"
+        lows_recorded: "lows recorded"
+        mostly_above: "mostly above range"
+        no_lows_no_highs: "no lows, no highs"
+        time_above: "time above range"
+        saturday: "Saturday"
+        sunday: "Sunday"
+        spread: "%{min}–%{max} %{unit}"
+        covered: "%{pct}% covered"
+      more: "%{n} more days like this."
+      more_one: "1 more day like this."
+      see_more: "See those too"
+      see_one: "See this too"
+
+    actions:
+      ask: "Ask my clinic"
+      on_list: "On your appointment list"
+
+    # The grey line under the sources: a claim without its denominator is a
+    # horoscope, so every rule that names days says how many it did not name.
+    rules:
+      time_of_day_highs:
+        counter: "%{m} %{plural} in this period stayed in range."
+      low_days:
+        counter: "%{m} days had nothing under %{low} %{unit}."
+      overnight_lows:
+        counter: "%{m} nights had nothing under %{low} %{unit}."
+      toughest_weekday:
+        counter: "Your other days averaged %{x}%."
+      period_over_period:
+        counter: "%{m} days were at or above 70%."
+      dawn_climb:
+        counter: "%{m} mornings did not climb."
+      rebound_highs:
+        counter: "%{m} other lows did not turn into a high."
+      lows_after_big_boluses:
+        counter: "%{m} other large boluses did not end low."
+      weekend_gap:
+        counter: "Weekdays averaged %{x}%."
+      choppy_days:
+        counter: "%{m} days were steady."
+      sensor_gaps:
+        counter: "%{m} days were fully covered."

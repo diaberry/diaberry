@@ -15,6 +15,9 @@ module Insights
         gap = (weekend_tir - weekday_tir).abs
         return nil if gap < GAP
 
+        @weekend = weekend
+        @weekday_tir = weekday_tir
+
         candidate(
           rank: 20 + gap.round,
           dot: :note,
@@ -23,6 +26,20 @@ module Insights
           ask: "My weekends look different from my weekdays (#{pct(weekend_tir)}% in range " \
                "against #{pct(weekday_tir)}%). What usually causes that?"
         )
+      end
+
+      # Every weekend day, newest first, each saying which of the two it was.
+      def evidence
+        return nil if @weekend.nil?
+        rows = @weekend.sort_by(&:day).reverse.map { row_for(it) }
+        sources(:weekend_gap, rows, counter: counterweight(x: pct(@weekday_tir)))
+      end
+
+      private
+
+      def row_for(stat)
+        source_row(stat.day, note: note(:in_range, pct: pct(stat.tir)),
+                   meta: meta(stat.day.saturday? ? :saturday : :sunday))
       end
     end
   end

@@ -22,7 +22,23 @@ module Insights
         )
       end
 
+      # The six weakest days in the period, lowest first: whichever way the
+      # comparison went, these are the days that decided it.
+      def evidence
+        weakest = context.day_stats.select(&:any_readings?)
+                         .sort_by { [ it.tir, -it.day.jd ] }.first(6)
+        rows = weakest.map { row_for(it) }
+        strong = context.day_stats.count { it.any_readings? && it.tir >= Context::GOOD_TIR }
+        sources(:period_over_period, rows, counter: counterweight(strong))
+      end
+
       private
+
+      def row_for(stat)
+        readings = context.readings_by_day[stat.day] || []
+        key = readings.any? { it[:value] < context.low } ? :lows_recorded : :time_above
+        source_row(stat.day, note: note(:in_range, pct: pct(stat.tir)), meta: meta(key))
+      end
 
       def dropped_ask(previous)
         "My time in range dropped from #{pct(previous.tir)}% to " \

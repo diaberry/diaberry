@@ -1,0 +1,17 @@
+<%# One day's trace, 112×26, with the in-range band behind it and a dot on the
+    moment the claim is about (SPEC §8.4.2). Stretched by
+    preserveAspectRatio="none", which is why the stroke does not scale and the
+    band's corners stay square. %>
+<% spark = Charts::Spark.new(readings, low: low, high: high, focus_minute: row.focus_minute) %>
+<svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true">
+  <rect x="0" y="<%= spark.band_y %>" width="100" height="<%= spark.band_height %>"
+        fill="var(--green-200)" opacity="0.55"/>
+  <% if spark.any? %>
+    <path d="<%= spark.path %>" fill="none" stroke="var(--ink-500)" stroke-width="1.2"
+          stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+  <% end %>
+  <% if (dot = spark.dot) %>
+    <circle cx="<%= dot[:x] %>" cy="<%= dot[:y] %>" r="<%= Charts::Spark::DOT_R %>"
+            fill="<%= dot[:fill] %>"/>
+  <% end %>
+</svg>

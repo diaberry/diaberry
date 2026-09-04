@@ -1562,8 +1562,9 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
 /* ------------------------------------------------------- 13 patterns */
 
-/* Report layout first, which is the plainer of the two: rows with a dot, a
-   claim and its detail on one line, no rules and no panel. */
+/* The report's insights: rows with a dot, a claim and its detail on one line,
+   no rules, no panel and nothing to press (SPEC §8.7). Patterns' own rows are
+   `.pattern`, below. */
 .insights{display:flex;flex-direction:column;gap:var(--space-3)}
 .insight{display:flex;align-items:flex-start;gap:10px}
 .insight__dot{
@@ -1581,25 +1582,9 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .insight__body{flex-direction:column;align-items:flex-start}
 }
 
-/* Patterns keeps them in one tinted panel, ruled between rows, a size down. */
-.insights--panel{
-  background:var(--tint-cool);border-radius:var(--radius-card);
-  padding:4px 16px;gap:0;
-}
-.insights--panel .insight{padding:9px 0}
-.insights--panel .insight__dot{margin-top:6px}
-.insights--panel .insight__title{font-size:var(--fs-15)}
-.insights--panel .insight--ruled{border-top:var(--border-1) solid var(--border-hairline)}
-@media (max-width:599px){
-  .insights--panel .insight__body{flex-direction:column;align-items:flex-start}
-}
-
-/* SPEC §8.4 asks for a way to turn an insight into a question, and the
-   design computes the label but never draws it. So it goes inline and quiet
-   rather than turning each row into a block. */
-.insight__ask-form{display:inline-flex}
-.insight__ask{font-size:var(--fs-13);color:var(--green-500)}
-.insight__asked{font-size:var(--fs-13);color:var(--green-700)}
+/* Patterns' own rows are `.pattern` (SPEC §8.4.2): a disclosure that opens
+   onto the days behind the claim, which paper cannot do. What was here — the
+   tinted panel and the inline "Ask about this" — moved there with it. */
 
 .part-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 @media (max-width:699px){.part-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -2787,3 +2772,76 @@ a.th-day__date:hover{
 .tldr-bar__track{
   display:block;height:5px;background:var(--white);
   border-radius:var(--radius-pill);overflow:hidden}
+
+/* ---- what's true right now (SPEC §8.4.2) */
+
+.patterns-panel{
+  background:var(--tint-cool);border-radius:var(--radius-card);padding:4px 16px;
+  display:flex;flex-direction:column}
+
+.pattern{display:flex;flex-direction:column}
+.pattern--ruled{border-top:var(--border-1) solid var(--border-hairline)}
+
+.pattern__row{
+  display:flex;align-items:flex-start;gap:10px;padding:9px 0;
+  text-decoration:none;color:inherit}
+.pattern__dot{width:7px;height:7px;border-radius:var(--radius-pill);flex:none;margin-top:6px}
+.pattern__dot--high{background:var(--violet-400)}
+.pattern__dot--low{background:var(--coral-500)}
+.pattern__dot--good{background:var(--green-500)}
+.pattern__dot--note{background:var(--butter-bar)}
+.pattern__dot--warn{background:var(--status-amber)}
+.pattern__say{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.pattern__title{font-size:15px;color:var(--ink-800)}
+.pattern__body{font-size:14px;color:var(--ink-400);text-wrap:pretty}
+@media (max-width:699px){
+  .pattern__say{flex-direction:column;align-items:flex-start}
+}
+
+.pattern__caret{
+  flex:none;display:flex;align-items:center;margin-top:3px;color:var(--warm-400);
+  transition:transform .18s var(--ease-out)}
+.pattern__caret svg{display:block}
+.pattern.is-open .pattern__caret{transform:rotate(180deg)}
+
+/* ---- the sources under an open row */
+
+.pattern__sources{display:flex;flex-direction:column;padding:0 0 12px 17px}
+.pattern__lead{
+  font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-300);
+  padding:2px 0 4px}
+
+.source-row{
+  display:flex;align-items:center;gap:14px;padding:10px 0;
+  border-top:var(--border-1) solid var(--border-hairline);
+  text-decoration:none;color:inherit}
+.source-row__label{flex:none;width:88px;font-size:14px;color:var(--ink-700)}
+.source-row__say{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.source-row__note{font-size:14px;color:var(--ink-700);text-wrap:pretty}
+.source-row__meta{font-size:12.5px;color:var(--ink-300)}
+.spark{flex:none;width:112px;height:26px;display:block}
+@media (max-width:559px){
+  .source-row{align-items:flex-start;flex-wrap:wrap;gap:8px 12px}
+  .source-row__label{width:auto}
+  .source-row__say{flex-basis:100%}
+}
+
+.source-more{
+  display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;
+  border-top:var(--border-1) solid var(--border-hairline);padding:11px 0 0}
+.source-more__count{font-size:13px;color:var(--ink-300)}
+.source-more__link{
+  font-size:13px;color:var(--green-700);text-decoration:underline;text-underline-offset:3px}
+
+.pattern__counter{font-size:13px;color:var(--ink-300);padding:6px 0 0;text-wrap:pretty}
+
+.pattern__actions{
+  display:flex;align-items:baseline;gap:20px;flex-wrap:wrap;
+  border-top:var(--border-1) solid var(--border-hairline);margin-top:11px;padding:11px 0 2px}
+.pattern__action-form{display:inline-flex}
+.pattern__action{
+  appearance:none;background:none;border:none;padding:0;font-family:inherit;font-size:13.5px;
+  white-space:nowrap}
+.pattern__action--ask{
+  cursor:pointer;color:var(--green-700);text-decoration:underline;text-underline-offset:4px}
+.pattern__action--done{color:var(--ink-400)}

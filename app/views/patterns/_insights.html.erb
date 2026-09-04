@@ -1,26 +1,41 @@
-<%# Up to three things worth saying, each with the question already written. %>
+<%# Up to three things worth saying (SPEC §8.4.2). Each row was a dead
+    statement; it now opens onto the days the claim was computed from. The
+    disclosure is a link carrying `?open=` in the URL, as Therapy's sections
+    are: one open at a time, and no JavaScript. %>
 <% if insights.any? %>
-  <div class="insights insights--panel">
+  <div class="patterns-panel">
     <% insights.each_with_index do |insight, index| %>
-      <div class="insight <%= "insight--ruled" if index.positive? %>">
-        <span class="insight__dot insight__dot--<%= insight.tone %>" aria-hidden="true"></span>
-        <div class="insight__body">
-          <span class="insight__title"><%= insight.title %></span>
-          <span class="insight__detail"><%= insight.body %></span>
-          <% if insight.ask? %>
-            <% already = asked.include?(insight.ask) %>
-            <% if already %>
-              <span class="insight__asked">Added to my questions</span>
-            <% else %>
-              <%# A plain submit: the desk's Turbo Streams have no target on this
-                  page, and the insight itself has to change. %>
-              <%= button_to "Ask about this", questions_path,
-                    params: { question: { text: insight.ask } },
-                    class: "link-button insight__ask", form_class: "insight__ask-form",
-                    form: { data: { turbo: false } } %>
-            <% end %>
+      <% open = params[:open].to_s == insight.rule && insight.sources? %>
+      <%# Named after its rule, so the markup says which claim is which — and
+          so `?open=` has something to scroll to. %>
+      <div id="pattern-<%= insight.rule %>"
+           class="<%= class_names("pattern", "pattern--ruled" => index.positive?, "is-open" => open) %>">
+        <%# A link where there is something to open, a plain row where there is
+            not: "No lows in this period" has no days to show. %>
+        <% wrapper = insight.sources? ? :a : :div %>
+        <% attributes = { class: "pattern__row" } %>
+        <% attributes[:href] = patterns_path(patterns_params(open: (insight.rule unless open), all: nil)) if insight.sources? %>
+
+        <%= content_tag wrapper, **attributes do %>
+          <span class="pattern__dot pattern__dot--<%= insight.tone %>" aria-hidden="true"></span>
+          <span class="pattern__say">
+            <span class="pattern__title"><%= insight.title %></span>
+            <span class="pattern__body"><%= insight.body %></span>
+          </span>
+          <% if insight.sources? %>
+            <span class="pattern__caret" aria-hidden="true">
+              <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+                <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.4"
+                      stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
           <% end %>
-        </div>
+        <% end %>
+
+        <% if open %>
+          <%= render "patterns/sources", insight: insight, evidence: insight.evidence,
+                                         context: context, asked: asked %>
+        <% end %>
       </div>
     <% end %>
   </div>

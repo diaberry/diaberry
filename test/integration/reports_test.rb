@@ -291,8 +291,12 @@ class ReportsTest < ActionDispatch::IntegrationTest
     get report_path(Report.sole)
 
     assert_select ".section-rule span", text: "What stands out"
-    assert_select ".insight__ask", 0
-    assert_select ".insight__ask-form", 0
+    assert_select ".insights .insight", minimum: 1
+    # It is paper: nothing in the section can be pressed, and the classes that
+    # used to be checked here went with Patterns' own rows (SPEC §8.4.2).
+    assert_select ".insights form", 0
+    assert_select ".insights button", 0
+    assert_select ".insights a", 0
   end
 
   test "sections as an array is nothing toggled, not a crash" do

@@ -16,7 +16,18 @@ module Insights
         )
       end
 
+      # The run itself, in order. Good news gets its receipts too.
+      def evidence
+        run = longest_run
+        return nil if run.nil? || run.length < MIN_DAYS
+        sources(:best_stretch, run.map { row_for(it) })
+      end
+
       private
+
+      def row_for(day)
+        source_row(day, note: note(:in_range, pct: pct(day_tir(day) || 0)))
+      end
 
       def longest_run
         best = nil

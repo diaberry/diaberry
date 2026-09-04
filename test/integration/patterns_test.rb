@@ -35,7 +35,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select ".tabs a[aria-current=page]", text: "Patterns"
-    assert_select ".insights .insight"
+    assert_select ".patterns-panel .pattern"
     assert_select ".section-rule span", text: "Your day, in four parts"
     assert_select ".part-tile", 4
     assert_select ".section-rule span", text: "Your week"
@@ -197,20 +197,22 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".rail-chip", 0
   end
 
-  test "ask about this adds the question once" do
+  # The question now lives inside the open row, with the days it came from
+  # (SPEC §8.4.2), so the flow starts by opening one.
+  test "ask my clinic adds the question once" do
     shape = flat(120).merge((12 * 60...18 * 60).step(30).to_h { [ it, 260 ] })
     seed(days_back(14), shape)
 
-    get patterns_path
-    ask = css_select(".insight__ask-form input[name='question[text]']").first
-    assert ask.present?, "an insight with a question should offer to add it"
+    get patterns_path(open: "time_of_day_highs")
+    ask = css_select(".pattern__action-form input[name='question[text]']").first
+    assert ask.present?, "an open pattern with a question should offer to add it"
 
     assert_difference "Question.count", 1 do
       post questions_path, params: { question: { text: ask["value"] } }
     end
 
-    get patterns_path
-    assert_select ".insight__asked", text: "Added to my questions"
+    get patterns_path(open: "time_of_day_highs")
+    assert_select ".pattern__action--done", text: "On your appointment list"
 
     assert_no_difference "Question.count" do
       post questions_path, params: { question: { text: ask["value"] } }
@@ -418,6 +420,121 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
     assert_response :success
+  end
+
+  # ---- what's true right now (SPEC §8.4.2) -----------------------------
+
+  test "a pattern row is closed until asked, and then exactly one is open" do
+    seed(days_back(14), flat(120).merge({ 150 => 55, 12 * 60 => 260, 13 * 60 => 260 }))
+
+    get patterns_path
+    assert_select ".pattern", minimum: 2
+    assert_select ".pattern__sources", false, "nothing is open until something is asked"
+    assert_select ".pattern.is-open", false
+
+    get patterns_path(open: "low_days")
+    assert_select ".pattern.is-open", 1
+    assert_select "#pattern-low_days.is-open", 1
+    assert_select ".pattern__sources", 1
+    assert_select ".pattern__lead", text: "Every low in this period"
+  end
+
+  test "an unknown or muted rule name in the URL opens nothing rather than erroring" do
+    seed(days_back(14), flat(120).merge({ 150 => 55 }))
+
+    get patterns_path(open: "no_such_rule")
+
+    assert_response :success
+    assert_select ".pattern__sources", false
+  end
+
+  test "an open row shows three days, the rest behind one line, and all of them on request" do
+    seed(days_back(14), flat(120))
+    seed(days_back(9), flat(120).merge({ 150 => 55 }))
+
+    get patterns_path(open: "low_days")
+    assert_select ".source-row", 3
+    assert_select ".source-more__count", text: "6 more days like this."
+    assert_select ".source-more__link", text: "See those too"
+
+    get patterns_path(open: "low_days", all: 1)
+    assert_select ".source-row", 9
+    assert_select ".source-more", false, "there is nothing left behind the line"
+  end
+
+  test "one day behind the line reads in the singular" do
+    seed(days_back(14), flat(120))
+    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+
+    get patterns_path(open: "low_days")
+
+    assert_select ".source-more__count", text: "1 more day like this."
+    assert_select ".source-more__link", text: "See this too"
+  end
+
+  test "a source row is a link to that day, and draws that day's trace" do
+    seed(days_back(14), flat(120, every: 5))
+    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 150 => 55 }))
+    seed([ TODAY - 2 ], flat(120, every: 5).merge({ 150 => 55 }))
+
+    get patterns_path(open: "low_days")
+
+    assert_select "a.source-row[href=?]", day_path(TODAY - 1)
+    assert_select ".source-row__label", text: (TODAY - 1).strftime("%a %-d %b")
+    assert_select ".source-row .spark rect[fill=?]", "var(--green-200)"
+    assert_select ".source-row .spark path[d^=?]", "M"
+    assert_select ".source-row .spark circle[fill=?]", "var(--coral-500)"
+  end
+
+  test "the counterweight is under the rows, and says what the claim leaves out" do
+    seed(days_back(14), flat(120))
+    seed(days_back(3), flat(120).merge({ 150 => 55 }))
+
+    get patterns_path(open: "low_days")
+
+    assert_select ".pattern__counter", text: "Eleven days had nothing under 3.9 mmol/L."
+  end
+
+  test "a claim with no days to show has no chevron and does not open" do
+    seed(days_back(14), flat(120))
+
+    get patterns_path(open: "no_lows")
+
+    assert_select "#pattern-no_lows .pattern__title", text: "No lows in this period."
+    assert_select "#pattern-no_lows a.pattern__row", false, "nothing to open, so nothing to press"
+    assert_select "#pattern-no_lows .pattern__caret", false
+    assert_select "#pattern-no_lows .pattern__sources", false
+  end
+
+  test "opening a row breaks the etag, so the URL and the page cannot disagree" do
+    seed(days_back(14), flat(120).merge({ 150 => 55 }))
+
+    get patterns_path
+    etag = response.headers["ETag"]
+
+    get patterns_path(open: "low_days"), headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :success
+
+    open_etag = response.headers["ETag"]
+    get patterns_path(open: "low_days", all: 1), headers: { "HTTP_IF_NONE_MATCH" => open_etag }
+    assert_response :success
+  end
+
+  test "an open row still reads the window's readings once" do
+    seed(days_back(14), flat(120, every: 5).merge({ 150 => 55 }))
+
+    queries = []
+    subscription = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+      queries << payload[:sql] if payload[:name].to_s.exclude?("SCHEMA")
+    end
+    get patterns_path(open: "low_days", all: 1)
+    ActiveSupport::Notifications.unsubscribe(subscription)
+
+    reading_queries = queries.grep(/FROM "glucose_readings"/).grep_v(HEADER_FRESHNESS_QUERIES)
+    assert_operator reading_queries.length, :<=, 2,
+                    "the sparklines slice the readings already loaded"
+    assert_operator queries.grep(/FROM "treatments"/).length, :<=, 1,
+                    "one treatments load for the period, every kind"
   end
 
   test "the rail's Variability tile says where the card's third bar came from" do

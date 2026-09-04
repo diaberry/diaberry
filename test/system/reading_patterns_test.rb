@@ -34,6 +34,20 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     @sick_days.each { DayTag.create!(tag: Tag.find_by!(name: "Sick"), day: it) }
   end
 
+  # A pattern the synthetic days do not guarantee, planted so the tests that
+  # need more than three source rows do not depend on today's date.
+  def plant_overnight_lows(count)
+    count.times do |back|
+      date = Current.today - back
+      midnight = date.in_time_zone("UTC").beginning_of_day
+      GlucoseReading.import((0...3).map { |i|
+        { measured_at: midnight + (150 + i * 5).minutes, value_mgdl: 55,
+          source_uid: "low-#{date}-#{i}", day: date }
+      })
+      DayStat.recompute(date, user: @user)
+    end
+  end
+
   test "the tab shows every section" do
     visit patterns_path
 
@@ -116,10 +130,16 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_match(/the period before/, find(".rail-chip__tip", visible: true).text)
   end
 
-  test "ask about this puts the question on the list" do
+  # The question moved inside the open row, beside the days it came from
+  # (SPEC §8.4.2), so the press starts by opening one. The lows are planted so
+  # the test does not depend on which rules today's synthetic days happen to
+  # fire — it used to skip itself when none of them carried a question.
+  test "ask my clinic puts the question on the list" do
+    plant_overnight_lows(4)
     visit patterns_path
 
-    skip "no insight offered a question for this data" if all(".insight__ask").empty?
+    find("#pattern-low_days a.pattern__row").click
+    assert_selector ".pattern__action--ask", text: "Ask my clinic"
 
     # The button is a plain form submit (turbo: false), so pressing it replaces
     # the document — which makes the press the one thing here that must not be
@@ -129,9 +149,10 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     # retries then spend their tries resolving against a document mid-swap
     # until they run out and re-raise. Resolving is idempotent, and so is
     # reading the page afterwards, so those are what get the patience.
-    despite_a_document_swap { find(".insight__ask", match: :first) }.click
+    despite_a_document_swap { find(".pattern__action--ask", match: :first) }.click
 
-    despite_a_document_swap { assert_text "Added to my questions" }
+    # `redirect_back` returns to the open row, so the label flips in place.
+    despite_a_document_swap { assert_text "On your appointment list" }
     assert_equal 1, Question.count
   end
 
@@ -257,5 +278,71 @@ class ReadingPatternsTest < ApplicationSystemTestCase
 
     assert_equal "#{find('.rail-tile--tir .rail-tile__big b').text}%",
                  first(".tldr-bar__value").text
+  end
+
+  # ---- what's true right now (SPEC §8.4.2) -----------------------------
+
+  test "opening a pattern shows the days behind it, and one lands on the day" do
+    visit patterns_path
+
+    assert_selector ".pattern", minimum: 1
+    assert_no_selector ".pattern__sources"
+
+    first(".pattern__row").click
+
+    assert_selector ".pattern__sources"
+    assert_selector ".source-row", minimum: 1
+    assert_selector ".pattern__lead"
+    assert_selector ".pattern__counter"
+
+    row = first(".source-row")
+    label = row.find(".source-row__label").text
+    row.click
+
+    assert_current_path(/\A\/days\/\d{4}-\d{2}-\d{2}/)
+    assert_text label.split.last(2).join(" ")
+  end
+
+  test "only one pattern is open at a time" do
+    plant_overnight_lows(9)
+    visit patterns_path
+
+    ids = all(".pattern").select { it.has_css?("a.pattern__row") }.map { it[:id] }
+    assert_operator ids.length, :>=, 2
+
+    find("##{ids.first} a.pattern__row").click
+    assert_selector ".pattern.is-open", count: 1
+    assert_selector "##{ids.first}.is-open"
+
+    find("##{ids.last} a.pattern__row").click
+    assert_selector ".pattern.is-open", count: 1
+    assert_selector "##{ids.last}.is-open"
+  end
+
+  test "the rest of the days come out in place" do
+    plant_overnight_lows(9)
+    visit patterns_path
+
+    find("#pattern-low_days a.pattern__row").click
+    assert_selector ".source-row", count: 3, wait: 5
+    assert_selector ".source-more__link", text: "See those too"
+    behind = find(".source-more__count").text[/\d+/].to_i
+    assert_operator behind, :>=, 1
+
+    find(".source-more__link").click
+
+    assert_selector ".source-row", count: 3 + behind
+    assert_no_selector ".source-more"
+  end
+
+  test "a sparkline is drawn per source row, with the band behind it" do
+    visit patterns_path
+    first(".pattern__row").click
+
+    assert_selector ".pattern__sources"
+    rows = all(".source-row").length
+
+    assert_equal rows, all(".source-row .spark", visible: :all).length
+    assert_equal rows, all(".source-row .spark rect", visible: :all).length
   end
 end
