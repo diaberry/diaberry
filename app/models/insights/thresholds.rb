@@ -1,0 +1,46 @@
+module Insights
+  # Every number a pattern, a card or a verdict is decided by, in one place
+  # (SPEC §9). A rule that hides a constant in its own body is a rule nobody
+  # can tune, and a threshold nobody can find is a threshold nobody trusts.
+  module Thresholds
+    # ---- The TLDR card (SPEC §8.4.1) -----------------------------------
+    TLDR_TIR = 3.0            # points of time in range
+    TLDR_LOW = 2.0            # points of time low (very low + low)
+    TLDR_CV  = 4.0            # points of CV
+    CANT_SAY_SENSOR = 70.0    # sensor wear under this: the card says so instead
+    CANT_SAY_DAYS   = 7       # days with data under this: the same
+    BAR_DELTA_SHOWN = 1.0     # a bar delta under this shows a dash
+
+    # ---- Experiments (SPEC §8.4.3) -------------------------------------
+    VERDICT_POINTS    = 3.0   # points of time in range worth calling a change
+    VERDICT_LEVEL     = 0.90  # the bootstrap interval's confidence
+    VERDICT_RESAMPLES = 2_000
+    VALID_DAY_COVERAGE = 70.0 # a day counts when the window's coverage is at least this…
+    VALID_DAY_SHARE    = 0.6  # …and at least this share of the run's days must count
+    COLLISION_DAYS     = 7    # two changes this close cannot be told apart
+    RUNNING_SOFT_LIMIT = 3
+    RUN_LENGTHS = [ 7, 14, 30, 90 ].freeze
+
+    # ---- Ignore (SPEC §8.4.2) ------------------------------------------
+    MUTE_DAYS       = 90
+    MUTE_AGAIN_DAYS = 365
+
+    # ---- Sources (SPEC §8.4.2) -----------------------------------------
+    HIGH_WINDOW_SHARE = 0.25  # a day runs high when this share of the window is above range
+    SPARK_POINTS      = 40
+    SOURCES_SHOWN     = 3
+
+    # ---- Levers (SPEC §9) ----------------------------------------------
+    EPISODE_GAP_MIN   = 30    # low readings this far apart are two episodes
+    RECOVERY_WINDOW   = 3.hours
+    REBOUND_WINDOW    = 2.hours
+    BOLUS_MIN_UNITS   = 0.5
+    MEAL_MIN_GRAMS    = 20
+    PREBOLUS_FROM_MIN = -60   # a bolus this long before the carbs…
+    PREBOLUS_TO_MIN   = 15    # …to this long after is the meal's bolus
+    PAIR_MINUTES      = 30    # carbs within plus or minus this of a bolus belong to it
+    CLEAN_DAWN_FROM   = 3 * 60
+    CLEAN_DAWN_TO     = 8 * 60
+    ZERO_TEMP_MINUTES = 60    # of the 120 minutes before a low
+  end
+end

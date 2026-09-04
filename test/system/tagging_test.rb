@@ -96,6 +96,11 @@ class TaggingTest < ApplicationSystemTestCase
   test "a day outside the window still answers the pointer" do
     visit diary_path
 
+    # Wait for the calendar before asking it anything: `first(minimum: 0)`
+    # answers nil on a page that has not painted yet, and the guard below would
+    # read that as "no filler cells" and skip a test that should have run.
+    assert_selector "#day-cell-#{Current.today.iso8601}"
+
     # minimum: 0, or Capybara raises before the guard below can skip: this
     # window has no filler cells at all when it happens to start on a Monday,
     # which it did on 10 August 2026.
