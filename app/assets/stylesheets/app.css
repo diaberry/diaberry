@@ -2845,3 +2845,16 @@ a.th-day__date:hover{
 .pattern__action--ask{
   cursor:pointer;color:var(--green-700);text-decoration:underline;text-underline-offset:4px}
 .pattern__action--done{color:var(--ink-400)}
+
+.pattern__action--ignore{
+  cursor:pointer;color:var(--ink-400);text-decoration:underline;text-underline-offset:4px}
+a.pattern__action--done{color:var(--ink-400);text-decoration:none}
+
+/* A question that has just arrived from a pattern (SPEC §8.5). The whole
+   acknowledgement is the row lighting up and settling: no banner, nothing to
+   dismiss, and it is over before anyone would look for a way to close it. */
+@keyframes ask-row-flash{
+  0%,64%{background:var(--green-100)}
+  100%{background:var(--tint-cool)}
+}
+.ask-row--flash{animation:om-rise .34s var(--ease-out) both,ask-row-flash 2.2s var(--ease-out) both}

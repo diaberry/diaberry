@@ -122,29 +122,73 @@ en:
     actions:
       ask: "Ask my clinic"
       on_list: "On your appointment list"
+      ignore: "Ignore"
 
-    # The grey line under the sources: a claim without its denominator is a
-    # horoscope, so every rule that names days says how many it did not name.
+    # Every rule's own words (SPEC §9). `counter` is the grey line under the
+    # sources: a claim without its denominator is a horoscope, so every rule
+    # that names days says how many it did not name. `ask` is the question,
+    # already written in the first person, that goes to the clinic — and it is
+    # under the same forbidden-word test as everything else here, which is why
+    # none of them says "should".
     rules:
       time_of_day_highs:
+        title: "You run high %{name}."
+        body: "%{above}% above range, %{from} to %{to}."
+        ask: "My glucose runs high %{name} (%{above}% above range, %{from} to %{to}). What would you change?"
         counter: "%{m} %{plural} in this period stayed in range."
       low_days:
+        title: "Lows on %{n} %{days} in the last %{period}."
+        body: "Most often %{when}."
+        ask: "I had lows on %{n} days in the last %{period}, most often %{when}. What is causing them?"
         counter: "%{m} days had nothing under %{low} %{unit}."
+      no_lows:
+        title: "No lows in this period."
+        body: "Nothing under %{low} %{unit}."
       overnight_lows:
+        title: "Your lows happen while you sleep."
+        body: "%{share}% of this period's lows were overnight."
+        ask: "%{share}% of my lows happen between midnight and 6 am. What would you change about my overnight basal?"
         counter: "%{m} nights had nothing under %{low} %{unit}."
       toughest_weekday:
-        counter: "Your other days averaged %{x}%."
+        title: "%{weekday}s are your toughest day."
+        body: "%{x}% in range, against %{y}% otherwise."
+        ask: "%{weekday}s are my hardest day (%{x}% in range against %{y}% otherwise). What could explain that?"
+        counter: "Your other days averaged %{y}%."
       period_over_period:
+        title: "More time in range than the period before."
+        title_fallback: "Less time in range than the period before."
+        body: "%{prev}% → %{cur}% in range."
+        ask: "My time in range dropped from %{prev}% to %{cur}%. What would you look at first?"
         counter: "%{m} days were at or above 70%."
       dawn_climb:
+        title: "Your mornings start with a climb."
+        body: "Typically %{a} at 4 am, %{b} by 8 am."
+        ask: "My glucose climbs from %{a} to %{b} between 4 and 8 am. Is this dawn phenomenon, and would you adjust my basal?"
         counter: "%{m} mornings did not climb."
       rebound_highs:
+        title: "Highs often follow your lows."
+        body: "%{k} times a low turned into a high within two hours."
+        ask: "%{k} times in the last %{period} a low was followed by a high within two hours. How do I treat a low without overshooting?"
         counter: "%{m} other lows did not turn into a high."
       lows_after_big_boluses:
+        title: "Your bigger boluses tend to end low."
+        body: "%{k} lows landed within three hours of a large bolus."
+        ask: "%{k} of my lows came within three hours of a larger bolus. Would my ratios or my timing need to change?"
         counter: "%{m} other large boluses did not end low."
       weekend_gap:
-        counter: "Weekdays averaged %{x}%."
+        title: "Weekends run differently."
+        body: "%{x}% in range on weekends, %{y}% on weekdays."
+        ask: "My weekends look different from my weekdays (%{x}% in range against %{y}%). What usually causes that?"
+        counter: "Weekdays averaged %{y}%."
+      best_stretch:
+        title: "Your best stretch: %{n} days in a row."
+        body: "From %{from} to %{to}, all above 70%."
       choppy_days:
+        title: "Some days swing hard."
+        body: "%{n} days had high variability. Worth a look at what those days shared."
+        ask: "%{n} of my days in the last %{period} swung a lot more than the others. How do I find what they had in common?"
         counter: "%{m} days were steady."
       sensor_gaps:
+        title: "Your sensor was off %{off}% of the time."
+        body: "Below 70% wear these numbers get unreliable."
         counter: "%{m} days were fully covered."

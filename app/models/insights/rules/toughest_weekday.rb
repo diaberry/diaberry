@@ -24,10 +24,9 @@ module Insights
           rank: 40 + gap.round,
           dot: :note,
           subject: worst[:name].downcase,
-          title: "#{worst[:name]}s are your toughest day.",
-          body: "#{pct(worst[:tir])}% in range, against #{pct(other_average)}% otherwise.",
-          ask: "#{worst[:name]}s are my worst day (#{pct(worst[:tir])}% in range against " \
-               "#{pct(other_average)}% otherwise). What could explain that?"
+          title: say(:title, weekday: worst[:name]),
+          body: say(:body, x: pct(worst[:tir]), y: pct(other_average)),
+          ask: say(:ask, weekday: worst[:name], x: pct(worst[:tir]), y: pct(other_average))
         )
       end
 
@@ -37,7 +36,7 @@ module Insights
         return nil if @worst.nil?
         rows = instances.reverse.map { row_for(it) }
         sources(:toughest_weekday, rows, weekday: @worst[:name],
-                counter: counterweight(x: pct(@other_average)))
+                counter: counterweight(y: pct(@other_average)))
       end
 
       private

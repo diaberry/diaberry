@@ -21,10 +21,9 @@ module Insights
         candidate(
           rank: 20 + gap.round,
           dot: :note,
-          title: "Weekends run differently.",
-          body: "#{pct(weekend_tir)}% in range on weekends, #{pct(weekday_tir)}% on weekdays.",
-          ask: "My weekends look different from my weekdays (#{pct(weekend_tir)}% in range " \
-               "against #{pct(weekday_tir)}%). What usually causes that?"
+          title: say(:title),
+          body: say(:body, x: pct(weekend_tir), y: pct(weekday_tir)),
+          ask: say(:ask, x: pct(weekend_tir), y: pct(weekday_tir))
         )
       end
 
@@ -32,7 +31,7 @@ module Insights
       def evidence
         return nil if @weekend.nil?
         rows = @weekend.sort_by(&:day).reverse.map { row_for(it) }
-        sources(:weekend_gap, rows, counter: counterweight(x: pct(@weekday_tir)))
+        sources(:weekend_gap, rows, counter: counterweight(y: pct(@weekday_tir)))
       end
 
       private

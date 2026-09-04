@@ -134,12 +134,13 @@ class ReadingPatternsTest < ApplicationSystemTestCase
   # (SPEC §8.4.2), so the press starts by opening one. The lows are planted so
   # the test does not depend on which rules today's synthetic days happen to
   # fire — it used to skip itself when none of them carried a question.
-  test "ask my clinic puts the question on the list" do
+  test "ask my clinic files the question and lands on the desk with it flashing" do
     plant_overnight_lows(4)
     visit patterns_path
 
     find("#pattern-low_days a.pattern__row").click
     assert_selector ".pattern__action--ask", text: "Ask my clinic"
+    asked = find(".pattern__action-form input[name='question[text]']", visible: :all).value
 
     # The button is a plain form submit (turbo: false), so pressing it replaces
     # the document — which makes the press the one thing here that must not be
@@ -151,9 +152,53 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     # reading the page afterwards, so those are what get the patience.
     despite_a_document_swap { find(".pattern__action--ask", match: :first) }.click
 
-    # `redirect_back` returns to the open row, so the label flips in place.
-    despite_a_document_swap { assert_text "On your appointment list" }
+    # The whole acknowledgement is the new row lighting up on the desk.
+    despite_a_document_swap { assert_selector ".ask-row--flash" }
+    assert_text "What I want to ask"
+    assert_equal asked, find(".ask-row--flash .ask-row__text span").text
     assert_equal 1, Question.count
+  end
+
+  test "a question already filed navigates to the desk instead of filing it twice" do
+    plant_overnight_lows(4)
+    visit patterns_path
+    find("#pattern-low_days a.pattern__row").click
+    despite_a_document_swap { find(".pattern__action--ask", match: :first) }.click
+    despite_a_document_swap { assert_selector ".ask-row--flash" }
+
+    visit patterns_path(open: "low_days")
+
+    assert_no_selector ".pattern__action--ask"
+    find(".pattern__action--done", text: "On your appointment list").click
+
+    assert_text "What I want to ask"
+    assert_equal 1, Question.count, "navigating must not file a second copy"
+  end
+
+  test "ignore takes the row away, and it is still away after a reload" do
+    plant_overnight_lows(4)
+    visit patterns_path
+
+    assert_selector "#pattern-low_days"
+    find("#pattern-low_days a.pattern__row").click
+    despite_a_document_swap { find(".pattern__action--ignore") }.click
+
+    despite_a_document_swap { assert_no_selector "#pattern-low_days" }
+    assert_selector ".pattern", minimum: 1, wait: 5
+
+    visit patterns_path
+    assert_no_selector "#pattern-low_days"
+    assert_equal [ [ "low_days", "" ] ], PatternMute.pluck(:rule, :subject)
+  end
+
+  test "ignoring the lows row lets the overnight one have its turn" do
+    plant_overnight_lows(9)
+    visit patterns_path
+    find("#pattern-low_days a.pattern__row").click
+    despite_a_document_swap { find(".pattern__action--ignore") }.click
+
+    # The two share a group, so the muted one must not take the group with it.
+    despite_a_document_swap { assert_selector "#pattern-overnight_lows" }
   end
 
   # The card sits over the plot and a line marks the slot, as on the day's

@@ -13,10 +13,9 @@ module Insights
         candidate(
           rank: 35 + count * 3,
           dot: :low,
-          title: "Your bigger boluses tend to end low.",
-          body: "#{count} lows landed within three hours of a large bolus.",
-          ask: "#{count} of my lows came within three hours of a larger bolus. " \
-               "Should my ratios or my timing change?"
+          title: say(:title),
+          body: say(:body, k: count),
+          ask: say(:ask, k: count)
         )
       end
 

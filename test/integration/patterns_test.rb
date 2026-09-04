@@ -537,6 +537,143 @@ class PatternsTest < ActionDispatch::IntegrationTest
                     "one treatments load for the period, every kind"
   end
 
+  # ---- Ignore (SPEC §8.4.2) --------------------------------------------
+
+  test "ignore takes the row away, and it stays away on reload" do
+    seed(days_back(14), flat(120))
+    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+
+    get patterns_path(open: "low_days")
+    assert_select ".pattern__title", text: /Lows on 4 days/
+
+    assert_difference "PatternMute.count", 1 do
+      post pattern_mutes_path, params: { rule: "low_days", length: 14 }
+    end
+    assert_redirected_to patterns_path(length: 14)
+
+    get patterns_path
+    assert_select ".pattern__title", { text: /Lows on 4 days/, count: 0 },
+                  "an ignored pattern does not come back on the next visit"
+  end
+
+  test "ignore keeps the period and the hidden tags it was pressed under" do
+    seed(days_back(30), flat(120))
+    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    DayTag.create!(tag: Tag.find_by!(name: "Sick"), day: TODAY - 20)
+
+    post pattern_mutes_path, params: { rule: "low_days", length: 30, hide: [ "Sick" ] }
+
+    assert_redirected_to patterns_path(length: 30, hide: [ "Sick" ])
+  end
+
+  test "ignore is per rule and subject, so the same rule elsewhere still speaks" do
+    # Afternoons above range, evenings too, so the rule could fire about either.
+    shape = flat(120).merge((11 * 60...17 * 60).step(30).to_h { [ it, 260 ] })
+    seed(days_back(14), shape)
+
+    post pattern_mutes_path, params: { rule: "time_of_day_highs", subject: "evening", length: 14 }
+
+    get patterns_path
+    assert_select ".pattern__title", text: "You run high in the afternoon.", count: 1
+  end
+
+  test "an ignored pattern returns when its season is up" do
+    seed(days_back(14), flat(120))
+    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    post pattern_mutes_path, params: { rule: "low_days", length: 14 }
+
+    get patterns_path
+    assert_select ".pattern__title", { text: /Lows on 4 days/, count: 0 }
+
+    PatternMute.find_by(rule: "low_days").update!(muted_until: TODAY - 1)
+
+    get patterns_path
+    assert_select ".pattern__title", text: /Lows on 4 days/
+  end
+
+  test "ignoring breaks the etag, so the row cannot come back from a cache" do
+    seed(days_back(14), flat(120))
+    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+
+    get patterns_path
+    etag = response.headers["ETag"]
+
+    travel 1.second
+    PatternMute.ignore!("low_days")
+
+    get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :success
+  end
+
+  # ---- Ask my clinic, and the flash on the desk (SPEC §8.5) ------------
+
+  test "ask my clinic files the question and lands on the desk with it flashing" do
+    seed(days_back(14), flat(120))
+    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+
+    get patterns_path(open: "low_days")
+    ask = css_select(".pattern__action-form input[name='question[text]']").first["value"]
+
+    assert_difference "Question.count", 1 do
+      post questions_path, params: { question: { text: ask }, after: "appointments" }
+    end
+
+    question = Question.sole
+    assert_redirected_to appointment_desk_path(asked: question.id)
+
+    follow_redirect!
+    assert_select ".ask-row--flash", 1
+    assert_select ".ask-row--flash .ask-row__text span", text: ask
+  end
+
+  test "only the question that just arrived flashes" do
+    Question.create!(text: "An older question")
+    seed(days_back(14), flat(120))
+    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+
+    post questions_path, params: { question: { text: "A new one" }, after: "appointments" }
+    follow_redirect!
+
+    assert_select ".ask-row", 2
+    assert_select ".ask-row--flash", 1
+    assert_select ".ask-row--flash .ask-row__text span", text: "A new one"
+  end
+
+  test "without the after param the desk is not where you end up" do
+    post questions_path, params: { question: { text: "Asked from the desk itself" } }
+
+    assert_response :redirect
+    assert_not_equal appointment_desk_path(asked: Question.sole.id), response.location
+  end
+
+  test "a question already on the list is a link to the desk rather than a second copy" do
+    seed(days_back(14), flat(120))
+    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+
+    get patterns_path(open: "low_days")
+    ask = css_select(".pattern__action-form input[name='question[text]']").first["value"]
+    post questions_path, params: { question: { text: ask }, after: "appointments" }
+
+    get patterns_path(open: "low_days")
+
+    # The window travels with it: `default_url_options` carries the period
+    # across the app, so the desk opens on the same fortnight.
+    assert_select "a.pattern__action--done[href=?]", appointment_desk_path(length: 14),
+                  text: "On your appointment list"
+    assert_select ".pattern__action--ask", false
+  end
+
+  test "the three actions sit under the sources, in the design's order" do
+    seed(days_back(14), flat(120))
+    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+
+    get patterns_path(open: "low_days")
+
+    assert_select ".pattern__actions .pattern__action", 2
+    assert_select ".pattern__actions .pattern__action--ask", text: "Ask my clinic"
+    assert_select ".pattern__actions .pattern__action--ignore", text: "Ignore"
+  end
+
   test "the rail's Variability tile says where the card's third bar came from" do
     seed(days_back(28), flat(120))
 

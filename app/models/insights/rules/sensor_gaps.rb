@@ -13,8 +13,8 @@ module Insights
         candidate(
           rank: 50,
           dot: :warn,
-          title: "Your sensor was off #{(100 - wear).round}% of the time.",
-          body: "Below 70% wear these numbers get unreliable."
+          title: say(:title, off: (100 - wear).round),
+          body: say(:body)
         )
       end
 

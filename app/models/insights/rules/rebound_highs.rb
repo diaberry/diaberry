@@ -12,11 +12,9 @@ module Insights
         candidate(
           rank: 35 + count * 3,
           dot: :high,
-          title: "Highs often follow your lows.",
-          body: "#{count} times a low turned into a high within two hours — " \
-                "over-correction is the usual suspect.",
-          ask: "#{count} times in the last #{period} a low was followed by a high within two " \
-               "hours. How should I treat a low without overshooting?"
+          title: say(:title),
+          body: say(:body, k: count),
+          ask: say(:ask, k: count, period: period)
         )
       end
 

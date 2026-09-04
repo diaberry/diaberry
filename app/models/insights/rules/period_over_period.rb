@@ -16,9 +16,9 @@ module Insights
         candidate(
           rank: 30 + delta.abs.round,
           dot: better ? :good : :warn,
-          title: better ? "Better than the period before." : "Worse than the period before.",
-          body: "#{pct(previous.tir)}% → #{pct(context.aggregate.tir)}% in range.",
-          ask: better ? nil : dropped_ask(previous)
+          title: say(better ? :title : :title_fallback),
+          body: say(:body, prev: pct(previous.tir), cur: pct(context.aggregate.tir)),
+          ask: better ? nil : say(:ask, prev: pct(previous.tir), cur: pct(context.aggregate.tir))
         )
       end
 
@@ -38,11 +38,6 @@ module Insights
         readings = context.readings_by_day[stat.day] || []
         key = readings.any? { it[:value] < context.low } ? :lows_recorded : :time_above
         source_row(stat.day, note: note(:in_range, pct: pct(stat.tir)), meta: meta(key))
-      end
-
-      def dropped_ask(previous)
-        "My time in range dropped from #{pct(previous.tir)}% to " \
-          "#{pct(context.aggregate.tir)}%. What should I look at first?"
       end
     end
   end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_04_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_04_120001) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -193,6 +193,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_04_120000) do
     t.integer "user_id", null: false
     t.index ["external_id"], name: "index_passkeys_on_external_id", unique: true
     t.index ["user_id"], name: "index_passkeys_on_user_id"
+  end
+
+  create_table "pattern_mutes", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.date "muted_until", null: false
+    t.string "rule", null: false
+    t.string "subject", default: "", null: false
+    t.datetime "updated_at", null: false
+    t.index ["rule", "subject"], name: "index_pattern_mutes_on_rule_and_subject", unique: true
   end
 
   create_table "questions", force: :cascade do |t|

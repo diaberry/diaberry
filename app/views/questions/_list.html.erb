@@ -16,7 +16,10 @@
   <% if questions.any? %>
     <div class="stack stack-2">
       <% questions.each_with_index do |question, index| %>
-      <div class="ask-row <%= "ask-row--done" if question.done %>">
+      <%# Arrived from a pattern: the row flashes green for a couple of seconds
+          rather than the page announcing anything (SPEC §8.5). %>
+      <div class="<%= class_names("ask-row", "ask-row--done" => question.done,
+                                  "ask-row--flash" => params[:asked].to_s == question.id.to_s) %>">
         <%= button_to question_path(question), method: :patch,
               params: { question: { done: !question.done } },
               class: "ask-row__check", form_class: "ask-row__form",

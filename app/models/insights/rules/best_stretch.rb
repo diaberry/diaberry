@@ -11,8 +11,8 @@ module Insights
         candidate(
           rank: 10 + run.length,
           dot: :good,
-          title: "Your best stretch: #{run.length} days in a row.",
-          body: "From #{short_date(run.first)} to #{short_date(run.last)}, all above 70%."
+          title: say(:title, n: run.length),
+          body: say(:body, from: short_date(run.first), to: short_date(run.last))
         )
       end
 

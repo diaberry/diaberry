@@ -8,6 +8,10 @@ class QuestionsController < ApplicationController
 
   def create
     @question = Question.add_unless_present(params.expect(question: [ :text ])[:text])
+    # Patterns sends `after=appointments`: adding a question there is the first
+    # half of a journey that ends on the desk, with the new row flashing so it
+    # is obvious what just happened (SPEC §8.4.2, §8.5).
+    return redirect_to appointment_desk_path(asked: @question.id) if params[:after] == "appointments"
     respond
   end
 

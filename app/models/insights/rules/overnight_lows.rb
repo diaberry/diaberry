@@ -18,10 +18,9 @@ module Insights
           dot: :low,
           group: :lows,
           window: Words::EXPWIN[0],
-          title: "Your lows happen while you sleep.",
-          body: "#{share.round}% of this period's lows were overnight.",
-          ask: "#{share.round}% of my lows happen between midnight and 6 am. " \
-               "What should we change about my overnight basal?"
+          title: say(:title),
+          body: say(:body, share: share.round),
+          ask: say(:ask, share: share.round)
         )
       end
 

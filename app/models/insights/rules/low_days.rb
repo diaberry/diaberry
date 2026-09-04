@@ -15,10 +15,9 @@ module Insights
           dot: :low,
           group: :lows,
           window: Words::EXPWIN[context.low_part_tally[:part]],
-          title: "Lows on #{days} #{'day'.pluralize(days)} in the last #{period}.",
-          body: "Most often #{worst[:name]}.",
-          ask: "I had lows on #{days} days in the last #{period}, most often " \
-               "#{worst[:name]}. What is causing them?"
+          title: say(:title, n: days, days: "day".pluralize(days), period: period),
+          body: say(:body, when: worst[:name]),
+          ask: say(:ask, n: days, period: period, when: worst[:name])
         )
       end
 

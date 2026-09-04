@@ -29,6 +29,10 @@ module Insights
                       evidence_source: -> { evidence })
       end
 
+      # Every sentence a rule says is a template under `patterns.rules.<key>`
+      # (SPEC §9), so the copy-laws test can read all of them in one place.
+      def say(key, **vars) = I18n.t("patterns.rules.#{self.class.key}.#{key}", **vars)
+
       def fmt(value) = context.format(value)
       def unit = context.unit_label
       def period = context.period_word

@@ -465,6 +465,21 @@ count             integer (nullable) — kept_defaults only: how many rows it co
 
 ---
 
+### 3.22 `pattern_mutes` — Ignore, with an expiry
+
+```
+rule          string, not null  — the rule key
+subject       string, not null, default ""  — what the ignore applies to
+muted_until   date, not null
+unique index on [rule, subject]
+```
+
+Ignoring a pattern is not deleting it: the rule keeps running, and a thing that is still true in three months says so again. A first ignore lasts `MUTE_DAYS` (90); a second one, pressed after the first has run out, lasts `MUTE_AGAIN_DAYS` (365) — someone who ignores the same thing twice has answered the question. Pressing Ignore on a row that is already gone changes nothing, so the clock cannot be restarted by accident.
+
+Keyed on `(rule, subject)`, because a rule can be about more than one thing: ignoring *You run high in the afternoon* must not silence the same rule when it starts firing about the evenings. `subject` is `""` — not NULL, which would not take part in the unique index — for the rules that can only be about one thing. `PatternMute.active` is `muted_until >= today` (inclusive: an ignore does not lapse on its last day), and `PatternMute.active_keys` hands the engine one hash for all thirteen rules.
+
+---
+
 ## 4. Glucose math & conventions
 
 Get these exactly right; they are the product.
@@ -1426,7 +1441,13 @@ The disclosure is a link carrying `?open=<rule key>` in the URL — one open at 
 
 **Low episodes.** A low is an episode, not a reading: a run of readings under range is one event, and two runs within `EPISODE_GAP_MIN` (30 minutes) of each other are the same event still going. Crossing midnight does not close one. `Context#low_episodes` records where it bottomed out (ties to the earlier reading), which part of the day that was, when it came back into range within three hours, and whether a reading went above range between its end and two hours from its start — the rebound, and which reading did it.
 
-**Actions.** *Ask my clinic* posts the rule's own question to `Question.add_unless_present`; once it is on the list the control reads *On your appointment list*. Two more arrive with their behaviour: *Ignore* (§8.4.2, `pattern_mutes`) and *Try an experiment* (§8.4.3).
+**Actions**, on their own line under a hairline:
+
+- **Ask my clinic** posts the rule's own question (`Question.add_unless_present`, idempotent) with `after=appointments`, and the redirect lands on the desk with the new row flashing (§8.5). Once it is filed the control reads *On your appointment list* and becomes a plain link to the desk — it navigates rather than filing a second copy. Every `ask` template is under the same forbidden-word test as the rest of `patterns.*`, which is why none of them says *should*.
+- **Ignore** is a `POST /pattern_mutes` carrying the rule, its subject and the whole view state, so the row goes and the period, the hidden tags and the chart's filters stay where they were (§3.22). Candidates are dropped **before deduplication**, so ignoring *Lows on four days* lets *Your lows happen while you sleep* have its turn rather than silencing the group.
+- **Try an experiment** arrives with §8.4.3.
+
+`PatternMute.maximum(:updated_at)` is in the tab's ETag: an ignored row must not come back from a cache (§11.6).
 
 ### 8.5 Appointments
 
@@ -1436,7 +1457,7 @@ The screen follows the shape of the day: you write the questions before you go i
 
 **The desk (`/appointment`, `appointment_desk#show`)**, in order:
 
-1. **What I want to ask** — counter reads "{n} still to ask" and is **absent at zero**. Question rows are tinted 12px blocks: checkbox (✓ strikes through, row steps back to warm grey), inline click-to-edit (Enter/blur commits, Esc cancels, empty commit destroys), ↑ reorder, ✕ remove with no confirmation — an unasked question is cheap to retype. Under the last row, once there is one: *"You'll find these in your clinic report too."* — the print user's affordance, since the questions travel onto the clinic report (§8.7) and without saying so they get copied out by hand. Add row: a field shaped like a question row (12px, tint) + **Add**, stacking under 480px with **Add** left-aligned beneath. Its hint is a span laid over the field, not a `placeholder` attribute, because the wording shortens to *"Something to ask"* when the field is too narrow for the long form and CSS cannot rewrite placeholder text. The swap is a **container query on the row**, not a media query: the rail arrives at 860px and takes 258–320px out of the column, so a 900px window leaves the field tighter than a 640px one. The attribute is a single space so `:placeholder-shown` still reports whether the field is empty; the field is named for screen readers by its `aria-label`.
+1. **What I want to ask** — counter reads "{n} still to ask" and is **absent at zero**. A row arriving from a pattern (`?asked=<id>`, §8.4.2) flashes: `.ask-row--flash` lights it `--green-100` and settles to the tint over 2.2 s, in CSS, with nothing to dismiss. That is the whole acknowledgement — the alternative was a banner that outlives the moment it is about. Question rows are tinted 12px blocks: checkbox (✓ strikes through, row steps back to warm grey), inline click-to-edit (Enter/blur commits, Esc cancels, empty commit destroys), ↑ reorder, ✕ remove with no confirmation — an unasked question is cheap to retype. Under the last row, once there is one: *"You'll find these in your clinic report too."* — the print user's affordance, since the questions travel onto the clinic report (§8.7) and without saying so they get copied out by hand. Add row: a field shaped like a question row (12px, tint) + **Add**, stacking under 480px with **Add** left-aligned beneath. Its hint is a span laid over the field, not a `placeholder` attribute, because the wording shortens to *"Something to ask"* when the field is too narrow for the long form and CSS cannot rewrite placeholder text. The swap is a **container query on the row**, not a media query: the rail arrives at 860px and takes 258–320px out of the column, so a 900px window leaves the field tighter than a 640px one. The attribute is a single space so `:placeholder-shown` still reports whether the field is empty; the field is named for screen readers by its `aria-label`.
 2. **What they told me** — one freeform textarea (*"What did they change, and what do you want to remember they said?"*). What a nurse tells you does not decompose into a form.
 3. **Keep this visit** — three states, **no JavaScript**. Inert by default; **available** when a question exists; **ready** (green, the app's standard primary fill) when every question is ticked off **or** anything at all is in the note. The server renders the persisted half as `is-available`/`is-ready`; the live half is a sibling selector on `:placeholder-shown`, which is why the button's row must stay a following sibling of the textarea. The button is **never `disabled`** — CSS cannot undo that attribute, so the inert look is cosmetic and the controller rejects an empty submit with a flash. The green is advice, not a gate.
 4. **Last time** — the most recent kept visit only, **collapsed by default**: "Saved {date}" · *See what I noted* / *Hide* (`disclosure`) · ✕ confirm-twice delete. Expanded, behind a hairline: the note as paragraphs, the questions as bullets each with **Ask again** (re-adds to the open list; label flips to "On my list"), and *"See the whole visit, with the numbers I brought"*. "Saved", not "you saw them on": the stamp is the day it was written up, and the other wording is a false statement in a clinical record if that was two days later.
@@ -1775,6 +1796,10 @@ The Profile chips in *Where my data comes from* are the only thing that changes 
 ## 9. Insights catalogue
 
 `Insights::Engine.for(window, hidden_tags:)` runs every rule, collects candidates `{rank:, dot:, title:, body:, ask: (nullable)}`, returns the **top 3 by rank**. All copy is plain-words, second person, no jargon. Percent/window figures are always the *filtered* window (hidden tags excluded).
+
+**Every string a rule says lives in `config/locales/en.yml` under `patterns.rules.<key>`** — `title`, `body`, `ask`, `counter` — and nowhere else. A string built in Ruby is a string the copy-laws test cannot read, and that test is the whole point: it walks the `patterns.*` subtree and fails on **worse, bad, poor, failure, over-correct, over-treat, fighting, took over, missed, forgot, should, compliance, control**, on an em dash anywhere, and on any rule `title` that is not exactly one sentence. Placeholders are read as written, so a variable cannot be named for a forbidden word and slip through.
+
+Three of today's strings changed to pass it: the Period-over-period pair became *More time in range than the period before.* / *Less time in range than the period before.* (deviation I — the second was *Worse than…*, and its partner followed it for symmetry), the Rebound-highs body lost *over-correction is the usual suspect*, and the Choppy-days body lost its em dash. Six `ask` templates lost *should* — *What would you change?*, *would you adjust my basal?*, *What would you look at first?*, *How do I treat a low without overshooting?*, *Would my ratios or my timing need to change?*, *What would you change about my overnight basal?* — and Toughest weekday's *worst day* became *hardest day*, which is not on the list but is still a grade.
 
 Every candidate also carries what the tab needs around the claim: **`evidence`** (the days behind it, §8.4.2, built lazily and only for the three that survive), **`subject`** (what an Ignore applies to when a rule can fire about more than one thing — an afternoon, a Friday — and `""` otherwise) and **`window`** (the part of the day an experiment started from this pattern watches).
 

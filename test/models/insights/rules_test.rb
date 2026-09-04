@@ -67,7 +67,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert found
     assert_equal "You run high in the afternoon.", found.title
     assert_equal "100% above range, 11 am to 5 pm.", found.body
-    assert_match(/What should I change\?/, found.ask)
+    assert_match(/What would you change\?/, found.ask)
     assert_equal 100, found.rank
   end
 
@@ -165,7 +165,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
     found = rule(Insights::Rules::PeriodOverPeriod, previous: previous)
 
-    assert_equal "Better than the period before.", found.title
+    assert_equal "More time in range than the period before.", found.title
     assert_equal "60% → 100% in range.", found.body
     assert_nil found.ask, "good news needs no question"
   end
@@ -178,8 +178,8 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
     found = rule(Insights::Rules::PeriodOverPeriod, previous: previous)
 
-    assert_equal "Worse than the period before.", found.title
-    assert_match(/What should I look at first\?/, found.ask)
+    assert_equal "Less time in range than the period before.", found.title
+    assert_match(/What would you look at first\?/, found.ask)
   end
 
   test "a period within five points of the last is not news" do

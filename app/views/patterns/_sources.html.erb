@@ -36,18 +36,31 @@
     <span class="pattern__counter"><%= evidence.counterweight %></span>
   <% end %>
 
-  <% if insight.ask? %>
-    <div class="pattern__actions">
+  <div class="pattern__actions">
+    <% if insight.ask? %>
       <% if asked.include?(insight.ask) %>
-        <span class="pattern__action pattern__action--done"><%= t("patterns.actions.on_list") %></span>
+        <%# Already filed: the control stops offering and starts navigating. %>
+        <%= link_to t("patterns.actions.on_list"), appointment_desk_path,
+              class: "pattern__action pattern__action--done" %>
       <% else %>
         <%# A plain submit: the desk's Turbo Streams have no target on this
-            page, and the row itself has to change. %>
+            page, and the row itself has to change. `after` sends the redirect
+            to the desk with the new question flashing (SPEC §8.5). %>
         <%= button_to t("patterns.actions.ask"), questions_path,
-              params: { question: { text: insight.ask } },
+              params: { question: { text: insight.ask }, after: "appointments" },
               class: "pattern__action pattern__action--ask", form_class: "pattern__action-form",
               form: { data: { turbo: false } } %>
       <% end %>
-    </div>
-  <% end %>
+    <% end %>
+
+    <%# Not deleting: the rule keeps running and says so again in three months
+        if it is still true (SPEC §8.4.2). %>
+    <%# The whole view state travels with it, so the row goes and the period,
+        the hidden tags and the chart's own filters stay where they were. %>
+    <%= button_to t("patterns.actions.ignore"), pattern_mutes_path,
+          params: patterns_params(open: nil, all: nil)
+                    .merge(rule: insight.rule, subject: insight.subject.presence),
+          class: "pattern__action pattern__action--ignore", form_class: "pattern__action-form",
+          form: { data: { turbo: false } } %>
+  </div>
 </div>

@@ -12,10 +12,9 @@ module Insights
           dot: :high,
           subject: worst[:name].delete_prefix("in the "),
           window: Words::EXPWIN[worst[:index]],
-          title: "You run high #{worst[:name]}.",
-          body: "#{worst[:above]}% above range, #{worst[:from]} to #{worst[:to]}.",
-          ask: "My glucose runs high #{worst[:name]} (#{worst[:above]}% above range, " \
-               "#{worst[:from]} to #{worst[:to]}). What should I change?"
+          title: say(:title, **words),
+          body: say(:body, **words),
+          ask: say(:ask, **words)
         )
       end
 
@@ -31,6 +30,10 @@ module Insights
       end
 
       private
+
+      def words
+        { name: worst[:name], above: worst[:above], from: worst[:from], to: worst[:to] }
+      end
 
       def worst = @worst ||= context.day_window_stats.max_by { it[:above] }
 

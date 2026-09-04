@@ -20,10 +20,9 @@ module Insights
           rank: (25 + rise_mmol * 5).round,
           dot: :high,
           window: "mornings",
-          title: "Your mornings start with a climb.",
-          body: "Typically #{fmt(early.median)} at 4 am, #{fmt(later.median)} by 8 am.",
-          ask: "My glucose climbs from #{fmt(early.median)} to #{fmt(later.median)} between " \
-               "4 and 8 am. Is this dawn phenomenon, and should we adjust my basal?"
+          title: say(:title),
+          body: say(:body, a: fmt(early.median), b: fmt(later.median)),
+          ask: say(:ask, a: fmt(early.median), b: fmt(later.median))
         )
       end
 

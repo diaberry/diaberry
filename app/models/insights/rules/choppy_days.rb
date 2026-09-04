@@ -11,10 +11,9 @@ module Insights
         candidate(
           rank: 15 + days * 2,
           dot: :note,
-          title: "Some days swing hard.",
-          body: "#{days} days had high variability — worth a look at what those days shared.",
-          ask: "#{days} of my days in the last #{period} swung a lot more than the others. " \
-               "How do I find what they had in common?"
+          title: say(:title),
+          body: say(:body, n: days),
+          ask: say(:ask, n: days, period: period)
         )
       end
 

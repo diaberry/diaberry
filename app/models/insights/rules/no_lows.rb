@@ -10,8 +10,8 @@ module Insights
           rank: 5,
           dot: :good,
           group: :lows,
-          title: "No lows in this period.",
-          body: "Nothing under #{fmt(context.low)} #{unit}."
+          title: say(:title),
+          body: say(:body, low: fmt(context.low), unit: unit)
         )
       end
     end

@@ -20,6 +20,7 @@ class PatternsController < ApplicationController
     return unless stale?(etag: [ @window.to_params, unfiltered_stats.filter_map(&:updated_at).max,
                                  previous_stats.filter_map(&:updated_at).max,
                                  DayTag.maximum(:updated_at), Question.maximum(:updated_at),
+                                 PatternMute.maximum(:updated_at),
                                  Current.user.updated_at, Current.user.counts_carbs?,
                                  @hidden_tags, selected_weekdays,
                                  params[:mode].to_s, @period.open?,
@@ -32,7 +33,7 @@ class PatternsController < ApplicationController
 
     @context = build_context
     @tldr = Insights::Tldr.new(@context)
-    @insights = Insights::Engine.for(@context)
+    @insights = Insights::Engine.for(@context, mutes: PatternMute.active_keys)
     @asked = Question.pluck(:text)
 
     @day_parts = Patterns::DayParts.new(@context.readings, low: low, high: high).parts

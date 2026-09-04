@@ -19,14 +19,17 @@ module Insights
       Rules::OvernightLows
     ].freeze
 
-    def self.for(context, limit: LIMIT) = new(context).top(limit)
+    def self.for(context, limit: LIMIT, mutes: {}) = new(context, mutes: mutes).top(limit)
 
-    def initialize(context)
+    # `mutes` is `{ [rule, subject] => date }` from `PatternMute.active_keys`.
+    # One query for thirteen rules, and the report passes none.
+    def initialize(context, mutes: {})
       @context = context
+      @mutes = mutes || {}
     end
 
     def candidates
-      @candidates ||= RULES.filter_map { it.new(@context).call }
+      @candidates ||= from_rules.reject { muted?(it) }
     end
 
     # Two insights that say the same thing about lows would be one insight said
@@ -38,5 +41,14 @@ module Insights
     end
 
     def top(limit = LIMIT) = deduplicated.first(limit)
+
+    private
+
+    def from_rules = RULES.filter_map { it.new(@context).call }
+
+    # Dropped before deduplication, so muting the lows-on-n-days row lets the
+    # overnight-lows row through rather than silencing the whole group
+    # (SPEC §8.4.2).
+    def muted?(candidate) = @mutes.key?([ candidate.rule, candidate.subject.to_s ])
   end
 end

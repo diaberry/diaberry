@@ -1,13 +1,22 @@
 require "test_helper"
 
 class Insights::EngineTest < ActiveSupport::TestCase
-  def candidate(rule, rank, group: nil)
-    Insights::Candidate.new(rule: rule, rank: rank, tone: :note, title: rule, body: "", group: group)
+  def candidate(rule, rank, group: nil, subject: "")
+    Insights::Candidate.new(rule: rule, rank: rank, tone: :note, title: rule, body: "",
+                            group: group, subject: subject)
   end
 
   def engine_with(candidates)
     engine = Insights::Engine.new(nil)
     engine.define_singleton_method(:candidates) { candidates }
+    engine
+  end
+
+  # Muting happens between the rules and the deduplication, so these build a
+  # real engine and stub only what the rules returned.
+  def engine_over(candidates, mutes: {})
+    engine = Insights::Engine.new(nil, mutes: mutes)
+    engine.define_singleton_method(:from_rules) { candidates }
     engine
   end
 
@@ -49,6 +58,39 @@ class Insights::EngineTest < ActiveSupport::TestCase
     # SPEC §9 lists thirteen.
     assert_equal 13, Insights::Engine::RULES.length
     assert_equal Insights::Engine::RULES.uniq.length, Insights::Engine::RULES.length
+  end
+
+  # ---- Ignore (SPEC §8.4.2) ---------------------------------------------
+
+  test "a muted pattern is not offered" do
+    engine = engine_over([ candidate("low_days", 64), candidate("runs_high", 30) ],
+                         mutes: { [ "low_days", "" ] => Current.today + 90 })
+
+    assert_equal [ "runs_high" ], engine.top.map(&:title)
+  end
+
+  test "muting one subject leaves the same rule about another alone" do
+    engine = engine_over([ candidate("time_of_day_highs", 40, subject: "afternoon"),
+                           candidate("time_of_day_highs", 30, subject: "evening") ],
+                         mutes: { [ "time_of_day_highs", "afternoon" ] => Current.today + 90 })
+
+    assert_equal 1, engine.top.length
+    assert_equal "evening", engine.top.first.subject
+  end
+
+  test "muting is done before deduplication, so a group's second-best gets its turn" do
+    engine = engine_over([ candidate("low_days", 64, group: :lows),
+                           candidate("overnight_lows", 45, group: :lows) ],
+                         mutes: { [ "low_days", "" ] => Current.today + 90 })
+
+    assert_equal [ "overnight_lows" ], engine.top.map(&:title),
+                 "the muted row must not take its group down with it"
+  end
+
+  test "no mutes at all is the report's case, and costs nothing" do
+    engine = Insights::Engine.new(nil, mutes: nil)
+
+    assert_equal({}, engine.instance_variable_get(:@mutes))
   end
 
   test "a data-quality warning outranks most of what it would undermine" do
