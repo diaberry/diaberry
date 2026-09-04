@@ -29,3 +29,47 @@
 
 en:
   hello: "Hello world"
+
+  # Every sentence the Patterns tab says lives here, under `patterns.*`, and
+  # nowhere else (SPEC §9). A copy-laws test reads this subtree for the
+  # forbidden words — no adjective about the person, and never a grade — so a
+  # string built in Ruby is a string the law cannot see.
+  patterns:
+    tldr:
+      seal_label: "How this period compares"
+      lead:
+        cv_down: "Steadier than %{cmp}"
+        cv_up: "More up and down than %{cmp}"
+        tir_up: "More time in range than %{cmp}"
+        tir_down: "Less time in range than %{cmp}"
+        low_down: "Fewer lows than %{cmp}"
+        low_up: "More time low than %{cmp}"
+        same: "About the same as %{cmp}"
+      lows:
+        none: ", with no lows at all."
+        moved_but: ", but your lows moved to %{when}."
+        moved_and: ", and your lows moved to %{when}."
+        still_but: ", but your lows are still in %{when}."
+        still_and: ", and your lows are still in %{when}."
+        spread: ", and your lows are spread through the day."
+      facts:
+        first: "%{tir}% of the last %{period} in range, %{move} on the period before."
+        move_up: "up %{n}"
+        move_down: "down %{n}"
+        move_level: "about level"
+        none: "Nothing under %{low} %{unit}."
+        one: "The one low was between %{span}."
+        all: "All %{n} lows between %{span}."
+        some_one: "One of your %{n} lows was between %{span}."
+        some: "%{k} of your %{n} lows were between %{span}."
+      cant_say:
+        headline: "We can't say much about this period: your sensor was off %{off}% of the time."
+        facts: "Everything below is built on the days we could see."
+      no_before:
+        headline: "Nothing to compare this period with yet."
+        facts: "%{tir}% of the last %{period} in range."
+      bars:
+        tir: "Time in range"
+        low: "Time low"
+        cv: "Ups and downs"
+      variability_hover: "How much your glucose swings; the same number as Ups and downs on the card"

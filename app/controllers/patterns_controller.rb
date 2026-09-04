@@ -14,7 +14,11 @@ class PatternsController < ApplicationController
     # revalidates on every visit (never_store_health_data) — so an ETag turns
     # each unchanged revisit into a 304 instead of a 26k-row scan (SPEC §11.6).
     # Questions are in the key because "Ask about this" flips to "Added".
+    # The period before is in the key as well as the period itself: the card
+    # and the rail's delta chips both render it, and a row that moved there
+    # would otherwise come back as a 304 with the version before it (SPEC §11.6).
     return unless stale?(etag: [ @window.to_params, unfiltered_stats.filter_map(&:updated_at).max,
+                                 previous_stats.filter_map(&:updated_at).max,
                                  DayTag.maximum(:updated_at), Question.maximum(:updated_at),
                                  Current.user.updated_at, Current.user.counts_carbs?,
                                  @hidden_tags, selected_weekdays,
@@ -26,6 +30,7 @@ class PatternsController < ApplicationController
     @stats = unfiltered_stats.reject { @hidden_days.include?(it.day) }
 
     @context = build_context
+    @tldr = Insights::Tldr.new(@context)
     @insights = Insights::Engine.for(@context)
     @asked = Question.pluck(:text)
 
@@ -80,13 +85,21 @@ class PatternsController < ApplicationController
 
   def build_context
     Insights::Context.new(window: @window, dates: @dates, stats: @stats, low: low, high: high,
-                          units: units, previous: previous_aggregate)
+                          units: units, previous: previous_aggregate,
+                          previous_stats: previous_stats)
+  end
+
+  # One query for the period before, serving both the rail's delta chips and
+  # the card's own comparison — the aggregate is built from these rows rather
+  # than fetching them again (SPEC §11.2).
+  def previous_stats
+    @previous_stats ||= begin
+      previous = @window.previous
+      DayStat.between(previous.start_date, previous.end_date).to_a
+    end
   end
 
   def previous_aggregate
-    @previous_aggregate ||= begin
-      previous = @window.previous
-      Glucose::Aggregate.for_window(previous)
-    end
+    @previous_aggregate ||= Glucose::Aggregate.for_window(@window.previous, stats: previous_stats)
   end
 end

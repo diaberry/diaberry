@@ -1318,12 +1318,79 @@ Right rail: same tiles, computed for this single day ("Insulin that day").
 Same window control as the diary. Reads raw readings for the window (≤ 92 days) once, plus `day_stats`.
 
 1. **Hidden-tag filter:** "Hide these days" (see 4 below) adds `hide[]=Tag` params. Active filters render as removable chips at the top ("Sick days hidden ✕"). All sections on this screen **except** "What your tags explain" compute over the filtered day set; the rail too.
-2. **Insights list:** top card, up to 3 insights from the engine (§9), each a dot + bold claim + quiet detail, plus an **"Ask about this"** link when the insight has an `ask` template — clicking creates a `Question` (idempotent; label flips to "Added to my questions").
+1b. **The TLDR card (§8.4.1):** the first thing on the tab, above the insights and carrying no section header of its own — it reads as the answer, not as a section.
+2. **Insights list:** under the SectionRule *What's true right now*, up to 3 insights from the engine (§9), each a dot + bold claim + quiet detail, plus an **"Ask about this"** link when the insight has an `ask` template — clicking creates a `Question` (idempotent; label flips to "Added to my questions").
 3. **Your day, in four parts:** Night 12 am–6 am, Morning 6–12, Afternoon 12–6, Evening 6–12. Tile per part: label, hours, big TIR% (green ≥70, else coral/violet by dominant excursion, butter background when off-target), note "mostly in range" / "runs low" / "runs high".
 4. **Your week:** 7 bars (Mon…Sun), height = TIR% for that weekday across the window, colored by the same rule; % above each bar.
 5. **What your tags explain:** for every tag used in the window: chip + "{n} days", **TIR on tagged days** vs "{x}% on the other days", colored green/orange by direction, and the **Hide these days / Show these days** toggle → updates `hide[]`. Empty state: *"Tag a few days in your diary and this is where you will see what they explain."*
 6. **Hour by hour:** mode pills **Usual range** (p10–90 + p25–75 + median) / **Full range** (adds p0–100 layer); Mon–Sun toggle chips filter which weekdays feed the slots (at least one always on). 48-slot layered bar chart per §4.5 with target band, axis labels at low/high/13.9 (2.2× taller and label-free on a phone, per §8.3). Hovering a slot opens the card above it: time span, median (bold green), "usually X to Y" or "lowest X, highest Y". Dragging a finger across it does the same by looking up the slot under the finger, and under 860px that card is a bar across the top of the plot rather than a floating one — laid over the plot, so the chart does not move out from under the finger reading it. Footnote "{period} in view".
 7. **Right rail with delta chips (§8.6):** on this tab each tile shows its ± chip vs the previous window, hover/tap opens the explainer tooltip with the recommendation text ("+4 against the 2 weeks before, when it was 68%. Better. Aim for 70% or more." etc.).
+
+#### 8.4.1 The TLDR card
+
+The tab used to open straight into the pattern list, which is correct and asks the reader to assemble the summary themselves. It now opens with one card that answers *how am I doing?* in three lines, with the pattern list underneath it as the detail.
+
+Left to right: the **seal** (the Diaberry mark as a small medal, tinted by state), a one-word **pill** on its lower edge, the **headline** and **facts** line, and **three bars**. `Insights::Tldr`, rendered by `patterns/_tldr` and `patterns/_seal`.
+
+**There is no score.** An earlier design put a number out of a hundred in a ring. A grade is a judgment about a person, it invites them to feel bad about a number they cannot directly move, and it hides which input changed. The card communicates a *direction*, and the clinical numbers appear as facts underneath rather than as ingredients of a grade.
+
+**Inputs.** Two `day_stats` aggregates — the selected period (filtered, as every section on this tab is) and `Window#previous` — plus both windows' `hourly` columns (§3.7) for the lows. No raw readings on either side (§11.2). The card is not rendered when the period holds no readings; the tab's existing empty panel stands.
+
+```
+Δtir = A.tir − P.tir      Δlow = A.pct_low_total − P.pct_low_total      Δcv = A.cv − P.cv
+```
+
+**State**, from three thresholds rather than a composite (`Insights::Thresholds`, §9). A weighted sum can say CHANGE because the sensor was off, and nobody can explain it:
+
+```
+good = Δtir ≥ +3 || Δlow ≤ −2 || Δcv ≤ −4
+bad  = Δtir ≤ −3 || Δlow ≥ +2 || Δcv ≥ +4
+
+:cant_say    when sensor wear < 70% or fewer than 7 days with data
+:no_before   when the previous window holds nothing
+:change      when bad          (bad is tested before good: more lows must not be hidden
+:improvement when good          by a rise in time in range)
+:stable      otherwise
+```
+
+A nil CV (no readings on one side) is a delta of zero: a number that is missing has not moved.
+
+| state | seal | pill |
+|---|---|---|
+| improvement | `--green-500` | IMPROVEMENT |
+| stable | `--ink-400` | STABLE |
+| change | `--status-amber` | CHANGE |
+| cant_say | `--ink-400` | **none** |
+| no_before | `--ink-400` | **none** |
+
+Three states, none of them negative. There is deliberately no "worse" or "off track": when things move the wrong way the card says something is *changing* and points at what changed, which is also the only actionable framing. The pill is uppercased in CSS, so the model holds `Improvement`.
+
+**The headline** is a lead plus a lows clause. The lead is whichever input **crossed** its threshold by the largest multiple of it (`|Δ| / threshold`), ties to CV, then time in range, then time low; nothing crossed reads *About the same as …*. The direction is the sign, not the goodness — a `change` whose time in range rose further than its lows did still leads with time in range, and the clause names the lows.
+
+| lead | reads |
+|---|---|
+| CV down / up | *Steadier than …* / *More up and down than …* |
+| TIR up / down | *More time in range than …* / *Less time in range than …* |
+| low down / up | *Fewer lows than …* / *More time low than …* |
+| none | *About the same as …* |
+
+**The lows clause** reads `hourly`, both periods. A day is a low day when its vector holds a reading below range, and its **part** (§9's four parts) is the part holding most of them, ties to the earlier part. The same definition serves both periods, so *moved to* compares like with like and the previous period is never read raw. With no low days: *, with no lows at all.* With at least half the low days in one part: *, but/and your lows moved to / are still in the night.* — *but* only in `improvement`, and *moved to* unless the previous period had two or more low days in that same part. Otherwise: *, and your lows are spread through the day.*
+
+**The facts line** is one line of real numbers: *"68% of the last 2 weeks in range, up eight on the period before."* (*about level* under one point) followed by where the lows were — *Nothing under 3.9 mmol/L.* / *The one low was between midnight and six.* / *All three lows between …* / *One of your four lows was between …* / *Four of your six lows were between …*. `cant_say` replaces both lines: *We can't say much about this period: your sensor was off 45% of the time.* and *Everything below is built on the days we could see.* `no_before` reads *Nothing to compare this period with yet.* and drops the facts line's comparison clause.
+
+**The bars** are the three inputs, each on its own scale so a bar is readable rather than proportional to nothing:
+
+| bar | value | track filled by | fill |
+|---|---|---|---|
+| Time in range | `A.tir` | the percentage itself | `--green-500` |
+| Time low | `A.pct_low_total` | ten points fills it | `--coral-500` |
+| Ups and downs | `A.cv` | sixty points fills it | `--blue-500` |
+
+Widths are clamped to 2–100% and drawn as SVG attributes, like every other bar in the app (the CSP has no `unsafe-inline`). The delta reads `↑n` / `↓n`, or `—` under one point; green in the good direction, `--status-amber` against it, `--ink-300` when flat. Every delta is `—` in `no_before`, and a bar with no number reads `—`.
+
+**Ups and downs**, not "steadiness" or "variability": *Steadiness ↑3* in amber reads backwards, and *variability* means nothing to most people. The rail keeps the clinical word and says on hover that it is the same number.
+
+The card is fluid — headline and bars both grow with the window. Below ~1180px the bars wrap onto their own row and are indented 132px so they line up with the headline rather than with the seal.
 
 ### 8.5 Appointments
 
@@ -1672,6 +1739,8 @@ The Profile chips in *Where my data comes from* are the only thing that changes 
 ## 9. Insights catalogue
 
 `Insights::Engine.for(window, hidden_tags:)` runs every rule, collects candidates `{rank:, dot:, title:, body:, ask: (nullable)}`, returns the **top 3 by rank**. All copy is plain-words, second person, no jargon. Percent/window figures are always the *filtered* window (hidden tags excluded).
+
+**Every number the tab is decided by lives in `Insights::Thresholds`** — the card's three points of time in range, two of time low and four of CV; the 70% sensor wear and seven days under which the card says it cannot tell; a verdict's three points and 90% interval; how long an ignored pattern stays ignored; and each lever's own gate (§8.4). A threshold hidden in a rule body is one nobody can find and nobody can tune, so there are none. `Insights::Words` holds what the sentences interpolate — number words nought to twelve for anything read as a sentence, digits for a readout — and `Insights::Stats` the mean, median and seeded bootstrap interval behind a verdict (§8.4.3).
 
 The core five rules (keep the exact copy patterns):
 

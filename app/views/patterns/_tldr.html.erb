@@ -1,0 +1,25 @@
+<%# The answer, not a section: the card carries no header of its own and the
+    pattern list underneath it is the detail (SPEC §8.4.1). %>
+<div class="tldr">
+  <%= render "patterns/seal", tldr: tldr %>
+
+  <div class="tldr__say">
+    <span class="tldr__headline"><%= tldr.headline %></span>
+    <span class="tldr__facts"><%= tldr.facts %></span>
+  </div>
+
+  <div class="tldr__bars">
+    <% tldr.bars.each do |bar| %>
+      <div class="tldr-bar">
+        <div class="tldr-bar__head">
+          <span class="tldr-bar__label"><%= bar.label %></span>
+          <span class="tldr-bar__read">
+            <span class="tldr-bar__value"><%= bar.value %></span>
+            <span class="tldr-bar__delta tldr-bar__delta--<%= bar.tone %>"><%= bar.delta %></span>
+          </span>
+        </div>
+        <span class="tldr-bar__track"><%= pill_bar bar.width, bar.fill, height: 5 %></span>
+      </div>
+    <% end %>
+  </div>
+</div>

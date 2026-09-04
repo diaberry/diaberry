@@ -337,4 +337,96 @@ class PatternsTest < ActionDispatch::IntegrationTest
     get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
     assert_response :success
   end
+
+  # ---- the TLDR card (SPEC §8.4.1) -------------------------------------
+
+  test "the card opens the tab, before the pattern list and with no header of its own" do
+    seed(days_back(28), flat(120))
+
+    get patterns_path
+
+    assert_response :success
+    assert_select ".card__body > .tldr"
+    assert_select ".tldr .tldr__pill", text: "Stable"
+    assert_select ".tldr .tldr__headline"
+    assert_select ".tldr .tldr__facts"
+    assert_select ".tldr .tldr-bar", 3
+    assert_select ".tldr .tldr-bar__label", text: "Time in range"
+    assert_select ".tldr .tldr-bar__label", text: "Time low"
+    assert_select ".tldr .tldr-bar__label", text: "Ups and downs"
+    assert_select ".section-rule span", text: "What's true right now"
+  end
+
+  test "the card leads with whatever moved furthest, and names the lows" do
+    # A fortnight that ran high with a low every night, after a fortnight in
+    # range: time in range moved furthest for its own threshold, so it leads,
+    # and the clause says where the lows are.
+    seed(days_back(14), flat(200).merge((2 * 60...4 * 60).step(30).to_h { [ it, 60 ] }))
+    seed((14...28).map { TODAY - it }, flat(120))
+
+    get patterns_path
+
+    assert_select ".tldr__pill", text: "Change"
+    assert_select ".tldr__headline",
+                  text: "Less time in range than the 2 weeks before, and your lows moved to the night."
+    assert_select ".tldr__facts", text: /in range, down 100 on the period before\./
+    assert_select ".tldr__facts", text: /All 14 lows between midnight and six\./
+  end
+
+  test "with the sensor mostly off the card says so and shows no word" do
+    # Four readings a day: the interval detector still says five minutes, so
+    # sensor wear is about one percent.
+    seed(days_back(14), { 0 => 120, 300 => 120, 700 => 120, 1100 => 120 })
+
+    get patterns_path
+
+    assert_select ".tldr"
+    assert_select ".tldr__pill", false, "there is no word to say over data we did not see"
+    assert_select ".tldr__headline", text: /We can't say much about this period/
+    assert_select ".tldr__facts", text: "Everything below is built on the days we could see."
+    assert_select ".tldr .tldr-bar", 3
+  end
+
+  test "a first period has nothing before it and says so" do
+    seed(days_back(14), flat(120))
+
+    get patterns_path
+
+    assert_select ".tldr__pill", false
+    assert_select ".tldr__headline", text: /Nothing to compare this period with yet/
+    assert_select ".tldr .tldr-bar__delta", text: "—", count: 3
+  end
+
+  test "the seal is one accessible image, tinted by state" do
+    seed(days_back(28), flat(120))
+
+    get patterns_path
+
+    assert_select ".tldr__seal-svg[role=img][aria-label=Stable]"
+    assert_select ".tldr__seal-svg circle[fill=?]", "var(--ink-400)"
+  end
+
+  test "a day that moved in the period before breaks the etag, so the card cannot go stale" do
+    seed(days_back(28), flat(120))
+
+    get patterns_path
+    etag = response.headers["ETag"]
+    assert_response :success
+
+    travel 1.hour
+    seed([ TODAY - 20 ], flat(60))   # a day in the previous fortnight, not this one
+
+    get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :success
+  end
+
+  test "the rail's Variability tile says where the card's third bar came from" do
+    seed(days_back(28), flat(120))
+
+    get patterns_path
+
+    assert_select ".rail-tile__label[title=?]",
+                  "How much your glucose swings; the same number as Ups and downs on the card",
+                  text: "Variability"
+  end
 end

@@ -86,7 +86,10 @@
   <% end %>
 
   <div class="rail-tile">
-    <span class="rail-tile__label">Variability</span>
+    <%# The card calls this "Ups and downs", because "Steadiness ↑3" in amber
+        reads backwards and "variability" means nothing to most people. The
+        rail keeps the clinical word and says so on hover (SPEC §8.4.1). %>
+    <span class="rail-tile__label" title="<%= t("patterns.tldr.variability_hover") %>">Variability</span>
     <span class="rail-tile__value">
       <span class="rail-tile__number <%= rail.cv_good? ? "rail-tile__number--green" : "rail-tile__number--warn" %>">
         <%= rail.cv || "—" %></span>

@@ -38,6 +38,7 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     visit patterns_path
 
     assert_selector ".tabs a[aria-current=page]", text: "Patterns"
+    assert_text "What\'s true right now"
     assert_text "Your day, in four parts"
     assert_text "Your week"
     assert_text "What your tags explain"
@@ -224,5 +225,37 @@ class ReadingPatternsTest < ApplicationSystemTestCase
         }))
       }
     JS
+  end
+
+  # ---- the TLDR card (SPEC §8.4.1) -------------------------------------
+
+  test "the card answers how the period went in one word and three bars" do
+    visit patterns_path
+
+    assert_selector ".tldr"
+    assert_includes [ "IMPROVEMENT", "STABLE", "CHANGE" ], find(".tldr__pill").text
+    assert_selector ".tldr__headline", text: /the 2 weeks before/
+    assert_equal [ "Time in range", "Time low", "Ups and downs" ],
+                 all(".tldr-bar__label").map(&:text)
+    # visible: :all — Capybara does not count an SVG child as visible.
+    assert_equal 3, all(".tldr-bar__track .bar-svg line", visible: :all).length
+    assert all(".tldr-bar__value").all? { it.text.end_with?("%") }
+  end
+
+  test "the card sits above the pattern list and carries no section header" do
+    visit patterns_path
+
+    card = find(".tldr")
+    rule = all(".section-rule").first
+
+    assert_operator card.native.location.y, :<, rule.native.location.y
+    assert_equal "What's true right now", rule.text
+  end
+
+  test "the card and the rail agree on time in range" do
+    visit patterns_path
+
+    assert_equal "#{find('.rail-tile--tir .rail-tile__big b').text}%",
+                 first(".tldr-bar__value").text
   end
 end

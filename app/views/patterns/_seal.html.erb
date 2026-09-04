@@ -1,0 +1,35 @@
+<%# The Diaberry star as a small medal, tinted by state (SPEC §8.4.1). The one
+    shiny object on the screen is the app's own mark rather than a stock trend
+    arrow, which at this size was either forgettable or unreadable. The pill on
+    its lower edge carries the word — and is absent in the two grey states,
+    where there is no word to say. %>
+<div class="tldr__seal">
+  <svg class="tldr__seal-svg" viewBox="0 0 96 96" role="img" aria-label="<%= tldr.aria_label %>">
+    <defs>
+      <clipPath id="tldr-seal-logo"><circle cx="18" cy="18" r="14"/></clipPath>
+      <radialGradient id="tldr-seal-gloss" cx="0.34" cy="0.26" r="0.72">
+        <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.38"/>
+        <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+      </radialGradient>
+      <filter id="tldr-seal-drop" x="-40%" y="-40%" width="180%" height="180%">
+        <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#3C3228" flood-opacity="0.16"/>
+      </filter>
+    </defs>
+    <%# The white blob the disc sits in. %>
+    <path d="M48 8 C70 8 86 24 86 45 C86 66 70 82 48 82 C26 82 10 66 10 45 C10 24 26 8 48 8 Z"
+          fill="var(--white)" opacity="0.9"/>
+    <%# The real logo geometry — same circle, same off-centre star clipped at the
+        disc edge — scaled up inside the glossy ring rather than redrawn. %>
+    <g filter="url(#tldr-seal-drop)" transform="translate(48,44) scale(1.7857) translate(-18,-18)">
+      <circle cx="18" cy="18" r="14" fill="<%= tldr.seal_fill %>"/>
+      <path clip-path="url(#tldr-seal-logo)"
+            d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z"
+            fill="var(--paper)" stroke="var(--paper)" stroke-width="2.2" stroke-linejoin="round"/>
+    </g>
+    <ellipse cx="48" cy="44" rx="25" ry="25" fill="url(#tldr-seal-gloss)"/>
+  </svg>
+
+  <% if tldr.pill %>
+    <span class="tldr__pill"><%= tldr.pill %></span>
+  <% end %>
+</div>

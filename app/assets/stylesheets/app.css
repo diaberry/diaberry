@@ -2732,3 +2732,58 @@ a.th-day__date:hover{
   text-decoration-color:var(--warm-300);
 }
 .th-keep:hover{text-decoration-color:var(--green-700)}
+
+/* ------------------------------------------ Patterns 3.0 (SPEC §8.4) */
+
+/* ---- the TLDR card (SPEC §8.4.1) */
+
+/* Fluid: the headline and the bars both grow with the window rather than the
+   bars sitting at a fixed width with dead space beside them. */
+.tldr{
+  background:var(--tint-cool);border-radius:var(--radius-card);padding:22px 24px;
+  display:flex;flex-wrap:wrap;align-items:center;gap:20px}
+
+.tldr__seal{
+  position:relative;width:112px;flex:none;display:flex;flex-direction:column;
+  align-items:center;margin-top:-8px;margin-left:-13px}
+.tldr__seal-svg{width:118px;height:112px;display:block}
+
+/* The word sits on the seal's lower edge, so the mark and the verdict read as
+   one object. Uppercased here, which is why the model holds `Improvement`. */
+.tldr__pill{
+  position:absolute;left:50%;bottom:14px;transform:translateX(-50%);
+  background:var(--white);box-shadow:var(--shadow-card);border-radius:var(--radius-pill);
+  padding:5px 12px;font-size:10.5px;font-weight:600;letter-spacing:.08em;
+  text-transform:uppercase;white-space:nowrap;color:var(--ink-800)}
+
+.tldr__say{flex:1 1 320px;min-width:230px;display:flex;flex-direction:column;gap:7px}
+.tldr__headline{
+  font-size:17px;font-weight:600;color:var(--ink-800);line-height:1.4;text-wrap:pretty}
+.tldr__facts{font-size:14px;color:var(--ink-500);text-wrap:pretty}
+
+.tldr__bars{
+  flex:1 1 300px;min-width:230px;max-width:560px;display:flex;flex-direction:column;gap:12px}
+/* Below ~1180px the bars wrap onto their own row: indent them so they line up
+   with the headline instead of starting under the seal. On a phone there is no
+   room to give away, and the seal's row has already collapsed. */
+@media (max-width:1180px){.tldr__bars{margin-left:132px}}
+@media (max-width:699px){
+  .tldr{padding:18px 16px;gap:14px}
+  .tldr__bars{margin-left:0;min-width:0}
+  .tldr__say{min-width:0;flex-basis:100%}
+}
+
+.tldr-bar{display:flex;flex-direction:column;gap:5px}
+.tldr-bar__head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.tldr-bar__label{font-size:13.5px;color:var(--ink-600)}
+.tldr-bar__read{display:flex;align-items:baseline;gap:8px}
+.tldr-bar__value{font-size:14px;font-weight:600;color:var(--ink-800)}
+.tldr-bar__delta{font-size:13px}
+.tldr-bar__delta--flat{color:var(--ink-300)}
+.tldr-bar__delta--good{color:var(--green-600)}
+.tldr-bar__delta--warn{color:var(--status-amber)}
+/* White, not warm-100: the card is already tinted, so the track has to be
+   lighter than what is behind it. */
+.tldr-bar__track{
+  display:block;height:5px;background:var(--white);
+  border-radius:var(--radius-pill);overflow:hidden}

@@ -18,7 +18,7 @@ module Insights
     # readings in this shape (the report document) hands them over instead of
     # paying for the same 26k-row scan twice.
     def initialize(window:, dates:, stats:, low:, high:, units:, timezone: Current.timezone,
-                   previous: nil, readings: nil)
+                   previous: nil, previous_stats: nil, readings: nil)
       @window = window
       @dates = Array(dates)
       @stats = Array(stats)
@@ -27,6 +27,7 @@ module Insights
       @units = units
       @timezone = timezone
       @previous = previous
+      @previous_stats = previous_stats
       @readings = readings
     end
 
@@ -35,6 +36,11 @@ module Insights
     def previous_aggregate = @previous
 
     def day_stats = @stats
+
+    # The previous window's `day_stats` rows, for the parts of the card that
+    # compare two periods hour by hour (SPEC §8.4.1). Nil in the report, which
+    # has no period before its own — every reader tolerates that.
+    def previous_stats = @previous_stats
 
     def stats_by_day = @stats_by_day ||= @stats.index_by(&:day)
 
