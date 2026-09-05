@@ -8,14 +8,14 @@ module Patterns
 
     Chip = Struct.new(:value, :label, :selected, keyword_init: true)
 
-    attr_reader :experiment, :window, :days, :source, :pattern_rule
+    attr_reader :experiment, :window, :days, :source, :pattern_rule, :back
 
     # `window`, `days`, `text` and `note` are whatever the door that opened the
     # form knew; an edit passes the experiment and takes its values instead.
     # `rule` is the pattern a run was started from, which the row keeps so the
     # two can be read together later.
     def initialize(experiment: nil, window: nil, days: nil, text: nil, note: nil,
-                   source: nil, rule: nil, running_count: 0)
+                   source: nil, rule: nil, back: nil, running_count: 0)
       @experiment = experiment
       @window = pick_window(experiment&.window || window)
       @days = pick_days(experiment&.days || days)
@@ -23,6 +23,9 @@ module Patterns
       @note = experiment&.note || note
       @pattern_rule = rule.presence
       @source = pick_source(experiment&.source || source || (@pattern_rule && "pattern"))
+      # Where to land after saving. Patterns is the default and says nothing;
+      # the other two doors name themselves so the person stays where they were.
+      @back = back.presence
       @running_count = running_count
     end
 

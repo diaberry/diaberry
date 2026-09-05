@@ -14,7 +14,8 @@
     <div class="card__body view-rise stack stack-8">
       <%= render "questions/list", questions: @questions %>
 
-      <%= render "appointment_desk/what_they_told_me", questions: @questions %>
+      <%= render "appointment_desk/what_they_told_me", questions: @questions,
+                                                       experiment_form: @experiment_form %>
 
       <% if @last_visit %>
         <%= render "appointment_desk/last_time", visit: @last_visit, questions: @questions %>

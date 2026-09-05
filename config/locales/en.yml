@@ -183,6 +183,11 @@ en:
       save_only: "Save without monitoring"
       save_and_monitor_anyway: "Save and monitor it anyway"
 
+      # Door three: the appointment desk (SPEC §8.5). Their advice becomes a
+      # measured change, with a verdict before the next visit.
+      test_what_they_told_me: "Test what they told me"
+      clinic_note: "My clinic suggested this."
+
       before: "before"
       since: "since"
       archive: "Archive it"

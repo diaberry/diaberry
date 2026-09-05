@@ -537,4 +537,127 @@ class AppointmentsTest < ActionDispatch::IntegrationTest
 
   def card_value(visit, label) = visit.snapshot.cards.find { it.label == label }&.value
   def card_unit(visit, label) = visit.snapshot.cards.find { it.label == label }&.unit
+
+  # ---- door three: test what they told me (SPEC §8.5, §8.4.3) ----------
+
+  def test_what_they_said(note)
+    post appointments_path, params: { agreed_text: note, test: "1", length: 14 }
+  end
+
+  test "the link is on the keep row, and hidden until the note has something in it" do
+    get appointment_desk_path
+
+    assert_select "#test-what-they-said", text: "Test what they told me"
+    # Beside Keep this visit, and a sibling of the note — which is what lets
+    # CSS alone decide whether it shows.
+    assert_select ".keep-form__actions #test-what-they-said"
+    assert_select ".keep-form__actions #keep-visit"
+    # Whether it shows is CSS on the note's own placeholder state: the server
+    # cannot know what is half-typed, and a round trip to find out would be one.
+    assert_select ".keep-form__note[placeholder]"
+  end
+
+  test "it does not keep the visit; it opens the form under the note" do
+    assert_no_difference "Appointment.count" do
+      test_what_they_said("Try 20 minutes of pre-bolus at breakfast. Come back in three months.")
+    end
+
+    assert_redirected_to appointment_desk_path(length: 14, experiment: "new")
+    follow_redirect!
+
+    assert_select ".keep-form__experiment .exp-form"
+    assert_select ".exp-form input[name=?][value=?]", "experiment[text]",
+                  "Try 20 minutes of pre-bolus at breakfast"
+    assert_select ".exp-form input[name=?][value=?]", "experiment[note]",
+                  "My clinic suggested this."
+    assert_select ".exp-chip.is-on span", text: "the whole day"
+    assert_select ".exp-chip.is-on span", text: "1 month"
+    assert_select "input[name=?][value=?]", "experiment[source]", "appointment"
+    assert_select "input[name=back][value=?]", "appointment_desk"
+  end
+
+  test "the note is still in the textarea when the form opens" do
+    note = "Try 20 minutes of pre-bolus at breakfast. Come back in three months."
+    test_what_they_said(note)
+    follow_redirect!
+
+    assert_select "textarea#agreed_text", text: note
+  end
+
+  test "the prefill is the first sentence, however the note is written" do
+    { "Try pre-bolusing at breakfast. And come back in three months." =>
+        "Try pre-bolusing at breakfast",
+      "Try pre-bolusing at breakfast\nCome back in three months" =>
+        "Try pre-bolusing at breakfast",
+      "  Try pre-bolusing at breakfast  " => "Try pre-bolusing at breakfast",
+      "No full stop at all" => "No full stop at all" }.each do |note, expected|
+      test_what_they_said(note)
+      follow_redirect!
+
+      assert_select ".exp-form input[name=?][value=?]", "experiment[text]", expected
+    end
+  end
+
+  test "a long first sentence is cut at seventy, with an ellipsis" do
+    # Seventy-two characters exactly: still whole.
+    exact = "a" * 72
+    test_what_they_said(exact)
+    follow_redirect!
+    assert_select ".exp-form input[name=?][value=?]", "experiment[text]", exact
+
+    test_what_they_said("b" * 73)
+    follow_redirect!
+    assert_select ".exp-form input[name=?][value=?]", "experiment[text]", "#{'b' * 70}…"
+  end
+
+  test "an empty note opens the form with nothing in it rather than erroring" do
+    test_what_they_said("")
+
+    assert_response :redirect
+    follow_redirect!
+    assert_select ".keep-form__experiment .exp-form"
+  end
+
+  test "saving from the desk stores the door and lands back on it" do
+    test_what_they_said("Try 20 minutes of pre-bolus at breakfast.")
+    follow_redirect!
+
+    assert_difference "Experiment.count", 1 do
+      post experiments_path, params: { experiment: { text: "Try 20 minutes of pre-bolus at breakfast",
+                                                     note: "My clinic suggested this.",
+                                                     window: "all", days: 30,
+                                                     source: "appointment" },
+                                       back: "appointment_desk", length: 14 }
+    end
+
+    run = Experiment.sole
+    assert_equal "appointment", run.source
+    assert_equal 30, run.days
+    assert_equal "all", run.window
+    assert_equal "My clinic suggested this.", run.note
+    assert_nil run.appointment_id, "this release opens the door from the desk, where no visit exists"
+
+    assert_redirected_to appointment_desk_path(length: 14)
+    assert flash[:experiment_started]["see_it"], "the way back to the tab that answers"
+
+    follow_redirect!
+    assert_select ".experiment-line__link", text: "See it in Patterns"
+  end
+
+  test "the form is only there when it was asked for" do
+    get appointment_desk_path
+
+    assert_select ".keep-form__experiment", false
+    assert_select ".exp-form", false
+  end
+
+  test "keeping the visit still works, and does not open a form" do
+    assert_difference "Appointment.count", 1 do
+      post appointments_path, params: { agreed_text: "They said to come back in three months.",
+                                        length: 14 }
+    end
+
+    follow_redirect!
+    assert_select ".exp-form", false
+  end
 end

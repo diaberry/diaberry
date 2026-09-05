@@ -14,6 +14,9 @@
     <%= f.hidden_field :source, value: form.source %>
     <%= f.hidden_field :pattern_rule, value: form.pattern_rule %>
   <% end %>
+  <%# Where to land after saving: the door that opened this card, so nobody is
+      moved off the page they were reading (SPEC §8.4.3). %>
+  <%= hidden_field_tag :back, form.back, id: nil if form.back %>
 
   <span class="exp-form__label"><%= form.label %></span>
 
@@ -63,7 +66,8 @@
   <div class="exp-form__buttons">
     <%= f.submit form.submit, class: "pill pill--primary" %>
     <%= link_to t("patterns.experiments.cancel"),
-          patterns_path(patterns_params(experiment: (form.experiment&.id), edit: nil)),
+          (form.back == "appointment_desk" ? appointment_desk_path :
+             patterns_path(patterns_params(experiment: (form.experiment&.id), edit: nil))),
           class: "exp-form__cancel" %>
   </div>
 

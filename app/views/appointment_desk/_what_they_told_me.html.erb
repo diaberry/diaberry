@@ -5,7 +5,10 @@
   <%= form_with url: appointments_path, class: "stack stack-3 keep-form" do |form| %>
     <%= hidden_field_tag :length, @window.days %>
     <%= hidden_field_tag :start, (@window.start_date.iso8601 unless @window.current?) %>
-    <%= text_area_tag :agreed_text, nil, class: "textarea textarea--filled keep-form__note",
+    <%# The note comes back on a bounce through "Test what they told me", so
+        what was typed is still there when the form opens under it. %>
+    <%= text_area_tag :agreed_text, flash[:agreed_text],
+          class: "textarea textarea--filled keep-form__note",
           placeholder: "What did they change, and what do you want to remember they said?",
           autocomplete: "off", aria: { label: "What they told me" } %>
 
@@ -14,6 +17,24 @@
         `_keep_button.html.erb`. %>
     <div class="row row-wrap keep-form__actions">
       <%= render "appointment_desk/keep_button", questions: questions %>
+
+      <%# Their advice becomes a measured change, with a verdict before the
+          next visit (SPEC §8.4.3). A submit on this form rather than a link:
+          the note is 🔒 and must not travel in a URL. It does not keep the
+          visit — it bounces back with the form open under it. %>
+      <%# `button_tag`, not `submit_tag`: the latter's `value:` is what it
+          renders, so naming the parameter would have replaced the label. %>
+      <%= button_tag t("patterns.experiments.test_what_they_told_me"),
+            type: "submit", name: "test", value: "1", id: "test-what-they-said",
+            class: "keep-form__test", formnovalidate: true %>
+    </div>
+  <% end %>
+
+  <%# Inline, on this page: closing the loop should not cost a navigation away
+      from the note you are still reading (SPEC §8.5). %>
+  <% if experiment_form %>
+    <div class="keep-form__experiment">
+      <%= render "patterns/experiment_form", form: experiment_form %>
     </div>
   <% end %>
 </div>

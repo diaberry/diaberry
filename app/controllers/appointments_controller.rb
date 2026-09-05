@@ -5,8 +5,18 @@ class AppointmentsController < ApplicationController
   before_action :load_window, only: :create
   before_action :load_appointment, only: [ :show, :destroy ]
 
+  # The first sentence of the note is what a run gets called. Cut at 70 with an
+  # ellipsis past 72, so a title stays a title.
+  PREFILL_CUT = 70
+  PREFILL_MAX = 72
+
   def create
     note = params[:agreed_text].to_s.strip
+    # Door three (SPEC §8.5): not a keep at all. It bounces straight back with
+    # the form open under the note, which is still in the textarea — the note
+    # is 🔒 and must never travel in a URL, so it comes back in the flash.
+    return open_experiment(note) if params[:test].present?
+
     open_questions = Question.ordered.to_a
 
     # The button is never disabled — CSS cannot undo that attribute, and the
@@ -43,6 +53,19 @@ class AppointmentsController < ApplicationController
   end
 
   private
+
+  def open_experiment(note)
+    flash[:agreed_text] = note
+    flash[:experiment_prefill] = first_sentence(note)
+    redirect_to appointment_desk_path(back_params.merge(experiment: "new"))
+  end
+
+  def first_sentence(note)
+    text = note.split(/[.\n]/).first.to_s.strip
+    text.length > PREFILL_MAX ? "#{text[0, PREFILL_CUT].strip}…" : text
+  end
+
+  def back_params = @window.to_params
 
   def load_appointment = @appointment = Appointment.find(params[:id])
 

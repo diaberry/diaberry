@@ -3051,3 +3051,16 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
 .th-open__plain:hover{border-color:var(--warm-400);color:var(--ink-800)}
 .th-open__plain--idle{
   cursor:default;border-color:var(--border-hairline);color:var(--ink-200)}
+
+/* Door three: their advice becomes a measured change (SPEC §8.5). The link
+   appears only once the note has something in it — the same sibling idiom the
+   Keep button uses, and for the same reason: `:has()` does not recalculate on
+   a value change in Chrome. */
+.keep-form__test{
+  appearance:none;background:none;border:none;padding:0;cursor:pointer;
+  font-family:inherit;font-size:14px;color:var(--green-700);
+  text-decoration:underline;text-underline-offset:3px;display:none}
+.keep-form__note:not(:placeholder-shown) ~ .keep-form__actions .keep-form__test{
+  display:inline-block}
+.keep-form__test:hover{color:var(--ink-800)}
+.keep-form__experiment{margin-top:var(--space-3)}

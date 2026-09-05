@@ -382,4 +382,59 @@ class FilingVisitsTest < ApplicationSystemTestCase
       )
     JS
   end
+
+  # ---- door three: test what they told me (SPEC §8.5, §8.4.3) ----------
+
+  test "the link appears with the note, and opens the form without leaving the page" do
+    visit appointment_desk_path
+    assert_selector ".keep-form"
+    assert_no_selector "#test-what-they-said", visible: true
+
+    fill_in "agreed_text", with: "Try 20 minutes of pre-bolus at breakfast. Come back in three months."
+    assert_selector "#test-what-they-said", visible: true, text: "Test what they told me"
+
+    despite_a_document_swap { find("#test-what-they-said") }.click
+
+    despite_a_document_swap { assert_selector ".keep-form__experiment .exp-form" }
+    # Still on the desk: the whole point of opening it inline.
+    assert_text "What they told me"
+    assert_equal "Try 20 minutes of pre-bolus at breakfast",
+                 find(".exp-form input[name='experiment[text]']").value
+    assert_equal "Try 20 minutes of pre-bolus at breakfast. Come back in three months.",
+                 find("#agreed_text").value
+    assert_selector ".exp-chip.is-on", text: "1 month"
+    assert_equal 0, Appointment.count, "it is not a keep"
+  end
+
+  test "saving from the desk stays on the desk, with the way to Patterns" do
+    visit appointment_desk_path
+    fill_in "agreed_text", with: "Try splitting the dinner bolus."
+    despite_a_document_swap { find("#test-what-they-said") }.click
+    despite_a_document_swap { assert_selector ".exp-form" }
+
+    click_on "Start watching"
+
+    assert_selector ".experiment-line", text: /Experiment started\./
+    assert_selector ".experiment-line__link", text: "See it in Patterns"
+    assert_text "What they told me"
+
+    run = Experiment.sole
+    assert_equal "appointment", run.source
+    assert_equal 30, run.days
+    assert_equal "Try splitting the dinner bolus", run.text
+    assert_equal "My clinic suggested this.", run.note
+  end
+
+  test "cancelling the form leaves the desk as it was" do
+    visit appointment_desk_path
+    fill_in "agreed_text", with: "Try splitting the dinner bolus."
+    despite_a_document_swap { find("#test-what-they-said") }.click
+    despite_a_document_swap { assert_selector ".exp-form" }
+
+    click_on "Cancel"
+
+    assert_no_selector ".exp-form"
+    assert_text "What they told me"
+    assert_equal 0, Experiment.count
+  end
 end
