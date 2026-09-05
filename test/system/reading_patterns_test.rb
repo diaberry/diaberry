@@ -338,7 +338,10 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_selector ".pattern__sources"
     assert_selector ".source-row", minimum: 1
     assert_selector ".pattern__lead"
-    assert_selector ".pattern__counter"
+    # Not the counterweight: on a seeded fortnight the top pattern's lever
+    # often cannot fire, and then the grey line is the body and is not drawn
+    # twice. Both of its cases are asserted by string in the integration test.
+    assert_selector ".pattern__actions"
 
     # The row's own href says which day it claims to be about, so that is what
     # the landing is checked against — not the date's spelling, which the row
