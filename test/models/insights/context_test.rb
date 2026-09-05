@@ -210,4 +210,186 @@ class Insights::ContextTest < ActiveSupport::TestCase
     assert_empty context.low_day_parts([ stat.reload ])
     assert_equal 0, context.low_part_tally([ stat ])[:days]
   end
+
+  # ---- what happened around a moment (SPEC §9) --------------------------
+
+  def one_unit_an_hour
+    BasalProfile.create!(starts_at: (DAY - 30).in_time_zone("UTC").beginning_of_day,
+                         source_uid: "p-#{DAY}",
+                         schedule: [ { "minutes" => 0, "rate" => 1.0 } ])
+  end
+
+  def treat(minute, **attributes)
+    Treatment.import([ { occurred_at: DAY.in_time_zone("UTC").beginning_of_day + minute.minutes,
+                         day: DAY, source_uid: "t-#{minute}-#{attributes.hash}" }
+                         .merge(attributes) ])
+  end
+
+  test "a meal is a carb entry big enough to move anything" do
+    treat(480, kind: "bolus", insulin: 4.0, carbs: 45.0)
+    treat(600, kind: "carbs", carbs: 12.0)
+    treat(700, kind: "carbs", carbs: 20.0)
+
+    ctx = context
+
+    assert_equal [ 45.0, 12.0, 20.0 ], ctx.carb_entries.map { it[:carbs] }
+    assert_equal [ 45.0, 20.0 ], ctx.meals.map { it[:carbs] }, "twenty grams is the floor"
+  end
+
+  test "the meal's bolus is the first real dose around the food, and never an SMB" do
+    treat(480, kind: "smb", insulin: 0.4)
+    treat(465, kind: "bolus", insulin: 5.0)
+    treat(480, kind: "bolus", insulin: 6.0, carbs: 50.0)
+    ctx = context
+    meal = ctx.meals.sole
+
+    assert_equal 5.0, ctx.meal_bolus(meal)[:units], "the one fifteen minutes before it"
+    assert_equal 15, ctx.prebolus_minutes(meal)
+  end
+
+  test "a bolus an hour and a minute early is not the meal's bolus" do
+    treat(419, kind: "bolus", insulin: 5.0)
+    treat(480, kind: "carbs", carbs: 50.0)
+
+    ctx = context
+    assert_nil ctx.meal_bolus(ctx.meals.sole)
+    assert_nil ctx.prebolus_minutes(ctx.meals.sole)
+  end
+
+  test "an hour early exactly still counts, and so does a quarter of an hour late" do
+    treat(420, kind: "bolus", insulin: 5.0)
+    treat(480, kind: "carbs", carbs: 50.0)
+    assert_equal 60, context.prebolus_minutes(context.meals.sole)
+
+    Treatment.delete_all
+    treat(495, kind: "bolus", insulin: 5.0)
+    treat(480, kind: "carbs", carbs: 50.0)
+    assert_equal(-15, context.prebolus_minutes(context.meals.sole))
+  end
+
+  test "a dose under half a unit is not the meal's bolus either" do
+    treat(470, kind: "bolus", insulin: 0.4)
+    treat(480, kind: "carbs", carbs: 50.0)
+
+    assert_nil context.meal_bolus(context.meals.sole)
+  end
+
+  test "carbs near a moment are half an hour either side" do
+    treat(450, kind: "carbs", carbs: 20.0)
+    treat(480, kind: "carbs", carbs: 30.0)
+    treat(511, kind: "carbs", carbs: 40.0)
+    midnight = DAY.in_time_zone("UTC").beginning_of_day
+
+    ctx = context
+    assert_in_delta 50.0, ctx.carbs_near(midnight + 480.minutes), 0.001
+    assert_in_delta 0.0, ctx.carbs_near(midnight + 700.minutes), 0.001
+  end
+
+  test "a bolus with grams around it covered a meal; one without corrected something" do
+    treat(480, kind: "bolus", insulin: 6.0)
+    treat(490, kind: "carbs", carbs: 50.0)
+    treat(900, kind: "bolus", insulin: 2.0)
+
+    ctx = context
+    meal, correction = ctx.boluses
+
+    assert_equal "meal", ctx.bolus_class(meal)
+    assert_equal "correction", ctx.bolus_class(correction)
+  end
+
+  test "the three meal slots are by the clock, and nothing else is a slot" do
+    ctx = context
+
+    assert_equal :breakfast, ctx.slot_of(5 * 60)
+    assert_equal :breakfast, ctx.slot_of(9 * 60 + 59)
+    assert_nil ctx.slot_of(10 * 60)
+    assert_equal :lunch, ctx.slot_of(12 * 60)
+    assert_nil ctx.slot_of(14 * 60)
+    assert_equal :dinner, ctx.slot_of(19 * 60)
+    assert_nil ctx.slot_of(21 * 60)
+    assert_nil ctx.slot_of(3 * 60)
+  end
+
+  test "a meal's rise is its peak against where it started" do
+    seed(DAY, { 465 => 120, 480 => 130, 540 => 200, 600 => 160 })
+    treat(480, kind: "carbs", carbs: 50.0)
+
+    ctx = context
+    assert_in_delta 75.0, ctx.meal_rise(ctx.meals.sole), 0.001
+  end
+
+  test "a meal with nothing measured either side has no rise" do
+    seed(DAY, { 900 => 120 })
+    treat(480, kind: "carbs", carbs: 50.0)
+
+    assert_nil context.meal_rise(context.meals.sole)
+  end
+
+  test "exercise is named by its label, or by the one fixed reason AndroidAPS sends" do
+    treat(600, kind: "temp_target", label: "Gym")
+    treat(700, kind: "temp_target", label: "Activity")
+    treat(800, kind: "override", label: "Long run")
+    treat(900, kind: "temp_target", label: "Sleep")
+    treat(1000, kind: "bolus", insulin: 4.0, label: "Walk")
+
+    labels = context.exercise_adjustments.map { it[:label] }
+
+    assert_equal [ "Gym", "Activity", "Long run" ], labels
+    assert_not_includes labels, "Sleep", "a preset called Sleep is not exercise"
+    assert_not_includes labels, "Walk", "and a bolus is not an adjustment"
+  end
+
+  test "adjustments are the three kinds and nothing else" do
+    treat(600, kind: "temp_target", label: "Gym")
+    treat(700, kind: "override", label: "x")
+    treat(800, kind: "profile_switch", label: "y")
+    treat(900, kind: "bolus", insulin: 4.0)
+
+    assert_equal %w[temp_target override profile_switch], context.adjustments.map { it[:kind] }
+  end
+
+  # ---- overnight insulin ------------------------------------------------
+
+  test "overnight insulin is the basal before six plus the boluses before six" do
+    one_unit_an_hour
+    treat(120, kind: "bolus", insulin: 2.0)
+    treat(700, kind: "bolus", insulin: 5.0)
+
+    # Six hours at one unit an hour, plus the one dose inside the window.
+    assert_in_delta 8.0, context.overnight_insulin(DAY), 0.01
+  end
+
+  test "an SMB in the night counts: it is insulin the person did not ask for" do
+    one_unit_an_hour
+    treat(180, kind: "smb", insulin: 0.6)
+
+    assert_in_delta 6.6, context.overnight_insulin(DAY), 0.01
+  end
+
+  test "a zero temp basal in the night takes the basal with it" do
+    one_unit_an_hour
+    treat(0, kind: "temp_basal", rate: 0.0, duration_min: 180.0, automatic: true)
+
+    assert_in_delta 3.0, context.overnight_insulin(DAY), 0.01
+  end
+
+  test "with no profile at all there is no basal to count" do
+    treat(120, kind: "bolus", insulin: 2.0)
+
+    assert_in_delta 2.0, context.overnight_insulin(DAY), 0.01
+  end
+
+  test "profiles are read once for the period, not once a day" do
+    one_unit_an_hour
+    ctx = context
+
+    queries = 0
+    subscription = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+      queries += 1 if payload[:sql].to_s.include?('FROM "basal_profiles"')
+    end
+    @window.to_a.each { ctx.overnight_insulin(it) }
+    ActiveSupport::Notifications.unsubscribe(subscription)
+
+    assert_equal 1, queries
+  end
 end

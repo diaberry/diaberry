@@ -11,6 +11,8 @@ module Insights
 
     PART_HOURS = DAY_WINDOWS.map { (it[:from]...it[:to]) }.freeze
 
+    OVERNIGHT_MINUTES = 6 * 60
+
     CHOPPY_CV = 40.0
     GOOD_TIR = Glucose::Aggregate::GOOD_TIR
 
@@ -76,8 +78,13 @@ module Insights
     # filters it in Ruby. This replaced the boluses-only query: the levers need
     # carbs, temp basals and adjustments too, and four queries for one period
     # would be four (SPEC §11.2).
-    def treatments
-      @treatments ||= @dates.empty? ? [] : load_treatments
+    # Two views of one load: the rules read plain hashes, and `Charts::BasalPath`
+    # needs the rows themselves. Neither is a second query.
+    def treatments = @treatments ||= treatment_records.map { as_hash(it) }
+
+    def treatment_records
+      @treatment_records ||= @dates.empty? ? [] :
+        Treatment.where(day: @dates).order(:day, :occurred_at).to_a
     end
 
     # BOLUS_KINDS, not "bolus" alone: on a looping pump SMBs are insulin too,
@@ -92,6 +99,92 @@ module Insights
     # Any treatment carrying grams. Most food arrives as a meal bolus with a
     # carb count rather than as a carbs-only entry (SPEC §5.6).
     def carb_entries = @carb_entries ||= treatments.select { it[:carbs].to_f.positive? }
+
+    # A meal is a carb entry big enough to move anything.
+    def meals = @meals ||= carb_entries.select { it[:carbs] >= Thresholds::MEAL_MIN_GRAMS }
+
+    def temp_basals = @temp_basals ||= treatments.select { it[:kind] == "temp_basal" }
+
+    # What the person told the loop to do, as against what it then did
+    # (SPEC §3.5).
+    def adjustments
+      @adjustments ||= treatments.select { Treatment::ADJUSTMENT_KINDS.include?(it[:kind]) }
+    end
+
+    # Trio sends the preset's own name in `label`, so a preset called "Sleep" is
+    # not exercise and one called "Gym" is. AndroidAPS has one fixed reason.
+    EXERCISE_LABEL = /\b(exercise|workout|gym|run|running|walk|walking|cycling|bike|swim|
+                        sport|training|activity)\b/xi
+
+    def exercise_adjustments
+      @exercise_adjustments ||= adjustments.select do |entry|
+        entry[:label].to_s.match?(EXERCISE_LABEL) ||
+          (entry[:kind] == "temp_target" && entry[:label] == "Activity")
+      end
+    end
+
+    # Whether this person logs carbs at all. Rules that lean on grams ask
+    # first, so a lever that cannot fire for them does not have to (SPEC §4.8).
+    def counts_carbs? = @counts_carbs ||= Current.user&.counts_carbs? || false
+
+    # ---- what happened around a moment -----------------------------------
+
+    # The meal's own bolus: the first real dose from an hour before the food to
+    # a quarter of an hour after it. SMBs are excluded — the loop giving itself
+    # insulin is not somebody deciding to pre-bolus.
+    def meal_bolus(meal)
+      from = meal[:at] + Thresholds::PREBOLUS_FROM_MIN.minutes
+      to = meal[:at] + Thresholds::PREBOLUS_TO_MIN.minutes
+      boluses.find do |bolus|
+        !bolus[:automatic] && bolus[:units] >= Thresholds::BOLUS_MIN_UNITS &&
+          bolus[:at] >= from && bolus[:at] <= to
+      end
+    end
+
+    # Positive means dosed before eating. Nil when no bolus can be paired with
+    # the food at all, which is its own answer.
+    def prebolus_minutes(meal)
+      bolus = meal_bolus(meal)
+      bolus && ((meal[:at] - bolus[:at]) / 60).round
+    end
+
+    # The grams logged around a moment — half an hour either side, which is as
+    # close as a hand-typed carb count and a dose ever get.
+    def carbs_near(at)
+      from = at - Thresholds::PAIR_MINUTES.minutes
+      to = at + Thresholds::PAIR_MINUTES.minutes
+      carb_entries.select { it[:at] >= from && it[:at] <= to }.sum { it[:carbs].to_f }
+    end
+
+    def bolus_class(bolus) = carbs_near(bolus[:at]).positive? ? "meal" : "correction"
+
+    # Breakfast, lunch, dinner — by the clock, because that is what a person
+    # means by them. Anything else is nil rather than forced into one.
+    SLOTS = { breakfast: (5 * 60)...(10 * 60), lunch: (11 * 60)...(14 * 60),
+              dinner: (17 * 60)...(21 * 60) }.freeze
+
+    def slot_of(minute) = SLOTS.find { |_, hours| hours.cover?(minute) }&.first
+
+    # How far a meal took them up: the peak in the three hours after it against
+    # where they were when they started. Nil when either end is unmeasured.
+    def meal_rise(meal)
+      after = readings.select { it[:at] > meal[:at] && it[:at] <= meal[:at] + 3.hours }
+      before = readings.select { it[:at] >= meal[:at] - 15.minutes && it[:at] <= meal[:at] }
+      return nil if after.empty? || before.empty?
+
+      after.max_by { it[:value] }[:value] - Stats.mean(before.map { it[:value] })
+    end
+
+    # Every unit the loop gave between midnight and six: the scheduled basal
+    # with its temp basals laid over it, plus the boluses — SMBs included,
+    # because on a looping pump they are insulin the person did not ask for.
+    def overnight_insulin(day)
+      basal = Charts::BasalPath.new(day, timezone: @timezone, profile: profile_for(day),
+                                    temp_basals: temp_basals_touching(day)).segments
+      overnight = basal.sum { overlap_units(it) }
+      overnight + boluses.select { it[:day] == day && it[:minute] < OVERNIGHT_MINUTES }
+                         .sum { it[:units].to_f }
+    end
 
     # Reuses the readings already loaded rather than asking again.
     def slots
@@ -234,14 +327,46 @@ module Insights
       PART_HOURS.index { it.cover?(minute / 60) } || 0
     end
 
-    def load_treatments
-      Treatment.where(day: @dates).order(:day, :occurred_at).map do |row|
-        { at: row.occurred_at, minute: row.minute_of_day(@timezone), day: row.day,
-          kind: row.kind, insulin: row.insulin, carbs: row.carbs, rate: row.rate,
-          duration_min: row.duration_min, label: row.label, automatic: row.automatic,
-          target_low: row.target_low, target_high: row.target_high,
-          percentage: row.percentage, indefinite: row.indefinite }
+    # The newest profile in force on that day. One query for the period, not one
+    # a day (SPEC §11.2).
+    def profile_for(day)
+      profiles.reverse.find { it.starts_at.to_date <= day }
+    end
+
+    def profiles
+      @profiles ||= BasalProfile.where(starts_at: ..@dates.last&.end_of_day)
+                                .order(:starts_at).to_a
+    end
+
+    # A temp basal that started yesterday can still be running at midnight, so
+    # the day before is loaded too — from the treatments already in hand, plus
+    # one small query for the day before the period's first.
+    def temp_basals_touching(day)
+      records = treatment_records.select do |row|
+        row.kind == "temp_basal" && (row.day == day || row.day == day - 1)
       end
+      day == @dates.first ? records + earlier_temp_basals : records
+    end
+
+    def earlier_temp_basals
+      @earlier_temp_basals ||= @dates.empty? ? [] :
+        Treatment.temp_basals.on(@dates.first - 1).chronological.to_a
+    end
+
+    # `BasalPath` hands back segments over the whole day; only the part before
+    # six counts here.
+    def overlap_units(segment)
+      from = [ segment.start_min, 0 ].max
+      to = [ segment.end_min, OVERNIGHT_MINUTES ].min
+      to > from ? segment.rate * (to - from) / 60.0 : 0.0
+    end
+
+    def as_hash(row)
+      { at: row.occurred_at, minute: row.minute_of_day(@timezone), day: row.day,
+        kind: row.kind, insulin: row.insulin, carbs: row.carbs, rate: row.rate,
+        duration_min: row.duration_min, label: row.label, automatic: row.automatic,
+        target_low: row.target_low, target_high: row.target_high,
+        percentage: row.percentage, indefinite: row.indefinite }
     end
   end
 end
