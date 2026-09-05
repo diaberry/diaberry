@@ -237,8 +237,10 @@ en:
     # none of them says "should".
     rules:
       time_of_day_highs:
-        title: "You run high %{name}."
-        body: "%{above}% above range, %{from} to %{to}."
+        # The days it was computed from, and when the meals inside the window
+        # went in on the ones that ran high against the ones that did not.
+        title: "%{k} of %{n} %{plural} ran above range, %{from} to %{to}."
+        body: "On the %{plural} that ran above range, meals were dosed %{high_phrase}; on the %{m} that stayed in range, %{ok_phrase}."
         ask: "My glucose runs high %{name} (%{above}% above range, %{from} to %{to}). What would you change?"
         counter: "%{m} %{plural} in this period stayed in range."
       low_days:

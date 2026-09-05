@@ -59,18 +59,67 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   # ---- 1. time of day highs ---------------------------------------------
 
-  test "a part of the day that runs high is named, with its hours" do
-    # every afternoon reading above range, everything else in range
-    shape = flat(120).merge((11 * 60...17 * 60).step(30).to_h { [ it, 260 ] })
-    seed(days_back(14), shape)
+  # The rewrite (SPEC §9): the title counts the days behind it, and the body
+  # compares when the window's meals were dosed on those days against the rest.
+  HIGH_AFTERNOON = (11 * 60...17 * 60).step(30).to_h { [ it, 260 ] }
+
+  # Lunch at half past twelve; the bolus lands `dosed` minutes after it, so a
+  # negative number is a pre-bolus.
+  def lunch_at(dosed)
+    [ { minute: 12 * 60 + 30, kind: "carbs", carbs: 50.0 },
+      { minute: 12 * 60 + 30 + dosed, units: 5.0 } ]
+  end
+
+  test "a part of the day that runs high counts its days, and says when the meals went in" do
+    high = days_back(8)
+    calm = days_back(14) - high
+    seed(high, flat(120).merge(HIGH_AFTERNOON), treatments: high.to_h { [ it, lunch_at(5) ] })
+    seed(calm, flat(120), treatments: calm.to_h { [ it, lunch_at(-15) ] })
 
     found = rule(Insights::Rules::TimeOfDayHighs)
 
     assert found
-    assert_equal "You run high in the afternoon.", found.title
-    assert_equal "100% above range, 11 am to 5 pm.", found.body
+    assert_equal "Eight of 14 afternoons ran above range, 11 am to 5 pm.", found.title
+    assert_equal "On the afternoons that ran above range, meals were dosed 5 minutes " \
+                 "after eating; on the six that stayed in range, 15 minutes before eating.",
+                 found.body
     assert_match(/What would you change\?/, found.ask)
-    assert_equal 100, found.rank
+    assert_equal "afternoon", found.subject
+    assert_equal "afternoons", found.window
+    assert_equal "Six afternoons in this period stayed in range.",
+                 found.evidence.counterweight
+  end
+
+  test "meals dosed the same way on both sides leave the denominator" do
+    high = days_back(8)
+    calm = days_back(14) - high
+    seed(high, flat(120).merge(HIGH_AFTERNOON), treatments: high.to_h { [ it, lunch_at(-12) ] })
+    seed(calm, flat(120), treatments: calm.to_h { [ it, lunch_at(-15) ] })
+
+    found = rule(Insights::Rules::TimeOfDayHighs)
+
+    assert_equal "Six afternoons in this period stayed in range.", found.body
+    assert_equal found.body, found.evidence.counterweight
+  end
+
+  test "too few meals to compare leaves the denominator" do
+    high = days_back(8)
+    calm = days_back(14) - high
+    seed(high, flat(120).merge(HIGH_AFTERNOON), treatments: high.to_h { [ it, lunch_at(5) ] })
+    # Two lunches on the calm side, one short of the lever's three.
+    seed(calm, flat(120), treatments: calm.first(2).to_h { [ it, lunch_at(-15) ] })
+
+    assert_equal "Six afternoons in this period stayed in range.",
+                 rule(Insights::Rules::TimeOfDayHighs).body
+  end
+
+  test "a window above range on no day of its own has nothing to open" do
+    # Fifteen of each afternoon's 72 readings above range: 21% pooled, over the
+    # trigger, and 20.8% on every single day, under the share a row needs.
+    thin = (11 * 60...(11 * 60 + 75)).step(5).to_h { [ it, 260 ] }
+    seed(days_back(14), flat(120, every: 5).merge(thin))
+
+    assert_nil rule(Insights::Rules::TimeOfDayHighs)
   end
 
   test "a day that is high for less than a fifth of a part says nothing" do

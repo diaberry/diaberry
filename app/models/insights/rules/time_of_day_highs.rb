@@ -1,19 +1,31 @@
 module Insights
   module Rules
     # 1. A part of the day that runs high.
+    #
+    # The rewrite (SPEC §9): "You run high in the afternoon" is a label, and a
+    # label is not something anyone can act on. The title counts the days it
+    # was computed from, and the body compares when the meals inside that
+    # window were dosed on the days that ran high against the days that did
+    # not — which is the one thing about an afternoon a person can move.
     class TimeOfDayHighs < Base
       THRESHOLD = 20
+      DOSING_GAP = 10  # minutes of difference worth putting in a sentence
+      LEVER_MEALS = 3
 
       def call
         return nil if worst.nil? || worst[:above] < THRESHOLD
+        # The window can be a fifth above range with no single day reaching a
+        # quarter of it. There is then nothing to open and nothing to count,
+        # and a title saying "zero of fourteen" would be worse than silence.
+        return nil if source_days.empty?
 
         candidate(
           rank: worst[:above],
           dot: :high,
           subject: worst[:name].delete_prefix("in the "),
           window: Words::EXPWIN[worst[:index]],
-          title: say(:title, **words),
-          body: say(:body, **words),
+          title: title,
+          body: body,
           ask: say(:ask, **words)
         )
       end
@@ -23,10 +35,7 @@ module Insights
       # window beside it.
       def evidence
         return nil if worst.nil?
-        ranked = candidate_days.sort_by { |share, row| [ -share, -row.day.jd ] }
-        sources(:time_of_day_highs, ranked.map(&:last),
-                counter: counterweight(days_in_window - ranked.length,
-                                       plural: Words::PLURAL[worst[:index]]))
+        sources(:time_of_day_highs, candidate_days.map(&:last), counter: counterweight_line)
       end
 
       private
@@ -37,14 +46,63 @@ module Insights
 
       def worst = @worst ||= context.day_window_stats.max_by { it[:above] }
 
-      def hours = @hours ||= (worst[:from_hour] * 60)...(worst[:to_hour] * 60)
+      def plural = Words::PLURAL[worst[:index]]
 
-      def days_in_window
-        context.readings_by_day.count { |_, readings| readings.any? { hours.cover?(it[:minute]) } }
+      def title
+        say(:title, k: Words.cap(Words.number(source_days.length)),
+                    n: Words.number(days_in_window), plural: plural,
+                    from: worst[:from], to: worst[:to])
       end
 
+      # ---- the lever --------------------------------------------------------
+
+      # Only the meals inside the window itself: what was eaten at eight has
+      # nothing to say about an afternoon.
+      def window_meals = @window_meals ||= context.meals.select { hours.cover?(it[:minute]) }
+
+      def dosing_on(days)
+        window_meals.select { days.include?(it[:day]) }
+                    .filter_map { context.prebolus_minutes(it) }
+      end
+
+      def high_dosing = @high_dosing ||= dosing_on(source_days)
+      def other_dosing = @other_dosing ||= dosing_on(other_days)
+
+      def gate_met?
+        return false if high_dosing.length < LEVER_MEALS || other_dosing.length < LEVER_MEALS
+        (Stats.median(high_dosing) - Stats.median(other_dosing)).abs >= DOSING_GAP
+      end
+
+      def body
+        return counterweight_line unless gate_met?
+
+        say(:body, plural: plural, m: Words.number(days_in_window - source_days.length),
+                   high_phrase: Words.dosing(Stats.median(high_dosing)),
+                   ok_phrase: Words.dosing(Stats.median(other_dosing)))
+      end
+
+      def counterweight_line
+        counterweight(days_in_window - source_days.length, plural: plural)
+      end
+
+      # ---- the days ---------------------------------------------------------
+
+      def hours = @hours ||= (worst[:from_hour] * 60)...(worst[:to_hour] * 60)
+
+      def days_in_window = window_days.length
+
+      def window_days
+        @window_days ||= context.readings_by_day.select { |_, readings|
+          readings.any? { hours.cover?(it[:minute]) }
+        }.keys
+      end
+
+      def source_days = @source_days ||= candidate_days.map { it.last.day }
+
+      def other_days = @other_days ||= window_days - source_days
+
       def candidate_days
-        context.readings_by_day.filter_map do |day, readings|
+        @candidate_days ||= context.readings_by_day.filter_map { |day, readings|
           inside = readings.select { hours.cover?(it[:minute]) }
           next if inside.empty?
 
@@ -54,7 +112,7 @@ module Insights
           peak = inside.max_by { |reading| [ reading[:value], -reading[:minute] ] }
           [ share, source_row(day, note: note(:window_above, pct: (share * 100).round),
                               meta: peak_meta(day, peak), focus: peak) ]
-        end
+        }.sort_by { |share, row| [ -share, -row.day.jd ] }
       end
 
       def peak_meta(day, peak)

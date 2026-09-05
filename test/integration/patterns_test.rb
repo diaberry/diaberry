@@ -667,7 +667,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
     post pattern_mutes_path, params: { rule: "time_of_day_highs", subject: "evening", length: 14 }
 
     get patterns_path
-    assert_select ".pattern__title", text: "You run high in the afternoon.", count: 1
+    assert_select ".pattern__title", text: "14 of 14 afternoons ran above range, 11 am to 5 pm.", count: 1
   end
 
   test "an ignored pattern returns when its season is up" do
