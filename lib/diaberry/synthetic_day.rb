@@ -40,7 +40,7 @@ module Diaberry
                             :document, keyword_init: true)
 
     attr_reader :day, :kind, :readings, :doses, :basal, :meals, :on_board,
-                :adjustments, :sensor_pct, :auto_pct
+                :adjustments, :sensor_pct, :auto_pct, :kit_events
 
     # How much the overnight basal creeps per day of a seeded run. Real needs
     # drift, with the seasons and with a body, and a rule that watches for it
@@ -118,6 +118,26 @@ module Diaberry
       # anything drawing from it before this point would change the readings a
       # date has always generated.
       @adjustments = build_adjustments
+      @kit_events = build_kit_events
+    end
+
+    # What the person changed about the hardware (SPEC §3.5, §9 rules 20 and
+    # 21). A pump site every third day and a sensor every tenth is roughly what
+    # the boxes say, and the rules that read them need both to happen often
+    # enough in a period to count. Keyed off the date's own number, so no draw
+    # from `@rng` moves.
+    KitEvent = Struct.new(:minute, :kind, :label, :document)
+
+    def build_kit_events
+      out = []
+      out << kit_event(480, "site_change", "Site Change") if (@index % 3).zero?
+      out << kit_event(1200, "sensor_start", "Sensor Start") if (@index % 10).zero?
+      out
+    end
+
+    def kit_event(minute, kind, event)
+      KitEvent.new(minute, kind, event,
+                   { "eventType" => event, "enteredBy" => "Trio", "synthetic" => true })
     end
 
     # The adjustments lane's material (SPEC §8.3.5, §10.5). Shaped so the lane

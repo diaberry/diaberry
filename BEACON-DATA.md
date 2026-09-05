@@ -533,13 +533,15 @@ stored as `"NA"` rather than failing. Our echo satisfies both halves.
 | `Note` | `note` |
 | `Temporary Override` | `other` |
 | `BG Check` | `other` |
-| `Sensor Start` | `other` |
-| `Site Change` | `other` |
+| `Sensor Start` | `sensor_start` |
+| `Site Change` | `site_change` |
 
 **Nothing is dropped.** An `other` treatment is stored with its `raw` document
 whole, its `eventType` as the label and a stable `source_uid`, and is handed
-back to a follower verbatim — the four that land there are simply not drawn as
-their own thing on the diary. Trio's overrides arrive as `Exercise` and land in
+back to a follower verbatim — the ones that land there are simply not drawn as
+their own thing on the diary. Two of the four listed above have since become
+kinds of their own (SPEC §5.6): a sensor start and a site change are read by the
+kit rules, and the row is otherwise unchanged — same key, same `raw`, same echo. Trio's overrides arrive as `Exercise` and land in
 `other` too, so this is the same treatment for both loops, not a Loop-shaped
 hole.
 

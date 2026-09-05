@@ -4,8 +4,13 @@ class Treatment < ApplicationRecord
   # nothing that reads a bolus, a temp basal or a note sees them.
   ADJUSTMENT_KINDS = %w[temp_target override profile_switch].freeze
 
+  # What the person changed about the hardware, as against what they told the
+  # loop to do (SPEC §3.5, §5.6). Additive in the same way: nothing that reads
+  # a bolus, a temp basal, a note or an adjustment sees them.
+  KIT_KINDS = %w[site_change sensor_start].freeze
+
   KINDS = (%w[bolus smb carbs temp_basal profile_basal note] +
-           ADJUSTMENT_KINDS + %w[other]).freeze
+           ADJUSTMENT_KINDS + KIT_KINDS + %w[other]).freeze
 
   BOLUS_KINDS = %w[bolus smb].freeze
 
@@ -15,6 +20,7 @@ class Treatment < ApplicationRecord
   scope :boluses, -> { where(kind: BOLUS_KINDS) }
   scope :temp_basals, -> { where(kind: "temp_basal") }
   scope :adjustments, -> { where(kind: ADJUSTMENT_KINDS) }
+  scope :kit_events, -> { where(kind: KIT_KINDS) }
 
   # Upsert keys must be uniform, so every row is padded to the full set.
   IMPORT_COLUMNS = %i[
@@ -39,6 +45,8 @@ class Treatment < ApplicationRecord
   def bolus? = BOLUS_KINDS.include?(kind)
 
   def adjustment? = ADJUSTMENT_KINDS.include?(kind)
+
+  def kit_event? = KIT_KINDS.include?(kind)
 
   def temporary_target? = kind == "temp_target"
 

@@ -21,4 +21,12 @@ namespace :diaberry do
     puts "reclassified #{changed} treatments"
     puts "day_stats are untouched: nothing in them reads these kinds."
   end
+
+  desc "Read every kind: other treatment again, so site changes and sensor starts already in the diary become kit events (SPEC §5.6)"
+  task reclassify_kit_events: :environment do
+    changed = Diaberry::ReclassifyAdjustments.run!(log: ->(line) { puts line },
+                                                   kinds: Treatment::KIT_KINDS)
+    puts "reclassified #{changed} treatments"
+    puts "day_stats are untouched: nothing in them reads these kinds."
+  end
 end

@@ -105,6 +105,12 @@ module Insights
 
     def temp_basals = @temp_basals ||= treatments.select { it[:kind] == "temp_basal" }
 
+    # What the person changed about the hardware (SPEC §3.5): a site change, a
+    # sensor start. Off the same one load as everything else.
+    def kit_events
+      @kit_events ||= treatments.select { Treatment::KIT_KINDS.include?(it[:kind]) }
+    end
+
     # What the person told the loop to do, as against what it then did
     # (SPEC §3.5).
     def adjustments

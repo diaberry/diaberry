@@ -103,6 +103,19 @@ namespace :dev do
         }
       end
 
+      # A pump site and a sensor, the two things that get changed by hand
+      # (SPEC §3.5). They carry no insulin and no carbs; nothing but the kit
+      # rules reads them.
+      generated.kit_events.each do |event|
+        at = midnight + event.minute.minutes
+        next if cutoff && at > cutoff
+        treatments << {
+          occurred_at: at, day: date, kind: event.kind, label: event.label,
+          source_uid: "seed-k-#{date.iso8601}-#{event.kind}",
+          raw: event.document.merge("created_at" => at.utc.iso8601(3))
+        }
+      end
+
       generated.basal.each do |segment|
         at = midnight + segment.minute.minutes
         next if cutoff && at > cutoff

@@ -57,3 +57,17 @@ once after updating. It rebuilds every day summary from the readings already on
 disk — tens of seconds at five years — and changes nothing else about them.
 Until it has run, days from before the update read as days the sensor did not
 cover, which is exactly what the screens say about them.
+
+This release also widens the `treatments` CHECK constraint a second time, so a
+site change and a sensor start can be stored as themselves rather than as
+`other`. As in 2.0, SQLite cannot alter a constraint in place: Rails rebuilds
+the table and copies every row, a few seconds on five years of data. **Take the
+usual backup first** (README, *Backups*).
+
+The migration after it reads every `kind: "other"` treatment again, so the site
+changes and sensor starts already in your diary become kit events and the two
+rules that read them (SPEC §9) can see your history rather than only what
+arrives from now on. It touches nothing else — not the times, not the keys, not
+the documents — and running it twice is harmless:
+`bin/rails diaberry:reclassify_kit_events` repeats it if the migration dies
+halfway. Your day summaries are untouched and need no recompute.

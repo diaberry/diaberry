@@ -116,6 +116,76 @@ class Diaberry::ReclassifyAdjustmentsTest < ActiveSupport::TestCase
     assert_equal after_first, Treatment.order(:occurred_at).map(&:attributes)
   end
 
+  # ---- kit events, the same pass with its own list (SPEC §5.6) ----------
+
+  def kit_as_it_was(name, minute:)
+    document = JSON.parse(Rails.root.join("test/fixtures/files/kit/#{name}.json").read)
+    { occurred_at: @midnight + minute.minutes, day: @day, kind: "other",
+      label: document["eventType"], source_uid: "old-kit-#{minute}", raw: document }
+  end
+
+  test "site changes and sensor starts are recovered from the documents already stored" do
+    Treatment.import([
+      kit_as_it_was("trio/site_change", minute: 480),
+      kit_as_it_was("loop/sensor_change", minute: 1300),
+      kit_as_it_was("aaps/insulin_change", minute: 420)
+    ])
+
+    assert_equal 3, Diaberry::ReclassifyAdjustments.run!(kinds: Treatment::KIT_KINDS)
+
+    assert_equal "site_change", Treatment.find_by(source_uid: "old-kit-480").kind
+    assert_equal "sensor_start", Treatment.find_by(source_uid: "old-kit-1300").kind
+    assert_equal "site_change", Treatment.find_by(source_uid: "old-kit-420").kind
+    assert_equal "Insulin Change", Treatment.find_by(source_uid: "old-kit-420").label,
+                 "the label is still what arrived"
+  end
+
+  # The two passes are deliberately separate: a run for one must not quietly
+  # rewrite the other's rows.
+  test "the adjustment pass leaves kit events alone, and the kit pass leaves adjustments" do
+    Treatment.import([
+      as_it_was("trio/temp_target", minute: 300),
+      kit_as_it_was("trio/site_change", minute: 480)
+    ])
+
+    assert_equal 1, Diaberry::ReclassifyAdjustments.run!
+    assert_equal "other", Treatment.find_by(source_uid: "old-kit-480").kind
+
+    assert_equal 1, Diaberry::ReclassifyAdjustments.run!(kinds: Treatment::KIT_KINDS)
+    assert_equal "site_change", Treatment.find_by(source_uid: "old-kit-480").kind
+    assert_equal "temp_target", Treatment.find_by(source_uid: "old-300").kind
+  end
+
+  test "a second kit run changes nothing" do
+    Treatment.import([ kit_as_it_was("aaps/sensor_insert", minute: 1170) ])
+    Diaberry::ReclassifyAdjustments.run!(kinds: Treatment::KIT_KINDS)
+    after_first = Treatment.order(:occurred_at).map(&:attributes)
+
+    assert_equal 0, Diaberry::ReclassifyAdjustments.run!(kinds: Treatment::KIT_KINDS)
+
+    assert_equal after_first, Treatment.order(:occurred_at).map(&:attributes)
+  end
+
+  test "day_stats are identical before and after a kit pass" do
+    GlucoseReading.import((0...288).map { |i|
+      { measured_at: @midnight + (i * 5).minutes, value_mgdl: 90 + (i % 40) * 4,
+        day: @day, source_uid: "r#{i}" }
+    })
+    Treatment.import([
+      { occurred_at: @midnight + 455.minutes, day: @day, kind: "bolus", insulin: 6.0,
+        label: "Meal Bolus", source_uid: "b455" },
+      kit_as_it_was("trio/site_change", minute: 480),
+      kit_as_it_was("trio/sensor_start", minute: 1200)
+    ])
+    DayStat.recompute(@day, user: @user)
+    before = DayStat.sole.attributes.except("updated_at")
+
+    Diaberry::ReclassifyAdjustments.run!(kinds: Treatment::KIT_KINDS)
+    DayStat.recompute(@day, user: @user)
+
+    assert_equal before, DayStat.sole.attributes.except("updated_at")
+  end
+
   # SPEC §11: nothing in day_stats reads these kinds, so a reclassified diary
   # summarises to exactly the same numbers.
   test "day_stats are identical before and after" do

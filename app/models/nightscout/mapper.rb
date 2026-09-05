@@ -256,12 +256,30 @@ module Nightscout
         adjustment = adjustment_of(event, document)
         return adjustment if adjustment
 
+        kit = kit_event_of(event)
+        return kit if kit
+
         return [ "carbs", { automatic: false } ] if event.casecmp("carb correction").zero?
         return [ "note", { automatic: false } ] if event.casecmp("note").zero?
         return [ "bolus", { automatic: false } ] if float(document["insulin"]).to_f.positive?
         return [ "carbs", { automatic: false } ] if float(document["carbs"]).to_f.positive?
 
         [ "other", { automatic: false } ]
+      end
+
+      # What the person changed about the hardware (SPEC §5.6, §9 rules 20 and
+      # 21). All three apps send Nightscout's own event names, so this is keyed
+      # on `eventType` alone as the adjustments are. "Insulin Change" is
+      # Nightscout's older name for a site change and means the same event;
+      # "Sensor Change" and "Sensor Insert" are the same start under two more
+      # names. `label` stays the eventType, so the diary shows what arrived.
+      SITE_EVENTS = [ "Site Change", "Insulin Change" ].freeze
+      SENSOR_EVENTS = [ "Sensor Start", "Sensor Change", "Sensor Insert" ].freeze
+
+      def kit_event_of(event)
+        return [ "site_change", { automatic: false } ] if SITE_EVENTS.any? { event.casecmp(it).zero? }
+        return [ "sensor_start", { automatic: false } ] if SENSOR_EVENTS.any? { event.casecmp(it).zero? }
+        nil
       end
 
       # The three adjustment kinds, or nil when this is not one of them

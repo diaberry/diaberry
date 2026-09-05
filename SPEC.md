@@ -166,7 +166,7 @@ day          date, indexed      — measured_at converted to the user's tz at in
 ```
 occurred_at   datetime — UTC; every reader filters on day first, so the composite index below is the only one it needs
 day           date, indexed (with occurred_at) — same denormalization as readings
-kind          string — enum: bolus | smb | carbs | temp_basal | profile_basal | note | temp_target | override | profile_switch | other; CHECK-constrained, since rows arrive by upsert and skip validations
+kind          string — enum: bolus | smb | carbs | temp_basal | profile_basal | note | temp_target | override | profile_switch | site_change | sensor_start | other; CHECK-constrained, since rows arrive by upsert and skip validations
 insulin       float  (nullable) — units, for bolus/smb
 carbs         float  (nullable) — grams
 rate          float  (nullable) — U/hr, for temp_basal
@@ -183,6 +183,8 @@ indefinite    boolean, default false, not null — no end time was ever set
 ```
 
 **The three adjustment kinds** — `temp_target`, `override`, `profile_switch` — are what the user told the loop to *do*, as against what the loop then did. All three arrive as ordinary treatments from all three AID apps (§5.6), and they are what the adjustments lane draws (§8.3.5). They are purely additive: `bolus?`, `boluses`, `temp_basals`, `DayStat.recompute` and both doors are untouched by them, and `Treatment.adjustments` is the only scope that selects them.
+
+**The two kit kinds** — `site_change`, `sensor_start` — are what the person changed about the hardware, and they are additive in exactly the same way: `Treatment.kit_events` is the only scope that selects them, `DayStat.recompute` and both doors are untouched, and a row keeps the `eventType` it arrived with as its label. All three apps send Nightscout's own event names, so the mapper is keyed on `eventType` alone: `Site Change` and `Insulin Change` (Nightscout's older name for the same event) are one kind, and `Sensor Start`, `Sensor Change` and `Sensor Insert` are the other. They are read by §9 rules 20 and 21 and by nothing else.
 
 - `percentage`, `target_low`, `target_high`, `timeshift_min` and `indefinite` are **not encrypted**, the same standing as `treatments.insulin` and `glucose_readings.value_mgdl`: they are already inside an at-rest-encrypted database (§6.3), and a column-level cipher on a value a chart reads every render buys nothing.
 - Changing the CHECK constraint rebuilds the table in SQLite, so it has a migration of its own and `UPGRADING.md` says to back up first.
@@ -713,6 +715,8 @@ production:
 | `Temporary Target` | `temp_target` | Trio and AndroidAPS. `target_low`/`target_high` from `targetBottom`/`targetTop`; `label` from `notes` (Trio's preset name) or `reason` (AAPS's six fixed reasons), else `"Temp Target"` |
 | `Exercise` | `override` | Trio's "Adjustment". `label` from `notes`, else `"Custom Override"`. **Nothing else travels** — no percentage, no target, even when the preset sets both. `duration >= 43200` (thirty days) is Trio's way of saying no end time: `indefinite: true`, `duration_min: nil` |
 | `Temporary Override` | `override` | Loop's presets, the rich one. `label` from `reason` (`"🌙 Sleep"` — the emoji is part of the name); `percentage` from `insulinNeedsScaleFactor × 100`; `target_low`/`target_high` from `correctionRange`. `durationType: "indefinite"` **or** an absent `duration` → `indefinite: true` |
+| `Site Change`, `Insulin Change` | `site_change` | What the person changed about the pump. `Insulin Change` is Nightscout's older name for the same event and means the same thing; both keep the `eventType` they arrived with as `label`. No insulin, no carbs, no duration |
+| `Sensor Start`, `Sensor Change`, `Sensor Insert` | `sensor_start` | The same event under three names, one per app's habit. `label` is what arrived |
 | `Profile Switch` | `profile_switch` **or** `other` | AndroidAPS only, and an adjustment only when it changes something: `duration > 0 \|\| percentage != 100 \|\| timeshift != 0`. `label` from `profile` (the customised name, `Weekend(120%,1h)`); `timeshift` arrives in **milliseconds** beside a `duration` in minutes and is stored as `timeshift_min`. `duration == 0` → `indefinite: true`. A switch that changes nothing is a settings change, not an adjustment, and stays `other` |
 | `Note` carrying `originalProfileName` | `other` | AndroidAPS's "effective profile switch" — one per profile the pump accepted. It is the echo of a switch, not something the user typed, so it must never read as a `note` and is drawn nowhere |
 | `OpenAPS Offline` | `other` | AndroidAPS's running modes (pump disconnected, suspended, open loop, LGS). Out of scope for the lane: a fact about the pump, not an instruction to the loop |

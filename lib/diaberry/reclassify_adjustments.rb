@@ -27,12 +27,17 @@ module Diaberry
                 indefinite duration_min].freeze
 
     class << self
-      def run!(log: nil)
+      # `kinds` is what the mapper is allowed to promote a row into. The kit
+      # events (SPEC §5.6) are the same job on the same rows a release later,
+      # so they pass their own list rather than growing this one — a run for
+      # adjustments must not quietly start rewriting sensor starts, and the
+      # reverse.
+      def run!(log: nil, kinds: Treatment::ADJUSTMENT_KINDS)
         timezone = Current.user&.timezone.presence || User.sole_user&.timezone.presence || "UTC"
         changed = 0
 
         Treatment.where(kind: "other").in_batches(of: BATCH) do |batch|
-          changed += apply(batch, timezone)
+          changed += apply(batch, timezone, kinds)
           log&.call("reclassified #{changed}")
         end
         changed
@@ -40,8 +45,8 @@ module Diaberry
 
       private
 
-      def apply(batch, timezone)
-        updates = batch.pluck(:id, :raw).filter_map { |id, raw| wanted(id, raw, timezone) }
+      def apply(batch, timezone, kinds)
+        updates = batch.pluck(:id, :raw).filter_map { |id, raw| wanted(id, raw, timezone, kinds) }
         return 0 if updates.empty?
 
         Treatment.transaction do
@@ -53,7 +58,7 @@ module Diaberry
       # Nil unless the mapper now reads this document as something other than
       # what the row says — which for an ordinary sensor-start note is every
       # time, so the comparison is on the fields and not on the mapper's mood.
-      def wanted(id, raw, timezone)
+      def wanted(id, raw, timezone, kinds)
         document = parse(raw)
         return nil if document.blank?
 
@@ -61,9 +66,14 @@ module Diaberry
         return nil if row.nil?
 
         attributes = FIELDS.index_with { row[it] }
-        # Nothing but an adjustment is worth rewriting: a row the mapper still
-        # reads as `other` is left exactly as it is, keys, times and all.
-        return nil unless Treatment::ADJUSTMENT_KINDS.include?(attributes[:kind])
+        # `indefinite` is NOT NULL, and a kind with no notion of an end time —
+        # a site change, a sensor start — leaves it unset. False is what that
+        # means, and what `Treatment.import` would have written.
+        attributes[:indefinite] = false if attributes[:indefinite].nil?
+        # Nothing outside the asked-for kinds is worth rewriting: a row the
+        # mapper still reads as `other` is left exactly as it is, keys, times
+        # and all.
+        return nil unless kinds.include?(attributes[:kind])
 
         [ id, attributes ]
       end

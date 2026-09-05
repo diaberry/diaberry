@@ -190,12 +190,83 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
   end
 
   test "anything else is kept as other, with the document preserved" do
+    # A Sensor Start used to land here; it has its own kind now (SPEC §5.6), so
+    # this asserts the fallback with something nothing reads.
     document = { "_id" => "x", "created_at" => "2026-08-18T08:00:00Z",
-                 "eventType" => "Sensor Start", "notes" => "new sensor" }
+                 "eventType" => "Pump Battery Change", "notes" => "AAA" }
     row = treatment(document)
 
     assert_equal "other", row[:kind]
     assert_equal document, row[:raw]
+  end
+
+  # ---- kit events (SPEC §5.6, §9 rules 20 and 21) -----------------------
+
+  test "the three names for starting a sensor are one kind" do
+    [ "Sensor Start", "Sensor Change", "Sensor Insert" ].each do |event|
+      row = treatment("_id" => event, "created_at" => "2026-08-18T08:00:00Z",
+                      "eventType" => event)
+
+      assert_equal "sensor_start", row[:kind], event
+      assert_equal event, row[:label], "the label is what arrived"
+      assert_not row[:automatic]
+    end
+  end
+
+  test "a site change and Nightscout's older name for it are one kind" do
+    [ "Site Change", "Insulin Change" ].each do |event|
+      row = treatment("_id" => event, "created_at" => "2026-08-18T08:00:00Z",
+                      "eventType" => event)
+
+      assert_equal "site_change", row[:kind], event
+      assert_equal event, row[:label]
+    end
+  end
+
+  test "a kit event keeps its whole document" do
+    document = { "_id" => "s", "created_at" => "2026-08-18T08:00:00Z",
+                 "eventType" => "Site Change", "notes" => "left arm",
+                 "enteredBy" => "loop://iPhone" }
+
+    assert_equal document, treatment(document)[:raw]
+  end
+
+  # One document per app per name, as they actually arrive (BEACON-DATA.md).
+  KIT_FIXTURES = {
+    "trio/site_change" => "site_change", "trio/sensor_start" => "sensor_start",
+    "loop/site_change" => "site_change", "loop/sensor_change" => "sensor_start",
+    "aaps/insulin_change" => "site_change", "aaps/sensor_insert" => "sensor_start"
+  }.freeze
+
+  test "every app's kit documents land on the two kinds" do
+    KIT_FIXTURES.each do |name, kind|
+      row = treatment(kit(name))
+
+      assert_equal kind, row[:kind], name
+      assert_not row[:automatic], name
+      assert_nil row[:insulin], name
+      assert_nil row[:carbs], name
+    end
+  end
+
+  test "a kit document keeps the key its own app gave it" do
+    # Loop's `syncIdentifier` survives an edit that moves `created_at`, and it
+    # is what a re-upload arrives under (SPEC §5.6).
+    assert_equal "68A3F1C2-9B7E-4D5A-1C0E-7F2200000000",
+                 treatment(kit("loop/site_change"))[:source_uid]
+    # Trio sends its UUID as `id`, which is neither `identifier` nor `_id`, so
+    # the key falls back to the time and the event — the same as every other
+    # Trio document (see the adjustment fixtures beside these).
+    assert_equal "tr-1787040000000-site-change",
+                 treatment(kit("trio/site_change"))[:source_uid]
+  end
+
+  test "a bolus that happens to mention a sensor is still a bolus" do
+    row = treatment("_id" => "b", "created_at" => "2026-08-18T08:00:00Z",
+                    "eventType" => "Meal Bolus", "insulin" => 4.5,
+                    "notes" => "after sensor change")
+
+    assert_equal "bolus", row[:kind]
   end
 
   test "a note becomes a note" do
@@ -619,6 +690,10 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
 
   def adjustment(name)
     JSON.parse(Rails.root.join("test/fixtures/files/adjustments/#{name}.json").read)
+  end
+
+  def kit(name)
+    JSON.parse(Rails.root.join("test/fixtures/files/kit/#{name}.json").read)
   end
 
   def uid(document) = Nightscout::Mapper.reading(document, timezone: "UTC")[:source_uid]
