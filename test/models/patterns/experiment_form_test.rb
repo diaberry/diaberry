@@ -88,6 +88,25 @@ class Patterns::ExperimentFormTest < ActiveSupport::TestCase
     assert_not Patterns::ExperimentForm.new(experiment: run, running_count: 5).over_limit?
   end
 
+  test "a pattern's door names itself, and the rule it came from" do
+    form = Patterns::ExperimentForm.new(window: "nights", rule: "low_days")
+
+    assert_equal "pattern", form.source
+    assert_equal "low_days", form.pattern_rule
+    assert_equal "nights", form.window
+  end
+
+  test "with no rule it is a plain one" do
+    form = Patterns::ExperimentForm.new
+
+    assert_equal "manual", form.source
+    assert_nil form.pattern_rule
+  end
+
+  test "a source the app has no door for is not taken" do
+    assert_equal "manual", Patterns::ExperimentForm.new(source: "smuggled").source
+  end
+
   test "the seventeen ideas are the design's, in the design's order" do
     ideas = Patterns::ExperimentForm.new.ideas
 

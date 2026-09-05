@@ -8,16 +8,21 @@ module Patterns
 
     Chip = Struct.new(:value, :label, :selected, keyword_init: true)
 
-    attr_reader :experiment, :window, :days
+    attr_reader :experiment, :window, :days, :source, :pattern_rule
 
     # `window`, `days`, `text` and `note` are whatever the door that opened the
     # form knew; an edit passes the experiment and takes its values instead.
-    def initialize(experiment: nil, window: nil, days: nil, text: nil, note: nil, running_count: 0)
+    # `rule` is the pattern a run was started from, which the row keeps so the
+    # two can be read together later.
+    def initialize(experiment: nil, window: nil, days: nil, text: nil, note: nil,
+                   source: nil, rule: nil, running_count: 0)
       @experiment = experiment
       @window = pick_window(experiment&.window || window)
       @days = pick_days(experiment&.days || days)
       @text = experiment&.text || text
       @note = experiment&.note || note
+      @pattern_rule = rule.presence
+      @source = pick_source(experiment&.source || source || (@pattern_rule && "pattern"))
       @running_count = running_count
     end
 
@@ -61,6 +66,8 @@ module Patterns
     def pick_window(value) = Experiment::WINDOWS.key?(value.to_s) ? value.to_s : DEFAULT_WINDOW
 
     def pick_days(value) = Experiment::LENGTHS.key?(value.to_i) ? value.to_i : DEFAULT_DAYS
+
+    def pick_source(value) = Experiment::SOURCES.include?(value.to_s) ? value.to_s : "manual"
 
     def t(key, **vars) = I18n.t("patterns.experiments.#{key}", **vars)
   end

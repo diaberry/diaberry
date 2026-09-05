@@ -8,6 +8,13 @@
     <%= hidden_field_tag key, value, id: nil %>
   <% end %>
 
+  <%# Which door this came in by, so the run remembers where it started
+      (SPEC §8.4.2). An edit does not carry them: a run cannot change doors. %>
+  <% unless form.editing? %>
+    <%= f.hidden_field :source, value: form.source %>
+    <%= f.hidden_field :pattern_rule, value: form.pattern_rule %>
+  <% end %>
+
   <span class="exp-form__label"><%= form.label %></span>
 
   <%# The hint is a span laid over the field, not a `placeholder` attribute:

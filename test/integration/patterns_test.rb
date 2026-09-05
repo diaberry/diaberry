@@ -537,6 +537,71 @@ class PatternsTest < ActionDispatch::IntegrationTest
                     "one treatments load for the period, every kind"
   end
 
+  # ---- door one: try an experiment from a pattern (SPEC §8.4.2) --------
+
+  test "try an experiment opens the form with that pattern's own part of the day" do
+    seed(days_back(14), flat(120))
+    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+
+    get patterns_path(open: "low_days")
+    link = css_select(".pattern__actions a.experiment__action--go").first
+
+    assert_equal "Try an experiment", link.text
+    assert_match(/experiment=new/, link["href"])
+    assert_match(/window=nights/, link["href"])
+    assert_match(/rule=low_days/, link["href"])
+    assert_match(/#experiments\z/, link["href"], "the anchor puts the form in view")
+  end
+
+  test "each rule pre-selects the window it is about" do
+    seed(days_back(14), flat(120))
+
+    { "low_days" => "nights",
+      "time_of_day_highs" => "afternoons",
+      "dawn_climb" => "mornings" }.each do |rule, window|
+      get patterns_path(experiment: "new", window: window, rule: rule)
+
+      assert_select ".exp-chip.is-on span", text: Experiment::WINDOWS.fetch(window)[:chip]
+      assert_select "input[name=?][value=?]", "experiment[pattern_rule]", rule
+      assert_select "input[name=?][value=?]", "experiment[source]", "pattern"
+    end
+  end
+
+  test "a run started from a pattern remembers which one" do
+    seed(days_back(14), flat(120))
+
+    post experiments_path, params: { experiment: { text: "lowering my overnight basal",
+                                                   window: "nights", days: 14,
+                                                   source: "pattern",
+                                                   pattern_rule: "low_days" }, length: 14 }
+
+    run = Experiment.sole
+    assert_equal "pattern", run.source
+    assert_equal "low_days", run.pattern_rule
+    assert_equal "nights", run.window
+  end
+
+  test "the form opened by itself is a plain one" do
+    seed(days_back(14), flat(120))
+
+    get patterns_path(experiment: "new")
+
+    assert_select "input[name=?][value=?]", "experiment[source]", "manual"
+    rule_field = css_select("input[name='experiment[pattern_rule]']").sole
+    assert rule_field["value"].blank?, "no pattern behind it"
+  end
+
+  test "an edit carries no door: a run cannot change where it came from" do
+    seed(days_back(14), flat(120))
+    run = Experiment.create!(text: "x", window: "all", days: 14, started_on: TODAY,
+                             source: "pattern", pattern_rule: "low_days")
+
+    get patterns_path(experiment: run.id, edit: run.id)
+
+    assert_select ".experiment input[name=?]", "experiment[source]", false
+    assert_select ".experiment input[name=?]", "experiment[pattern_rule]", false
+  end
+
   # ---- Ignore (SPEC §8.4.2) --------------------------------------------
 
   test "ignore takes the row away, and it stays away on reload" do

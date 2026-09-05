@@ -490,6 +490,32 @@ class ReadingPatternsTest < ApplicationSystemTestCase
                                          "coverage_since" => 100 } }.merge(overrides))
   end
 
+  test "try an experiment from a pattern lands with its own window chosen" do
+    plant_overnight_lows(4)
+    visit patterns_path
+
+    find("#pattern-low_days a.pattern__row").click
+    assert_selector ".pattern__actions"
+    # The pitch offers one too; this is the pattern's own.
+    find(".pattern__actions a", text: "Try an experiment").click
+
+    assert_selector ".exp-form"
+    assert_selector ".exp-chip.is-on span", text: "nights"
+    assert_selector ".exp-chip.is-on span", text: "2 weeks"
+    # The browser's own anchor scroll puts the form in view rather than below
+    # the fold, where the tap would have looked like it did nothing.
+    assert_match(/#experiments\z/, page.current_url)
+
+    fill_in "experiment[text]", with: "lowering my overnight basal"
+    click_on "Start watching"
+
+    assert_selector ".experiment__badge", text: "EXPERIMENT RUNNING"
+    run = Experiment.sole
+    assert_equal "pattern", run.source
+    assert_equal "low_days", run.pattern_rule
+    assert_equal "nights", run.window
+  end
+
   test "a run with an answer opens, and archiving moves it into the history" do
     archived_run
     visit patterns_path

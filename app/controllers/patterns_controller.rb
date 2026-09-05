@@ -114,7 +114,7 @@ class PatternsController < ApplicationController
   def experiment_form
     return nil unless params[:experiment] == "new"
     Patterns::ExperimentForm.new(window: params[:window], days: params[:days],
-                                 running_count: open_experiments.length)
+                                 rule: params[:rule], running_count: open_experiments.length)
   end
 
   def build_context

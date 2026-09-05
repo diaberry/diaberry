@@ -1476,7 +1476,15 @@ The disclosure is a link carrying `?open=<rule key>` in the URL — one open at 
 
 - **Ask my clinic** posts the rule's own question (`Question.add_unless_present`, idempotent) with `after=appointments`, and the redirect lands on the desk with the new row flashing (§8.5). Once it is filed the control reads *On your appointment list* and becomes a plain link to the desk — it navigates rather than filing a second copy. Every `ask` template is under the same forbidden-word test as the rest of `patterns.*`, which is why none of them says *should*.
 - **Ignore** is a `POST /pattern_mutes` carrying the rule, its subject and the whole view state, so the row goes and the period, the hidden tags and the chart's filters stay where they were (§3.22). Candidates are dropped **before deduplication**, so ignoring *Lows on four days* lets *Your lows happen while you sleep* have its turn rather than silencing the group.
-- **Try an experiment** arrives with §8.4.3.
+- **Try an experiment** opens the create card (§8.4.3) below with **this pattern's own part of the day already chosen**, and the browser's own anchor scroll puts it in view — before, the form opened below the fold and the tap looked like it had done nothing. The run keeps `source: "pattern"` and the rule it came from in `pattern_rule`, so the two can be read together later. An edit carries neither: a run cannot change which door it came in by.
+
+| rule | window the door pre-selects |
+|---|---|
+| Low days | the part of the day most of its lows fell in (§8.4.1) |
+| Overnight lows | nights |
+| Time-of-day highs | the part it is about |
+| Dawn climb | mornings |
+| everything else | the whole day |
 
 `PatternMute.maximum(:updated_at)` is in the tab's ETag: an ignored row must not come back from a cache (§11.6).
 

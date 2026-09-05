@@ -53,6 +53,15 @@
       <% end %>
     <% end %>
 
+    <%# The form opens below with this pattern's own part of the day already
+        chosen, and the browser's own anchor scroll puts it in view. %>
+    <%# The anchor goes inside the options hash: a path helper takes one. %>
+    <%= link_to t("patterns.experiments.start"),
+          patterns_path(patterns_params(experiment: "new", window: insight.window,
+                                        rule: insight.rule, all: nil, open: nil)
+                          .merge(anchor: "experiments")),
+          class: "experiment__action experiment__action--go" %>
+
     <%# Not deleting: the rule keeps running and says so again in three months
         if it is still true (SPEC §8.4.2). %>
     <%# The whole view state travels with it, so the row goes and the period,
