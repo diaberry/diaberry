@@ -615,6 +615,86 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_nil rule(Insights::Rules::OvernightInsulinTrend, length: 11)
   end
 
+  # ---- 18. exercise afterglow (wave 1, SPEC §9) -------------------------
+
+  def walk_at(minute) = [ { kind: "temp_target", minute: minute, label: "Walk" } ]
+
+  test "the low that arrives hours after the walk is counted against the days without one" do
+    walks = days_back(6)
+    quiet = days_back(14) - walks
+    # A walk at eleven and a low at four, on four of the six.
+    lows = walks.first(4)
+    seed(lows, flat(120, every: 5).merge({ 16 * 60 => 55 }),
+         treatments: lows.to_h { [ it, walk_at(11 * 60) ] })
+    seed(walks - lows, flat(120, every: 5), treatments: (walks - lows).to_h { [ it, walk_at(11 * 60) ] })
+    # One quiet day also went low in that stretch, so there is a baseline.
+    seed(quiet.first(1), flat(120, every: 5).merge({ 16 * 60 => 55 }))
+    seed(quiet.drop(1), flat(120, every: 5))
+
+    found = rule(Insights::Rules::ExerciseAfterglow)
+
+    assert found
+    assert_match(/\AIn the eight hours after exercise you went low on four of six sessions, about \w+( times)? as often as on other days\.\z/,
+                 found.title)
+    assert_equal "The low came about five hours after the start.", found.body
+    assert_equal :presets, found.group
+    assert_match(/What would you change about the exercise target\?/, found.ask)
+    assert_equal "Sessions in this period", found.evidence.lead
+    assert_equal 6, found.evidence.rows.length
+    assert_equal "Two sessions had no low after them.", found.evidence.counterweight
+  end
+
+  test "lows only ever after a session say so, rather than a ratio of nothing" do
+    walks = days_back(6)
+    lows = walks.first(4)
+    seed(lows, flat(120, every: 5).merge({ 16 * 60 => 55 }),
+         treatments: lows.to_h { [ it, walk_at(11 * 60) ] })
+    seed(walks - lows, flat(120, every: 5), treatments: (walks - lows).to_h { [ it, walk_at(11 * 60) ] })
+    seed(days_back(14) - walks, flat(120, every: 5))
+
+    assert_equal "In the eight hours after exercise you went low on four of six sessions, " \
+                 "and never on the days without one.", rule(Insights::Rules::ExerciseAfterglow).title
+  end
+
+  test "lows just as common on the quiet days are not the exercise" do
+    walks = days_back(6)
+    quiet = days_back(14) - walks
+    lows = walks.first(4)
+    seed(lows, flat(120, every: 5).merge({ 16 * 60 => 55 }),
+         treatments: lows.to_h { [ it, walk_at(11 * 60) ] })
+    seed(walks - lows, flat(120, every: 5), treatments: (walks - lows).to_h { [ it, walk_at(11 * 60) ] })
+    # Every quiet day goes low in the same stretch too.
+    seed(quiet, flat(120, every: 5).merge({ 16 * 60 => 55 }))
+
+    assert_nil rule(Insights::Rules::ExerciseAfterglow)
+  end
+
+  test "a multiple nobody can hold is said as hardly ever instead" do
+    walks = days_back(6)
+    quiet = days_back(60) - walks
+    lows = walks.first(4)
+    seed(lows, flat(120, every: 5).merge({ 16 * 60 => 55 }),
+         treatments: lows.to_h { [ it, walk_at(11 * 60) ] })
+    seed(walks - lows, flat(120, every: 5), treatments: (walks - lows).to_h { [ it, walk_at(11 * 60) ] })
+    # One low in that stretch across fifty-four quiet days: a baseline of 2%,
+    # against 67% after a walk, which is a multiple in the thirties.
+    seed(quiet.first(1), flat(120, every: 5).merge({ 16 * 60 => 55 }))
+    seed(quiet.drop(1), flat(120, every: 5))
+
+    assert_equal "In the eight hours after exercise you went low on four of six sessions, " \
+                 "and hardly ever on the days without one.",
+                 rule(Insights::Rules::ExerciseAfterglow, length: 60).title
+  end
+
+  test "three sessions are not a habit" do
+    walks = days_back(3)
+    seed(walks, flat(120, every: 5).merge({ 16 * 60 => 55 }),
+         treatments: walks.to_h { [ it, walk_at(11 * 60) ] })
+    seed(days_back(14) - walks, flat(120, every: 5))
+
+    assert_nil rule(Insights::Rules::ExerciseAfterglow)
+  end
+
   # ---- 4. toughest weekday ---------------------------------------------
 
   # The rewrite (SPEC §9): the two numbers move into the title, and the body

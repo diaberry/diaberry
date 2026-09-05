@@ -56,6 +56,14 @@ module Diaberry
       @day = day
       @index = index || day.to_time(:utc).to_i / 86_400
       @rng = SeededRandom.for_day(@index)
+      # A second stream, keyed on the date alone. The day's own `@rng` is drawn
+      # from in a fixed order and nothing may reach into it out of turn, but the
+      # walk has to be decided before the readings are built (a low six hours
+      # after it is in the curve) and chosen again when the adjustments are
+      # built last. Two draws here, once, and both places read the same answer.
+      extra = SeededRandom.new(@index * 7_919 + 13)
+      @walk_seed = extra.next_float
+      @afterglow_seed = extra.next_float
       @kind = kind || KINDS[@index % KINDS.size]
       @day_number = day_number
       build
@@ -132,7 +140,7 @@ module Diaberry
       out = []
       out << charging_override if @kind == "high" || @kind == "rocky"
       out << low_treatment_target if @kind == "lows" || @kind == "verylow"
-      out << walk_target if r > 0.6
+      out << walk_target if walk_day?
       out << sleep_override if (@index % 5).zero?
       out << cruise_override if r > 0.85
       out << weekend_profile_switch if (@index % 7) == 3
@@ -159,8 +167,22 @@ module Diaberry
       target_target(start, 60, "Low treatment", 100.0)
     end
 
+    # Late afternoon, and on a bit over half the days.
+    def walk_day? = @walk_seed > 0.45
+
+    def walk_minute = 1020 + (@walk_seed * 6).floor * 10
+
     def walk_target
-      target_target(1020 + (r * 6).floor * 10, 60, "Walk", 144.0)
+      target_target(walk_minute, 60, "Walk", 144.0)
+    end
+
+    # The low that arrives five to seven hours after a walk rather than during
+    # it, on half the days that hold one (SPEC §9 rule 18). Drawn from the
+    # date's own stream so it can be known here, before the readings are built,
+    # and again when the adjustments are.
+    def afterglow_dip
+      return nil unless walk_day? && @afterglow_seed > 0.5
+      { at: walk_minute + 300 + (@afterglow_seed * 90).floor, depth: 3.4, width: 55 }
     end
 
     # Trio-shaped, and the one that runs in from yesterday: 22:30 the evening
@@ -271,6 +293,7 @@ module Diaberry
         dips << { at: 900 + (r * 180).floor, depth: 1.6 + r * 1.2, width: 60 } if r > 0.4
       end
       dips << { at: 1050 + (r * 200).floor, depth: 1.7 + r * 0.9, width: 55 } if @kind == "rocky" && r > 0.5
+      dips << afterglow_dip if afterglow_dip
       if @kind == "verylow"
         dips << { at: 150,  depth: 1.6, width: 210 }
         dips << { at: 640,  depth: 1.4, width: 150 }

@@ -86,6 +86,7 @@ en:
         meal_response_by_slot: "%{a_cap} meals in this period"
         dosing_before_meal: "%{slot_plural} in this period"
         overnight_insulin_trend: "The last nights of the period"
+        exercise_afterglow: "Sessions in this period"
         toughest_weekday: "Every %{weekday} in this period"
         period_over_period: "Weakest days in this period"
         dawn_climb: "Mornings that climbed"
@@ -102,6 +103,8 @@ en:
         meal_rise: "%{g} at %{t}, up %{rise} %{unit}."
         dosed: "%{g}, dosed %{phrase}."
         overnight_units: "%{u} overnight."
+        session_low: "%{label} at %{t}, low at %{t2}."
+        session_clear: "%{label} at %{t}, no low after it."
         in_range: "%{pct}% in range."
         dawn: "%{a} at 4 am, %{b} by 8 am."
         rebound: "Low at %{t1}, %{v2} %{unit} by %{t2}."
@@ -313,6 +316,19 @@ en:
         less: "less"
         ask: "My nights take about %{p}% more insulin than at the start of the period for the same glucose. Is that worth looking at?"
         counter: "The first %{k} nights averaged %{u1} of insulin; the last %{k2}, %{u2}."
+      exercise_afterglow:
+        # The low that arrives hours later, which nothing on the page connects.
+        title: "In the eight hours after exercise you went low on %{k} of %{n} sessions, %{times} as often as on other days."
+        title_never: "In the eight hours after exercise you went low on %{k} of %{n} sessions, and never on the days without one."
+        title_rarely: "In the eight hours after exercise you went low on %{k} of %{n} sessions, and hardly ever on the days without one."
+        twice: "about twice"
+        times: "about %{r} times"
+        # `Words.duration` already says "about".
+        body: "The low came %{dur} after the start."
+        ask: "I go low after exercise on %{k} of %{n} sessions. What would you change about the exercise target?"
+        counter:
+          one: "%{m} session had no low after it."
+          other: "%{m} sessions had no low after them."
       toughest_weekday:
         # The numbers move into the title, and the body names the shape those
         # days took rather than grading them.
