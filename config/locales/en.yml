@@ -393,7 +393,10 @@ en:
         # question a dawn rise raises: was it something eaten, or nothing done.
         title: "Your glucose climbs from %{a} at 4 am to %{b} by 8 am, most mornings."
         title_fallback: "Your glucose climbs from %{a} at 4 am to %{b} by 8 am, on %{k} of %{n} mornings."
-        body: "%{k} of %{n}. It happens with nothing eaten and no insulin given."
+        # Naming the mornings, because the title above it counts a different
+        # pair of numbers and "Five of five" under "five of eleven" tells a
+        # reader nothing about which is which.
+        body: "On %{k} of those %{n} mornings there was nothing eaten and no insulin given."
         ask: "My glucose climbs from %{a} to %{b} between 4 and 8 am. Is this dawn phenomenon, and would you adjust my basal?"
         counter:
           one: "%{m} morning did not climb."

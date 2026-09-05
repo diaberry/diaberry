@@ -35,8 +35,14 @@ module Insights
 
     Bar = Struct.new(:key, :label, :value, :width, :fill, :delta, :tone, keyword_init: true)
 
-    def initialize(context)
+    # `shown_rules` is which pattern rows the tab is about to draw underneath
+    # this card. The card's lows sentence and `overnight_lows`' title are the
+    # same sentence when the lows are overnight (LOGIC §2.5, §5.2), and a
+    # summary that repeats the row ten centimetres below it reads as a stutter,
+    # so the card gives the sentence up rather than the row.
+    def initialize(context, shown_rules: [])
       @context = context
+      @shown_rules = Array(shown_rules).map(&:to_s)
     end
 
     def any? = aggregate.any?
@@ -77,8 +83,8 @@ module Insights
     def facts
       case state
       when :cant_say then t("cant_say.facts")
-      when :no_before then "#{t('no_before.facts', **first_facts_vars)} #{lows_sentence}"
-      else "#{t('facts.first', **first_facts_vars)} #{lows_sentence}"
+      when :no_before then join(t("no_before.facts", **first_facts_vars), lows_sentence)
+      else join(t("facts.first", **first_facts_vars), lows_sentence)
       end
     end
 
@@ -88,6 +94,8 @@ module Insights
       key = delta(chosen[:key]).negative? ? chosen[:down] : chosen[:up]
       t("lead.#{key}", cmp: comparison)
     end
+
+    def join(*parts) = parts.compact_blank.join(" ")
 
     def lows_clause
       return t("lows.none") if lows.zero?
@@ -178,8 +186,12 @@ module Insights
       t("facts.move_#{d.positive? ? 'up' : 'down'}", n: Words.number(d.abs.round))
     end
 
+    # The row says it, so the card does not.
+    def row_says_it? = low_part.zero? && @shown_rules.include?("overnight_lows")
+
     def lows_sentence
       return t("facts.none", low: context.format(context.low), unit: context.unit_label) if lows.zero?
+      return nil if row_says_it?
       span = Words::SPAN[low_part]
       if low_count == lows
         return t("facts.one", span: span) if lows == 1

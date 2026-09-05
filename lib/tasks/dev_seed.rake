@@ -1,5 +1,5 @@
 namespace :dev do
-  desc "Fill the database with synthetic days so every screen is developable without Nightscout (DAYS=120)"
+  desc "Fill the database with synthetic days so every screen is developable without Nightscout (DAYS=120, RESET=1, SCENARIO=night_fix)"
   task seed_synthetic: :environment do
     abort "dev:seed_synthetic never runs in production." if Rails.env.production?
 
@@ -15,6 +15,11 @@ namespace :dev do
     started_therapy = ENV["THERAPY"].to_s.downcase != "fresh"
     # SCENARIO=night_fix plants a change worth finding, so a developer can
     # watch a real verdict land (SPEC §12, LOGIC §7.2).
+    # RESET=1 clears what the last seed wrote first. Without it the seed upserts
+    # on a `source_uid` keyed by the minute, so moving a dose in the generator
+    # leaves the old row beside the new one and every rule that looks for "the
+    # first dose in the hour" finds the wrong one.
+    reset = ENV["RESET"].present?
     scenario_name = ENV["SCENARIO"].to_s.downcase.presence
     scenario = scenario_name && Diaberry::SyntheticDay::SCENARIOS.fetch(scenario_name) do
       abort "SCENARIO must be one of #{Diaberry::SyntheticDay::SCENARIOS.keys.join(', ')}."
@@ -35,6 +40,7 @@ namespace :dev do
       timezone: local_timezone
     )
     Current.user = user
+    clear_seeded_data! if reset
     Tag.seed_library!
     seed_default_mode(user, aid_app)
 
@@ -288,6 +294,21 @@ namespace :dev do
       })
   end
 
+  # Everything a seed or a test run wrote, and nothing a person did: the
+  # account, its passkeys, its Nightscout connection and its Therapy sheet all
+  # survive. Experiments and mutes do not — unlike the sheet they are seeded,
+  # and a run left over from the last seed sits on top of the new data
+  # answering a question about days that are gone.
+  def clear_seeded_data!
+    ActiveRecord::Base.transaction do
+      [ DayStat, GlucoseReading, Treatment, OnBoardSample, BasalProfile, DayTag,
+        Question, Appointment, Report, Experiment, PatternMute ].each(&:delete_all)
+      # The default library, back the way onboarding leaves it.
+      Tag.delete_all
+      Tag.seed_library!
+    end
+  end
+
   desc "Empty the database so the onboarding wizard is reachable again"
   task reset: :environment do
     abort "dev:reset never runs in production." if Rails.env.production?
@@ -322,16 +343,7 @@ namespace :dev do
       experiments: Experiment.count, mutes: PatternMute.count
     }
 
-    ActiveRecord::Base.transaction do
-      # Experiments and mutes go too: unlike the Therapy sheet they are seeded,
-      # and a run left over from the last seed would sit on top of the new data
-      # answering a question about days that are gone.
-      [ DayStat, GlucoseReading, Treatment, OnBoardSample, BasalProfile, DayTag,
-        Question, Appointment, Report, Experiment, PatternMute ].each(&:delete_all)
-      # The default library, back the way onboarding leaves it.
-      Tag.delete_all
-      Tag.seed_library!
-    end
+    clear_seeded_data!
     Rails.cache.delete(Nightscout::Backfill::PROGRESS_KEY)
 
     counts.each { |what, n| puts format("  cleared %-13s %d", what, n) }

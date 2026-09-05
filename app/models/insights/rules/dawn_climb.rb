@@ -78,7 +78,8 @@ module Insights
 
       def body
         return counterweight_line unless gate_met?
-        say(:body, k: Words.cap(Words.number(clean.length)), n: Words.number(climbed.length))
+        # Both counts are mid-sentence now that the sentence names them.
+        say(:body, k: Words.number(clean.length), n: Words.number(climbed.length))
       end
 
       def counterweight_line

@@ -1130,7 +1130,8 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert found
     assert_equal "Your glucose climbs from 6.1 at 4 am to 11.1 by 8 am, most mornings.",
                  found.title
-    assert_equal "14 of 14. It happens with nothing eaten and no insulin given.", found.body
+    assert_equal "On 14 of those 14 mornings there was nothing eaten and no insulin given.",
+                 found.body
     assert_match(/dawn phenomenon/, found.ask)
     assert_equal "mornings", found.window
     assert_equal "Zero mornings did not climb.", found.evidence.counterweight
@@ -1152,7 +1153,8 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert found
     assert_equal "Your glucose climbs from 6.1 at 4 am to 16.6 by 8 am, on five of eleven mornings.",
                  found.title
-    assert_equal "Five of five. It happens with nothing eaten and no insulin given.", found.body
+    assert_equal "On five of those five mornings there was nothing eaten and no insulin given.",
+                 found.body
     assert_equal "Six mornings did not climb.", found.evidence.counterweight
   end
 

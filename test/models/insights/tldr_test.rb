@@ -254,6 +254,38 @@ class Insights::TldrTest < ActiveSupport::TestCase
                  Insights::Tldr.new(context_for(window, rows, [])).facts.split(". ").last
   end
 
+  # The card's lows sentence and `overnight_lows`' title are word for word the
+  # same when the lows are overnight, and the row is the one you can open.
+  test "the card gives up its lows sentence when the row below repeats it" do
+    window = Window.new(end_date: TODAY, days: 14, today: TODAY)
+    rows = rows_for(window.to_a, pct_target: 64.0, pct_low: 2.0, sd: 48.0)
+    hourly = rows.first.hourly.dup
+    hourly[3] = [ 12, 60.0, 0.0, 4, 0 ]
+    rows.first.update!(hourly: hourly)
+    context = context_for(window, rows, [])
+
+    said = Insights::Tldr.new(context).facts
+    quiet = Insights::Tldr.new(context, shown_rules: %w[overnight_lows]).facts
+
+    assert_includes said, "between midnight and six"
+    assert_not_includes quiet, "between midnight and six"
+    assert_equal said.split(". ").first, quiet.chomp("."),
+                 "only the lows sentence goes; the numbers stay"
+    assert_not quiet.end_with?(" "), "and no trailing space where it was"
+  end
+
+  test "the card keeps its lows sentence when the row is about a different part of the day" do
+    window = Window.new(end_date: TODAY, days: 14, today: TODAY)
+    rows = rows_for(window.to_a, pct_target: 64.0, pct_low: 2.0, sd: 48.0)
+    hourly = rows.first.hourly.dup
+    hourly[20] = [ 12, 60.0, 0.0, 4, 0 ]
+    rows.first.update!(hourly: hourly)
+
+    facts = Insights::Tldr.new(context_for(window, rows, []), shown_rules: %w[overnight_lows]).facts
+
+    assert_includes facts, "between five and midnight"
+  end
+
   test "a day whose vector was never computed is not a low day" do
     tldr = card(current: { pct_target: 64.0, pct_low: 8.0, sd: 48.0, low_hours: [ 3, 3, 3 ] },
                 previous: { pct_target: 63.0, pct_low: 8.0, sd: 48.0 })

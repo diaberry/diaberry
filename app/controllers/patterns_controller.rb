@@ -39,8 +39,10 @@ class PatternsController < ApplicationController
     @stats = unfiltered_stats.reject { @hidden_days.include?(it.day) }
 
     @context = build_context
-    @tldr = Insights::Tldr.new(@context)
     @insights = Insights::Engine.for(@context, mutes: PatternMute.active_keys)
+    # The card is built after the rows, because one of its sentences steps
+    # aside when a row is about to say the same thing (LOGIC §2.5).
+    @tldr = Insights::Tldr.new(@context, shown_rules: @insights.map(&:rule))
     @asked = Question.pluck(:text)
 
     @experiment_rows = experiment_rows
