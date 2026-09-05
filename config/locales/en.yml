@@ -254,8 +254,10 @@ en:
         title: "No lows in this period."
         body: "Nothing under %{low} %{unit}."
       overnight_lows:
-        title: "Your lows happen while you sleep."
-        body: "%{share}% of this period's lows were overnight."
+        # The count is episodes, which is what the rows underneath it show.
+        title: "%{k} of your %{n} lows were between midnight and six."
+        title_fallback: "Your only low %{period} was between midnight and six."
+        body: "On %{j} of those nights the loop had already cut your basal for over an hour before the low."
         ask: "%{share}% of my lows happen between midnight and 6 am. What would you change about my overnight basal?"
         counter: "%{m} nights had nothing under %{low} %{unit}."
       toughest_weekday:

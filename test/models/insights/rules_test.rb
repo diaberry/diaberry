@@ -29,6 +29,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
         Treatment.import([ { occurred_at: midnight + dose[:minute].minutes, day: date,
                              kind: dose[:kind] || "bolus", insulin: dose[:units],
                              carbs: dose[:carbs], label: dose[:label],
+                             rate: dose[:rate], duration_min: dose[:duration_min],
                              source_uid: "b-#{date}-#{index}" } ])
       end
       DayStat.recompute(date, user: @user)
@@ -431,16 +432,85 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   # ---- 13. overnight lows ---------------------------------------------
 
-  test "lows that mostly happen overnight are named as such" do
-    seed(days_back(14), flat(120))
-    seed([ TODAY - 1, TODAY - 2 ], flat(120).merge({ 120 => 55, 180 => 58 }))
+  # The rewrite (SPEC §9): the title counts the nights the rows show, and the
+  # body says what the loop had already done before the low.
+  NIGHT_CUT = [ { kind: "temp_basal", minute: 30, rate: 0.0, duration_min: 90 } ].freeze
+
+  test "overnight lows are counted as nights, and the loop's own cut is what came before them" do
+    seed(days_back(14), flat(120, every: 5))
+    nights = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    seed(nights, flat(120, every: 5).merge({ 150 => 55 }),
+         treatments: nights.to_h { [ it, NIGHT_CUT ] })
+    # A fourth low, in the afternoon: the trigger still reads three of four
+    # low readings before six, and the title has a denominator worth saying.
+    seed([ TODAY - 5 ], flat(120, every: 5).merge({ 900 => 55 }))
 
     found = rule(Insights::Rules::OvernightLows)
 
     assert found
-    assert_equal "Your lows happen while you sleep.", found.title
-    assert_equal "100% of this period's lows were overnight.", found.body
+    assert_equal "Three of your four lows were between midnight and six.", found.title
+    assert_equal "On three of those nights the loop had already cut your basal " \
+                 "for over an hour before the low.", found.body
+    assert_match(/^75% of my lows/, found.ask)
+    assert_equal 45, found.rank
     assert_equal :lows, found.group
+    assert_equal "nights", found.window
+    assert_equal "Eleven nights had nothing under 3.9 mmol/L.", found.evidence.counterweight
+  end
+
+  test "a cut too short to reach the hour leaves the denominator" do
+    seed(days_back(14), flat(120, every: 5))
+    nights = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    short = [ { kind: "temp_basal", minute: 30, rate: 0.0, duration_min: 40 } ]
+    seed(nights, flat(120, every: 5).merge({ 150 => 55 }),
+         treatments: nights.to_h { [ it, short ] })
+
+    found = rule(Insights::Rules::OvernightLows)
+
+    assert_equal "Three of your three lows were between midnight and six.", found.title
+    assert_equal "Eleven nights had nothing under 3.9 mmol/L.", found.body
+    assert_equal found.body, found.evidence.counterweight
+  end
+
+  test "a basal the loop never cut leaves the denominator" do
+    seed(days_back(14), flat(120, every: 5))
+    nights = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    running = [ { kind: "temp_basal", minute: 30, rate: 0.6, duration_min: 90 } ]
+    seed(nights, flat(120, every: 5).merge({ 150 => 55 }),
+         treatments: nights.to_h { [ it, running ] })
+
+    assert_equal "Eleven nights had nothing under 3.9 mmol/L.",
+                 rule(Insights::Rules::OvernightLows).body
+  end
+
+  test "two nights are not enough for the lever, whatever the loop did" do
+    seed(days_back(14), flat(120, every: 5))
+    nights = [ TODAY - 1, TODAY - 2 ]
+    seed(nights, flat(120, every: 5).merge({ 150 => 55 }),
+         treatments: nights.to_h { [ it, NIGHT_CUT ] })
+
+    found = rule(Insights::Rules::OvernightLows)
+
+    assert_equal "Two of your two lows were between midnight and six.", found.title
+    assert_equal "Twelve nights had nothing under 3.9 mmol/L.", found.body
+  end
+
+  test "a single low in the period is said as one" do
+    seed(days_back(14), flat(120, every: 5))
+    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 150 => 55 }))
+
+    assert_equal "Your only low this fortnight was between midnight and six.",
+                 rule(Insights::Rules::OvernightLows).title
+  end
+
+  test "a dip that bottoms out after six is a morning low, and there is no night to show" do
+    seed(days_back(14), flat(120, every: 5))
+    # Three low readings before six and the nadir at six exactly: the trigger
+    # sees 75%, the rows see nothing.
+    seed([ TODAY - 1 ],
+         flat(120, every: 5).merge({ 345 => 60, 350 => 58, 355 => 57, 360 => 55 }))
+
+    assert_nil rule(Insights::Rules::OvernightLows)
   end
 
   test "lows spread through the day are not overnight lows" do

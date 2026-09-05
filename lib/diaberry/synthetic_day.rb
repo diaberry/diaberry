@@ -278,15 +278,28 @@ module Diaberry
       out.sort_by(&:minute)
     end
 
+    # A loop in front of a low does one thing above all: it stops delivering.
+    # The seeded rates never reached zero, so the on-board lane's negative
+    # stretch and the temp basals beside it told two different stories, and no
+    # rule that asks "had the loop already cut it?" could fire on seeded data.
+    # Both draws stay, in order, whatever the segment ends up carrying: `r` is
+    # one stream and a skipped call would change every reading after it.
     def build_basal
       out = []
       m = 0
       while m < MINUTES
         length = [ 20 + (r * 55).floor, MINUTES - m ].min
-        out << Basal.new(m, length, ((0.5 + r * 1.9) * 100).round / 100.0, false)
+        rate = ((0.5 + r * 1.9) * 100).round / 100.0
+        out << Basal.new(m, length, cut_before_dip?(m, length) ? 0.0 : rate, false)
         m += length
       end
       out
+    end
+
+    # The run-up to a dip: anything overlapping the two hours before it bottoms
+    # out, which is the stretch a rule looks back over (SPEC §9).
+    def cut_before_dip?(from, length)
+      @dips.any? { |dip| from < dip[:at] && from + length > dip[:at] - 120 }
     end
 
     # Sensor wear below 100% means gaps, not a magic number: drop a contiguous
