@@ -64,7 +64,7 @@ module Insights
       def body
         return counterweight_line unless gate_met?
 
-        say(:body, g1: to_five(treated_up), m: Words.number(treated_down.length),
+        say(:body, g1: to_five(treated_up), m: Words.number(stayed_down.length),
                    g2: to_five(treated_down))
       end
 

@@ -412,6 +412,22 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_equal found.body, found.evidence.counterweight
   end
 
+  test "the body counts every low that stayed down, not only the treated ones" do
+    up = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    down = [ TODAY - 5, TODAY - 6, TODAY - 7 ]
+    seed(up, flat(120).merge(REBOUND), treatments: up.to_h { [ it, treatment(32) ] })
+    # Two of the three quiet lows were treated with sugar; the third was not,
+    # and the sentence still counts all three, as the grey line does.
+    seed(down, flat(120).merge(STAYED), treatments: down.first(2).to_h { [ it, treatment(16) ] })
+    seed(days_back(14) - up - down, flat(120))
+
+    found = rule(Insights::Rules::ReboundHighs)
+
+    assert_equal "The lows that turned into a high were treated with about 30 g; " \
+                 "the three that stayed in range with about 15 g.", found.body
+    assert_equal "Three other lows did not turn into a high.", found.evidence.counterweight
+  end
+
   test "one treated low on the quiet side is too few to compare" do
     up = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
     down = [ TODAY - 5, TODAY - 6 ]
