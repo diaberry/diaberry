@@ -80,10 +80,10 @@ module Insights
       # Logged first — here the logged lever *is* the loop's basal — then the
       # insulin it said was still working, then the denominator.
       def body
-        return say(:body, j: Words.number(cut.length)) if gate_met?
+        return say(:body, j: Words.number(cut.map(&:day).uniq.length)) if gate_met?
         return counterweight_line unless loop_gate?(carrying, nights)
 
-        say(:body_iob, j: Words.number(carrying.length), u: Words.units(Stats.median(carrying)))
+        say(:body_iob, j: Words.number(carrying.length), u: median_iob(carrying))
       end
 
       def counterweight_line

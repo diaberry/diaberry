@@ -76,10 +76,20 @@ module Insights
       # pairs — the day so the read stays bounded to the days the rule is
       # already showing (SPEC §11.2). The answer is what the loop said at each
       # of them, keeping only the ones carrying enough to be worth a sentence.
+      # Returns `[day, iob]` for the moments the loop was carrying enough at, so
+      # a caller can count nights as easily as moments — a rule whose title
+      # counts nights cannot have a body that counts episodes.
       def loop_carrying(moments, units: Thresholds::IOB_LEVER_UNITS)
         days = moments.map(&:first).uniq
-        moments.filter_map { context.iob_at(it.last, days: days) }.select { it >= units }
+        moments.filter_map do |day, at|
+          iob = context.iob_at(at, days: days)
+          [ day, iob ] if iob && iob >= units
+        end
       end
+
+      def median_iob(hits) = Words.units(Stats.median(hits.map(&:last)))
+
+      def nights_in(hits) = hits.map(&:first).uniq.length
 
       # A day whose `on_board_samples` are empty contributes nothing, so the
       # gate fails honestly for somebody with no loop rather than firing on two

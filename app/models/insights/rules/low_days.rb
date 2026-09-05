@@ -86,16 +86,20 @@ module Insights
 
       def in_window?(at, from, to) = at >= from && at <= to
 
-      def leads = @leads ||= context.low_episodes.map { leading_class(it) }
+      # `[episode, kind, what]` — the episode stays, because the sentence counts
+      # nights and only the episode knows which night it was on.
+      def leads
+        @leads ||= context.low_episodes.map { |episode| [ episode, *leading_class(episode) ] }
+      end
 
       # The top class, and never "none": a low nobody can name a cause for is
       # what the counterweight is for.
       def lever
         @lever ||= begin
-          named = leads.reject { it.first == "none" }
-          counts = named.group_by(&:first).transform_values(&:length)
+          named = leads.reject { it[1] == "none" }
+          counts = named.group_by { it[1] }.transform_values(&:length)
           top = counts.max_by { |kind, n| [ n, -%w[correction meal exercise].index(kind) ] }&.first
-          top && [ top, named.select { it.first == top } ]
+          top && [ top, named.select { it[1] == top } ]
         end
       end
 
@@ -105,6 +109,8 @@ module Insights
         lever.last.length.to_f / total >= 0.5
       end
 
+      def cut_nights = @cut_nights ||= cut.map(&:day).uniq.length
+
       # Logged first — a dose or an exercise adjustment somebody entered — then
       # the loop's own numbers, then the denominator (SPEC §9).
       def body
@@ -113,12 +119,17 @@ module Insights
         counterweight_line
       end
 
+      # Every count in the body is nights, because the title's is: two lows on
+      # one night are one night in front of the reader, and "six of them" over
+      # "four nights" is a sentence that cannot be true.
+      def nights_of(found) = found.map { it.first.day }.uniq.length
+
       def logged_body
         kind, found = lever
-        return say(:body_exercise, j: worded(found.length)) if kind == "exercise"
+        return say(:body_exercise, j: worded(nights_of(found))) if kind == "exercise"
 
-        earliest = found.map { it.last[:minute] / 60 }.min
-        say(:"body_#{kind}", j: worded(found.length), h: Words.hour(earliest))
+        earliest = found.map { it[2][:minute] / 60 }.min
+        say(:"body_#{kind}", j: worded(nights_of(found)), h: Words.hour(earliest))
       end
 
       def episodes = context.low_episodes
@@ -130,9 +141,9 @@ module Insights
       # What the loop still had working, then whether it had already given up.
       def loop_body
         @loop_body ||= if loop_gate?(carrying, episodes.length)
-          say(:body_iob, j: Words.number(carrying.length), u: Words.units(Stats.median(carrying)))
+          say(:body_iob, j: Words.number(nights_in(carrying)), u: median_iob(carrying))
         elsif loop_gate?(cut, episodes.length)
-          say(:body_cut, j: Words.number(cut.length))
+          say(:body_cut, j: Words.number(cut_nights))
         end
       end
 

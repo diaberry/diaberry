@@ -83,8 +83,8 @@ module Insights
         end
         return counterweight_line unless loop_gate?(carrying, source_days.length)
 
-        say(:body_iob, plural: plural, j: Words.number(carrying.length),
-                       u: Words.units(Stats.median(carrying)))
+        say(:body_iob, plural: plural, j: Words.number(nights_in(carrying)),
+                       u: median_iob(carrying))
       end
 
       # At the peak of each day that ran high: insulin still on its way while

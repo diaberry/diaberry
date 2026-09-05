@@ -99,7 +99,7 @@ module Insights
         end
         return counterweight_line unless loop_gate?(carrying, ended_low.length)
 
-        say(:body_iob, j: Words.number(carrying.length), u: Words.units(Stats.median(carrying)))
+        say(:body_iob, j: Words.number(carrying.length), u: median_iob(carrying))
       end
 
       # After a large dose the bar is higher: a unit still working is ordinary,

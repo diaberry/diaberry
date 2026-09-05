@@ -283,6 +283,31 @@ class Insights::RulesTest < ActiveSupport::TestCase
                  rule(Insights::Rules::LowDays).body
   end
 
+  test "two lows on one night are one night in the body, as they are in the title" do
+    seed(days_back(14), flat(120, every: 5))
+    lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    # Two separate episodes a night — an hour apart, well past the half hour
+    # that would join them — each with a dose in front of it.
+    doses = lows.to_h { [ it, [ { minute: 60, units: 1.2 }, { minute: 240, units: 1.2 } ] ] }
+    seed(lows, flat(120, every: 5).merge({ 180 => 55, 300 => 55 }), treatments: doses)
+
+    found = rule(Insights::Rules::LowDays)
+
+    assert_equal "Three nights this fortnight you went under 3.9 between 3 and 6 am.", found.title
+    assert_equal "Three of them followed a correction bolus after 1 am.", found.body,
+                 "six episodes over three nights is three, not six"
+  end
+
+  test "two lows on one night are one night for the loop's numbers too" do
+    seed(days_back(14), flat(120, every: 5))
+    lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    seed(lows, flat(120, every: 5).merge({ 180 => 55, 300 => 55 }))
+    seed_on_board(lows, { 175 => 2.4, 295 => 2.4 })
+
+    assert_equal "On three of them the loop still had 2.4 U or more of insulin working " \
+                 "when the low began.", rule(Insights::Rules::LowDays).body
+  end
+
   test "a person with no loop gets the denominator, not a claim" do
     seed(days_back(14), flat(120, every: 5))
     seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120, every: 5).merge({ 180 => 55 }))
