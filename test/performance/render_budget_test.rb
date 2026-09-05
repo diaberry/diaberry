@@ -20,7 +20,10 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
   # These are wall-clock on a slow shared runner, where every number is about
   # twice what it is on a developer's machine, so the headroom is deliberate: a
   # budget is here to catch a regression, not to certify a millisecond. At the
-  # time of writing: fortnight 169 ms, month 174 ms, three months 404 ms.
+  # time of writing: fortnight 116 ms, month 175 ms, three months 408 ms.
+  #
+  # 900 ms rather than the general 500 is a decision, not a drift (the maintainer,
+  # 2026-09-05): SPEC §11.7 records it and says why.
   PATTERNS_QUARTER_BUDGET = 0.9.seconds
 
   setup do
