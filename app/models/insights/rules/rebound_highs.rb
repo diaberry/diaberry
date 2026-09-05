@@ -61,11 +61,22 @@ module Insights
           treated_up.length >= LEVER_PER_SIDE && treated_down.length >= LEVER_PER_SIDE
       end
 
+      # Logged first — what went in to treat the low — then what the loop still
+      # had working when the high came, then the denominator (SPEC §9).
       def body
-        return counterweight_line unless gate_met?
+        if gate_met?
+          return say(:body, g1: to_five(treated_up), m: Words.number(stayed_down.length),
+                            g2: to_five(treated_down))
+        end
+        return counterweight_line unless loop_gate?(carrying, rebounded.length)
 
-        say(:body, g1: to_five(treated_up), m: Words.number(stayed_down.length),
-                   g2: to_five(treated_down))
+        say(:body_iob, j: Words.number(carrying.length), u: Words.units(Stats.median(carrying)))
+      end
+
+      # At the moment the high arrived, not at the low: the question is what was
+      # still on its way while the glucose was already going up.
+      def carrying
+        @carrying ||= loop_carrying(rebounded.map { [ it.day, it.rebound_at ] })
       end
 
       # Nobody weighs a low's treatment to the gram, so neither does the

@@ -66,34 +66,24 @@ module Insights
       # The nights the loop had already taken the basal to zero for most of the
       # two hours in front of the low, and it happened anyway.
       def cut
-        @cut ||= overnight_episodes.select do |episode|
-          zero_temp_minutes_before(episode) >= Thresholds::ZERO_TEMP_MINUTES
-        end
+        @cut ||= overnight_episodes.select { basal_cut_before?(it.nadir[:at]) }
       end
 
       def gate_met? = nights >= 3 && cut.any?
 
+      # The loop's own second answer: not that it had stopped delivering, but
+      # that it still had insulin out when the low started (LOGIC §5.13).
+      def carrying
+        @carrying ||= loop_carrying(overnight_episodes.map { [ it.day, it.start_at ] })
+      end
+
+      # Logged first — here the logged lever *is* the loop's basal — then the
+      # insulin it said was still working, then the denominator.
       def body
-        return counterweight_line unless gate_met?
-        say(:body, j: Words.number(cut.length))
-      end
+        return say(:body, j: Words.number(cut.length)) if gate_met?
+        return counterweight_line unless loop_gate?(carrying, nights)
 
-      # Minutes of zero basal inside the window, summed over every temp basal
-      # that reaches into it: two half-hour suspends in a row are an hour.
-      def zero_temp_minutes_before(episode)
-        to = episode.nadir[:at]
-        from = to - Thresholds::ZERO_TEMP_WINDOW
-        context.temp_basals.sum { overlap_minutes(it, from, to) }
-      end
-
-      # A temp basal with no duration has no measurable stretch to count, so it
-      # counts for nothing rather than for everything.
-      def overlap_minutes(temp, from, to)
-        return 0.0 unless temp[:rate]&.zero?
-
-        started = temp[:at]
-        ended = started + temp[:duration_min].to_i.minutes
-        [ [ ended, to ].min - [ started, from ].max, 0 ].max / 60.0
+        say(:body_iob, j: Words.number(carrying.length), u: Words.units(Stats.median(carrying)))
       end
 
       def counterweight_line

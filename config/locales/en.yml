@@ -241,6 +241,7 @@ en:
         # went in on the ones that ran high against the ones that did not.
         title: "%{k} of %{n} %{plural} ran above range, %{from} to %{to}."
         body: "On the %{plural} that ran above range, meals were dosed %{high_phrase}; on the %{m} that stayed in range, %{ok_phrase}."
+        body_iob: "At the peak the loop still had %{u} or more of insulin on its way on %{j} of those %{plural}."
         ask: "My glucose runs high %{name} (%{above}% above range, %{from} to %{to}). What would you change?"
         counter:
           one: "%{m} %{single} in this period stayed in range."
@@ -252,6 +253,9 @@ en:
         body_correction: "%{j} of them followed a correction bolus after %{h}."
         body_meal: "%{j} of them followed a meal bolus after %{h}."
         body_exercise: "%{j} of them followed an exercise adjustment."
+        # The loop's own numbers, when nothing logged could answer.
+        body_iob: "On %{j} of them the loop still had %{u} or more of insulin working when the low began."
+        body_cut: "On %{j} of them the loop had already cut your basal for over an hour before the low."
         ask: "I had lows on %{n} days in the last %{period_word}, most often %{when}. What is causing them?"
         counter: "%{m} %{noun} had nothing under %{low} %{unit}."
       no_lows:
@@ -264,6 +268,7 @@ en:
           other: "%{k} of your %{n} lows were between midnight and six."
         title_fallback: "Your only low %{period} was between midnight and six."
         body: "On %{j} of those nights the loop had already cut your basal for over an hour before the low."
+        body_iob: "On %{j} of them the loop still had %{u} or more of insulin working when the low began."
         ask: "%{share}% of my lows happen between midnight and 6 am. What would you change about my overnight basal?"
         counter:
           one: "%{m} night had nothing under %{low} %{unit}."
@@ -303,6 +308,7 @@ en:
         # treat the ones that came back too far against the ones that did not.
         title: "%{k} of your %{n} lows turned into a high within two hours."
         body: "The lows that turned into a high were treated with about %{g1} g; the %{m} that stayed in range with about %{g2} g."
+        body_iob: "On %{j} of them the loop still had %{u} or more working when the high came."
         ask: "%{k} times in the last %{period} a low was followed by a high within two hours. How do I treat a low without overshooting?"
         counter:
           one: "%{m} other low did not turn into a high."
@@ -311,6 +317,7 @@ en:
         # The pairs the rows are, and the size a bolus has to reach to count.
         title: "%{k} of your %{n} boluses over %{u} ended in a low within three hours."
         body: "The %{k} that ended low covered meals of about %{g1} g; the %{m} that did not, about %{g2} g."
+        body_iob: "On %{j} of them more than %{u} was still working when the low began."
         ask: "%{k} of my lows came within three hours of a larger bolus. Would my ratios or my timing need to change?"
         counter:
           one: "%{m} other large bolus did not end low."

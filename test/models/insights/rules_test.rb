@@ -36,6 +36,17 @@ class Insights::RulesTest < ActiveSupport::TestCase
     end
   end
 
+  # What the loop uploaded (SPEC §5.8): `samples` is a hash of minute => iob.
+  def seed_on_board(days, samples)
+    days.each do |date|
+      midnight = date.in_time_zone("UTC").beginning_of_day
+      OnBoardSample.import(samples.map { |minute, iob|
+        { sampled_at: midnight + minute.minutes, day: date, iob: iob,
+          device: "Trio", source_uid: "ob-#{date}-#{minute}" }
+      })
+    end
+  end
+
   def flat(value, every: 30)
     (0...1440).step(every).to_h { [ it, value ] }
   end
@@ -120,6 +131,19 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
     assert_equal "Six afternoons in this period stayed in range.",
                  rule(Insights::Rules::TimeOfDayHighs).body
+  end
+
+  test "with no meals to compare the highs body asks what the loop had on its way" do
+    high = days_back(8)
+    calm = days_back(14) - high
+    seed(high, flat(120).merge(HIGH_AFTERNOON))
+    seed(calm, flat(120))
+    # The afternoon's peak is its first reading at eleven; the loop was still
+    # carrying insulin then.
+    seed_on_board(high, { 11 * 60 => 1.6 })
+
+    assert_equal "At the peak the loop still had 1.6 U or more of insulin on its way on " \
+                 "eight of those afternoons.", rule(Insights::Rules::TimeOfDayHighs).body
   end
 
   test "a window above range on no day of its own has nothing to open" do
@@ -209,6 +233,62 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
     assert_equal "Two days this fortnight you went under 3.9 between 11 am and 1 pm.",
                  rule(Insights::Rules::LowDays).title
+  end
+
+  # ---- 2b. the loop's own numbers as the second lever (SPEC §9) ---------
+
+  test "with nothing logged the body says what the loop still had working" do
+    seed(days_back(14), flat(120, every: 5))
+    lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    seed(lows, flat(120, every: 5).merge({ 180 => 55 }))
+    seed_on_board(lows, { 175 => 2.4 })
+
+    assert_equal "On three of them the loop still had 2.4 U or more of insulin working " \
+                 "when the low began.", rule(Insights::Rules::LowDays).body
+  end
+
+  test "a sample too far from the low cannot speak for it" do
+    seed(days_back(14), flat(120, every: 5))
+    lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    seed(lows, flat(120, every: 5).merge({ 180 => 55 }))
+    # Twenty minutes away: past the quarter of an hour a sample is allowed to
+    # speak for.
+    seed_on_board(lows, { 160 => 2.4 })
+
+    assert_equal "Eleven nights had nothing under 3.9 mmol/L.",
+                 rule(Insights::Rules::LowDays).body
+  end
+
+  test "a loop that was holding delivery back is the second thing the low asks about" do
+    seed(days_back(14), flat(120, every: 5))
+    lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    cut = [ { kind: "temp_basal", minute: 60, rate: 0.0, duration_min: 90 } ]
+    seed(lows, flat(120, every: 5).merge({ 180 => 55 }),
+         treatments: lows.to_h { [ it, cut ] })
+    # The loop was reporting, and reporting almost nothing on board.
+    seed_on_board(lows, { 175 => 0.1 })
+
+    assert_equal "On three of them the loop had already cut your basal for over an hour " \
+                 "before the low.", rule(Insights::Rules::LowDays).body
+  end
+
+  test "a logged dose still wins over the loop's own numbers" do
+    seed(days_back(14), flat(120, every: 5))
+    lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    doses = lows.to_h { [ it, [ { minute: 60, units: 1.2 } ] ] }
+    seed(lows, flat(120, every: 5).merge({ 180 => 55 }), treatments: doses)
+    seed_on_board(lows, { 175 => 2.4 })
+
+    assert_equal "Three of them followed a correction bolus after 1 am.",
+                 rule(Insights::Rules::LowDays).body
+  end
+
+  test "a person with no loop gets the denominator, not a claim" do
+    seed(days_back(14), flat(120, every: 5))
+    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120, every: 5).merge({ 180 => 55 }))
+
+    assert_equal "Eleven nights had nothing under 3.9 mmol/L.",
+                 rule(Insights::Rules::LowDays).body
   end
 
   test "a low on a single day is not yet a pattern" do
@@ -514,6 +594,17 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_equal "Three other lows did not turn into a high.", found.evidence.counterweight
   end
 
+  test "with nothing logged the rebound body asks what was still on its way" do
+    up = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    seed(up, flat(120).merge(REBOUND))
+    seed(days_back(14) - up, flat(120))
+    # The high lands at three; the loop was carrying two units at the time.
+    seed_on_board(up, { 180 => 2.2 })
+
+    assert_equal "On three of them the loop still had 2.2 U or more working when the high came.",
+                 rule(Insights::Rules::ReboundHighs).body
+  end
+
   test "one treated low on the quiet side is too few to compare" do
     up = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
     down = [ TODAY - 5, TODAY - 6 ]
@@ -613,6 +704,19 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
     assert found
     assert_match(/boluses over 9 U /, found.title)
+  end
+
+  test "with nothing logged the big-bolus body asks how much was still working" do
+    low_days = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    spec = low_days.to_h { [ it, { low: true } ] }
+    spec.merge!((days_back(14) - low_days).to_h { [ it, { low: false, units: 2.0 } ] })
+    seed_big_doses(spec)
+    # The low starts at ten; after a large dose it takes two units to be worth
+    # a sentence, and the loop says there were three.
+    seed_on_board(low_days, { 600 => 3.0 })
+
+    assert_equal "On three of them more than 3 U was still working when the low began.",
+                 rule(Insights::Rules::LowsAfterBigBoluses).body
   end
 
   test "two covered doses on the quiet side are too few to compare" do
@@ -881,6 +985,16 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
     assert_equal "Your only low this fortnight was between midnight and six.",
                  rule(Insights::Rules::OvernightLows).title
+  end
+
+  test "with no basal cut the overnight body asks what the loop still had working" do
+    seed(days_back(14), flat(120, every: 5))
+    nights = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    seed(nights, flat(120, every: 5).merge({ 150 => 55 }))
+    seed_on_board(nights, { 145 => 1.8 })
+
+    assert_equal "On three of them the loop still had 1.8 U or more of insulin working " \
+                 "when the low began.", rule(Insights::Rules::OvernightLows).body
   end
 
   test "a dip that bottoms out after six is a morning low, and there is no night to show" do

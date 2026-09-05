@@ -43,6 +43,10 @@ module Insights
     CLEAN_DAWN_TO     = 8 * 60
     FIRST_MEAL_GRAMS  = 10    # a day's first food counts from here, meal-sized or not
     MEAL_SHIFT_MINUTES = 20   # two first-meal times this far apart are worth saying
+    IOB_LEVER_UNITS   = 1.0   # insulin still working that is worth naming…
+    IOB_LEVER_BIG_UNITS = 2.0 # …and what counts as a lot of it, after a large dose
+    IOB_MATCH_MINUTES = 15    # how near a sample has to be to speak for a moment
+    LOOP_LEVER_MOMENTS = 3    # below this the loop's own numbers are anecdote
     ZERO_TEMP_WINDOW  = 2.hours # the stretch in front of a low the loop is asked about
     ZERO_TEMP_MINUTES = 60    # of that stretch the basal has to have been at zero
   end

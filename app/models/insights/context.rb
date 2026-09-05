@@ -127,6 +127,30 @@ module Insights
     # first, so a lever that cannot fire for them does not have to (SPEC §4.8).
     def counts_carbs? = @counts_carbs ||= Current.user&.counts_carbs? || false
 
+    # ---- what the loop said was on board ---------------------------------
+
+    # Most people log carbs; some never will, and a loop gives most of its
+    # insulin without a hand on it. So the rules can also ask what the loop
+    # itself said was working (SPEC §5.8, §9) — and it is asked only about the
+    # days a rule is already showing, never the whole period, because a busy
+    # loop uploads ~551 documents a day (SPEC §11.2).
+    def on_board_near(days)
+      wanted = Array(days).uniq
+      @on_board_near ||= {}
+      @on_board_near[wanted] ||= wanted.empty? ? [] :
+        OnBoardSample.where(day: wanted).order(:sampled_at).pluck(:sampled_at, :iob)
+    end
+
+    # What the loop said was working at a moment, from the nearest sample it
+    # uploaded — nil past a quarter of an hour, because a loop that was not
+    # reporting cannot be quoted. The caller says which days to look in, so the
+    # read stays bounded.
+    def iob_at(at, days:)
+      window = Thresholds::IOB_MATCH_MINUTES * 60
+      nearest = on_board_near(days).min_by { (it.first - at).abs }
+      nearest && (nearest.first - at).abs <= window ? nearest.last : nil
+    end
+
     # ---- what happened around a moment -----------------------------------
 
     # The meal's own bolus: the first real dose from an hour before the food to

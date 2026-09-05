@@ -68,6 +68,49 @@ module Insights
         I18n.t("patterns.rules.#{self.class.key}.counter", **vars)
       end
 
+      # ---- the loop's own numbers (SPEC §9, the second lever) -------------
+
+      # Most people log carbs; some never will, and a loop gives most of its
+      # insulin without a hand on it. When a rule's logged lever cannot fire it
+      # asks the loop what it said was working. `moments` are `[day, time]`
+      # pairs — the day so the read stays bounded to the days the rule is
+      # already showing (SPEC §11.2). The answer is what the loop said at each
+      # of them, keeping only the ones carrying enough to be worth a sentence.
+      def loop_carrying(moments, units: Thresholds::IOB_LEVER_UNITS)
+        days = moments.map(&:first).uniq
+        moments.filter_map { context.iob_at(it.last, days: days) }.select { it >= units }
+      end
+
+      # A day whose `on_board_samples` are empty contributes nothing, so the
+      # gate fails honestly for somebody with no loop rather than firing on two
+      # coincidences.
+      def loop_gate?(hits, total)
+        total >= Thresholds::LOOP_LEVER_MOMENTS && hits.length.to_f / total >= 0.5
+      end
+
+      # Minutes of zero basal in the two hours before a moment, summed over
+      # every temp basal reaching into them: two half-hour suspends in a row are
+      # an hour. Shared by the rules that ask whether the loop had already given
+      # up before a low (SPEC §9).
+      def zero_temp_minutes_before(at)
+        from = at - Thresholds::ZERO_TEMP_WINDOW
+        context.temp_basals.sum { zero_temp_overlap(it, from, at) }
+      end
+
+      # A temp basal with no duration has no measurable stretch to count, so it
+      # counts for nothing rather than for everything.
+      def zero_temp_overlap(temp, from, to)
+        return 0.0 unless temp[:rate]&.zero?
+
+        started = temp[:at]
+        ended = started + temp[:duration_min].to_i.minutes
+        [ [ ended, to ].min - [ started, from ].max, 0 ].max / 60.0
+      end
+
+      def basal_cut_before?(at)
+        zero_temp_minutes_before(at) >= Thresholds::ZERO_TEMP_MINUTES
+      end
+
       def low_words = { low: fmt(context.low), unit: unit }
 
       def day_tir(day) = context.stats_by_day[day]&.tir

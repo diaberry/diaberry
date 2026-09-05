@@ -105,14 +105,35 @@ module Insights
         lever.last.length.to_f / total >= 0.5
       end
 
+      # Logged first — a dose or an exercise adjustment somebody entered — then
+      # the loop's own numbers, then the denominator (SPEC §9).
       def body
-        return counterweight_line unless gate_met?
+        return logged_body if gate_met?
+        return loop_body if loop_body
+        counterweight_line
+      end
 
+      def logged_body
         kind, found = lever
         return say(:body_exercise, j: worded(found.length)) if kind == "exercise"
 
         earliest = found.map { it.last[:minute] / 60 }.min
         say(:"body_#{kind}", j: worded(found.length), h: Words.hour(earliest))
+      end
+
+      def episodes = context.low_episodes
+
+      def carrying = @carrying ||= loop_carrying(episodes.map { [ it.day, it.start_at ] })
+
+      def cut = @cut ||= episodes.select { basal_cut_before?(it.nadir[:at]) }
+
+      # What the loop still had working, then whether it had already given up.
+      def loop_body
+        @loop_body ||= if loop_gate?(carrying, episodes.length)
+          say(:body_iob, j: Words.number(carrying.length), u: Words.units(Stats.median(carrying)))
+        elsif loop_gate?(cut, episodes.length)
+          say(:body_cut, j: Words.number(cut.length))
+        end
       end
 
       def counterweight_line

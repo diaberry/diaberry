@@ -89,12 +89,24 @@ module Insights
         grams_low.length >= LEVER_PER_SIDE && grams_fine.length >= LEVER_PER_SIDE
       end
 
+      # Logged first — what the dose was covering — then what the loop said was
+      # still working when the low began, then the denominator (SPEC §9).
       def body
-        return counterweight_line unless gate_met?
+        if gate_met?
+          # Mid-sentence here ("The three that…"), unlike the title's own count.
+          return say(:body, k: Words.number(ended_low.length), g1: to_five(grams_low),
+                            m: Words.number(stayed_up), g2: to_five(grams_fine))
+        end
+        return counterweight_line unless loop_gate?(carrying, ended_low.length)
 
-        # Mid-sentence here ("The three that…"), unlike the title's own count.
-        say(:body, k: Words.number(ended_low.length), g1: to_five(grams_low),
-                   m: Words.number(stayed_up), g2: to_five(grams_fine))
+        say(:body_iob, j: Words.number(carrying.length), u: Words.units(Stats.median(carrying)))
+      end
+
+      # After a large dose the bar is higher: a unit still working is ordinary,
+      # two is the thing worth saying (LOGIC §5.13).
+      def carrying
+        @carrying ||= loop_carrying(ended_low.map { |_, episode| [ episode.day, episode.start_at ] },
+                                    units: Thresholds::IOB_LEVER_BIG_UNITS)
       end
 
       def to_five(values) = (Stats.median(values) / GRAM_STEP).round * GRAM_STEP

@@ -35,7 +35,7 @@ module Insights
       # window beside it.
       def evidence
         return nil if worst.nil?
-        sources(:time_of_day_highs, candidate_days.map(&:last), counter: counterweight_line)
+        sources(:time_of_day_highs, candidate_days.map { it[1] }, counter: counterweight_line)
       end
 
       private
@@ -73,12 +73,25 @@ module Insights
         (Stats.median(high_dosing) - Stats.median(other_dosing)).abs >= DOSING_GAP
       end
 
+      # Logged first — when the window's meals were dosed — then what the loop
+      # still had working at the peak, then the denominator (SPEC §9).
       def body
-        return counterweight_line unless gate_met?
+        if gate_met?
+          return say(:body, plural: plural, m: Words.number(days_in_window - source_days.length),
+                            high_phrase: Words.dosing(Stats.median(high_dosing)),
+                            ok_phrase: Words.dosing(Stats.median(other_dosing)))
+        end
+        return counterweight_line unless loop_gate?(carrying, source_days.length)
 
-        say(:body, plural: plural, m: Words.number(days_in_window - source_days.length),
-                   high_phrase: Words.dosing(Stats.median(high_dosing)),
-                   ok_phrase: Words.dosing(Stats.median(other_dosing)))
+        say(:body_iob, plural: plural, j: Words.number(carrying.length),
+                       u: Words.units(Stats.median(carrying)))
+      end
+
+      # At the peak of each day that ran high: insulin still on its way while
+      # the glucose was at its highest is a dose that came too late, not too
+      # small.
+      def carrying
+        @carrying ||= loop_carrying(candidate_days.map { [ it[1].day, it[2][:at] ] })
       end
 
       def counterweight_line
@@ -98,7 +111,7 @@ module Insights
         }.keys
       end
 
-      def source_days = @source_days ||= candidate_days.map { it.last.day }
+      def source_days = @source_days ||= candidate_days.map { it[1].day }
 
       def other_days = @other_days ||= window_days - source_days
 
@@ -112,8 +125,8 @@ module Insights
 
           peak = inside.max_by { |reading| [ reading[:value], -reading[:minute] ] }
           [ share, source_row(day, note: note(:window_above, pct: (share * 100).round),
-                              meta: peak_meta(day, peak), focus: peak) ]
-        }.sort_by { |share, row| [ -share, -row.day.jd ] }
+                              meta: peak_meta(day, peak), focus: peak), peak ]
+        }.sort_by { |share, row, _| [ -share, -row.day.jd ] }
       end
 
       def peak_meta(day, peak)
