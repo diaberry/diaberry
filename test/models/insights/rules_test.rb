@@ -373,18 +373,54 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   # ---- 7. rebound highs ------------------------------------------------
 
-  test "lows that turn into highs within two hours are counted once each" do
-    # three days, each with a low at 02:00 and a high at 03:00
-    shape = flat(120).merge({ 120 => 55, 125 => 58, 180 => 260 })
-    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], shape)
-    seed(days_back(14) - [ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120))
+  # The rewrite (SPEC §9): episodes, as the rows are, and the body compares the
+  # grams that went into each side.
+  REBOUND = { 120 => 55, 125 => 58, 180 => 260 }.freeze
+  STAYED  = { 120 => 55, 125 => 58 }.freeze
+
+  # Sugar taken the moment the low bottomed out.
+  def treatment(grams) = [ { minute: 125, kind: "carbs", carbs: grams.to_f } ]
+
+  test "lows that turn into highs are counted as episodes, and the body weighs what treated them" do
+    up = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    down = [ TODAY - 5, TODAY - 6 ]
+    seed(up, flat(120).merge(REBOUND), treatments: up.to_h { [ it, treatment(32) ] })
+    seed(down, flat(120).merge(STAYED), treatments: down.to_h { [ it, treatment(16) ] })
+    seed(days_back(14) - up - down, flat(120))
 
     found = rule(Insights::Rules::ReboundHighs)
 
     assert found
-    assert_equal "Highs often follow your lows.", found.title
-    assert_match(/3 times a low turned into a high/, found.body)
+    assert_equal "Three of your five lows turned into a high within two hours.", found.title
+    assert_equal "The lows that turned into a high were treated with about 30 g; " \
+                 "the two that stayed in range with about 15 g.", found.body
+    assert_match(/\AThree times in the last 2 weeks/, found.ask)
     assert_equal 44, found.rank
+    assert_equal :rebound, found.group
+    assert_equal "Two other lows did not turn into a high.", found.evidence.counterweight
+  end
+
+  test "lows nobody logged a treatment for leave the denominator" do
+    up = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    seed(up, flat(120).merge(REBOUND))
+    seed([ TODAY - 5, TODAY - 6 ], flat(120).merge(STAYED))
+    seed(days_back(14) - up - [ TODAY - 5, TODAY - 6 ], flat(120))
+
+    found = rule(Insights::Rules::ReboundHighs)
+
+    assert_equal "Two other lows did not turn into a high.", found.body
+    assert_equal found.body, found.evidence.counterweight
+  end
+
+  test "one treated low on the quiet side is too few to compare" do
+    up = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    down = [ TODAY - 5, TODAY - 6 ]
+    seed(up, flat(120).merge(REBOUND), treatments: up.to_h { [ it, treatment(32) ] })
+    seed(down, flat(120).merge(STAYED), treatments: { down.first => treatment(16) })
+    seed(days_back(14) - up - down, flat(120))
+
+    assert_equal "Two other lows did not turn into a high.",
+                 rule(Insights::Rules::ReboundHighs).body
   end
 
   test "a high more than two hours after a low is not a rebound" do

@@ -1,33 +1,80 @@
 module Insights
   module Rules
-    # 7. A low, then a high right after it — the shape of over-correcting.
+    # 7. A low, then a high right after it.
+    #
+    # The rewrite (SPEC §9): the title counts episodes, which is what the rows
+    # below it are — the old body counted the same lows the sources counted and
+    # said a different number. The body compares how much sugar went into the
+    # lows that came back too far against the ones that did not, which is the
+    # only lever anyone has over a rebound.
     class ReboundHighs < Base
       THRESHOLD = 3
-      WITHIN = 2.hours
+      LEVER_TREATED = 4     # episodes with grams logged, before the sides matter
+      LEVER_PER_SIDE = 2
+      GRAM_STEP = 5
+      TREATMENT_WINDOW = 30.minutes
 
       def call
-        count = rebounds
-        return nil if count < THRESHOLD
+        return nil if rebounded.length < THRESHOLD
 
         candidate(
-          rank: 35 + count * 3,
+          rank: 35 + rebounded.length * 3,
           dot: :high,
-          title: say(:title),
-          body: say(:body, k: count),
-          ask: say(:ask, k: count, period: period)
+          group: :rebound,
+          title: say(:title, k: Words.cap(Words.number(rebounded.length)),
+                             n: Words.number(episodes.length)),
+          body: body,
+          ask: say(:ask, k: Words.cap(Words.number(rebounded.length)), period: period)
         )
       end
 
       # Every low that turned into a high, newest first, with the dot on the
       # high rather than the low: the high is the part the claim is about.
       def evidence
-        rebounded = context.low_episodes.select(&:rebounded)
-        rows = rebounded.reverse.map { row_for(it) }
-        sources(:rebound_highs, rows,
-                counter: counterweight(context.low_episodes.length - rebounded.length))
+        sources(:rebound_highs, rebounded.reverse.map { row_for(it) },
+                counter: counterweight_line)
       end
 
       private
+
+      def episodes = @episodes ||= context.low_episodes
+      def rebounded = @rebounded ||= episodes.select(&:rebounded)
+      def stayed_down = @stayed_down ||= episodes.reject(&:rebounded)
+
+      # ---- the lever --------------------------------------------------------
+
+      # What went in to treat the low: the grams logged in the half hour from
+      # the moment it bottomed out.
+      def treatment_grams(episode)
+        from = episode.nadir[:at]
+        context.carb_entries.select { it[:at] >= from && it[:at] <= from + TREATMENT_WINDOW }
+               .sum { it[:carbs].to_f }
+      end
+
+      def treated(list) = list.map { treatment_grams(it) }.select(&:positive?)
+
+      def treated_up = @treated_up ||= treated(rebounded)
+      def treated_down = @treated_down ||= treated(stayed_down)
+
+      def gate_met?
+        treated_up.length + treated_down.length >= LEVER_TREATED &&
+          treated_up.length >= LEVER_PER_SIDE && treated_down.length >= LEVER_PER_SIDE
+      end
+
+      def body
+        return counterweight_line unless gate_met?
+
+        say(:body, g1: to_five(treated_up), m: Words.number(treated_down.length),
+                   g2: to_five(treated_down))
+      end
+
+      # Nobody weighs a low's treatment to the gram, so neither does the
+      # sentence about it.
+      def to_five(values) = (Stats.median(values) / GRAM_STEP).round * GRAM_STEP
+
+      def counterweight_line = counterweight(stayed_down.length)
+
+      # ---- the rows ---------------------------------------------------------
 
       def row_for(episode)
         source_row(episode.day,
@@ -43,41 +90,6 @@ module Insights
       def minute_of(at)
         local = at.in_time_zone(context.timezone)
         local.hour * 60 + local.min
-      end
-
-      # Each low episode counts once: a run of low readings is one event, and
-      # the first high after it is the rebound.
-      def rebounds
-        readings = context.readings
-        low = context.low
-        high = context.high
-        count = 0
-        index = 0
-
-        while index < readings.length
-          unless readings[index][:value] < low
-            index += 1
-            next
-          end
-
-          episode_start = readings[index][:at]
-          index += 1 while index < readings.length && readings[index][:value] < low
-
-          deadline = episode_start + WITHIN
-          rebounded = false
-          scan = index
-          while scan < readings.length && readings[scan][:at] <= deadline
-            if readings[scan][:value] > high
-              rebounded = true
-              break
-            end
-            scan += 1
-          end
-
-          count += 1 if rebounded
-        end
-
-        count
       end
     end
   end

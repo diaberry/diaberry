@@ -282,8 +282,10 @@ en:
         ask: "My glucose climbs from %{a} to %{b} between 4 and 8 am. Is this dawn phenomenon, and would you adjust my basal?"
         counter: "%{m} mornings did not climb."
       rebound_highs:
-        title: "Highs often follow your lows."
-        body: "%{k} times a low turned into a high within two hours."
+        # Episodes, as the rows are, and the body compares what went in to
+        # treat the ones that came back too far against the ones that did not.
+        title: "%{k} of your %{n} lows turned into a high within two hours."
+        body: "The lows that turned into a high were treated with about %{g1} g; the %{m} that stayed in range with about %{g2} g."
         ask: "%{k} times in the last %{period} a low was followed by a high within two hours. How do I treat a low without overshooting?"
         counter: "%{m} other lows did not turn into a high."
       lows_after_big_boluses:
