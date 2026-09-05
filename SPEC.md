@@ -94,6 +94,7 @@ webauthn_id          string   — random WebAuthn user handle, generated once
 - Avatar: `has_one_attached :avatar` (Active Storage, local disk).
 - Guard: a `before_create` raises if `User.exists?` — the app is single-account by construction.
 - `User.sole` (or a memoized `Current.user`) is used everywhere instead of `current_user` lookups by id — but session auth still gates access (§6.1).
+- `patterns_seen_at` **datetime, nullable** — when Patterns was last opened. Read by §8.4.4 to pick the default period, written once a day with `update_column` (its date is in the tab's ETag key, and `users.updated_at` is too, so writing it on every render would turn the key over on every visit). Not health data.
 
 ### 3.2 `passkeys`
 
@@ -1537,6 +1538,18 @@ A run that bundles two or more Therapy changes made on one day (§8.11.3) adds *
 **The history** is a clock-rewind icon with no label beside the button — reference, not an action — and is absent until there is something in it. Open (`?history=1`) it is a Therapy-style vertical timeline, newest `decided_on` first: a dot coloured by verdict (green for `working`, amber for `other`, grey for the rest), the date with the year under it only when it is not this one, the run, its badge, its verdict line and its reason. Each row draws its own segment of the spine so the last one does not trail into nothing.
 
 Only **archived runs with an answer** are listed. Something stopped early has no result to report. Removing one (✕ on hover, an inline confirm in the same slot a made report's row uses) is a **soft delete**: `deleted_at` is set, because a closed run is still a change that happened and the next experiment's collision check has to see it (§3.21).
+
+#### 8.4.4 The default period
+
+Patterns is not a daily habit — people with type 1 have enough of those — so with no `length` in the URL the tab opens on **the stretch since the person last looked**, rounded to one of the three lengths the control offers. Somebody coming back after five weeks lands on the month they missed instead of the fortnight they happened to be shown last time. Deviation A.
+
+`Window.nearest_length(span)` takes the offered length nearest the span, **ties to the shorter**, and never goes under a fortnight: 5 → 14, 22 → 14 (eight days from both, so the shorter), 23 → 30, 60 → 30 (thirty from both), 61 → 90, 400 → 90, never looked → 14. Nobody comes back after five days wanting five days of chart, and a period that keeps changing size is one nobody can compare against.
+
+It is a **fallback, not an override**: `?length=` always wins, and the period control works exactly as it does everywhere else. Only Patterns passes it — the diary is a daily habit and keeps its fortnight (`WindowParams#default_length`).
+
+`patterns_seen_at` is written **once a day**, with `update_column`. Its date is in the tab's ETag key and `users.updated_at` is in the key too, so writing it on every render would defeat every 304 there is; once a day is exactly as often as the default period can change (§11.6). One consequence worth stating: the **first** visit of a day always re-renders, and the second onwards can 304.
+
+**`bin/rails patterns:preview LENGTH=90 [START=YYYY-MM-DD]`** prints the whole tab as text — the state word, the headline, the facts line, the three bars, each pattern with its lead, its first three source rows and its counterweight, and every experiment with its badge and line. It builds the same `Window`, `Context`, `Insights::Tldr` and `Engine` (with the same mutes) the controller builds, so what it prints is what the page would say rather than a second opinion about it. Read-only — it marks nothing as read — and refused in production, like the seed. This is how real data gets looked at before beta testers do.
 
 ### 8.5 Appointments
 

@@ -13,9 +13,12 @@ class Window
 
   attr_reader :start_date, :end_date, :days
 
-  # Resolve query params into a window. `start` absent means "ending today".
-  def self.from_params(params, today:)
+  # The length a screen falls back to when the URL names none. Patterns passes
+  # the stretch since the person last looked (SPEC §8.4.4); everything else
+  # takes the fortnight.
+  def self.from_params(params, today:, default_length: DEFAULT_LENGTH)
     length = params[:length].presence&.to_i
+    length = default_length unless LENGTHS.include?(length)
     length = DEFAULT_LENGTH unless LENGTHS.include?(length)
     start  = parse_date(params[:start])
 
@@ -25,6 +28,15 @@ class Window
     else
       new(end_date: today, days: length, today: today)
     end
+  end
+
+  # The offered length nearest a span of days, ties to the shorter, never under
+  # a fortnight. Nobody comes back after five days wanting five days of chart,
+  # and a period that keeps changing size is a period nobody can compare
+  # against (SPEC §8.4.4).
+  def self.nearest_length(span)
+    return DEFAULT_LENGTH if span.nil? || span < DEFAULT_LENGTH
+    LENGTHS.min_by { [ (span - it).abs, it ] }
   end
 
   def self.single_day(date, today:)

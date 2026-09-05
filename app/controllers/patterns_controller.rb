@@ -31,7 +31,8 @@ class PatternsController < ApplicationController
                                  params[:history].present?, params[:remove].to_s,
                                  cache_stamp(Experiment.kept.maximum(:updated_at)),
                                  install_banner_state, Current.loop_light.etag,
-                                 Experiment.unseen.count ],
+                                 Experiment.unseen.count,
+                                 Current.user.patterns_seen_at&.to_date ],
                           public: false)
 
     @dates = @window.to_a - @hidden_days
@@ -50,6 +51,7 @@ class PatternsController < ApplicationController
     # Reading the tab is what marks the answers read. `update_all`, because
     # nothing about this is worth a callback or a bumped `updated_at`.
     Experiment.unseen.update_all(seen_at: Time.current)
+    mark_patterns_seen
 
     @day_parts = Patterns::DayParts.new(@context.readings, low: low, high: high).parts
     @week_bars = Patterns::WeekBars.new(@stats).bars
@@ -65,6 +67,25 @@ class PatternsController < ApplicationController
   end
 
   private
+
+  # Deviation A (SPEC §8.4.4): the tab is not a daily habit, so with no length
+  # in the URL it opens on the stretch since the person last looked, rounded to
+  # one of the three the control offers.
+  def default_length = Window.nearest_length(days_since_last_look)
+
+  def days_since_last_look
+    seen = Current.user.patterns_seen_at
+    seen && (Current.today - seen.to_date).to_i
+  end
+
+  # Once a day, and with `update_column`: its date is in the ETag key, so
+  # writing it on every render would turn the key over on every visit — and
+  # `users.updated_at` is in the key too. Once a day is exactly as often as the
+  # default period can change (SPEC §11.6).
+  def mark_patterns_seen
+    return if Current.user.patterns_seen_at&.to_date == Current.today
+    Current.user.update_column(:patterns_seen_at, Time.current)
+  end
 
   def low = Current.user.low_mgdl
   def high = Current.user.high_mgdl

@@ -311,6 +311,12 @@ class PatternsTest < ActionDispatch::IntegrationTest
   test "patterns revalidates to a 304 while nothing has changed" do
     seed(days_back(14), flat(120))
 
+    # The first visit of the day writes `patterns_seen_at`, whose date is in
+    # the key (§8.4.4) — so it is the *second* visit onwards that can 304, and
+    # once a day is exactly as often as the default period can change.
+    get patterns_path
+    assert_response :success
+
     get patterns_path
     assert_response :success
     etag = response.headers["ETag"]
@@ -1283,6 +1289,90 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     assert_operator queries.grep(/FROM "experiments"/).length, :<=, 2,
                     "one for the key, one for the line"
+  end
+
+  # ---- the default period (SPEC §8.4.4) --------------------------------
+
+  test "a first visit opens on a fortnight, and says when it was" do
+    seed(days_back(30), flat(120))
+    assert_nil @user.patterns_seen_at
+
+    get patterns_path
+
+    assert_select ".period__label", text: "Last 2 weeks"
+    assert_equal TODAY, @user.reload.patterns_seen_at.to_date
+  end
+
+  test "coming back after five weeks opens on the month that was missed" do
+    seed(days_back(60), flat(120))
+    @user.update_column(:patterns_seen_at, (TODAY - 35).to_time)
+
+    get patterns_path
+
+    assert_select ".period__label", text: "Last month"
+  end
+
+  test "coming back after three months opens on three months" do
+    seed(days_back(92), flat(120))
+    @user.update_column(:patterns_seen_at, (TODAY - 80).to_time)
+
+    get patterns_path
+
+    assert_select ".period__label", text: "Last 3 months"
+  end
+
+  test "a few days away is still a fortnight: nobody wants five days of chart" do
+    seed(days_back(30), flat(120))
+    @user.update_column(:patterns_seen_at, (TODAY - 5).to_time)
+
+    get patterns_path
+
+    assert_select ".period__label", text: "Last 2 weeks"
+  end
+
+  test "the URL always wins over the stretch since the last look" do
+    seed(days_back(60), flat(120))
+    @user.update_column(:patterns_seen_at, (TODAY - 35).to_time)
+
+    get patterns_path(length: 14)
+
+    assert_select ".period__label", text: "Last 2 weeks"
+  end
+
+  test "the diary is unaffected: it is a daily habit and opens on a fortnight" do
+    seed(days_back(60), flat(120))
+    @user.update_column(:patterns_seen_at, (TODAY - 80).to_time)
+
+    get diary_path
+
+    assert_select ".period__label", text: "Last 2 weeks"
+  end
+
+  test "the stamp is written once a day, and does not move the account's own clock" do
+    seed(days_back(14), flat(120))
+    was = @user.updated_at
+
+    get patterns_path
+    first = @user.reload.patterns_seen_at
+    assert first.present?
+    assert_equal was.to_i, @user.updated_at.to_i, "reading is not editing"
+
+    travel 2.hours
+    get patterns_path
+
+    assert_equal first.to_i, @user.reload.patterns_seen_at.to_i,
+                 "once a day is as often as the default period can change"
+  end
+
+  test "a new day writes it again" do
+    seed(days_back(14), flat(120))
+    get patterns_path
+    first = @user.reload.patterns_seen_at
+
+    travel 1.day
+    get patterns_path
+
+    assert_operator @user.reload.patterns_seen_at, :>, first
   end
 
   test "the rail's Variability tile says where the card's third bar came from" do

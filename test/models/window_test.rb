@@ -103,4 +103,41 @@ class WindowTest < ActiveSupport::TestCase
     assert_equal({ length: 14, start: "2026-07-01" },
                  Window.from_params({ start: "2026-07-01" }, today: TODAY).to_params)
   end
+
+  # ---- the default period (SPEC §8.4.4) --------------------------------
+
+  test "the nearest offered length to a span, ties to the shorter" do
+    { 0 => 14, 5 => 14, 13 => 14, 14 => 14,
+      # 22 is eight days from both 14 and 30: the shorter wins.
+      22 => 14, 23 => 30, 30 => 30,
+      # 60 is thirty from both 30 and 90: the shorter again.
+      60 => 30, 61 => 90, 90 => 90, 400 => 90 }.each do |span, expected|
+      assert_equal expected, Window.nearest_length(span), "a span of #{span}"
+    end
+  end
+
+  test "never having looked is a fortnight" do
+    assert_equal 14, Window.nearest_length(nil)
+  end
+
+  test "a screen can name the length it falls back to" do
+    today = Date.new(2026, 8, 21)
+
+    assert_equal 30, Window.from_params({}, today: today, default_length: 30).days
+    assert_equal 14, Window.from_params({}, today: today).days
+  end
+
+  test "a length in the URL always wins over the fallback" do
+    today = Date.new(2026, 8, 21)
+
+    assert_equal 14, Window.from_params({ length: "14" }, today: today, default_length: 90).days
+    assert_equal 90, Window.from_params({ length: "90" }, today: today, default_length: 14).days
+  end
+
+  test "a fallback the control does not offer is still the fortnight" do
+    today = Date.new(2026, 8, 21)
+
+    assert_equal 14, Window.from_params({}, today: today, default_length: 45).days
+    assert_equal 14, Window.from_params({}, today: today, default_length: nil).days
+  end
 end

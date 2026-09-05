@@ -5,8 +5,11 @@ module WindowParams
   private
 
   def load_window
-    @window = Window.from_params(params, today: Current.today)
+    @window = Window.from_params(params, today: Current.today, default_length: default_length)
   end
+
+  # A screen that wants a different fallback than the fortnight overrides this.
+  def default_length = Window::DEFAULT_LENGTH
 
   # Every screen that shows the period control can open its dialog, so every one
   # of them needs the picker behind it.
