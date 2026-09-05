@@ -76,11 +76,16 @@ module Therapy
     end
 
     # The value rows and the log are written together or not at all.
+    #
+    # Returns the **entry**, or nil before tracking has started — the Therapy
+    # door needs its id and its date to start an experiment about it
+    # (SPEC §8.11.3), and before the sheet has started there is nothing to
+    # monitor because nothing was logged.
     def self.write!(sheet, setting, row, wanted, reason, on)
       was_blank = setting.blank?
       previous = setting.data
       setting.update!(data: wanted, state: "own", changed_on: on)
-      return setting unless sheet.started?
+      return nil unless sheet.started?
 
       sheet.entries.create!(
         kind: was_blank ? "written_down" : "change",
@@ -88,7 +93,6 @@ module Therapy
         old_value: was_blank ? nil : JSON.dump(previous), new_value: JSON.dump(wanted),
         reason: reason.presence
       )
-      setting
     end
 
     def old_data = parse(old_value)

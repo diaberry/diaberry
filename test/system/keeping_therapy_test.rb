@@ -369,7 +369,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     start_tracking
     visit therapy_path(section: "algo", open: "algo/asmax")
 
-    assert_selector ".th-open__save--idle", text: "Save the change"
+    assert_selector ".th-open__save--idle", text: "Save and monitor it"
     # Present but hidden: you cannot write a reason for a change you have not
     # made.
     assert_selector ".th-open__why", visible: :all
@@ -403,7 +403,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     find(".th-step__input").set("90")
     fill_in "Because…", with: "SMBs too timid after meals."
-    click_on "Save the change"
+    click_on "Save and monitor it"
 
     assert_no_selector ".th-sheet-open"
     assert_selector ".th-row__value", text: "90 min"
@@ -429,7 +429,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     visit therapy_path(section: "therapy", open: "therapy/basal")
     assert_selector ".th-sched__step", count: 2
     all(".th-sched__step")[1].find("[aria-label='Value']").set("0.85")
-    click_on "Save the change"
+    click_on "Save and monitor it"
 
     assert_selector ".th-row__value", text: "0.70–0.85 U/h"
 
@@ -536,7 +536,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     click_on "It was earlier"
     find(".month-step[aria-label='Earlier month']").click
     find(".mini-calendar button[data-date='2026-08-14']").click
-    click_on "Save the change"
+    click_on "Save and monitor it"
 
     assert_selector ".th-row__value", text: "90 min"
     entry = Therapy::Sheet.current.entries.sole
@@ -551,7 +551,9 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     start_tracking
     visit therapy_path(section: "algo", open: "algo/smbmin")
     find(".th-step__input").set("90")
-    click_on "Save the change"
+    # Logged and nothing more, so the warning below is about the day carrying a
+    # change rather than about the day carrying an experiment.
+    click_on "Save without monitoring"
     assert_selector ".th-row__value", text: "90 min"
 
     find(".th-row__tap", text: "Autosens Max").click
@@ -562,10 +564,12 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector ".th-warn",
                     text: "You changed Max SMB Basal Minutes today. " \
                           "See what that does before changing more."
-    assert_selector ".th-open__save--warn", text: "Save this change anyway"
+    assert_selector ".th-open__save--warn", text: "Save and monitor it anyway"
     assert_no_selector "[data-therapy-editor-target='save']", visible: true
+    # D25: both buttons stay, so the row never changes shape under the reader.
+    assert_selector ".th-open__plain", text: "Save without monitoring"
 
-    click_on "Save this change anyway"
+    click_on "Save and monitor it anyway"
 
     assert_selector ".th-row__value", text: "1.3"
     assert_equal 2, Therapy::Sheet.current.entries.count
@@ -718,7 +722,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     find(".th-step__input").set("90")
     fill_in "Because…", with: "SMBs too timid after meals."
-    click_on "Save the change"
+    click_on "Save and monitor it"
 
     within(".th-log") do
       assert_selector ".th-entry__name", text: "Max SMB Basal Minutes"
@@ -809,7 +813,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     start_tracking
     visit therapy_path(section: "algo", open: "algo/smbmin")
     find(".th-step__input").set("90")
-    click_on "Save the change"
+    click_on "Save and monitor it"
     assert_selector ".th-row__value", text: "90 min"
 
     # The affordance appears on hover and nowhere else.
@@ -1020,7 +1024,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector ".th-open__name", text: "Percentage of insulin needs"
     assert_selector ".th-open__was", text: "100%"
     find(".th-step__input").set("80")
-    click_on "Save the change"
+    click_on "Save and monitor it"
 
     assert_selector ".th-row__value", text: "80%"
     within(".th-log") do
@@ -1156,7 +1160,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector ".th-open__hint", text: "Trio's default, not yours yet"
     find(".th-step__nudge", text: "＋").click
     fill_in "Because…", with: "Letting it lean harder."
-    click_on "Save the change"
+    click_on "Save and monitor it"
 
     within(".th-log") do
       assert_selector ".th-entry__name", text: "Autosens Max"
@@ -1196,7 +1200,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     visit therapy_path(section: "algo", open: "algo/asmax")
     find(".th-step__nudge", text: "＋").click
-    click_on "Save the change"
+    click_on "Save and monitor it"
     assert_selector ".th-entry__delta", text: "1.2 → 1.3"
 
     switch_to "Loop"
@@ -1261,5 +1265,88 @@ class KeepingTherapyTest < ApplicationSystemTestCase
       assert_selector ".th-entry__name", text: "You wrote your settings down"
     end
     assert_selector ".th-day", count: 1
+  end
+
+  # ---- door two: save and monitor it (SPEC §8.11.3, §8.4.3) ------------
+
+  def started_sheet
+    Diaberry::SyntheticTherapy.fill("trio", started: true, today: Current.today)
+  end
+
+  def dirty_the_sheet(value)
+    field = find(".th-sheet-open input[type=number]", match: :first)
+    field.set(value)
+    field.native.send_keys(:tab)
+  end
+
+  test "both buttons are inert until the value really moves" do
+    started_sheet
+    visit therapy_path(section: "algo", open: "algo/asmax")
+    assert_selector ".th-sheet-open"
+
+    assert_selector ".th-open__save--idle[disabled]", text: "Save and monitor it"
+    assert_selector ".th-open__plain--idle[disabled]", text: "Save without monitoring"
+    assert_no_selector ".th-open__save:not(.th-open__save--idle)", visible: true
+
+    dirty_the_sheet("1.4")
+
+    assert_selector ".th-open__save:not([disabled])", text: "Save and monitor it"
+    assert_selector ".th-open__plain:not([disabled])", text: "Save without monitoring"
+    assert_no_selector ".th-open__save--idle", visible: true
+  end
+
+  test "save and monitor shows the status line, with the way back to Patterns" do
+    started_sheet
+    visit therapy_path(section: "algo", open: "algo/asmax")
+    assert_selector ".th-sheet-open"
+
+    dirty_the_sheet("1.4")
+    fill_in "reason", with: "the nurse suggested it"
+    find(".th-open__save", match: :first).click
+
+    assert_selector ".experiment-line", text: /Experiment started\./
+    assert_selector ".experiment-line__link", text: "See it in Patterns"
+
+    run = Experiment.sole
+    assert_equal "therapy", run.source
+    assert_equal "the nurse suggested it", run.note
+    assert_match(/\AAutosens Max → /, run.text)
+
+    find(".experiment-line__link").click
+    assert_selector ".experiment__badge", text: "EXPERIMENT RUNNING"
+    assert_selector ".experiment__text", text: run.text
+  end
+
+  test "save without monitoring logs the change and says nothing" do
+    started_sheet
+    visit therapy_path(section: "algo", open: "algo/asmax")
+    assert_selector ".th-sheet-open"
+
+    dirty_the_sheet("1.4")
+    find(".th-open__plain", match: :first).click
+
+    assert_no_selector ".experiment-line"
+    assert_selector ".th-entry", minimum: 1, wait: 5
+    assert_equal 0, Experiment.count
+  end
+
+  test "a second change the same day offers to add to the first" do
+    started_sheet
+    visit therapy_path(section: "algo", open: "algo/asmax")
+    assert_selector ".th-sheet-open"
+    dirty_the_sheet("1.4")
+    find(".th-open__save", match: :first).click
+    assert_selector ".experiment-line"
+
+    visit therapy_path(section: "algo", open: "algo/asmin")
+    assert_selector ".th-sheet-open"
+    dirty_the_sheet("0.8")
+
+    assert_selector ".th-open__save", text: "Save and add to today's experiment"
+    find(".th-open__save", match: :first).click
+
+    assert_selector ".experiment-line"
+    assert_equal 1, Experiment.count, "one experiment about the day, not two about a setting"
+    assert_equal 2, Experiment.sole.therapy_change_ids.length
   end
 end

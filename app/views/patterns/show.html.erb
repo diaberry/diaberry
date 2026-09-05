@@ -14,8 +14,16 @@
         <%= render "patterns/tldr", tldr: @tldr %>
         <%= render "shared/section_rule", label: "What's true right now" %>
         <%= render "patterns/insights", insights: @insights, asked: @asked, context: @context %>
-        <%= render "patterns/experiments", rows: @experiment_rows, form: @experiment_form,
-                                          history: @experiment_history, asked: @asked %>
+      <% end %>
+
+      <%# Outside the "any readings?" branch on purpose: an experiment is about
+          its own run, not about the period the tab is showing. Somebody who
+          starts one from Therapy and follows "See it in Patterns" has to find
+          it there, whatever window happens to be selected (SPEC §8.4.3). %>
+      <%= render "patterns/experiments", rows: @experiment_rows, form: @experiment_form,
+                                         history: @experiment_history, asked: @asked %>
+
+      <% if @context.aggregate.any? %>
         <%= render "patterns/day_parts", parts: @day_parts %>
         <%= render "patterns/week", bars: @week_bars %>
         <%= render "patterns/tags", rows: @tag_rows, hidden: @hidden_tags %>

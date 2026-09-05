@@ -3039,3 +3039,15 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
 .exp-history__confirm{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
 .exp-history__form{display:inline-flex}
 .pill--tiny{padding:3px 13px;font-size:12.5px}
+
+/* Door two: the change is logged either way, and the second button is the
+   difference between logging it and finding out what it did (SPEC §8.11.3).
+   Outline, not a second primary — one of the two is the recommendation. */
+.th-open__plain{
+  appearance:none;cursor:pointer;background:transparent;
+  border:var(--border-1) solid var(--border-subtle);border-radius:var(--radius-pill);
+  padding:9px 20px;font-family:inherit;font-size:var(--fs-15);color:var(--ink-600);
+  white-space:nowrap;transition:var(--transition-hover)}
+.th-open__plain:hover{border-color:var(--warm-400);color:var(--ink-800)}
+.th-open__plain--idle{
+  cursor:default;border-color:var(--border-hairline);color:var(--ink-200)}

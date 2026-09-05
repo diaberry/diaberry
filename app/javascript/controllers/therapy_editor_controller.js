@@ -24,7 +24,8 @@ export default class extends Controller {
     "form", "save", "saveIdle", "whenDirty", "number", "other", "flag",
     "schedule", "step", "from", "to", "template", "cancel",
     "saveWarn", "warning", "warningText", "calendar", "onDate", "dateToday",
-    "dateChosen", "dateLabel"
+    "dateChosen", "dateLabel",
+    "plain", "plainIdle", "saveLabel", "saveWarnLabel"
   ]
   static values = {
     dec: { type: Number, default: 0 },
@@ -34,7 +35,13 @@ export default class extends Controller {
     today: String,
     // One line per day that already carries a change, rendered by the server
     // so the copy and the setting names never come from here.
-    notices: { type: Object, default: {} }
+    notices: { type: Object, default: {} },
+    // The days that already carry a running Therapy experiment: saving onto
+    // one of those adds to it rather than starting a second (SPEC §8.11.3).
+    bundles: { type: Object, default: {} },
+    monitorLabel: String,
+    bundleLabel: String,
+    monitorAnyway: String
   }
 
   connect() {
@@ -52,11 +59,19 @@ export default class extends Controller {
     const ready = dirty && valid
     const notice = this.notice()
 
-    // Three buttons, one shown. The coral one never blocks: it says "anyway"
-    // and saves — we recommend, the user decides.
+    // One pair shown at a time: inert until the value is really different,
+    // green once it is, coral when the day already carries a change. The coral
+    // one never blocks — it says "anyway" and saves. We recommend; the user
+    // decides. Both buttons stay in the warn state, so the row never changes
+    // shape under the person reading it.
     this.saveIdleTarget.hidden = ready
     this.saveTarget.hidden = !ready || !!notice
     if (this.hasSaveWarnTarget) this.saveWarnTarget.hidden = !ready || !notice
+    if (this.hasPlainTarget) {
+      this.plainTarget.hidden = !ready
+      this.plainIdleTarget.hidden = ready
+    }
+    this.labelMonitor(this.bundling())
 
     if (this.hasWarningTarget) {
       this.warningTarget.hidden = !(dirty && notice)
@@ -68,6 +83,22 @@ export default class extends Controller {
   // What the day being saved already carries, if anything.
   notice() {
     return this.noticesValue[this.chosenDate()] ?? null
+  }
+
+  // Whether that day already has a running experiment about it.
+  bundling() {
+    return this.bundlesValue[this.chosenDate()] === true
+  }
+
+  // Two settings changed on one day cannot be told apart, so the second one
+  // joins the first rather than starting a rival. The button says so.
+  labelMonitor(bundle) {
+    if (this.hasSaveLabelTarget) {
+      this.saveLabelTarget.textContent = bundle ? this.bundleLabelValue : this.monitorLabelValue
+    }
+    if (this.hasSaveWarnLabelTarget) {
+      this.saveWarnLabelTarget.textContent = bundle ? this.bundleLabelValue : this.monitorAnywayValue
+    }
   }
 
   chosenDate() {

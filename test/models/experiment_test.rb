@@ -308,6 +308,94 @@ class ExperimentTest < ActiveSupport::TestCase
     end
   end
 
+  # ---- door two: a Therapy change (SPEC §8.11.3) -------------------------
+
+  def sheet_with(app: "trio")
+    Current.user.update!(aid_app: app)
+    Diaberry::SyntheticTherapy.fill(app, started: true, today: TODAY)
+  end
+
+  def log_change(sheet, key, value, on: TODAY, reason: nil)
+    Therapy::Change.record!(sheet: sheet, key: key, value: value, units: "mmol",
+                            reason: reason, on: on)
+  end
+
+  test "monitoring a change watches the whole day for a fortnight" do
+    sheet = sheet_with
+    entry = log_change(sheet, "algo/asmax", "1.4", reason: "the nurse suggested it")
+
+    run = Experiment.monitor!(entry, sheet: sheet, units: "mmol")
+
+    assert_equal "all", run.window
+    assert_equal 14, run.days
+    assert_equal entry.changed_on, run.started_on
+    assert_equal "therapy", run.source
+    assert_equal [ entry.id ], run.therapy_change_ids
+    assert_equal "the nurse suggested it", run.note
+    assert_match(/\AAutosens Max → /, run.text)
+  end
+
+  test "a second change the same day joins the first" do
+    sheet = sheet_with
+    first = Experiment.monitor!(log_change(sheet, "algo/asmax", "1.4"), sheet: sheet)
+
+    assert_no_difference "Experiment.count" do
+      Experiment.monitor!(log_change(sheet, "algo/asmin", "0.8"), sheet: sheet)
+    end
+
+    first.reload
+    assert_equal 2, first.therapy_change_ids.length
+    assert first.bundled?
+    assert_equal "Two settings changed on #{I18n.l(TODAY, format: '%-d %B')}", first.text
+  end
+
+  test "a third joins the same one, and the count keeps up" do
+    sheet = sheet_with
+    first = Experiment.monitor!(log_change(sheet, "algo/asmax", "1.4"), sheet: sheet)
+    Experiment.monitor!(log_change(sheet, "algo/asmin", "0.8"), sheet: sheet)
+    Experiment.monitor!(log_change(sheet, "algo/smbmin", "75"), sheet: sheet)
+
+    assert_equal 1, Experiment.count
+    assert_equal 3, first.reload.therapy_change_ids.length
+    assert_match(/\AThree settings changed on /, first.text)
+  end
+
+  test "a change on another day is its own experiment" do
+    sheet = sheet_with
+    Experiment.monitor!(log_change(sheet, "algo/asmax", "1.4", on: TODAY - 1), sheet: sheet)
+
+    assert_difference "Experiment.count", 1 do
+      Experiment.monitor!(log_change(sheet, "algo/asmin", "0.8"), sheet: sheet)
+    end
+  end
+
+  test "a run that was stopped does not collect today's changes" do
+    sheet = sheet_with
+    first = Experiment.monitor!(log_change(sheet, "algo/asmax", "1.4"), sheet: sheet)
+    first.update!(state: "closed", outcome: "stopped")
+
+    assert_difference "Experiment.count", 1 do
+      Experiment.monitor!(log_change(sheet, "algo/asmin", "0.8"), sheet: sheet)
+    end
+  end
+
+  test "a run started by hand on the same day is not a Therapy bundle" do
+    sheet = sheet_with
+    experiment(text: "a walk after dinner", source: "manual", started_on: TODAY)
+
+    assert_difference "Experiment.count", 1 do
+      Experiment.monitor!(log_change(sheet, "algo/asmax", "1.4"), sheet: sheet)
+    end
+  end
+
+  test "a backdated change asks for its answer at once" do
+    sheet = sheet_with
+
+    assert_enqueued_with job: ExperimentVerdictJob do
+      Experiment.monitor!(log_change(sheet, "algo/asmax", "1.4", on: TODAY - 21), sheet: sheet)
+    end
+  end
+
   # ---- encryption at rest (SPEC §6.3) ------------------------------------
 
   test "what a person is trying is not readable off the disk" do

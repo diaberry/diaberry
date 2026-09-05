@@ -132,6 +132,15 @@ module Therapy
     # tap of the calendar, and that would take the half-typed change with it.
     # Only days that carry something have a line, so this is a handful of
     # strings on a year-old sheet.
+    # The days that already carry a running experiment about a Therapy change,
+    # so the save button can say it will add to it rather than start a second
+    # (SPEC §8.11.3).
+    def same_day_bundles
+      @same_day_bundles ||= Experiment.kept.running.where(source: "therapy")
+                                      .pluck(:started_on)
+                                      .to_h { [ it.iso8601, true ] }
+    end
+
     def same_day_notices
       @same_day_notices ||= sheet.entries.real_changes.group_by(&:changed_on)
                                  .to_h { |date, entries| [ date.iso8601, notice_for(date, entries) ] }

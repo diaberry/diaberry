@@ -12,9 +12,10 @@ module Therapy
     before_action :load_row
 
     def update
-      Therapy::Change.record!(sheet: @sheet, key: params[:key], value: params[:value],
-                              extra: extra_params, units: Current.user.units,
-                              reason: params[:reason], on: chosen_date)
+      entry = Therapy::Change.record!(sheet: @sheet, key: params[:key], value: params[:value],
+                                      extra: extra_params, units: Current.user.units,
+                                      reason: params[:reason], on: chosen_date)
+      start_watching(entry) if entry && params[:monitor].present?
       redirect_to therapy_path(back_params)
     rescue Therapy::Change::NotAChange
       # Nothing the reader could see moved, so nothing is written and the sheet
@@ -24,6 +25,18 @@ module Therapy
     end
 
     private
+
+    # Door two (SPEC §8.4.3): the change is logged either way, and this is the
+    # difference between logging it and finding out what it did. The status
+    # line says so, and carries the way back to the tab that will answer.
+    def start_watching(entry)
+      experiment = Experiment.monitor!(entry, sheet: @sheet, units: Current.user.units)
+      flash[:experiment_started] = {
+        "text" => I18n.t("patterns.experiments.started",
+                         end: I18n.l(experiment.end_on, format: "%-d %B")),
+        "see_it" => true
+      }
+    end
 
     def load_row
       @row = @sheet&.setting(params[:key])&.row(@sheet.tree)

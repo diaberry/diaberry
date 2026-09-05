@@ -3,6 +3,21 @@ require "test_helper"
 # The sheet the user keeps by hand of the settings their loop runs on
 # (SPEC §8.11, §8.11.2).
 class TherapyTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
+  # A whole day at one value, with the vector an experiment reads.
+  def seed_day(date, value)
+    midnight = date.in_time_zone("UTC").beginning_of_day
+    readings = (0...288).map { [ midnight + (it * 5).minutes, value ] }
+    DayStat.create!(day: date, readings_count: 288, expected_count: 288,
+                    avg_mgdl: value.to_f, sd_mgdl: 10.0, min_mgdl: value, max_mgdl: value,
+                    pct_vlow: 0.0, pct_low: 0.0, pct_target: value < 180 ? 100.0 : 0.0,
+                    pct_high: value < 180 ? 0.0 : 100.0, pct_vhigh: 0.0, sensor_pct: 100.0,
+                    range_low_mgdl: 70.0, range_high_mgdl: 180.0,
+                    hourly: DayStat.hourly_from(readings, low: 70.0, high: 180.0,
+                                                timezone: "UTC"))
+  end
+
   def sign_in_running(app)
     @user = create_user_with_passkey(aid_app: app)
     Current.user = @user
@@ -542,6 +557,154 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
   # ---- the date, and the same-day warning (SPEC §8.11.3) ---------------
 
+  # ---- door two: save and monitor it (SPEC §8.11.3, §8.4.3) ------------
+
+  def started_sheet(app = "trio")
+    sign_in_running(app)
+    Therapy::Sheet.current.tap { it.update!(started_on: Current.today - 30) }
+  end
+
+  def change!(key, value, monitor: false, on: nil, reason: nil)
+    patch therapy_setting_path(key: key),
+          params: { value: value, section: "algo", monitor: (1 if monitor),
+                    reason: reason, on: on&.iso8601 }.compact
+  end
+
+  test "the sheet offers both, and both are inert until the value really moves" do
+    started_sheet
+
+    get therapy_path(section: "algo", open: "algo/asmax")
+
+    assert_select ".th-open__save[hidden]", text: /Save and monitor it/
+    assert_select ".th-open__plain[hidden]", text: "Save without monitoring"
+    assert_select ".th-open__save--idle[disabled]", text: "Save and monitor it"
+    assert_select ".th-open__plain--idle[disabled]", text: "Save without monitoring"
+  end
+
+  test "before tracking starts there is nothing to monitor, and one button" do
+    sign_in_running("trio")
+
+    get therapy_path(section: "algo", open: "algo/asmax")
+
+    assert_select ".th-open__save", text: "Save"
+    assert_select ".th-open__plain", false
+    assert_select ".th-open__save", { text: /monitor/, count: 0 }
+  end
+
+  test "save and monitor logs the change and starts watching it" do
+    started_sheet
+
+    assert_difference [ "Experiment.count", "Therapy::Change.count" ], 1 do
+      change!("algo/asmax", "1.4", monitor: true, reason: "the nurse suggested it")
+    end
+
+    run = Experiment.sole
+    assert_equal "Autosens Max → 1.2 → 1.4", run.text
+    assert_equal "the nurse suggested it", run.note
+    assert_equal "all", run.window
+    assert_equal 14, run.days
+    assert_equal Current.today, run.started_on
+    assert_equal "therapy", run.source
+    assert_equal [ Therapy::Change.last.id ], run.therapy_change_ids
+
+    assert_equal true, flash[:experiment_started]["see_it"], "the way back to the tab that answers"
+    assert_match(/Experiment started\./, flash[:experiment_started]["text"])
+  end
+
+  test "save without monitoring logs the change and starts nothing" do
+    started_sheet
+
+    assert_difference "Therapy::Change.count", 1 do
+      assert_no_difference "Experiment.count" do
+        change!("algo/asmax", "1.4")
+      end
+    end
+
+    assert_nil flash[:experiment_started]
+  end
+
+  test "a schedule says how many segments moved, not all of them" do
+    started_sheet
+
+    patch therapy_setting_path(key: "therapy/basal"),
+          params: { section: "therapy", monitor: 1,
+                    steps: [ { t: "00:00", v: "0.85" }, { t: "06:00", v: "1.10" },
+                             { t: "22:00", v: "0.70" } ] }
+
+    assert_match(/\ABasal Rates → /, Experiment.sole.text)
+    assert_match(/segments? changed|→/, Experiment.sole.text)
+  end
+
+  # `Diff.delta` says "written down as 6 U" for a first write, which after an
+  # arrow reads oddly; the experiment text uses the new value alone.
+  test "a first write reads as the value alone, with no arrow before an arrow" do
+    sheet = started_sheet
+    setting = sheet.setting("algo/asmax")
+    setting.update!(data: nil, state: "blank")
+
+    patch therapy_setting_path(key: "algo/asmax"),
+          params: { value: "1.4", section: "algo", monitor: 1 }
+
+    assert_equal "written_down", Therapy::Change.last.kind
+    assert_equal "Autosens Max → 1.4", Experiment.sole.text
+    assert_not_includes Experiment.sole.text, "written down as"
+  end
+
+  test "a second change the same day joins the first rather than racing it" do
+    started_sheet
+    change!("algo/asmax", "1.4", monitor: true)
+    first = Experiment.sole
+
+    assert_no_difference "Experiment.count" do
+      change!("algo/asmin", "0.8", monitor: true)
+    end
+
+    first.reload
+    assert_equal 2, first.therapy_change_ids.length
+    assert_equal "Two settings changed on #{I18n.l(Current.today, format: '%-d %B')}", first.text
+    assert first.bundled?
+  end
+
+  test "the button says so before it happens" do
+    started_sheet
+    change!("algo/asmax", "1.4", monitor: true)
+
+    get therapy_path(section: "algo", open: "algo/asmin")
+    bundles = JSON.parse(css_select("[data-therapy-editor-bundles-value]").first["data-therapy-editor-bundles-value"])
+
+    assert_equal({ Current.today.iso8601 => true }, bundles)
+    assert_select "[data-therapy-editor-bundle-label-value=?]", "Save and add to today's experiment"
+  end
+
+  test "a change the next day is its own experiment" do
+    started_sheet
+    change!("algo/asmax", "1.4", monitor: true, on: Current.today - 1)
+
+    assert_difference "Experiment.count", 1 do
+      change!("algo/asmin", "0.8", monitor: true)
+    end
+
+    assert_equal [ Current.today - 1, Current.today ].sort,
+                 Experiment.kept.running.pluck(:started_on).sort
+  end
+
+  test "a change three weeks back has its answer at once" do
+    started_sheet
+    backdated = Current.today - 21
+    # Both stretches, so there is something to compare.
+    (1..14).each { |back| seed_day(backdated - back, 250) }
+    (0...14).each { |on| seed_day(backdated + on, 120) }
+
+    perform_enqueued_jobs do
+      change!("algo/asmax", "1.4", monitor: true, on: backdated)
+    end
+
+    run = Experiment.sole
+    assert_equal backdated, run.started_on
+    assert_equal "working", run.verdict
+    assert_equal Current.today, run.decided_on
+  end
+
   test "the date line and the warning only exist once tracking has started" do
     sign_in_running("trio")
 
@@ -559,7 +722,8 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_select ".th-date__link", text: "It was earlier"
     assert_select ".th-date__link", text: "Pick another day"
     assert_select ".th-warn[hidden]", 1
-    assert_select ".th-open__save--warn[hidden]", text: "Save this change anyway"
+    # The coral one keeps the same offer and adds "anyway" (SPEC §8.11.3).
+    assert_select ".th-open__save--warn[hidden]", text: /Save and monitor it anyway/
   end
 
   # Its own frame, so stepping months cannot take the half-typed change sheet

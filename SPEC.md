@@ -1776,6 +1776,16 @@ One line per day that carries a change is rendered at once and the editor picks 
 
 The response is a **redirect**, not a turbo stream. The stream pattern exists to protect half-typed state elsewhere on a page, and there is none here — only one sheet is open at a time — while the redirect keeps the URL honest about which section is open and re-renders the timeline below with it.
 
+
+**Door two: watching what a change does (§8.4.3).** Once tracking has started the sheet's foot carries **two** submit buttons, not one and a toggle: *Save and monitor it* (green, `monitor=1`) and *Save without monitoring* (outline). A toggle under *Because…* added a control and two lines of explanation to a sheet that was already dense; putting the choice in the button removed both. The change is logged either way — the second button is the difference between logging it and finding out what it did.
+
+- Both are **inert until the value really moves**, so the row never changes shape.
+- In the same-day **warn** state both stay and the first turns coral and reads *Save and monitor it anyway* — we recommend, the user decides.
+- **Before tracking starts** the sheet keeps its single *Save*: nothing is logged, so there is nothing to monitor (§8.11.6).
+- Monitoring creates an experiment watching **the whole day for a fortnight** from the day the change is filed, `source: "therapy"`, carrying the entry's id and its reason as the note. Its text is the change itself — *Autosens Max → 1.2 → 1.4*, *Basal Rates → 3 segments changed* — and for a first write the new value alone (*Max IOB → 6 U*), because `Diff.delta` says *written down as 6 U*, which after an arrow reads oddly.
+- **Two settings changed on one day cannot be told apart**, so the second joins the first: the ids are appended, the text becomes *Two settings changed on 3 September*, and the verdict adds *"You changed two settings that day, so this is about the day, not any one of them."* The button says so before it happens — it reads *Save and add to today's experiment* on a day that already carries one. A change on another day is its own experiment; a run that was stopped collects nothing.
+- **Backdating gets its answer at once**: a change filed three weeks ago has already produced its verdict, so creation enqueues the job rather than waiting for two in the morning.
+- The status line follows the save, with **See it in Patterns** (§7.2).
 #### 8.11.4 The timeline
 
 **The timeline is the actual product.** The sheet exists so this can be written cheaply; when the user asks *"what did I change before that good week"*, these lines answer. Heading via `shared/_section_rule`, newest first, grouped by day — and **hidden entirely until `started_on`**, because before that nothing is logged and a timeline with nothing in it is not one (§8.11.6).

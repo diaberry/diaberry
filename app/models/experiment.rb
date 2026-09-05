@@ -78,6 +78,46 @@ class Experiment < ApplicationRecord
 
   def bundled? = Array(therapy_change_ids).length > 1
 
+  # ---- door two: a Therapy change (SPEC §8.11.3) ------------------------
+
+  # Start watching the setting that just changed, or add it to the one already
+  # watching today. Two settings moved on one day cannot be told apart, so they
+  # become one experiment about the day and the verdict says so.
+  def self.monitor!(entry, sheet:, units: nil)
+    running = kept.running.find_by(source: "therapy", started_on: entry.changed_on)
+    return running.bundle!(entry) if running
+
+    create!(text: describe(entry, sheet: sheet, units: units), note: entry.reason.presence,
+            window: "all", days: 14, started_on: entry.changed_on,
+            source: "therapy", therapy_change_ids: [ entry.id ])
+  end
+
+  # "Max IOB → 6 → 8 U", or "Basal Rates → 3 segments changed". A first write
+  # reads "Max IOB → 6 U": `Diff.delta` says "written down as 6 U" for one, and
+  # after an arrow that reads oddly.
+  def self.describe(entry, sheet:, units: nil)
+    row = sheet.setting(entry.setting_key)&.row(sheet.tree)
+    return entry.setting_name if row.nil?
+
+    change = if entry.kind == "written_down"
+      Therapy::Value.format(row, entry.new_data, units: units)
+    else
+      Therapy::Diff.delta(row, entry.old_data, entry.new_data, units: units)
+    end
+    "#{entry.setting_name} → #{change}"
+  end
+
+  # A second setting on the same day joins the first: the ids are appended and
+  # the text stops naming any one of them.
+  def bundle!(entry)
+    ids = (Array(therapy_change_ids) + [ entry.id ]).uniq
+    update!(therapy_change_ids: ids,
+            text: I18n.t("patterns.experiments.bundle_text",
+                         n: Insights::Words.cap(Insights::Words.number(ids.length)),
+                         date: I18n.l(started_on, format: "%-d %B")))
+    self
+  end
+
   # ---- the verdict ------------------------------------------------------
 
   # One `day_stats` query for both stretches, one comparison, one write.

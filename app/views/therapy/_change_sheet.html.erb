@@ -20,7 +20,11 @@
      data-therapy-editor-min-value="<%= row.min_for(page.units) %>"
      data-therapy-editor-max-value="<%= row.max_for(page.units) %>"
      data-therapy-editor-today-value="<%= Current.today.iso8601 %>"
-     data-therapy-editor-notices-value="<%= page.same_day_notices.to_json %>">
+     data-therapy-editor-notices-value="<%= page.same_day_notices.to_json %>"
+     data-therapy-editor-bundles-value="<%= page.same_day_bundles.to_json %>"
+     data-therapy-editor-monitor-label-value="<%= t('patterns.experiments.save_and_monitor') %>"
+     data-therapy-editor-bundle-label-value="<%= t('patterns.experiments.save_and_bundle') %>"
+     data-therapy-editor-monitor-anyway-value="<%= t('patterns.experiments.save_and_monitor_anyway') %>">
   <%= form_with url: therapy_setting_path(key: line.key), method: :patch,
         data: { therapy_editor_target: "form",
                 action: "input->therapy-editor#refresh change->therapy-editor#refresh " \
@@ -60,20 +64,54 @@
     <% end %>
 
     <div class="th-open__foot">
-      <%# Three save buttons, all rendered here, and the controller shows one:
-          inert until the value is really different, green once it is, and
-          coral when the chosen day already carries a change. %>
-      <button type="submit" class="th-open__save" data-therapy-editor-target="save" hidden>
-        <%= page.started? ? "Save the change" : "Save" %>
-      </button>
+      <%# Once tracking has started there are two things you can do with a
+          change, and the choice is in the button rather than in a toggle above
+          it (SPEC §8.11.3). A toggle under "Because…" added a control and two
+          lines of explanation to a sheet that was already dense.
+
+          Every state is rendered and the controller shows one pair: inert
+          until the value is really different, green once it is, and coral when
+          the chosen day already carries a change — where **both** buttons
+          stay, so the row never changes shape and the first one reads
+          "anyway". %>
       <% if page.started? %>
-        <button type="submit" class="th-open__save th-open__save--warn" hidden
-                data-therapy-editor-target="saveWarn">Save this change anyway</button>
+        <button type="submit" name="monitor" value="1" class="th-open__save"
+                data-therapy-editor-target="save" hidden>
+          <span data-therapy-editor-target="saveLabel">
+            <%= t("patterns.experiments.save_and_monitor") %>
+          </span>
+        </button>
+        <button type="submit" name="monitor" value="1"
+                class="th-open__save th-open__save--warn" hidden
+                data-therapy-editor-target="saveWarn">
+          <span data-therapy-editor-target="saveWarnLabel">
+            <%= t("patterns.experiments.save_and_monitor_anyway") %>
+          </span>
+        </button>
+        <button type="button" class="th-open__save th-open__save--idle" disabled
+                data-therapy-editor-target="saveIdle">
+          <%= t("patterns.experiments.save_and_monitor") %>
+        </button>
+
+        <%# Logging it and nothing more. Outline, not a second primary: one of
+            the two is the recommendation. %>
+        <button type="submit" class="th-open__plain" data-therapy-editor-target="plain" hidden>
+          <%= t("patterns.experiments.save_only") %>
+        </button>
+        <button type="button" class="th-open__plain th-open__plain--idle" disabled
+                data-therapy-editor-target="plainIdle">
+          <%= t("patterns.experiments.save_only") %>
+        </button>
+      <% else %>
+        <%# Nothing is logged before tracking starts, so there is nothing to
+            monitor and the sheet keeps its single Save (§8.11.6). %>
+        <button type="submit" class="th-open__save" data-therapy-editor-target="save" hidden>
+          Save
+        </button>
+        <button type="button" class="th-open__save th-open__save--idle" disabled
+                data-therapy-editor-target="saveIdle">Save</button>
       <% end %>
-      <button type="button" class="th-open__save th-open__save--idle" disabled
-              data-therapy-editor-target="saveIdle">
-        <%= page.started? ? "Save the change" : "Save" %>
-      </button>
+
       <%= link_to "Cancel", therapy_path(window_params.merge(section: section.id)),
             class: "th-open__cancel", data: { therapy_editor_target: "cancel" } %>
     </div>
