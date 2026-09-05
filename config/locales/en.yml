@@ -271,9 +271,13 @@ en:
         ask: "%{weekday}s are my hardest day (%{x}% in range against %{y}% otherwise). What could explain that?"
         counter: "Your other days averaged %{y}%."
       period_over_period:
-        title: "More time in range than the period before."
-        title_fallback: "Less time in range than the period before."
-        body: "%{prev}% → %{cur}% in range."
+        # The numbers move into the title, and the body names the part of the
+        # day that accounts for most of the move.
+        title: "%{more_less} time in range than %{cmp}, %{prev}% to %{cur}%."
+        more: "More"
+        less: "Less"
+        body_above: "The %{plural} account for most of it: %{a}% above range against %{b}% before."
+        body_below: "The %{plural} account for most of it: %{a}% below range against %{b}% before."
         ask: "My time in range dropped from %{prev}% to %{cur}%. What would you look at first?"
         counter: "%{m} days were at or above 70%."
       dawn_climb:

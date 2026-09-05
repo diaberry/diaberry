@@ -44,13 +44,22 @@ class Insights::RulesTest < ActiveSupport::TestCase
     Window.new(end_date: ending, days: length, today: TODAY)
   end
 
-  def context_for(length: 14, ending: TODAY, previous: nil)
+  def context_for(length: 14, ending: TODAY, previous: nil, previous_stats: nil)
     window = window_of(length, ending: ending)
     Insights::Context.new(
       window: window, dates: window.to_a,
       stats: DayStat.between(window.start_date, window.end_date).to_a,
-      low: LOW, high: HIGH, units: "mmol", timezone: "UTC", previous: previous
+      low: LOW, high: HIGH, units: "mmol", timezone: "UTC", previous: previous,
+      previous_stats: previous_stats
     )
+  end
+
+  # The window before `ending`, as the controller hands it over: its own rows
+  # for the lever that reads `hourly`, and its aggregate for the comparison.
+  def previous_window(length: 14, ending: TODAY)
+    before = window_of(length, ending: ending - length)
+    rows = DayStat.between(before.start_date, before.end_date).to_a
+    [ Glucose::Aggregate.new(rows, days: length), rows ]
   end
 
   def rule(klass, **options) = klass.new(context_for(**options)).call
@@ -296,7 +305,9 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   # ---- 5. period over period -------------------------------------------
 
-  test "a better period than the one before is reported both ways" do
+  # The rewrite (SPEC §9): the two numbers move into the title, and the body
+  # names the part of the day carrying most of the move, out of `hourly`.
+  test "a better period than the one before carries its numbers, and asks nothing" do
     previous = Glucose::Aggregate.new([ DayStat.new(readings_count: 100, pct_target: 60.0,
                                                     avg_mgdl: 150.0, sd_mgdl: 30.0,
                                                     sensor_pct: 100.0, expected_count: 100) ], days: 14)
@@ -304,12 +315,14 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
     found = rule(Insights::Rules::PeriodOverPeriod, previous: previous)
 
-    assert_equal "More time in range than the period before.", found.title
-    assert_equal "60% → 100% in range.", found.body
+    assert_equal "More time in range than the 2 weeks before, 60% to 100%.", found.title
     assert_nil found.ask, "good news needs no question"
+    # Nothing to read `hourly` from on the other side, so the lever cannot fire.
+    assert_equal "14 days were at or above 70%.", found.body
+    assert_equal found.body, found.evidence.counterweight
   end
 
-  test "a worse period comes with a question" do
+  test "a period with less time in range comes with a question" do
     previous = Glucose::Aggregate.new([ DayStat.new(readings_count: 100, pct_target: 100.0,
                                                     avg_mgdl: 120.0, sd_mgdl: 10.0,
                                                     sensor_pct: 100.0, expected_count: 100) ], days: 14)
@@ -317,8 +330,51 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
     found = rule(Insights::Rules::PeriodOverPeriod, previous: previous)
 
-    assert_equal "Less time in range than the period before.", found.title
+    assert_equal "Less time in range than the 2 weeks before, 100% to 0%.", found.title
     assert_match(/What would you look at first\?/, found.ask)
+  end
+
+  test "the part of the day that carries the move is named, from hourly" do
+    # Fourteen clean days before; fourteen days since, identical except that
+    # the afternoons run above range.
+    seed(days_back(28), flat(120, every: 5))
+    afternoon = (11 * 60...17 * 60).step(5).to_h { [ it, 260 ] }
+    seed(days_back(14), flat(120, every: 5).merge(afternoon))
+    previous, previous_stats = previous_window
+
+    found = rule(Insights::Rules::PeriodOverPeriod,
+                 previous: previous, previous_stats: previous_stats)
+
+    assert found
+    assert_equal "Less time in range than the 2 weeks before, 100% to 75%.", found.title
+    assert_equal "The afternoons account for most of it: 100% above range against 0% before.",
+                 found.body
+  end
+
+  test "a part that dropped below range says so rather than above" do
+    seed(days_back(28), flat(120, every: 5))
+    nights = (0...(6 * 60)).step(5).to_h { [ it, 55 ] }
+    seed(days_back(14), flat(120, every: 5).merge(nights))
+    previous, previous_stats = previous_window
+
+    found = rule(Insights::Rules::PeriodOverPeriod,
+                 previous: previous, previous_stats: previous_stats)
+
+    assert_equal "The nights account for most of it: 100% below range against 0% before.",
+                 found.body
+  end
+
+  test "a week of days behind is too few to point at a part of the day" do
+    seed(days_back(28) - days_back(22), flat(120, every: 5))
+    afternoon = (11 * 60...17 * 60).step(5).to_h { [ it, 260 ] }
+    seed(days_back(14), flat(120, every: 5).merge(afternoon))
+    previous, previous_stats = previous_window
+
+    found = rule(Insights::Rules::PeriodOverPeriod,
+                 previous: previous, previous_stats: previous_stats)
+
+    assert found
+    assert_equal "14 days were at or above 70%.", found.body
   end
 
   test "a period within five points of the last is not news" do
