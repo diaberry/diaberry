@@ -71,3 +71,8 @@ arrives from now on. It touches nothing else — not the times, not the keys, no
 the documents — and running it twice is harmless:
 `bin/rails diaberry:reclassify_kit_events` repeats it if the migration dies
 halfway. Your day summaries are untouched and need no recompute.
+
+Nothing else in this release needs anything from you. The Patterns tab rebuilds
+itself from data you already have: the card, the days behind each pattern and
+the eight new rules all read what is on disk, and experiments start empty
+because an experiment is a change you decide to make.

@@ -8,6 +8,46 @@ module Diaberry
   class SyntheticDay
     KINDS = %w[steady high lows rocky tight lows high steady].freeze
 
+    # A planted effect, for the suite that measures whether a verdict can find
+    # one (SPEC §12, LOGIC §7). The ordinary generator has no room for a
+    # "+15 on nights" — its nights are 95% in range — so a scenario first gives
+    # the person a reason to run an experiment (a share of nights that run
+    # high) and the change lowers that share.
+    #
+    # Its RNG is its own: `@rng` is drawn from in a fixed order and a scenario
+    # must not move it, or the day underneath the plant would change with it.
+    Scenario = Struct.new(:seed, :bad_hours, :bad_rise_mmol, :share_before, :share_after,
+                          :change_day, keyword_init: true) do
+      def bad_hours = self[:bad_hours] || (1...5)
+      def bad_rise_mmol = self[:bad_rise_mmol] || 4.5
+      def seed = self[:seed] || 0
+
+      # The day's archetype and whether its night is one of the bad ones, drawn
+      # together and in that order from one stream (LOGIC §7.2). Two streams,
+      # or two first draws from the same one, would make a bad night and a
+      # particular archetype the same coin — and the plant would be measuring
+      # the archetype.
+      #
+      # The archetype is drawn rather than cycled: 180 days cycling five kinds
+      # puts the same kinds on the same weekdays for ever.
+      def day_for(day_number)
+        rng = SeededRandom.new(seed * 1_000_003 + day_number)
+        kinds = KINDS.uniq
+        kind = kinds[(rng.next_float * kinds.length).floor]
+        share = day_number < change_day ? share_before : share_after
+        [ kind, rng.next_float < share ]
+      end
+    end
+
+    SCENARIOS = {
+      # About +15 points on nights: what a change worth finding looks like.
+      "night_fix" => Scenario.new(share_before: 0.35, share_after: 0.05, change_day: 90),
+      # About +7: a real change too small for a fortnight to see.
+      "night_nudge" => Scenario.new(share_before: 0.35, share_after: 0.22, change_day: 90),
+      # Nothing changed. Whatever this reads is the false-positive rate.
+      "night_null" => Scenario.new(share_before: 0.35, share_after: 0.35, change_day: 90)
+    }.freeze
+
     NOISE       = { "steady" => 0.34, "high" => 0.40, "lows" => 0.46, "rocky" => 0.62, "tight" => 0.22, "verylow" => 0.30 }.freeze
     BASE_SHIFT  = { "steady" => 0.0,  "high" => 2.1,  "lows" => -0.9, "rocky" => 0.5,  "tight" => -0.2, "verylow" => -2.4 }.freeze
     MEAL_GAIN   = { "steady" => 12.5, "high" => 8.6,  "lows" => 14.0, "rocky" => 7.4,  "tight" => 16.0, "verylow" => 19.0 }.freeze
@@ -52,9 +92,10 @@ module Diaberry
     # `index` is the day's epoch-day number, so a given date always generates
     # the same day. `day_number` is its position in the run being seeded, and
     # only the overnight basal drift uses it.
-    def initialize(day, index: nil, kind: nil, day_number: nil)
+    def initialize(day, index: nil, kind: nil, day_number: nil, scenario: nil)
       @day = day
       @index = index || day.to_time(:utc).to_i / 86_400
+      @scenario = scenario
       @rng = SeededRandom.for_day(@index)
       # A second stream, keyed on the date alone. The day's own `@rng` is drawn
       # from in a fixed order and nothing may reach into it out of turn, but the
@@ -64,7 +105,8 @@ module Diaberry
       extra = SeededRandom.new(@index * 7_919 + 13)
       @walk_seed = extra.next_float
       @afterglow_seed = extra.next_float
-      @kind = kind || KINDS[@index % KINDS.size]
+      drawn_kind, @bad_night = @scenario ? @scenario.day_for(day_number.to_i) : [ nil, false ]
+      @kind = kind || drawn_kind || KINDS[@index % KINDS.size]
       @day_number = day_number
       build
     end
@@ -122,6 +164,7 @@ module Diaberry
         end
         dips.each { |dip| target -= dip[:depth] * Math.exp(-(((m - dip[:at]).to_f / dip[:width])**2)) }
         target -= SENSOR_WARMUP_MMOL if warming_up?(m)
+        target += @scenario.bad_rise_mmol if @bad_night && @scenario.bad_hours.cover?(m / 60)
         value += (target - value) * 0.13 + (r - 0.5) * noise
         value = value.clamp(2.35, 19.4)
         @readings << Reading.new(m, value)

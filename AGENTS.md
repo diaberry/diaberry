@@ -15,6 +15,9 @@ Diaberry is a self-hosted, single-account diabetes diary: Ruby on Rails 8 + SQLi
 - **No external network dependencies in the shipped app.** Fonts are vendored in `app/assets/fonts/`, no CDNs, strict CSP (SPEC §6). The only outbound requests are to the user's Nightscout.
 - **Glucose is stored canonically in mg/dL**; all display conversion goes through `Glucose::Units` (SPEC §4.1). Never format a glucose value inline.
 - **IOB and COB are the loop's own numbers**, synced from Nightscout's `devicestatus` into `on_board_samples` (SPEC §5.8, §3.6b); never compute them locally. A day with no samples draws no on-board lane — there is no fallback formula, and reintroducing one would be a regression, not a feature.
+- **Experiments read `day_stats.hourly` and nothing else** (SPEC §11 rule 2b). A 90-day run compares 180 days, twice what any screen may read, and the day vector answers time in range over the watched hours exactly.
+- **Every Patterns string lives under `patterns.*` in `en.yml`; a test reads them for the forbidden words** (SPEC §9). A sentence built in Ruby is a sentence the copy laws cannot see. A string that interpolates a count has to agree with it — pluralise its own `%{noun}`, or give it i18n `one:`/`other:`.
+- **A rule says the moment, the count and the lever, and its body counts what its title counts.** Levers go logged, then the loop's own numbers, then the denominator; when none fires, the body *is* the counterweight. Run `bin/rails patterns:preview` before believing a rule — hand-built fixtures put one low on each night, and real data does not.
 - **Multi-day screens read the `day_stats` aggregate table, never raw readings** (SPEC §11). Raw readings are queried only for a single day or a ≤92-day percentile window. The app must stay fast with 5+ years of data.
 - **Health data: every field is sensitive by default.** Encrypted columns are marked 🔒 in SPEC §3 (Active Record Encryption). Logs filter secrets and 🔒 params.
 - **Develop against synthetic data**: `bin/rails dev:seed_synthetic DAYS=120`. Never require a live Nightscout to work on the app.
@@ -26,6 +29,7 @@ Diaberry is a self-hosted, single-account diabetes diary: Ruby on Rails 8 + SQLi
 ## Testing & CI
 
 - `bin/rails test` and `bin/rails test:system` must pass before any commit is considered done.
-- `PERF=1 bin/rails test test/performance` runs the render/export budgets against a 5-year seed.
+- `PERF=1 bin/rails test test/performance` runs the render/export budgets against a 5-year seed, the verdict job's budget, and the planted-effect suite (SPEC §12) — which prints the false-positive rate and fails if it goes over a tenth.
+- **The synthetic generator is pinned by checksum** (`test/models/synthetic_day_test.rb`): it draws from one RNG stream in a fixed order, so a draw added, removed or moved changes every reading after it. Change what a draw is *used for*, not how many there are — and if the digests must move, update them in the same commit and say what moved. Its cycles (six archetypes, five-day sites, eleven-day sensors) share no factors on purpose; a new one must not either, or a rule reads one cycle's effect as another's.
 - CI runs rubocop-rails-omakase, brakeman, bundler-audit, importmap audit, and both test suites. Keep it green.
 - Ruby is managed with mise (`.mise.toml`); if `bin/rails` picks up the system Ruby, prefix commands with `mise exec --`.

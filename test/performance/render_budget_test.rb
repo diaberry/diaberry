@@ -78,6 +78,35 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
     puts "  daily report (31 days): #{(elapsed * 1000).round} ms, #{queries} queries"
   end
 
+  # The one thing that runs without a person waiting for it, so it gets its own
+  # budget: ten experiments of mixed lengths, decided in one pass (SPEC §10,
+  # LOGIC §7.3). A bootstrap is 2,000 resamples, and per-run `day_stats`
+  # queries are what would hide here.
+  JOB_BUDGET = 1.second
+  # Per experiment, not in total: each one is a `day_stats` read, a collision
+  # check and an `update!` — and an `update!` is three statements, so ten runs
+  # cannot fit in the twelve queries LOGIC §7.3 names. What this guards is the
+  # thing that would actually hurt: a query per **day** of a run. Ninety days
+  # done wrong is ninety queries, and this floor is eight.
+  JOB_QUERIES_PER_EXPERIMENT = 8
+  JOB_EXPERIMENTS = 10
+
+  test "the verdict job decides ten experiments inside the budget" do
+    [ 14, 30, 90 ].cycle.first(JOB_EXPERIMENTS).each_with_index do |days, i|
+      Experiment.create!(text: "run #{i}", window: "nights", days: days,
+                         started_on: Current.today - days, state: "running", source: "manual")
+    end
+
+    elapsed, queries = measure { ExperimentVerdictJob.perform_now }
+
+    assert_equal JOB_EXPERIMENTS, Experiment.with_verdict.count, "every ready run was decided"
+    assert_operator elapsed, :<, JOB_BUDGET, "the job took #{(elapsed * 1000).round} ms"
+    assert_operator queries, :<=, JOB_QUERIES_PER_EXPERIMENT * JOB_EXPERIMENTS,
+                    "the job ran #{queries} queries: that is per day of a run, not per run"
+    puts "  verdict job (#{JOB_EXPERIMENTS} experiments): #{(elapsed * 1000).round} ms, " \
+         "#{queries} queries"
+  end
+
   private
 
   def measure

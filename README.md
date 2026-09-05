@@ -14,13 +14,32 @@ sign-up for a second account, no multi-tenancy, and nothing leaves your server.
 | | |
 |---|---|
 | **Diary** | Every day as a cell: time in range, a coloured bar, the tags you put on it. Tap a day to read it hour by hour. |
-| **Patterns** | What stands out, your day in four parts, your week, what your tags explain, and an hour-by-hour percentile chart. |
+| **Patterns** | How the period compares with the one before, what stands out and the days behind it, what you are testing, your day in four parts, your week, what your tags explain, and an hour-by-hour percentile chart. |
 | **Therapy** | The settings your loop runs on, written down by hand, and a timeline of every change you have made to them. |
 | **Appointments** | A list of what you want to ask, and an archive of past visits with the numbers frozen as you brought them. |
 | **Reports** | A clinic summary or your full record, printed straight from the browser. The print stylesheet *is* the PDF. |
 
 Glucose is stored in mg/dL and displayed in whichever unit you read. Every
 screen works on a phone; it installs as a PWA.
+
+**Patterns tries to be worth opening.** The card at the top says whether the
+period went better, worse or much the same than the one before it, in one word
+and three numbers. Under it are up to three things that stand out, and every one
+of them opens: the days it was counted from, each with that day's trace and the
+moment that mattered marked on it, and a grey line saying how many days it
+*doesn't* describe. Nothing is a score and nothing grades you — a rule says the
+moment, the count, and the one thing in front of it that you could change. When
+it cannot find such a thing it says how often the pattern did not happen instead
+of inventing a cause.
+
+Under those you can start an **experiment**: one deliberate change, a part of the
+day, and a fixed number of days. When the run ends Diaberry compares it against
+the same number of days before it started and answers — and it will tell you
+that a fortnight could not tell your change from an ordinary swing, because two
+weeks of nights usually cannot. A verdict says the two percentages, how much of
+the spread lay on each side of zero, and what run length would settle it. It is
+not a p-value and it is not advice; it is arithmetic you can check, and the days
+are all still there to look at.
 
 If you log carbohydrates, Diaberry counts them: grams a day in the right rail,
 and a chart of insulin and carbs still on board beside your day. It turns itself
@@ -673,12 +692,29 @@ passkey** to claim it, or `bin/rails dev:reset` to empty everything and walk the
 wizard from scratch. `bin/rails dev:clear_data` drops the synthetic readings but
 keeps your account, which is what you want before connecting a real Nightscout.
 
+`bin/rails dev:seed_synthetic SCENARIO=night_fix DAYS=180` plants a real change
+instead: a share of nights that run high, halved on a chosen day, with one
+30-day experiment running over it. `ExperimentVerdictJob.perform_now` then
+produces a verdict from the data rather than from a fixture, which is the only
+honest way to look at that screen.
+
+`bin/rails patterns:preview LENGTH=90` prints the whole tab as text — the card,
+every pattern with its days, and the experiments — against whatever is in the
+database. It is how the copy gets read over real numbers.
+
 ```sh
 bin/rails test                  # unit and integration
 bin/rails test:system           # real browser, real WebAuthn ceremonies
 PERF=1 bin/rails test test/performance   # five years of data: render and export budgets
 bin/rubocop && bin/brakeman
 ```
+
+`PERF=1` also runs the **planted-effect suite**. It plants a change of a known
+size in synthetic nights, fifty seeds at a time, and measures how often a
+verdict finds it — and how often it claims one where nothing changed. It prints
+the table and fails if the false-positive rate goes over a tenth, or if a
+fifteen-point change stops being found at ninety days. A statistic nobody has
+measured against a known answer is a statistic nobody should act on.
 
 `SPEC.md` is the app's specification — schema, glucose math, security model,
 per-screen behavior. Code comments cite it by section (`SPEC §4.1`).

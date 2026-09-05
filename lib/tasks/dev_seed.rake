@@ -13,6 +13,12 @@ namespace :dev do
     # THERAPY=fresh seeds the first run instead: an unstarted sheet with the
     # rows the app ships no default for still blank (§8.11.6).
     started_therapy = ENV["THERAPY"].to_s.downcase != "fresh"
+    # SCENARIO=night_fix plants a change worth finding, so a developer can
+    # watch a real verdict land (SPEC §12, LOGIC §7.2).
+    scenario_name = ENV["SCENARIO"].to_s.downcase.presence
+    scenario = scenario_name && Diaberry::SyntheticDay::SCENARIOS.fetch(scenario_name) do
+      abort "SCENARIO must be one of #{Diaberry::SyntheticDay::SCENARIOS.keys.join(', ')}."
+    end
 
     user = User.sole_user || User.create!(
       name: "Mia Molvik",
@@ -44,7 +50,11 @@ namespace :dev do
 
     dates.each_with_index do |date, i|
       index = date.to_time(:utc).to_i / 86_400
-      generated = Diaberry::SyntheticDay.new(date, index: index, day_number: i)
+      # `dates` runs oldest first, so `i` is the day's number in the run: what
+      # the overnight drift grows with, and what the scenario's change day is
+      # counted against.
+      generated = Diaberry::SyntheticDay.new(date, index: index, scenario: scenario,
+                                             day_number: i)
       midnight = zone.parse("#{date.iso8601} 00:00")
       cutoff = date == today ? Time.current : nil
 
@@ -171,7 +181,7 @@ namespace :dev do
     # One of every state the section can draw (SPEC §8.4.3): a run in progress,
     # one of each verdict waiting to be read, one stopped and one archived, so
     # every row and the history are developable without waiting a fortnight.
-    seed_experiments(today)
+    scenario ? seed_scenario_experiment(today, days) : seed_experiments(today)
 
     # A few tagged days so the diary and the tags-explain section have material.
     tags = Tag.ordered.to_a
@@ -186,6 +196,10 @@ namespace :dev do
            "#{DayStat.count} day stats."
       puts "Default mode, #{Share.count} shares, #{DeviceStatusDocument.count} status documents."
       puts "Experiments: #{Experiment.kept.running.count} running."
+      if scenario
+        puts "Scenario: #{scenario_name}, change on day 90 of #{days}; " \
+             "run bin/rails runner 'ExperimentVerdictJob.perform_now' for the verdict."
+      end
       puts "Therapy: #{user.aid_label} sheet, " \
            "#{sheet.started? ? "started #{sheet.started_on}" : 'not started yet'}, " \
            "#{sheet.entries.count} timeline entries, #{sheet.presets.count} presets."
@@ -222,6 +236,16 @@ namespace :dev do
     "unclear" => { text: "wearing the sensor on my arm", window: "all",
                    before: 74.0, since: 79.0, reason: "sensor", coverage: 41 }
   }.freeze
+
+  # With a scenario, one real run over the change the seed planted: nothing is
+  # decided for it, so `ExperimentVerdictJob` produces a verdict from the data
+  # rather than from a fixture (SPEC §12, LOGIC §7.2).
+  def seed_scenario_experiment(today, days)
+    return if Experiment.exists?
+
+    Experiment.create!(text: "lowering my overnight basal", window: "nights", days: 30,
+                       started_on: today - (days - 1) + 90, source: "manual")
+  end
 
   def seed_experiments(today)
     return if Experiment.exists?
@@ -270,7 +294,8 @@ namespace :dev do
 
     ActiveRecord::Base.transaction do
       [ DayTag, Tag, DayStat, GlucoseReading, Treatment, OnBoardSample,
-        BasalProfile, Question, Appointment, Report, Therapy::Change,
+        BasalProfile, Question, Appointment, Report, Experiment, PatternMute,
+        Therapy::Change,
         Therapy::Setting, Therapy::Preset, Therapy::Sheet, Device, Passkey,
         NightscoutConnection, User ].each(&:delete_all)
     end
@@ -293,12 +318,16 @@ namespace :dev do
       readings: GlucoseReading.count, treatments: Treatment.count,
       on_board: OnBoardSample.count,
       day_stats: DayStat.count, day_tags: DayTag.count,
-      questions: Question.count, appointments: Appointment.count, reports: Report.count
+      questions: Question.count, appointments: Appointment.count, reports: Report.count,
+      experiments: Experiment.count, mutes: PatternMute.count
     }
 
     ActiveRecord::Base.transaction do
+      # Experiments and mutes go too: unlike the Therapy sheet they are seeded,
+      # and a run left over from the last seed would sit on top of the new data
+      # answering a question about days that are gone.
       [ DayStat, GlucoseReading, Treatment, OnBoardSample, BasalProfile, DayTag,
-        Question, Appointment, Report ].each(&:delete_all)
+        Question, Appointment, Report, Experiment, PatternMute ].each(&:delete_all)
       # The default library, back the way onboarding leaves it.
       Tag.delete_all
       Tag.seed_library!
