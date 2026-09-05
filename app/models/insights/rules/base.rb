@@ -57,9 +57,14 @@ module Insights
       def meta(key, **vars) = I18n.t("patterns.sources.meta.#{key}", **vars)
 
       # The grey line under the rows. `%{m}` is a count in words, capitalised
-      # because every one of these strings begins with it (SPEC §9).
+      # because every one of these strings begins with it (SPEC §9) — and the
+      # count goes through as `count:` as well, so a string that has to agree
+      # with it ("One day was steady") can carry `one:` and `other:`.
       def counterweight(count = nil, **vars)
-        vars[:m] = Words.cap(Words.number(count)) unless count.nil?
+        unless count.nil?
+          vars[:m] = Words.cap(Words.number(count))
+          vars[:count] = count
+        end
         I18n.t("patterns.rules.#{self.class.key}.counter", **vars)
       end
 

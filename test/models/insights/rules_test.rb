@@ -893,6 +893,31 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_nil rule(Insights::Rules::OvernightLows)
   end
 
+  # Every counterweight, and two titles, have to agree with their own count.
+  # "One days were fully covered" shipped for a fortnight before a fixture
+  # happened to land on it.
+  test "a count of one reads as one" do
+    seed(days_back(14), flat(120, every: 5))
+    # Thirteen nights low, one not: every lows counterweight lands on one.
+    seed(days_back(13), flat(120, every: 5).merge({ 150 => 55 }))
+
+    assert_equal "One night had nothing under 3.9 mmol/L.",
+                 rule(Insights::Rules::LowDays).evidence.counterweight
+    assert_equal "One night had nothing under 3.9 mmol/L.",
+                 rule(Insights::Rules::OvernightLows).evidence.counterweight
+  end
+
+  test "one overnight low of two agrees with itself" do
+    seed(days_back(14), flat(120, every: 5))
+    # One low overnight and one in the evening: the trigger reads three of five
+    # low readings before six, and the title counts one episode of two.
+    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 150 => 55, 155 => 52, 160 => 54 }))
+    seed([ TODAY - 3 ], flat(120, every: 5).merge({ 1200 => 55, 1205 => 52 }))
+
+    assert_equal "One of your two lows was between midnight and six.",
+                 rule(Insights::Rules::OvernightLows).title
+  end
+
   test "lows spread through the day are not overnight lows" do
     seed(days_back(14), flat(120))
     seed([ TODAY - 1 ], flat(120).merge({ 120 => 55, 800 => 55, 1000 => 55 }))

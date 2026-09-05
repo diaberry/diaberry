@@ -242,7 +242,9 @@ en:
         title: "%{k} of %{n} %{plural} ran above range, %{from} to %{to}."
         body: "On the %{plural} that ran above range, meals were dosed %{high_phrase}; on the %{m} that stayed in range, %{ok_phrase}."
         ask: "My glucose runs high %{name} (%{above}% above range, %{from} to %{to}). What would you change?"
-        counter: "%{m} %{plural} in this period stayed in range."
+        counter:
+          one: "%{m} %{single} in this period stayed in range."
+          other: "%{m} %{plural} in this period stayed in range."
       low_days:
         # The moment, the count, and the hours it happened between.
         title: "%{n} %{noun} %{period} you went under %{low} between %{from} and %{to}."
@@ -257,11 +259,15 @@ en:
         body: "Nothing under %{low} %{unit}."
       overnight_lows:
         # The count is episodes, which is what the rows underneath it show.
-        title: "%{k} of your %{n} lows were between midnight and six."
+        title:
+          one: "%{k} of your %{n} lows was between midnight and six."
+          other: "%{k} of your %{n} lows were between midnight and six."
         title_fallback: "Your only low %{period} was between midnight and six."
         body: "On %{j} of those nights the loop had already cut your basal for over an hour before the low."
         ask: "%{share}% of my lows happen between midnight and 6 am. What would you change about my overnight basal?"
-        counter: "%{m} nights had nothing under %{low} %{unit}."
+        counter:
+          one: "%{m} night had nothing under %{low} %{unit}."
+          other: "%{m} nights had nothing under %{low} %{unit}."
       toughest_weekday:
         # The numbers move into the title, and the body names the shape those
         # days took rather than grading them.
@@ -279,7 +285,9 @@ en:
         body_above: "The %{plural} account for most of it: %{a}% above range against %{b}% before."
         body_below: "The %{plural} account for most of it: %{a}% below range against %{b}% before."
         ask: "My time in range dropped from %{prev}% to %{cur}%. What would you look at first?"
-        counter: "%{m} days were at or above 70%."
+        counter:
+          one: "%{m} day was at or above 70%."
+          other: "%{m} days were at or above 70%."
       dawn_climb:
         # The two numbers moved into the title, and the body answers the only
         # question a dawn rise raises: was it something eaten, or nothing done.
@@ -287,20 +295,26 @@ en:
         title_fallback: "Your glucose climbs from %{a} at 4 am to %{b} by 8 am, on %{k} of %{n} mornings."
         body: "%{k} of %{n}. It happens with nothing eaten and no insulin given."
         ask: "My glucose climbs from %{a} to %{b} between 4 and 8 am. Is this dawn phenomenon, and would you adjust my basal?"
-        counter: "%{m} mornings did not climb."
+        counter:
+          one: "%{m} morning did not climb."
+          other: "%{m} mornings did not climb."
       rebound_highs:
         # Episodes, as the rows are, and the body compares what went in to
         # treat the ones that came back too far against the ones that did not.
         title: "%{k} of your %{n} lows turned into a high within two hours."
         body: "The lows that turned into a high were treated with about %{g1} g; the %{m} that stayed in range with about %{g2} g."
         ask: "%{k} times in the last %{period} a low was followed by a high within two hours. How do I treat a low without overshooting?"
-        counter: "%{m} other lows did not turn into a high."
+        counter:
+          one: "%{m} other low did not turn into a high."
+          other: "%{m} other lows did not turn into a high."
       lows_after_big_boluses:
         # The pairs the rows are, and the size a bolus has to reach to count.
         title: "%{k} of your %{n} boluses over %{u} ended in a low within three hours."
         body: "The %{k} that ended low covered meals of about %{g1} g; the %{m} that did not, about %{g2} g."
         ask: "%{k} of my lows came within three hours of a larger bolus. Would my ratios or my timing need to change?"
-        counter: "%{m} other large boluses did not end low."
+        counter:
+          one: "%{m} other large bolus did not end low."
+          other: "%{m} other large boluses did not end low."
       weekend_gap:
         # The gap moves into the title; the body says when the day started and
         # when it was dosed, which is the part of a weekend anyone can name.
@@ -322,10 +336,14 @@ en:
         title: "%{n} days swung more than 40% around their average."
         body: "%{k} of them were days you logged %{g} g or more."
         ask: "%{n} of my days in the last %{period} swung a lot more than the others. How do I find what they had in common?"
-        counter: "%{m} days were steady."
+        counter:
+          one: "%{m} day was steady."
+          other: "%{m} days were steady."
       sensor_gaps:
         # How much we could see, and where the gaps were — the only part of
         # this warning anybody can act on.
         title: "We could see %{wear}% of this period."
         body: "The gaps were mostly between %{span}, on %{k} %{noun}."
-        counter: "%{m} days were fully covered."
+        counter:
+          one: "%{m} day was fully covered."
+          other: "%{m} days were fully covered."

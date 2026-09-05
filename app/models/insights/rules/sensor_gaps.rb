@@ -81,9 +81,9 @@ module Insights
       def body
         return counterweight_line if winner.nil?
 
-        say(:body, span: Words::SPAN[winner],
-                   k: Words.number(thin_in_part(winner)),
-                   noun: winner.zero? ? "nights" : "days")
+        thin_days = thin_in_part(winner)
+        say(:body, span: Words::SPAN[winner], k: Words.number(thin_days),
+                   noun: (winner.zero? ? "night" : "day").pluralize(thin_days))
       end
 
       def counterweight_line

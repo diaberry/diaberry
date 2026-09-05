@@ -82,7 +82,8 @@ module Insights
       end
 
       def counterweight_line
-        counterweight(days_in_window - source_days.length, plural: plural)
+        counterweight(days_in_window - source_days.length,
+                      plural: plural, single: Words::SINGLE[worst[:index]])
       end
 
       # ---- the days ---------------------------------------------------------

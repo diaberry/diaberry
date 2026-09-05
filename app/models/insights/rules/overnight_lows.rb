@@ -57,7 +57,8 @@ module Insights
       def title
         return say(:title_fallback, period: Words.period_phrase(context.window)) if all_lows == 1
 
-        say(:title, k: Words.cap(Words.number(nights)), n: Words.number(all_lows))
+        say(:title, k: Words.cap(Words.number(nights)), n: Words.number(all_lows),
+                    count: nights)
       end
 
       # ---- the lever --------------------------------------------------------

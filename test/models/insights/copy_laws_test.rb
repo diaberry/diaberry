@@ -52,9 +52,32 @@ class Insights::CopyLawsTest < ActiveSupport::TestCase
     assert_not one_sentence?("Lows on four days. Most often overnight.")
     assert_not one_sentence?("Fridays are your hardest day")
 
+    # `.title.one` / `.title.other` too: a title that has to agree with its own
+    # count is two strings, and both of them are titles.
     leaves(I18n.t("patterns.rules", default: {}), "patterns.rules")
-      .select { |key, _| key.end_with?(".title", ".title_fallback") }
+      .select { |key, _| key.match?(/\.title(_fallback)?(\.(one|other))?\z/) }
       .each { |key, string| assert one_sentence?(string), "#{key} is not one sentence" }
+  end
+
+  # "One days were fully covered." shipped for a fortnight. A counterweight that
+  # interpolates its own count has to agree with it, and the only way to do that
+  # in one string is not to have one — unless the string pluralises its noun
+  # itself, which is what a `%{noun}` in it means.
+  test "a counterweight that counts agrees with its count" do
+    I18n.t("patterns.rules").each do |rule, strings|
+      counter = strings[:counter]
+      next if counter.nil?
+
+      if counter.is_a?(Hash)
+        assert counter.key?(:one) && counter.key?(:other),
+               "patterns.rules.#{rule}.counter needs both one and other"
+        next
+      end
+
+      next unless counter.include?("%{m}")
+      assert counter.include?("%{noun}"),
+             "patterns.rules.#{rule}.counter interpolates a count it cannot agree with"
+    end
   end
 
   # Placeholders are left in place and read as text, so a variable cannot be
