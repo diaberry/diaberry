@@ -124,6 +124,57 @@ en:
       on_list: "On your appointment list"
       ignore: "Ignore"
 
+    # What I'm trying (SPEC §8.4.3). One deliberate change, a window, a fixed
+    # run length, and an answer that says what it can.
+    experiments:
+      section: "What I'm trying"
+      empty_title: "Test a change, get an answer"
+      empty_body: "See whether a change actually improves your time in range, instead of guessing."
+      start: "Try an experiment"
+      history_title: "Past experiments"
+
+      new_label: "What do you want to test?"
+      edit_label: "What are you testing?"
+      watch: "watch"
+      for: "for"
+      note_hint: "What made you try this? (optional)"
+      start_watching: "Start watching"
+      save_change: "Save the change"
+      cancel: "Cancel"
+      promise: "We will leave it alone until %{end}, then tell you what it did."
+      over_limit: "Three are already running. Overlapping changes make every verdict harder to trust."
+
+      badges:
+        running: "Experiment running"
+      running_meta: "Day %{n} of %{days} · watching %{your} until %{end}."
+      why: "Why: %{note}"
+      edit: "Edit it"
+      stop: "Stop watching"
+
+      started: "Experiment started. We are watching your time in range and will give you the verdict on %{end}."
+      see_it: "See it in Patterns"
+
+      # Seventeen, in the design's order. They cycle behind the field so nobody
+      # has to stare at an empty box wondering what counts as an experiment.
+      ideas:
+        - "pre-bolusing 20 minutes at breakfast"
+        - "no alcohol on weeknights"
+        - "a walk after dinner"
+        - "splitting the dinner bolus 60/40"
+        - "protein before carbs at lunch"
+        - "lowering my overnight basal"
+        - "wearing the sensor on my arm"
+        - "no snacking after 9pm"
+        - "weighing my breakfast carbs"
+        - "coffee after breakfast instead of before"
+        - "dinner before 7pm"
+        - "ten minutes of cycling before bed"
+        - "bolusing for milky coffee"
+        - "a lower carb ratio at lunch"
+        - "an exercise target before the gym"
+        - "half a banana instead of juice for lows"
+        - "rotating injection sites weekly"
+
     # Every rule's own words (SPEC §9). `counter` is the grey line under the
     # sources: a claim without its denominator is a horoscope, so every rule
     # that names days says how many it did not name. `ask` is the question,

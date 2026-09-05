@@ -85,6 +85,11 @@ Rails.application.routes.draw do
   # Ignore, from a pattern row (SPEC §8.4.2). Create only: an ignore expires on
   # its own and there is nothing to undo by hand.
   resources :pattern_mutes, only: :create
+
+  # No :show — an experiment is read in the section it lives in (SPEC §8.4.3).
+  resources :experiments, only: [ :create, :update ] do
+    post :stop, on: :member
+  end
   # No :update — a filed visit is frozen, note included (APPOINTMENTS-2.0.md §8.3).
   resources :appointments, only: [ :create, :show, :destroy ]
 

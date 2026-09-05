@@ -1,0 +1,65 @@
+# Starting, editing and stopping a run (SPEC §8.4.3). Three doors lead here —
+# a pattern, a Therapy change and an appointment note — so every action
+# redirects back to wherever it was pressed rather than assuming Patterns.
+class ExperimentsController < ApplicationController
+  include WindowParams
+
+  before_action :load_window
+  before_action :load_experiment, only: [ :update, :stop ]
+
+  def create
+    experiment = Experiment.new(experiment_params.merge(started_on: Current.today))
+
+    if experiment.save
+      flash[:experiment_started] = { "text" => started_line(experiment), "see_it" => off_patterns? }
+      redirect_to back_to(anchor: "experiments")
+    else
+      # Nothing to say that the form does not already show: an empty field is
+      # the only way to fail, and the field is still there.
+      redirect_to patterns_path(back_params.merge(experiment: "new"))
+    end
+  end
+
+  def update
+    @experiment.update(experiment_params.except(:source, :pattern_rule))
+    # Back to the open row, not the collapsed section: saving an edit must not
+    # take the thing you were reading away.
+    redirect_to back_to(experiment: @experiment.id)
+  end
+
+  def stop
+    @experiment.update!(state: "closed", outcome: "stopped")
+    redirect_to back_to
+  end
+
+  private
+
+  def load_experiment = @experiment = Experiment.kept.find(params[:id])
+
+  def experiment_params
+    params.expect(experiment: [ :text, :note, :window, :days, :source, :pattern_rule ])
+          .tap { it[:source] = "manual" unless Experiment::SOURCES.include?(it[:source]) }
+  end
+
+  # The doors name themselves so the person lands back where they pressed.
+  def back_to(**extra)
+    case params[:back]
+    when "therapy" then therapy_path(back_params)
+    when "appointment_desk" then appointment_desk_path(back_params)
+    else patterns_path(**back_params, **extra)
+    end
+  end
+
+  def off_patterns? = %w[therapy appointment_desk].include?(params[:back])
+
+  # The period is not in here: `load_window` read it from the same form, and
+  # `default_url_options` puts it on every path this controller builds. Adding
+  # it again would put `length` in the query twice, under two spellings.
+  def back_params
+    params.permit(:mode, hide: [], dows: []).to_h.compact_blank.symbolize_keys
+  end
+
+  def started_line(experiment)
+    I18n.t("patterns.experiments.started", end: I18n.l(experiment.end_on, format: "%-d %B"))
+  end
+end

@@ -122,6 +122,32 @@ class DevSeedTest < ActiveSupport::TestCase
   # The Therapy tab is hand-kept, so the seed is the only thing that can fill
   # one — and a sheet with no timeline behind it is not the page (SPEC §8.11,
   # §10.5). The values and the log are the ones the design pages demo.
+  # The Patterns section needs a row to draw and a ring that is a fraction of
+  # something, so the seed gives it a run part-way through (SPEC §8.4.3).
+  test "the seed leaves one experiment running, several days in" do
+    run_seed("DAYS" => "14")
+    Current.user = User.sole_user
+
+    experiment = Experiment.kept.running.sole
+
+    assert_equal "splitting the dinner bolus 60/40", experiment.text
+    assert experiment.note.present?, "so the open row has a Why line to show"
+    assert_equal "evenings", experiment.window
+    assert_equal 14, experiment.days
+    assert_equal 6, experiment.progress, "part-way through, not on day one"
+    assert_not experiment.ready?
+    assert_nil experiment.verdict, "no half-time verdicts"
+    assert_operator experiment.ring_offset, :>, 0.0
+    assert_operator experiment.ring_offset, :<, Experiment::RING_LENGTH
+  end
+
+  test "seeding twice does not stack up experiments" do
+    run_seed("DAYS" => "2")
+    run_seed("DAYS" => "2")
+
+    assert_equal 1, Experiment.kept.running.count
+  end
+
   test "the default seed writes a started Trio sheet with the demo timeline behind it" do
     run_seed("DAYS" => "2")
 

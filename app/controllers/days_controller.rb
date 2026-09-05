@@ -49,8 +49,9 @@ class DaysController < ApplicationController
     # the rows already loaded and costs no query, and the adjustments lane's
     # etag is there for the same reason: an override landing or being cut short
     # changes nothing else in this key.
-    fresh_when etag: [ @date, @stat&.updated_at, DayTag.maximum(:updated_at),
-                       Current.user.updated_at, Current.user.counts_carbs?,
+    fresh_when etag: [ @date, cache_stamp(@stat&.updated_at),
+                       cache_stamp(DayTag.maximum(:updated_at)),
+                       cache_stamp(Current.user.updated_at), Current.user.counts_carbs?,
                        readings.length, @onboard.etag, @adjust.etag, install_banner_state,
                        Current.loop_light.etag,
                        params[:pick], params[:cal] ], public: false

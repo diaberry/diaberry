@@ -6,6 +6,10 @@
       <%= render "shared/app_header" %>
       <%= render "shared/status_line" %>
       <%= render "shared/flash" %>
+      <%# What an experiment just did, in the loop line's own idiom (SPEC §8.4.3). %>
+      <% if flash[:experiment_started].present? %>
+        <%= render "shared/experiment_line", line: flash[:experiment_started] %>
+      <% end %>
       <%= yield %>
       <%= render "shared/footer_mark" %>
     </div>

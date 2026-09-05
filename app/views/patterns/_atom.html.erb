@@ -1,0 +1,25 @@
+<%# The app's own mark for an experiment: two orbits and a nucleus. Copied from
+    the design, which uses it for the empty state, the running ring and the
+    status line. `animateMotion` rather than CSS so the electrons follow the
+    ellipse rather than a box. %>
+<svg width="<%= size %>" height="<%= size %>" viewBox="0 0 24 24" fill="none" class="atom"
+     aria-hidden="true">
+  <g transform="rotate(-30 12 12)">
+    <ellipse cx="12" cy="12" rx="10" ry="4.2" stroke="currentColor" stroke-width="1.4"
+             opacity="<%= local_assigns.fetch(:opacity, 0.6) %>"/>
+    <circle r="1.7" fill="currentColor">
+      <animateMotion dur="2.6s" repeatCount="<%= local_assigns.fetch(:repeat, 6) %>" fill="freeze"
+                     path="M2,12 a10,4.2 0 1,0 20,0 a10,4.2 0 1,0 -20,0"/>
+    </circle>
+  </g>
+  <g transform="rotate(30 12 12)">
+    <ellipse cx="12" cy="12" rx="10" ry="4.2" stroke="currentColor" stroke-width="1.4"
+             opacity="<%= local_assigns.fetch(:opacity, 0.6) %>"/>
+    <circle r="1.7" fill="currentColor">
+      <animateMotion dur="3.75s" repeatCount="<%= local_assigns.fetch(:repeat, 4) %>" fill="freeze"
+                     keyPoints="1;0" keyTimes="0;1" calcMode="linear"
+                     path="M2,12 a10,4.2 0 1,0 20,0 a10,4.2 0 1,0 -20,0"/>
+    </circle>
+  </g>
+  <circle cx="12" cy="12" r="2.2" fill="currentColor"/>
+</svg>

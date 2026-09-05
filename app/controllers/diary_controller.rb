@@ -14,8 +14,9 @@ class DiaryController < ApplicationController
     # §8.2), and this key is what that costs: a poll changes at most one day's
     # worth of rows, so a tick that lands on an unchanged diary comes back as a
     # 304 rather than a re-render (SPEC §11.6). Never put a clock in here.
-    fresh_when etag: [ @window.to_params, latest_stat_change, DayTag.maximum(:updated_at),
-                       Current.user.updated_at, Current.user.counts_carbs?,
+    fresh_when etag: [ @window.to_params, cache_stamp(latest_stat_change),
+                       cache_stamp(DayTag.maximum(:updated_at)),
+                       cache_stamp(Current.user.updated_at), Current.user.counts_carbs?,
                        @selected&.date, @period.open?, @backfill,
                        install_banner_state, Current.loop_light.etag ],
                public: false

@@ -1,0 +1,39 @@
+<%# The thing you cannot do in any other diabetes app: make one deliberate
+    change and get an honest answer about what it did (SPEC §8.4.3). %>
+<div class="stack stack-4" id="experiments">
+  <%= render "shared/section_rule", label: t("patterns.experiments.section") %>
+
+  <div class="experiments">
+    <% rows.each_with_index do |row, index| %>
+      <%= render "patterns/experiment_row", row: row, ruled: index.positive? %>
+    <% end %>
+
+    <% if form %>
+      <div class="<%= class_names("exp-form__slot", "exp-form__slot--ruled" => rows.any?) %>">
+        <%= render "patterns/experiment_form", form: form %>
+      </div>
+    <% else %>
+      <%# The pitch while nothing is running, a single button once something
+          is: the empty state is an invitation, and an invitation you have
+          already accepted is clutter. %>
+      <% if rows.any? %>
+        <div class="exp-slim">
+          <%= link_to t("patterns.experiments.start"),
+                patterns_path(patterns_params(experiment: "new")), class: "pill pill--primary" %>
+        </div>
+      <% else %>
+        <div class="exp-pitch">
+          <span class="exp-pitch__mark"><%= render "patterns/atom", size: 26 %></span>
+          <div class="exp-pitch__say">
+            <span class="exp-pitch__title"><%= t("patterns.experiments.empty_title") %></span>
+            <span class="exp-pitch__body"><%= t("patterns.experiments.empty_body") %></span>
+            <span class="exp-pitch__actions">
+              <%= link_to t("patterns.experiments.start"),
+                    patterns_path(patterns_params(experiment: "new")), class: "pill pill--primary" %>
+            </span>
+          </div>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+</div>

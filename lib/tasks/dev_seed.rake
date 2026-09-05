@@ -155,6 +155,11 @@ namespace :dev do
     # the user keeps by hand, so the seed is the only thing that can fill one.
     sheet = Diaberry::SyntheticTherapy.fill(aid_app, started: started_therapy, today: today)
 
+    # One run in progress, so the section on Patterns has a row to draw and the
+    # ring has something to be a fraction of (SPEC §8.4.3). The verdict states
+    # arrive with the code that renders them.
+    seed_running_experiment(today)
+
     # A few tagged days so the diary and the tags-explain section have material.
     tags = Tag.ordered.to_a
     dates.each_with_index do |date, i|
@@ -167,6 +172,7 @@ namespace :dev do
            "#{Treatment.count} treatments, #{OnBoardSample.count} loop samples, " \
            "#{DayStat.count} day stats."
       puts "Default mode, #{Share.count} shares, #{DeviceStatusDocument.count} status documents."
+      puts "Experiments: #{Experiment.kept.running.count} running."
       puts "Therapy: #{user.aid_label} sheet, " \
            "#{sheet.started? ? "started #{sheet.started_on}" : 'not started yet'}, " \
            "#{sheet.entries.count} timeline entries, #{sheet.presets.count} presets."
@@ -181,6 +187,16 @@ namespace :dev do
       puts ""
       puts "To walk the sign-up wizard from scratch instead: bin/rails dev:reset"
     end
+  end
+
+  # Six days in, so the row shows a part-filled ring and a meta line with two
+  # real numbers in it rather than "Day 1 of 14".
+  def seed_running_experiment(today)
+    return if Experiment.kept.running.any?
+
+    Experiment.create!(text: "splitting the dinner bolus 60/40",
+                       note: "the afternoons were the worst part of the day",
+                       window: "evenings", days: 14, started_on: today - 5, source: "manual")
   end
 
   desc "Empty the database so the onboarding wizard is reachable again"

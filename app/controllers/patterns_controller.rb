@@ -17,14 +17,18 @@ class PatternsController < ApplicationController
     # The period before is in the key as well as the period itself: the card
     # and the rail's delta chips both render it, and a row that moved there
     # would otherwise come back as a 304 with the version before it (SPEC §11.6).
-    return unless stale?(etag: [ @window.to_params, unfiltered_stats.filter_map(&:updated_at).max,
-                                 previous_stats.filter_map(&:updated_at).max,
-                                 DayTag.maximum(:updated_at), Question.maximum(:updated_at),
-                                 PatternMute.maximum(:updated_at),
-                                 Current.user.updated_at, Current.user.counts_carbs?,
+    return unless stale?(etag: [ @window.to_params,
+                                 cache_stamp(unfiltered_stats.filter_map(&:updated_at).max),
+                                 cache_stamp(previous_stats.filter_map(&:updated_at).max),
+                                 cache_stamp(DayTag.maximum(:updated_at)),
+                                 cache_stamp(Question.maximum(:updated_at)),
+                                 cache_stamp(PatternMute.maximum(:updated_at)),
+                                 cache_stamp(Current.user.updated_at), Current.user.counts_carbs?,
                                  @hidden_tags, selected_weekdays,
                                  params[:mode].to_s, @period.open?,
                                  params[:open].to_s, params[:all].present?,
+                                 params[:experiment].to_s, params[:edit].to_s,
+                                 cache_stamp(Experiment.kept.maximum(:updated_at)),
                                  install_banner_state, Current.loop_light.etag ],
                           public: false)
 
@@ -35,6 +39,9 @@ class PatternsController < ApplicationController
     @tldr = Insights::Tldr.new(@context)
     @insights = Insights::Engine.for(@context, mutes: PatternMute.active_keys)
     @asked = Question.pluck(:text)
+
+    @experiment_rows = experiment_rows
+    @experiment_form = experiment_form
 
     @day_parts = Patterns::DayParts.new(@context.readings, low: low, high: high).parts
     @week_bars = Patterns::WeekBars.new(@stats).bars
@@ -83,6 +90,28 @@ class PatternsController < ApplicationController
 
     readings = @context.readings.select { days.include?((it[:day].wday + 6) % 7) }
     Glucose::Slots.from_readings(readings)
+  end
+
+  # Anything not closed: a run that has finished but has not been archived is
+  # still something you are trying, and its answer is what you came for.
+  def open_experiments
+    @open_experiments ||= Experiment.kept.running.order(:started_on, :id).to_a
+  end
+
+  def experiment_rows
+    open_experiments.map do |experiment|
+      Patterns::ExperimentRow.new(experiment,
+                                  open: params[:experiment].to_s == experiment.id.to_s,
+                                  editing: params[:edit].to_s == experiment.id.to_s)
+    end
+  end
+
+  # `?experiment=new` opens the create card, with whatever the door that sent
+  # it knew about the window and the length.
+  def experiment_form
+    return nil unless params[:experiment] == "new"
+    Patterns::ExperimentForm.new(window: params[:window], days: params[:days],
+                                 running_count: open_experiments.length)
   end
 
   def build_context

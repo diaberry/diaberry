@@ -1,0 +1,14 @@
+<%# What just happened, in the same idiom as the loop's own status line
+    (SPEC §8.4.3): animated in, gone after about five seconds, nothing to
+    dismiss. `See it in Patterns` only where you are not already there. %>
+<div class="experiment-line" data-controller="fade-out"
+     data-fade-out-after-value="4600" data-fade-out-gone-value="4980">
+  <span class="experiment-line__mark"><%= render "patterns/atom", size: 17, opacity: 0.75 %></span>
+  <span class="experiment-line__text">
+    <%= line["text"] %>
+    <% if line["see_it"] %>
+      <%= link_to t("patterns.experiments.see_it"), patterns_path(anchor: "experiments"),
+            class: "experiment-line__link" %>
+    <% end %>
+  </span>
+</div>

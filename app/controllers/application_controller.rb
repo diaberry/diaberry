@@ -26,6 +26,14 @@ class ApplicationController < ActionController::Base
   # still had the banner in it (SPEC §7.5, §11.6).
   def install_banner_state = helpers.show_install_banner?
 
+  # A timestamp in an ETag key, at full precision. `to_s` on a time rounds to
+  # the whole second, and Rails builds the key from `to_s` — so two changes
+  # inside one second produce the same key. That is not a theoretical window: a
+  # person who opens a row and saves an edit half a second later would be
+  # answered with the version from before their own edit (SPEC §11.6). Rails'
+  # own record cache keys use `:usec` for exactly this reason.
+  def cache_stamp(time) = time&.to_fs(:usec)
+
   # Diary, Patterns and the report builder all share one window (SPEC §8.0).
   def default_url_options
     return {} unless @window

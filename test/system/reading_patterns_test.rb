@@ -384,6 +384,100 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_no_selector ".source-more"
   end
 
+  # ---- what I'm trying (SPEC §8.4.3) -----------------------------------
+
+  test "starting one shows the status line and the running row" do
+    visit patterns_path
+    assert_selector ".exp-pitch"
+
+    find(".exp-pitch .pill--primary").click
+    assert_selector ".exp-form"
+
+    fill_in "experiment[text]", with: "splitting the dinner bolus 60/40"
+    find("label.exp-chip", text: "evenings").click
+    find("label.exp-chip", text: "1 month").click
+    click_on "Start watching"
+
+    assert_selector ".experiment-line", text: /Experiment started\./
+    assert_no_selector ".experiment-line__link", text: "See it in Patterns"
+    assert_selector ".experiment__badge", text: "EXPERIMENT RUNNING"
+    assert_selector ".experiment__text", text: "splitting the dinner bolus 60/40"
+    assert_selector ".experiment__meta", text: /Day 1 of 30 · watching your evenings until/
+    # The invitation goes once it has been accepted.
+    assert_no_selector ".exp-pitch"
+
+    run = Experiment.sole
+    assert_equal "evenings", run.window
+    assert_equal 30, run.days
+  end
+
+  test "the field cycles ideas until something is typed into it" do
+    visit patterns_path(experiment: "new")
+
+    hint = find(".exp-form__hint")
+    assert_includes Patterns::ExperimentForm.new.ideas, hint.text
+    assert hint.visible?
+
+    fill_in "experiment[text]", with: "a walk after dinner"
+
+    assert_no_selector ".exp-form__hint", visible: true
+  end
+
+  test "an empty field cannot start a run" do
+    visit patterns_path(experiment: "new")
+    click_on "Start watching"
+
+    assert_selector ".exp-form", wait: 5
+    assert_equal 0, Experiment.count
+  end
+
+  test "editing a run keeps its row open" do
+    Experiment.create!(text: "a walk after dinner", window: "evenings", days: 14,
+                       started_on: Current.today, source: "manual")
+    visit patterns_path
+
+    find(".experiment__row").click
+    assert_selector ".experiment__actions"
+    click_on "Edit it"
+
+    # Wait for the real render rather than Turbo's cached preview of it: the
+    # preview carries an input too, and filling that one fills a field about to
+    # be thrown away.
+    assert_selector ".experiment .exp-form input[name='experiment[text]']"
+    assert_no_selector ".experiment__actions"
+    fill_in "experiment[text]", with: "two walks after dinner"
+    click_on "Save the change"
+
+    assert_selector ".experiment.is-open", count: 1
+    assert_selector ".experiment__text", text: "two walks after dinner"
+    assert_no_selector ".experiment .exp-form"
+  end
+
+  test "stopping a run takes it away everywhere" do
+    Experiment.create!(text: "a walk after dinner", window: "evenings", days: 14,
+                       started_on: Current.today, source: "manual")
+    visit patterns_path
+
+    find(".experiment__row").click
+    despite_a_document_swap { find(".experiment__action--quiet") }.click
+
+    despite_a_document_swap { assert_no_selector ".experiment__row" }
+    assert_selector ".exp-pitch"
+    assert_equal "stopped", Experiment.sole.outcome
+  end
+
+  test "the status line takes itself away" do
+    visit patterns_path(experiment: "new")
+    fill_in "experiment[text]", with: "a walk after dinner"
+    click_on "Start watching"
+
+    assert_selector ".experiment-line"
+    # The two values the Stimulus controller reads are the two the CSS uses.
+    line = find(".experiment-line")
+    assert_equal "4600", line["data-fade-out-after-value"]
+    assert_equal "4980", line["data-fade-out-gone-value"]
+  end
+
   test "a sparkline is drawn per source row, with the band behind it" do
     visit patterns_path
     first(".pattern__row").click

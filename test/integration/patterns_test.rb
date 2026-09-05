@@ -674,6 +674,278 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".pattern__actions .pattern__action--ignore", text: "Ignore"
   end
 
+  # ---- what I'm trying (SPEC §8.4.3) -----------------------------------
+
+  test "with nothing running the section invites you to try something" do
+    seed(days_back(14), flat(120))
+
+    get patterns_path
+
+    assert_select ".section-rule span", text: "What I'm trying"
+    assert_select ".exp-pitch__title", text: "Test a change, get an answer"
+    assert_select ".exp-pitch__body",
+                  text: "See whether a change actually improves your time in range, instead of guessing."
+    assert_select ".exp-pitch a", text: "Try an experiment"
+    assert_select ".exp-slim", false
+  end
+
+  test "the form opens on the URL, with the whole day and a fortnight selected" do
+    seed(days_back(14), flat(120))
+
+    get patterns_path(experiment: "new")
+
+    assert_select ".exp-form"
+    assert_select ".exp-form__label", text: "What do you want to test?"
+    assert_select ".exp-chip.is-on span", text: "the whole day"
+    assert_select ".exp-chip.is-on span", text: "2 weeks"
+    assert_select ".exp-chip", 9, "five windows and four lengths"
+    assert_select "input[type=submit][value=?]", "Start watching"
+    assert_select ".exp-form__promise", text: /We will leave it alone until .+, then tell you what it did\./
+  end
+
+  test "a door can pre-select the window and the length" do
+    seed(days_back(14), flat(120))
+
+    get patterns_path(experiment: "new", window: "nights", days: 30)
+
+    assert_select ".exp-chip.is-on span", text: "nights"
+    assert_select ".exp-chip.is-on span", text: "1 month"
+  end
+
+  test "a window or a length the form does not offer falls back rather than erroring" do
+    seed(days_back(14), flat(120))
+
+    get patterns_path(experiment: "new", window: "teatime", days: 21)
+
+    assert_response :success
+    assert_select ".exp-chip.is-on span", text: "the whole day"
+    assert_select ".exp-chip.is-on span", text: "2 weeks"
+  end
+
+  test "the seventeen ideas travel to the field in the design's order" do
+    seed(days_back(14), flat(120))
+
+    get patterns_path(experiment: "new")
+    ideas = JSON.parse(css_select("[data-cycle-placeholder-ideas-value]").first["data-cycle-placeholder-ideas-value"])
+
+    assert_equal 17, ideas.length
+    assert_equal "pre-bolusing 20 minutes at breakfast", ideas.first
+    assert_equal "rotating injection sites weekly", ideas.last
+  end
+
+  test "starting one records today, the source and the flash" do
+    seed(days_back(14), flat(120))
+
+    assert_difference "Experiment.count", 1 do
+      post experiments_path, params: { experiment: { text: "a walk after dinner",
+                                                     window: "evenings", days: 30 }, length: 14 }
+    end
+
+    run = Experiment.sole
+    assert_equal "a walk after dinner", run.text
+    assert_equal "evenings", run.window
+    assert_equal 30, run.days
+    assert_equal TODAY, run.started_on
+    assert_equal "manual", run.source
+    assert_equal "running", run.state
+
+    assert_match(/Experiment started\./, flash[:experiment_started]["text"])
+    assert_not flash[:experiment_started]["see_it"], "we are already in Patterns"
+    assert_redirected_to patterns_path(length: 14, anchor: "experiments")
+  end
+
+  test "a source the app does not have a door for is not taken from the form" do
+    post experiments_path, params: { experiment: { text: "x", window: "all", days: 14,
+                                                   source: "smuggled" } }
+
+    assert_equal "manual", Experiment.sole.source
+  end
+
+  test "an empty field saves nothing and reopens the form" do
+    seed(days_back(14), flat(120))
+
+    assert_no_difference "Experiment.count" do
+      post experiments_path, params: { experiment: { text: "  ", window: "all", days: 14 } }
+    end
+
+    assert_redirected_to patterns_path(experiment: "new")
+  end
+
+  test "a running row says which day of how many, and until when" do
+    seed(days_back(14), flat(120))
+    run = Experiment.create!(text: "lowering my overnight basal", window: "nights", days: 14,
+                             started_on: TODAY - 5, source: "manual")
+
+    get patterns_path
+
+    assert_select "#experiment-#{run.id} .experiment__badge", text: "Experiment running"
+    assert_select "#experiment-#{run.id} .experiment__text", text: "lowering my overnight basal"
+    assert_select "#experiment-#{run.id} .experiment__meta",
+                  text: "Day 6 of 14 · watching your nights until #{I18n.l(run.end_on, format: '%-d %B')}."
+    assert_select ".exp-slim a", text: "Try an experiment", count: 1
+    assert_select ".exp-pitch", false, "the invitation goes once it has been accepted"
+  end
+
+  test "the ring empties as the run fills" do
+    run = Experiment.create!(text: "x", window: "all", days: 14, started_on: TODAY,
+                             source: "manual")
+    seed(days_back(14), flat(120))
+
+    get patterns_path
+    assert_select ".experiment__ring circle[stroke-dashoffset=?]", "128.3"
+
+    run.update!(started_on: TODAY - 13)
+    get patterns_path
+    assert_select ".experiment__ring circle[stroke-dashoffset=?]", "0.0"
+  end
+
+  test "a row opens on the URL and offers what you can do about it" do
+    seed(days_back(14), flat(120))
+    run = Experiment.create!(text: "a walk after dinner", note: "my nurse suggested it",
+                             window: "evenings", days: 14, started_on: TODAY, source: "manual")
+
+    get patterns_path
+    assert_select ".experiment__actions", false
+
+    get patterns_path(experiment: run.id)
+    assert_select "#experiment-#{run.id}.is-open"
+    assert_select ".experiment__note", text: "Why: my nurse suggested it"
+    assert_select ".experiment__action", text: "Edit it"
+    assert_select ".experiment__action", text: "Stop watching"
+  end
+
+  test "editing opens the same card, and saving keeps the row open" do
+    seed(days_back(14), flat(120))
+    run = Experiment.create!(text: "a walk after dinner", window: "evenings", days: 14,
+                             started_on: TODAY, source: "manual")
+
+    get patterns_path(experiment: run.id, edit: run.id)
+    assert_select ".experiment .exp-form__label", text: "What are you testing?"
+    assert_select ".experiment input[type=submit][value=?]", "Save the change"
+    assert_select ".experiment__actions", false, "the card replaces them while it is open"
+
+    patch experiment_path(run), params: { experiment: { text: "two walks after dinner",
+                                                        window: "nights", days: 30 }, length: 14 }
+
+    assert_equal "two walks after dinner", run.reload.text
+    assert_equal "nights", run.window
+    assert_equal 30, run.days
+    assert_redirected_to patterns_path(length: 14, experiment: run.id)
+
+    follow_redirect!
+    assert_select "#experiment-#{run.id}.is-open"
+    assert_select ".experiment__text", text: "two walks after dinner"
+  end
+
+  test "a row that was open before an edit is re-rendered, not answered from a cache" do
+    seed(days_back(14), flat(120))
+    run = Experiment.create!(text: "a walk after dinner", window: "evenings", days: 14,
+                             started_on: TODAY, source: "manual")
+
+    get patterns_path(experiment: run.id)
+    etag = response.headers["ETag"]
+    assert_response :success
+
+    # The clock moves first: frozen test time would stamp the edit with the
+    # same `updated_at` the render already carried, which no real edit does.
+    travel 1.second
+    patch experiment_path(run), params: { experiment: { text: "two walks after dinner",
+                                                        window: "evenings", days: 14 } }
+
+    get patterns_path(experiment: run.id), headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :success, "the same URL, a changed row: it cannot come back as a 304"
+    assert_select ".experiment__text", text: "two walks after dinner"
+  end
+
+  test "an edit cannot move a run to a different door" do
+    run = Experiment.create!(text: "x", window: "all", days: 14, started_on: TODAY,
+                             source: "therapy", pattern_rule: nil)
+
+    patch experiment_path(run), params: { experiment: { text: "x", window: "all", days: 14,
+                                                        source: "manual" } }
+
+    assert_equal "therapy", run.reload.source
+  end
+
+  test "stopping closes it and takes the row away" do
+    seed(days_back(14), flat(120))
+    run = Experiment.create!(text: "a walk after dinner", window: "evenings", days: 14,
+                             started_on: TODAY, source: "manual")
+
+    post stop_experiment_path(run), params: { length: 14 }
+
+    assert_equal "closed", run.reload.state
+    assert_equal "stopped", run.outcome
+    assert_redirected_to patterns_path(length: 14)
+
+    get patterns_path
+    assert_select "#experiment-#{run.id}", false
+    assert_select ".exp-pitch__title", text: "Test a change, get an answer"
+  end
+
+  test "the warning shows at three running, and saving still works" do
+    seed(days_back(14), flat(120))
+    2.times { |i| Experiment.create!(text: "run #{i}", window: "all", days: 14,
+                                     started_on: TODAY, source: "manual") }
+
+    get patterns_path(experiment: "new")
+    assert_select ".exp-form__warning", false
+
+    Experiment.create!(text: "third", window: "all", days: 14, started_on: TODAY, source: "manual")
+
+    get patterns_path(experiment: "new")
+    assert_select ".exp-form__warning",
+                  text: "Three are already running. Overlapping changes make every verdict harder to trust."
+
+    assert_difference "Experiment.count", 1 do
+      post experiments_path, params: { experiment: { text: "a fourth", window: "all", days: 14 } }
+    end
+  end
+
+  test "an edit is never over the limit: it is not a fourth thing" do
+    seed(days_back(14), flat(120))
+    runs = 3.times.map { |i| Experiment.create!(text: "run #{i}", window: "all", days: 14,
+                                                started_on: TODAY, source: "manual") }
+
+    get patterns_path(experiment: runs.first.id, edit: runs.first.id)
+
+    assert_select ".exp-form__warning", false
+  end
+
+  test "the status line renders where it was pressed, and only once" do
+    seed(days_back(14), flat(120))
+    post experiments_path, params: { experiment: { text: "a walk", window: "all", days: 14 } }
+    follow_redirect!
+
+    assert_select ".experiment-line", 1
+    assert_select ".experiment-line__text", text: /Experiment started\./
+    assert_select ".experiment-line__link", false, "already in Patterns"
+
+    get patterns_path
+    assert_select ".experiment-line", false, "a flash is read once"
+  end
+
+  test "a door off Patterns gets the link back to it" do
+    Therapy::Sheet.create!(aid_app: "trio") if defined?(Therapy::Sheet) && Therapy::Sheet.count.zero?
+    post experiments_path, params: { experiment: { text: "a walk", window: "all", days: 14 },
+                                     back: "therapy" }
+
+    assert flash[:experiment_started]["see_it"]
+  end
+
+  test "starting one breaks the etag" do
+    seed(days_back(14), flat(120))
+
+    get patterns_path
+    etag = response.headers["ETag"]
+
+    travel 1.second
+    Experiment.create!(text: "x", window: "all", days: 14, started_on: TODAY, source: "manual")
+
+    get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :success
+  end
+
   test "the rail's Variability tile says where the card's third bar came from" do
     seed(days_back(28), flat(120))
 

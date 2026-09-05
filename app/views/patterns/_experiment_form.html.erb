@@ -1,0 +1,64 @@
+<%# The create card, and the edit card, which are the same card: same field
+    order, same chips, same buttons (SPEC §8.4.3). %>
+<%= form_with model: form.experiment || Experiment.new,
+      url: form.editing? ? experiment_path(form.experiment) : experiments_path,
+      method: form.editing? ? :patch : :post,
+      class: "exp-form", data: { turbo: false } do |f| %>
+  <% patterns_params(experiment: nil, edit: nil, all: nil).each do |key, value| %>
+    <%= hidden_field_tag key, value, id: nil %>
+  <% end %>
+
+  <span class="exp-form__label"><%= form.label %></span>
+
+  <%# The hint is a span laid over the field, not a `placeholder` attribute:
+      CSS cannot cycle placeholder text, and the ideas are the point. %>
+  <span class="exp-form__field" data-controller="cycle-placeholder"
+        data-cycle-placeholder-ideas-value="<%= form.ideas.to_json %>"
+        data-cycle-placeholder-every-value="2800">
+    <%= f.text_field :text, value: form.text, class: "input exp-form__input",
+          autocomplete: "off", data: { cycle_placeholder_target: "input",
+                                       action: "input->cycle-placeholder#typed" } %>
+    <span class="exp-form__hint" data-cycle-placeholder-target="hint" aria-hidden="true"></span>
+  </span>
+
+  <div class="exp-form__chips">
+    <span class="exp-form__chip-label"><%= t("patterns.experiments.watch") %></span>
+    <% form.windows.each do |chip| %>
+      <label class="<%= class_names("exp-chip", "is-on" => chip.selected) %>">
+        <%= f.radio_button :window, chip.value, checked: chip.selected,
+              class: "visually-hidden", id: "window-#{chip.value}" %>
+        <span><%= chip.label %></span>
+      </label>
+    <% end %>
+  </div>
+
+  <div class="exp-form__chips">
+    <span class="exp-form__chip-label"><%= t("patterns.experiments.for") %></span>
+    <% form.lengths.each do |chip| %>
+      <label class="<%= class_names("exp-chip", "is-on" => chip.selected) %>">
+        <%= f.radio_button :days, chip.value, checked: chip.selected,
+              class: "visually-hidden", id: "days-#{chip.value}" %>
+        <span><%= chip.label %></span>
+      </label>
+    <% end %>
+  </div>
+
+  <%= f.text_field :note, value: form.note, class: "input exp-form__input",
+        placeholder: t("patterns.experiments.note_hint"),
+        aria: { label: t("patterns.experiments.note_hint") } %>
+
+  <%# Soft: it warns and still saves. Whose changes these are was settled
+      before the app had an opinion. %>
+  <% if form.over_limit? %>
+    <div class="exp-form__warning"><%= t("patterns.experiments.over_limit") %></div>
+  <% end %>
+
+  <div class="exp-form__buttons">
+    <%= f.submit form.submit, class: "pill pill--primary" %>
+    <%= link_to t("patterns.experiments.cancel"),
+          patterns_path(patterns_params(experiment: (form.experiment&.id), edit: nil)),
+          class: "exp-form__cancel" %>
+  </div>
+
+  <span class="exp-form__promise"><%= form.promise %></span>
+<% end %>

@@ -2858,3 +2858,111 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
   100%{background:var(--tint-cool)}
 }
 .ask-row--flash{animation:om-rise .34s var(--ease-out) both,ask-row-flash 2.2s var(--ease-out) both}
+
+/* ---- what I'm trying (SPEC §8.4.3) */
+
+.experiments{display:flex;flex-direction:column}
+
+.experiment{display:flex;flex-direction:column}
+.experiment--ruled{border-top:var(--border-1) solid var(--border-hairline)}
+.experiment__row{
+  display:flex;align-items:center;gap:18px;padding:20px 2px;
+  text-decoration:none;color:inherit}
+
+/* The mark is the one animated thing in the section: an atom in a ring that
+   empties as the run fills. */
+.experiment__mark{
+  flex:none;width:52px;height:52px;border-radius:var(--radius-pill);position:relative;
+  display:flex;align-items:center;justify-content:center}
+.experiment__mark--running{background:var(--green-100);color:var(--green-700)}
+.experiment__ring{position:absolute;inset:0;transform:rotate(-90deg)}
+.experiment__mark .atom{position:relative}
+
+.experiment__say{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.experiment__badge{font-size:10.5px;letter-spacing:.11em;text-transform:uppercase}
+.experiment__badge--running{color:var(--green-700)}
+.experiment__text{font-size:19px;color:var(--ink-800);text-wrap:pretty}
+.experiment__meta{font-size:14px;color:var(--ink-400);text-wrap:pretty}
+@media (max-width:559px){
+  .experiment__row{gap:12px;padding:16px 2px}
+  .experiment__text{font-size:17px}
+}
+
+.experiment__caret{
+  flex:none;display:flex;align-items:center;color:var(--warm-400);
+  transition:transform .18s var(--ease-out)}
+.experiment__caret svg{display:block}
+.experiment.is-open .experiment__caret{transform:rotate(180deg)}
+
+.experiment__open{display:flex;flex-direction:column;gap:14px;padding:0 2px 22px}
+.experiment__note{font-size:14px;color:var(--ink-400);text-wrap:pretty;max-width:62ch}
+.experiment__actions{display:flex;gap:22px;flex-wrap:wrap;margin-top:-6px;align-items:baseline}
+.experiment__action-form{display:inline-flex}
+.experiment__action{
+  appearance:none;background:none;border:none;padding:0;font-family:inherit;font-size:13.5px;
+  text-decoration:underline;text-underline-offset:4px;white-space:nowrap;cursor:pointer}
+.experiment__action--go{color:var(--green-700)}
+.experiment__action--quiet{color:var(--ink-400)}
+
+/* ---- the create card, which is also the edit card */
+
+.exp-form__slot{padding:14px 0 4px}
+.exp-form__slot--ruled{border-top:var(--border-1) solid var(--border-hairline)}
+.exp-form{
+  background:var(--white);border:var(--border-1) solid var(--warm-200);
+  border-radius:var(--radius-card);box-shadow:var(--shadow-card);padding:16px 18px;
+  display:flex;flex-direction:column;gap:12px;max-width:620px}
+.exp-form__label{font-size:12.5px;color:var(--ink-400)}
+.exp-form__field{position:relative;display:block}
+.exp-form__input{width:100%;box-sizing:border-box;font-size:15px}
+/* Laid over the field, so it can fade between ideas; a `placeholder` cannot. */
+.exp-form__hint{
+  position:absolute;inset:0;display:flex;align-items:center;padding:0 13px;
+  pointer-events:none;font-size:15px;line-height:1;color:var(--ink-300);
+  white-space:nowrap;overflow:hidden}
+.exp-form__hint.is-turning{animation:exp-hint-turn .4s var(--ease-out) both}
+@keyframes exp-hint-turn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+.exp-form__chips{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.exp-form__chip-label{font-size:12.5px;color:var(--ink-400);white-space:nowrap}
+.exp-chip{
+  cursor:pointer;font-size:13.5px;background:var(--white);color:var(--ink-600);
+  border:var(--border-1) solid var(--warm-200);border-radius:var(--radius-pill);
+  padding:6px 13px;white-space:nowrap;transition:var(--transition-hover)}
+.exp-chip:hover{background:var(--surface-hover)}
+.exp-chip.is-on{background:var(--green-500);color:var(--white);border-color:var(--green-500)}
+.exp-chip:has(:focus-visible){box-shadow:var(--shadow-focus)}
+
+.exp-form__warning{
+  padding:11px 14px;background:var(--blob-butter);border-radius:var(--radius-md);
+  font-size:14px;line-height:1.5;color:var(--ink-700);text-wrap:pretty}
+.exp-form__buttons{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.exp-form__cancel{font-size:14px;color:var(--ink-400);text-decoration:none}
+.exp-form__promise{font-size:13px;color:var(--ink-300);text-wrap:pretty}
+
+/* ---- the empty state, and the slim one once something is running */
+
+.exp-pitch{
+  display:flex;align-items:flex-start;gap:14px;background:var(--tint-cool);
+  border-radius:var(--radius-card);padding:22px 24px}
+.exp-pitch__mark{
+  flex:none;width:52px;height:52px;border-radius:var(--radius-pill);background:var(--white);
+  display:flex;align-items:center;justify-content:center;color:var(--green-700)}
+.exp-pitch__say{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.exp-pitch__title{font-size:18px;color:var(--ink-800)}
+.exp-pitch__body{font-size:14.5px;color:var(--ink-500);text-wrap:pretty;max-width:56ch}
+.exp-pitch__actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:12px}
+.exp-slim{display:flex;align-items:center;gap:14px;padding:18px 2px 2px}
+
+/* ---- the status line (SPEC §8.4.3) */
+
+.experiment-line{
+  display:flex;align-items:center;gap:10px;margin-top:14px;padding:12px 16px;
+  background:var(--blob-mint);border-radius:var(--radius-md);
+  animation:om-bar-in .34s var(--ease-out) both}
+.experiment-line.is-leaving{animation:om-bar-out .36s var(--ease-out) both}
+.experiment-line__mark{flex:none;display:inline-flex;color:var(--ink-800)}
+.experiment-line__text{font-size:15px;color:var(--ink-700);text-wrap:pretty}
+.experiment-line__link{color:var(--green-700);text-decoration:underline}
+@keyframes om-bar-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes om-bar-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-6px)}}
