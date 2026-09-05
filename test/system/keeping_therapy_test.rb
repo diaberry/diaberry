@@ -296,6 +296,19 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
   # The day is a circle: the two rows that share a boundary always agree, so
   # there are no gaps and no overlaps.
+  # `<input type="time">` is a browser widget, and Capybara's `set` types into
+  # its segments one at a time. Which segment gets what, and whether a `change`
+  # comes out the other end, depends on the Chrome build: locally this worked
+  # every time and on CI it landed a value the editor never heard about, so the
+  # save button it reveals never appeared. The value and the event, explicitly.
+  def retime(field, value)
+    page.execute_script(
+      "arguments[0].value = arguments[1];" \
+      "arguments[0].dispatchEvent(new Event('change', { bubbles: true }));",
+      field, value
+    )
+  end
+
   test "editing a segment's end moves the next segment's start" do
     write_down("therapy/basal", [ { "t" => "00:00", "v" => 0.7 },
                                   { "t" => "06:00", "v" => 0.85 },
@@ -307,7 +320,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     # The last segment's end is the first segment's start.
     assert_equal "00:00", all(".th-sched__step").last.find("[aria-label='To']").value
 
-    all(".th-sched__step").first.find("[aria-label='To']").set("07:30")
+    retime(all(".th-sched__step").first.find("[aria-label='To']"), "07:30")
 
     # The save button appearing is the editor's own signal that it handled the
     # change: `boundary()` writes the next step's start and *then* refreshes.
@@ -327,7 +340,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     # first or a slow render reads as an empty schedule.
     assert_selector ".th-sched__step", count: 2
 
-    all(".th-sched__step")[1].find("[aria-label='From']").set("08:00")
+    retime(all(".th-sched__step")[1].find("[aria-label='From']"), "08:00")
 
     # As above: wait for the editor to have reacted before reading a value.
     assert_selector "[data-therapy-editor-target='save']", visible: true
@@ -361,7 +374,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     click_on "＋ Add a step"
 
     assert_selector ".th-sched__step", count: 1
-    find(".th-sched__step [aria-label='From']").set("00:00")
+    retime(find(".th-sched__step [aria-label='From']"), "00:00")
     find(".th-sched__step [aria-label='Value']").set("9")
 
     assert_selector "[data-therapy-editor-target='save']", visible: true

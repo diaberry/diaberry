@@ -201,8 +201,14 @@ module Insights
       return {} if wanted.empty? || @dates.empty?
 
       samples = on_board_samples_for(wanted.map { it.in_time_zone(@timezone).to_date }.uniq)
-      wanted.index_with { |at| nearest_iob(samples, at) }
+      wanted.index_with { |at| nearest_iob(samples, at.to_i) }
     end
+
+    # Epoch seconds, not timestamps. Casting twenty-six thousand strings into
+    # `TimeWithZone` was seventy per cent of this read — 103 ms of it — and
+    # nothing here needs a zone or a sub-second: the tolerance is a quarter of
+    # an hour and the comparison is `<=`. Integers, and the same answer.
+    SAMPLED_EPOCH = "CAST(strftime('%s', sampled_at) AS INTEGER)".freeze
 
     def on_board_samples_for(days)
       @on_board_loaded ||= []
@@ -210,7 +216,8 @@ module Insights
       missing = (days & @dates) - @on_board_loaded
       if missing.any?
         @on_board_loaded.concat(missing)
-        fresh = OnBoardSample.where(day: missing).order(:sampled_at).pluck(:sampled_at, :iob)
+        fresh = OnBoardSample.where(day: missing).order(:sampled_at)
+                             .pluck(Arel.sql(SAMPLED_EPOCH), :iob)
         @on_board_samples = (@on_board_samples + fresh).sort_by!(&:first)
       end
       @on_board_samples
@@ -219,11 +226,12 @@ module Insights
     # What the loop said was working at a moment, from the nearest sample it
     # uploaded — nil past a quarter of an hour, because a loop that was not
     # reporting cannot be quoted.
-    IOB_MATCH = Thresholds::IOB_MATCH_MINUTES.minutes
+    IOB_MATCH_SECONDS = Thresholds::IOB_MATCH_MINUTES * 60
 
     # The rows come back ordered, so the nearest is one of the two either side
-    # of the insertion point. Nil past a quarter of an hour, because a loop
-    # that was not reporting cannot be quoted.
+    # of the insertion point. `at` is epoch seconds, as the samples are. Nil
+    # past a quarter of an hour, because a loop that was not reporting cannot
+    # be quoted.
     def nearest_iob(samples, at)
       return nil if samples.empty?
 
@@ -234,7 +242,7 @@ module Insights
       return nil if neighbours.empty?
 
       nearest = neighbours.min_by { (it.first - at).abs }
-      (nearest.first - at).abs <= IOB_MATCH ? nearest.last : nil
+      (nearest.first - at).abs <= IOB_MATCH_SECONDS ? nearest.last : nil
     end
 
     # ---- what happened around a moment -----------------------------------
