@@ -457,28 +457,88 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   # ---- 8. lows after big boluses ---------------------------------------
 
-  test "lows that follow the larger doses are counted" do
-    doses = {}
-    lows = {}
-    [ TODAY - 1, TODAY - 2, TODAY - 3 ].each do |date|
-      doses[date] = [ { minute: 480, units: 9.0 } ]
-      lows[date] = true
-    end
-    days_back(14).each do |date|
-      doses[date] ||= [ { minute: 480, units: 2.0 } ]
-    end
+  # The rewrite (SPEC §9): the title counted low readings while the rows counted
+  # boluses. It now counts the pairs, and the body says what each dose covered.
+  #
+  # `low` gives the day a low at ten in the morning, two hours after the dose;
+  # `carbs` puts a meal beside the dose so the lever has something to compare.
+  def big_dose_day(low:, carbs: nil, units: 9.0)
+    doses = [ { minute: 480, units: units } ]
+    doses << { minute: 480, kind: "carbs", carbs: carbs.to_f } if carbs
+    [ low ? flat(120).merge({ 600 => 55 }) : flat(120), doses ]
+  end
 
-    shape = flat(120)
-    low_shape = flat(120).merge({ 600 => 55 })
+  def seed_big_doses(spec)
+    spec.each do |date, options|
+      shape, doses = big_dose_day(**options)
+      seed([ date ], shape, treatments: { date => doses })
+    end
+  end
+
+  test "big doses that ended low are counted as pairs, and the body says what they covered" do
+    low_days = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    fine_days = [ TODAY - 5, TODAY - 6, TODAY - 7 ]
+    spec = low_days.to_h { [ it, { low: true, carbs: 32 } ] }
+                   .merge(fine_days.to_h { [ it, { low: false, carbs: 78 } ] })
+    # Small doses everywhere else, so the median stays low and nine units is large.
+    spec.merge!((days_back(14) - low_days - fine_days).to_h { [ it, { low: false, units: 2.0 } ] })
+    seed_big_doses(spec)
+
+    found = rule(Insights::Rules::LowsAfterBigBoluses)
+
+    assert found
+    assert_equal "Three of your six boluses over 3 U ended in a low within three hours.",
+                 found.title
+    assert_equal "The three that ended low covered meals of about 30 g; " \
+                 "the three that did not, about 80 g.", found.body
+    assert_match(/\AThree of my lows came within three hours/, found.ask)
+    assert_equal 44, found.rank
+    assert_equal "Three other large boluses did not end low.", found.evidence.counterweight
+  end
+
+  test "big doses with nothing logged beside them leave the denominator" do
+    low_days = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    spec = low_days.to_h { [ it, { low: true } ] }
+    spec.merge!((days_back(14) - low_days).to_h { [ it, { low: false, units: 2.0 } ] })
+    seed_big_doses(spec)
+
+    found = rule(Insights::Rules::LowsAfterBigBoluses)
+
+    assert_equal "Zero other large boluses did not end low.", found.body
+    assert_equal found.body, found.evidence.counterweight
+  end
+
+  test "the loop's own micro-doses do not decide what counts as large" do
+    low_days = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    spec = low_days.to_h { [ it, { low: true, carbs: 32 } ] }
+    spec.merge!((days_back(14) - low_days).to_h { [ it, { low: false, units: 6.0 } ] })
+    seed_big_doses(spec)
+    # Thirty SMBs of a fifth of a unit each. Pooled, they would drag the median
+    # to 0.2 and make "large" mean 0.3 U; the rule never sees them.
     days_back(14).each do |date|
-      seed([ date ], lows[date] ? low_shape : shape, treatments: { date => doses[date] })
+      midnight = date.in_time_zone("UTC").beginning_of_day
+      Treatment.import((0...30).map { |i|
+        { occurred_at: midnight + (i * 20).minutes, day: date, kind: "smb", insulin: 0.2,
+          automatic: true, source_uid: "smb-#{date}-#{i}" }
+      })
     end
 
     found = rule(Insights::Rules::LowsAfterBigBoluses)
 
     assert found
-    assert_equal "Your bigger boluses tend to end low.", found.title
-    assert_match(/3 lows landed within three hours/, found.body)
+    assert_match(/boluses over 9 U /, found.title)
+  end
+
+  test "two covered doses on the quiet side are too few to compare" do
+    low_days = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    fine_days = [ TODAY - 5, TODAY - 6 ]
+    spec = low_days.to_h { [ it, { low: true, carbs: 32 } ] }
+                   .merge(fine_days.to_h { [ it, { low: false, carbs: 78 } ] })
+    spec.merge!((days_back(14) - low_days - fine_days).to_h { [ it, { low: false, units: 2.0 } ] })
+    seed_big_doses(spec)
+
+    assert_equal "Two other large boluses did not end low.",
+                 rule(Insights::Rules::LowsAfterBigBoluses).body
   end
 
   test "a low long after a big dose is not blamed on it" do

@@ -289,8 +289,9 @@ en:
         ask: "%{k} times in the last %{period} a low was followed by a high within two hours. How do I treat a low without overshooting?"
         counter: "%{m} other lows did not turn into a high."
       lows_after_big_boluses:
-        title: "Your bigger boluses tend to end low."
-        body: "%{k} lows landed within three hours of a large bolus."
+        # The pairs the rows are, and the size a bolus has to reach to count.
+        title: "%{k} of your %{n} boluses over %{u} ended in a low within three hours."
+        body: "The %{k} that ended low covered meals of about %{g1} g; the %{m} that did not, about %{g2} g."
         ask: "%{k} of my lows came within three hours of a larger bolus. Would my ratios or my timing need to change?"
         counter: "%{m} other large boluses did not end low."
       weekend_gap:
