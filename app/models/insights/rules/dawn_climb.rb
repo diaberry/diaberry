@@ -29,7 +29,7 @@ module Insights
           dot: :high,
           window: "mornings",
           title: title,
-          body: body,
+          body: -> { body },
           ask: say(:ask, a: fmt(early.median), b: fmt(later.median))
         )
       end

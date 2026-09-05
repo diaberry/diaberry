@@ -2,7 +2,7 @@ require "test_helper"
 
 class Insights::EngineTest < ActiveSupport::TestCase
   def candidate(rule, rank, group: nil, subject: "")
-    Insights::Candidate.new(rule: rule, rank: rank, tone: :note, title: rule, body: "",
+    Insights::Candidate.new(rule: rule, rank: rank, tone: :note, title: rule, body_source: "",
                             group: group, subject: subject)
   end
 

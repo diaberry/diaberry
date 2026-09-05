@@ -24,7 +24,7 @@ module Insights
           dot: :warn,
           title: say(:title, low_high: say(low? ? :low : :high),
                              k: Words.number(agreeing.length), n: Words.number(diffs.length)),
-          body: counterweight_line,
+          body: -> { counterweight_line },
           ask: say(:ask, d: fmt(median_diff.abs), unit: unit,
                          lower_higher: say(low? ? :lower : :higher))
         )
@@ -58,7 +58,7 @@ module Insights
       end
 
       def readings_after(at)
-        context.readings.select { it[:at] >= at && it[:at] < at + WARMUP }
+        context.readings_touching(at, at + WARMUP).select { it[:at] >= at && it[:at] < at + WARMUP }
       end
 
       # The same twelve hours of the clock on the three days before, pooled by

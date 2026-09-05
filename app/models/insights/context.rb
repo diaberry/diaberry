@@ -105,6 +105,18 @@ module Insights
 
     def temp_basals = @temp_basals ||= treatments.select { it[:kind] == "temp_basal" }
 
+    # The two subsets every low rule looks back through, filtered once. A loop
+    # uploads four thousand boluses and four thousand temp basals in ninety
+    # days, and perhaps a twentieth of each can ever match: the doses a person
+    # gave, and the stretches the loop delivered nothing. Scanning the whole
+    # set per episode was the same answer for twenty times the work.
+    def hand_boluses
+      @hand_boluses ||= boluses.reject { it[:automatic] }
+                               .select { it[:units] >= Thresholds::BOLUS_MIN_UNITS }
+    end
+
+    def zero_temp_basals = @zero_temp_basals ||= temp_basals.select { it[:rate]&.zero? }
+
     # What the person changed about the hardware (SPEC §3.5): a site change, a
     # sensor start. Off the same one load as everything else.
     def kit_events
@@ -133,6 +145,38 @@ module Insights
     # first, so a lever that cannot fire for them does not have to (SPEC §4.8).
     def counts_carbs? = @counts_carbs ||= Current.user&.counts_carbs? || false
 
+    # The readings of the days a window touches, as a candidate set for a
+    # caller that then applies its own bounds. `readings` is the whole period —
+    # 24,000 rows at ninety days — and a rule asking "the three hours after
+    # this meal" for three hundred meals walked all of them three hundred
+    # times. SPEC §11.2 is about queries; this is the same idea in Ruby, and it
+    # was worth a minute of wall clock on the Patterns page.
+    def readings_touching(from, to)
+      first = from.in_time_zone(@timezone).to_date
+      last = to.in_time_zone(@timezone).to_date
+      return day_slice(first, from, to) if first == last
+      (first..last).flat_map { day_slice(it, from, to) }
+    end
+
+    # A day's readings are chronological, so the window is a slice and not a
+    # scan: three hours of a day is thirty-six readings out of two hundred and
+    # seventy, and a caller asking three hundred times feels the difference.
+    # The bounds are inclusive; a caller with a half-open window applies its
+    # own predicate to the slice, which is small.
+    def day_slice(day, from, to)
+      rows = readings_by_day[day]
+      return [] if rows.nil?
+
+      low = rows.bsearch_index { it[:at] >= from }
+      return [] if low.nil?
+      high = rows.bsearch_index { it[:at] > to } || rows.length
+      rows[low...high]
+    end
+
+    # Boluses of one day, for the same reason: `meal_bolus` is asked once per
+    # meal and there are four thousand boluses in ninety days of a loop.
+    def boluses_by_day = @boluses_by_day ||= boluses.group_by { it[:day] }
+
     # ---- what the loop said was on board ---------------------------------
 
     # Most people log carbs; some never will, and a loop gives most of its
@@ -140,21 +184,57 @@ module Insights
     # itself said was working (SPEC §5.8, §9) — and it is asked only about the
     # days a rule is already showing, never the whole period, because a busy
     # loop uploads ~551 documents a day (SPEC §11.2).
-    def on_board_near(days)
-      wanted = Array(days).uniq
-      @on_board_near ||= {}
-      @on_board_near[wanted] ||= wanted.empty? ? [] :
-        OnBoardSample.where(day: wanted).order(:sampled_at).pluck(:sampled_at, :iob)
+    # What the loop said was on board at each of a rule's moments, read for the
+    # days those moments fall on and no others (SPEC §11.2).
+    #
+    # A busy loop uploads ~551 documents a day, so the period is fifty thousand
+    # rows and reading all of it costs a fifth of the Patterns page. A rule
+    # asking about its twenty low days pays for twenty days. Loads accumulate
+    # across rules, so two rules whose days overlap share one read rather than
+    # pulling the same rows twice.
+    #
+    # Fetching only a quarter of an hour either side of each moment was tried
+    # and is worse: ninety OR'd ranges against half a million rows defeat the
+    # index, and the page went from 563 ms to 881 ms.
+    def iob_at_each(times)
+      wanted = Array(times).uniq
+      return {} if wanted.empty? || @dates.empty?
+
+      samples = on_board_samples_for(wanted.map { it.in_time_zone(@timezone).to_date }.uniq)
+      wanted.index_with { |at| nearest_iob(samples, at) }
+    end
+
+    def on_board_samples_for(days)
+      @on_board_loaded ||= []
+      @on_board_samples ||= []
+      missing = (days & @dates) - @on_board_loaded
+      if missing.any?
+        @on_board_loaded.concat(missing)
+        fresh = OnBoardSample.where(day: missing).order(:sampled_at).pluck(:sampled_at, :iob)
+        @on_board_samples = (@on_board_samples + fresh).sort_by!(&:first)
+      end
+      @on_board_samples
     end
 
     # What the loop said was working at a moment, from the nearest sample it
     # uploaded — nil past a quarter of an hour, because a loop that was not
-    # reporting cannot be quoted. The caller says which days to look in, so the
-    # read stays bounded.
-    def iob_at(at, days:)
-      window = Thresholds::IOB_MATCH_MINUTES * 60
-      nearest = on_board_near(days).min_by { (it.first - at).abs }
-      nearest && (nearest.first - at).abs <= window ? nearest.last : nil
+    # reporting cannot be quoted.
+    IOB_MATCH = Thresholds::IOB_MATCH_MINUTES.minutes
+
+    # The rows come back ordered, so the nearest is one of the two either side
+    # of the insertion point. Nil past a quarter of an hour, because a loop
+    # that was not reporting cannot be quoted.
+    def nearest_iob(samples, at)
+      return nil if samples.empty?
+
+      index = samples.bsearch_index { |sampled_at, _| sampled_at >= at } || samples.length
+      neighbours = []
+      neighbours << samples[index - 1] if index.positive?
+      neighbours << samples[index] if index < samples.length
+      return nil if neighbours.empty?
+
+      nearest = neighbours.min_by { (it.first - at).abs }
+      (nearest.first - at).abs <= IOB_MATCH ? nearest.last : nil
     end
 
     # ---- what happened around a moment -----------------------------------
@@ -165,7 +245,11 @@ module Insights
     def meal_bolus(meal)
       from = meal[:at] + Thresholds::PREBOLUS_FROM_MIN.minutes
       to = meal[:at] + Thresholds::PREBOLUS_TO_MIN.minutes
-      boluses.find do |bolus|
+      # An hour before the food can be yesterday, so both days are candidates;
+      # the predicate is unchanged and decides.
+      candidates = [ boluses_by_day[from.in_time_zone(@timezone).to_date],
+                     boluses_by_day[meal[:day]] ].compact.reduce(:|) || []
+      candidates.find do |bolus|
         !bolus[:automatic] && bolus[:units] >= Thresholds::BOLUS_MIN_UNITS &&
           bolus[:at] >= from && bolus[:at] <= to
       end
@@ -195,20 +279,48 @@ module Insights
 
     def slot_of(minute) = SLOTS.find { |_, hours| hours.cover?(minute) }&.first
 
+    MEAL_WINDOW = 3.hours
+    MEAL_BASELINE = 15.minutes
+
+    # The highest reading in the three hours after a meal. Computed once per
+    # meal and memoised, because three rules ask for it — `meal_rise` for the
+    # size of the rise, and two more for the reading itself to put a dot on.
+    def meal_peak(meal)
+      @meal_peak ||= {}
+      at = meal[:at]
+      return @meal_peak[at] if @meal_peak.key?(at)
+
+      @meal_peak[at] = readings_touching(at, at + MEAL_WINDOW)
+                         .select { it[:at] > at && it[:at] <= at + MEAL_WINDOW }
+                         .max_by { it[:value] }
+    end
+
     # How far a meal took them up: the peak in the three hours after it against
     # where they were when they started. Nil when either end is unmeasured.
     def meal_rise(meal)
-      after = readings.select { it[:at] > meal[:at] && it[:at] <= meal[:at] + 3.hours }
-      before = readings.select { it[:at] >= meal[:at] - 15.minutes && it[:at] <= meal[:at] }
-      return nil if after.empty? || before.empty?
+      @meal_rise ||= {}
+      at = meal[:at]
+      return @meal_rise[at] if @meal_rise.key?(at)
 
-      after.max_by { it[:value] }[:value] - Stats.mean(before.map { it[:value] })
+      peak = meal_peak(meal)
+      before = readings_touching(at - MEAL_BASELINE, at)
+                 .select { it[:at] >= at - MEAL_BASELINE && it[:at] <= at }
+      @meal_rise[at] = if peak.nil? || before.empty?
+        nil
+      else
+        peak[:value] - Stats.mean(before.map { it[:value] })
+      end
     end
 
     # Every unit the loop gave between midnight and six: the scheduled basal
     # with its temp basals laid over it, plus the boluses — SMBs included,
     # because on a looping pump they are insulin the person did not ask for.
     def overnight_insulin(day)
+      @overnight_insulin ||= {}
+      @overnight_insulin[day] ||= overnight_insulin_for(day)
+    end
+
+    def overnight_insulin_for(day)
       basal = Charts::BasalPath.new(day, timezone: @timezone, profile: profile_for(day),
                                     temp_basals: temp_basals_touching(day)).segments
       overnight = basal.sum { overlap_units(it) }
@@ -240,6 +352,20 @@ module Insights
     end
 
     def low_episodes = @low_episodes ||= build_low_episodes
+
+    # The first low episode that began inside a window. Episodes are built in
+    # order, so this is a binary search: four rules ask it in nested loops, and
+    # `exercise_afterglow` asks it two thousand times to work out how often a
+    # low follows a walk on a day with no walk in it.
+    def low_episode_between(from, to)
+      starts = episode_starts
+      index = starts.bsearch_index { it >= from }
+      return nil if index.nil?
+      episode = low_episodes[index]
+      episode if episode && episode.start_at <= to
+    end
+
+    def episode_starts = @episode_starts ||= low_episodes.map(&:start_at)
 
     # The part of the day each low day's below-range readings mostly fell in,
     # read from `hourly` rather than from the nadir, so the previous period can
@@ -344,13 +470,19 @@ module Insights
         rebound_at: rebound&.dig(:at), rebound_value: rebound&.dig(:value))
     end
 
+    # Both of these are asked once per episode, and both used to walk the whole
+    # period to answer a question about the next two or three hours: thirty-odd
+    # episodes against twenty-five thousand readings, twice, was four hundred
+    # milliseconds of the Patterns page on its own.
     def first_high_after(from, deadline)
-      readings.find { it[:at] > from && it[:at] <= deadline && it[:value] > @high }
+      readings_touching(from, deadline)
+        .find { it[:at] > from && it[:at] <= deadline && it[:value] > @high }
     end
 
     def first_recovery_after(from)
       deadline = from + Thresholds::RECOVERY_WINDOW
-      readings.find { it[:at] > from && it[:at] <= deadline && it[:value] >= @low }&.dig(:at)
+      readings_touching(from, deadline)
+        .find { it[:at] > from && it[:at] <= deadline && it[:value] >= @low }&.dig(:at)
     end
 
     def part_of(minute)
@@ -371,10 +503,17 @@ module Insights
     # A temp basal that started yesterday can still be running at midnight, so
     # the day before is loaded too — from the treatments already in hand, plus
     # one small query for the day before the period's first.
+    # Indexed once: `overnight_insulin` asks for a day at a time and there are
+    # nine thousand treatment records in ninety days, so scanning them per day
+    # was half a million comparisons for one rule.
+    def temp_basal_records_by_day
+      @temp_basal_records_by_day ||=
+        treatment_records.select { it.kind == "temp_basal" }.group_by(&:day)
+    end
+
     def temp_basals_touching(day)
-      records = treatment_records.select do |row|
-        row.kind == "temp_basal" && (row.day == day || row.day == day - 1)
-      end
+      records = (temp_basal_records_by_day[day] || []) +
+                (temp_basal_records_by_day[day - 1] || [])
       day == @dates.first ? records + earlier_temp_basals : records
     end
 

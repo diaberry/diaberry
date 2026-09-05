@@ -24,7 +24,7 @@ module Insights
           dot: :note,
           title: say(:title, d: day_word, x: pct(buckets[worst]), y: pct(buckets[1]),
                              n: Words.number(changes.length)),
-          body: counterweight_line,
+          body: -> { counterweight_line },
           ask: say(:ask, d: day_word, x: pct(buckets[worst]), y: pct(buckets[1]))
         )
       end

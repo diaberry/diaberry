@@ -28,7 +28,7 @@ module Insights
           title: say(:title, more_less: say(better ? :more : :less),
                              cmp: context.window.comparison_label,
                              prev: pct(previous.tir), cur: pct(context.aggregate.tir)),
-          body: body,
+          body: -> { body },
           ask: better ? nil : say(:ask, prev: pct(previous.tir), cur: pct(context.aggregate.tir))
         )
       end

@@ -309,8 +309,13 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     all(".th-sched__step").first.find("[aria-label='To']").set("07:30")
 
-    assert_equal "07:30", all(".th-sched__step")[1].find("[aria-label='From']").value
+    # The save button appearing is the editor's own signal that it handled the
+    # change: `boundary()` writes the next step's start and *then* refreshes.
+    # `assert_equal` on a value does not retry — Capybara only waits for its
+    # own matchers — so reading the sibling first is a race, and one this test
+    # lost on CI while passing locally every time.
     assert_selector "[data-therapy-editor-target='save']", visible: true
+    assert_equal "07:30", all(".th-sched__step")[1].find("[aria-label='From']").value
   end
 
   test "moving a start moves the boundary it shares" do
@@ -324,6 +329,8 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     all(".th-sched__step")[1].find("[aria-label='From']").set("08:00")
 
+    # As above: wait for the editor to have reacted before reading a value.
+    assert_selector "[data-therapy-editor-target='save']", visible: true
     assert_equal "08:00", all(".th-sched__step").first.find("[aria-label='To']").value
   end
 

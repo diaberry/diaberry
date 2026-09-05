@@ -6,13 +6,24 @@ module Insights
   # `subject` is what an Ignore applies to when a rule can fire about more than
   # one thing (an afternoon, a Friday); `window` is the part of the day an
   # experiment started from this pattern watches.
-  Candidate = Struct.new(:rule, :rank, :tone, :title, :body, :ask, :group,
+  Candidate = Struct.new(:rule, :rank, :tone, :title, :body_source, :ask, :group,
                          :subject, :window, :evidence_source, keyword_init: true) do
     def ask? = ask.present?
 
+    # The body is built when something asks for it, for the same reason the
+    # evidence is: twenty-one rules run and three survive, and a body can be
+    # the most expensive thing a rule does. When a logged lever's gate fails
+    # the body asks what the loop had on board, which is a bounded read of the
+    # period's samples — worth paying for the three rows somebody will read,
+    # not for the eighteen nobody will (SPEC §8.4.2, §9).
+    def body
+      return @body if defined?(@body)
+      @body = body_source.respond_to?(:call) ? body_source.call : body_source
+    end
+
     # Evidence costs a pass over the period's readings, so it is built when
-    # something asks for it. Thirteen rules run; three survive the engine, and
-    # only those three are ever asked (SPEC §8.4.2).
+    # something asks for it. Twenty-one rules run; three survive the engine,
+    # and only those three are ever asked (SPEC §8.4.2).
     def evidence
       return @evidence if defined?(@evidence)
       @evidence = evidence_source&.call

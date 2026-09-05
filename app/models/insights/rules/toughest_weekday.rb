@@ -33,7 +33,7 @@ module Insights
           dot: :note,
           subject: worst[:name].downcase,
           title: say(:title, weekday: worst[:name], x: pct(worst[:tir]), y: pct(other_average)),
-          body: body,
+          body: -> { body },
           ask: say(:ask, weekday: worst[:name], x: pct(worst[:tir]), y: pct(other_average))
         )
       end

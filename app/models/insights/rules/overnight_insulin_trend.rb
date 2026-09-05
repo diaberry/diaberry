@@ -25,7 +25,7 @@ module Insights
           window: "nights",
           title: say(:title, p: trend.abs.round,
                              more_less: say(trend.positive? ? :more : :less)),
-          body: counterweight_line,
+          body: -> { counterweight_line },
           # Less insulin for the same numbers is not a question, it is an
           # answer. Only the climb is worth taking to a clinic.
           ask: trend.positive? ? say(:ask, p: trend.round) : nil

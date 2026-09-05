@@ -22,7 +22,7 @@ module Insights
           dot: :note,
           title: say(:title, g: Words.number(gap.round),
                              dir: say(weekend_tir < weekday_tir ? :lower : :higher)),
-          body: body,
+          body: -> { body },
           ask: say(:ask, x: pct(weekend_tir), y: pct(weekday_tir))
         )
       end

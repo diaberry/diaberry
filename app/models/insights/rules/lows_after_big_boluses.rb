@@ -23,7 +23,7 @@ module Insights
           title: say(:title, k: Words.cap(Words.number(ended_low.length)),
                              n: Words.number(large_doses.length),
                              u: Words.units(large_threshold)),
-          body: body,
+          body: -> { body },
           ask: say(:ask, k: Words.cap(Words.number(ended_low.length)))
         )
       end
@@ -47,9 +47,7 @@ module Insights
 
       def stayed_up = @stayed_up ||= large_doses.length - ended_low.length
 
-      def following_low(dose)
-        context.low_episodes.find { it.start_at > dose[:at] && it.start_at <= dose[:at] + WITHIN }
-      end
+      def following_low(dose) = context.low_episode_between(dose[:at] + 1, dose[:at] + WITHIN)
 
       # Large is relative to this person's own doses, so a unit and a half of
       # correction is not measured against somebody else's dinner — and
@@ -58,10 +56,7 @@ module Insights
       # and "large" comes out at 0.4, which is not a word anyone would use for
       # it. The same reason `meal_bolus` and the `low_days` lever leave SMBs
       # out (LOGIC §1.5).
-      def hand_doses
-        @hand_doses ||= context.boluses.reject { it[:automatic] }
-                               .select { it[:units] >= Thresholds::BOLUS_MIN_UNITS }
-      end
+      def hand_doses = context.hand_boluses
 
       def large_threshold = @large_threshold ||= median_units * LARGE_MULTIPLE
 

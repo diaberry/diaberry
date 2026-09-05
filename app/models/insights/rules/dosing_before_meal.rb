@@ -22,7 +22,7 @@ module Insights
           title: say(:title, slot_plural: Words.cap(Words.slot(winner, plural: true)),
                              d: fmt(gap), unit: unit,
                              a: Words.number(early.length), b: Words.number(late.length)),
-          body: counterweight_line,
+          body: -> { counterweight_line },
           ask: say(:ask, slot: Words.slot(winner), d: fmt(gap), unit: unit)
         )
       end
@@ -87,15 +87,10 @@ module Insights
                    note: note(:dosed, g: Words.grams(meal[:carbs]),
                               phrase: Words.dosing(meal[:minutes])),
                    meta: meta(:peak, v: fmt(peak_of(meal)), unit: unit),
-                   focus: peak_reading(meal))
+                   focus: context.meal_peak(meal))
       end
 
-      def peak_of(meal) = peak_reading(meal)&.dig(:value)
-
-      def peak_reading(meal)
-        context.readings.select { it[:at] > meal[:at] && it[:at] <= meal[:at] + 3.hours }
-               .max_by { it[:value] }
-      end
+      def peak_of(meal) = context.meal_peak(meal)&.dig(:value)
     end
   end
 end

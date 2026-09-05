@@ -22,7 +22,7 @@ module Insights
           subject: winner.downcase,
           title: say(:title, label: winner, k: Words.number(hits.length),
                              n: Words.number(uses.length)),
-          body: body,
+          body: -> { body },
           ask: say(:ask, label: winner, k: Words.number(hits.length),
                          n: Words.number(uses.length))
         )
@@ -53,7 +53,7 @@ module Insights
         length = use[:duration_min].to_i.positive? ? use[:duration_min].minutes : OPEN_ENDED
         from = use[:at] + Thresholds::PRESET_LEAD_MINUTES.minutes
         deadline = use[:at] + length + AFTER
-        context.low_episodes.find { it.start_at >= from && it.start_at <= deadline }
+        context.low_episode_between(from, deadline)
       end
 
       def winner

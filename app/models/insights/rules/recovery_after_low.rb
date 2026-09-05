@@ -26,7 +26,7 @@ module Insights
           group: :rebound,
           title: say(:title, med: median_recovery, k: Words.number(overshot.length),
                              n: Words.number(recovered.length)),
-          body: body,
+          body: -> { body },
           ask: say(:ask, med: median_recovery, k: Words.number(overshot.length),
                          n: Words.number(recovered.length))
         )
@@ -46,9 +46,9 @@ module Insights
       # after the low, because the question is about the treatment.
       def overshot
         @overshot ||= recovered.select do |episode|
-          context.readings.any? do |reading|
-            reading[:at] > episode.recovery_at &&
-              reading[:at] <= episode.recovery_at + AFTER && reading[:value] > context.high
+          from = episode.recovery_at
+          context.readings_touching(from, from + AFTER).any? do |reading|
+            reading[:at] > from && reading[:at] <= from + AFTER && reading[:value] > context.high
           end
         end
       end

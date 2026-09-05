@@ -32,7 +32,7 @@ module Insights
           dot: :low,
           group: :presets,
           title: title,
-          body: body,
+          body: -> { body },
           ask: say(:ask, k: Words.number(hits.length), n: Words.number(sessions.length))
         )
       end
@@ -58,9 +58,7 @@ module Insights
         end
       end
 
-      def low_after(at)
-        context.low_episodes.find { it.start_at > at && it.start_at <= at + AFTER }
-      end
+      def low_after(at) = context.low_episode_between(at + 1, at + AFTER)
 
       def hits = @hits ||= sessions.select { low_after(it[:at]) }
 
@@ -81,7 +79,13 @@ module Insights
         @base = found.to_f / windows
       end
 
-      def midnight(day) = day.in_time_zone(context.timezone).beginning_of_day
+      # Memoised: the baseline asks for a day's midnight once per session, and
+      # building a zoned time two thousand times is most of what this rule
+      # used to cost.
+      def midnight(day)
+        @midnight ||= {}
+        @midnight[day] ||= day.in_time_zone(context.timezone).beginning_of_day
+      end
 
       def rate_ratio = @rate_ratio ||= (hits.length.to_f / sessions.length) / base
 

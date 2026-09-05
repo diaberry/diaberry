@@ -29,7 +29,7 @@ module Insights
           group: :lows,
           window: Words::EXPWIN[0],
           title: title,
-          body: body,
+          body: -> { body },
           ask: say(:ask, share: share)
         )
       end

@@ -23,7 +23,7 @@ module Insights
           group: :rebound,
           title: say(:title, k: Words.cap(Words.number(rebounded.length)),
                              n: Words.number(episodes.length)),
-          body: body,
+          body: -> { body },
           ask: say(:ask, k: Words.cap(Words.number(rebounded.length)), period: period)
         )
       end

@@ -19,7 +19,7 @@ module Insights
           rank: 15 + choppy.length * 2,
           dot: :note,
           title: say(:title, n: Words.cap(Words.number(choppy.length))),
-          body: body,
+          body: -> { body },
           ask: say(:ask, n: Words.cap(Words.number(choppy.length)), period: period)
         )
       end

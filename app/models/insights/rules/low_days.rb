@@ -19,7 +19,7 @@ module Insights
           group: :lows,
           window: Words::EXPWIN[part],
           title: title(days),
-          body: body,
+          body: -> { body },
           ask: say(:ask, n: Words.number(days), period_word: period,
                    when: Context::DAY_WINDOWS[part][:name])
         )
@@ -74,10 +74,10 @@ module Insights
       # it, or an exercise adjustment that started in the same window.
       def leading_class(episode)
         from = episode.nadir[:at] - Thresholds::RECOVERY_WINDOW
-        bolus = context.boluses.select { in_window?(it[:at], from, episode.nadir[:at]) }
-                       .reject { it[:automatic] }
-                       .select { it[:units] >= Thresholds::BOLUS_MIN_UNITS }
-                       .last
+        # `hand_boluses` is the same filter applied once for the whole period
+        # rather than once per episode, and it is chronological, so `last` is
+        # still the latest dose in the window.
+        bolus = context.hand_boluses.select { in_window?(it[:at], from, episode.nadir[:at]) }.last
         return [ context.bolus_class(bolus), bolus ] if bolus
 
         exercise = context.exercise_adjustments.find { in_window?(it[:at], from, episode.nadir[:at]) }

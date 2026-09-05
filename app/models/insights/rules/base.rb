@@ -22,11 +22,14 @@ module Insights
 
       attr_reader :context
 
+      # `body:` may be a string or something callable. Every rule whose body
+      # runs a lever passes the lever, not its answer, so a rule the engine
+      # drops never pays for a sentence nobody reads.
       def candidate(rank:, dot:, title:, body:, ask: nil, group: nil, subject: "", window: "all")
         raise ArgumentError, "unknown tone #{dot}" unless TONES.include?(dot)
         Candidate.new(rule: self.class.key, rank: rank, tone: dot, title: title,
-                      body: body, ask: ask, group: group, subject: subject, window: window,
-                      evidence_source: -> { evidence })
+                      body_source: body, ask: ask, group: group, subject: subject,
+                      window: window, evidence_source: -> { evidence })
       end
 
       # Every sentence a rule says is a template under `patterns.rules.<key>`
@@ -72,17 +75,14 @@ module Insights
 
       # Most people log carbs; some never will, and a loop gives most of its
       # insulin without a hand on it. When a rule's logged lever cannot fire it
-      # asks the loop what it said was working. `moments` are `[day, time]`
-      # pairs — the day so the read stays bounded to the days the rule is
-      # already showing (SPEC §11.2). The answer is what the loop said at each
-      # of them, keeping only the ones carrying enough to be worth a sentence.
-      # Returns `[day, iob]` for the moments the loop was carrying enough at, so
-      # a caller can count nights as easily as moments — a rule whose title
-      # counts nights cannot have a body that counts episodes.
+      # asks the loop what it said was working, at each of `moments` — `[day,
+      # time]` pairs, the day carried through so a caller can count nights as
+      # easily as moments, because a rule whose title counts nights cannot have
+      # a body that counts episodes.
       def loop_carrying(moments, units: Thresholds::IOB_LEVER_UNITS)
-        days = moments.map(&:first).uniq
+        found = context.iob_at_each(moments.map(&:last))
         moments.filter_map do |day, at|
-          iob = context.iob_at(at, days: days)
+          iob = found[at]
           [ day, iob ] if iob && iob >= units
         end
       end
@@ -104,14 +104,12 @@ module Insights
       # up before a low (SPEC §9).
       def zero_temp_minutes_before(at)
         from = at - Thresholds::ZERO_TEMP_WINDOW
-        context.temp_basals.sum { zero_temp_overlap(it, from, at) }
+        context.zero_temp_basals.sum { zero_temp_overlap(it, from, at) }
       end
 
       # A temp basal with no duration has no measurable stretch to count, so it
       # counts for nothing rather than for everything.
       def zero_temp_overlap(temp, from, to)
-        return 0.0 unless temp[:rate]&.zero?
-
         started = temp[:at]
         ended = started + temp[:duration_min].to_i.minutes
         [ [ ended, to ].min - [ started, from ].max, 0 ].max / 60.0

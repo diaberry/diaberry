@@ -25,7 +25,7 @@ module Insights
           subject: worst[:name].delete_prefix("in the "),
           window: Words::EXPWIN[worst[:index]],
           title: title,
-          body: body,
+          body: -> { body },
           ask: say(:ask, **words)
         )
       end
@@ -35,7 +35,8 @@ module Insights
       # window beside it.
       def evidence
         return nil if worst.nil?
-        sources(:time_of_day_highs, candidate_days.map { it[1] }, counter: counterweight_line)
+        rows = candidates.map { |_, day, peak| row_for(day, peak) }
+        sources(:time_of_day_highs, rows, counter: counterweight_line)
       end
 
       private
@@ -91,7 +92,7 @@ module Insights
       # the glucose was at its highest is a dose that came too late, not too
       # small.
       def carrying
-        @carrying ||= loop_carrying(candidate_days.map { [ it[1].day, it[2][:at] ] })
+        @carrying ||= loop_carrying(candidates.map { |_, day, peak| [ day, peak[:at] ] })
       end
 
       def counterweight_line
@@ -111,23 +112,33 @@ module Insights
         }.keys
       end
 
-      def source_days = @source_days ||= candidate_days.map { it[1].day }
+      def source_days = @source_days ||= candidates.map { it[1] }
 
       def other_days = @other_days ||= window_days - source_days
 
-      def candidate_days
-        @candidate_days ||= context.readings_by_day.filter_map { |day, readings|
+      # `[share, day, peak]`, worst first. Deliberately not source rows: `call`
+      # asks how many days there are, and building seventy-five sentences —
+      # with their I18n lookups and their formatting — to count them is work
+      # every page render pays for a rule that may not survive the engine.
+      # Only `evidence` turns these into rows (SPEC §8.4.2, "evidence is lazy").
+      def candidates
+        @candidates ||= context.readings_by_day.filter_map { |day, readings|
           inside = readings.select { hours.cover?(it[:minute]) }
           next if inside.empty?
 
           share = inside.count { it[:value] > context.high }.to_f / inside.length
           next if share < Thresholds::HIGH_WINDOW_SHARE
 
-          peak = inside.max_by { |reading| [ reading[:value], -reading[:minute] ] }
-          [ share, source_row(day, note: note(:window_above, pct: (share * 100).round),
-                              meta: peak_meta(day, peak), focus: peak), peak ]
-        }.sort_by { |share, row, _| [ -share, -row.day.jd ] }
+          [ share, day, inside.max_by { |reading| [ reading[:value], -reading[:minute] ] } ]
+        }.sort_by { |share, day, _| [ -share, -day.jd ] }
       end
+
+      def row_for(day, peak)
+        source_row(day, note: note(:window_above, pct: (share_of(day) * 100).round),
+                   meta: peak_meta(day, peak), focus: peak)
+      end
+
+      def share_of(day) = candidates.find { it[1] == day }.first
 
       def peak_meta(day, peak)
         grams = context.carb_entries.select { it[:day] == day && hours.cover?(it[:minute]) }

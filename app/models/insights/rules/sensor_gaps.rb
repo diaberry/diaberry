@@ -22,7 +22,7 @@ module Insights
           rank: 50,
           dot: :warn,
           title: say(:title, wear: wear.round),
-          body: body
+          body: -> { body }
         )
       end
 

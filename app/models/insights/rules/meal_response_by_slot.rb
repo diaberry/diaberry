@@ -26,7 +26,7 @@ module Insights
           dot: :high,
           title: say(title_key, a_name: Words.cap(Words.slot(top)), b_name: Words.slot(bottom),
                                 a: fmt(med(top)), b: fmt(med(bottom)), unit: unit),
-          body: body,
+          body: -> { body },
           ask: say(:ask, a_name: Words.slot(top), b_name: Words.slot(bottom),
                          a: fmt(med(top)), b: fmt(med(bottom)), unit: unit)
         )
@@ -102,12 +102,7 @@ module Insights
                    note: note(:meal_rise, g: Words.grams(meal[:carbs]),
                               t: Words.clock(meal[:minute]), rise: fmt(meal[:rise]), unit: unit),
                    meta: bolus ? meta(:meal_bolus, u: Words.units(bolus[:units])) : meta(:no_bolus),
-                   focus: peak_after(meal))
-      end
-
-      def peak_after(meal)
-        context.readings.select { it[:at] > meal[:at] && it[:at] <= meal[:at] + 3.hours }
-               .max_by { it[:value] }
+                   focus: context.meal_peak(meal))
       end
     end
   end
