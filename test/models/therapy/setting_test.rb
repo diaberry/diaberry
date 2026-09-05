@@ -136,10 +136,16 @@ class Therapy::SettingTest < ActiveSupport::TestCase
   private
 
   # Every column of a table, straight out of SQLite, with no model in the way.
+  # Every column, as SQLite holds it — minus the row timestamps, which are the
+  # one thing in the dump that can carry a secret's digits by coincidence: a
+  # row written at 09:06:30.925690 reads "0.925" and would fail a basal rate of
+  # 0.925 about once in a few hundred runs.
+  TIMESTAMP = /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d+/
+
   def raw_bytes(table)
     columns = Therapy::Setting.connection.columns(table).map(&:name)
     Therapy::Setting.connection
                     .select_rows("SELECT #{columns.join(', ')} FROM #{table}")
-                    .flatten.map(&:to_s).join(" ")
+                    .flatten.map(&:to_s).join(" ").gsub(TIMESTAMP, "")
   end
 end
