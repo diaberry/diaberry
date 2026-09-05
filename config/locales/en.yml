@@ -85,6 +85,7 @@ en:
         recovery_after_low: "Lows and what came after"
         meal_response_by_slot: "%{a_cap} meals in this period"
         dosing_before_meal: "%{slot_plural} in this period"
+        overnight_insulin_trend: "The last nights of the period"
         toughest_weekday: "Every %{weekday} in this period"
         period_over_period: "Weakest days in this period"
         dawn_climb: "Mornings that climbed"
@@ -100,6 +101,7 @@ en:
         recovery: "Low at %{t}, back in range by %{t2}."
         meal_rise: "%{g} at %{t}, up %{rise} %{unit}."
         dosed: "%{g}, dosed %{phrase}."
+        overnight_units: "%{u} overnight."
         in_range: "%{pct}% in range."
         dawn: "%{a} at 4 am, %{b} by 8 am."
         rebound: "Low at %{t1}, %{v2} %{unit} by %{t2}."
@@ -115,6 +117,7 @@ en:
         meal_bolus: "%{u}"
         no_bolus: "no bolus found"
         peak: "peak %{v} %{unit}"
+        night_average: "night average %{v} %{unit}"
         lows_recorded: "lows recorded"
         mostly_above: "mostly above range"
         no_lows_no_highs: "no lows, no highs"
@@ -303,6 +306,13 @@ en:
         title: "%{slot_plural} you dosed ten minutes early peaked %{d} %{unit} lower than the ones dosed with the meal, %{a} against %{b}."
         ask: "Dosing ten minutes before %{slot} peaked %{d} %{unit} lower for me. Is pre-bolusing something to do more of?"
         counter: "The %{b} dosed with the meal peaked at about %{v} %{unit}."
+      overnight_insulin_trend:
+        # The basal creeping up under a night that has not changed.
+        title: "Your nights are taking %{p}% %{more_less} insulin than at the start of this period, for the same numbers."
+        more: "more"
+        less: "less"
+        ask: "My nights take about %{p}% more insulin than at the start of the period for the same glucose. Is that worth looking at?"
+        counter: "The first %{k} nights averaged %{u1} of insulin; the last %{k2}, %{u2}."
       toughest_weekday:
         # The numbers move into the title, and the body names the shape those
         # days took rather than grading them.

@@ -551,6 +551,70 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_nil rule(Insights::Rules::DosingBeforeMeal, length: 8)
   end
 
+  # ---- 17. overnight insulin trend (wave 1, SPEC §9) --------------------
+
+  # A basal profile from `starts_at`, one rate all day.
+  def seed_profile(starts_at, rate)
+    BasalProfile.create!(starts_at: starts_at.in_time_zone("UTC"),
+                         source_uid: "bp-#{starts_at}-#{rate}",
+                         schedule: [ { "minutes" => 0, "rate" => rate } ])
+  end
+
+  test "a night quietly taking more insulin for the same numbers is named" do
+    days = days_back(30)
+    seed(days, flat(120, every: 5))
+    # The profile doubles overnight a third of the way through the period, and
+    # the nights sit exactly where they sat.
+    seed_profile(TODAY - 40, 0.5)
+    seed_profile(TODAY - 19, 1.0)
+
+    found = rule(Insights::Rules::OvernightInsulinTrend, length: 30)
+
+    assert found
+    assert_equal "Your nights are taking 100% more insulin than at the start of this period, " \
+                 "for the same numbers.", found.title
+    assert_equal "The first ten nights averaged 3 U of insulin; the last ten, 6 U.", found.body
+    assert_equal "nights", found.window
+    assert_match(/Is that worth looking at\?/, found.ask)
+    assert_equal "The last nights of the period", found.evidence.lead
+    assert_equal "6 U overnight.", found.evidence.rows.first.note
+  end
+
+  test "less insulin for the same numbers is an answer, not a question" do
+    days = days_back(30)
+    seed(days, flat(120, every: 5))
+    seed_profile(TODAY - 40, 1.0)
+    seed_profile(TODAY - 19, 0.5)
+
+    found = rule(Insights::Rules::OvernightInsulinTrend, length: 30)
+
+    assert found
+    assert_match(/taking 50% less insulin/, found.title)
+    assert_nil found.ask
+  end
+
+  test "insulin that moved because the nights moved is not a trend" do
+    days = days_back(30)
+    seed(days, flat(120, every: 5))
+    # The nights ran high at the start and came back into range, so the extra
+    # insulin has an obvious cause and this rule is not it.
+    seed(days_back(30) - days_back(10), flat(120, every: 5).merge(
+      (0...(6 * 60)).step(5).to_h { [ it, 300 ] }))
+    seed_profile(TODAY - 40, 0.5)
+    seed_profile(TODAY - 19, 1.0)
+
+    assert_nil rule(Insights::Rules::OvernightInsulinTrend, length: 30)
+  end
+
+  test "a fortnight holds too few nights a third for the comparison" do
+    days = days_back(11)
+    seed(days, flat(120, every: 5))
+    seed_profile(TODAY - 40, 0.5)
+    seed_profile(TODAY - 7, 1.0)
+
+    assert_nil rule(Insights::Rules::OvernightInsulinTrend, length: 11)
+  end
+
   # ---- 4. toughest weekday ---------------------------------------------
 
   # The rewrite (SPEC §9): the two numbers move into the title, and the body

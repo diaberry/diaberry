@@ -44,7 +44,7 @@ namespace :dev do
 
     dates.each_with_index do |date, i|
       index = date.to_time(:utc).to_i / 86_400
-      generated = Diaberry::SyntheticDay.new(date, index: index)
+      generated = Diaberry::SyntheticDay.new(date, index: index, day_number: i)
       midnight = zone.parse("#{date.iso8601} 00:00")
       cutoff = date == today ? Time.current : nil
 

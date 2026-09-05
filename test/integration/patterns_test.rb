@@ -561,8 +561,14 @@ class PatternsTest < ActionDispatch::IntegrationTest
     reading_queries = queries.grep(/FROM "glucose_readings"/).grep_v(HEADER_FRESHNESS_QUERIES)
     assert_operator reading_queries.length, :<=, 2,
                     "the sparklines slice the readings already loaded"
-    assert_operator queries.grep(/FROM "treatments"/).length, :<=, 1,
-                    "one treatments load for the period, every kind"
+    # One load for the period, every kind — plus the day before the first, for
+    # the temp basal that was already running at midnight when the overnight
+    # rules ask what the loop gave (LOGIC §1.5). Both are memoised: this is two
+    # whatever the period holds, not one a day.
+    assert_operator queries.grep(/FROM "treatments"/).length, :<=, 2,
+                    "one treatments load for the period, and one for the night before it"
+    assert_operator queries.grep(/FROM "basal_profiles"/).length, :<=, 1,
+                    "the profiles load once for the period, not once a day"
   end
 
   # ---- door one: try an experiment from a pattern (SPEC §8.4.2) --------

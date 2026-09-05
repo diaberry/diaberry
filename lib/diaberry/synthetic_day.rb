@@ -42,13 +42,22 @@ module Diaberry
     attr_reader :day, :kind, :readings, :doses, :basal, :meals, :on_board,
                 :adjustments, :sensor_pct, :auto_pct
 
+    # How much the overnight basal creeps per day of a seeded run. Real needs
+    # drift, with the seasons and with a body, and a rule that watches for it
+    # (SPEC §9 rule 17) needs a run that drifts. `day_number` is the day's
+    # position in the run, so a bare `SyntheticDay.new(date)` — which passes
+    # none — still generates byte-for-byte what it always did.
+    OVERNIGHT_TREND_PER_DAY = 0.004
+
     # `index` is the day's epoch-day number, so a given date always generates
-    # the same day.
-    def initialize(day, index: nil, kind: nil)
+    # the same day. `day_number` is its position in the run being seeded, and
+    # only the overnight basal drift uses it.
+    def initialize(day, index: nil, kind: nil, day_number: nil)
       @day = day
       @index = index || day.to_time(:utc).to_i / 86_400
       @rng = SeededRandom.for_day(@index)
       @kind = kind || KINDS[@index % KINDS.size]
+      @day_number = day_number
       build
     end
 
@@ -287,7 +296,12 @@ module Diaberry
       end
       (0...MINUTES).step(30) do |m|
         next unless r > 0.32
-        out << Dose.new(m + (r * 5).floor * 5, ((0.05 + r * 0.35) * 100).round / 100.0, :smb, "Automated")
+        # The overnight drift is what the loop gives, not only what the basal
+        # schedule says: it micro-doses through the night too, and a rule that
+        # sums both (SPEC §9 rule 17) would see a trend diluted to nothing if
+        # only one of them moved.
+        units = drifted(m, ((0.05 + r * 0.35) * 100).round / 100.0)
+        out << Dose.new(m + (r * 5).floor * 5, units, :smb, "Automated")
       end
       out.sort_by(&:minute)
     end
@@ -304,10 +318,19 @@ module Diaberry
       while m < MINUTES
         length = [ 20 + (r * 55).floor, MINUTES - m ].min
         rate = ((0.5 + r * 1.9) * 100).round / 100.0
-        out << Basal.new(m, length, cut_before_dip?(m, length) ? 0.0 : rate, false)
+        out << Basal.new(m, length, cut_before_dip?(m, length) ? 0.0 : drifted(m, rate), false)
         m += length
       end
       out
+    end
+
+    NIGHT_MINUTES = 6 * 60
+
+    # Overnight segments only, and only when the caller said where in the run
+    # this day sits.
+    def drifted(minute, rate)
+      return rate if @day_number.nil? || minute >= NIGHT_MINUTES
+      (rate * (1 + OVERNIGHT_TREND_PER_DAY * @day_number) * 100).round / 100.0
     end
 
     # The run-up to a dip: anything overlapping the two hours before it bottoms
