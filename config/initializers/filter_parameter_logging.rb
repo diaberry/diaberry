@@ -15,6 +15,10 @@ Rails.application.config.filter_parameters += [
   :name, :date_of_birth, :dob_day, :dob_month, :dob_year,
   :text, :agreed_text, :questions_text, :questions_snapshot, :confirm,
 
+  # An experiment's own words: what someone is trying, and the line saying why
+  # (SPEC §3.21). `text` is already above; `note` is this one.
+  :note,
+
   # The Therapy sheet (SPEC §3.17-§3.20): a basal rate says as much about a
   # person as a glucose reading does, and the line of why they changed it says
   # more. `value` covers the setting and both halves of a logged change.

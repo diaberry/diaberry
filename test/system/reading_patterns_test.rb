@@ -340,12 +340,16 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_selector ".pattern__lead"
     assert_selector ".pattern__counter"
 
+    # The row's own href says which day it claims to be about, so that is what
+    # the landing is checked against — not the date's spelling, which the row
+    # abbreviates ("Sat 5 Sep") and the day page writes out in full.
     row = first(".source-row")
-    label = row.find(".source-row__label").text
+    date = row[:href][%r{/days/(\d{4}-\d{2}-\d{2})}, 1]
+    assert date.present?, "a source row links to a day"
     row.click
 
-    assert_current_path(/\A\/days\/\d{4}-\d{2}-\d{2}/)
-    assert_text label.split.last(2).join(" ")
+    assert_current_path(%r{\A/days/#{date}})
+    assert_text "Glucose"
   end
 
   test "only one pattern is open at a time" do

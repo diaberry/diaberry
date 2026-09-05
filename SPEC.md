@@ -465,6 +465,37 @@ count             integer (nullable) — kept_defaults only: how many rows it co
 
 ---
 
+### 3.21 `experiments` — one deliberate change, watched
+
+```
+text            🔒 text, not null  — what is being tried
+note            🔒 text, nullable  — what made them try it
+window          string, not null   — all | mornings | afternoons | evenings | nights
+days            integer, not null  — 7 | 14 | 30 | 90
+started_on      date, not null
+state           string, not null, default "running"  — running | closed
+outcome         string, nullable   — archived | stopped
+verdict         string, nullable   — working | flat | other | better_so_far |
+                                     lower_so_far | coin_toss | unclear
+verdict_data    json, nullable     — the whole comparison, below
+decided_on      date, nullable
+source          string, not null, default "manual"  — pattern | therapy | appointment | manual
+pattern_rule    string, nullable   — which pattern the door was
+therapy_change_ids  json, nullable — the Therapy entries this run is about (§8.11.3)
+appointment_id  integer, nullable
+deleted_at      datetime, nullable
+CHECK on window, days and state; index [state, started_on]; index deleted_at
+```
+
+Four fields are the whole model: what you are trying, which part of the day to watch, how long, and optionally why. Everything else is bookkeeping.
+
+- **`text` and `note` are encrypted** (§6.3): what a person is trying, and why, is as much a fact about them as a glucose reading. A test dumps the SQLite file and asserts neither is readable.
+- **The CHECK constraints are at the database as well as the model.** A window the arithmetic has no hours for would decide a verdict against nothing.
+- **Nothing is ever destroyed** — `deleted_at` is set — and there is **no `default_scope`**, because a soft delete that hides rows from every query is exactly how a collision check quietly stops seeing changes that happened. Scopes: `kept`, `running`, `closed`, `with_verdict`, `history` (`kept.closed`, archived, with a verdict — a run stopped early is not a result).
+- **Dates.** `end_on = started_on + days` is the first day *after* the run, which is what "until 27 August" means; `ready?` is `today >= end_on`; `progress` is `(today − started_on) + 1` clamped to `1..days`, because a run started today is on its first day, not its zeroth.
+
+**`verdict_data`** is `Insights::Verdict::Result` as JSON, floats to two decimals: `verdict`, `reason` (`sensor` | `collision` | null), `before_pct`, `since_pct`, `delta`, `ci_low`, `ci_high`, `ahead_pct` (whole), `settles_days` (7/14/30/90/null), `before_days`, `since_days`, `coverage_before`, `coverage_since`, `collided_with` (an experiment id or null). `reason`, `ahead_pct` and `settles_days` are what the copy reads out; a verdict that cannot be a result still has to say something.
+
 ### 3.22 `pattern_mutes` — Ignore, with an expiry
 
 ```
@@ -1841,6 +1872,7 @@ Unit-test every rule against hand-built reading fixtures (§12).
 | `BackfillJob` | `backfill` (concurrency 1) | onboarding completes; "Check again" on empty source | §5.4 walk, progress in Solid Cache |
 | `SyncNightscoutJob` | `default` | recurring: a fast poll every 5 min and a deep sweep every 6 h (`args: [ deep ]`), plus manual Refresh (deep); skipped if a backfill is running, and the fast poll alone stands down after 3 failed checks | §5.5 |
 | `RecomputeDayStatsJob` | `low` | target-range save; timezone change task | batch-recompute stale `day_stats` |
+| `ExperimentVerdictJob` | `low` | recurring daily at 2am; and once on the spot when a backdated experiment is created | decide every kept, running experiment that is `ready?` and has no verdict yet (§8.4.3). **Written once**: an experiment that already carries a verdict is skipped, so a run's answer cannot change under the person after they have read it — which is also what makes the job idempotent. One `day_stats` query and a 2,000-resample bootstrap per run, well under a second for ten of them |
 | `CleanupJob` | `low` | recurring daily | prune Solid Queue finished jobs, Active Storage orphans, expired device sessions; **null the `secret` on spent `upload_setup` links** (§3.16); **delete reveal links 30 days past expiry** (an expired link is what a share row reads to say *ran out 20 Aug*, so it outlives its own expiry); **discard an abandoned pending credential and everything it let in** (`Beacon::PendingCredential`, §3.13); prune the devicestatus ring buffer belt-and-braces (§3.14) |
 
 Both Nightscout jobs share one concurrency semaphore (`key: "nightscout"`, `duration: 15.minutes`). The duration is what a semaphore left behind by a killed process costs, and it only has to outlast the slowest real run — a deep sweep or a backfill, both minutes, even paging years of history. At the five-minute poll it deliberately outlasts the interval instead: a quarter of an hour of standing still is three missed polls, where the two hours this used to be would have been twenty-four.
@@ -1861,6 +1893,7 @@ Its `SyntheticDay#on_board` emits what a loop would have uploaded — decaying b
 
 1. **Bounded windows everywhere.** Max window = 92 days. No screen ever iterates all readings.
 2. **`day_stats` is the read model** for calendar, rail, deltas, weekly bars, tags-explain day shares. Raw-reading queries happen only for: one day (daily view), one window ≤ 92 days (patterns percentiles, AGP, report charts) — both index-served by the `day` column. One more raw read joins that list: **one day of `on_board_samples`** for the daily view's fourth chart, plus the last fifteen minutes of the day before, which is ~1100 rows served by the `(day, sampled_at)` index (§3.6b). No multi-day screen touches that table at all. And two header lookups (§7.2): the loop light asks `MAX(measured_at)` on `glucose_readings`, and the status line fetches the newest reading (`ORDER BY measured_at DESC LIMIT 1`), the second only on a green light. Both are served by the `measured_at` index and stop after one row, so they cost the same at five years as at five days — the PERF budgets in §12 are what hold that. That is the whole exception, and the tests that guard this rule exclude those two queries by name and nothing else. Experiments (§8.4.3) reach further back than any window — 180 days for a 90-day run — and read `day_stats.hourly` for it (§3.7), never raw readings.
+2b. **Experiments read `day_stats.hourly` and nothing else** (§3.7, §8.4.3). A 90-day run compares 90 days against the 90 before it — 180 days, twice what any screen may read — and the day vector answers time in range over the watched hours exactly, in one `day_stats` query per run. A test asserts `decide!` issues no query against `glucose_readings` at all.
 3. **Exports stream.** CSV/JSON responses use an `Enumerator` body with `find_each(batch_size: 5000)`; memory stays flat exporting 5 years.
 4. **SQLite settings** (Rails 8 defaults + explicit): WAL, `synchronous = NORMAL`, `mmap_size` sized, busy timeout 5 s. Backfill upserts in batches of 500.
 5. **Report "Daily charts" capped at 31 days**; the profiles grid caps at 92 mini-SVGs (small, server-rendered — fine).

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_04_120001) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_04_120002) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -128,6 +128,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_04_120001) do
     t.index ["passkey_id"], name: "index_devices_on_passkey_id"
     t.index ["token"], name: "index_devices_on_token", unique: true
     t.index ["user_id"], name: "index_devices_on_user_id"
+  end
+
+  create_table "experiments", force: :cascade do |t|
+    t.integer "appointment_id"
+    t.datetime "created_at", null: false
+    t.integer "days", null: false
+    t.date "decided_on"
+    t.datetime "deleted_at"
+    t.text "note"
+    t.string "outcome"
+    t.string "pattern_rule"
+    t.string "source", default: "manual", null: false
+    t.date "started_on", null: false
+    t.string "state", default: "running", null: false
+    t.text "text", null: false
+    t.json "therapy_change_ids"
+    t.datetime "updated_at", null: false
+    t.string "verdict"
+    t.json "verdict_data"
+    t.string "window", null: false
+    t.index ["deleted_at"], name: "index_experiments_on_deleted_at"
+    t.index ["state", "started_on"], name: "index_experiments_on_state_and_started_on"
+    t.check_constraint "days IN (7, 14, 30, 90)", name: "experiments_days_is_a_run_length"
+    t.check_constraint "state IN ('running', 'closed')", name: "experiments_state_is_known"
+    t.check_constraint "window IN ('all', 'mornings', 'afternoons', 'evenings', 'nights')", name: "experiments_window_is_known"
   end
 
   create_table "glucose_readings", force: :cascade do |t|

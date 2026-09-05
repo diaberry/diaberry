@@ -26,6 +26,13 @@ production: &schedule
     class: CleanupJob
     queue: low
     schedule: every day at 4am
+  # Runs that finished overnight get their answer before anyone opens the tab.
+  # Two in the morning, not four: the cleanup runs after it, and a verdict
+  # written tonight is what the diary's answer line reads tomorrow (SPEC §8.4.3).
+  experiment_verdicts:
+    class: ExperimentVerdictJob
+    queue: low
+    schedule: every day at 2am
 
 development:
   <<: *schedule
