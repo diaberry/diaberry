@@ -76,9 +76,22 @@ module Diaberry
 
     def r = @rng.next_float
 
+    # A site absorbs less the longer it has been in, and it degrades rather than
+    # falling off a cliff. Whether that is true of any one person is exactly
+    # what §9 rule 20 asks, so the seed holds an answer — a graduated one, so
+    # the rule's "each day at least as good as the next" gate is decided by the
+    # shape and not by which archetypes happened to land where.
+    SITE_AGE_SHIFT = { 2 => 0.3, 3 => 1.0, 4 => 1.3, 5 => 1.5 }.freeze
+
+    # Five days, not three: the archetype cycle is six long, and a three-day
+    # site would put a fixed pair of archetypes in each age bucket for ever.
+    # Five and six share no factor, so every bucket sees every kind.
+    SITE_DAYS = 5
+
     def build
       noise = NOISE.fetch(@kind)
       shift = BASE_SHIFT.fetch(@kind)
+      shift += SITE_AGE_SHIFT.fetch(site_age, 0.0)
       gain  = MEAL_GAIN.fetch(@kind)
 
       @meals = build_meals
@@ -128,9 +141,12 @@ module Diaberry
     # from `@rng` moves.
     KitEvent = Struct.new(:minute, :kind, :label, :document)
 
+    # How many days a day is into its site, one to five.
+    def site_age = (@index % SITE_DAYS) + 1
+
     def build_kit_events
       out = []
-      out << kit_event(480, "site_change", "Site Change") if (@index % 3).zero?
+      out << kit_event(480, "site_change", "Site Change") if site_age == 1
       out << kit_event(1200, "sensor_start", "Sensor Start") if (@index % 10).zero?
       out
     end

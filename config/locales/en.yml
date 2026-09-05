@@ -88,6 +88,7 @@ en:
         overnight_insulin_trend: "The last nights of the period"
         exercise_afterglow: "Sessions in this period"
         presets_that_end_low: "Every %{label} in this period"
+        site_age_outcome: "Day %{d} on each site"
         toughest_weekday: "Every %{weekday} in this period"
         period_over_period: "Weakest days in this period"
         dawn_climb: "Mornings that climbed"
@@ -123,6 +124,7 @@ en:
         no_bolus: "no bolus found"
         peak: "peak %{v} %{unit}"
         night_average: "night average %{v} %{unit}"
+        site_changed: "site changed %{date}"
         lows_recorded: "lows recorded"
         mostly_above: "mostly above range"
         no_lows_no_highs: "no lows, no highs"
@@ -341,6 +343,14 @@ en:
         counter:
           one: "%{m} use did not end low."
           other: "%{m} uses did not end low."
+      site_age_outcome:
+        # Whether the schedule on the box suits this person.
+        title: "Day %{d} on a site is your lowest: %{x}% in range against %{y}% on day one, over %{n} sites."
+        day_four_or_later: "four or later"
+        ask: "My time in range drops from %{y}% on day one of a site to %{x}% on day %{d}. Is it worth changing sites sooner?"
+        counter:
+          one: "%{m} site held up on day %{d}."
+          other: "%{m} sites held up on day %{d}."
       toughest_weekday:
         # The numbers move into the title, and the body names the shape those
         # days took rather than grading them.

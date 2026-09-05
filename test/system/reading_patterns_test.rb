@@ -34,6 +34,11 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     @sick_days.each { DayTag.create!(tag: Tag.find_by!(name: "Sick"), day: it) }
   end
 
+  # Rules that can outrank `overnight_lows` on a seeded fortnight. Subjects are
+  # "" for all of them: none of these fires about more than one thing here.
+  OUTRANKING_LOWS = %w[time_of_day_highs toughest_weekday dawn_climb
+                       period_over_period sensor_gaps].freeze
+
   # A pattern the synthetic days do not guarantee, planted so the tests that
   # need more than three source rows do not depend on today's date.
   def plant_overnight_lows(count)
@@ -193,6 +198,10 @@ class ReadingPatternsTest < ApplicationSystemTestCase
 
   test "ignoring the lows row lets the overnight one have its turn" do
     plant_overnight_lows(9)
+    # Only three rows show, and wave one gave the seeded fortnight several that
+    # outrank the overnight lows' 45. This test is about the group, not the
+    # leaderboard, so the ones in front of it are ignored first.
+    OUTRANKING_LOWS.each { PatternMute.ignore!(it, "") }
     visit patterns_path
     find("#pattern-low_days a.pattern__row").click
     despite_a_document_swap { find(".pattern__action--ignore") }.click

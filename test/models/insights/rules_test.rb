@@ -799,6 +799,88 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_equal 1, shown.count { it.group == :presets }
   end
 
+  # ---- 20. site age outcome (wave 1, SPEC §9) ---------------------------
+
+  def site_change_on(days)
+    days.each do |date|
+      midnight = date.in_time_zone("UTC").beginning_of_day
+      Treatment.import([ { occurred_at: midnight + 480.minutes, day: date, kind: "site_change",
+                           label: "Site Change", source_uid: "site-#{date}" } ])
+    end
+  end
+
+  # A shape that spends `above` minutes of the day over range: the more, the
+  # lower its time in range.
+  def day_above(above) = flat(120, every: 30).merge((0...above).step(30).to_h { [ it, 260 ] })
+
+  # How many days into its site a date is, on a three-day schedule counted
+  # back from today. `days_back` runs backwards, so this does too.
+  def site_age_of(date) = ((3 - ((TODAY - date).to_i % 3)) % 3) + 1
+
+  # Day one clean, day two a little above range, day three well above.
+  ABOVE_BY_AGE = [ 0, 240, 600 ].freeze
+
+  def seed_sites(days, above_by_age: ABOVE_BY_AGE, first_change: nil)
+    changes = days.select { site_age_of(it) == 1 }
+    changes = changes.select { it <= first_change } if first_change
+    site_change_on(changes)
+    days.each { seed([ it ], day_above(above_by_age[site_age_of(it) - 1])) }
+  end
+
+  test "the day of a site that goes worst is named, against day one" do
+    seed_sites(days_back(24))
+
+    found = rule(Insights::Rules::SiteAgeOutcome, length: 24)
+
+    assert found
+    assert_equal "Day three on a site is your lowest: 58% in range against 100% on day one, " \
+                 "over eight sites.", found.title
+    assert_equal "Zero sites held up on day three.", found.body
+    assert_match(/Is it worth changing sites sooner\?/, found.ask)
+    assert_equal "Day three on each site", found.evidence.lead
+    assert_match(/\Asite changed /, found.evidence.rows.first.meta)
+  end
+
+  test "a site whose days hold up is counted against the claim" do
+    days = days_back(24)
+    site_change_on(days.select { site_age_of(it) == 1 })
+    days.each do |date|
+      # One site's third day is as good as its first.
+      above = site_age_of(date) == 3 && date == TODAY - 1 ? 0 : ABOVE_BY_AGE[site_age_of(date) - 1]
+      seed([ date ], day_above(above))
+    end
+
+    assert_equal "One site held up on day three.",
+                 rule(Insights::Rules::SiteAgeOutcome, length: 24).body
+  end
+
+  test "a site that gets better with age is not this pattern" do
+    seed_sites(days_back(24), above_by_age: [ 600, 240, 0 ])
+
+    assert_nil rule(Insights::Rules::SiteAgeOutcome, length: 24)
+  end
+
+  test "five sites are not enough to judge a schedule" do
+    seed_sites(days_back(15))
+
+    assert_nil rule(Insights::Rules::SiteAgeOutcome, length: 15)
+  end
+
+  test "days before the first site change belong to a site we cannot see" do
+    # The period starts three weeks back; the first change in it is a week in,
+    # so the days before it belong to a site whose start is out of view.
+    days = days_back(30)
+    changes = days.select { site_age_of(it) == 1 && it <= TODAY - 7 }
+    site_change_on(changes)
+    days.each { seed([ it ], day_above(ABOVE_BY_AGE[site_age_of(it) - 1])) }
+
+    found = rule(Insights::Rules::SiteAgeOutcome, length: 30)
+
+    assert found
+    assert(found.evidence.rows.map(&:day).all? { it >= changes.min },
+           "a day before the first change we can see is not counted into a bucket")
+  end
+
   # ---- 4. toughest weekday ---------------------------------------------
 
   # The rewrite (SPEC §9): the two numbers move into the title, and the body
