@@ -37,12 +37,14 @@ module Insights
         )
       end
 
-      # Every session, newest first, whether or not a low followed it: the ones
-      # that did not are the comparison.
+      # The sessions that ended low first, then the ones that did not, newest
+      # within each. LOGIC §6.5 asks for every session newest first; on real
+      # data that puts three clear sessions at the top of a list headed "the
+      # days behind this", which is the one thing these rows exist not to do.
       def evidence
         return nil if sessions.length < SESSIONS
-        sources(:exercise_afterglow, sessions.reverse.map { row_for(it) },
-                counter: counterweight_line)
+        ordered = hits.reverse + (sessions - hits).reverse
+        sources(:exercise_afterglow, ordered.map { row_for(it) }, counter: counterweight_line)
       end
 
       private

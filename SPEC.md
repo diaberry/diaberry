@@ -1965,6 +1965,10 @@ Eight further rules, same shape:
 
 | 20 | Site age outcome | ≥ 6 site changes in the period (one a day at most), buckets 1 / 2 / 3 / 4+ each holding ≥ 3 days, time in range falling or level from day one through day three, and ≥ 8 points between day one and the lowest bucket | "Day four or later on a site is your lowest: 63% in range against 78% on day one, over 18 sites." Days before the first change in the period belong to a site whose start is out of view and are skipped. The gap is the whole claim, so the body **is** the counterweight: "Two sites held up on day four or later." — counted as **sites**, since the last bucket holds two days of each. Needs the kit kinds (§5.6) | `30 + gap` |
 
+| 21 | Sensor first day | ≥ 6 sensor starts with half a day of readings on the new sensor (≥ 36) **and** three whole days of `hourly` behind it, a median difference of ≥ 18 mg/dL against the same twelve clock hours on those three days, and ≥ 70% of the starts sharing its sign | "Your sensors read low for their first twelve hours, six of seven times." The size of it is the whole claim, so the body **is** the counterweight: "About 1.0 mmol/L under the days before; One sensor read about the same." Needs the kit kinds (§5.6) | `40 + K×2` |
+
+Wave two is designed and not built; §14 lists what was deliberately left out.
+
 Rules 1–3 and 13 are mutually deduplicated (never show both "lows on N days" and "overnight lows" — keep the higher rank). Each `ask` template is a first-person question ready for the clinic, e.g. rule 6: *"My glucose climbs from {a} to {b} between 4 and 8 am. Is this dawn phenomenon, and would you adjust my basal?"*. "Ask about this" creates a `Question` with that text (skip if an identical question exists).
 
 Unit-test every rule against hand-built reading fixtures (§12).

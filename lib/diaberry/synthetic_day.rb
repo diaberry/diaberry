@@ -15,7 +15,7 @@ module Diaberry
     # Breakfast answers the same grams harder than the rest of the day, which
     # is the commonest thing anyone with type 1 suspects about their own
     # mornings and the one a diary cannot check (SPEC §9 rule 15).
-    MEAL_GAIN_BY_SLOT = { "Breakfast" => 0.55 }.freeze
+    MEAL_GAIN_BY_SLOT = { "Breakfast" => 0.6 }.freeze
 
     INTERVAL_MIN = 5
     MINUTES = 1440
@@ -81,12 +81,24 @@ module Diaberry
     # what §9 rule 20 asks, so the seed holds an answer — a graduated one, so
     # the rule's "each day at least as good as the next" gate is decided by the
     # shape and not by which archetypes happened to land where.
-    SITE_AGE_SHIFT = { 2 => 0.3, 3 => 1.0, 4 => 1.3, 5 => 1.5 }.freeze
+    SITE_AGE_SHIFT = { 2 => 0.25, 3 => 0.7, 4 => 0.95, 5 => 1.1 }.freeze
 
     # Five days, not three: the archetype cycle is six long, and a three-day
     # site would put a fixed pair of archetypes in each age bucket for ever.
     # Five and six share no factor, so every bucket sees every kind.
     SITE_DAYS = 5
+
+    # A new sensor reads low until it has settled. Whether that is true of any
+    # one person's sensors is what §9 rule 21 asks, and a rule needs 1.0 mmol/L
+    # of it to clear its own threshold — plan T11.9's 0.8 is under the 18 mg/dL
+    # the rule fires at, so it would have seeded a pattern nothing could see.
+    SENSOR_WARMUP_MMOL = 1.3
+    # Eleven days, not ten: ten and the five-day site share a factor, so every
+    # sensor start would land on a fresh site and the three days before it on
+    # the oldest — and the rule would read the site's decline as the sensor's
+    # warm-up. Eleven shares no factor with five or with the six archetypes.
+    SENSOR_DAYS = 11
+    SENSOR_START_MINUTE = 1200
 
     def build
       noise = NOISE.fetch(@kind)
@@ -109,6 +121,7 @@ module Diaberry
           target += (meal[:carbs] / slot_gain) * Math.exp(-(((dt - 62) / 64.0)**2))
         end
         dips.each { |dip| target -= dip[:depth] * Math.exp(-(((m - dip[:at]).to_f / dip[:width])**2)) }
+        target -= SENSOR_WARMUP_MMOL if warming_up?(m)
         value += (target - value) * 0.13 + (r - 0.5) * noise
         value = value.clamp(2.35, 19.4)
         @readings << Reading.new(m, value)
@@ -144,10 +157,20 @@ module Diaberry
     # How many days a day is into its site, one to five.
     def site_age = (@index % SITE_DAYS) + 1
 
+    def sensor_start_day? = (@index % SENSOR_DAYS).zero?
+    def after_sensor_start? = ((@index - 1) % SENSOR_DAYS).zero?
+
+    # The twelve hours from a sensor start at eight in the evening: the tail of
+    # that day, and the first eight hours of the next.
+    def warming_up?(minute)
+      return minute >= SENSOR_START_MINUTE if sensor_start_day?
+      after_sensor_start? && minute < (SENSOR_START_MINUTE + 720) - MINUTES
+    end
+
     def build_kit_events
       out = []
       out << kit_event(480, "site_change", "Site Change") if site_age == 1
-      out << kit_event(1200, "sensor_start", "Sensor Start") if (@index % 10).zero?
+      out << kit_event(SENSOR_START_MINUTE, "sensor_start", "Sensor Start") if sensor_start_day?
       out
     end
 

@@ -89,6 +89,7 @@ en:
         exercise_afterglow: "Sessions in this period"
         presets_that_end_low: "Every %{label} in this period"
         site_age_outcome: "Day %{d} on each site"
+        sensor_first_day: "Sensor starts in this period"
         toughest_weekday: "Every %{weekday} in this period"
         period_over_period: "Weakest days in this period"
         dawn_climb: "Mornings that climbed"
@@ -105,6 +106,7 @@ en:
         meal_rise: "%{g} at %{t}, up %{rise} %{unit}."
         dosed: "%{g}, dosed %{phrase}."
         overnight_units: "%{u} overnight."
+        sensor_start: "Started %{t}: %{v} against %{v0} the days before."
         session_low: "%{label} at %{t}, low at %{t2}."
         session_clear: "%{label} at %{t}, no low after it."
         preset_clear: "%{label} at %{t}, no low."
@@ -125,6 +127,7 @@ en:
         peak: "peak %{v} %{unit}"
         night_average: "night average %{v} %{unit}"
         site_changed: "site changed %{date}"
+        against_before: "%{d} %{unit} %{under_over}"
         lows_recorded: "lows recorded"
         mostly_above: "mostly above range"
         no_lows_no_highs: "no lows, no highs"
@@ -351,6 +354,20 @@ en:
         counter:
           one: "%{m} site held up on day %{d}."
           other: "%{m} sites held up on day %{d}."
+      sensor_first_day:
+        # What a new sensor reads before it has settled, checked rather than
+        # believed.
+        title: "Your sensors read %{low_high} for their first twelve hours, %{k} of %{n} times."
+        low: "low"
+        high: "high"
+        under: "under"
+        over: "over"
+        lower: "lower"
+        higher: "higher"
+        ask: "My new sensors read about %{d} %{unit} %{lower_higher} for their first twelve hours. Is that usual for this sensor?"
+        counter:
+          one: "About %{d} %{unit} %{under_over} the days before; %{m} sensor read about the same."
+          other: "About %{d} %{unit} %{under_over} the days before; %{m} sensors read about the same."
       toughest_weekday:
         # The numbers move into the title, and the body names the shape those
         # days took rather than grading them.

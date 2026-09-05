@@ -23,7 +23,8 @@ module Insights
       Rules::OvernightInsulinTrend,
       Rules::ExerciseAfterglow,
       Rules::PresetsThatEndLow,
-      Rules::SiteAgeOutcome
+      Rules::SiteAgeOutcome,
+      Rules::SensorFirstDay
     ].freeze
 
     def self.for(context, limit: LIMIT, mutes: {}) = new(context, mutes: mutes).top(limit)

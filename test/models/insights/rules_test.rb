@@ -881,6 +881,88 @@ class Insights::RulesTest < ActiveSupport::TestCase
            "a day before the first change we can see is not counted into a bucket")
   end
 
+  # ---- 21. sensor first day (wave 1, SPEC §9) ---------------------------
+
+  def sensor_start_on(days, minute: 8 * 60)
+    days.each do |date|
+      midnight = date.in_time_zone("UTC").beginning_of_day
+      Treatment.import([ { occurred_at: midnight + minute.minutes, day: date,
+                           kind: "sensor_start", label: "Sensor Start",
+                           source_uid: "sensor-#{date}" } ])
+    end
+  end
+
+  # A day at `value`, with the twelve hours from eight in the morning shifted
+  # by `warmup` mg/dL.
+  def sensor_day(value, warmup: 0)
+    flat(value, every: 5).merge(((8 * 60)...(20 * 60)).step(5).to_h { [ it, value + warmup ] })
+  end
+
+  test "sensors that read low before they settle are named, against the days before" do
+    starts = days_back(24).select { ((TODAY - it).to_i % 4).zero? }
+    seed(days_back(24) - starts, sensor_day(150))
+    seed(starts, sensor_day(150, warmup: -30))
+    sensor_start_on(starts)
+
+    found = rule(Insights::Rules::SensorFirstDay, length: 24)
+
+    assert found
+    assert_equal "Your sensors read low for their first twelve hours, six of six times.", found.title
+    assert_equal "About 1.7 mmol/L under the days before; Zero sensors read about the same.",
+                 found.body
+    assert_match(/Is that usual for this sensor\?/, found.ask)
+    assert_equal "Sensor starts in this period", found.evidence.lead
+    assert_match(/\AStarted 8:00 am: \S+ against \S+ the days before\.\z/,
+                 found.evidence.rows.first.note)
+    assert_equal "1.7 mmol/L under", found.evidence.rows.first.meta
+  end
+
+  test "sensors that read high before they settle say high" do
+    starts = days_back(24).select { ((TODAY - it).to_i % 4).zero? }
+    seed(days_back(24) - starts, sensor_day(150))
+    seed(starts, sensor_day(150, warmup: 30))
+    sensor_start_on(starts)
+
+    assert_match(/\AYour sensors read high /, rule(Insights::Rules::SensorFirstDay, length: 24).title)
+  end
+
+  test "a difference under a mmol is not worth saying" do
+    starts = days_back(24).select { ((TODAY - it).to_i % 4).zero? }
+    seed(days_back(24) - starts, sensor_day(150))
+    seed(starts, sensor_day(150, warmup: -10))
+    sensor_start_on(starts)
+
+    assert_nil rule(Insights::Rules::SensorFirstDay, length: 24)
+  end
+
+  test "sensors that disagree with each other say nothing" do
+    starts = days_back(24).select { ((TODAY - it).to_i % 4).zero? }
+    seed(days_back(24) - starts, sensor_day(150))
+    starts.each_with_index do |date, i|
+      seed([ date ], sensor_day(150, warmup: i.even? ? -40 : 40))
+    end
+    sensor_start_on(starts)
+
+    assert_nil rule(Insights::Rules::SensorFirstDay, length: 24)
+  end
+
+  test "five sensors are not enough to judge a sensor" do
+    starts = days_back(20).select { ((TODAY - it).to_i % 4).zero? }
+    seed(days_back(20) - starts, sensor_day(150))
+    seed(starts, sensor_day(150, warmup: -30))
+    sensor_start_on(starts)
+
+    assert_nil rule(Insights::Rules::SensorFirstDay, length: 20)
+  end
+
+  test "a start with no three days behind it cannot be compared" do
+    starts = [ TODAY - 1 ]
+    seed(starts, sensor_day(150, warmup: -30))
+    sensor_start_on(starts)
+
+    assert_nil rule(Insights::Rules::SensorFirstDay, length: 3)
+  end
+
   # ---- 4. toughest weekday ---------------------------------------------
 
   # The rewrite (SPEC §9): the two numbers move into the title, and the body
