@@ -30,6 +30,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
                              kind: dose[:kind] || "bolus", insulin: dose[:units],
                              carbs: dose[:carbs], label: dose[:label],
                              rate: dose[:rate], duration_min: dose[:duration_min],
+                             target_low: dose[:target_low], percentage: dose[:percentage],
                              source_uid: "b-#{date}-#{index}" } ])
       end
       DayStat.recompute(date, user: @user)
@@ -693,6 +694,109 @@ class Insights::RulesTest < ActiveSupport::TestCase
     seed(days_back(14) - walks, flat(120, every: 5))
 
     assert_nil rule(Insights::Rules::ExerciseAfterglow)
+  end
+
+  # ---- 19. presets that end low (wave 1, SPEC §9) -----------------------
+
+  def preset_at(minute, label: "Walk", target: 100.0, percentage: nil, duration: 60)
+    [ { kind: "temp_target", minute: minute, label: label, target_low: target,
+        percentage: percentage, duration_min: duration } ]
+  end
+
+  test "a preset that keeps ending low is named, with what it sets" do
+    uses = days_back(8)
+    lows = uses.first(5)
+    seed(lows, flat(120, every: 5).merge({ 13 * 60 => 55 }),
+         treatments: lows.to_h { [ it, preset_at(11 * 60) ] })
+    seed(uses - lows, flat(120, every: 5),
+         treatments: (uses - lows).to_h { [ it, preset_at(11 * 60) ] })
+    seed(days_back(14) - uses, flat(120, every: 5))
+
+    found = rule(Insights::Rules::PresetsThatEndLow)
+
+    assert found
+    assert_equal "Your Walk preset ended in a low on five of eight uses.", found.title
+    assert_equal "It aims at 5.5 mmol/L.", found.body
+    assert_equal :presets, found.group
+    assert_equal "walk", found.subject
+    assert_match(/Would you change what it sets\?/, found.ask)
+    assert_equal "Every Walk in this period", found.evidence.lead
+    assert_equal "Three uses did not end low.", found.evidence.counterweight
+  end
+
+  test "a preset that scales insulin says so instead" do
+    uses = days_back(8)
+    lows = uses.first(5)
+    doses = ->(days) { days.to_h { [ it, preset_at(11 * 60, target: nil, percentage: 60.0) ] } }
+    seed(lows, flat(120, every: 5).merge({ 13 * 60 => 55 }), treatments: doses.call(lows))
+    seed(uses - lows, flat(120, every: 5), treatments: doses.call(uses - lows))
+    seed(days_back(14) - uses, flat(120, every: 5))
+
+    assert_equal "It runs 60% of your usual insulin.", rule(Insights::Rules::PresetsThatEndLow).body
+  end
+
+  test "a preset that carries neither leaves the denominator" do
+    uses = days_back(8)
+    lows = uses.first(5)
+    doses = ->(days) { days.to_h { [ it, preset_at(11 * 60, target: nil) ] } }
+    seed(lows, flat(120, every: 5).merge({ 13 * 60 => 55 }), treatments: doses.call(lows))
+    seed(uses - lows, flat(120, every: 5), treatments: doses.call(uses - lows))
+    seed(days_back(14) - uses, flat(120, every: 5))
+
+    found = rule(Insights::Rules::PresetsThatEndLow)
+
+    assert_equal "Three uses did not end low.", found.body
+    assert_equal found.body, found.evidence.counterweight
+  end
+
+  test "a preset that ends low less than half the time is not the preset" do
+    uses = days_back(8)
+    lows = uses.first(3)
+    seed(lows, flat(120, every: 5).merge({ 13 * 60 => 55 }),
+         treatments: lows.to_h { [ it, preset_at(11 * 60) ] })
+    seed(uses - lows, flat(120, every: 5),
+         treatments: (uses - lows).to_h { [ it, preset_at(11 * 60) ] })
+    seed(days_back(14) - uses, flat(120, every: 5))
+
+    assert_nil rule(Insights::Rules::PresetsThatEndLow)
+  end
+
+  test "a preset set on the way down is a response to a low, not a cause of one" do
+    uses = days_back(8)
+    # "Low treatment" at 12:50, ten minutes before the low it was set for.
+    seed(uses, flat(120, every: 5).merge({ 13 * 60 => 55 }),
+         treatments: uses.to_h { [ it, preset_at(12 * 60 + 50, label: "Low treatment") ] })
+    seed(days_back(14) - uses, flat(120, every: 5))
+
+    assert_nil rule(Insights::Rules::PresetsThatEndLow),
+               "the commonest preset anybody has must not be the one this rule accuses"
+  end
+
+  test "five uses are not enough to judge a preset" do
+    uses = days_back(5)
+    seed(uses, flat(120, every: 5).merge({ 13 * 60 => 55 }),
+         treatments: uses.to_h { [ it, preset_at(11 * 60) ] })
+    seed(days_back(14) - uses, flat(120, every: 5))
+
+    assert_nil rule(Insights::Rules::PresetsThatEndLow)
+  end
+
+  test "the two preset rules share a group, so only one of them shows" do
+    uses = days_back(8)
+    lows = uses.first(5)
+    seed(lows, flat(120, every: 5).merge({ 13 * 60 => 55 }),
+         treatments: lows.to_h { [ it, preset_at(11 * 60) ] })
+    seed(uses - lows, flat(120, every: 5),
+         treatments: (uses - lows).to_h { [ it, preset_at(11 * 60) ] })
+    seed(days_back(14) - uses, flat(120, every: 5))
+
+    both = [ Insights::Rules::PresetsThatEndLow, Insights::Rules::ExerciseAfterglow ]
+             .filter_map { it.new(context_for).call }
+
+    assert_equal 2, both.length, "both fire on this data"
+    assert_equal [ :presets ], both.map(&:group).uniq
+    shown = Insights::Engine.new(context_for).top
+    assert_equal 1, shown.count { it.group == :presets }
   end
 
   # ---- 4. toughest weekday ---------------------------------------------

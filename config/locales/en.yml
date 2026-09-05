@@ -87,6 +87,7 @@ en:
         dosing_before_meal: "%{slot_plural} in this period"
         overnight_insulin_trend: "The last nights of the period"
         exercise_afterglow: "Sessions in this period"
+        presets_that_end_low: "Every %{label} in this period"
         toughest_weekday: "Every %{weekday} in this period"
         period_over_period: "Weakest days in this period"
         dawn_climb: "Mornings that climbed"
@@ -105,6 +106,7 @@ en:
         overnight_units: "%{u} overnight."
         session_low: "%{label} at %{t}, low at %{t2}."
         session_clear: "%{label} at %{t}, no low after it."
+        preset_clear: "%{label} at %{t}, no low."
         in_range: "%{pct}% in range."
         dawn: "%{a} at 4 am, %{b} by 8 am."
         rebound: "Low at %{t1}, %{v2} %{unit} by %{t2}."
@@ -329,6 +331,16 @@ en:
         counter:
           one: "%{m} session had no low after it."
           other: "%{m} sessions had no low after them."
+      presets_that_end_low:
+        # A decision made once and lived with since; the body says what it set.
+        title: "Your %{label} preset ended in a low on %{k} of %{n} uses."
+        body_target: "It aims at %{target} %{unit}."
+        body_percentage: "It runs %{pct}% of your usual insulin."
+        body_both: "It aims at %{target} %{unit} at %{pct}% of your usual insulin."
+        ask: "My %{label} preset ends in a low on %{k} of %{n} uses. Would you change what it sets?"
+        counter:
+          one: "%{m} use did not end low."
+          other: "%{m} uses did not end low."
       toughest_weekday:
         # The numbers move into the title, and the body names the shape those
         # days took rather than grading them.
