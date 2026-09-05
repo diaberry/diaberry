@@ -485,6 +485,72 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_equal found.body, found.evidence.counterweight
   end
 
+  # ---- 16. dosing before a meal (wave 1, SPEC §9) -----------------------
+
+  test "the experiment they already ran on pre-bolusing is read back to them" do
+    Current.user.update!(count_carbs: true)
+    early = days_back(4)
+    late = days_back(8) - early
+    early.each do |date|
+      shape, doses = meal_day(at: 12 * 60 + 30, grams: 60, up: 60)
+      seed([ date ], shape, treatments: { date => doses })
+    end
+    late.each do |date|
+      shape, = meal_day(at: 12 * 60 + 30, grams: 60, up: 145)
+      seed([ date ], shape,
+           treatments: { date => [ { minute: 12 * 60 + 30, kind: "carbs", carbs: 60.0 },
+                                   { minute: 12 * 60 + 30, units: 5.0 } ] })
+    end
+
+    found = rule(Insights::Rules::DosingBeforeMeal, length: 8)
+
+    assert found
+    assert_equal "Lunches you dosed ten minutes early peaked 4.5 mmol/L lower than the ones " \
+                 "dosed with the meal, four against four.", found.title
+    assert_match(/\AThe four dosed with the meal peaked at about \S+ mmol\/L\.\z/, found.body)
+    assert_match(/Is pre-bolusing something to do more of\?/, found.ask)
+    assert_equal "Lunches in this period", found.evidence.lead
+    assert_equal 8, found.evidence.rows.length
+    assert_match(/dosed 10 minutes before eating\.\z/, found.evidence.rows.first.note)
+    assert_match(/dosed with the meal\.\z/, found.evidence.rows.last.note)
+  end
+
+  test "three meals a side are too few to compare" do
+    Current.user.update!(count_carbs: true)
+    early = days_back(3)
+    late = days_back(6) - early
+    early.each do |date|
+      shape, doses = meal_day(at: 12 * 60 + 30, grams: 60, up: 60)
+      seed([ date ], shape, treatments: { date => doses })
+    end
+    late.each do |date|
+      shape, = meal_day(at: 12 * 60 + 30, grams: 60, up: 145)
+      seed([ date ], shape,
+           treatments: { date => [ { minute: 12 * 60 + 30, kind: "carbs", carbs: 60.0 },
+                                   { minute: 12 * 60 + 30, units: 5.0 } ] })
+    end
+
+    assert_nil rule(Insights::Rules::DosingBeforeMeal, length: 6)
+  end
+
+  test "meals that peaked alike whenever they were dosed say nothing" do
+    Current.user.update!(count_carbs: true)
+    early = days_back(4)
+    late = days_back(8) - early
+    early.each do |date|
+      shape, doses = meal_day(at: 12 * 60 + 30, grams: 60, up: 100)
+      seed([ date ], shape, treatments: { date => doses })
+    end
+    late.each do |date|
+      shape, = meal_day(at: 12 * 60 + 30, grams: 60, up: 105)
+      seed([ date ], shape,
+           treatments: { date => [ { minute: 12 * 60 + 30, kind: "carbs", carbs: 60.0 },
+                                   { minute: 12 * 60 + 30, units: 5.0 } ] })
+    end
+
+    assert_nil rule(Insights::Rules::DosingBeforeMeal, length: 8)
+  end
+
   # ---- 4. toughest weekday ---------------------------------------------
 
   # The rewrite (SPEC §9): the two numbers move into the title, and the body

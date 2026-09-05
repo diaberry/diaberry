@@ -1951,6 +1951,8 @@ Eight further rules, same shape:
 
 | 15 | Meal response by slot | the user logs carbs (§4.8), and two meal slots each hold ≥ 6 meals of ≥ 20 g that moved something, with ≥ 36 mg/dL between their median rises per 50 g | "Breakfast rises about twice as much as lunch for the same carbs: 5.8 against 2.9 mmol/L per 50 g." — *about three times* over 2.75×, *about twice* over 1.75×, *more than* otherwise. **Lever:** what one of those meals looks like. **Gate:** a bolus found for ≥ 4 of them. → "A breakfast here is about 49 g and 4.6 U of insulin." **Fallback:** the counterweight. + ask | `25 + gap_mmol×5` |
 
+| 16 | Dosing before a meal | the user logs carbs, and one slot holds ≥ 4 meals dosed ≥ 10 min early and ≥ 4 dosed with the meal or after, both with a rise, and ≥ 27 mg/dL between the two median rises | "Lunches you dosed ten minutes early peaked 2.4 mmol/L lower than the ones dosed with the meal, 56 against 28." **Lever:** the counts themselves; there is no second gate. The body **is** the counterweight: "The 28 dosed with the meal peaked at about 15.3 mmol/L." Both groups are shown as sources, early ones first. + ask | `25 + d_mmol×5` |
+
 Rules 1–3 and 13 are mutually deduplicated (never show both "lows on N days" and "overnight lows" — keep the higher rank). Each `ask` template is a first-person question ready for the clinic, e.g. rule 6: *"My glucose climbs from {a} to {b} between 4 and 8 am. Is this dawn phenomenon, and would you adjust my basal?"*. "Ask about this" creates a `Question` with that text (skip if an identical question exists).
 
 Unit-test every rule against hand-built reading fixtures (§12).

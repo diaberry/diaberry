@@ -270,9 +270,17 @@ module Diaberry
       dips
     end
 
+    # Lunch goes in at the table on the days that ran high or rocky, and ten
+    # minutes early on the rest. Real dosing is not uniform, and a rule about
+    # what those ten minutes are worth (SPEC §9 rule 16) needs both sides of
+    # the comparison to exist in the seed.
+    LATE_LUNCH_KINDS = %w[high rocky].freeze
+
     def build_doses
       out = @meals.map do |meal|
-        Dose.new([ 0, meal[:minute] - 10 ].max, (meal[:carbs] / 10.5 * 10).round / 10.0, :bolus, meal[:label])
+        early = LATE_LUNCH_KINDS.include?(@kind) && meal[:label] == "Lunch" ? 0 : 10
+        Dose.new([ 0, meal[:minute] - early ].max, (meal[:carbs] / 10.5 * 10).round / 10.0,
+                 :bolus, meal[:label])
       end
       (r * 3).floor.times do
         out << Dose.new((r * 276).floor * 5, ((0.6 + r * 1.5) * 10).round / 10.0, :bolus, "Correction")
