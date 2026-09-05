@@ -82,6 +82,7 @@ en:
         time_of_day_highs: "Days behind this"
         low_days: "Every low in this period"
         overnight_lows: "Every overnight low"
+        recovery_after_low: "Lows and what came after"
         toughest_weekday: "Every %{weekday} in this period"
         period_over_period: "Weakest days in this period"
         dawn_climb: "Mornings that climbed"
@@ -94,6 +95,7 @@ en:
       note:
         window_above: "%{pct}% of the window above range."
         low_at: "Low at %{t}."
+        recovery: "Low at %{t}, back in range by %{t2}."
         in_range: "%{pct}% in range."
         dawn: "%{a} at 4 am, %{b} by 8 am."
         rebound: "Low at %{t1}, %{v2} %{unit} by %{t2}."
@@ -273,6 +275,14 @@ en:
         counter:
           one: "%{m} night had nothing under %{low} %{unit}."
           other: "%{m} nights had nothing under %{low} %{unit}."
+      recovery_after_low:
+        # What happens after a low, which the diary cannot show you.
+        title: "After a low you are back in range in about %{med} minutes, and above range within two hours on %{k} of the %{n}."
+        body: "You logged about %{g} g for them."
+        ask: "After a low I am usually back in range in about %{med} minutes, and I go high afterwards on %{k} of %{n}. How would you treat a low?"
+        counter:
+          one: "%{m} low recovered without a high."
+          other: "%{m} lows recovered without a high."
       toughest_weekday:
         # The numbers move into the title, and the body names the shape those
         # days took rather than grading them.

@@ -55,8 +55,14 @@ class Insights::EngineTest < ActiveSupport::TestCase
   end
 
   test "every rule in the catalogue is registered" do
-    # SPEC §9 lists thirteen.
-    assert_equal 13, Insights::Engine::RULES.length
+    # A count here would have to be edited by every task that adds a rule, and
+    # a number nobody can check is a number nobody updates. The registry is
+    # asserted against the files instead: a rule that exists and is not in
+    # `RULES` never runs, which is the failure worth catching.
+    written = Dir[Rails.root.join("app/models/insights/rules/*.rb")]
+               .map { File.basename(it, ".rb") } - [ "base" ]
+
+    assert_equal written.sort, Insights::Engine::RULES.map(&:key).sort
     assert_equal Insights::Engine::RULES.uniq.length, Insights::Engine::RULES.length
   end
 

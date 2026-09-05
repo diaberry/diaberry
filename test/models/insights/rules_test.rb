@@ -319,6 +319,63 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_nil rule(Insights::Rules::NoLows)
   end
 
+  # ---- 14. recovery after a low (wave 1, SPEC §9) -----------------------
+
+  # A low at two, back in range by half past, and a high at four.
+  RECOVERED = { 120 => 55, 125 => 58, 150 => 100 }.freeze
+  OVERSHOT  = RECOVERED.merge({ 240 => 260 }).freeze
+
+  test "what happens after a low is said, with how long it takes and how often it overshoots" do
+    over = days_back(3)
+    back = days_back(6) - over
+    seed(over, flat(120).merge(OVERSHOT),
+         treatments: over.to_h { [ it, [ { minute: 130, kind: "carbs", carbs: 32.0 } ] ] })
+    seed(back, flat(120).merge(RECOVERED))
+    seed(days_back(14) - over - back, flat(120))
+
+    found = rule(Insights::Rules::RecoveryAfterLow)
+
+    assert found
+    assert_equal "After a low you are back in range in about 30 minutes, and above range " \
+                 "within two hours on three of the six.", found.title
+    assert_equal "You logged about 30 g for them.", found.body
+    assert_equal 39, found.rank
+    assert_equal :rebound, found.group
+    assert_match(/How would you treat a low\?/, found.ask)
+    assert_equal "Lows and what came after", found.evidence.lead
+    assert_equal "Low at 2:00 am, back in range by 2:30 am.", found.evidence.rows.first.note
+    assert_equal "Three lows recovered without a high.", found.evidence.counterweight
+  end
+
+  test "with nothing logged after the lows the body is the denominator" do
+    over = days_back(3)
+    back = days_back(6) - over
+    seed(over, flat(120).merge(OVERSHOT))
+    seed(back, flat(120).merge(RECOVERED))
+    seed(days_back(14) - over - back, flat(120))
+
+    found = rule(Insights::Rules::RecoveryAfterLow)
+
+    assert_equal "Three lows recovered without a high.", found.body
+    assert_equal found.body, found.evidence.counterweight
+  end
+
+  test "lows that never overshoot have no second clause, so nothing is said" do
+    back = days_back(6)
+    seed(back, flat(120).merge(RECOVERED))
+    seed(days_back(14) - back, flat(120))
+
+    assert_nil rule(Insights::Rules::RecoveryAfterLow)
+  end
+
+  test "four lows are not yet a shape" do
+    back = days_back(4)
+    seed(back, flat(120).merge(OVERSHOT))
+    seed(days_back(14) - back, flat(120))
+
+    assert_nil rule(Insights::Rules::RecoveryAfterLow)
+  end
+
   # ---- 4. toughest weekday ---------------------------------------------
 
   # The rewrite (SPEC §9): the two numbers move into the title, and the body

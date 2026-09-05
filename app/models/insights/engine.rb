@@ -16,7 +16,8 @@ module Insights
       Rules::BestStretch,
       Rules::ChoppyDays,
       Rules::SensorGaps,
-      Rules::OvernightLows
+      Rules::OvernightLows,
+      Rules::RecoveryAfterLow
     ].freeze
 
     def self.for(context, limit: LIMIT, mutes: {}) = new(context, mutes: mutes).top(limit)
