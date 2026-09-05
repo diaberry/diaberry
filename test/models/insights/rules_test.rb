@@ -308,16 +308,60 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   # ---- 6. dawn climb ---------------------------------------------------
 
-  test "a morning climb is measured between four and eight" do
-    shape = flat(110).merge({ 4 * 60 => 110, 8 * 60 => 200 })
-    seed(days_back(14), shape)
+  # The rewrite (SPEC §9): the numbers are in the title, and the body says
+  # whether anything was eaten or given in front of the climb.
+  DAWN = { 4 * 60 => 110, 8 * 60 => 200 }.freeze
+
+  test "a morning climb carries its two numbers, and the body says nothing led to it" do
+    seed(days_back(14), flat(110).merge(DAWN))
 
     found = rule(Insights::Rules::DawnClimb)
 
     assert found
-    assert_equal "Your mornings start with a climb.", found.title
-    assert_equal "Typically 6.1 at 4 am, 11.1 by 8 am.", found.body
+    assert_equal "Your glucose climbs from 6.1 at 4 am to 11.1 by 8 am, most mornings.",
+                 found.title
+    assert_equal "14 of 14. It happens with nothing eaten and no insulin given.", found.body
     assert_match(/dawn phenomenon/, found.ask)
+    assert_equal "mornings", found.window
+    assert_equal "Zero mornings did not climb.", found.evidence.counterweight
+  end
+
+  test "a climb on fewer than half the mornings says how many, and counts only the measured ones" do
+    # Five mornings climb, six do not, and six more had the sensor off before
+    # six: those last ones lift the eight o'clock median without ever being a
+    # morning the rule can count, which is how the two sides come apart.
+    climbing = days_back(5)
+    flat_ones = days_back(11) - climbing
+    unmeasured = days_back(17) - days_back(11)
+    seed(climbing, flat(110).merge({ 4 * 60 => 110, 8 * 60 => 300 }))
+    seed(flat_ones, flat(110).merge({ 4 * 60 => 110, 8 * 60 => 140 }))
+    seed(unmeasured, flat(110).except(210, 240, 270).merge({ 8 * 60 => 400 }))
+
+    found = rule(Insights::Rules::DawnClimb, length: 17)
+
+    assert found
+    assert_equal "Your glucose climbs from 6.1 at 4 am to 16.6 by 8 am, on five of eleven mornings.",
+                 found.title
+    assert_equal "Five of five. It happens with nothing eaten and no insulin given.", found.body
+    assert_equal "Six mornings did not climb.", found.evidence.counterweight
+  end
+
+  test "breakfast before eight is not a dawn climb the body can claim" do
+    days = days_back(14)
+    eaten = days.to_h { [ it, [ { minute: 7 * 60, kind: "carbs", carbs: 40.0 } ] ] }
+    seed(days, flat(110).merge(DAWN), treatments: eaten)
+
+    assert_equal "Zero mornings did not climb.", rule(Insights::Rules::DawnClimb).body
+  end
+
+  test "four climbing mornings are too few for the body to claim anything" do
+    seed(days_back(4), flat(110).merge(DAWN))
+
+    found = rule(Insights::Rules::DawnClimb)
+
+    assert found
+    assert_equal "Zero mornings did not climb.", found.body
+    assert_equal found.body, found.evidence.counterweight
   end
 
   test "a climb under two mmol is not a climb" do

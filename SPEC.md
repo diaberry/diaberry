@@ -1932,7 +1932,7 @@ Eight further rules, same shape:
 
 | # | Rule | Fires when | Copy | rank |
 |---|---|---|---|---|
-| 6 | Dawn climb | median glucose at 08:00 slot exceeds the 04:00 slot by ≥ 36 mg/dL (2.0 mmol) | "Your mornings start with a climb." / "Typically {a} at 4 am, {b} by 8 am." + ask | `25 + rise_mmol×5` |
+| 6 | Dawn climb | median glucose at 08:00 slot exceeds the 04:00 slot by ≥ 36 mg/dL (2.0 mmol), **and** at least one morning was measured within half an hour of both four and eight | "Your glucose climbs from {a} at 4 am to {b} by 8 am, most mornings." — or "…on {k} of {n} mornings." when fewer than half of the measured mornings climbed. The medians are pooled over the period, the count is mornings measured at both ends, so the two can come apart. **Lever:** climbing mornings with no carb entry and no hand-given bolus between 03:00 and 08:00. **Gate:** ≥ 5 climbing mornings and at least half of them clean. → "{k} of {n}. It happens with nothing eaten and no insulin given." **Fallback:** the counterweight — which is the honest answer when breakfast is inside the window. + ask | `25 + rise_mmol×5` |
 | 7 | Rebound highs | on ≥ 3 occasions a reading > high occurs within 2 h after a reading < low | "Highs often follow your lows." / "{n} times a low turned into a high within two hours — over-correction is the usual suspect." + ask | `35 + n×3` |
 | 8 | Lows after big boluses | ≥ 3 lows within 3 h after a bolus ≥ 1.5× the window's median bolus | "Your bigger boluses tend to end low." / "{n} lows landed within three hours of a large bolus." + ask | `35 + n×3` |
 | 9 | Weekend gap | \|weekend TIR − weekday TIR\| ≥ 8 pts (each side ≥ 2 days) | "Weekends run differently." / "{x}% in range on weekends, {y}% on weekdays." + ask | `20 + gap` |

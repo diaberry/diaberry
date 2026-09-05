@@ -274,8 +274,11 @@ en:
         ask: "My time in range dropped from %{prev}% to %{cur}%. What would you look at first?"
         counter: "%{m} days were at or above 70%."
       dawn_climb:
-        title: "Your mornings start with a climb."
-        body: "Typically %{a} at 4 am, %{b} by 8 am."
+        # The two numbers moved into the title, and the body answers the only
+        # question a dawn rise raises: was it something eaten, or nothing done.
+        title: "Your glucose climbs from %{a} at 4 am to %{b} by 8 am, most mornings."
+        title_fallback: "Your glucose climbs from %{a} at 4 am to %{b} by 8 am, on %{k} of %{n} mornings."
+        body: "%{k} of %{n}. It happens with nothing eaten and no insulin given."
         ask: "My glucose climbs from %{a} to %{b} between 4 and 8 am. Is this dawn phenomenon, and would you adjust my basal?"
         counter: "%{m} mornings did not climb."
       rebound_highs:
