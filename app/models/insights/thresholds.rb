@@ -41,6 +41,8 @@ module Insights
     PAIR_MINUTES      = 30    # carbs within plus or minus this of a bolus belong to it
     CLEAN_DAWN_FROM   = 3 * 60
     CLEAN_DAWN_TO     = 8 * 60
+    FIRST_MEAL_GRAMS  = 10    # a day's first food counts from here, meal-sized or not
+    MEAL_SHIFT_MINUTES = 20   # two first-meal times this far apart are worth saying
     ZERO_TEMP_WINDOW  = 2.hours # the stretch in front of a low the loop is asked about
     ZERO_TEMP_MINUTES = 60    # of that stretch the basal has to have been at zero
   end

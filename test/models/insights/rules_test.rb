@@ -582,16 +582,57 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   # ---- 9. weekend gap -------------------------------------------------
 
-  test "weekends that run differently are reported" do
-    weekend, weekday = days_back(14).partition { it.saturday? || it.sunday? }
-    seed(weekday, flat(120))
-    seed(weekend, flat(260))
+  # The rewrite (SPEC §9): the gap moves into the title, and the body says when
+  # the day's first meal happened and when it was dosed.
+  #
+  # `at` is the meal's minute; `dosed` is how many minutes before it the bolus
+  # went in.
+  def first_meal(at:, dosed:)
+    [ { minute: at, kind: "carbs", carbs: 40.0 }, { minute: at - dosed, units: 4.0 } ]
+  end
 
-    found = rule(Insights::Rules::WeekendGap)
+  test "a weekend unlike the week carries the gap, and the body says when the day started" do
+    weekend, weekday = days_back(28).partition { it.saturday? || it.sunday? }
+    seed(weekday, flat(120), treatments: weekday.to_h { [ it, first_meal(at: 450, dosed: 15) ] })
+    seed(weekend, flat(260), treatments: weekend.to_h { [ it, first_meal(at: 630, dosed: 0) ] })
+
+    found = rule(Insights::Rules::WeekendGap, length: 28)
 
     assert found
-    assert_equal "Weekends run differently.", found.title
-    assert_equal "0% in range on weekends, 100% on weekdays.", found.body
+    assert_equal "Weekends ran 100 points lower in range than weekdays.", found.title
+    assert_equal "The first meal came about three hours later on weekends and was dosed " \
+                 "with the meal, against 15 minutes before eating on weekdays.", found.body
+    assert_equal "Weekdays averaged 100%.", found.evidence.counterweight
+  end
+
+  test "a weekend that starts at the same hour says only how it was dosed" do
+    weekend, weekday = days_back(28).partition { it.saturday? || it.sunday? }
+    seed(weekday, flat(120), treatments: weekday.to_h { [ it, first_meal(at: 450, dosed: 15) ] })
+    seed(weekend, flat(260), treatments: weekend.to_h { [ it, first_meal(at: 460, dosed: 0) ] })
+
+    assert_equal "The first meal was dosed with the meal on weekends, against 15 minutes " \
+                 "before eating on weekdays.",
+                 rule(Insights::Rules::WeekendGap, length: 28).body
+  end
+
+  test "ten days hold too few weekend days for the lever" do
+    weekend, weekday = days_back(10).partition { it.saturday? || it.sunday? }
+    seed(weekday, flat(120), treatments: weekday.to_h { [ it, first_meal(at: 450, dosed: 15) ] })
+    seed(weekend, flat(260), treatments: weekend.to_h { [ it, first_meal(at: 630, dosed: 0) ] })
+
+    found = rule(Insights::Rules::WeekendGap, length: 10)
+
+    assert_equal "Weekdays averaged 100%.", found.body
+    assert_equal found.body, found.evidence.counterweight
+  end
+
+  test "a weekend better than the week says so" do
+    weekend, weekday = days_back(14).partition { it.saturday? || it.sunday? }
+    seed(weekday, flat(260))
+    seed(weekend, flat(120))
+
+    assert_equal "Weekends ran 100 points higher in range than weekdays.",
+                 rule(Insights::Rules::WeekendGap).title
   end
 
   test "a weekend much like the week is not news" do

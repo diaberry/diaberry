@@ -298,8 +298,15 @@ en:
         ask: "%{k} of my lows came within three hours of a larger bolus. Would my ratios or my timing need to change?"
         counter: "%{m} other large boluses did not end low."
       weekend_gap:
-        title: "Weekends run differently."
-        body: "%{x}% in range on weekends, %{y}% on weekdays."
+        # The gap moves into the title; the body says when the day started and
+        # when it was dosed, which is the part of a weekend anyone can name.
+        title: "Weekends ran %{g} points %{dir} in range than weekdays."
+        lower: "lower"
+        higher: "higher"
+        later: "later"
+        earlier: "earlier"
+        body: "The first meal was dosed %{pw} on weekends, against %{pd} on weekdays."
+        body_shifted: "The first meal came %{dur} %{later_earlier} on weekends and was dosed %{pw}, against %{pd} on weekdays."
         ask: "My weekends look different from my weekdays (%{x}% in range against %{y}%). What usually causes that?"
         counter: "Weekdays averaged %{y}%."
       best_stretch:
