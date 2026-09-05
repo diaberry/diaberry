@@ -1949,6 +1949,8 @@ Eight further rules, same shape:
 |---|---|---|---|---|
 | 14 | Recovery after a low | ≥ 5 low episodes came back into range, **and** at least one of them went above range within 2 h of coming back — with none, the first clause alone is good news wearing a warning's colours | "After a low you are back in range in about 30 minutes, and above range within two hours on three of the six." **Lever:** the grams logged in the half hour from each overshooting low's nadir, median to 5 g. **Gate:** ≥ 3 of them with grams. → "You logged about 30 g for them." **Fallback:** the counterweight. Group `:rebound`, shared with rule 7. + ask | `30 + K×3` |
 
+| 15 | Meal response by slot | the user logs carbs (§4.8), and two meal slots each hold ≥ 6 meals of ≥ 20 g that moved something, with ≥ 36 mg/dL between their median rises per 50 g | "Breakfast rises about twice as much as lunch for the same carbs: 5.8 against 2.9 mmol/L per 50 g." — *about three times* over 2.75×, *about twice* over 1.75×, *more than* otherwise. **Lever:** what one of those meals looks like. **Gate:** a bolus found for ≥ 4 of them. → "A breakfast here is about 49 g and 4.6 U of insulin." **Fallback:** the counterweight. + ask | `25 + gap_mmol×5` |
+
 Rules 1–3 and 13 are mutually deduplicated (never show both "lows on N days" and "overnight lows" — keep the higher rank). Each `ask` template is a first-person question ready for the clinic, e.g. rule 6: *"My glucose climbs from {a} to {b} between 4 and 8 am. Is this dawn phenomenon, and would you adjust my basal?"*. "Ask about this" creates a `Question` with that text (skip if an identical question exists).
 
 Unit-test every rule against hand-built reading fixtures (§12).

@@ -11,6 +11,11 @@ module Diaberry
     NOISE       = { "steady" => 0.34, "high" => 0.40, "lows" => 0.46, "rocky" => 0.62, "tight" => 0.22, "verylow" => 0.30 }.freeze
     BASE_SHIFT  = { "steady" => 0.0,  "high" => 2.1,  "lows" => -0.9, "rocky" => 0.5,  "tight" => -0.2, "verylow" => -2.4 }.freeze
     MEAL_GAIN   = { "steady" => 12.5, "high" => 8.6,  "lows" => 14.0, "rocky" => 7.4,  "tight" => 16.0, "verylow" => 19.0 }.freeze
+    # Carbs are divided by the gain, so a smaller multiplier is a bigger rise.
+    # Breakfast answers the same grams harder than the rest of the day, which
+    # is the commonest thing anyone with type 1 suspects about their own
+    # mornings and the one a diary cannot check (SPEC §9 rule 15).
+    MEAL_GAIN_BY_SLOT = { "Breakfast" => 0.55 }.freeze
 
     INTERVAL_MIN = 5
     MINUTES = 1440
@@ -70,7 +75,8 @@ module Diaberry
         @meals.each do |meal|
           dt = m - meal[:minute]
           next unless dt > -15 && dt < 270
-          target += (meal[:carbs] / gain) * Math.exp(-(((dt - 62) / 64.0)**2))
+          slot_gain = gain * MEAL_GAIN_BY_SLOT.fetch(meal[:label], 1.0)
+          target += (meal[:carbs] / slot_gain) * Math.exp(-(((dt - 62) / 64.0)**2))
         end
         dips.each { |dip| target -= dip[:depth] * Math.exp(-(((m - dip[:at]).to_f / dip[:width])**2)) }
         value += (target - value) * 0.13 + (r - 0.5) * noise

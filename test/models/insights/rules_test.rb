@@ -401,6 +401,90 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_nil rule(Insights::Rules::RecoveryAfterLow)
   end
 
+  # ---- 15. meal response by slot (wave 1, SPEC §9) ----------------------
+
+  # A meal at `at` of `grams`, dosed ten minutes before, followed by a rise of
+  # `up` mg/dL peaking an hour later.
+  def meal_day(at:, grams:, up:, units: 5.0)
+    shape = flat(120, every: 5).merge((at...(at + 180)).step(5).to_h { |m|
+      [ m, 120 + (up * Math.exp(-(((m - at - 60) / 45.0)**2))).round ]
+    })
+    doses = [ { minute: at, kind: "carbs", carbs: grams.to_f },
+              { minute: at - 10, units: units } ]
+    [ shape, doses ]
+  end
+
+  def seed_meals(days, breakfast:, dinner:)
+    days.each do |date|
+      b_shape, b_doses = meal_day(**breakfast)
+      d_shape, d_doses = meal_day(**dinner)
+      seed([ date ], b_shape.merge(d_shape.select { |m, _| m >= 17 * 60 }),
+           treatments: { date => b_doses + d_doses })
+    end
+  end
+
+  test "a slot that answers the same carbs differently is named, with what a meal there looks like" do
+    Current.user.update!(count_carbs: true)
+    days = days_back(7)
+    seed_meals(days, breakfast: { at: 8 * 60, grams: 50, up: 145 },
+                     dinner: { at: 18 * 60, grams: 50, up: 55 })
+
+    found = rule(Insights::Rules::MealResponseBySlot, length: 7)
+
+    assert found
+    assert_match(/\ABreakfast rises about (twice|three times) as much as dinner for the same carbs: /,
+                 found.title)
+    assert_match(/\AA breakfast here is about 50 g and 5 U of insulin\.\z/, found.body)
+    assert_match(/Would you look at my ratio for that meal\?/, found.ask)
+    assert_equal "Breakfast meals in this period", found.evidence.lead
+    assert_equal 7, found.evidence.rows.length
+  end
+
+  test "a person who does not log carbs is not told about their carbs" do
+    Current.user.update!(count_carbs: false)
+    days = days_back(7)
+    seed_meals(days, breakfast: { at: 8 * 60, grams: 50, up: 145 },
+                     dinner: { at: 18 * 60, grams: 50, up: 55 })
+
+    assert_nil rule(Insights::Rules::MealResponseBySlot, length: 7)
+  end
+
+  test "two slots that answer alike say nothing" do
+    Current.user.update!(count_carbs: true)
+    days = days_back(7)
+    seed_meals(days, breakfast: { at: 8 * 60, grams: 50, up: 90 },
+                     dinner: { at: 18 * 60, grams: 50, up: 80 })
+
+    assert_nil rule(Insights::Rules::MealResponseBySlot, length: 7)
+  end
+
+  test "five meals in a slot are not enough to compare it" do
+    Current.user.update!(count_carbs: true)
+    days = days_back(5)
+    seed_meals(days, breakfast: { at: 8 * 60, grams: 50, up: 145 },
+                     dinner: { at: 18 * 60, grams: 50, up: 55 })
+
+    assert_nil rule(Insights::Rules::MealResponseBySlot, length: 5)
+  end
+
+  test "meals nobody dosed leave the denominator" do
+    Current.user.update!(count_carbs: true)
+    days = days_back(7)
+    days.each do |date|
+      b_shape, = meal_day(at: 8 * 60, grams: 50, up: 145)
+      d_shape, = meal_day(at: 18 * 60, grams: 50, up: 55)
+      seed([ date ], b_shape.merge(d_shape.select { |m, _| m >= 17 * 60 }),
+           treatments: { date => [ { minute: 8 * 60, kind: "carbs", carbs: 50.0 },
+                                   { minute: 18 * 60, kind: "carbs", carbs: 50.0 } ] })
+    end
+
+    found = rule(Insights::Rules::MealResponseBySlot, length: 7)
+
+    assert found
+    assert_match(/\ADinner rose \S+ mmol\/L per 50 g over seven meals\.\z/, found.body)
+    assert_equal found.body, found.evidence.counterweight
+  end
+
   # ---- 4. toughest weekday ---------------------------------------------
 
   # The rewrite (SPEC §9): the two numbers move into the title, and the body
