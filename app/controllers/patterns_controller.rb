@@ -28,6 +28,7 @@ class PatternsController < ApplicationController
                                  params[:mode].to_s, @period.open?,
                                  params[:open].to_s, params[:all].present?,
                                  params[:experiment].to_s, params[:edit].to_s,
+                                 params[:history].present?, params[:remove].to_s,
                                  cache_stamp(Experiment.kept.maximum(:updated_at)),
                                  install_banner_state, Current.loop_light.etag ],
                           public: false)
@@ -42,6 +43,8 @@ class PatternsController < ApplicationController
 
     @experiment_rows = experiment_rows
     @experiment_form = experiment_form
+    @experiment_history = Patterns::ExperimentHistory.new(
+      Experiment.history.order(decided_on: :desc, id: :desc).to_a)
 
     @day_parts = Patterns::DayParts.new(@context.readings, low: low, high: high).parts
     @week_bars = Patterns::WeekBars.new(@stats).bars

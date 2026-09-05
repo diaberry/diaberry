@@ -478,6 +478,69 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_equal "4980", line["data-fade-out-gone-value"]
   end
 
+  def archived_run(text: "a walk after dinner", verdict: "working", **overrides)
+    Experiment.create!({ text: text, window: "evenings", days: 14,
+                         started_on: Current.today - 20, source: "manual",
+                         verdict: verdict, decided_on: Current.today - 6,
+                         verdict_data: { "verdict" => verdict, "before_pct" => 71.0,
+                                         "since_pct" => 84.0, "delta" => 13.0,
+                                         "ci_low" => 11.0, "ci_high" => 15.0,
+                                         "ahead_pct" => 99, "before_days" => 14,
+                                         "since_days" => 14, "coverage_before" => 100,
+                                         "coverage_since" => 100 } }.merge(overrides))
+  end
+
+  test "a run with an answer opens, and archiving moves it into the history" do
+    archived_run
+    visit patterns_path
+
+    assert_selector ".experiment__badge", text: "IT WORKED"
+    assert_selector ".experiment__meta",
+                    text: "Time in range in your evenings went from 71% to 84% over two weeks."
+    assert_selector ".experiment__bar", count: 2
+    # Nothing archived yet, so there is no clock to press.
+    assert_no_selector ".exp-history__toggle"
+
+    find(".experiment__row").click
+    assert_selector ".experiment__actions"
+    despite_a_document_swap { find(".experiment__action", text: "Archive it") }.click
+
+    despite_a_document_swap { assert_no_selector ".experiment__row" }
+    assert_selector ".exp-history__toggle"
+    assert_equal "archived", Experiment.sole.outcome
+  end
+
+  test "the history opens on the clock, and a row can be removed after the confirm" do
+    archived_run(state: "closed", outcome: "archived")
+    visit patterns_path
+
+    find(".exp-history__toggle").click
+    assert_selector ".exp-history__row", count: 1
+    assert_text "a walk after dinner"
+    assert_text "It worked"
+
+    find(".exp-history__remove", visible: :all).click
+    assert_text "Remove this experiment?"
+    despite_a_document_swap { find(".exp-history__confirm .pill--danger") }.click
+
+    despite_a_document_swap { assert_no_selector ".exp-history__row" }
+    assert Experiment.sole.deleted_at.present?, "hidden, not destroyed"
+    assert_equal 1, Experiment.count
+  end
+
+  test "testing for longer puts the run back in progress" do
+    archived_run(verdict: "coin_toss")
+    visit patterns_path
+
+    find(".experiment__row").click
+    despite_a_document_swap { find(".experiment__action", text: "Test for longer") }.click
+
+    despite_a_document_swap { assert_selector ".experiment__badge", text: "EXPERIMENT RUNNING" }
+    assert_selector ".experiment__meta", text: /of 30 · watching your evenings/
+    assert_equal 30, Experiment.sole.days
+    assert_nil Experiment.sole.verdict
+  end
+
   test "a sparkline is drawn per source row, with the band behind it" do
     visit patterns_path
     first(".pattern__row").click

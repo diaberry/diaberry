@@ -87,8 +87,13 @@ Rails.application.routes.draw do
   resources :pattern_mutes, only: :create
 
   # No :show — an experiment is read in the section it lives in (SPEC §8.4.3).
-  resources :experiments, only: [ :create, :update ] do
-    post :stop, on: :member
+  # `destroy` is a soft delete: a closed run is still a change that happened.
+  resources :experiments, only: [ :create, :update, :destroy ] do
+    member do
+      post :stop
+      post :archive
+      post :extend_run, path: "extend"
+    end
   end
   # No :update — a filed visit is frozen, note included (APPOINTMENTS-2.0.md §8.3).
   resources :appointments, only: [ :create, :show, :destroy ]

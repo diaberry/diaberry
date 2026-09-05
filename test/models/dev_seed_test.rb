@@ -122,13 +122,13 @@ class DevSeedTest < ActiveSupport::TestCase
   # The Therapy tab is hand-kept, so the seed is the only thing that can fill
   # one — and a sheet with no timeline behind it is not the page (SPEC §8.11,
   # §10.5). The values and the log are the ones the design pages demo.
-  # The Patterns section needs a row to draw and a ring that is a fraction of
-  # something, so the seed gives it a run part-way through (SPEC §8.4.3).
-  test "the seed leaves one experiment running, several days in" do
+  # Every state the section can draw, so none of them has to be waited for
+  # (SPEC §8.4.3).
+  test "the seed leaves one experiment in progress, several days in" do
     run_seed("DAYS" => "14")
     Current.user = User.sole_user
 
-    experiment = Experiment.kept.running.sole
+    experiment = Experiment.kept.running.find_by(verdict: nil)
 
     assert_equal "splitting the dinner bolus 60/40", experiment.text
     assert experiment.note.present?, "so the open row has a Why line to show"
@@ -136,16 +136,42 @@ class DevSeedTest < ActiveSupport::TestCase
     assert_equal 14, experiment.days
     assert_equal 6, experiment.progress, "part-way through, not on day one"
     assert_not experiment.ready?
-    assert_nil experiment.verdict, "no half-time verdicts"
     assert_operator experiment.ring_offset, :>, 0.0
     assert_operator experiment.ring_offset, :<, Experiment::RING_LENGTH
   end
 
+  test "the seed writes one of every verdict, waiting to be read" do
+    run_seed("DAYS" => "14")
+    Current.user = User.sole_user
+
+    waiting = Experiment.kept.running.with_verdict
+
+    assert_equal Experiment::VERDICTS.sort, waiting.pluck(:verdict).sort
+    waiting.each do |experiment|
+      row = Patterns::ExperimentRow.new(experiment)
+      assert row.badge.present?, "#{experiment.verdict} has no badge"
+      assert row.line.present?, "#{experiment.verdict} has no line"
+      assert_not_includes row.line, "translation missing"
+    end
+  end
+
+  test "the seed writes one archived run and one stopped, so the history has both cases" do
+    run_seed("DAYS" => "14")
+    Current.user = User.sole_user
+
+    assert_equal 1, Experiment.history.count
+    assert_equal 1, Experiment.kept.closed.where(outcome: "stopped").count
+    assert_equal 1, Experiment.kept.closed.count { it.outcome == "archived" },
+                 "stopped early is not a result, so it is not in the history"
+  end
+
   test "seeding twice does not stack up experiments" do
     run_seed("DAYS" => "2")
+    before = Experiment.count
     run_seed("DAYS" => "2")
 
-    assert_equal 1, Experiment.kept.running.count
+    assert_equal before, Experiment.count
+    assert_operator before, :>, 1
   end
 
   test "the default seed writes a started Trio sheet with the demo timeline behind it" do

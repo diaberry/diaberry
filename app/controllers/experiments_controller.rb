@@ -5,7 +5,7 @@ class ExperimentsController < ApplicationController
   include WindowParams
 
   before_action :load_window
-  before_action :load_experiment, only: [ :update, :stop ]
+  before_action :load_experiment, only: [ :update, :stop, :archive, :extend_run, :destroy ]
 
   def create
     experiment = Experiment.new(experiment_params.merge(started_on: Current.today))
@@ -30,6 +30,31 @@ class ExperimentsController < ApplicationController
   def stop
     @experiment.update!(state: "closed", outcome: "stopped")
     redirect_to back_to
+  end
+
+  # The answer has been read: the row moves to the history.
+  def archive
+    @experiment.update!(state: "closed", outcome: "archived")
+    redirect_to back_to
+  end
+
+  # The same change, watched for the next length up. `started_on` does not
+  # move, so the row reads "Day 15 of 30" at once and the stretch it is
+  # compared against grows into the past by the same amount (SPEC §8.4.3).
+  def extend_run
+    length = @experiment.next_length
+    return redirect_to back_to if length.nil?
+
+    @experiment.update!(days: length, state: "running", outcome: nil,
+                        verdict: nil, verdict_data: nil, decided_on: nil)
+    redirect_to back_to(experiment: @experiment.id)
+  end
+
+  # Never destroyed: a closed run is still a change that happened, and the next
+  # experiment's collision check has to be able to see it (SPEC §3.21).
+  def destroy
+    @experiment.update!(deleted_at: Time.current)
+    redirect_to back_to(history: 1)
   end
 
   private

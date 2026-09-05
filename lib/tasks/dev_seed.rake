@@ -155,10 +155,10 @@ namespace :dev do
     # the user keeps by hand, so the seed is the only thing that can fill one.
     sheet = Diaberry::SyntheticTherapy.fill(aid_app, started: started_therapy, today: today)
 
-    # One run in progress, so the section on Patterns has a row to draw and the
-    # ring has something to be a fraction of (SPEC §8.4.3). The verdict states
-    # arrive with the code that renders them.
-    seed_running_experiment(today)
+    # One of every state the section can draw (SPEC §8.4.3): a run in progress,
+    # one of each verdict waiting to be read, one stopped and one archived, so
+    # every row and the history are developable without waiting a fortnight.
+    seed_experiments(today)
 
     # A few tagged days so the diary and the tags-explain section have material.
     tags = Tag.ordered.to_a
@@ -189,14 +189,66 @@ namespace :dev do
     end
   end
 
-  # Six days in, so the row shows a part-filled ring and a meta line with two
-  # real numbers in it rather than "Day 1 of 14".
-  def seed_running_experiment(today)
-    return if Experiment.kept.running.any?
+  # The running one sits six days in, so the ring is a real fraction and the
+  # meta line has two numbers rather than "Day 1 of 14". The rest carry a
+  # verdict already: the arithmetic is the job's, and a seed that had to wait
+  # a fortnight for its own data would not be a seed.
+  SEEDED_VERDICTS = {
+    "working" => { text: "pre-bolusing 20 minutes at breakfast", window: "mornings",
+                   before: 71.0, since: 84.0, ahead: 99 },
+    "flat" => { text: "protein before carbs at lunch", window: "afternoons",
+                before: 76.0, since: 77.1, ahead: 55 },
+    "other" => { text: "a later dinner", window: "evenings",
+                 before: 78.0, since: 67.0, ahead: 2 },
+    "better_so_far" => { text: "lowering my overnight basal", window: "nights",
+                         before: 71.0, since: 79.0, ahead: 82, settles: 30 },
+    "lower_so_far" => { text: "no snacking after 9pm", window: "evenings",
+                        before: 80.0, since: 73.0, ahead: 18, settles: 30 },
+    "coin_toss" => { text: "coffee after breakfast instead of before", window: "mornings",
+                     before: 73.0, since: 76.0, ahead: 64 },
+    "unclear" => { text: "wearing the sensor on my arm", window: "all",
+                   before: 74.0, since: 79.0, reason: "sensor", coverage: 41 }
+  }.freeze
+
+  def seed_experiments(today)
+    return if Experiment.exists?
 
     Experiment.create!(text: "splitting the dinner bolus 60/40",
                        note: "the afternoons were the worst part of the day",
                        window: "evenings", days: 14, started_on: today - 5, source: "manual")
+
+    SEEDED_VERDICTS.each_with_index do |(verdict, shape), i|
+      seed_decided_experiment(verdict, shape, started_on: today - 20 - (i * 3))
+    end
+
+    # One archived and one stopped, a month back, so the history has a row and
+    # the "stopped early is not a result" rule has something to leave out.
+    seed_decided_experiment("working", SEEDED_VERDICTS["working"].merge(
+                              text: "a walk after dinner", window: "evenings"),
+                            started_on: today - 60, outcome: "archived")
+    Experiment.create!(text: "weighing my breakfast carbs", window: "mornings", days: 14,
+                       started_on: today - 50, source: "manual",
+                       state: "closed", outcome: "stopped")
+  end
+
+  def seed_decided_experiment(verdict, shape, started_on:, outcome: nil)
+    delta = shape[:since] - shape[:before]
+    half = shape[:settles] ? 12.0 : 2.0
+
+    Experiment.create!(
+      text: shape[:text], window: shape[:window], days: 14, started_on: started_on,
+      source: "manual", state: outcome ? "closed" : "running", outcome: outcome,
+      verdict: verdict, decided_on: started_on + 14,
+      verdict_data: {
+        "verdict" => verdict, "reason" => shape[:reason],
+        "before_pct" => shape[:before], "since_pct" => shape[:since],
+        "delta" => delta.round(2),
+        "ci_low" => (delta - half).round(2), "ci_high" => (delta + half).round(2),
+        "ahead_pct" => shape[:ahead], "settles_days" => shape[:settles],
+        "before_days" => 14, "since_days" => 14,
+        "coverage_before" => shape[:coverage] || 100, "coverage_since" => shape[:coverage] || 100,
+        "collided_with" => nil
+      })
   end
 
   desc "Empty the database so the onboarding wizard is reachable again"

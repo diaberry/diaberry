@@ -146,10 +146,46 @@ en:
 
       badges:
         running: "Experiment running"
+        working: "It worked"
+        flat: "No difference"
+        other: "Went the other way"
+        better_so_far: "Looks better so far"
+        lower_so_far: "Looks lower so far"
+        coin_toss: "A coin toss so far"
+        unclear: "Can't tell yet"
       running_meta: "Day %{n} of %{days} · watching %{your} until %{end}."
       why: "Why: %{note}"
       edit: "Edit it"
       stop: "Stop watching"
+
+      # Every verdict says the two numbers. The three "so far" ones also say
+      # how many of a hundred replays came out ahead and what would settle it,
+      # because a verdict that cannot be a result still has to say something.
+      lines:
+        working: "Time in range in %{your} went from %{before}% to %{since}% over %{phrase}."
+        flat: "Time in range in %{your} stayed at about %{before}% for %{phrase}."
+        other: "Time in range in %{your} went from %{before}% down to %{since}% over %{phrase}."
+        better_so_far: "Time in range in %{your} went from %{before}% to %{since}%. In %{ahead} of 100 replays of these days it came out ahead, so this looks like it is working, but %{phrase} cannot prove it%{settle}."
+        lower_so_far: "Time in range in %{your} went from %{before}% to %{since}%. In %{behind} of 100 replays of these days it came out behind, so this looks like it is not helping, but %{phrase} cannot prove it%{settle}."
+        coin_toss: "Time in range in %{your} went from %{before}% to %{since}%, but that was a coin toss: ahead in %{ahead} of 100 replays of these days. %{phrase_cap} cannot tell a change this size from an ordinary swing%{settle}."
+        unclear_sensor: "Your sensor was off too much to compare: %{cov}% of the days covered."
+        unclear_collision: "You changed two things within a week: this and %{other}. Neither can be judged on its own."
+      settle:
+        next: "; %{settle_phrase} would"
+        none: ", and even three months might not"
+      bundle_suffix: "You changed %{n} settings that day, so this is about the day, not any one of them."
+
+      before: "before"
+      since: "since"
+      archive: "Archive it"
+      ask: "Ask my clinic"
+      longer: "Test for longer"
+      verdict_ask: "I tried %{text} for %{phrase} and my %{window} went from %{before}% to %{since}% in range. What do you make of that?"
+
+      history_open: "Past experiments"
+      history_close: "Hide past experiments"
+      remove_confirm: "Remove this experiment?"
+      remove: "Remove"
 
       started: "Experiment started. We are watching your time in range and will give you the verdict on %{end}."
       see_it: "See it in Patterns"

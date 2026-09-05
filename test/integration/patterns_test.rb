@@ -946,6 +946,194 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # ---- verdicts, actions and the history (SPEC §8.4.3) -----------------
+
+  def decided(verdict, before: 71.0, since: 84.0, ahead: 99, settles: nil, reason: nil,
+              **overrides)
+    delta = since && before ? since - before : nil
+    half = settles ? 12.0 : 2.0
+    Experiment.create!({ text: "a walk after dinner", window: "evenings", days: 14,
+                         started_on: TODAY - 20, source: "manual",
+                         verdict: verdict, decided_on: TODAY - 6,
+                         verdict_data: { "verdict" => verdict, "reason" => reason,
+                                         "before_pct" => before, "since_pct" => since,
+                                         "delta" => delta,
+                                         "ci_low" => delta && delta - half,
+                                         "ci_high" => delta && delta + half,
+                                         "ahead_pct" => ahead, "settles_days" => settles,
+                                         "before_days" => 14, "since_days" => 14,
+                                         "coverage_before" => reason ? 41 : 100,
+                                         "coverage_since" => reason ? 57 : 100 } }.merge(overrides))
+  end
+
+  test "a decided row wears its verdict, its line and its two bars" do
+    seed(days_back(14), flat(120))
+    run = decided("working")
+
+    get patterns_path
+
+    assert_select "#experiment-#{run.id} .experiment__badge", text: "Experiment running", count: 0
+    assert_select "#experiment-#{run.id} .experiment__badge", text: "It worked"
+    assert_select "#experiment-#{run.id} .experiment__mark--working"
+    assert_select "#experiment-#{run.id} .experiment__meta",
+                  text: "Time in range in your evenings went from 71% to 84% over two weeks."
+    assert_select "#experiment-#{run.id} .experiment__bar", 2
+    assert_select "#experiment-#{run.id} .experiment__bar-fill[fill=?]", "var(--green-500)", false
+    assert_select "#experiment-#{run.id} .experiment__bar-fill rect[fill=?]", "var(--green-500)"
+    assert_select "#experiment-#{run.id} .experiment__bar-label--good", text: /84%/
+  end
+
+  test "each verdict draws its own mark" do
+    seed(days_back(14), flat(120))
+    %w[working flat other better_so_far lower_so_far coin_toss unclear].each do |verdict|
+      Experiment.delete_all
+      run = decided(verdict, settles: %w[better_so_far lower_so_far].include?(verdict) ? 30 : nil,
+                             reason: verdict == "unclear" ? "sensor" : nil)
+
+      get patterns_path
+
+      assert_select "#experiment-#{run.id} .experiment__mark--#{verdict}", 1, verdict
+    end
+  end
+
+  test "a decided row offers archiving, and asking where it is worth something" do
+    seed(days_back(14), flat(120))
+    worked = decided("working")
+
+    get patterns_path(experiment: worked.id)
+    assert_select ".experiment__action", text: "Archive it"
+    assert_select ".experiment__action", text: "Test for longer"
+    assert_select ".experiment__action", { text: "Ask my clinic", count: 0 },
+                  "nothing to ask about a change that worked"
+
+    Experiment.delete_all
+    went_other_way = decided("other", before: 78.0, since: 67.0)
+
+    get patterns_path(experiment: went_other_way.id)
+    assert_select ".experiment__action", text: "Ask my clinic"
+  end
+
+  test "asking about a verdict files the question and lands on the desk" do
+    seed(days_back(14), flat(120))
+    run = decided("other", before: 78.0, since: 67.0)
+
+    get patterns_path(experiment: run.id)
+    ask = css_select(".experiment__action-form input[name='question[text]']").first["value"]
+
+    assert_equal "I tried a walk after dinner for two weeks and my evenings went from 78% to " \
+                 "67% in range. What do you make of that?", ask
+
+    assert_difference "Question.count", 1 do
+      post questions_path, params: { question: { text: ask }, after: "appointments" }
+    end
+    assert_redirected_to appointment_desk_path(asked: Question.sole.id)
+  end
+
+  test "archiving closes it and moves it out of the section" do
+    seed(days_back(14), flat(120))
+    run = decided("working")
+
+    post archive_experiment_path(run), params: { length: 14 }
+
+    assert_equal "closed", run.reload.state
+    assert_equal "archived", run.outcome
+    assert_equal "working", run.verdict, "the answer is what was archived"
+
+    get patterns_path
+    assert_select "#experiment-#{run.id}", false
+  end
+
+  test "testing for longer steps up a length and clears the answer" do
+    seed(days_back(14), flat(120))
+    run = decided("better_so_far", ahead: 82, settles: 30)
+
+    post extend_run_experiment_path(run), params: { length: 14 }
+
+    run.reload
+    assert_equal 30, run.days
+    assert_equal "running", run.state
+    assert_nil run.verdict
+    assert_nil run.verdict_data
+    assert_nil run.decided_on
+    assert_equal TODAY - 20, run.started_on, "the run keeps its start, so the before stretch grows"
+    assert_equal 21, run.progress, "and it reads Day 21 of 30 the moment it is pressed"
+    assert_redirected_to patterns_path(length: 14, experiment: run.id)
+  end
+
+  test "there is nothing longer than three months" do
+    seed(days_back(14), flat(120))
+    run = decided("working", days: 90)
+
+    get patterns_path(experiment: run.id)
+    assert_select ".experiment__action", { text: "Test for longer", count: 0 }
+
+    post extend_run_experiment_path(run), params: { length: 14 }
+    assert_equal 90, run.reload.days
+    assert_equal "working", run.verdict, "and it keeps the answer it had"
+  end
+
+  test "the history is closed until the clock is pressed, and lists only what was archived" do
+    seed(days_back(14), flat(120))
+    kept = decided("working", state: "closed", outcome: "archived")
+    decided("flat", text: "stopped early", state: "closed", outcome: "stopped", verdict: nil,
+            verdict_data: nil, decided_on: nil)
+
+    get patterns_path
+    assert_select ".exp-history__toggle"
+    assert_select ".exp-history__row", false
+
+    get patterns_path(history: 1)
+    assert_select ".exp-history__row", 1
+    assert_select ".exp-history__text", text: kept.text
+    assert_select ".exp-history__outcome", text: "It worked"
+    assert_select ".exp-history__did",
+                  text: "Time in range in your evenings went from 71% to 84% over two weeks."
+    assert_select ".exp-history__dot--good"
+  end
+
+  test "with nothing archived there is no clock to press" do
+    seed(days_back(14), flat(120))
+    decided("working")
+
+    get patterns_path
+
+    assert_select ".exp-history__toggle", false
+  end
+
+  test "removing from the history confirms first, and then only hides" do
+    seed(days_back(14), flat(120))
+    run = decided("working", state: "closed", outcome: "archived")
+
+    get patterns_path(history: 1)
+    assert_select ".exp-history__remove"
+    assert_select ".exp-history__confirm", false
+
+    get patterns_path(history: 1, remove: run.id)
+    assert_select ".exp-history__confirm", text: /Remove this experiment\?/
+    assert_select ".exp-history__confirm .pill--danger", text: "Remove"
+
+    assert_no_difference "Experiment.count" do
+      delete experiment_path(run), params: { length: 14 }
+    end
+
+    assert run.reload.deleted_at.present?, "soft: a closed run is still a change that happened"
+    assert_redirected_to patterns_path(length: 14, history: 1)
+
+    get patterns_path(history: 1)
+    assert_select ".exp-history__row", false
+  end
+
+  test "opening the history breaks the etag" do
+    seed(days_back(14), flat(120))
+    decided("working", state: "closed", outcome: "archived")
+
+    get patterns_path
+    etag = response.headers["ETag"]
+
+    get patterns_path(history: 1), headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :success
+  end
+
   test "the rail's Variability tile says where the card's third bar came from" do
     seed(days_back(28), flat(120))
 

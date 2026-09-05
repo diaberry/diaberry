@@ -6,6 +6,7 @@
   <%= link_to patterns_path(patterns_params(experiment: (row.id unless row.open?), edit: nil)),
         class: "experiment__row" do %>
     <span class="experiment__mark experiment__mark--<%= row.mark %>">
+      <%= render "patterns/verdict_mark", verdict: row.mark unless row.running? %>
       <% if row.running? %>
         <%# The ring empties as the run fills. Rotated so it starts at the top. %>
         <svg class="experiment__ring" width="52" height="52" viewBox="0 0 52 52" aria-hidden="true">
@@ -23,6 +24,25 @@
       <span class="experiment__text"><%= row.text %></span>
       <span class="experiment__meta"><%= row.line %></span>
     </span>
+
+    <%# Before and since, side by side. The height is an SVG attribute rather
+        than an inline style, which the CSP would refuse — the same idiom the
+        weekday bars use. %>
+    <% if row.bars.any? %>
+      <span class="experiment__bars">
+        <% row.bars.each do |bar| %>
+          <span class="experiment__bar">
+            <svg class="experiment__bar-fill" width="26" height="<%= bar.height %>"
+                 aria-hidden="true">
+              <rect width="100%" height="100%" rx="2" fill="<%= bar.fill %>"/>
+            </svg>
+            <span class="experiment__bar-label experiment__bar-label--<%= bar.tone %>">
+              <%= bar.label %><br><%= bar.caption %>
+            </span>
+          </span>
+        <% end %>
+      </span>
+    <% end %>
 
     <span class="experiment__caret" aria-hidden="true">
       <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
@@ -45,16 +65,40 @@
 
       <% if row.action_keys.any? && !row.editing? %>
         <span class="experiment__actions">
-          <% if row.action_keys.include?(:edit) %>
-            <%= link_to t("patterns.experiments.edit"),
-                  patterns_path(patterns_params(experiment: row.id, edit: row.id)),
-                  class: "experiment__action experiment__action--go" %>
-          <% end %>
-          <% if row.action_keys.include?(:stop) %>
-            <%= button_to t("patterns.experiments.stop"), stop_experiment_path(row.id),
-                  params: patterns_params(experiment: nil, edit: nil),
-                  class: "experiment__action experiment__action--quiet",
-                  form_class: "experiment__action-form", form: { data: { turbo: false } } %>
+          <% row.action_keys.each do |key| %>
+            <% case key
+               when :edit %>
+              <%= link_to t("patterns.experiments.edit"),
+                    patterns_path(patterns_params(experiment: row.id, edit: row.id)),
+                    class: "experiment__action experiment__action--go" %>
+            <% when :stop %>
+              <%= button_to t("patterns.experiments.stop"), stop_experiment_path(row.id),
+                    params: patterns_params(experiment: nil, edit: nil),
+                    class: "experiment__action experiment__action--quiet",
+                    form_class: "experiment__action-form", form: { data: { turbo: false } } %>
+            <% when :archive %>
+              <%= button_to t("patterns.experiments.archive"), archive_experiment_path(row.id),
+                    params: patterns_params(experiment: nil, edit: nil),
+                    class: "experiment__action experiment__action--go",
+                    form_class: "experiment__action-form", form: { data: { turbo: false } } %>
+            <% when :ask %>
+              <%# The question goes to the desk with the row flashing, as a
+                  pattern's does (SPEC §8.4.2). %>
+              <% if asked.include?(row.ask) %>
+                <%= link_to t("patterns.actions.on_list"), appointment_desk_path,
+                      class: "experiment__action experiment__action--quiet" %>
+              <% else %>
+                <%= button_to t("patterns.experiments.ask"), questions_path,
+                      params: { question: { text: row.ask }, after: "appointments" },
+                      class: "experiment__action experiment__action--go",
+                      form_class: "experiment__action-form", form: { data: { turbo: false } } %>
+              <% end %>
+            <% when :longer %>
+              <%= button_to t("patterns.experiments.longer"), extend_run_experiment_path(row.id),
+                    params: patterns_params(experiment: nil, edit: nil),
+                    class: "experiment__action experiment__action--quiet",
+                    form_class: "experiment__action-form", form: { data: { turbo: false } } %>
+            <% end %>
           <% end %>
         </span>
       <% end %>

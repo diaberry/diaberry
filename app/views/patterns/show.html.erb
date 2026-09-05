@@ -14,7 +14,8 @@
         <%= render "patterns/tldr", tldr: @tldr %>
         <%= render "shared/section_rule", label: "What's true right now" %>
         <%= render "patterns/insights", insights: @insights, asked: @asked, context: @context %>
-        <%= render "patterns/experiments", rows: @experiment_rows, form: @experiment_form %>
+        <%= render "patterns/experiments", rows: @experiment_rows, form: @experiment_form,
+                                          history: @experiment_history, asked: @asked %>
         <%= render "patterns/day_parts", parts: @day_parts %>
         <%= render "patterns/week", bars: @week_bars %>
         <%= render "patterns/tags", rows: @tag_rows, hidden: @hidden_tags %>

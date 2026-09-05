@@ -5,7 +5,7 @@
 
   <div class="experiments">
     <% rows.each_with_index do |row, index| %>
-      <%= render "patterns/experiment_row", row: row, ruled: index.positive? %>
+      <%= render "patterns/experiment_row", row: row, ruled: index.positive?, asked: asked %>
     <% end %>
 
     <% if form %>
@@ -20,6 +20,7 @@
         <div class="exp-slim">
           <%= link_to t("patterns.experiments.start"),
                 patterns_path(patterns_params(experiment: "new")), class: "pill pill--primary" %>
+          <%= render "patterns/history_toggle", history: history %>
         </div>
       <% else %>
         <div class="exp-pitch">
@@ -32,8 +33,14 @@
                     patterns_path(patterns_params(experiment: "new")), class: "pill pill--primary" %>
             </span>
           </div>
+          <%= render "patterns/history_toggle", history: history %>
         </div>
       <% end %>
+    <% end %>
+
+    <% if history.any? && params[:history].present? %>
+      <%= render "patterns/experiment_history", rows: history.rows,
+                                                removing: params[:remove].to_i %>
     <% end %>
   </div>
 </div>

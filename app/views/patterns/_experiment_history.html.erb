@@ -1,0 +1,57 @@
+<%# The runs that finished and were read (SPEC §8.4.3). Only the archived ones
+    with an answer: something stopped early has no result to report. A
+    Therapy-style spine, one segment per row so the last one does not trail off
+    into nothing. %>
+<div class="exp-history">
+  <% rows.each do |entry| %>
+    <div class="exp-history__row">
+      <% if entry.spine %><span class="exp-history__spine" aria-hidden="true"></span><% end %>
+
+      <span class="exp-history__when">
+        <span class="exp-history__dot exp-history__dot--<%= entry.tone %>"
+              aria-hidden="true"></span>
+        <span class="exp-history__date">
+          <span class="exp-history__day"><%= entry.day %></span>
+          <% if entry.show_year %>
+            <span class="exp-history__year"><%= entry.year %></span>
+          <% end %>
+        </span>
+      </span>
+
+      <div class="exp-history__say">
+        <span class="exp-history__head">
+          <span class="exp-history__text"><%= entry.text %></span>
+          <span class="exp-history__outcome"><%= entry.outcome %></span>
+          <span class="spacer"></span>
+
+          <%# Affordance on hover, confirm in the same slot: the pattern a made
+              report's row already uses (SPEC §8.7). %>
+          <% if removing == entry.id %>
+            <span class="exp-history__confirm">
+              <span class="meta"><%= t("patterns.experiments.remove_confirm") %></span>
+              <%= button_to t("patterns.experiments.remove"), experiment_path(entry.id),
+                    method: :delete, params: patterns_params(history: 1, remove: nil),
+                    class: "pill pill--danger pill--tiny", form_class: "exp-history__form",
+                    form: { data: { turbo: false } } %>
+              <%= link_to t("patterns.experiments.cancel"),
+                    patterns_path(patterns_params(history: 1, remove: nil)),
+                    class: "pill pill--tiny" %>
+            </span>
+          <% else %>
+            <%= link_to patterns_path(patterns_params(history: 1, remove: entry.id)),
+                  class: "exp-history__remove",
+                  title: t("patterns.experiments.remove_confirm"),
+                  aria: { label: t("patterns.experiments.remove_confirm") } do %>
+              <span aria-hidden="true">✕</span>
+            <% end %>
+          <% end %>
+        </span>
+
+        <span class="exp-history__did"><%= entry.did %></span>
+        <% if entry.note %>
+          <span class="exp-history__note"><%= entry.note %></span>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</div>
