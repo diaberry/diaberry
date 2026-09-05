@@ -134,6 +134,10 @@ body{
 }
 .status-line__dot{width:8px;height:8px;border-radius:var(--radius-pill);flex:none}
 .status-line--coral .status-line__dot{background:var(--coral-500)}
+/* An answer waiting: the experiments' own mint, and their own mark. */
+.status-line--mint{background:var(--blob-mint);color:var(--ink-700)}
+.status-line__mark{flex:none;display:inline-flex;color:var(--ink-800)}
+.status-line--mint .status-line__cta{color:var(--green-700)}
 .status-line__cta{color:var(--ink-800);text-decoration:underline;white-space:nowrap}
 .status-line__cta:hover{color:var(--text-link-hover)}
 

@@ -1199,6 +1199,92 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # ---- the answer line (SPEC §7.2, §8.4.3) -----------------------------
+
+  test "an answer waiting is announced on the diary, and not on Patterns" do
+    seed(days_back(14), flat(120))
+    decided("working", text: "lowering my overnight basal")
+
+    get diary_path
+    assert_select ".status-line--mint",
+                  text: /Your experiment on lowering my overnight basal has an answer\./
+    assert_select ".status-line--mint .status-line__cta", text: "See it"
+    assert_select ".status-line--mint .status-line__mark svg"
+
+    get patterns_path
+    assert_select ".status-line--mint", false, "it points at the page you are on"
+  end
+
+  test "several answers are counted rather than listed" do
+    seed(days_back(14), flat(120))
+    3.times { |i| decided("working", text: "run #{i}") }
+
+    get diary_path
+
+    assert_select ".status-line--mint", text: /Three of your experiments have answers\./
+    assert_select ".status-line--mint .status-line__cta", text: "See them"
+  end
+
+  test "opening Patterns marks them read, and the line is gone next time" do
+    seed(days_back(14), flat(120))
+    run = decided("working", text: "lowering my overnight basal")
+
+    get diary_path
+    assert_select ".status-line--mint"
+
+    get patterns_path
+    assert run.reload.seen_at.present?
+    assert_equal run.updated_at.to_i, run.reload.updated_at.to_i,
+                 "reading is not editing: `updated_at` does not move"
+
+    get diary_path
+    assert_select ".status-line--mint", false
+  end
+
+  test "an answer landing breaks the diary's etag, and the day's" do
+    seed(days_back(14), flat(120))
+
+    get diary_path
+    diary_etag = response.headers["ETag"]
+    get day_path(TODAY)
+    day_etag = response.headers["ETag"]
+
+    travel 1.second
+    decided("working")
+
+    get diary_path, headers: { "HTTP_IF_NONE_MATCH" => diary_etag }
+    assert_response :success
+    get day_path(TODAY), headers: { "HTTP_IF_NONE_MATCH" => day_etag }
+    assert_response :success
+  end
+
+  test "a run still going is not an answer, and neither is one already archived" do
+    seed(days_back(14), flat(120))
+    Experiment.create!(text: "still going", window: "all", days: 14, started_on: TODAY,
+                       source: "manual")
+    decided("working", text: "already read", state: "closed", outcome: "archived",
+            seen_at: Time.current)
+
+    get diary_path
+
+    assert_select ".status-line--mint", false
+  end
+
+  test "the answer line costs one query on a page that draws the header" do
+    seed(days_back(14), flat(120))
+    decided("working")
+
+    queries = []
+    subscription = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+      queries << payload[:sql] if payload[:name].to_s.exclude?("SCHEMA")
+    end
+    get diary_path
+    ActiveSupport::Notifications.unsubscribe(subscription)
+
+    assert_operator queries.grep(/FROM "experiments"/).length, :<=, 2,
+                    "one for the key, one for the line"
+  end
+
   test "the rail's Variability tile says where the card's third bar came from" do
     seed(days_back(28), flat(120))
 

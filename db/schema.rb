@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_04_120002) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_04_120003) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -139,6 +139,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_04_120002) do
     t.text "note"
     t.string "outcome"
     t.string "pattern_rule"
+    t.datetime "seen_at"
     t.string "source", default: "manual", null: false
     t.date "started_on", null: false
     t.string "state", default: "running", null: false
@@ -150,6 +151,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_04_120002) do
     t.string "window", null: false
     t.index ["deleted_at"], name: "index_experiments_on_deleted_at"
     t.index ["state", "started_on"], name: "index_experiments_on_state_and_started_on"
+    t.index ["state", "verdict", "seen_at"], name: "index_experiments_on_state_and_verdict_and_seen_at"
     t.check_constraint "days IN (7, 14, 30, 90)", name: "experiments_days_is_a_run_length"
     t.check_constraint "state IN ('running', 'closed')", name: "experiments_state_is_known"
     t.check_constraint "window IN ('all', 'mornings', 'afternoons', 'evenings', 'nights')", name: "experiments_window_is_known"

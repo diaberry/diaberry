@@ -34,8 +34,16 @@ module ApplicationHelper
     light = Current.loop_light
     Beacon::StatusLine.for(
       user: Current.user, light: light, on_profile: on_profile?,
-      latest_reading: (GlucoseReading.order(measured_at: :desc).first if light.green?)
+      latest_reading: (GlucoseReading.order(measured_at: :desc).first if light.green?),
+      unseen_answers: unseen_answers
     )
+  end
+
+  # Empty on Patterns: a line pointing at the page you are already on is noise,
+  # and opening it is what marks them read (SPEC §8.4.3).
+  def unseen_answers
+    return [] if controller_name == "patterns"
+    Experiment.unseen.pluck(:text)
   end
 
   # The owner's name, for the pages a link opens. Their photo is never sent -

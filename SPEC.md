@@ -483,8 +483,10 @@ source          string, not null, default "manual"  — pattern | therapy | appo
 pattern_rule    string, nullable   — which pattern the door was
 therapy_change_ids  json, nullable — the Therapy entries this run is about (§8.11.3)
 appointment_id  integer, nullable
+seen_at         datetime, nullable — when the answer was read (§7.2)
 deleted_at      datetime, nullable
-CHECK on window, days and state; index [state, started_on]; index deleted_at
+CHECK on window, days and state; index [state, started_on]; index deleted_at;
+index [state, verdict, seen_at]
 ```
 
 Four fields are the whole model: what you are trying, which part of the day to watch, how long, and optionally why. Everything else is bookkeeping.
@@ -1117,7 +1119,9 @@ One application layout:
 - **One status line, above the card, or none** (`Beacon::StatusLine`). One deliberately: two banners fighting for the top of a health app is how a person learns to stop reading either. It answers in a strict order and never renders two:
   1. **The loop has gone quiet** (`light.red?`) — *"{source} hasn't sent any readings to Diaberry since 14:05."*, where the source is the AID in Default mode and `Nightscout` in Sidecar (the line names what stopped, and the ban on that word covers Default-mode copy). Plus *" Anyone following you sees the same gap."* when any share exists. CTA **Check the connection** → `/profile?manage=1`, dropped on Profile because the panel it opens is already on the page.
   2. **Glucose is low right now** (`light.green?`, newest reading inside 10 minutes, below the range) — *"You are very low right now. Treat it now."* under 54 mg/dL, else *"You are below your range right now."* No CTA, and never on Profile. Only ever on a green light: *right now* is a claim about the present, and an amber or red loop is exactly the case where the present is unknown — so an amber light silences a low rather than reporting one it cannot stand behind.
-  3. Otherwise nothing, which is most of the time.
+  3. **An experiment has an answer nobody has read** (§8.4.3) — one → *"Your experiment on lowering my overnight basal has an answer."* with **See it**; several → *"Three of your experiments have answers."* with **See them**, both → `/patterns#experiments`. Tone `:mint`, and it wears the experiments' own atom rather than a dot: it is the one case that is not about the loop. **Never on Patterns itself** — a line pointing at the page you are on is noise — and reading the tab is what marks them seen (`update_all`, so `updated_at` does not move: reading is not editing). Unlike the low line this survives an amber light, because it is not a claim about the present. `Experiment.unseen`, one query on `(state, verdict, seen_at)`, the same standing as the loop light's own.
+  4. Otherwise nothing, which is most of the time.
+  **Nothing notifies** — no push, no mail, no badge, no unread state (§14) — but nothing hides either: this line is the whole of what the app does about telling anyone anything, and a verdict that landed overnight is worth one line on the diary.
   The briefing's third case — a sharing failure, CTA *Contact support* — is **not in this release and nothing computes it**: the server cannot see its own unreachability honestly, and there is no support destination.
 - The light's fallback reading is `MAX(measured_at)` on `glucose_readings`, and the low line's newest reading is one `ORDER BY measured_at DESC LIMIT 1`, fetched **only on a green light**. Those two are the whole exception to "multi-day screens never touch the readings table" (§11.2) — both served by the `measured_at` index, both stopping after one row, so they cost the same with five years of data as with five days. The tests that guard the rule exclude those two queries by name and nothing else.
 - Below: the Tabs strip — **Diary · Patterns · Therapy · Appointments · Reports** (Turbo visits, `aria-current` styling; horizontally scrollable with a right-edge fade under 700px) with the bulk-tag pen button pinned top-right on Diary ≥ 700px.

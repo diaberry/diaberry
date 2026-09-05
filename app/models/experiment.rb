@@ -42,6 +42,9 @@ class Experiment < ApplicationRecord
   scope :closed, -> { where(state: "closed") }
   scope :with_verdict, -> { where.not(verdict: nil) }
   scope :history, -> { kept.closed.where(outcome: "archived").with_verdict }
+  # An answer nobody has read yet. Indexed on `(state, verdict, seen_at)`,
+  # because the status line asks on every render that draws the header.
+  scope :unseen, -> { kept.running.with_verdict.where(seen_at: nil) }
   scope :newest_first, -> { order(started_on: :desc, id: :desc) }
 
   validates :text, presence: true

@@ -91,12 +91,63 @@ class Beacon::StatusLineTest < ActiveSupport::TestCase
     assert_nil line_for(light: light(:none))
   end
 
+  # ---- an answer waiting (SPEC §8.4.3) ----------------------------------
+
+  test "one answer names the experiment, in the person's own words" do
+    line = line_for(light: light(:green, at: NOW - 2.minutes),
+                    unseen_answers: [ "Lowering my overnight basal" ])
+
+    assert_equal "Your experiment on lowering my overnight basal has an answer.", line.text
+    assert_equal "See it", line.cta_label
+    assert_equal "/patterns#experiments", line.cta_path
+    assert_equal :mint, line.tone
+  end
+
+  test "several are counted rather than listed" do
+    line = line_for(light: light(:green, at: NOW - 2.minutes),
+                    unseen_answers: [ "a", "b", "c" ])
+
+    assert_equal "Three of your experiments have answers.", line.text
+    assert_equal "See them", line.cta_label
+  end
+
+  test "nothing waiting draws nothing" do
+    assert_nil line_for(light: light(:green, at: NOW - 2.minutes), unseen_answers: [])
+  end
+
+  test "a quiet loop still wins: a number nobody is updating is the worse news" do
+    line = line_for(light: light(:red, at: NOW - 25.minutes),
+                    unseen_answers: [ "lowering my overnight basal" ])
+
+    assert_equal :coral, line.tone
+    assert_match(/hasn't sent any readings/, line.text)
+  end
+
+  test "a low right now still wins" do
+    line = line_for(light: light(:green, at: NOW - 2.minutes), latest_reading: reading(58),
+                    unseen_answers: [ "lowering my overnight basal" ])
+
+    assert_equal :coral, line.tone
+    assert_equal "You are below your range right now.", line.text
+  end
+
+  test "an answer is said even when the loop has gone amber" do
+    # It is not a claim about right now, so an uncertain present does not
+    # silence it the way a low is silenced.
+    line = line_for(light: light(:amber, at: NOW - 14.minutes),
+                    unseen_answers: [ "lowering my overnight basal" ])
+
+    assert_equal :mint, line.tone
+  end
+
   private
 
-  def line_for(light:, latest_reading: nil, on_profile: false, shares_exist: false)
+  def line_for(light:, latest_reading: nil, on_profile: false, shares_exist: false,
+               unseen_answers: [])
     travel_to NOW
     Beacon::StatusLine.for(user: @user, light: light, latest_reading: latest_reading,
-                           on_profile: on_profile, shares_exist: shares_exist)
+                           on_profile: on_profile, shares_exist: shares_exist,
+                           unseen_answers: unseen_answers)
   ensure
     travel_back
   end

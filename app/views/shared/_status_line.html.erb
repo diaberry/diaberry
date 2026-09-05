@@ -3,7 +3,13 @@
 <% line = status_line %>
 <% if line %>
   <div class="status-line status-line--<%= line.tone %>" role="status">
-    <i class="status-line__dot" aria-hidden="true"></i>
+    <%# An answer waiting wears the experiments' own mark rather than a dot:
+        it is the one case that is not about the loop (SPEC §8.4.3). %>
+    <% if line.tone == :mint %>
+      <span class="status-line__mark"><%= render "patterns/atom", size: 17, opacity: 0.75 %></span>
+    <% else %>
+      <i class="status-line__dot" aria-hidden="true"></i>
+    <% end %>
     <span><%= line.text %></span>
     <% if line.cta_label %>
       <%= link_to line.cta_label, line.cta_path, class: "status-line__cta" %>

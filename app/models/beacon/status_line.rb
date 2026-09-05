@@ -4,8 +4,14 @@
 # person learns to stop reading either, so this answers with a single line or
 # with nothing, in a strict order: a loop that has gone quiet first, because a
 # number nobody is updating is worse than a bad number; a glucose that is low
-# right now second, because it is the only thing more urgent than that; and
-# nothing at all the rest of the time, which is most of the time.
+# right now second, because it is the only thing more urgent than that; an
+# experiment's answer nobody has read third; and nothing at all the rest of the
+# time, which is most of the time.
+#
+# The third case is the whole of what this release does about telling anyone
+# anything (SPEC §8.4.3). Nothing notifies — no push, no mail, no badge, no
+# unread state — but nothing hides either, and a verdict that landed while you
+# were on the diary is worth one line there.
 #
 # The briefing's third case - a sharing failure - is not here and nothing
 # computes it: the server cannot see its own unreachability honestly, and there
@@ -18,11 +24,12 @@ module Beacon
     Line = Struct.new(:text, :cta_label, :cta_path, :tone, keyword_init: true)
 
     class << self
-      def for(user:, light:, latest_reading: nil, on_profile: false, shares_exist: false)
+      def for(user:, light:, latest_reading: nil, on_profile: false, shares_exist: false,
+              unseen_answers: [])
         return gone_quiet(user, light, on_profile, shares_exist) if light.red?
-        return nil unless light.green?
+        return answer_waiting(unseen_answers) unless light.green?
 
-        low_right_now(user, latest_reading, on_profile)
+        low_right_now(user, latest_reading, on_profile) || answer_waiting(unseen_answers)
       end
 
       private
@@ -40,6 +47,26 @@ module Beacon
                  cta_label: ("Check the connection" unless on_profile),
                  cta_path: (Rails.application.routes.url_helpers.profile_path(manage: 1) unless on_profile))
       end
+
+      # An answer nobody has read. `unseen_answers` is the texts of the
+      # experiments waiting, and it is empty on Patterns itself — a line
+      # pointing at the page you are already on is noise.
+      def answer_waiting(texts)
+        return nil if texts.empty?
+
+        text = if texts.one?
+          t("answer_one", text: texts.first.to_s.sub(/\A./) { it.downcase })
+        else
+          t("answer_many", n: Insights::Words.cap(Insights::Words.number(texts.length)))
+        end
+
+        Line.new(text: text, tone: :mint,
+                 cta_label: t(texts.one? ? "answer_cta_one" : "answer_cta_many"),
+                 cta_path: Rails.application.routes.url_helpers
+                                .patterns_path(anchor: "experiments"))
+      end
+
+      def t(key, **vars) = I18n.t("patterns.experiments.#{key}", **vars)
 
       # Only ever said on a green light: "right now" is a claim about the
       # present, and an amber or red loop is exactly the case where we do not

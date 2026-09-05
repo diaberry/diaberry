@@ -182,6 +182,11 @@ en:
       longer: "Test for longer"
       verdict_ask: "I tried %{text} for %{phrase} and my %{window} went from %{before}% to %{since}% in range. What do you make of that?"
 
+      answer_one: "Your experiment on %{text} has an answer."
+      answer_many: "%{n} of your experiments have answers."
+      answer_cta_one: "See it"
+      answer_cta_many: "See them"
+
       history_open: "Past experiments"
       history_close: "Hide past experiments"
       remove_confirm: "Remove this experiment?"

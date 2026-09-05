@@ -30,7 +30,8 @@ class PatternsController < ApplicationController
                                  params[:experiment].to_s, params[:edit].to_s,
                                  params[:history].present?, params[:remove].to_s,
                                  cache_stamp(Experiment.kept.maximum(:updated_at)),
-                                 install_banner_state, Current.loop_light.etag ],
+                                 install_banner_state, Current.loop_light.etag,
+                                 Experiment.unseen.count ],
                           public: false)
 
     @dates = @window.to_a - @hidden_days
@@ -45,6 +46,10 @@ class PatternsController < ApplicationController
     @experiment_form = experiment_form
     @experiment_history = Patterns::ExperimentHistory.new(
       Experiment.history.order(decided_on: :desc, id: :desc).to_a)
+
+    # Reading the tab is what marks the answers read. `update_all`, because
+    # nothing about this is worth a callback or a bumped `updated_at`.
+    Experiment.unseen.update_all(seen_at: Time.current)
 
     @day_parts = Patterns::DayParts.new(@context.readings, low: low, high: high).parts
     @week_bars = Patterns::WeekBars.new(@stats).bars

@@ -18,7 +18,10 @@ class DiaryController < ApplicationController
                        cache_stamp(DayTag.maximum(:updated_at)),
                        cache_stamp(Current.user.updated_at), Current.user.counts_carbs?,
                        @selected&.date, @period.open?, @backfill,
-                       install_banner_state, Current.loop_light.etag ],
+                       install_banner_state, Current.loop_light.etag,
+                       # An answer landing overnight changes the line above the
+                       # card and nothing else in this key (SPEC §11.6).
+                       Experiment.unseen.count ],
                public: false
   end
 

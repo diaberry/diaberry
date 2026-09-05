@@ -53,7 +53,7 @@ class DaysController < ApplicationController
                        cache_stamp(DayTag.maximum(:updated_at)),
                        cache_stamp(Current.user.updated_at), Current.user.counts_carbs?,
                        readings.length, @onboard.etag, @adjust.etag, install_banner_state,
-                       Current.loop_light.etag,
+                       Current.loop_light.etag, Experiment.unseen.count,
                        params[:pick], params[:cal] ], public: false
   end
 
