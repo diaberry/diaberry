@@ -721,16 +721,49 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   # ---- 11. choppy days ------------------------------------------------
 
-  test "days that swing hard are counted" do
-    swingy = (0...1440).step(30).each_with_index.to_h { |minute, i| [ minute, i.even? ? 60 : 300 ] }
-    seed(days_back(14), flat(120))
-    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], swingy)
+  # The rewrite (SPEC §9): the count moves into the title, and the body does the
+  # looking the old one told the person to go and do themselves.
+  SWINGY = (0...1440).step(30).each_with_index.to_h { |minute, i| [ minute, i.even? ? 60 : 300 ] }
+
+  def carbs_of(grams) = [ { minute: 12 * 60, kind: "carbs", carbs: grams.to_f } ]
+
+  # Five of the fortnight, not three: the threshold is the top quarter of the
+  # days anything was logged on, so it only rises above the ordinary days when
+  # the choppy ones are more than a quarter of them.
+  test "days that swing are counted in the title, and the body names what they were fed" do
+    swingy = days_back(5)
+    steady = days_back(14) - swingy
+    seed(steady, flat(120), treatments: steady.to_h { [ it, carbs_of(60) ] })
+    seed(swingy, SWINGY, treatments: swingy.to_h { [ it, carbs_of(140) ] })
 
     found = rule(Insights::Rules::ChoppyDays)
 
     assert found
-    assert_equal "Some days swing hard.", found.title
-    assert_match(/3 days had high variability/, found.body)
+    assert_equal "Five days swung more than 40% around their average.", found.title
+    assert_equal "Five of them were days you logged 140 g or more.", found.body
+    assert_match(/\AFive of my days in the last 2 weeks/, found.ask)
+    assert_equal 25, found.rank
+    assert_equal "Nine days were steady.", found.evidence.counterweight
+  end
+
+  test "days that swung on ordinary carbs leave the denominator" do
+    swingy = days_back(5)
+    steady = days_back(14) - swingy
+    seed(steady, flat(120), treatments: steady.to_h { [ it, carbs_of(140) ] })
+    seed(swingy, SWINGY, treatments: swingy.to_h { [ it, carbs_of(60) ] })
+
+    found = rule(Insights::Rules::ChoppyDays)
+
+    assert_equal "Nine days were steady.", found.body
+    assert_equal found.body, found.evidence.counterweight
+  end
+
+  test "a person who logs nothing gets the denominator, not a guess" do
+    swingy = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    seed(days_back(14) - swingy, flat(120))
+    seed(swingy, SWINGY)
+
+    assert_equal "Eleven days were steady.", rule(Insights::Rules::ChoppyDays).body
   end
 
   test "steady days say nothing about swings" do

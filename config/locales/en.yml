@@ -317,8 +317,10 @@ en:
         title: "Your best stretch: %{n} days in a row."
         body: "From %{from} to %{to}, all above 70%."
       choppy_days:
-        title: "Some days swing hard."
-        body: "%{n} days had high variability. Worth a look at what those days shared."
+        # The count moves into the title, and the body does the looking the old
+        # one told the person to go and do themselves.
+        title: "%{n} days swung more than 40% around their average."
+        body: "%{k} of them were days you logged %{g} g or more."
         ask: "%{n} of my days in the last %{period} swung a lot more than the others. How do I find what they had in common?"
         counter: "%{m} days were steady."
       sensor_gaps:
