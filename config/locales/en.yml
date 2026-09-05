@@ -263,8 +263,11 @@ en:
         ask: "%{share}% of my lows happen between midnight and 6 am. What would you change about my overnight basal?"
         counter: "%{m} nights had nothing under %{low} %{unit}."
       toughest_weekday:
-        title: "%{weekday}s are your toughest day."
-        body: "%{x}% in range, against %{y}% otherwise."
+        # The numbers move into the title, and the body names the shape those
+        # days took rather than grading them.
+        title: "%{weekday}s ran %{x}% in range against %{y}% on your other days."
+        body_lows: "%{k} of the %{n} %{weekday}s had a low, around %{h}."
+        body_highs: "%{k} of the %{n} %{weekday}s ran above range in the evening."
         ask: "%{weekday}s are my hardest day (%{x}% in range against %{y}% otherwise). What could explain that?"
         counter: "Your other days averaged %{y}%."
       period_over_period:

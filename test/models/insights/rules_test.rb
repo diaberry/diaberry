@@ -232,18 +232,48 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   # ---- 4. toughest weekday ---------------------------------------------
 
-  test "a weekday clearly worse than the rest is named" do
+  # The rewrite (SPEC §9): the two numbers move into the title, and the body
+  # names the shape those days took.
+  test "a weekday clearly harder than the rest carries its numbers, and its evenings" do
     seed(days_back(28), flat(120))
-    # Mondays run high
     mondays = days_back(28).select(&:monday?)
     seed(mondays, flat(260))
 
     found = rule(Insights::Rules::ToughestWeekday, length: 28)
 
     assert found
-    assert_equal "Mondays are your toughest day.", found.title
-    assert_equal "0% in range, against 100% otherwise.", found.body
+    assert_equal "Mondays ran 0% in range against 100% on your other days.", found.title
+    assert_equal "Four of the four Mondays ran above range in the evening.", found.body
+    assert_equal "monday", found.subject
     assert_operator found.rank, :>=, 40
+    assert_equal "Your other days averaged 100%.", found.evidence.counterweight
+  end
+
+  test "a hard weekday whose shape is lows says when they happened" do
+    seed(days_back(28), flat(120))
+    # Every Monday spends the afternoon under range: the day's own low, and
+    # nothing above range at all, so lows win the lever.
+    mondays = days_back(28).select(&:monday?)
+    seed(mondays, flat(120).merge((13 * 60...17 * 60).step(30).to_h { [ it, 55 ] }))
+
+    found = rule(Insights::Rules::ToughestWeekday, length: 28)
+
+    assert found
+    assert_equal "Four of the four Mondays had a low, around 1 pm.", found.body
+  end
+
+  test "a hard weekday with no shape to name leaves the denominator" do
+    seed(days_back(28), flat(120))
+    # Mondays sit just above range all morning: no lows, and the evening is
+    # in range, so neither side of the lever reaches half the Mondays.
+    mondays = days_back(28).select(&:monday?)
+    seed(mondays, flat(120).merge((0...(17 * 60)).step(30).to_h { [ it, 200 ] }))
+
+    found = rule(Insights::Rules::ToughestWeekday, length: 28)
+
+    assert found
+    assert_equal "Your other days averaged 100%.", found.body
+    assert_equal found.body, found.evidence.counterweight
   end
 
   test "a weekday with only one day of data is not judged" do
