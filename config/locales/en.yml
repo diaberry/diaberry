@@ -242,10 +242,14 @@ en:
         ask: "My glucose runs high %{name} (%{above}% above range, %{from} to %{to}). What would you change?"
         counter: "%{m} %{plural} in this period stayed in range."
       low_days:
-        title: "Lows on %{n} %{days} in the last %{period}."
-        body: "Most often %{when}."
-        ask: "I had lows on %{n} days in the last %{period}, most often %{when}. What is causing them?"
-        counter: "%{m} days had nothing under %{low} %{unit}."
+        # The moment, the count, and the hours it happened between.
+        title: "%{n} %{noun} %{period} you went under %{low} between %{from} and %{to}."
+        title_fallback: "%{n} days %{period} you went under %{low}."
+        body_correction: "%{j} of them followed a correction bolus after %{h}."
+        body_meal: "%{j} of them followed a meal bolus after %{h}."
+        body_exercise: "%{j} of them followed an exercise adjustment."
+        ask: "I had lows on %{n} days in the last %{period_word}, most often %{when}. What is causing them?"
+        counter: "%{m} %{noun} had nothing under %{low} %{unit}."
       no_lows:
         title: "No lows in this period."
         body: "Nothing under %{low} %{unit}."

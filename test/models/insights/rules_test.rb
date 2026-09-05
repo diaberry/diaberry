@@ -27,7 +27,8 @@ class Insights::RulesTest < ActiveSupport::TestCase
       })
       Array(treatments[date]).each_with_index do |dose, index|
         Treatment.import([ { occurred_at: midnight + dose[:minute].minutes, day: date,
-                             kind: "bolus", insulin: dose[:units],
+                             kind: dose[:kind] || "bolus", insulin: dose[:units],
+                             carbs: dose[:carbs], label: dose[:label],
                              source_uid: "b-#{date}-#{index}" } ])
       end
       DayStat.recompute(date, user: @user)
@@ -80,17 +81,75 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   # ---- 2 and 3. lows ----------------------------------------------------
 
-  test "lows on more than one day are counted, and where they happen named" do
-    seed(days_back(14), flat(120))
-    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120).merge({ 120 => 55 }))
+  # The rewrite (SPEC §9): the title names the moment and the hours, and the
+  # body says what came before the lows.
+  test "lows name the nights they happened on and the hours they happened between" do
+    seed(days_back(14), flat(120, every: 5))
+    # Not consecutive, so the evening before each low is a day of its own.
+    lows = [ TODAY - 1, TODAY - 3, TODAY - 5 ]
+    seed(lows, flat(120, every: 5).merge({ 90 => 55 }))
+    # A correction at half past eleven the night before, two hours before the
+    # low: the look-back crosses midnight and has to find it there.
+    doses = lows.to_h { [ it - 1, [ { minute: 1410, units: 1.2 } ] ] }
+    seed(doses.keys, flat(120, every: 5), treatments: doses)
 
     found = rule(Insights::Rules::LowDays)
 
     assert found
-    assert_equal "Lows on 3 days in the last 2 weeks.", found.title
-    assert_equal "Most often overnight.", found.body
+    assert_equal "Three nights this fortnight you went under 3.9 between 1 and 2 am.", found.title
+    assert_equal "Three of them followed a correction bolus after 11 pm.", found.body
     assert_equal 63, found.rank
     assert_equal :lows, found.group
+    assert_equal "nights", found.window
+    assert_equal "Eleven nights had nothing under 3.9 mmol/L.", found.evidence.counterweight
+  end
+
+  test "with nothing before them the body is the counterweight" do
+    seed(days_back(14), flat(120, every: 5))
+    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120, every: 5).merge({ 180 => 55 }))
+
+    found = rule(Insights::Rules::LowDays)
+
+    assert_equal "Eleven nights had nothing under 3.9 mmol/L.", found.body
+    assert_equal found.body, found.evidence.counterweight
+  end
+
+  test "a meal bolus before the lows is named as one" do
+    seed(days_back(14), flat(120, every: 5))
+    lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    doses = lows.to_h { [ it, [ { minute: 60, units: 6.0, carbs: 50.0 } ] ] }
+    seed(lows, flat(120, every: 5).merge({ 180 => 55 }), treatments: doses)
+
+    assert_equal "Three of them followed a meal bolus after 1 am.",
+                 rule(Insights::Rules::LowDays).body
+  end
+
+  test "lows spread through the day lose the hours from the title" do
+    seed(days_back(14), flat(120, every: 5))
+    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 180 => 55 }))
+    seed([ TODAY - 2 ], flat(120, every: 5).merge({ 500 => 55 }))
+    seed([ TODAY - 3 ], flat(120, every: 5).merge({ 900 => 55 }))
+
+    assert_equal "Three days this fortnight you went under 3.9.",
+                 rule(Insights::Rules::LowDays).title
+  end
+
+  test "half the lows in one part is enough to name it, and a tie goes to the earlier" do
+    seed(days_back(14), flat(120, every: 5))
+    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 180 => 55 }))
+    seed([ TODAY - 2 ], flat(120, every: 5).merge({ 900 => 55 }))
+
+    assert_equal "Two nights this fortnight you went under 3.9 between 3 and 4 am.",
+                 rule(Insights::Rules::LowDays).title
+  end
+
+  test "hours that straddle noon keep both meridiems" do
+    seed(days_back(14), flat(120, every: 5))
+    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 11 * 60 + 30 => 55 }))
+    seed([ TODAY - 2 ], flat(120, every: 5).merge({ 12 * 60 + 30 => 55 }))
+
+    assert_equal "Two days this fortnight you went under 3.9 between 11 am and 1 pm.",
+                 rule(Insights::Rules::LowDays).title
   end
 
   test "a low on a single day is not yet a pattern" do

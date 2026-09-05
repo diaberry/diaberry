@@ -31,8 +31,10 @@
     </span>
   <% end %>
 
-  <%# A claim without its denominator is a horoscope. %>
-  <% if evidence.counterweight.present? %>
+  <%# A claim without its denominator is a horoscope — but not twice: when the
+      rule's lever could not fire, its body is already this sentence, and the
+      row would open onto the line it is headed by (SPEC §8.4.2). %>
+  <% if evidence.counterweight.present? && evidence.counterweight != insight.body %>
     <span class="pattern__counter"><%= evidence.counterweight %></span>
   <% end %>
 

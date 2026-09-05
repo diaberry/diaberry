@@ -81,17 +81,17 @@ class Patterns::PreviewTest < ActiveSupport::TestCase
     assert_includes text, "EVERY LOW IN THIS PERIOD"
     assert_includes text, "Low at 2:30 am."
     assert_includes text, "6 more", "three shown, the rest counted"
-    assert_includes text, "days had nothing under 3.9 mmol/L."
+    assert_includes text, "nights had nothing under 3.9 mmol/L."
   end
 
   test "an ignored pattern is not printed, the way it is not shown" do
     seed(days_back(28), flat(120))
     seed(days_back(4), flat(120).merge({ 150 => 55 }))
-    assert_includes preview, "Lows on 4 days"
+    assert_includes preview, "you went under 3.9"
 
     PatternMute.ignore!("low_days")
 
-    assert_not_includes preview, "Lows on 4 days"
+    assert_not_includes preview, "you went under 3.9"
   end
 
   test "a period with nothing in it says so rather than printing zeroes" do

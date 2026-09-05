@@ -62,7 +62,11 @@ module Patterns
       lines << "    #{evidence.lead.upcase}"
       evidence.shown.each { lines << "      #{it.label}  #{it.note}  #{it.meta}" }
       lines << "      #{evidence.rest} more" if evidence.more?
-      lines << "    #{evidence.counterweight}" if evidence.counterweight.present?
+      # Not twice: a rule whose lever could not fire already says this as its
+      # body (SPEC §8.4.2).
+      if evidence.counterweight.present? && evidence.counterweight != candidate.body
+        lines << "    #{evidence.counterweight}"
+      end
       lines
     end
 

@@ -13,13 +13,18 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   teardown { travel_back }
 
-  def seed(dates, shape)
+  def seed(dates, shape, treatments: {})
     dates.each do |date|
       midnight = date.in_time_zone("UTC").beginning_of_day
       GlucoseReading.import(shape.map { |minute, value|
         { measured_at: midnight + minute.minutes, value_mgdl: value,
           source_uid: "r-#{date}-#{minute}", day: date }
       })
+      Array(treatments[date]).each_with_index do |dose, index|
+        Treatment.import([ { occurred_at: midnight + dose[:minute].minutes, day: date,
+                             kind: dose[:kind] || "bolus", insulin: dose[:units],
+                             carbs: dose[:carbs], source_uid: "t-#{date}-#{index}" } ])
+      end
       DayStat.recompute(date, user: @user)
     end
   end
@@ -493,12 +498,29 @@ class PatternsTest < ActionDispatch::IntegrationTest
   end
 
   test "the counterweight is under the rows, and says what the claim leaves out" do
-    seed(days_back(14), flat(120))
-    seed(days_back(3), flat(120).merge({ 150 => 55 }))
+    seed(days_back(14), flat(120, every: 5))
+    # A lever that fires, so the body is not already the counterweight — the
+    # grey line is suppressed when it would repeat the body (SPEC §8.4.2).
+    lows = [ TODAY - 1, TODAY - 3, TODAY - 5 ]
+    seed(lows, flat(120, every: 5).merge({ 90 => 55 }))
+    doses = lows.to_h { [ it - 1, [ { minute: 1410, units: 1.2 } ] ] }
+    seed(doses.keys, flat(120, every: 5), treatments: doses)
 
     get patterns_path(open: "low_days")
 
-    assert_select ".pattern__counter", text: "Eleven days had nothing under 3.9 mmol/L."
+    assert_select ".pattern__body", text: /followed a correction bolus/
+    assert_select ".pattern__counter", text: "Eleven nights had nothing under 3.9 mmol/L."
+  end
+
+  test "the grey line is not the body said twice" do
+    seed(days_back(14), flat(120, every: 5))
+    seed(days_back(3), flat(120, every: 5).merge({ 150 => 55 }))
+
+    get patterns_path(open: "low_days")
+
+    # Nothing led to these lows, so the body already carries the denominator.
+    assert_select ".pattern__body", text: /had nothing under 3.9 mmol\/L\./
+    assert_select ".pattern__counter", false
   end
 
   test "a claim with no days to show has no chevron and does not open" do
@@ -615,7 +637,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
     seed(days_back(4), flat(120).merge({ 150 => 55 }))
 
     get patterns_path(open: "low_days")
-    assert_select ".pattern__title", text: /Lows on 4 days/
+    assert_select ".pattern__title", text: /you went under 3\.9/
 
     assert_difference "PatternMute.count", 1 do
       post pattern_mutes_path, params: { rule: "low_days", length: 14 }
@@ -623,7 +645,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_redirected_to patterns_path(length: 14)
 
     get patterns_path
-    assert_select ".pattern__title", { text: /Lows on 4 days/, count: 0 },
+    assert_select ".pattern__title", { text: /you went under 3\.9/, count: 0 },
                   "an ignored pattern does not come back on the next visit"
   end
 
@@ -654,12 +676,12 @@ class PatternsTest < ActionDispatch::IntegrationTest
     post pattern_mutes_path, params: { rule: "low_days", length: 14 }
 
     get patterns_path
-    assert_select ".pattern__title", { text: /Lows on 4 days/, count: 0 }
+    assert_select ".pattern__title", { text: /you went under 3\.9/, count: 0 }
 
     PatternMute.find_by(rule: "low_days").update!(muted_until: TODAY - 1)
 
     get patterns_path
-    assert_select ".pattern__title", text: /Lows on 4 days/
+    assert_select ".pattern__title", text: /you went under 3\.9/
   end
 
   test "ignoring breaks the etag, so the row cannot come back from a cache" do

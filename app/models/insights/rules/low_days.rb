@@ -1,6 +1,11 @@
 module Insights
   module Rules
     # 2. Lows on more than one day.
+    #
+    # The rewrite (SPEC §9): the title names the moment and the hours rather
+    # than the count alone, and the body says what came *before* the lows — the
+    # last thing that could have caused one. A person already knows they went
+    # low; what they cannot see is the pattern in front of it.
     class LowDays < Base
       THRESHOLD = 2
 
@@ -8,27 +13,116 @@ module Insights
         days = context.low_days.length
         return nil if days < THRESHOLD
 
-        worst = context.day_window_stats.max_by { it[:below] }
-
         candidate(
           rank: 60 + days,
           dot: :low,
           group: :lows,
-          window: Words::EXPWIN[context.low_part_tally[:part]],
-          title: say(:title, n: days, days: "day".pluralize(days), period: period),
-          body: say(:body, when: worst[:name]),
-          ask: say(:ask, n: days, period: period, when: worst[:name])
+          window: Words::EXPWIN[part],
+          title: title(days),
+          body: body,
+          ask: say(:ask, n: Words.number(days), period_word: period,
+                   when: Context::DAY_WINDOWS[part][:name])
         )
       end
 
       # Every low day, newest first, each shown at its deepest point.
       def evidence
         rows = context.low_days.reverse.filter_map { row_for(it) }
-        sources(:low_days, rows,
-                counter: counterweight(days_with_data - context.low_days.length, **low_words))
+        sources(:low_days, rows, counter: counterweight_line)
       end
 
       private
+
+      # ---- the moment -------------------------------------------------------
+
+      def tally = @tally ||= context.low_part_tally
+      def part = tally[:part]
+      def concentrated? = tally[:days].positive? && tally[:count].to_f / tally[:days] >= 0.5
+
+      def noun = part.zero? ? "night" : "day"
+
+      # The episodes in the part the lows mostly fell in, and the hours they
+      # span — clamped to the part, so a stray nadir cannot widen the sentence
+      # past the window it is about.
+      def hours_span
+        hours = part_episodes.map { it.minute / 60 }
+        return nil if hours.empty?
+        window = Context::PART_HOURS[part]
+        [ [ hours.min, window.first ].max, [ hours.max + 1, window.last ].min ]
+      end
+
+      def part_episodes = @part_episodes ||= context.low_episodes.select { it.part == part }
+
+      def title(days)
+        span = concentrated? && hours_span
+        return say(:title_fallback, n: worded(days), period: period_phrase, low: fmt(context.low)) unless span
+
+        say(:title, n: worded(days), noun: noun.pluralize(days), period: period_phrase,
+                    low: fmt(context.low), from: from_hour(*span), to: Words.hour(span.last))
+      end
+
+      # "between 2 and 5 am", but "between 11 am and 1 pm": the meridiem is
+      # dropped from the first only when both share it.
+      def from_hour(from, to)
+        same = Words.hour(from).split.last == Words.hour(to).split.last
+        same ? Words.hour(from).split.first : Words.hour(from)
+      end
+
+      # ---- the lever --------------------------------------------------------
+
+      # What came before each low: the last real bolus in the three hours before
+      # it, or an exercise adjustment that started in the same window.
+      def leading_class(episode)
+        from = episode.nadir[:at] - Thresholds::RECOVERY_WINDOW
+        bolus = context.boluses.select { in_window?(it[:at], from, episode.nadir[:at]) }
+                       .reject { it[:automatic] }
+                       .select { it[:units] >= Thresholds::BOLUS_MIN_UNITS }
+                       .last
+        return [ context.bolus_class(bolus), bolus ] if bolus
+
+        exercise = context.exercise_adjustments.find { in_window?(it[:at], from, episode.nadir[:at]) }
+        exercise ? [ "exercise", exercise ] : [ "none", nil ]
+      end
+
+      def in_window?(at, from, to) = at >= from && at <= to
+
+      def leads = @leads ||= context.low_episodes.map { leading_class(it) }
+
+      # The top class, and never "none": a low nobody can name a cause for is
+      # what the counterweight is for.
+      def lever
+        @lever ||= begin
+          named = leads.reject { it.first == "none" }
+          counts = named.group_by(&:first).transform_values(&:length)
+          top = counts.max_by { |kind, n| [ n, -%w[correction meal exercise].index(kind) ] }&.first
+          top && [ top, named.select { it.first == top } ]
+        end
+      end
+
+      def gate_met?
+        total = context.low_episodes.length
+        return false if total < 3 || lever.nil?
+        lever.last.length.to_f / total >= 0.5
+      end
+
+      def body
+        return counterweight_line unless gate_met?
+
+        kind, found = lever
+        return say(:body_exercise, j: worded(found.length)) if kind == "exercise"
+
+        earliest = found.map { it.last[:minute] / 60 }.min
+        say(:"body_#{kind}", j: worded(found.length), h: Words.hour(earliest))
+      end
+
+      def counterweight_line
+        counterweight(days_with_data - context.low_days.length,
+                      noun: noun.pluralize(days_with_data - context.low_days.length), **low_words)
+      end
+
+      def worded(n) = Words.cap(Words.number(n))
+
+      def period_phrase = Words.period_phrase(context.window)
 
       def row_for(day)
         dip = context.readings_by_day[day]&.min_by { |r| [ r[:value], r[:minute] ] }

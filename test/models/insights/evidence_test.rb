@@ -126,7 +126,8 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
     assert_equal "Low at 2:30 am.", evidence.rows.first.note
     assert_equal "down to 3.1 mmol/L", evidence.rows.first.meta
     assert_equal 150, evidence.rows.first.focus_minute
-    assert_equal "Eleven days had nothing under 3.9 mmol/L.", evidence.counterweight
+    assert_equal "Eleven nights had nothing under 3.9 mmol/L.", evidence.counterweight,
+                 "the noun follows the part the lows fell in (SPEC §9)"
     assert_equal "nights", candidate.window, "the door pre-selects where the lows are"
   end
 
@@ -138,7 +139,7 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
 
     # Ten days of data, two of them low.
     assert_equal 2, evidence.rows.length
-    assert_equal "Eight days had nothing under 3.9 mmol/L.", evidence.counterweight
+    assert_equal "Eight nights had nothing under 3.9 mmol/L.", evidence.counterweight
   end
 
   test "no lows at all has nothing to open" do
