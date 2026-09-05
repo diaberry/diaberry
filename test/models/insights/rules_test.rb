@@ -774,19 +774,34 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   # ---- 12. sensor gaps ------------------------------------------------
 
-  test "poor sensor wear warns about the numbers themselves" do
-    # a five-minute sensor that only ran for six hours of each day. The cadence
-    # is detected from the gaps, so wear is measured against 288 readings.
-    partial = (0...(6 * 60)).step(5).to_h { [ it, 120 ] }
-    seed(days_back(14), partial)
+  # The rewrite (SPEC §9): the title says what we could see, and the body says
+  # where the gaps were — a sensor that drops out every night is slept on.
+  test "poor sensor wear says how much we saw, and where the gaps were" do
+    # A five-minute sensor that came on at eight each morning. The cadence is
+    # detected from the gaps, so wear is measured against 288 readings. The
+    # window ends yesterday: today is half a day and reads as fully covered.
+    seed(days_back(14, from: TODAY - 1), ((8 * 60)...1440).step(5).to_h { [ it, 120 ] })
+
+    found = rule(Insights::Rules::SensorGaps, ending: TODAY - 1)
+
+    assert found
+    assert_equal "We could see 67% of this period.", found.title
+    assert_equal "The gaps were mostly between midnight and six, on 14 nights.", found.body
+    assert_equal 50, found.rank
+    assert_nil found.ask
+    assert_equal "Zero days were fully covered.", found.evidence.counterweight
+  end
+
+  test "gaps spread through the day leave the denominator" do
+    # Only the first six hours of each day were seen: what is missing is spread
+    # over the other three parts, and no one of them holds half of it.
+    seed(days_back(14), (0...(6 * 60)).step(5).to_h { [ it, 120 ] })
 
     found = rule(Insights::Rules::SensorGaps)
 
     assert found
-    assert_match(/Your sensor was off \d+% of the time\./, found.title)
-    assert_equal "Below 70% wear these numbers get unreliable.", found.body
-    assert_equal 50, found.rank
-    assert_nil found.ask
+    assert_equal "Zero days were fully covered.", found.body
+    assert_equal found.body, found.evidence.counterweight
   end
 
   test "good sensor wear says nothing" do

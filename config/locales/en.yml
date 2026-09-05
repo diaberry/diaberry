@@ -324,6 +324,8 @@ en:
         ask: "%{n} of my days in the last %{period} swung a lot more than the others. How do I find what they had in common?"
         counter: "%{m} days were steady."
       sensor_gaps:
-        title: "Your sensor was off %{off}% of the time."
-        body: "Below 70% wear these numbers get unreliable."
+        # How much we could see, and where the gaps were — the only part of
+        # this warning anybody can act on.
+        title: "We could see %{wear}% of this period."
+        body: "The gaps were mostly between %{span}, on %{k} %{noun}."
         counter: "%{m} days were fully covered."
