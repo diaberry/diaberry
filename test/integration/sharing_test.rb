@@ -170,22 +170,14 @@ class SharingTest < ActionDispatch::IntegrationTest
     assert_equal 0, RevealLink.count
   end
 
-  # A link minted on a machine nobody else can reach is a link that will never
-  # work, and the section says so rather than pretending (BEACON §8).
-  test "the tailnet sentence appears only when the address is not public" do
+  # Nothing under the buttons about where this install can be reached from: the
+  # app could not tell a tailnet from a laptop, and said "tailnet" on both
+  # (SPEC §8.9). The manual is where reachability is explained.
+  test "the sharing section says nothing about reachability" do
     get profile_path
 
-    assert_select ".sharing .meta", text: Beacon::Reachability.tailnet_sentence
-
-    was_gated = Diaberry.gated_setup
-    with_env("APP_ORIGIN" => "https://diaberry.example") do
-      Diaberry.gated_setup = true
-      get profile_path
-
-      assert_select ".sharing .meta", text: Beacon::Reachability.tailnet_sentence, count: 0
-    end
-  ensure
-    Diaberry.gated_setup = was_gated
+    assert_select ".sharing .meta", 0
+    assert_select ".sharing", text: /tailnet/, count: 0
   end
 
   # ---- the panel (SPEC §8.10) ------------------------------------------

@@ -35,11 +35,6 @@
               class: "pill pill--primary pill--sm" %>
         <%= link_to "Add a device", profile_path(add: "device"), class: "pill" %>
       </div>
-      <%# A link minted where nobody else can reach it is a link that will never
-          work, so the section says so rather than pretending (BEACON §8). %>
-      <% unless Beacon::Reachability.public_address? %>
-        <span class="meta"><%= Beacon::Reachability.tailnet_sentence %></span>
-      <% end %>
     <% end %>
   <% else %>
     <div class="tint-panel stack stack-3 sharing-prompt">

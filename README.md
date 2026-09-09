@@ -369,13 +369,17 @@ Turning a link off takes effect on the next request. A link that has fetched
 nothing for thirty days turns itself off; so does a device link that never
 connected in its first week.
 
-### Reachability, and the uncomfortable sentence
+### Reachability
 
 The loop uploads from anywhere and the follower fetches from anywhere, so
 sharing needs a **public HTTPS address**, or everyone involved on the same
 tailnet. An install reachable only at `diaberry.localhost` can be followed from
-that machine and nowhere else, and *Add a person* says so rather than minting a
-link that will never work.
+that machine and nowhere else — the link mints fine and then answers nobody.
+**The app does not warn you about this**: it can see the address it was given
+and whether the setup gate is on, and that is not enough to tell a tailnet from
+a laptop, so the sentence it used to print named a tailnet on machines that had
+never heard of Tailscale. It is an install question, and this is the answer to
+it.
 
 **If someone depends on this link at night, run Diaberry somewhere that stays
 up.** A diary that is offline for a day costs you nothing; a follower who
