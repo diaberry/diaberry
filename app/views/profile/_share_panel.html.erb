@@ -24,11 +24,13 @@
           </span>
         </div>
         <span class="spacer"></span>
-        <%# Back to the section it was opened from, rather than the top of the
-            page (§8.9). Drawn, not typed, like every other ✕ (SPEC §8.2). %>
-        <%# `dialog__close` as well as its own class: the controller finds the
-            way out of a server-rendered dialog by that class. %>
-        <%= link_to profile_path(anchor: "sharing"),
+        <%# The section without the panel, fetched into the frame the panel is
+            rendered in: closing it moves nothing, where an anchored page visit
+            re-rendered the document to arrive at the same place (§8.9).
+            Drawn, not typed, like every other ✕ (SPEC §8.2). `dialog__close` as
+            well as its own class: the controller finds the way out of a
+            server-rendered dialog by that class. %>
+        <%= link_to profile_path,
               class: "dialog__close share-panel__close",
               title: "Close", aria: { label: "Close" } do %><%=
               render "shared/cross", size: 12 %><% end %>
@@ -55,10 +57,9 @@
             dialog down and built it again: the panel blinked and popped back,
             with nothing moving between the two states. A frame swaps the inside
             only, and `frame-swap` measures the two heights so the card grows
-            into the new one instead of jumping to it. `advance` keeps `?setup=`
-            in the URL, which is what a reload reads. %>
+            into the new one instead of jumping to it. %>
         <%= turbo_frame_tag "share_setup", class: "share-panel__frame",
-              data: { turbo_action: "advance", controller: "frame-swap" } do %>
+              data: { controller: "frame-swap" } do %>
         <div class="stack share-panel__device">
           <%# The two fields are replaced rather than joined while the setup
               view is up: the point of that view is not typing either one. %>

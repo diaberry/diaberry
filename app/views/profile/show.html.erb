@@ -21,10 +21,13 @@
     <div class="view-rise stack stack-8">
       <%= render "profile/identity", user: Current.user, error: @profile_error %>
       <%= render "profile/install" if show_install_section? %>
-      <%= render "profile/sharing", shares: @shares,
-            composing: params[:add].presence_in(Share::KINDS) %>
-      <%= render "profile/share_panel", share: @panel_share, setup_view: @panel_setup_view,
-            setup_link: @panel_setup_link, invite_url: @panel_share&.invite&.url if @panel_share %>
+      <%# The share panel is rendered inside this section rather than beside it:
+          a modal <dialog> is drawn in the browser's top layer wherever it sits
+          in the document, and inside the section's frame it can arrive and
+          leave without a page visit (SPEC §8.9). %>
+      <%= render "profile/sharing", shares: @shares, composing: @composing,
+            error: @share_error, panel: @panel_share, setup_view: @panel_setup_view,
+            setup_link: @panel_setup_link %>
       <%= render "profile/range", user: Current.user %>
       <%= render "profile/tags", library: @library, error: @tag_error %>
       <%= render "profile/source", source: @source, connection: @connection,

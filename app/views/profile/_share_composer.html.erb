@@ -14,10 +14,10 @@
     <%= link_to "Cancel", profile_path, class: "link-button" %>
   </div>
 
-  <%# Out of the sharing frame on submit: what comes back is a dialog carrying
-      the link, and that lives at the top of the page rather than in here. %>
-  <%= form_with url: shares_path, multipart: true, class: "stack stack-3",
-        data: { turbo_frame: "_top" } do |form| %>
+  <%# Stays in the sharing frame on submit: what comes back is the panel dialog,
+      and that is rendered in here now — a whole-page visit for it threw the
+      viewport to the top of the page (§8.9). %>
+  <%= form_with url: shares_path, multipart: true, class: "stack stack-3" do |form| %>
     <%= form.hidden_field :kind, value: kind, name: "share[kind]" %>
 
     <label class="share-composer__label" for="share-name"><%=
@@ -47,13 +47,20 @@
               data-share-composer-target="preview" aria-hidden="true"></span>
       <% end %>
 
-      <%= form.text_field :name, name: "share[name]", id: "share-name", class: "input",
+      <%= form.text_field :name, name: "share[name]", id: "share-name",
+            class: class_names("input", "input--error" => error.present?),
             placeholder: kind == "device" ? "Kitchen display" : "Anna", autocomplete: "off",
             data: { share_composer_target: "name", action: "input->share-composer#named" } %>
 
       <%= form.submit "Make a link", class: "pill pill--primary", disabled: true,
             data: { share_composer_target: "submit" } %>
     </div>
+
+    <%# Beside the field rather than at the top of the page, like the tag
+        library's (§8.8.3): the section answers in place. %>
+    <% if error.present? %>
+      <span class="field-error" role="alert"><%= error %></span>
+    <% end %>
 
     <% if kind == "person" %>
       <div class="row row-wrap">

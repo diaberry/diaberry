@@ -270,18 +270,64 @@ class SharingSystemTest < ApplicationSystemTestCase
     # mechanism: a CSS animation runs when a matching element is inserted.
     assert_equal "om-fade", page.evaluate_script(
       "getComputedStyle(document.querySelector('.share-panel__qr')).animationName")
-    # `advance` keeps the switch in the URL, so a reload still reads it.
-    assert_includes page.current_url, "setup=qr"
+    # Nothing about this section touches the address bar: it is all fetched into
+    # frames, and a URL that remembered a dialog you have closed would reopen it
+    # on the next reload.
+    assert_equal profile_path(panel: share.id), URI.parse(page.current_url).request_uri
 
     click_on "Link"
 
     assert_selector ".share-field__value", text: %r{/d/}
     assert_equal "kept", find(".share-panel")["data-mark"], "the dialog was rebuilt"
-    assert_includes page.current_url, "setup=link"
+    assert_equal profile_path(panel: share.id), URI.parse(page.current_url).request_uri
 
     click_on "Hide this"
 
     assert_selector ".share-field__label", text: "Address"
     assert_equal "kept", find(".share-panel")["data-mark"], "the dialog was rebuilt"
+  end
+
+  # The panel is rendered inside the section's frame, so the answer to *Make a
+  # link* arrives without a page visit. It used to break out to `_top`, and the
+  # redirect that carried the new share's id was a different URL from the one
+  # the composer was on — so Turbo did what it does with an advance visit and
+  # put the viewport back at the top of the page.
+  test "making a link leaves the page where it was" do
+    visit profile_path
+
+    scroll_to find("a", text: "Add a device")
+    click_on "Add a device"
+    assert_selector ".share-composer"
+
+    fill_in "share[name]", with: "Spare phone"
+    before = page.evaluate_script("Math.round(window.scrollY)")
+    assert_operator before, :>, 200, "the composer should be well down the page"
+
+    click_on "Make a link"
+
+    assert_selector ".share-panel__title", text: "Set up Spare phone"
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
+    assert_equal profile_path, URI.parse(page.current_url).request_uri
+
+    # And closing it leaves the page there too, rather than coming back to an
+    # anchor by way of a whole-page render.
+    find("a.dialog__close").click
+
+    assert_no_selector ".share-panel"
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
+  end
+
+  # The row's own action answers with the same panel, in the same frame.
+  test "a row's action opens the panel without moving the page" do
+    Share.mint!(name: "Kitchen tablet", kind: "device", icon: "tablet")
+
+    visit profile_path
+    scroll_to find("a.pill", text: "See the address again")
+    before = page.evaluate_script("Math.round(window.scrollY)")
+
+    click_on "See the address again"
+
+    assert_selector ".share-panel__title", text: "Set up Kitchen tablet"
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
   end
 end

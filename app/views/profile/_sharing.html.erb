@@ -5,10 +5,9 @@
     section says what would make sharing possible rather than offering an Add
     that could not work. %>
 <%# A frame, like Export's and Patterns' (§8.4.6): opening the composer,
-    cancelling it and turning a link off are all this section's business, and a
-    whole-page visit for one of them threw the page to the top. Everything that
-    opens the panel dialog — it is rendered above this, at page level — breaks
-    out with `turbo_frame: "_top"`. %>
+    cancelling it, turning a link off and opening the panel are all this
+    section's business, and a whole-page visit for one of them threw the page to
+    the top. The panel is rendered in here for that reason. %>
 <%= turbo_frame_tag "sharing" do %>
 <div class="stack stack-4 sharing">
   <%= render "shared/section_rule", label: "Who's looking out for me" %>
@@ -35,7 +34,7 @@
     <% end %>
 
     <% if composing.present? %>
-      <%= render "profile/share_composer", kind: composing %>
+      <%= render "profile/share_composer", kind: composing, error: error %>
     <% else %>
       <div class="row row-wrap sharing__add <%= "sharing__add--after-rows" if rows.any? %>">
         <%# `pill--sm` like every other primary button on this page: a bare
@@ -53,6 +52,15 @@
             profile_path(manage: 1, anchor: "source"), class: "pill pill--primary pill--sm",
             data: { turbo_frame: "_top" } %>
     </div>
+  <% end %>
+
+  <%# Inside the frame, so *Make a link* and a row's own action can answer with
+      it without the page visit that threw the viewport to the top. A modal
+      dialog is drawn in the top layer whatever it is nested in, so nothing
+      about how it looks depends on sitting at the template root. %>
+  <% if panel.present? %>
+    <%= render "profile/share_panel", share: panel, setup_view: setup_view,
+          setup_link: setup_link, invite_url: panel.invite&.url %>
   <% end %>
 </div>
 <% end %>

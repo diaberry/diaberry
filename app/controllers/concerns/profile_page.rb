@@ -18,6 +18,9 @@ module ProfilePage
     # Grouped here rather than in the view: `state` is derived, so grouping by
     # it is a decision about the list rather than about the markup (SPEC §8.9).
     @shares = Share.newest_first.with_attached_photo.to_a.group_by(&:group)
+    # `||=` so a controller that has already decided what is being composed —
+    # SharesController, when a create comes back with an error — keeps it.
+    @composing ||= params[:add].presence_in(Share::KINDS)
     load_share_panel
     @source = Beacon::SourceState.for(Current.user)
     # The plaintext exists only in the response that minted or rotated it, and

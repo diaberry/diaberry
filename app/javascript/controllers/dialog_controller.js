@@ -41,6 +41,11 @@ export default class extends Controller {
   disconnect() {
     this.dialog.removeEventListener("cancel", this.onCancel)
     document.removeEventListener("turbo:before-render", this.onRender)
+    // A frame render can take an open dialog out of the document — the share
+    // panel is rendered inside its section's frame (SPEC §8.9) — and a modal
+    // removed rather than closed is a top-layer entry the browser was never
+    // told about.
+    if (this.dialog.open) this.dialog.close()
   }
 
   open(event) {

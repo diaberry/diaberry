@@ -158,13 +158,15 @@ class SharingTest < ActionDispatch::IntegrationTest
     assert_not_equal old_invite.id, share.invite.id
   end
 
-  test "turning a link off says so" do
+  # No notice: the row going is the answer, and the section answers inside its
+  # own frame, which drops anything rendered outside it (§8.8.3's ruling).
+  test "turning a link off takes the row and its invite with it" do
     share, = Share.mint!(name: "Mum", kind: "person")
 
     delete share_path(share)
 
     assert_redirected_to profile_path
-    assert_equal "Mum is turned off.", flash[:notice]
+    assert_nil flash[:notice]
     assert_equal 0, Share.count
     assert_equal 0, RevealLink.count
   end
@@ -192,6 +194,17 @@ class SharingTest < ActionDispatch::IntegrationTest
 
     assert_select ".sharing .meta", 0
     assert_select ".sharing", text: /tailnet/, count: 0
+  end
+
+  test "a nameless link is refused beside the field, not at the top of the page" do
+    post shares_path, params: { share: { kind: "person", name: " " } }
+
+    assert_response :unprocessable_entity
+    assert_nil flash[:alert]
+    assert_select ".share-composer .field-error",
+                  text: "Give this link a name so you can tell it apart later."
+    assert_select ".share-composer .input--error"
+    assert_equal 0, Share.count
   end
 
   # ---- the panel (SPEC §8.10) ------------------------------------------
@@ -284,13 +297,15 @@ class SharingTest < ActionDispatch::IntegrationTest
     assert_not_equal first.id, RevealLink.find_by(kind: "share_setup").id
   end
 
-  # Back to the section it was opened from, not the top of a long page.
-  test "the panel closes back to the sharing section" do
+  # The section without the panel, fetched into the frame the panel lives in:
+  # closing it is not a page visit, so it needs no anchor to come back to.
+  test "the panel closes to the section, inside its frame" do
     share, = Share.mint!(name: "Mum", kind: "person")
 
     get profile_path(panel: share.id)
 
-    assert_select "a.dialog__close[href=?]", profile_path(anchor: "sharing")
+    assert_select "a.dialog__close[href=?]", profile_path
+    assert_select "turbo-frame#sharing .share-panel"
   end
 
   test "Sidecar shows the prompt, never the list" do
