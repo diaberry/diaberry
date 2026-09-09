@@ -7,7 +7,11 @@
   <div class="card" data-print="page">
     <%= render "shared/tabs", active: :reports %>
 
-    <div class="card__body view-rise">
+    <%# `slide` sits outside the frame it watches: a frame render replaces the
+        switches, so the knob has to be measured either side of the swap to be
+        seen to travel at all (SPEC §8.7). %>
+    <div class="card__body view-rise"
+         data-controller="slide" data-slide-watch-value=".toggle span[id]">
       <%# A frame, like every other section that answers in place (§8.9, §8.8.4,
           §8.8.6). Every link in the builder — the two presets, each section
           toggle, the way in and out of the list, and deleting a report — was a
@@ -64,17 +68,15 @@
               <% if blocked %>
                 <span class="toggle toggle--off" aria-disabled="true"><span></span></span>
               <% else %>
-                <%# A real link, so this works with no JavaScript at all — and
-                    with it, `toggle` flips the switch under the press and lets
-                    the travel finish before the frame goes and fetches itself
-                    (SPEC §8.7). %>
+                <%# A real link: with no JavaScript the switch still works, and
+                    with it the knob is seen to travel (`slide`, SPEC §8.7). %>
                 <%= link_to reports_path(builder_params(
                       sections: @sections.merge(section[:key] => !on))),
                       class: class_names("toggle", "toggle--on" => on),
-                      data: { controller: "toggle", action: "toggle#flip",
-                              toggle_key_value: section[:key] },
                       aria: { pressed: on, label: "#{on ? 'Leave out' : 'Include'} #{section[:title]}" } do %>
-                  <span></span>
+                  <%# The id is how the knob is recognised either side of the
+                      render, which is what makes the travel measurable. %>
+                  <span id="knob-<%= section[:key] %>"></span>
                 <% end %>
               <% end %>
             </div>

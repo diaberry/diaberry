@@ -437,4 +437,82 @@ class FilingVisitsTest < ApplicationSystemTestCase
     assert_text "What they told me"
     assert_equal 0, Experiment.count
   end
+
+  # Enter always submitted; what did not survive was the cursor. Adding replaces
+  # the whole `#questions` block, the field is inside it, so the caret landed on
+  # `body` and the next question was typed into nothing — which reads exactly
+  # like Enter doing nothing (user report: "ENTER doesnt add it, I have to click
+  # Add").
+  test "Enter adds a question and leaves the cursor where it was" do
+    visit appointment_desk_path
+
+    field = find("input[name='question[text]']")
+    field.set("Why do my mornings climb?")
+    field.send_keys(:enter)
+
+    assert_selector ".ask-row__text", text: "Why do my mornings climb?"
+    assert_equal "question[text]", page.evaluate_script("document.activeElement.name"),
+                 "the cursor left the field"
+
+    # And so the next one can simply be typed, with no click in between.
+    page.driver.browser.action.send_keys("Should I change my ratios?").send_keys(:enter).perform
+
+    assert_selector ".ask-row__text", text: "Should I change my ratios?"
+    assert_equal 2, Question.count
+  end
+
+  # Every hint in the app is one colour. The ask field's is a span rather than a
+  # `placeholder` attribute — it has to shorten itself on a narrow row and CSS
+  # cannot rewrite placeholder text — and it had been given `--ink-400` while
+  # every real placeholder was left to the browser. Same lightness, warmer, and
+  # a browser that mixes its default from the field's own text colour draws them
+  # visibly apart (user report: "different alpha/color than what did they change").
+  test "the question hint and the note's placeholder are the same colour" do
+    visit appointment_desk_path
+
+    hint = page.evaluate_script(
+      "getComputedStyle(document.querySelector('.ask-field__hint--long')).color")
+    placeholder = page.evaluate_script(
+      "getComputedStyle(document.querySelector('.keep-form__note'), '::placeholder').color")
+
+    assert_equal placeholder, hint
+  end
+
+  # The list is replaced by a turbo stream, so a moved row used to arrive
+  # somewhere else with no travel at all — user report: "I cannot tell when I move
+  # todo up in the list... the text just goes and blinks to the top".
+  test "moving a question up slides it there" do
+    %w[First Second Third].each { Question.create!(text: it) }
+    visit appointment_desk_path
+
+    last = Question.ordered.last
+    page.execute_script(<<~JS)
+      window.__slide = []
+      const tick = () => {
+        const row = document.getElementById("question-#{last.id}")
+        const box = row && new DOMMatrix(getComputedStyle(row).transform)
+        window.__slide.push(box ? Math.round(box.m42) : 0)
+        if (window.__slide.length < 40) requestAnimationFrame(tick)
+      }
+      document.querySelectorAll(".ask-row__move").forEach((button) =>
+        button.addEventListener("click", () => requestAnimationFrame(tick)))
+    JS
+
+    within("#question-#{last.id}") { find(".ask-row__move").click }
+
+    # Waited for on the page before it is asked of the database: the click is
+    # a stream render, and `pluck` does not wait for anything.
+    assert_selector ".ask-row:nth-child(2)", text: "Third"
+    assert_equal %w[First Third Second], Question.ordered.pluck(:text)
+
+    deadline = Time.current + 3
+    sleep 0.05 while page.evaluate_script("window.__slide.length") < 40 && Time.current < deadline
+    slide = page.evaluate_script("window.__slide")
+
+    # It starts where it was — a row height below — and eases up to nothing.
+    assert_operator slide.max, :>, 20, "the row did not start from where it was: #{slide.inspect}"
+    assert_operator slide.count { |y| y.positive? }, :>=, 4,
+                    "the row jumped rather than slid: #{slide.inspect}"
+    assert_equal 0, slide.last
+  end
 end

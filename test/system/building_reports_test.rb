@@ -305,6 +305,11 @@ class BuildingReportsTest < ApplicationSystemTestCase
     between = travel.count { |x| x > 1 && x < 17 }
     assert_operator between, :>=, 3, "the knob jumped rather than travelled: #{travel.inspect}"
     assert_equal 18, travel.last, "and it ends where it was going"
+    # One journey, not two. A first attempt flipped the class under the press
+    # *and* animated the arriving element, and a paint slipped in between: the
+    # knob reached the end, snapped back and travelled again — the maintainer's
+    # "A__B_A_B". Monotonic is the property that says it happened once.
+    assert_equal travel.sort, travel, "the knob went back on itself: #{travel.inspect}"
   end
 
   # Nothing about the animation delays the link, which is the property the first

@@ -18,7 +18,10 @@
       <% questions.each_with_index do |question, index| %>
       <%# Arrived from a pattern: the row flashes green for a couple of seconds
           rather than the page announcing anything (SPEC §8.5). %>
-      <div class="<%= class_names("ask-row", "ask-row--done" => question.done,
+      <%# The id is what lets a row be recognised after the list is replaced, so
+          `reorder` can see that this one moved and slide it (SPEC §8.5). %>
+      <div id="question-<%= question.id %>"
+           class="<%= class_names("ask-row", "ask-row--done" => question.done,
                                   "ask-row--flash" => params[:asked].to_s == question.id.to_s) %>">
         <%= button_to question_path(question), method: :patch,
               params: { question: { done: !question.done } },
@@ -59,7 +62,11 @@
     </div>
   <% end %>
 
-  <%= form_with url: questions_path, class: "row field-row questions__add" do |form| %>
+  <%# The cursor stays in the field: this whole block is replaced when a question
+      is added, so without it the caret went to `body` and the next question was
+      typed into nothing — which read as Enter not working at all. %>
+  <%= form_with url: questions_path, class: "row field-row questions__add",
+        data: { controller: "refocus", action: "submit->refocus#submitted" } do |form| %>
     <%# autocomplete off: the browser was offering its own saved-values bubble
         over the page. %>
     <%# Shaped like a question row, not a pill: typing reads as writing the next
@@ -72,7 +79,8 @@
         field is named for screen readers by its aria-label. %>
     <span class="ask-field">
       <%= text_field_tag "question[text]", nil, class: "input input--ask",
-            placeholder: " ", autocomplete: "off", aria: { label: "A new question" } %>
+            placeholder: " ", autocomplete: "off", aria: { label: "A new question" },
+            data: { refocus_target: "field" } %>
       <span class="ask-field__hint ask-field__hint--long" aria-hidden="true">Something you keep meaning to ask your nurse or doctor</span>
       <span class="ask-field__hint ask-field__hint--short" aria-hidden="true">Something to ask</span>
     </span>

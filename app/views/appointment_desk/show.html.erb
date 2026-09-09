@@ -11,7 +11,10 @@
         note straight after, and the previous visit is reference material.
         Reference does not belong between the two things you came to do
         (SPEC §8.5). %>
-    <div class="card__body view-rise stack stack-8">
+    <%# `slide` sits out here because the block it watches — the question list —
+        is the one the stream replaces (SPEC §8.5). %>
+    <div class="card__body view-rise stack stack-8"
+         data-controller="slide" data-slide-watch-value=".ask-row">
       <%= render "questions/list", questions: @questions %>
 
       <%= render "appointment_desk/what_they_told_me", questions: @questions,

@@ -796,6 +796,17 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .input--error{border-color:var(--coral-500)}
 .field-error{font-size:var(--fs-13);color:var(--coral-500)}
 
+/* Every hint in the app is one colour, and it is this one — Chrome's own
+   placeholder recipe, written down. It was left to the browser everywhere
+   except the ask field, which used `--ink-400` instead: same lightness, warmer,
+   and a browser that mixes its default from the field's own text colour draws
+   the two visibly apart. The maintainer picked the softer one ("I like color / alpha of
+   what did they change"), which is this. Set on `:root` in one place so a hint
+   drawn as a span — the ask field's, which has to shorten itself and so cannot
+   be a `placeholder` attribute — cannot drift from a real one again. */
+:root{--hint:color-mix(in oklab, var(--ink-800) 54%, transparent)}
+::placeholder{color:var(--hint);opacity:1}
+
 .textarea{
   font-family:var(--font-sans);font-size:var(--fs-16);line-height:var(--lh-relaxed);
   color:var(--ink-800);background:var(--white);
@@ -2024,7 +2035,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .ask-field__hint{
   position:absolute;top:0;bottom:0;left:0;right:0;
   display:flex;align-items:center;padding:0 17px;
-  font-size:var(--fs-16);color:var(--ink-400);
+  font-size:var(--fs-16);color:var(--hint);
   pointer-events:none;white-space:nowrap;overflow:hidden;
 }
 /* Gone the moment anything is typed — the input's own value takes the space. */
