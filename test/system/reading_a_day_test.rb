@@ -315,25 +315,16 @@ class ReadingADayTest < ApplicationSystemTestCase
     ])
   end
 
-  # An hour spent where you told the loop to aim is not an hour out of range,
-  # so the band's ceiling follows it (SPEC §8.3.5).
-  test "the target band rises under a temp target and drops back after it" do
+  # The band followed a temp target's ceiling for a while (SPEC §8.3.5). On the
+  # graph it read as a notch cut out of the plot, so the plot went back to the
+  # person's own range and the lane under it keeps the story.
+  test "a day full of adjustments draws the same one band as any other" do
     seed_adjustments
     visit day_path(@date)
 
-    bands = all("[data-chart='glucose'] rect[fill='var(--white)']", visible: :all)
-    tops = bands.map { it["y"].to_f }
-
-    assert_operator bands.length, :>, 1, "the band did not follow anything"
-    assert_operator tops.min, :<, tops.max, "no run of the band sits higher than the rest"
-    # Every run reaches the same floor: only the ceiling ever moves.
-    floors = bands.map { (it["y"].to_f + it["height"].to_f).round(1) }
-    assert_equal 1, floors.uniq.length, "the bottom of the band moved"
-
-    # And each raised run is drawn with an edge along its top.
-    edges = all("[data-chart='glucose'] line[stroke='var(--green-500)']", visible: :all)
-    assert_operator edges.length, :>, 0
-    assert_includes tops, edges.first["y1"].to_f
+    assert_selector ".adjust-lane__pill", minimum: 3, visible: :all
+    assert_selector "[data-chart='glucose'] rect[fill='var(--white)']", count: 1, visible: :all
+    assert_no_selector "[data-chart='glucose'] line[stroke='var(--green-500)']", visible: :all
   end
 
   test "a day with no adjustments draws the one band it always drew" do

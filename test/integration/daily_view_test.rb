@@ -350,6 +350,24 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select "[data-adjust-tip-metrics]", 1
   end
 
+  # The lane says what the loop was told to aim at; the plot does not. The band
+  # followed a temp target's ceiling for a while (SPEC §8.3.5) and a step with a
+  # dashed edge across the middle of the trace read worse than the thing it was
+  # correcting for.
+  test "a temp target moves nothing on the plot itself" do
+    seed_day(treatments: [
+      adjustment(minute: 600, duration: 60, label: "Walk", kind: "temp_target",
+                 target_low: 144.0, target_high: 144.0)
+    ])
+
+    get day_path(@date)
+
+    assert_select ".adjust-lane__pill", 1, "the lane still draws it"
+    assert_select ".chart--glucose rect[fill='var(--white)']", 1
+    assert_select ".chart--glucose rect[fill='var(--white)'][x=?][width=?]", "46", "954"
+    assert_select ".chart--glucose line[stroke='var(--green-500)']", 0
+  end
+
   # Absence of pills is the message: no lane element at all, and the hour
   # labels tuck up under the trace (Timeline.md §1, §6).
   test "a day with no adjustments has no lane and tucks its hour labels up" do
