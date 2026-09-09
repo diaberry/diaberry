@@ -14,21 +14,36 @@
 
   <span class="spacer"></span>
 
-  <% if share.action_label %>
-    <% if share.state == :expired %>
-      <%= button_to share.action_label, invite_share_path(share), class: "pill pill--sm",
-            form_class: "share-row__form" %>
-    <% else %>
-      <%= link_to share.action_label, profile_path(panel: share.id), class: "pill pill--sm" %>
+  <%# The right-hand side of the row goes as one: while the question is up, the
+      action and the ✕ step aside together and Cancel brings both back — the
+      design's `removing` / `notRemoving` pair. Two offers at once read as a
+      menu, and the ✕ beside "Turn this link off?" was a second way to ask the
+      same question. %>
+  <span class="share-row__actions" data-disclosure-target="swap">
+    <% if share.action_label %>
+      <% if share.state == :expired %>
+        <%= button_to share.action_label, invite_share_path(share), class: "pill pill--sm",
+              form_class: "share-row__form" %>
+      <% else %>
+        <%= link_to share.action_label, profile_path(panel: share.id), class: "pill pill--sm" %>
+      <% end %>
     <% end %>
-  <% end %>
+
+    <% if share.confirm_removal? %>
+      <button type="button" class="share-row__remove" data-disclosure-target="toggle"
+              data-action="disclosure#toggle" aria-expanded="false"
+              aria-label="Turn off <%= share.name %>">✕</button>
+    <% else %>
+      <%# Nothing still works, so there is nothing to confirm. %>
+      <%= button_to "✕", share_path(share), method: :delete, class: "share-row__remove",
+            form_class: "share-row__form", title: share.remove_title,
+            aria: { label: share.remove_title } %>
+    <% end %>
+  </span>
 
   <% if share.confirm_removal? %>
     <%# A row that still works asks first. The question is the design's, and it
         names what turning it off actually does: the next request gets nothing. %>
-    <button type="button" class="share-row__remove" data-disclosure-target="toggle"
-            data-action="disclosure#toggle" aria-expanded="false"
-            aria-label="Turn off <%= share.name %>">✕</button>
     <span class="share-row__confirm" data-disclosure-target="panel" hidden>
       Turn this link off?
       <%= button_to "Turn off", share_path(share), method: :delete,
@@ -36,10 +51,5 @@
             aria: { label: "Turn off #{share.name}" } %>
       <button type="button" class="link-button" data-action="disclosure#toggle">Cancel</button>
     </span>
-  <% else %>
-    <%# Nothing still works, so there is nothing to confirm. %>
-    <%= button_to "✕", share_path(share), method: :delete, class: "share-row__remove",
-          form_class: "share-row__form", title: share.remove_title,
-          aria: { label: share.remove_title } %>
   <% end %>
 </div>

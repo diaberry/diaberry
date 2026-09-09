@@ -170,6 +170,21 @@ class SharingTest < ActionDispatch::IntegrationTest
     assert_equal 0, RevealLink.count
   end
 
+  # The row's right side is one group, so the question can take its place:
+  # the ✕ inside it is a toggle, not a second form (SPEC §8.9).
+  test "a live row's action and cross are one group, with the question beside them" do
+    share, = Share.mint!(name: "Mum", kind: "person")
+    share.fetched!
+
+    get profile_path
+
+    assert_select ".share-row__actions[data-disclosure-target=swap]" do
+      assert_select "button.share-row__remove[data-disclosure-target=toggle]", text: "✕"
+    end
+    assert_select ".share-row__confirm[data-disclosure-target=panel][hidden]", 1
+    assert_select ".share-row__actions[hidden]", 0
+  end
+
   # Nothing under the buttons about where this install can be reached from: the
   # app could not tell a tailnet from a laptop, and said "tailnet" on both
   # (SPEC §8.9). The manual is where reachability is explained.

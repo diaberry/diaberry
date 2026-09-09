@@ -671,10 +671,10 @@ body{
 }
 .popover__title{font-size:var(--fs-13);color:var(--ink-400)}
 .popover__pills{display:flex;flex-wrap:wrap;gap:6px}
-.popover__foot{
-  display:flex;justify-content:flex-end;
-  border-top:var(--border-1) solid var(--border-hairline);padding-top:10px;
-}
+/* No rule above the button: the popover is 236px of one question, and a
+   divider across it made two panels of what is one — a maintainer decision. The
+   `.popover` gap is the spacing. */
+.popover__foot{display:flex;justify-content:flex-end}
 
 dialog.dialog{
   border:none;padding:0;background:transparent;max-width:none;max-height:none;
@@ -1317,6 +1317,8 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .share-row__name{font-size:var(--fs-15);color:var(--ink-800)}
 .share-row__state{align-items:center;gap:var(--space-2)}
 .share-row__form{display:inline-flex}
+/* The action and the ✕, as one group: the question replaces them both. */
+.share-row__actions{display:flex;align-items:center;gap:var(--space-2);flex:none}
 .share-row__remove{
   appearance:none;background:none;border:none;padding:4px 8px;cursor:pointer;
   color:var(--ink-400);font-size:var(--fs-15);line-height:1;

@@ -60,21 +60,49 @@ class SharingSystemTest < ApplicationSystemTestCase
     assert find(".share-composer input[type=submit]").disabled?, "whitespace is not a name"
   end
 
-  test "the cross on a live row asks and Cancel takes it back" do
+  # The question replaces the row's own buttons and Cancel puts them back — both
+  # of them, cross included. The cross used to come back blank: `disclosure`
+  # wrote its empty label over the glyph, so the row lost its ✕ until the page
+  # was reloaded.
+  test "the cross on a live row asks, and Cancel gives the row back whole" do
     share, = Share.mint!(name: "Mum", kind: "person")
     share.fetched!
 
     visit profile_path
 
     assert_no_selector ".share-row__confirm", visible: true
+    assert_equal "✕", find(".share-row__remove").text
+
     find(".share-row__remove").click
 
     assert_selector ".share-row__confirm", visible: true, text: "Turn this link off?"
+    # One question at a time: the row's own buttons are not offering anything
+    # underneath it.
+    assert_no_selector ".share-row__actions", visible: true
 
     click_on "Cancel"
 
     assert_no_selector ".share-row__confirm", visible: true
+    assert_selector ".share-row__actions", visible: true
+    assert_equal "✕", find(".share-row__remove").text, "the cross came back blank"
     assert_equal 1, Share.count
+  end
+
+  # The same, on a row that has a button beside its cross.
+  test "a row's action steps aside while the question is up" do
+    Share.mint!(name: "Kitchen tablet", kind: "device", icon: "tablet")
+
+    visit profile_path
+
+    assert_selector "a.pill", text: "See the address again"
+
+    find(".share-row__remove").click
+
+    assert_no_selector "a.pill", text: "See the address again"
+
+    click_on "Cancel"
+
+    assert_selector "a.pill", text: "See the address again"
   end
 
   # A phone held sideways is 390 px tall with the chrome on top of that, and a
