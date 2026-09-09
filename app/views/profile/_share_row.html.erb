@@ -21,11 +21,14 @@
       same question. %>
   <span class="share-row__actions" data-disclosure-target="swap">
     <% if share.action_label %>
+      <%# Both of these answer with the panel dialog, which is rendered at page
+          level rather than inside the frame this row sits in. %>
       <% if share.state == :expired %>
         <%= button_to share.action_label, invite_share_path(share), class: "pill pill--sm",
-              form_class: "share-row__form" %>
+              form_class: "share-row__form", data: { turbo_frame: "_top" } %>
       <% else %>
-        <%= link_to share.action_label, profile_path(panel: share.id), class: "pill pill--sm" %>
+        <%= link_to share.action_label, profile_path(panel: share.id), class: "pill pill--sm",
+              data: { turbo_frame: "_top" } %>
       <% end %>
     <% end %>
 

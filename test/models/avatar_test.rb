@@ -56,4 +56,19 @@ class AvatarTest < ActiveSupport::TestCase
 
     assert_nil Avatar.downscale(File.open(Rails.root.join("README.md"), "rb"))
   end
+
+  # The circle used to change colour on every keystroke, because the hash read
+  # the whole string. One letter, one colour (SPEC §7.1).
+  test "the colour follows the first letter, so typing a name does not change it" do
+    assert_equal Avatar.palette_class("A"), Avatar.palette_class("Anna")
+    assert_equal Avatar.palette_class("A"), Avatar.palette_class("Anna Molvik")
+    assert_equal Avatar.palette_class("anna"), Avatar.palette_class("Anna"),
+                 "the letter is taken from the initials, which are upcased"
+  end
+
+  test "different first letters land on different colours often enough to tell apart" do
+    tones = ("A".."Z").map { Avatar.palette_class(it) }
+
+    assert_operator tones.uniq.length, :>=, 10, "the palette is barely being used"
+  end
 end

@@ -1352,12 +1352,29 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .dot--expired{background:var(--coral-500)}
 .dot--dormant{background:var(--ink-300)}
 
-.share-composer{max-width:440px}
+.share-composer{max-width:560px}
 .share-composer__title{margin:0;font-size:var(--fs-15);font-weight:var(--fw-medium);color:var(--ink-800)}
-.share-composer__person{align-items:flex-end;gap:var(--space-3)}
-.share-composer__field{flex:1;min-width:0}
-.share-composer__preview{background:var(--tint-cool);border:1px solid var(--border-hairline);
-  color:var(--white)}
+.share-composer__label{font-size:var(--fs-13);color:var(--ink-500)}
+/* Circle, field and button on one line, the design's own row. */
+.share-composer__row{gap:10px}
+/* And the design's own field, which is not the app's big tint pill: 15px in a
+   rounded rectangle, so it stands 41px beside a 34px circle instead of 50px. */
+.share-composer__row .input{
+  flex:1;min-width:0;font-size:var(--fs-15);padding:10px 14px;
+  border-radius:var(--radius-md);background:var(--white);
+  border:var(--border-1) solid var(--border-strong);
+}
+.share-composer__row .input:focus{border-color:var(--green-400)}
+/* The empty circle is the tint one the design draws; the moment there are
+   initials in it, the palette class has to win. This rule used to paint the
+   tint unconditionally and it sits below `.who-*` in this file, so a filled
+   circle was white letters on near-white — the preview looked like a picture
+   that had failed to load, which is exactly what it was reported as. `:empty`
+   is the state itself: the controller writes the initials as text. */
+.share-composer__preview{color:var(--white)}
+.share-composer__preview:empty{
+  background:var(--tint-cool);border:var(--border-1) solid var(--border-hairline);
+}
 .share-composer__photo{cursor:pointer}
 
 .icon-tile{

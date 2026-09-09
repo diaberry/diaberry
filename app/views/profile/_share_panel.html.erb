@@ -13,7 +13,10 @@
           </span>
         </div>
         <span class="spacer"></span>
-        <%= link_to "✕", profile_path, class: "dialog__close", aria: { label: "Close" } %>
+        <%# Back to the section it was opened from, rather than the top of the
+            page (§8.9). %>
+        <%= link_to "✕", profile_path(anchor: "sharing"), class: "dialog__close",
+              aria: { label: "Close" } %>
       </div>
 
       <% if share.person? %>

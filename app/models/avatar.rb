@@ -79,8 +79,12 @@ module Avatar
       "#{first}#{last}".upcase
     end
 
+    # Keyed on the **first letter**, not the whole name: hashing the string
+    # meant the circle changed colour on every keystroke as a name was typed,
+    # and again the moment a surname was added — a maintainer decision. One letter,
+    # one colour, settled from the first character (SPEC §7.1).
     def palette_class(name)
-      PALETTE[hash_of(name) % PALETTE.length]
+      PALETTE[hash_of(initials(name)[0]) % PALETTE.length]
     end
 
     private

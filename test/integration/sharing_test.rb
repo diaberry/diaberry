@@ -284,12 +284,13 @@ class SharingTest < ActionDispatch::IntegrationTest
     assert_not_equal first.id, RevealLink.find_by(kind: "share_setup").id
   end
 
-  test "the panel closes back to the profile" do
+  # Back to the section it was opened from, not the top of a long page.
+  test "the panel closes back to the sharing section" do
     share, = Share.mint!(name: "Mum", kind: "person")
 
     get profile_path(panel: share.id)
 
-    assert_select "a.dialog__close[href=?]", profile_path
+    assert_select "a.dialog__close[href=?]", profile_path(anchor: "sharing")
   end
 
   test "Sidecar shows the prompt, never the list" do

@@ -38,6 +38,47 @@ class SharingSystemTest < ApplicationSystemTestCase
     end
   end
 
+  # The circle is the design's: an empty tint one until there is a name, then
+  # the initials in the palette colour — which used to be white letters on the
+  # tint, because the preview's own background outranked the palette class and
+  # sat below it in the stylesheet. It read as a picture that had not loaded.
+  test "the circle fills with the palette colour, and keeps it while you type" do
+    visit profile_path(add: "person")
+
+    empty = find(".share-composer__preview")
+    assert_equal "", empty.text
+    tint = preview_background
+
+    tones = "Anna Molvik".each_char.map do |character|
+      find("#share-name").send_keys(character)
+      find(".share-composer__preview")[:class][/who-[a-z]+/]
+    end
+
+    assert_equal 1, tones.compact.uniq.length,
+                 "the colour changed under the person typing: #{tones.uniq.inspect}"
+    assert_equal "AM", find(".share-composer__preview").text
+    assert_not_equal tint, preview_background, "the circle is still the empty tint one"
+  end
+
+  # Opening the composer and cancelling it are this section's own business, so
+  # the section is a frame and the page does not move for either (SPEC §8.9).
+  test "opening the composer leaves the page where it was" do
+    visit profile_path
+    scroll_to find("a", text: "Add a person")
+    before = page.evaluate_script("Math.round(window.scrollY)")
+    assert_operator before, :>, 200, "the buttons should be well down the page"
+
+    click_on "Add a person"
+
+    assert_selector ".share-composer"
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
+  end
+
+  def preview_background
+    page.evaluate_script(
+      "getComputedStyle(document.querySelector('.share-composer__preview')).backgroundColor")
+  end
+
   test "picking an icon changes the placeholder" do
     visit profile_path(add: "device")
 

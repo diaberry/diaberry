@@ -39,7 +39,9 @@ export default class extends Controller {
     const preview = this.previewTarget
     PALETTE.forEach((tone) => preview.classList.remove(tone))
     preview.textContent = initials(name)
-    if (name) preview.classList.add(PALETTE[hashOf(name) % PALETTE.length])
+    // The first letter, not the whole name: a hash of the string changed
+    // colour under the person typing, letter by letter.
+    if (name) preview.classList.add(PALETTE[hashOf(initials(name)[0]) % PALETTE.length])
   }
 }
 
@@ -50,8 +52,8 @@ function initials(name) {
   return `${parts[0][0]}${last}`.toUpperCase()
 }
 
-// The same hash as Avatar.hash_of, so a name gets the same colour before and
-// after it is saved.
+// The same hash as Avatar.hash_of, over the same first letter, so a name gets
+// the same colour before and after it is saved.
 function hashOf(name) {
   let hash = 0
   for (const character of name) hash = (hash * 31 + character.codePointAt(0)) % 9973
