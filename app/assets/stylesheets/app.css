@@ -110,10 +110,10 @@ body{
 }
 /* The current-page marker, for an avatar with no light behind it. Where there
    is a light, the light is the ring — see the note by the data-loop rules. */
-.avatar-button[aria-current="page"]:not([data-loop]){box-shadow:0 0 0 2px var(--green-500)}
+.avatar-button[aria-current="page"]:not([data-loop]){box-shadow:0 0 0 3px var(--green-500)}
 
-/* The loop light: 28 px avatar, a 3 px gap of the page's own colour, then a
-   2 px ring — 38 px outer, the same as the berry mark beside it (SPEC §7.2).
+/* The loop light: 28 px avatar, the button's 2 px of padding as the gap, then a
+   3 px ring — 38 px outer, the same as the berry mark beside it (SPEC §7.2).
    A data attribute, not an inline style: the CSP allows no style attribute. */
 /* The one line above the card. Butter, not coral: it has to be noticed once
    without shouting on every page it appears on (SPEC §7.2). */
@@ -142,9 +142,17 @@ body{
 .status-line__cta:hover{color:var(--text-link-hover)}
 
 .avatar-button--ring{position:relative}
-.avatar-button--ring[data-loop="green"]{box-shadow:0 0 0 3px var(--surface-page),0 0 0 5px var(--green-500)}
-.avatar-button--ring[data-loop="amber"]{box-shadow:0 0 0 3px var(--surface-page),0 0 0 5px var(--status-amber)}
-.avatar-button--ring[data-loop="red"]{box-shadow:0 0 0 3px var(--surface-page),0 0 0 5px var(--coral-500)}
+/* One ring, 3px, drawn on the button's own border box — 28px avatar, the 2px of
+   transparent padding above as the gap, 38px outer, which is the berry mark
+   beside it to the pixel. This used to be two shadows: 3px of `--surface-page`
+   and then 5px of the light's colour, i.e. a page-coloured spacer laid on top
+   of a gap the padding was already making. That drew a 2px ring at 5px of gap
+   and 42px outer — a thinner, floatier, bigger thing than the design's, and
+   bigger than the mark it is supposed to match (`Diaberry 2.0.dc.html`, the
+   header's `avatarRing`). */
+.avatar-button--ring[data-loop="green"]{box-shadow:0 0 0 3px var(--green-500)}
+.avatar-button--ring[data-loop="amber"]{box-shadow:0 0 0 3px var(--status-amber)}
+.avatar-button--ring[data-loop="red"]{box-shadow:0 0 0 3px var(--coral-500)}
 /* On the profile the ring and the current-page marker would stack; the light is
    the more useful of the two there, since the page itself says where you are.
    So the marker steps aside above rather than the ring being repainted here.
