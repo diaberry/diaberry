@@ -59,16 +59,4 @@ module ProfileHelper
   end
 
   def export_span = params[:span].presence_in(ExportController::SPANS.keys) || "90"
-
-  def export_range_sentence(holdings)
-    return "Nothing stored yet." if holdings[:days].zero?
-
-    if export_span == "all"
-      "Everything you have: #{number_with_delimiter holdings[:readings]} readings, " \
-        "#{l holdings[:first], format: '%-d %b %Y'} to #{l holdings[:last], format: '%-d %b %Y'}."
-    else
-      from = [ Current.today - (export_span.to_i - 1), holdings[:first] ].max
-      "From #{l from, format: '%-d %b %Y'} to #{l holdings[:last], format: '%-d %b %Y'}."
-    end
-  end
 end

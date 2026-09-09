@@ -5,6 +5,10 @@
     everything Diaberry holds, and a signed-in device someone else is holding
     should not be able to walk off with it (SPEC §6.1). data-turbo="false" so
     the browser takes the file rather than Turbo trying to render it. %>
+<%# Wrapped in a frame, like Patterns' hour-by-hour (SPEC §8.4.6): the span
+    chips change nothing outside this section, and a whole-page visit for one
+    threw you back to the top of a long page every time you picked a length. %>
+<%= turbo_frame_tag "export" do %>
 <div class="stack stack-4">
   <%= render "shared/section_rule", label: "Export my data" %>
 
@@ -32,11 +36,10 @@
       </div>
     <% end %>
   </div>
-  <%# Under the buttons, where it says what pressing one of them would fetch. %>
-  <span class="meta"><%= export_range_sentence(holdings) %></span>
   <span class="meta">
     The CSV is your readings, in <%= unit_label %>. The JSON is everything else
     too (treatments, tags, questions, visits and reports). Neither one carries
     your passkeys.
   </span>
 </div>
+<% end %>

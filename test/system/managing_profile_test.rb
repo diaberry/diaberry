@@ -181,13 +181,20 @@ class ManagingProfileTest < ApplicationSystemTestCase
 
   # The downloads are POSTs now, because each one carries a fresh assertion
   # (SPEC §6.1) — so the span rides on the form, not on an href.
-  test "the export span changes what the buttons will fetch" do
+  # A span changes nothing outside its own section, so it is a frame: a
+  # whole-page visit threw the page back to the top every time you picked a
+  # length, and this section is at the bottom of a long one (SPEC §8.8.6).
+  test "the export span changes what the buttons will fetch, without moving the page" do
     visit profile_path
+    scroll_to find(".chip", text: "Everything")
+    before = page.evaluate_script("Math.round(window.scrollY)")
+    assert_operator before, :>, 200, "the export section should be well down the page"
 
     click_on "2 weeks"
 
     assert_selector ".chip[aria-pressed=true]", text: "2 weeks"
     assert_selector "form[action*='span=14'] button", text: "Download CSV"
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
   end
 
   # The word says you meant it, the passkey says it is you, and the order of the
