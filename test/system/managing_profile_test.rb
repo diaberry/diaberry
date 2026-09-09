@@ -299,6 +299,137 @@ class ManagingProfileTest < ApplicationSystemTestCase
 
   # ---- where my data comes from ----------------------------------------
 
+  # Everything in this section answered with a whole-page visit, which threw the
+  # page to the top and shut the panel with it — so the way back to what you
+  # were doing was to scroll down and press Manage again (user report: "please dont
+  # scroll up cause there i need to go again down > manage.. bad!").
+  test "the panel stays open and the page stays put through its own actions" do
+    default_mode
+
+    visit profile_path(manage: 1)
+    scroll_to find(".source__apps")
+    before = page.evaluate_script("Math.round(window.scrollY)")
+    assert_operator before, :>, 200, "the panel should be well down the page"
+
+    # Each of these changes the panel's own height — a line of text arrives, or
+    # the whole shape of it does — and the browser's scroll anchoring shifts a
+    # few pixels to hold the content steady, which is the behaviour we want.
+    # What is being guarded against is a move of about 1,250: the top of the
+    # page, which is where every one of these used to land.
+    settled = 24
+
+    within(".source__apps") { click_on "Loop" }
+
+    assert_text "Now set up for Loop."
+    assert_selector ".source__panel", visible: true
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), settled,
+                    "changing the AID moved the page"
+
+    find("button[title='Give me a new password']").click
+    within(".source-field__confirm") { click_on "Replace" }
+
+    assert_text "This is a new password."
+    assert_selector ".source__panel", visible: true
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), settled,
+                    "a new password moved the page"
+
+    click_on "Read from a Nightscout instead"
+
+    assert_selector ".source__switch", text: "Connect Loop directly to Diaberry"
+    assert_selector ".source__panel", visible: true
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), settled,
+                    "switching mode moved the page"
+  end
+
+  # Green while it is open, and no hairline between the button and what it
+  # opened (user report: "its ugly").
+  test "Manage lights up while its panel is open, with no rule under it" do
+    default_mode
+    visit profile_path
+
+    toggle = find(".source__manage-toggle")
+    shut = background_of(".source__manage-toggle")
+
+    toggle.click
+
+    assert_selector ".source__panel", visible: true
+    # The pointer is still on the button after a click, and an open Manage
+    # darkens on hover like any other primary pill — so this steps off it first
+    # and then asks what colour it rests at.
+    find(".source__name").hover
+    assert_settles token_colour("--green-500"), ".source__manage-toggle"
+    assert_not_equal shut, background_of(".source__manage-toggle")
+    assert_equal "0px", page.evaluate_script(
+      "getComputedStyle(document.querySelector('.source__panel')).borderTopWidth")
+    # And one gap above the panel rather than two: with no rule to sit either
+    # side of, 16 and 16 left the status line stranded from its own fields
+    # (user report: "why address and trio here is so far from each other").
+    assert_equal "0px", page.evaluate_script(
+      "getComputedStyle(document.querySelector('.source__panel')).paddingTop")
+    assert_operator find(".source-field", match: :first).rect.y - find(".source__line").rect.y,
+                    :<, 60, "the first field is a long way under the line"
+  end
+
+  # The rotate button was `confirm-twice` on a bare glyph: that controller
+  # writes its question into a label target, a glyph declares none, so the first
+  # press armed the row and said nothing at all (user report: "why i have to click on
+  # refresh the token twice? ... you dont show any UI element saying click
+  # again"). It asks the way a share row asks now — the question in place of the
+  # button, with the way out beside it.
+  test "the new password asks the way a share row asks, and Cancel takes it back" do
+    default_mode
+    visit profile_path(manage: 1)
+
+    assert_no_selector ".source-field__confirm", visible: true
+
+    find("button[title='Give me a new password']").click
+
+    assert_selector ".source-field__confirm", visible: true, text: "Replace it?"
+    assert_selector ".source-field__confirm button", text: "Replace"
+    # One question at a time: the glyph steps aside while it is up.
+    assert_no_selector ".source-field__rotate [data-disclosure-target=swap]", visible: true
+    assert_no_text "This is a new password."
+
+    click_on "Cancel"
+
+    assert_no_selector ".source-field__confirm", visible: true
+    assert_selector "button[title='Give me a new password']", visible: true
+
+    find("button[title='Give me a new password']").click
+    within(".source-field__confirm") { click_on "Replace" }
+
+    assert_text "This is a new password. Nothing uploads until it is in your app."
+    assert_no_selector ".source-field__confirm", visible: true
+  end
+
+  # A pill transitions its background, so the first frame after the click is
+  # somewhere between the two colours. This waits for the one it lands on.
+  def assert_settles(expected, selector, within: 2)
+    deadline = Time.current + within
+    sleep 0.05 while background_of(selector) != expected && Time.current < deadline
+
+    assert_equal expected, background_of(selector)
+  end
+
+  def background_of(selector)
+    page.evaluate_script(
+      "getComputedStyle(document.querySelector(#{selector.to_json})).backgroundColor")
+  end
+
+  # The token's own value, resolved by the browser, so the test names the token
+  # rather than a hex triple that could drift from it.
+  def token_colour(name)
+    page.evaluate_script(<<~JS)
+      (() => { const probe = document.createElement("span");
+        probe.style.color = "var(#{name})";
+        document.body.append(probe);
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour; })()
+    JS
+  end
+
+
   test "Copy flips to Copied" do
     default_mode
 
@@ -316,8 +447,9 @@ class ManagingProfileTest < ApplicationSystemTestCase
     default_mode
 
     visit profile_path(manage: 1)
-    # Rotating is confirm-twice, like every other destructive button here.
-    2.times { find("button[title='Give me a new password']").click }
+    # Rotating asks first, like every other destructive button here.
+    find("button[title='Give me a new password']").click
+    within(".source-field__confirm") { click_on "Replace" }
 
     assert_text "This is a new password. Nothing uploads until it is in your app."
     password = find("[data-reveal-target=plain]", visible: :all).text(:all)

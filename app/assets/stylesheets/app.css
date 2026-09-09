@@ -1555,7 +1555,23 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .source__icon--waiting{color:var(--status-amber)}
 .source__icon--none{color:var(--coral-500)}
 
-.source__panel{margin-top:var(--space-4);padding-top:var(--space-4);border-top:1px solid var(--border-hairline)}
+/* No rule over the panel: the line above it already ends in the button that
+   opened it, and a hairline between the two made the panel look like a
+   different section (user report: "its ugly"). One gap rather than two, now that
+   there is no rule between them to sit either side of — 16 above the panel and
+   16 between its own rows, which is what every other section here uses. */
+.source__panel{margin-top:var(--space-4)}
+/* Green while the panel is open — the one control on this line, and what it
+   did is right underneath. Above `.pill:hover` on specificity, so a hover
+   cannot take the green back off. */
+.source__manage-toggle[aria-expanded="true"]{
+  background:var(--green-500);border-color:var(--green-500);color:var(--white);
+}
+.source__manage-toggle[aria-expanded="true"]:hover{
+  background:var(--green-700);border-color:var(--green-700);color:var(--white);
+}
+/* What just happened, said in the section it happened in. */
+.source__note{font-size:var(--fs-13);color:var(--green-700);text-wrap:pretty}
 .source__manage{max-width:440px}
 
 .source-field{display:grid;grid-template-columns:74px minmax(0,1fr) auto;align-items:center;
@@ -1568,6 +1584,15 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .source__value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   font-size:var(--fs-15);color:var(--ink-700);background:var(--tint-cool);
   border-radius:var(--radius-sm);padding:6px 10px}
+
+/* The question a glyph cannot ask, in the shape a share row asks it: the ↻
+   steps aside and the question takes its place, with the way out beside it
+   (§8.9). `confirm-twice` on a bare glyph armed the row and said nothing,
+   because it writes its question into a label target and a glyph declares
+   none. */
+.source-field__rotate{gap:var(--space-2)}
+.source-field__confirm{gap:var(--space-2)}
+.source-field__ask{font-size:var(--fs-13);color:var(--ink-500);white-space:nowrap}
 
 .icon-button{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;
   padding:0;border:1px solid var(--border-hairline);border-radius:var(--radius-pill);

@@ -7,8 +7,13 @@
 class UploadCredentialController < ApplicationController
   # Rotating is destructive - uploads stop until the new one is pasted in - so
   # a stuck finger cannot walk through a dozen passwords.
+  # In the panel, like everything else this controller answers: the section is
+  # a frame, and a frame render discards a page-level flash (§8.8.4).
   rate_limit to: 5, within: 1.minute, only: :update,
-             with: -> { redirect_to profile_path(manage: 1), alert: "Give it a minute." }
+             with: -> {
+               redirect_to profile_path(manage: 1),
+                           flash: { source_note: "Give it a minute." }
+             }
 
   # Called when a mode switch finds no credential, not by a button.
   def create

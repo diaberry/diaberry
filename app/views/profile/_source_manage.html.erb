@@ -3,6 +3,15 @@
     uploads to, or the address and token of the Nightscout we follow
     (SPEC §8.8.4). %>
 <div class="stack stack-4 source__manage">
+  <%# What just happened, in the section it happened in. These were page-level
+      flash notices, and this panel answers inside its own frame now — which
+      discards anything rendered outside it — so they were being written to a
+      part of the page the client throws away (§8.8.4, the tag library's
+      precedent in §8.8.3). %>
+  <% if flash[:source_note].present? %>
+    <span class="source__note" role="status"><%= flash[:source_note] %></span>
+  <% end %>
+
   <% if Current.user.default_mode? %>
     <div class="source-field">
       <span class="source-field__label">Address</span>
@@ -42,12 +51,31 @@
             </span>
           </button>
         <% end %>
-        <%= button_to "↻", upload_credential_path, method: :patch,
-              class: "icon-button", form_class: "source-field__form",
-              title: "Give me a new password",
-              data: { controller: "confirm-twice", confirm_twice_question_value: "Really?",
-                      confirm_twice_target: "button", action: "confirm-twice#guard" },
-              aria: { label: "Give me a new password" } %>
+        <%# Rotating stops every upload until the new password is pasted into the
+            app, so it asks first — in the shape a share row asks in (§8.9),
+            because that is the one place in this app where a press already
+            means "are you sure" and shows it. It used to be `confirm-twice` on
+            a bare glyph: that controller writes its question into a `label`
+            target, a glyph declares none, so the first press armed the button
+            silently and read as a button that did not work (user report: "why i
+            have to click on refresh the token twice?"). %>
+        <span class="row source-field__rotate" data-controller="disclosure">
+          <span data-disclosure-target="swap">
+            <button type="button" class="icon-button" data-disclosure-target="toggle"
+                    data-action="disclosure#toggle" aria-expanded="false"
+                    title="Give me a new password"
+                    aria-label="Give me a new password">↻</button>
+          </span>
+
+          <span class="row source-field__confirm" data-disclosure-target="panel" hidden>
+            <span class="source-field__ask">Replace it?</span>
+            <%= button_to "Replace", upload_credential_path, method: :patch,
+                  class: "pill pill--sm pill--danger", form_class: "source-field__form",
+                  aria: { label: "Give me a new password" } %>
+            <button type="button" class="link-button"
+                    data-action="disclosure#toggle">Cancel</button>
+          </span>
+        </span>
         <%# Only while the plaintext is here. The rest of the time there is
             nothing to copy - it is not stored (SPEC §6.6) - and a button that
             copied twelve bullets would be worse than no button. %>
@@ -66,8 +94,10 @@
 
     <div class="row row-wrap source__apps">
       <% User::AID_APPS.each do |app| %>
+        <%# `manage: 1` so the answer comes back with this panel still open:
+            the profile's own update redirects to whatever section asked. %>
         <%= button_to User::AID_LABELS[app], profile_path, method: :patch,
-              params: { user: { aid_app: app } },
+              params: { user: { aid_app: app }, manage: 1 },
               class: class_names("chip", "chip--on" => Current.user.aid_app == app),
               form_class: "chip-form" %>
       <% end %>
@@ -127,7 +157,7 @@
 
     <% if connection.persisted? %>
       <%= button_to "Refresh now", refresh_nightscout_connection_path, class: "pill",
-            data: { turbo_submits_with: "Refreshing…" } %>
+            params: { manage: 1 }, data: { turbo_submits_with: "Refreshing…" } %>
     <% end %>
 
     <% if backfill.present? && backfill[:state] == "running" %>

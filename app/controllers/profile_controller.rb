@@ -25,7 +25,7 @@ class ProfileController < ApplicationController
       # Buckets are mg/dL-canonical, so a unit change costs nothing. A range
       # change makes every aggregate stale.
       RecomputeDayStatsJob.perform_later if range_changed?
-      redirect_to profile_path, notice: notice_for
+      redirect_to profile_path(manage: params[:manage].presence), **said
     else
       @profile_error = Current.user.errors.full_messages.first
       Current.user.reload
@@ -120,6 +120,16 @@ class ProfileController < ApplicationController
 
   def range_changed?
     Current.user.previous_changes.key?("low_mgdl") || Current.user.previous_changes.key?("high_mgdl")
+  end
+
+  # Where the sentence goes. A section that answers inside its own frame — the
+  # AID chips, in "Where my data comes from" — cannot show a page-level flash,
+  # because a frame render discards everything outside its frame; so that one
+  # speaks in the panel it was pressed in (§8.8.4).
+  def said
+    return { flash: { source_note: notice_for } } if params[:manage].present?
+
+    { notice: notice_for }
   end
 
   def notice_for

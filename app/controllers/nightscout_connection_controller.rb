@@ -45,7 +45,9 @@ class NightscoutConnectionController < ApplicationController
       SyncNightscoutJob.perform_later("deep")
     end
 
-    redirect_to profile_path, notice: notice_for(result)
+    # Back into the Manage panel, with the sentence in it: this form lives in
+    # the source section's frame (§8.8.4).
+    redirect_to profile_path(manage: 1), flash: { source_note: notice_for(result) }
   end
 
   # "Check again" on the empty diary, and "Refresh now" in Profile. Both only
@@ -58,8 +60,8 @@ class NightscoutConnectionController < ApplicationController
   def refresh
     connection = Current.user.nightscout_connection
     if connection.nil?
-      redirect_to profile_path, alert: "There is no Nightscout site to check yet."
-      return
+      return redirect_to profile_path(manage: params[:manage].presence),
+                         **refused("There is no Nightscout site to check yet.")
     end
 
     connection.update!(consecutive_failures: 0)
@@ -70,10 +72,25 @@ class NightscoutConnectionController < ApplicationController
       SyncNightscoutJob.perform_later("deep")
     end
 
+    # From the panel, the answer belongs in the panel — and `redirect_back`
+    # inside a frame would come back to the page's own URL, with the panel shut.
+    if params[:manage].present?
+      return redirect_to profile_path(manage: 1),
+                         flash: { source_note: "Looking for new readings now." }
+    end
+
     redirect_back fallback_location: profile_path, notice: "Looking for new readings now."
   end
 
   private
+
+  # The empty diary's "Check again" has a page to say this on; the panel does
+  # not (§8.8.4).
+  def refused(message)
+    return { flash: { source_note: message } } if params[:manage].present?
+
+    { alert: message }
+  end
 
   def connection_params
     params.expect(nightscout_connection: [ :url, :api_secret ])

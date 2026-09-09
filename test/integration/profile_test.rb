@@ -110,7 +110,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
     get profile_path
 
     about = css_select(".meta").map(&:text).find { it.include?("Diaberry #{Diaberry::VERSION}.") }
-    assert_equal "Diaberry #{Diaberry::VERSION}. Manual Update Version", about.squish
+    assert_equal "Diaberry #{Diaberry::VERSION}. / Manual Update Version", about.squish
   end
 
   # The order the design asks for (SPEC §8.8). Asserted as an order rather than

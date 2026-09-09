@@ -28,7 +28,8 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
             params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
     end
 
-    assert_redirected_to profile_path
+    # Back into the Manage panel it was saved from (§8.8.4).
+    assert_redirected_to profile_path(manage: 1)
     connection = @user.reload.nightscout_connection
     assert_equal URL, connection.url
     assert_equal "secret", connection.api_secret
@@ -100,7 +101,7 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
     patch nightscout_connection_path,
           params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "" } }
 
-    assert_redirected_to profile_path
+    assert_redirected_to profile_path(manage: 1)
     assert_equal "keepme", @user.reload.nightscout_connection.api_secret
   end
 
@@ -110,7 +111,9 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
     patch nightscout_connection_path,
           params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
 
-    assert_match(/come back after 14 days/, flash[:notice])
+    # The sentence goes in the panel, not at the top of the page: the section
+    # answers inside its own frame (§8.8.4).
+    assert_match(/come back after 14 days/, flash[:source_note])
     assert @user.reload.nightscout_connection.empty_source
   end
 

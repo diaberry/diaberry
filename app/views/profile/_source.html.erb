@@ -2,7 +2,14 @@
     a person asks of this section - is my data getting in - and everything that
     is a credential or a setting lives behind Manage. The line is the same
     shape in both modes, because the question is. %>
-<div class="stack stack-4" id="source">
+<%# A frame, like the sharing section's and Export's (§8.9, §8.8.6). Everything
+    in here — a new password, the AID chips, saving a Nightscout, refreshing it,
+    switching mode — answered with a whole-page visit, which threw the page to
+    the top *and* closed the panel, so the way back to what you were doing was
+    to scroll down and press Manage again (a user report). The frame carries
+    the `#source` anchor, so a link from elsewhere still lands here. %>
+<%= turbo_frame_tag "source" do %>
+<div class="stack stack-4">
   <%= render "shared/section_rule", label: "Where my data comes from" %>
 
   <div class="source" data-controller="disclosure">
@@ -35,7 +42,10 @@
       <% end %>
 
       <span class="spacer"></span>
-      <button type="button" class="pill pill--sm" data-disclosure-target="toggle"
+      <%# Green while it is open: it is the one control on this line, and the
+          panel below it is what it did. %>
+      <button type="button" class="pill pill--sm source__manage-toggle"
+              data-disclosure-target="toggle"
               data-action="disclosure#toggle" aria-expanded="<%= open %>">Manage</button>
     </div>
 
@@ -46,3 +56,4 @@
     </div>
   </div>
 </div>
+<% end %>
