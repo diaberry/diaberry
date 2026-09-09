@@ -465,6 +465,7 @@ body{
 .tag-chip button{
   appearance:none;background:none;border:none;padding:0;cursor:pointer;
   color:var(--ink-400);font-size:var(--fs-11);line-height:1;flex:none;
+  display:inline-flex;align-items:center;justify-content:center;
 }
 .tag-chip--lg{padding:5px 12px;font-size:var(--fs-13)}
 
@@ -521,10 +522,14 @@ body{
   border:var(--border-1) solid transparent;border-radius:var(--radius-pill);padding:2px 0;
 }
 .day-cell--today .day-cell__date{border-color:var(--border-subtle);padding:2px 8px}
-.day-cell__tags{display:flex;flex-wrap:wrap;gap:4px;min-width:0;max-width:100%}
+/* `align-items:center` so the + box keeps its own 18px rather than being
+   stretched to the chip's height beside it. */
+.day-cell__tags{
+  display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0;max-width:100%;
+}
 /* Only a positioning box for the popover: the dashed square belongs to the
    button inside it, and drawing it here too gave the + two nested borders. */
-.day-cell__tag-add{position:relative;display:inline-flex}
+.day-cell__tag-add{position:relative;display:inline-flex;flex:none}
 .day-cell__foot{display:flex;flex-direction:column;align-items:stretch;gap:5px}
 .day-cell__tir{
   font-size:12px;color:var(--ink-400);font-weight:var(--fw-regular);line-height:1;
@@ -536,17 +541,29 @@ body{
 
 /* Tag controls only appear while the cell is hovered or its picker is open. */
 .tag-chip__form{display:contents}
+/* A square the width of its own text size, with the cross drawn in the middle
+   of it — see `shared/_cross`: as a character it came from a fallback font and
+   sat wherever that font put it. */
 .tag-chip__remove{
   appearance:none;background:none;border:none;padding:0;cursor:pointer;
   color:var(--ink-400);font-size:var(--fs-11);line-height:1;flex:none;
+  display:inline-flex;align-items:center;justify-content:center;
+  width:1em;height:1em;
 }
+.tag-chip__remove svg{display:block}
 .tag-chip__remove:hover{color:var(--ink-700)}
 
+/* 18x18, and the + is centred in it by the box rather than by a font's idea of
+   where a plus sign goes. It was `padding:1px 5px` on a line box the flex row
+   then stretched, so the glyph floated inside a dashed rectangle taller than it
+   was wide. */
 .day-cell__tag-button{
   appearance:none;background:none;border:1px dashed var(--border-strong);
-  border-radius:var(--radius-xs);padding:1px 5px;cursor:pointer;
-  color:var(--ink-400);font-size:var(--fs-11);line-height:1.4;
+  border-radius:var(--radius-xs);padding:0;cursor:pointer;color:var(--ink-400);
+  display:inline-flex;align-items:center;justify-content:center;
+  width:18px;height:18px;
 }
+.day-cell__tag-button svg{display:block}
 .day-cell__tag-button:hover{color:var(--ink-700);border-color:var(--ink-300)}
 
 .day-cell .tag-chip__remove,.day-cell .day-cell__tag-add{
@@ -2328,9 +2345,13 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 }
 .install-platform:has(#install-ios:checked) [data-platform="android"],
 .install-platform:has(#install-android:checked) [data-platform="ios"]{display:none}
-.install-platform:has(:focus-visible) .install-platform__tabs{
-  outline:2px solid var(--focus-ring);outline-offset:2px;
-}
+/* No focus ring around the pair. The switch is two `visually-hidden` radios,
+   and a radio matches `:focus-visible` when it is *clicked* as well as tabbed
+   to — the heuristic keeps the indicator for controls the arrow keys drive — so
+   this drew a violet outline round the tabs for anyone who simply tapped
+   "iPhone". Nothing is lost by taking it off: focus in a radio group sits on
+   the checked radio, the arrow keys move focus and the choice together, and the
+   white pill under the chosen tab is therefore where focus is. */
 .install-qr{border-radius:var(--radius-lg);display:block}
 .install-dialog__scan{
   font-size:var(--fs-13);color:var(--ink-400);text-align:center;text-wrap:pretty;

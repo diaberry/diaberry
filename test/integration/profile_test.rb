@@ -52,6 +52,20 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_select ".avatar-field__hint", text: "Remove photo"
   end
 
+  # Picking a value is the save, like every other setting on this page. The
+  # button was a second way to do the same thing (SPEC §8.8.2).
+  test "the target range has no Save button" do
+    get profile_path
+
+    assert_select "select[name='user[low_display]'][data-action*=?]", "auto-submit#submit"
+    assert_select "select[name='user[high_display]'][data-action*=?]", "auto-submit#submit"
+
+    form = css_select("form").find { it.css("select[name='user[low_display]']").any? }
+    assert_empty form.css("input[type=submit]"), "the range still has a Save"
+    # The two date popovers keep theirs: a half-typed date is not a date.
+    assert_select "input[type=submit][value=Save]", 2
+  end
+
   # A phone JPEG is commonly 5-15 MB, so the old five-megabyte wall refused
   # ordinary photos. What is stored is the downscale, not what was sent.
   test "an uploaded photo is stored as the small square, not the original" do

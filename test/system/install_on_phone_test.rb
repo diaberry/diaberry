@@ -45,6 +45,12 @@ class InstallOnPhoneTest < ApplicationSystemTestCase
     assert_selector ".install-steps[data-platform='android']", visible: true
     assert_no_selector ".install-steps[data-platform='ios']", visible: true
     assert_text "Tap the ⋮ menu in Chrome's toolbar"
+
+    # And no ring around the pair for having tapped it: a radio matches
+    # `:focus-visible` on a click as well as on a tab, so the rule that drew one
+    # drew it for everybody (SPEC §7.5).
+    assert_equal "none", page.evaluate_script(
+      "getComputedStyle(document.querySelector('.install-platform__tabs')).outlineStyle")
   end
 
   test "Done closes it and the banner is still there" do

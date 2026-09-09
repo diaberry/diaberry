@@ -23,9 +23,9 @@
       <% cell.tags.each do |name| %>
         <span class="tag-chip">
           <span><%= name %></span>
-          <%= button_to "✕", day_tags_path(tag_form_params(cell.date)), method: :delete,
+          <%= button_to day_tags_path(tag_form_params(cell.date)), method: :delete,
                 params: { name: name }, class: "tag-chip__remove", form_class: "tag-chip__form",
-                aria: { label: "Take #{name} off #{cell.weekday_title}" } %>
+                aria: { label: "Take #{name} off #{cell.weekday_title}" } do %><%= render "shared/cross" %><% end %>
         </span>
       <% end %>
 
@@ -33,8 +33,16 @@
           one — the design gates it on `hasTag`, and on hover, which is CSS
           here. A day's first tag comes from paint mode or from the day itself. %>
       <div class="day-cell__tag-add">
+        <%# Drawn like the ✕ beside it, and for the same reason: a glyph sits
+            where its font puts it, and this one has to sit in the middle of a
+            dashed box 18px across. %>
         <button type="button" class="day-cell__tag-button" data-action="popover#toggle"
-                aria-expanded="false" aria-label="Tag <%= cell.weekday_title %>">+</button>
+                aria-expanded="false" aria-label="Tag <%= cell.weekday_title %>">
+          <svg width="9" height="9" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+            <path d="M4.5 1v7M1 4.5h7" stroke="currentColor" stroke-width="1.3"
+                  stroke-linecap="round"/>
+          </svg>
+        </button>
       </div>
     </div>
   <% end %>

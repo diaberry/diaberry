@@ -16,8 +16,10 @@
             options_for_select(range_options(:high, user), Glucose::Units.display(user.high_mgdl, units: user.units)),
             class: "menu__button", data: { action: "change->auto-submit#submit" },
             aria: { label: "The top of your range" } %>
-      <span class="spacer"></span>
-      <%= form.submit "Save", class: "pill pill--sm" %>
+      <%# No Save: both selects submit on change (`auto-submit`), which is what
+          every other setting on this page does, and the controller enqueues the
+          recompute from the same request. The button was a second way to do
+          what picking a value had already done. %>
     </div>
   <% end %>
 

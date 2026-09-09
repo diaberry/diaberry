@@ -6,10 +6,10 @@
     <% library.each do |tag| %>
       <span class="tag-chip tag-chip--lg" data-controller="confirm-twice">
         <span data-confirm-twice-target="label"><%= tag.name %></span>
-        <%= button_to "✕", tag_path(tag), method: :delete, class: "tag-chip__remove",
+        <%= button_to tag_path(tag), method: :delete, class: "tag-chip__remove",
               form_class: "tag-chip__form",
               data: { confirm_twice_target: "button", action: "confirm-twice#guard" },
-              aria: { label: "Remove #{tag.name}" } %>
+              aria: { label: "Remove #{tag.name}" } do %><%= render "shared/cross" %><% end %>
       </span>
     <% end %>
     <% if library.empty? %>

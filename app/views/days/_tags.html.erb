@@ -3,9 +3,9 @@
   <% tags.each do |name| %>
     <span class="tag-chip tag-chip--lg">
       <span><%= name %></span>
-      <%= button_to "✕", day_tags_path(tag_form_params(date)), method: :delete,
+      <%= button_to day_tags_path(tag_form_params(date)), method: :delete,
             params: { name: name }, class: "tag-chip__remove", form_class: "tag-chip__form",
-            aria: { label: "Take #{name} off this day" } %>
+            aria: { label: "Take #{name} off this day" } do %><%= render "shared/cross" %><% end %>
     </span>
   <% end %>
 
