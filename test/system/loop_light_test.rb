@@ -64,6 +64,29 @@ class LoopLightSystemTest < ApplicationSystemTestCase
                      "red and green drew the same ring on the profile"
   end
 
+  # A gap needs a flex box to sit in: `.chip--loop` asked for one and `.chip`,
+  # further down the stylesheet and just as specific, kept the chip an
+  # inline-block — so the dot sat flush against the L of "Loop" (SPEC §7.2).
+  test "the chip's dot keeps clear of its sentence" do
+    visit profile_path
+
+    assert_selector ".chip--loop"
+
+    space = page.evaluate_script(<<~JS)
+      (() => {
+        const chip = document.querySelector(".chip--loop")
+        const dot = chip.querySelector(".dot")
+        const words = [ ...chip.childNodes ]
+          .find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())
+        const range = document.createRange()
+        range.selectNodeContents(words)
+        return Math.round(range.getBoundingClientRect().left - dot.getBoundingClientRect().right)
+      })()
+    JS
+
+    assert_operator space, :>=, 6, "the dot is touching the sentence"
+  end
+
   def ring_colour
     page.evaluate_script(
       "getComputedStyle(document.querySelector('.avatar-button')).boxShadow")

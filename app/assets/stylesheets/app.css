@@ -162,8 +162,13 @@ body{
 }
 .dwell__pop .dot{width:7px;height:7px;border-radius:var(--radius-pill);flex:none}
 
-.chip--loop{gap:var(--space-2);cursor:default}
-.chip--loop .dot,.dwell__pop .dot{display:inline-block}
+/* A `.chip` is an inline-block, and a gap on one of those does nothing at all:
+   the dot sat flush against the L of "Loop". Inline-flex is what the gap and
+   the dot's own `flex:none` below were written for — the popover beside this
+   has been one all along, which is why it never showed the bug.
+   Written `.chip.chip--loop`, because `.chip` sets `display` too and sits
+   further down the file, where at equal specificity it would win. */
+.chip.chip--loop{display:inline-flex;align-items:center;gap:var(--space-2);cursor:default}
 [data-loop="green"] > .dot,.dwell__pop .dot[data-loop="green"]{background:var(--green-500)}
 [data-loop="amber"] > .dot,.dwell__pop .dot[data-loop="amber"]{background:var(--status-amber)}
 [data-loop="red"] > .dot,.dwell__pop .dot[data-loop="red"]{background:var(--coral-500)}
