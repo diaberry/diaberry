@@ -7,13 +7,25 @@ require "test_helper"
 class Updater::StatusTest < ActiveSupport::TestCase
   test "no file at all means updates are manual" do
     Dir.mktmpdir do |dir|
-      assert_equal Updater::Status::MANUAL, Updater::Status.read(root: Pathname.new(dir)).line
+      status = Updater::Status.read(root: Pathname.new(dir))
+
+      assert_equal "Manual Update Version", status.line
+      assert_predicate status, :manual?
     end
   end
 
   test "a garbled file is tolerated silently" do
     with_status("this is not json {{{") do |status|
       assert_equal Updater::Status::MANUAL, status.line
+      assert_predicate status, :manual?
+    end
+  end
+
+  # `manual?` is what holds back the About line's "no update button, on
+  # purpose": an install nothing updates gets the label and nothing after it.
+  test "a status file from the updater is not manual" do
+    with_status({ checked_at: "2026-08-23T04:12:00Z", result: "up_to_date" }.to_json) do |status|
+      assert_not_predicate status, :manual?
     end
   end
 

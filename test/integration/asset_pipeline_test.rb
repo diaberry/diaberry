@@ -22,6 +22,23 @@ class AssetPipelineTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # A gap class nobody wrote is a stack with no gaps at all, and it says nothing
+  # about it: `.stack-5` was asked for by two views and defined by none, so the
+  # link pages' Done card stacked its tick, its headline and two sentences with
+  # nothing between them (user report: "the checkmark is too close to the text").
+  test "every stack utility the views ask for is one the stylesheet defines" do
+    css = Rails.root.join("app/assets/stylesheets/app.css").read
+    defined = css.scan(/\.stack-(\d+)\{/).flatten.to_set
+
+    asked = Dir[Rails.root.join("app/views/**/*.erb")].flat_map do |file|
+      File.read(file).scan(/\bstack-(\d+)\b/)
+    end.flatten.to_set
+
+    assert_equal Set.new, asked - defined,
+                 "views ask for gaps the stylesheet does not define: " \
+                 "#{(asked - defined).to_a.sort.join(', ')}"
+  end
+
   test "the vendored fonts are served, digested and as fonts" do
     %w[figtree-latin.woff2 figtree-latin-ext.woff2
        figtree-italic-latin.woff2 figtree-italic-latin-ext.woff2].each do |name|

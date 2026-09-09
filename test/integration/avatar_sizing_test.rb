@@ -31,6 +31,27 @@ class AvatarSizingTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The other half of that gap, and the one it took a person looking at an
+  # invite page to find: a size a *view* asks for that the stylesheet has never
+  # heard of. `.initials` is an inline-flex with a pill radius and no size of
+  # its own, so `initials--36` — which nothing defined — drew "M" as a tall
+  # narrow ellipse. The symmetry test below cannot see this: 36 was missing from
+  # both halves, so both halves agreed.
+  test "every size a view asks for is a size the stylesheet defines" do
+    css = Rails.root.join("app/assets/stylesheets/app.css").read
+    defined = css.scan(/\.initials--(\d+)\{/).flatten.to_set
+
+    asked = Dir[Rails.root.join("app/views/**/*.erb")].flat_map do |file|
+      File.read(file).scan(/(?:initials_avatar[^%]*?|avatar_for[^%]*?)size:\s*(\d+)/)
+    end.flatten.to_set
+    # The helper's own default, which no call site has to name.
+    asked << "34"
+
+    assert_equal Set.new, asked - defined,
+                 "views ask for avatar sizes the stylesheet does not define: " \
+                 "#{(asked - defined).to_a.sort.join(', ')}"
+  end
+
   # The two halves of `avatar_for` have to offer the same sizes: a size the
   # initials can draw but a photo cannot is exactly the bug above.
   test "every initials size has a photo size behind it" do

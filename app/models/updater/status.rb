@@ -14,7 +14,16 @@
 module Updater
   class Status
     FILE = "updater/status.json".freeze
-    MANUAL = "Updates are manual here — re-run the install script to adopt automatic ones.".freeze
+    # No file means no updater has ever run here: a bare `docker run`, or an
+    # install that said `--no-auto-update`. A label rather than a sentence
+    # (a maintainer decision) — the explanation it used to carry sent people back to
+    # the install script, which is the long way round when `diaberry-update
+    # --on` is the short one, and neither belongs on a line about what version
+    # this is.
+    MANUAL = "Manual Update Version".freeze
+    # The three a status file can say. Anything else — missing, garbled, a
+    # result from a future version — is manual.
+    RESULTS = %w[up_to_date updated_from update_failed].freeze
 
     def self.read(root: Rails.root.join("storage"))
       raw = JSON.parse(File.read(root.join(FILE)))
@@ -29,6 +38,11 @@ module Updater
       @detail = detail
       @checked_at = checked_at
     end
+
+    # Whether an update could have happened here at all. The About line's
+    # "no update button, on purpose" belongs to the installs where one could
+    # have: a manual install gets the label and nothing after it.
+    def manual? = !RESULTS.include?(@result)
 
     def line
       case @result

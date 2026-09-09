@@ -43,6 +43,7 @@ body{
 .stack-2{gap:var(--space-2)}
 .stack-3{gap:var(--space-3)}
 .stack-4{gap:var(--space-4)}
+.stack-5{gap:var(--space-5)}
 .stack-6{gap:var(--space-6)}
 .row{display:flex;align-items:center;gap:var(--space-3)}
 .row-wrap{flex-wrap:wrap}
@@ -964,6 +965,12 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .initials--24{width:24px;height:24px;font-size:9px}
 .initials--28{width:28px;height:28px;font-size:10px}
 .initials--34{width:34px;height:34px;font-size:12px}
+/* The invite page's avatar (`InitialsAvatar` at "md" there, hinted 36). Without
+   this the span had no width or height at all: `.initials` is an inline-flex
+   with a pill radius and no size of its own, so "M" drew as a tall narrow
+   ellipse — a size a view asks for and the stylesheet has never heard of is
+   invisible until someone looks at it. */
+.initials--36{width:36px;height:36px;font-size:13px}
 .initials--44{width:44px;height:44px;font-size:16px}
 .initials--48{width:48px;height:48px;font-size:17px}
 .initials--72{width:72px;height:72px;font-size:24px}
@@ -975,6 +982,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .photo--24{width:24px;height:24px}
 .photo--28{width:28px;height:28px}
 .photo--34{width:34px;height:34px}
+.photo--36{width:36px;height:36px}
 .photo--44{width:44px;height:44px}
 .photo--48{width:48px;height:48px}
 .photo--72{width:72px;height:72px}

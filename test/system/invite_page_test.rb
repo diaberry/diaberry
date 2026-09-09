@@ -116,12 +116,58 @@ class InvitePageTest < ApplicationSystemTestCase
     click_on "Show me what to do"
     grant_clipboard
 
-    all(".link-field").each { it.find("button").click }
+    take_both_credentials
 
     assert_selector "h1", text: "That's it."
     assert_equal 2, all(".link-card", visible: true).length
     assert_selector ".link-card--knowing .link-knowing__head", text: "Worth knowing"
     assert_equal 4, all(".link-card--knowing .link-knowing__item").length
+  end
+
+  # The name circle was drawing as a tall narrow ellipse: `initials--36` is a
+  # class no stylesheet defined, and `.initials` has no size of its own, so the
+  # span took the shape of the letter inside it (user report: "this looks still
+  # broken you see? the profile picture").
+  test "the name circle on the invite page is a circle" do
+    visit "/i/#{@token}"
+    click_on "Show me what to do"
+
+    avatar = find(".link-page__wholine .initials")
+    assert_in_delta 36, avatar.rect.width, 0.5
+    assert_in_delta avatar.rect.width, avatar.rect.height, 0.5, "an ellipse, not a circle"
+  end
+
+  # And the Done card had no gaps at all, for the same kind of reason: it asked
+  # for `stack-5`, which nothing defined, so the tick sat against the headline
+  # (user report: "the checkmark is too close to the text").
+  test "the Done card stacks with the design's own gap" do
+    visit "/i/#{@token}"
+    click_on "Show me what to do"
+    grant_clipboard
+
+    take_both_credentials
+    assert_selector "h1", text: "That's it."
+
+    assert_equal 20, page.evaluate_script(<<~JS)
+      (() => { const card = document.querySelector("[data-copy-sequence-target='done'] .link-card");
+        const tick = card.querySelector(".link-tick").getBoundingClientRect();
+        const title = card.querySelector(".link-page__title").getBoundingClientRect();
+        return Math.round(title.top - tick.bottom); })()
+    JS
+  end
+
+  # One green button at a time means the second one is disabled until the first
+  # has been taken, so the two clicks cannot be sent together: collecting both
+  # fields and clicking straight through hit a disabled button, which does
+  # nothing at all, and left the page on step two. `--waiting` going is the
+  # signal that the password has its turn, and Capybara waits for it.
+  def take_both_credentials
+    address, password = all(".link-field")
+
+    address.find("button").click
+    assert_no_selector ".link-field--waiting"
+
+    password.find("button").click
   end
 
   def font_size(selector)
