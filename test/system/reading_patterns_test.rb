@@ -408,7 +408,7 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     fill_in "experiment[text]", with: "splitting the dinner bolus 60/40"
     find("label.exp-chip", text: "evenings").click
     find("label.exp-chip", text: "1 month").click
-    click_on "Start watching"
+    click_on "Start experiment"
 
     assert_selector ".experiment-line", text: /Experiment started\./
     assert_no_selector ".experiment-line__link", text: "See it in Patterns"
@@ -437,7 +437,7 @@ class ReadingPatternsTest < ApplicationSystemTestCase
 
   test "an empty field cannot start a run" do
     visit patterns_path(experiment: "new")
-    click_on "Start watching"
+    click_on "Start experiment"
 
     assert_selector ".exp-form", wait: 5
     assert_equal 0, Experiment.count
@@ -481,7 +481,7 @@ class ReadingPatternsTest < ApplicationSystemTestCase
   test "the status line takes itself away" do
     visit patterns_path(experiment: "new")
     fill_in "experiment[text]", with: "a walk after dinner"
-    click_on "Start watching"
+    click_on "Start experiment"
 
     assert_selector ".experiment-line"
     # The two values the Stimulus controller reads are the two the CSS uses.
@@ -519,7 +519,7 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_match(/#experiments\z/, page.current_url)
 
     fill_in "experiment[text]", with: "lowering my overnight basal"
-    click_on "Start watching"
+    click_on "Start experiment"
 
     assert_selector ".experiment__badge", text: "EXPERIMENT RUNNING"
     run = Experiment.sole

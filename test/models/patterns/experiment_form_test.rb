@@ -20,7 +20,7 @@ class Patterns::ExperimentFormTest < ActiveSupport::TestCase
     assert_equal 14, form.days
     assert_not form.editing?
     assert_equal "What do you want to test?", form.label
-    assert_equal "Start watching", form.submit
+    assert_equal "Start experiment", form.submit
   end
 
   test "a door can pre-select the window and the length" do

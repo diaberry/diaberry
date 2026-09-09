@@ -64,7 +64,10 @@
   <% end %>
 
   <div class="exp-form__buttons">
-    <%= f.submit form.submit, class: "pill pill--primary" %>
+    <%# The design's own size for this button (9/20, 14.5px), not the app's hero
+        pill: beside "Keep this visit" on the appointment desk it read as a
+        different order of button altogether (user report: "its too big"). %>
+    <%= f.submit form.submit, class: "pill pill--primary exp-form__save" %>
     <%= link_to t("patterns.experiments.cancel"),
           (form.back == "appointment_desk" ? appointment_desk_path :
              patterns_path(patterns_params(experiment: (form.experiment&.id), edit: nil))),

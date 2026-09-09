@@ -54,6 +54,10 @@ class AppointmentsController < ApplicationController
 
   private
 
+  # Back with the form open under the note. Landing *on* it is the view's job
+  # (`into-view`, §7.3): an anchor here would never arrive, because a fragment
+  # is not sent to the server and fetch strips it from the redirect Turbo
+  # follows.
   def open_experiment(note)
     flash[:agreed_text] = note
     flash[:experiment_prefill] = first_sentence(note)

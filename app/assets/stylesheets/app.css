@@ -3273,6 +3273,9 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
   padding:11px 14px;background:var(--blob-butter);border-radius:var(--radius-md);
   font-size:14px;line-height:1.5;color:var(--ink-700);text-wrap:pretty}
 .exp-form__buttons{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+/* `Diaberry 3.0 Patterns.dc.html`: 9/20 at 14.5, semibold. The hero pill
+   (12/22 at 15) put it a size above every other green button on the page. */
+.exp-form__save{padding:9px 20px;font-size:14.5px;font-weight:var(--fw-semibold)}
 .exp-form__cancel{font-size:14px;color:var(--ink-400);text-decoration:none}
 .exp-form__promise{font-size:13px;color:var(--ink-300);text-wrap:pretty}
 
@@ -3395,4 +3398,4 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
 .keep-form__note:not(:placeholder-shown) ~ .keep-form__actions .keep-form__test{
   display:inline-block}
 .keep-form__test:hover{color:var(--ink-800)}
-.keep-form__experiment{margin-top:var(--space-3)}
+.keep-form__experiment{margin-top:var(--space-3);scroll-margin-top:96px}

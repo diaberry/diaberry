@@ -33,7 +33,11 @@
   <%# Inline, on this page: closing the loop should not cost a navigation away
       from the note you are still reading (SPEC §8.5). %>
   <% if experiment_form %>
-    <div class="keep-form__experiment">
+    <%# The card brings itself onto the screen: the press that opens it is a
+        whole-page visit, which lands on the tabs (SPEC §8.5). `scroll-margin`
+        keeps the last line of the note and the buttons above it in sight, so it
+        arrives with the thing it came from still readable. %>
+    <div class="keep-form__experiment" id="experiment-form" data-controller="into-view">
       <%= render "patterns/experiment_form", form: experiment_form %>
     </div>
   <% end %>

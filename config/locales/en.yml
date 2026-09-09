@@ -160,11 +160,11 @@ en:
       watch: "watch"
       for: "for"
       note_hint: "What made you try this? (optional)"
-      start_watching: "Start watching"
+      start_watching: "Start experiment"
       save_change: "Save the change"
       cancel: "Cancel"
       promise: "We will leave it alone until %{end}, then tell you what it did."
-      over_limit: "Three are already running. Overlapping changes make every verdict harder to trust."
+      over_limit: "Three experiments are already running. Overlapping changes make every verdict harder to trust."
 
       badges:
         running: "Experiment running"

@@ -406,13 +406,55 @@ class FilingVisitsTest < ApplicationSystemTestCase
     assert_equal 0, Appointment.count, "it is not a keep"
   end
 
+  # The note is 🔒, so this cannot be a link and has to be a submit — and a
+  # submit's answer is a whole-page visit, which landed on the tabs with the
+  # card it had just opened somewhere below the fold (user report: "the whole screen
+  # again scrolls to the very top... i cannot start creating experiment there").
+  test "Test what they told me lands on the form it opened" do
+    # Enough of a list to put the form under the fold: on a page that fits, an
+    # anchor has nothing to prove.
+    8.times { |n| Question.create!(text: "Question number #{n + 1}") }
+
+    visit appointment_desk_path
+    fill_in "agreed_text", with: "Try splitting the dinner bolus."
+    despite_a_document_swap { find("#test-what-they-said") }.click
+    despite_a_document_swap { assert_selector ".exp-form" }
+
+    # The card scrolls itself in, and smoothly, so this waits for it to settle
+    # rather than measuring the first frame of the journey.
+    settled = nil
+    deadline = Time.current + 3
+    loop do
+      here = page.evaluate_script("Math.round(window.scrollY)")
+      break if here == settled || Time.current > deadline
+
+      settled = here
+      sleep 0.1
+    end
+
+    assert_operator settled, :>, 100, "the page stayed at the top"
+
+    seen = page.evaluate_script(<<~JS)
+      (() => { const box = document.getElementById("experiment-form").getBoundingClientRect()
+        return { top: Math.round(box.top), fold: window.innerHeight } })()
+    JS
+
+    assert_operator seen["top"], :>=, 0, "the form is above the viewport"
+    assert_operator seen["top"], :<, seen["fold"] / 2,
+                    "the form is not in the top half of the screen"
+    # And the note it came from is still in sight above it.
+    assert_operator page.evaluate_script(
+      "Math.round(document.getElementById('test-what-they-said').getBoundingClientRect().top)"),
+                    :>=, 0, "the note and its buttons scrolled off"
+  end
+
   test "saving from the desk stays on the desk, with the way to Patterns" do
     visit appointment_desk_path
     fill_in "agreed_text", with: "Try splitting the dinner bolus."
     despite_a_document_swap { find("#test-what-they-said") }.click
     despite_a_document_swap { assert_selector ".exp-form" }
 
-    click_on "Start watching"
+    click_on "Start experiment"
 
     assert_selector ".experiment-line", text: /Experiment started\./
     assert_selector ".experiment-line__link", text: "See it in Patterns"

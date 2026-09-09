@@ -798,7 +798,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".exp-chip.is-on span", text: "the whole day"
     assert_select ".exp-chip.is-on span", text: "2 weeks"
     assert_select ".exp-chip", 9, "five windows and four lengths"
-    assert_select "input[type=submit][value=?]", "Start watching"
+    assert_select "input[type=submit][value=?]", "Start experiment"
     assert_select ".exp-form__promise", text: /We will leave it alone until .+, then tell you what it did\./
   end
 
@@ -994,7 +994,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     get patterns_path(experiment: "new")
     assert_select ".exp-form__warning",
-                  text: "Three are already running. Overlapping changes make every verdict harder to trust."
+                  text: "Three experiments are already running. Overlapping changes make every verdict harder to trust."
 
     assert_difference "Experiment.count", 1 do
       post experiments_path, params: { experiment: { text: "a fourth", window: "all", days: 14 } }
