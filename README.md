@@ -221,8 +221,11 @@ somewhere else with `DIABERRY_PENS_WAITLIST_URL`.
 Diaberry has **no passwords**. The only credential is a passkey, created during
 setup and stored on your device.
 
-**Register a second device.** It is the only way back in if you lose the first.
-Profile → My passkeys → Add a passkey.
+**Register a second passkey.** Profile → My passkeys → Add a passkey. If your
+passkeys sync — iCloud Keychain, Google Password Manager — the one you have is
+already on your other devices, and a second is insurance against losing the
+account they sync through. If they do not sync, it is the only way back in
+short of a recovery link over SSH.
 
 On a desktop browser Diaberry offers to put itself on your phone — a small card
 in the bottom-left corner, and the same thing permanently in Profile. Scanning

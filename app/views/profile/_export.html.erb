@@ -15,8 +15,6 @@
     <% end %>
   </div>
 
-  <span class="meta"><%= export_range_sentence(holdings) %></span>
-
   <div class="row row-wrap">
     <% { "CSV" => csv_export_path(span: export_span),
          "JSON" => json_export_path(span: export_span) }.each do |label, path| %>
@@ -34,10 +32,11 @@
       </div>
     <% end %>
   </div>
+  <%# Under the buttons, where it says what pressing one of them would fetch. %>
+  <span class="meta"><%= export_range_sentence(holdings) %></span>
   <span class="meta">
-    Your device will ask before either one downloads. The CSV is your readings,
-    in <%= unit_label %>. The JSON is everything else too — treatments, tags,
-    questions, visits and reports. Neither one carries your Nightscout secret or
+    The CSV is your readings, in <%= unit_label %>. The JSON is everything else
+    too (treatments, tags, questions, visits and reports). Neither one carries
     your passkeys.
   </span>
 </div>

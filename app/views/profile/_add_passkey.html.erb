@@ -8,5 +8,10 @@
           data: { webauthn_target: "button", action: "webauthn#start" } %>
   <% end %>
   <p class="field-error" hidden data-webauthn-target="error" role="alert"></p>
-  <p class="meta">A second device is the only way back in if you lose this one.</p>
+  <%# It was "the only way back in if you lose this one", which is not true of a
+      passkey that syncs: iCloud Keychain and Google Password Manager put the
+      one you already have on your other devices. What is true either way is
+      that another one is another way in. %>
+  <p class="meta">Another way back in if this device is lost. Passkeys that sync
+    may already be on your other devices.</p>
 </div>

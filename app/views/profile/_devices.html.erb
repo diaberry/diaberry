@@ -29,9 +29,6 @@
   <% if devices.length > 1 %>
     <div class="row row-wrap">
       <%= button_to "Sign out my other devices", devices_path, method: :delete, class: "pill" %>
-      <span class="meta">
-        Each one needs your passkey again. Your passkeys stay as they are.
-      </span>
     </div>
   <% end %>
 </div>
