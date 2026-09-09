@@ -1,7 +1,7 @@
 require "application_system_test_case"
 
-# The one surface with a single passkey behind it, so the prompt is alive
-# (SPEC §7.5).
+# Both surfaces, on an account no phone has signed into — which is what keeps
+# the prompt alive (SPEC §7.5).
 class InstallOnPhoneTest < ApplicationSystemTestCase
   setup do
     @user = create_user(timezone: "UTC")
@@ -74,12 +74,16 @@ class InstallOnPhoneTest < ApplicationSystemTestCase
     assert_no_selector ".install-banner"
   end
 
-  # "Add this to your phone" makes no sense read on the phone.
-  test "there is no banner on a phone" do
+  # "Add this to your phone" makes no sense read on the phone — neither surface
+  # shows there. The section used to, because only the banner had the rule.
+  test "neither surface shows on a phone" do
     resize_to PHONE
-    visit diary_path
 
+    visit diary_path
     assert_no_selector ".install-banner", visible: true
+
+    visit profile_path
+    assert_no_selector ".install-section", visible: true
   end
 
   test "the profile carries a section with no way to dismiss it" do
@@ -93,13 +97,28 @@ class InstallOnPhoneTest < ApplicationSystemTestCase
     assert_selector ".install-qr", visible: true
   end
 
-  test "a second device ends both of them" do
-    enrol_a_second_device
+  # A phone having signed in is the kill switch: the app is on a phone, which
+  # is the only thing either surface was asking for.
+  test "a phone signing in ends both of them" do
+    already_on_a_phone
 
     visit diary_path
     assert_no_selector ".install-banner", visible: :all
 
     visit profile_path
     assert_no_selector ".install-section", visible: :all
+  end
+
+  # And a second passkey does not, however much it looks like one: a synced
+  # keychain signs a phone in without ever creating one (SPEC §7.5).
+  test "a second passkey leaves both of them alone" do
+    add_a_passkey(@user, "Laptop")
+    add_a_passkey(@user, "Phone")
+
+    visit diary_path
+    assert_selector ".install-banner", visible: true
+
+    visit profile_path
+    assert_selector ".install-section", visible: true
   end
 end

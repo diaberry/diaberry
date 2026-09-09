@@ -59,17 +59,21 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
   # The install prompt is a fixed card in the bottom-left corner of every data
   # screen, and on a 1440x1000 window it lands over the bolus chart (SPEC §7.5).
-  # Both of its surfaces go for good once a second passkey says the app is
-  # already on another device, so a test about something else asks for that
-  # rather than clicking a card away it never wanted — and it exercises the real
-  # kill switch while it is there.
+  # Both of its surfaces go for good once a phone has signed in, so a test about
+  # something else says that rather than clicking a card away it never wanted —
+  # and it exercises the real kill switch while it is there.
   #
-  # Two passkeys is what "already on another device" means. Recovery sign-in
-  # leaves an account with none of them — that is what recovery is for — so
-  # this tops the account up rather than assuming a first one is there.
-  def enrol_a_second_device(user = @user)
-    add_a_passkey(user, "Laptop") if user.passkeys.none?
-    add_a_passkey(user, "Phone")
+  # Through `Device.open!` with an iPhone's user agent, so `DeviceName` names the
+  # row the way a real sign-in would. This used to enrol a second passkey, which
+  # was the old kill switch and is not one any more: a synced keychain signs a
+  # phone in without ever creating a second passkey (SPEC §7.5).
+  IPHONE_AGENT = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) " \
+                 "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+
+  def already_on_a_phone(user = @user)
+    Device.open!(user: user, request: ActionDispatch::Request.new(
+      "HTTP_USER_AGENT" => IPHONE_AGENT, "REMOTE_ADDR" => "127.0.0.1"
+    ))
   end
 
   def add_a_passkey(user, nickname)

@@ -97,11 +97,11 @@ class InstallPromptTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "enrolling a second passkey changes it too" do
+  test "a phone signing in changes it too" do
     get diary_path
     etag = response.headers["ETag"]
 
-    second_passkey!
+    phone_signs_in!
     get diary_path
 
     refute_equal etag, response.headers["ETag"]
@@ -109,8 +109,8 @@ class InstallPromptTest < ActionDispatch::IntegrationTest
 
   # ---- the kill switch ----------------------------------------------------
 
-  test "a second passkey ends both surfaces" do
-    second_passkey!
+  test "a phone signing in ends both surfaces" do
+    phone_signs_in!
 
     get diary_path
     assert_select ".install-banner", count: 0
@@ -119,19 +119,32 @@ class InstallPromptTest < ActionDispatch::IntegrationTest
     assert_select ".install-section", count: 0
   end
 
-  test "a second passkey beats a cookie that would have shown it" do
+  test "a phone beats a cookie that would have shown it" do
     get diary_path
     assert_select ".install-banner"
 
-    second_passkey!
+    phone_signs_in!
 
     get diary_path
     assert_select ".install-banner", count: 0
   end
 
-  # A second sign-in is not a second device — Safari and the home-screen app on
-  # one phone are already two `devices` rows (SPEC §3.2b).
-  test "a second signed-in device is not a second passkey" do
+  # The question that moved this off passkeys (user report: "what if you have iphone
+  # with the same passkey (cause you use icloud keychain)?"). Signing in with a
+  # passkey iCloud already holds stamps `last_used_at` and creates nothing, so
+  # counting passkeys left the prompt up for ever for most Apple users.
+  test "a second passkey is not a phone, and a synced one is not even that" do
+    second_passkey!
+
+    get diary_path
+    assert_select ".install-banner"
+
+    get profile_path
+    assert_select ".install-section__title", text: "Add Diaberry to your phone"
+  end
+
+  # And a laptop is not a phone either, however many times it signs in.
+  test "another desktop sign-in is not a phone" do
     open_session { |other| sign_in_with_passkey(on: other) }
 
     assert_operator @user.devices.count, :>, 1
@@ -167,6 +180,18 @@ class InstallPromptTest < ActionDispatch::IntegrationTest
   def assert_no_banner(message = nil)
     get diary_path
     assert_select ".install-banner", { count: 0 }, message
+  end
+
+  # Through `Device.open!`, so `DeviceName` reads the agent the way a real
+  # sign-in would rather than the row being named by hand.
+  def phone_signs_in!
+    Device.open!(user: @user, request: ActionDispatch::Request.new(
+      "HTTP_USER_AGENT" => "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) " \
+                           "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 " \
+                           "Mobile/15E148 Safari/604.1",
+      "REMOTE_ADDR" => "127.0.0.1"
+    ))
+    assert_equal [ "iPhone" ], @user.devices.pocket.pluck(:name)
   end
 
   def second_passkey!

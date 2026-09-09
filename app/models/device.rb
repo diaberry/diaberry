@@ -27,9 +27,15 @@ class Device < ApplicationRecord
   # Anything under this reads as now rather than as a number of minutes.
   ACTIVE_NOW = 2.minutes
 
+  # The names `DeviceName` gives a device you carry. One of these having signed
+  # in is what answers "Add Diaberry to your phone" (SPEC §7.5): the app is
+  # plainly on a phone, because a phone asked for a page.
+  POCKET = [ "iPhone", "iPad", "Android phone" ].freeze
+
   validates :name, presence: true
 
   scope :recent, -> { order(last_seen_at: :desc) }
+  scope :pocket, -> { where(name: POCKET) }
   scope :expired, -> { where(authenticated_at: ...MAX_AGE.ago) }
 
   # Everything the row knows about the request that opened it. Kept in one

@@ -10,7 +10,7 @@ class LoopLightSystemTest < ApplicationSystemTestCase
     Current.user = @user
     Tag.seed_library!
     seed_a_reading
-    enrol_a_second_device
+    already_on_a_phone
     sign_in_through_recovery
   end
 

@@ -6,7 +6,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     @user = create_user(aid_app: "trio")
     Current.user = @user
     Tag.seed_library!
-    enrol_a_second_device
+    already_on_a_phone
     sign_in_through_recovery
   end
 

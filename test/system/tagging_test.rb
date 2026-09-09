@@ -6,7 +6,7 @@ class TaggingTest < ApplicationSystemTestCase
     Current.user = @user
     Tag.seed_library!
     seed_days(20)
-    enrol_a_second_device
+    already_on_a_phone
     sign_in_through_recovery
   end
 

@@ -1,12 +1,21 @@
 # Who sees the "add Diaberry to your phone" prompt, and where (SPEC §7.5).
 module InstallHelper
-  # The point of both surfaces is to get the app onto a phone, so a second
-  # passkey ends them: enrolling one is what "I set it up on my other device"
-  # actually looks like. Not the `devices` table — that is one row per sign-in,
-  # and Safari plus the home-screen app on the same phone are already two
-  # (SPEC §3.2b).
+  # The point of both surfaces is to get the app onto a phone, so a phone
+  # signing in ends them: every sign-in opens a `devices` row that records what
+  # it was on, and a row named iPhone, iPad or Android phone is the app being
+  # on a phone rather than a proxy for it (SPEC §3.2b, §6.1).
+  #
+  # This counted passkeys until the maintainer asked the right question — "what if you
+  # have iphone with the same passkey (cause you use icloud keychain)?" A synced
+  # keychain makes that count wrong in both directions. Signing in on the phone
+  # with the passkey iCloud already holds creates no second passkey at all
+  # (`SessionsController` only stamps `last_used_at`), so the prompt would have
+  # stayed for ever for most Apple users; and a second passkey enrolled on a
+  # laptop ended a prompt about a phone the app had never been near. The
+  # passkeys section says as much in its own copy — "Passkeys that sync may
+  # already be on your other devices" — while this one line assumed otherwise.
   def install_prompt_wanted?
-    Current.user.present? && Current.user.passkeys.count < 2
+    Current.user.present? && Current.user.devices.pocket.none?
   end
 
   # The permanent section on the profile page. No X, no cadence: it is a way

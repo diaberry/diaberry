@@ -8,7 +8,7 @@ class SharingSystemTest < ApplicationSystemTestCase
     Tag.seed_library!
     UploadCredential.mint!(claimed: true)
     @user.update!(source_mode: "default", aid_app: "trio")
-    enrol_a_second_device
+    already_on_a_phone
     sign_in_through_recovery
   end
 

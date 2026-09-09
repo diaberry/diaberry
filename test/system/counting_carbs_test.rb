@@ -7,7 +7,7 @@ class CountingCarbsTest < ApplicationSystemTestCase
     Tag.seed_library!
     @date = Current.today - 2
     seed_the_day
-    enrol_a_second_device
+    already_on_a_phone
     sign_in_through_recovery
   end
 
