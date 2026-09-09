@@ -292,29 +292,32 @@ class SharingSystemTest < ApplicationSystemTestCase
   # redirect that carried the new share's id was a different URL from the one
   # the composer was on — so Turbo did what it does with an advance visit and
   # put the viewport back at the top of the page.
-  test "making a link leaves the page where it was" do
-    visit profile_path
+  test "making a link leaves the page where it was, either kind" do
+    [ [ "Add a device", "Spare phone", "Set up Spare phone" ],
+      [ "Add a person", "Mum", "Send Mum an invite" ] ].each do |button, name, title|
+      visit profile_path
 
-    scroll_to find("a", text: "Add a device")
-    click_on "Add a device"
-    assert_selector ".share-composer"
+      scroll_to find("a", text: button)
+      click_on button
+      assert_selector ".share-composer"
 
-    fill_in "share[name]", with: "Spare phone"
-    before = page.evaluate_script("Math.round(window.scrollY)")
-    assert_operator before, :>, 200, "the composer should be well down the page"
+      fill_in "share[name]", with: name
+      before = page.evaluate_script("Math.round(window.scrollY)")
+      assert_operator before, :>, 200, "the composer should be well down the page"
 
-    click_on "Make a link"
+      click_on "Make a link"
 
-    assert_selector ".share-panel__title", text: "Set up Spare phone"
-    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
-    assert_equal profile_path, URI.parse(page.current_url).request_uri
+      assert_selector ".share-panel__title", text: title
+      assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4, button
+      assert_equal profile_path, URI.parse(page.current_url).request_uri
 
-    # And closing it leaves the page there too, rather than coming back to an
-    # anchor by way of a whole-page render.
-    find("a.dialog__close").click
+      # And closing it leaves the page there too, rather than coming back to an
+      # anchor by way of a whole-page render.
+      find("a.dialog__close").click
 
-    assert_no_selector ".share-panel"
-    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
+      assert_no_selector ".share-panel"
+      assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4, button
+    end
   end
 
   # The row's own action answers with the same panel, in the same frame.

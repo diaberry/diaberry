@@ -71,4 +71,60 @@ class InvitePageTest < ApplicationSystemTestCase
                                     origin: page.server_url,
                                     permissions: [ "clipboardReadWrite", "clipboardSanitizedWrite" ])
   end
+
+  # The pages a link opens were a sketch of the design: one 420 card, the
+  # headline at 20px, and the credentials in the Nightscout card's 74px-label
+  # grid, which ellipsised the address (user report: "those ugly screens"). The card
+  # is the design's 560 now, and a field shows all of what it holds.
+  test "the card is the design's, and the credentials are not clipped" do
+    visit "/i/#{@token}"
+
+    card = find(".link-card")
+    assert_in_delta 560, card.rect.width, 1
+    assert_equal "40px", page.evaluate_script(
+      "getComputedStyle(document.querySelector('.link-card')).paddingLeft")
+    # The headline is the page, so it is bigger than the sentence under it.
+    assert_operator font_size(".link-page__title").to_f, :>, font_size(".invite__body").to_f
+
+    click_on "Show me what to do"
+
+    assert_equal 0, page.evaluate_script(<<~JS)
+      (() => Array.from(document.querySelectorAll(".link-field__value"))
+        .reduce((worst, e) => Math.max(worst, e.scrollWidth - e.clientWidth), 0))()
+    JS
+    assert_text @share.display_address
+  end
+
+  # The app names are links in a hairline list. They were tint pills, which is
+  # the shape this app uses for a thing you press, not for a list of names.
+  test "the app recommendations are a list, not pills" do
+    visit "/i/#{@token}"
+    click_on "Show me what to do"
+
+    assert_equal 3, all(".link-app").length
+    assert_equal "rgba(0, 0, 0, 0)", page.evaluate_script(
+      "getComputedStyle(document.querySelector('.link-app')).backgroundColor")
+    assert_equal "underline", page.evaluate_script(
+      "getComputedStyle(document.querySelector('.link-app__name')).textDecorationLine")
+  end
+
+  # Worth knowing is a card of its own with a dot against each line. Folded into
+  # the card above it under a hairline, its four notes read as conditions on the
+  # sentence that had just said the setup worked.
+  test "Worth knowing is its own card" do
+    visit "/i/#{@token}"
+    click_on "Show me what to do"
+    grant_clipboard
+
+    all(".link-field").each { it.find("button").click }
+
+    assert_selector "h1", text: "That's it."
+    assert_equal 2, all(".link-card", visible: true).length
+    assert_selector ".link-card--knowing .link-knowing__head", text: "Worth knowing"
+    assert_equal 4, all(".link-card--knowing .link-knowing__item").length
+  end
+
+  def font_size(selector)
+    page.evaluate_script("getComputedStyle(document.querySelector(#{selector.to_json})).fontSize")
+  end
 end

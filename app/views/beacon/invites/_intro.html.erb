@@ -1,15 +1,21 @@
-<%# Nothing here is a credential yet. A preview fetch by a messaging app sees
-    this page and learns nothing (SPEC §3.16). %>
-<%= render "shared/initials_avatar", name: name, size: 48, decorative: true %>
+<%# Nothing here is a credential. A preview fetch by a messaging app sees this
+    page and learns nothing (SPEC §3.16). %>
+<div class="link-card stack stack-6">
+  <%= render "shared/initials_avatar", name: name, size: 48, decorative: true %>
 
-<h1 class="link-page__title"><%= name %> asked you to look out for them.</h1>
+  <h1 class="link-page__title link-page__title--lead"><%= name %> asked you to look out for them.</h1>
 
-<p class="invite__body">You would see their glucose, their insulin and their carbs, on an app on your own phone. You cannot change any of it, and they can stop it whenever they like.</p>
+  <p class="invite__body">You would see their glucose, their insulin and their carbs, on an app on your own phone. You cannot change any of it, and they can stop it whenever they like.</p>
 
-<%# The token travels in the query string, where the log filter already
-    catches it - the middleware only rewrites the bare link path. %>
-<%= button_to "Show me what to do", reveal_invite_path(link_token: params[:link_token]),
-      class: "pill pill--primary",
-      form_class: "link-page__form" %>
+  <%# The button and the sentence under it go as one group: the sentence is the
+      condition on the press, not a footnote to the page. %>
+  <div class="stack stack-3">
+    <%# The token travels in the query string, where the log filter already
+        catches it - the middleware only rewrites the bare link path. %>
+    <%= button_to "Show me what to do", reveal_invite_path(link_token: params[:link_token]),
+          class: "pill pill--primary link-page__cta",
+          form_class: "link-page__form" %>
 
-<span class="meta invite__note">This page only opens once, so open it when you have your phone with you.</span>
+    <span class="meta invite__note">This page only opens once, so open it when you have your phone with you.</span>
+  </div>
+</div>

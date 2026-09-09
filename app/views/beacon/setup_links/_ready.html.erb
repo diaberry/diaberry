@@ -1,48 +1,57 @@
 <div data-controller="copy-sequence">
-<div class="stack stack-5" data-copy-sequence-target="steps">
-  <h1 class="link-page__title">Two things and you're done.</h1>
-
-  <p class="invite__body">Both of these come from Diaberry. Copy one, paste it, come back for the other.</p>
-
-  <div class="link-step stack stack-3">
-    <span class="link-step__head"><i class="link-step__number">1</i> Open <%= subject %> and find Nightscout</span>
-    <span class="link-crumbs"><%= crumbs %></span>
-    <span class="meta">If your app asks for anything beyond these two, leave it blank.</span>
-  </div>
-
-  <div class="link-step stack stack-3">
-    <span class="link-step__head"><i class="link-step__number">2</i> Paste these into it</span>
-
-    <%# One green button at a time, the same sequence the invite page uses. %>
-    <div class="link-field" data-copy-sequence-target="step">
-      <span class="link-field__label">Address</span>
-      <span class="link-field__value"><%= link.address.to_s.sub(%r{\Ahttps?://}, "") %></span>
-      <div data-controller="copy" data-copy-text-value="<%= link.address %>">
-        <button type="button" class="pill pill--primary pill--sm"
-                data-action="copy#copy copy-sequence#advance"
-                data-copy-sequence-target="button">
-          <span data-copy-target="label">Copy</span>
-        </button>
-      </div>
-      <span class="meta link-field__note">Your app calls this the Nightscout URL.</span>
+<div class="stack stack-4" data-copy-sequence-target="steps">
+  <div class="link-card stack link-card--steps">
+    <div class="stack link-page__head">
+      <h1 class="link-page__title">Two things and you're done.</h1>
+      <p class="invite__body invite__body--sm">Both of these come from Diaberry. Copy one, paste it, come back for the other.</p>
     </div>
 
-    <div class="link-field link-field--waiting" data-copy-sequence-target="step">
-      <span class="link-field__label">Password</span>
-      <span class="link-field__value"><%= link.password %></span>
-      <div data-controller="copy" data-copy-text-value="<%= link.password %>">
-        <button type="button" class="pill pill--sm" disabled
-                data-action="copy#copy copy-sequence#advance"
-                data-copy-sequence-target="button">
-          <span data-copy-target="label">Copy</span>
-        </button>
+    <div class="link-step stack stack-3">
+      <span class="link-step__head"><i class="link-step__number">1</i> Open <%= subject %> and find Nightscout</span>
+      <div class="link-step__body stack stack-3">
+        <span class="link-crumbs"><%= crumbs %></span>
+        <span class="meta link-step__note">If your app asks for anything beyond these two, leave it blank.</span>
       </div>
-      <span class="meta link-field__note">Often called the API secret, the token, or the URI secret.</span>
+    </div>
+
+    <div class="link-step stack stack-3">
+      <span class="link-step__head"><i class="link-step__number">2</i> Paste these into it</span>
+
+      <%# One green button at a time, the same sequence the invite page uses. %>
+      <div class="link-step__body stack link-step__fields">
+        <div class="link-field" data-copy-sequence-target="step">
+          <span class="link-field__label">Address</span>
+          <div class="link-field__row" data-controller="copy"
+               data-copy-text-value="<%= link.address %>">
+            <span class="link-field__value"><%= link.address.to_s.sub(%r{\Ahttps?://}, "") %></span>
+            <button type="button" class="pill pill--primary"
+                    data-action="copy#copy copy-sequence#advance"
+                    data-copy-sequence-target="button">
+              <span data-copy-target="label">Copy</span>
+            </button>
+          </div>
+          <span class="meta invite__note">Your app calls this the Nightscout URL.</span>
+        </div>
+
+        <div class="link-field link-field--waiting" data-copy-sequence-target="step">
+          <span class="link-field__label">Password</span>
+          <div class="link-field__row" data-controller="copy"
+               data-copy-text-value="<%= link.password %>">
+            <span class="link-field__value"><%= link.password %></span>
+            <button type="button" class="pill" disabled
+                    data-action="copy#copy copy-sequence#advance"
+                    data-copy-sequence-target="button">
+              <span data-copy-target="label">Copy</span>
+            </button>
+          </div>
+          <span class="meta invite__note">Often called the API secret, the token, or the URI secret.</span>
+        </div>
+      </div>
     </div>
   </div>
 </div>
 
-<div class="link-page__done stack stack-5" data-copy-sequence-target="done" hidden>
+<div class="stack stack-4" data-copy-sequence-target="done" hidden>
   <%= render "beacon/setup_links/done" %>
 </div>
 </div>

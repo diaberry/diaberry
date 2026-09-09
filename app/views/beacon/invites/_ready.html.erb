@@ -2,67 +2,75 @@
     this phone. The sentence about coming back has to be true - the grace is
     what makes it true (SPEC §3.16). %>
 <div data-controller="copy-sequence">
-<div class="link-page__who stack stack-5" data-copy-sequence-target="steps">
-  <div class="row link-page__wholine">
-    <%= render "shared/initials_avatar", name: name, size: 36, decorative: true %>
-    <span class="link-page__name"><%= name %></span>
-  </div>
+<div class="stack stack-4" data-copy-sequence-target="steps">
+  <div class="link-card stack link-card--steps">
+    <div class="stack link-page__head">
+      <div class="row link-page__wholine">
+        <%= render "shared/initials_avatar", name: name, size: 36, decorative: true %>
+        <span class="link-page__name"><%= name %></span>
+      </div>
 
-  <h1 class="link-page__title">Two things and you're done.</h1>
+      <h1 class="link-page__title">Two things and you're done.</h1>
 
-  <p class="invite__body">Go and get the app if you need to. You can come back to this page on this phone for the next 15 minutes, so nothing is lost.</p>
-  <span class="meta invite__note">This invite will expire in 15 min</span>
+      <p class="invite__body invite__body--sm">Go and get the app if you need to. You can come back to this page on this phone for the next 15 minutes, so nothing is lost.</p>
+      <span class="meta invite__note">This invite will expire in 15 min</span>
+    </div>
 
-  <div class="link-step stack stack-3">
-    <span class="link-step__head"><i class="link-step__number">1</i> Get an app that can follow them</span>
-    <div class="stack stack-2">
-      <% [ [ "Zukka", "iPhone", "https://apps.apple.com/us/app/zukka/id6743448282" ],
-           [ "Sweet Dreams", "iPhone", "https://apps.apple.com/us/app/sweet-dreams-sugar-tracker/id1644428422" ],
-           [ "Nightwatch", "Android", "https://play.google.com/store/apps/details?id=se.cornixit.nightwatch" ] ].each do |app, platform, url| %>
-        <%= link_to url, class: "row link-app", target: "_blank", rel: "noopener" do %>
-          <span class="link-app__name"><%= app %></span>
-          <span class="spacer"></span>
-          <span class="meta"><%= platform %></span>
+    <div class="link-step stack stack-3">
+      <span class="link-step__head"><i class="link-step__number">1</i> Get an app that can follow them</span>
+      <div class="link-step__body stack">
+        <% [ [ "Zukka", "iPhone", "https://apps.apple.com/us/app/zukka/id6743448282" ],
+             [ "Sweet Dreams", "iPhone", "https://apps.apple.com/us/app/sweet-dreams-sugar-tracker/id1644428422" ],
+             [ "Nightwatch", "Android", "https://play.google.com/store/apps/details?id=se.cornixit.nightwatch" ] ].each do |app, platform, url| %>
+          <%= link_to url, class: "row link-app", target: "_blank", rel: "noopener" do %>
+            <span class="link-app__name"><%= app %></span>
+            <span class="spacer"></span>
+            <span class="meta"><%= platform %></span>
+          <% end %>
         <% end %>
-      <% end %>
-    </div>
-    <span class="meta">These are the ones we have tried. But any other app that supports “Nightscout” should work well.</span>
-  </div>
-
-  <div class="link-step stack stack-3">
-    <span class="link-step__head"><i class="link-step__number">2</i> Paste these into it</span>
-
-    <%# One green button at a time: the address, then the password, then done.
-        Two green buttons side by side is two decisions where there is one. %>
-    <div class="link-field" data-copy-sequence-target="step">
-      <span class="link-field__label">Address</span>
-      <span class="invite__value link-field__value"><%= share.display_address %></span>
-      <div data-controller="copy" data-copy-text-value="<%= share.address %>">
-        <button type="button" class="pill pill--primary pill--sm"
-                data-action="copy#copy copy-sequence#advance"
-                data-copy-sequence-target="button">
-          <span data-copy-target="label">Copy</span>
-        </button>
+        <span class="meta link-step__note">These are the ones we have tried. But any other app that supports “Nightscout” should work well.</span>
       </div>
-      <span class="meta link-field__note">Your app may call this the Nightscout URL.</span>
     </div>
 
-    <div class="link-field link-field--waiting" data-copy-sequence-target="step">
-      <span class="link-field__label">Password</span>
-      <span class="invite__value link-field__value"><%= share.password %></span>
-      <div data-controller="copy" data-copy-text-value="<%= share.password %>">
-        <button type="button" class="pill pill--sm" disabled
-                data-action="copy#copy copy-sequence#advance"
-                data-copy-sequence-target="button">
-          <span data-copy-target="label">Copy</span>
-        </button>
+    <div class="link-step stack stack-3">
+      <span class="link-step__head"><i class="link-step__number">2</i> Paste these into it</span>
+
+      <%# One green button at a time: the address, then the password, then done.
+          Two green buttons side by side is two decisions where there is one. %>
+      <div class="link-step__body stack link-step__fields">
+        <div class="link-field" data-copy-sequence-target="step">
+          <span class="link-field__label">Address</span>
+          <div class="link-field__row" data-controller="copy"
+               data-copy-text-value="<%= share.address %>">
+            <span class="link-field__value"><%= share.display_address %></span>
+            <button type="button" class="pill pill--primary"
+                    data-action="copy#copy copy-sequence#advance"
+                    data-copy-sequence-target="button">
+              <span data-copy-target="label">Copy</span>
+            </button>
+          </div>
+          <span class="meta invite__note">Your app may call this the Nightscout URL.</span>
+        </div>
+
+        <div class="link-field link-field--waiting" data-copy-sequence-target="step">
+          <span class="link-field__label">Password</span>
+          <div class="link-field__row" data-controller="copy"
+               data-copy-text-value="<%= share.password %>">
+            <span class="link-field__value"><%= share.password %></span>
+            <button type="button" class="pill" disabled
+                    data-action="copy#copy copy-sequence#advance"
+                    data-copy-sequence-target="button">
+              <span data-copy-target="label">Copy</span>
+            </button>
+          </div>
+          <span class="meta invite__note">Often called the API secret, the token, or the URI secret.</span>
+        </div>
       </div>
-      <span class="meta link-field__note">Often called the API secret, the token, or the URI secret.</span>
     </div>
   </div>
 </div>
 
-<div class="link-page__done stack stack-5" data-copy-sequence-target="done" hidden>
+<div class="stack stack-4" data-copy-sequence-target="done" hidden>
   <%= render "beacon/invites/done", first: first %>
 </div>
 </div>

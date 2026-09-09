@@ -1157,50 +1157,112 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .status-dot[data-status="unreachable"]{background:var(--who-orange)}
 
 /* Where my data comes from: one line, and everything else behind Manage. */
-/* The pages a link opens: one card, centred, on a phone somebody else is
-   holding (SPEC §8.10). No app chrome - there is no account behind them. */
-.link-page{min-height:100dvh;display:flex;flex-direction:column;align-items:center;
-  justify-content:center;gap:var(--space-5);padding:32px 20px}
-.link-page__mark{display:flex;flex-direction:column;align-items:center;gap:var(--space-2)}
-.link-page__eyebrow{font-size:var(--fs-11);letter-spacing:.12em;color:var(--ink-400)}
-.link-page__card{width:100%;max-width:420px;background:var(--surface-card);
-  border-radius:var(--radius-card,20px);padding:28px 24px;box-shadow:var(--shadow-card,0 2px 14px rgba(60,50,40,.08))}
-.link-page__title{margin:0;font-size:var(--fs-20);line-height:1.25;color:var(--ink-800);text-wrap:pretty}
-.link-page__wholine{align-items:center;gap:var(--space-2)}
-.link-page__name{font-size:var(--fs-15);color:var(--ink-700)}
-.link-page__form{display:inline-flex}
-.link-page__tick{display:inline-flex}
-.invite__body{margin:0;color:var(--ink-500);text-wrap:pretty}
-.invite__note{display:block}
-.invite__reassure{display:block;padding-top:var(--space-3);border-top:1px solid var(--border-hairline)}
+/* The pages a link opens: the mark, then a column of cards, read on a phone
+   somebody else is holding (SPEC §8.10). No app chrome — there is no account
+   behind them. The design is `Diaberry Invite.dc.html`, and `/d/` and `/s/`
+   reuse the same shell with the owner as the reader, which is what that file
+   says to do.
 
-.link-step{padding-top:var(--space-4);border-top:1px solid var(--border-hairline)}
-.link-step__head{display:flex;align-items:center;gap:var(--space-2);font-size:var(--fs-15);
+   What was here was a sketch of it: one 420 card with 28px of padding, the
+   headline at 20px, body copy in caption grey, the credentials in the
+   Nightscout card's 74px-label grid with the address ellipsised, the app
+   recommendations as tint pills, and Worth knowing folded into the same card
+   under a hairline (user report: "those ugly screens"). */
+.link-page{
+  min-height:100dvh;display:flex;flex-direction:column;align-items:center;
+  padding:clamp(20px,5vw,56px) clamp(16px,5vw,24px) 80px;
+}
+/* A row, not a column: the berry and the word sit side by side. */
+.link-page__mark{display:flex;align-items:center;gap:9px;padding-bottom:clamp(24px,5vw,40px)}
+.link-page__eyebrow{font-size:var(--fs-13);letter-spacing:.06em;text-transform:uppercase;
+  color:var(--ink-400)}
+.link-page__column{
+  width:100%;max-width:560px;display:flex;flex-direction:column;gap:var(--space-4);
+}
+.link-card{
+  background:var(--surface-card);border-radius:var(--radius-page);
+  box-shadow:var(--shadow-card);padding:clamp(24px,5vw,40px);
+  animation:om-rise var(--dur-slow) var(--ease-out) both;
+}
+.link-card--knowing{padding:clamp(24px,5vw,32px)}
+/* The gaps the design gives each state's card, where no spacing token matches. */
+.link-card--steps{gap:28px}
+.link-card--closed{gap:18px}
+.link-page__head{gap:14px}
+.link-knowing{gap:14px}
+/* Between the two credentials, which are two groups rather than two rows. */
+.link-step__fields{gap:var(--space-5)}
+.link-step__note{padding-top:var(--space-3);line-height:1.65;text-wrap:pretty}
+.link-page__title{margin:0;font-size:clamp(24px,4.5vw,30px);font-weight:var(--fw-regular);
+  line-height:1.25;color:var(--ink-800);text-wrap:pretty}
+/* The headline that is the whole page: a size bigger, balanced, and held to a
+   measure so it breaks where a person would break it. */
+.link-page__title--lead{font-size:clamp(26px,5vw,32px);text-wrap:balance;max-width:22ch}
+/* A closed page's headline is a sentence, and it gets a sentence's leading. */
+.link-page__title--closed{line-height:1.3}
+.link-page__wholine{align-items:center;gap:var(--space-3)}
+.link-page__name{font-size:var(--fs-16);color:var(--ink-700)}
+.link-page__form{display:inline-flex;align-self:flex-start}
+.link-page__cta{padding:13px 28px;font-size:17px}
+/* The page's own voice, not a caption: 17px in ink-700. */
+.invite__body{margin:0;font-size:17px;line-height:1.65;color:var(--ink-700);text-wrap:pretty}
+/* Except where a headline and two notes are already stacked over the steps. */
+.invite__body--sm{font-size:var(--fs-15);color:var(--ink-500)}
+.invite__note,.invite__reassure{display:block;line-height:1.65;text-wrap:pretty}
+.link-tick{
+  width:44px;height:44px;border-radius:var(--radius-pill);background:var(--tint-mint);
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  color:var(--green-700);
+}
+
+.link-step__head{display:flex;align-items:center;gap:var(--space-3);font-size:17px;
   color:var(--ink-800)}
 .link-step__number{display:inline-flex;align-items:center;justify-content:center;
-  width:20px;height:20px;border-radius:var(--radius-pill);background:var(--tint-cool);
-  font-size:var(--fs-11);font-style:normal;color:var(--ink-500);flex:none}
-.link-app{align-items:center;gap:var(--space-2);padding:10px 12px;border-radius:var(--radius-md);
-  background:var(--tint-cool);text-decoration:none;color:var(--ink-800)}
-.link-app:hover{background:var(--surface-hover)}
+  width:24px;height:24px;border-radius:var(--radius-pill);background:var(--tint-cool);
+  font-size:var(--fs-13);font-weight:var(--fw-semibold);font-style:normal;
+  color:var(--ink-700);flex:none}
+/* Indented past the number, so a step's content belongs to it rather than
+   starting again at the card's edge. */
+.link-step__body{padding-left:36px}
+/* A list with hairlines between them, not a stack of tint pills: these are
+   links, and the design gives them nothing to sit inside. */
+.link-app{align-items:baseline;gap:14px;padding:11px 0;text-decoration:none}
+.link-app + .link-app{border-top:var(--border-1) solid var(--border-hairline)}
+.link-app__name{font-size:var(--fs-16);color:var(--green-700);
+  text-decoration:underline;text-underline-offset:2px}
 
-.link-field{display:grid;grid-template-columns:74px minmax(0,1fr) auto;align-items:center;
-  gap:var(--space-2) var(--space-3)}
-.link-field__label{font-size:var(--fs-13);color:var(--ink-400)}
-.link-field__value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  font-size:var(--fs-15);color:var(--ink-700);background:var(--tint-cool);
-  border-radius:var(--radius-sm);padding:6px 10px}
-.link-field__note{grid-column:2/-1}
+/* A credential in a block that shows all of it, its label above and its note
+   below — the share panel's `.share-field` with this page's own measurements. */
+.link-field{display:flex;flex-direction:column;gap:var(--space-2)}
+.link-field__label{font-size:var(--fs-13);color:var(--ink-500)}
+.link-field__row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.link-field__value{
+  flex:1;min-width:170px;background:var(--tint-cool);border-radius:var(--radius-md);
+  padding:12px 14px;font-size:var(--fs-15);color:var(--ink-800);word-break:break-all;
+}
+.link-field__row .pill{flex:none;padding:10px 22px;font-size:var(--fs-15)}
 /* Not yet its turn: readable, but plainly not the thing to press. */
 .link-field--waiting{opacity:.5}
-.link-field--taken .link-field__value{color:var(--ink-400)}
+.link-field--waiting .link-field__value{color:var(--ink-400)}
+/* Taken: the field goes quiet and its button stops being the green one, so
+   there is always exactly one thing to press. */
+.link-field--taken .link-field__label{color:var(--ink-400)}
+.link-field--taken .link-field__value{background:var(--surface-hover);color:var(--ink-400)}
+.link-field--taken .link-field__row .pill{color:var(--ink-400)}
 
-.link-crumbs{font-size:var(--fs-13);color:var(--ink-700);background:var(--tint-cool);
-  border-radius:var(--radius-sm);padding:8px 10px}
+.link-crumbs{font-size:var(--fs-15);color:var(--ink-700);background:var(--tint-cool);
+  border-radius:var(--radius-md);padding:12px 14px}
 .link-page__glyph{display:inline-flex}
 
-.link-knowing{padding-top:var(--space-4);border-top:1px solid var(--border-hairline)}
-.link-knowing__head{font-size:var(--fs-13);color:var(--ink-800)}
+/* Worth knowing is a card of its own, with a dot against each line. */
+.link-knowing__head{font-size:17px;color:var(--ink-800)}
+.link-knowing__item{display:flex;align-items:flex-start;gap:var(--space-3)}
+.link-knowing__dot{
+  width:6px;height:6px;border-radius:var(--radius-pill);background:var(--warm-300);
+  flex:none;margin-top:8px;
+}
+.link-knowing__text{font-size:var(--fs-15);line-height:1.65;color:var(--ink-700);
+  text-wrap:pretty}
 
 /* The wizard's choice cards, and the two panels that explain a dead end. */
 .choice{

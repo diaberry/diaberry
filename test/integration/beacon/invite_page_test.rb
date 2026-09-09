@@ -41,8 +41,8 @@ class Beacon::InvitePageTest < ActionDispatch::IntegrationTest
     follow_redirect!
 
     assert_select "h1", text: "Two things and you're done."
-    assert_select ".invite__value", text: @share.display_address
-    assert_select ".invite__value", text: @share.password
+    assert_select ".link-field__value", text: @share.display_address
+    assert_select ".link-field__value", text: @share.password
     assert_predicate @share.invite.reload, :revealed?
   end
 
@@ -53,7 +53,7 @@ class Beacon::InvitePageTest < ActionDispatch::IntegrationTest
     get "/i/#{@token}"
 
     assert_select "h1", text: "Two things and you're done."
-    assert_select ".invite__value", text: @share.display_address
+    assert_select ".link-field__value", text: @share.display_address
   end
 
   test "another browser reads used" do

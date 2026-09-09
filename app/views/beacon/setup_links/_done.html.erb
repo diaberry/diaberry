@@ -1,19 +1,28 @@
-<span class="link-page__tick" aria-hidden="true">
-  <svg viewBox="0 0 24 24" width="24" height="24" fill="none">
-    <path d="M5 12.5l4.5 4.5L19 7.5" stroke="var(--green-500)" stroke-width="2.4"
-          stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>
-</span>
+<div class="link-card stack stack-5">
+  <span class="link-tick" aria-hidden="true">
+    <svg viewBox="0 0 22 22" width="22" height="22" fill="none">
+      <path d="M5 11.6L9 15.4L17 7" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </span>
 
-<h1 class="link-page__title">That is everything <%= subject %> needs.</h1>
+  <h1 class="link-page__title">That is everything <%= subject %> needs.</h1>
 
-<p class="invite__body">Paste them in and turn Upload on. Your first reading should reach Diaberry within 5 to 15 minutes.</p>
-<span class="meta invite__note">You can close this page now.</span>
+  <p class="invite__body">Paste them in and turn Upload on. Your first reading should reach Diaberry within 5 to 15 minutes.</p>
+  <span class="meta invite__note">You can close this page now.</span>
+</div>
 
-<div class="link-knowing stack stack-3">
+<div class="link-card link-card--knowing stack link-knowing">
   <span class="link-knowing__head">Worth knowing</span>
-  <span class="meta">Your app keeps running exactly as it does now. Diaberry only receives what it sends.</span>
-  <span class="meta">Readings arrive within a few minutes of your app sending them. If your phone loses signal, they catch up afterwards.</span>
-  <span class="meta">Nothing Diaberry does can reach your pump. It reads, it never writes back.</span>
-  <span class="meta">Only one app at a time. If you switch to a different one later, make a new password in Diaberry and paste it there.</span>
+  <div class="stack stack-3">
+    <% [ "Your app keeps running exactly as it does now. Diaberry only receives what it sends.",
+         "Readings arrive within a few minutes of your app sending them. If your phone loses signal, they catch up afterwards.",
+         "Nothing Diaberry does can reach your pump. It reads, it never writes back.",
+         "Only one app at a time. If you switch to a different one later, make a new password in Diaberry and paste it there." ].each do |note| %>
+      <div class="link-knowing__item">
+        <span class="link-knowing__dot" aria-hidden="true"></span>
+        <span class="link-knowing__text"><%= note %></span>
+      </div>
+    <% end %>
+  </div>
 </div>
