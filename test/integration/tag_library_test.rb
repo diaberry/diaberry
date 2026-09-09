@@ -58,16 +58,24 @@ class TagLibraryTest < ActionDispatch::IntegrationTest
     end
 
     assert_redirected_to profile_path
-    assert_match(/off 3 days/, flash[:notice])
+    assert_nil flash[:notice], "the chip leaving is the answer (SPEC §8.8.3)"
     assert_equal 1, DayTag.count, "the other tag's days are untouched"
   end
 
-  test "deleting a tag that was never used says so quietly" do
+  # Neither half of the tag list announces itself: the list is on the screen
+  # you did it from, and it has already changed.
+  test "adding and deleting a tag both come back without a word" do
     sick = Tag.find_by!(name: "Sick")
 
     delete tag_path(sick)
 
-    assert_match(/is gone\./, flash[:notice])
+    assert_redirected_to profile_path
+    assert_nil flash[:notice]
+
+    post tags_path, params: { tag: { name: "Cycling" } }
+
+    assert_redirected_to profile_path
+    assert_nil flash[:notice]
   end
 
   test "a removed tag disappears from every day picker" do

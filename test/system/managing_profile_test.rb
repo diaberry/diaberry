@@ -182,39 +182,55 @@ class ManagingProfileTest < ApplicationSystemTestCase
   # The downloads are POSTs now, because each one carries a fresh assertion
   # (SPEC §6.1) — so the span rides on the form, not on an href.
   # Every form on this page redirects back to it, which Turbo treats as a page
-  # refresh — so the morph metas keep the scroll and the flash line both. Adding
-  # four tags used to mean scrolling down four times (SPEC §8.8).
-  test "adding a tag keeps the page where it was, and still says so" do
+  # refresh — so the morph metas leave the page where it was. Adding four tags
+  # used to mean scrolling down four times (SPEC §8.8), and neither half of the
+  # list says a word about itself (SPEC §8.8.3).
+  #
+  # Measured on the field's own position in the viewport rather than on
+  # `scrollY`: arming a chip widens it to "Really delete?", which can wrap the
+  # chip row and move everything under it — a layout shift that belongs to the
+  # label, not to the navigation, and one the browser's scroll anchoring then
+  # compensates for by changing `scrollY`.
+  test "adding and removing a tag leave the page where it was, and say nothing" do
     visit profile_path
-    field = find("input[placeholder='Add a tag']")
-    scroll_to field
-    before = page.evaluate_script("Math.round(window.scrollY)")
-    assert_operator before, :>, 200, "the tag field should be well down the page"
+    scroll_to find("input[placeholder='Add a tag']")
+    assert_operator page.evaluate_script("Math.round(window.scrollY)"), :>, 200,
+                    "the tag field should be well down the page"
+    before = field_y
 
-    field.set("Cycling")
+    find("input[placeholder='Add a tag']").set("Cycling")
     click_on "Add"
 
     assert_selector ".tag-chip", text: "Cycling"
-    assert_selector ".notice", text: /"Cycling" is in your list/
-    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
+    assert_no_selector ".notice"
+    assert_in_delta before, field_y, 4
 
     # And again, from where the first one left us.
     find("input[placeholder='Add a tag']").set("Swimming")
     click_on "Add"
 
     assert_selector ".tag-chip", text: "Swimming"
-    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
+    assert_in_delta before, field_y, 4
 
     # Taking one off is the same journey — a DELETE that redirects here — and it
     # also proves the armed state survives being morphed over: the class is the
     # state, so the second click is the one that removes it.
     find(".tag-chip", text: "Swimming").find(".tag-chip__remove").click
     assert_selector ".tag-chip.is-armed", text: "Really delete?"
+    armed = field_y
     find(".tag-chip.is-armed .tag-chip__remove").click
 
     assert_no_selector ".tag-chip", text: "Swimming"
-    assert_selector ".notice", text: /"Swimming" is gone/
-    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
+    assert_no_selector ".notice"
+    assert_in_delta armed, field_y, 4
+  end
+
+  # Where the tag field sits on the screen, which is what "the page did not
+  # move" means to the person typing in it.
+  def field_y
+    page.evaluate_script(
+      "Math.round(document.querySelector(\"input[placeholder='Add a tag']\")" \
+      ".getBoundingClientRect().top)")
   end
 
   # A span changes nothing outside its own section, so it is a frame: a
