@@ -189,8 +189,13 @@ class BuildingReportsTest < ApplicationSystemTestCase
     assert_no_selector ".archive-row.is-armed .archive-row__period", visible: true
     find(".archive-row.is-armed .archive-row__remove").click
 
-    assert_text "That report is gone."
+    # No notice: the row going is the answer, and the builder answers inside its
+    # own frame, which discards anything rendered outside it (§8.8.3's ruling).
+    assert_no_selector ".archive-row"
+    assert_no_text "That report is gone."
     assert_equal 0, Report.count
+    # And the builder is left as it was, rather than reset by the delete.
+    assert_selector ".preset--on .preset__title", text: "For my clinic"
   end
 
   private
@@ -237,5 +242,82 @@ class BuildingReportsTest < ApplicationSystemTestCase
       "(() => { const node = document.querySelector(#{selector.to_json}); " \
       "return node ? getComputedStyle(node).display : null })()"
     )
+  end
+
+  # Every link in the builder was a whole-page visit to a different URL, so the
+  # page went to the top for each one — and the panel shut with it whenever the
+  # sections happened to land back on a preset (user report: "the screen jumps to the
+  # top and closes the selector").
+  test "picking sections and presets leaves the page where it is" do
+    visit reports_path
+
+    click_on "Select what is included"
+    assert_selector ".disclosure__body", visible: true
+
+    scroll_to find(".toggle-row", match: :first)
+    before = page.evaluate_script("Math.round(window.scrollY)")
+    assert_operator before, :>, 60, "the list should be down the page"
+
+    # On, then off again — the second press lands the set back on the clinic
+    # preset exactly, which is the one that used to close the panel.
+    2.times do
+      find(".toggle-row", text: "Diary").find(".toggle").click
+
+      assert_selector ".disclosure__body", visible: true
+      assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 8
+    end
+
+    click_on "For me"
+
+    assert_selector ".preset--on .preset__title", text: "For me"
+    assert_selector ".disclosure__body", visible: true
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 8,
+                    "switching preset moved the page"
+  end
+
+  # The switch used to arrive flipped: a frame render replaces its children, so
+  # the transition was handed a new element already at its destination. Measured
+  # frame by frame, the knob moved 4.5 of its 18 pixels and then jumped.
+  test "the switch travels under the press instead of arriving flipped" do
+    visit reports_path(open: "1")
+
+    page.execute_script(<<~JS)
+      window.__travel = []
+      const tick = () => {
+        const knob = document.querySelector(".toggle-row:nth-child(3) .toggle span")
+        const box = knob && new DOMMatrix(getComputedStyle(knob).transform)
+        window.__travel.push(box ? Math.round(box.m41 * 10) / 10 : -1)
+        if (window.__travel.length < 40) requestAnimationFrame(tick)
+      }
+      document.querySelectorAll(".toggle").forEach((t) =>
+        t.addEventListener("click", () => requestAnimationFrame(tick)))
+    JS
+
+    find(".toggle-row", text: "Diary").find(".toggle").click
+
+    within(".toggle-row", text: "Diary") { assert_selector ".toggle--on" }
+
+    # The sampler runs for forty frames; reading it while it is still going
+    # measures Capybara's own speed rather than the switch's.
+    deadline = Time.current + 3
+    sleep 0.05 while page.evaluate_script("window.__travel.length") < 40 && Time.current < deadline
+    travel = page.evaluate_script("window.__travel")
+    between = travel.count { |x| x > 1 && x < 17 }
+    assert_operator between, :>=, 3, "the knob jumped rather than travelled: #{travel.inspect}"
+    assert_equal 18, travel.last, "and it ends where it was going"
+  end
+
+  # Nothing about the animation delays the link, which is the property the first
+  # attempt at this broke: it held the navigation back until the travel had
+  # finished, and Make report pressed inside that window made the report the
+  # server still believed in rather than the one on screen.
+  test "a switch and Make report pressed together agree with each other" do
+    visit reports_path(open: "1")
+
+    within(".toggle-row", text: "My details") { find(".toggle").click }
+    click_on "Make report"
+
+    assert_no_text "Date of birth"
+    assert_text "Time in ranges"
   end
 end

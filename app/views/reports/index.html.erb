@@ -7,19 +7,27 @@
   <div class="card" data-print="page">
     <%= render "shared/tabs", active: :reports %>
 
-    <div class="card__body view-rise stack stack-8" data-controller="disclosure"
-         data-disclosure-open-label-value="Select what is included"
-         data-disclosure-close-label-value="Hide what is included">
+    <div class="card__body view-rise">
+      <%# A frame, like every other section that answers in place (§8.9, §8.8.4,
+          §8.8.6). Every link in the builder — the two presets, each section
+          toggle, the way in and out of the list, and deleting a report — was a
+          whole-page visit to a different URL, so the page went to the top for
+          each one. The frame is inside `view-rise`, not around it: around it,
+          the card's entrance would replay on every toggle. %>
+      <%= turbo_frame_tag "report_builder", class: "stack stack-8" do %>
       <div class="stack stack-4">
         <%# The toggle sits up here with the heading; its panel is below the
-            presets, which is where the design keeps both. %>
+            presets, which is where the design keeps both. It is a link rather
+            than a piece of JavaScript state: the panel's own links navigate
+            this frame, so whether it is open has to live in the URL with
+            everything else the builder knows. %>
         <div class="row row-wrap">
           <span class="page-title">What do you need?</span>
           <span class="spacer"></span>
-          <button type="button" class="link-button" data-action="disclosure#toggle"
-                  data-disclosure-target="toggle" aria-expanded="<%= @preset == "custom" %>">
-            <%= @preset == "custom" ? "Hide what is included" : "Select what is included" %>
-          </button>
+          <%= link_to reports_path(builder_params(sections: @sections, open: !@open)),
+                class: "link-button", aria: { expanded: @open } do %>
+            <%= @open ? "Hide what is included" : "Select what is included" %>
+          <% end %>
         </div>
 
         <div class="preset-grid">
@@ -42,8 +50,7 @@
         </div>
       </div>
 
-      <div class="stack stack-2 disclosure__body" data-disclosure-target="panel"
-           <%= "hidden" unless @preset == "custom" %>>
+      <div class="stack stack-2 disclosure__body" <%= "hidden" unless @open %>>
           <% Report::SECTIONS.each do |section| %>
             <% on = @sections[section[:key]] %>
             <% blocked = section[:key] == "daily" && !@daily_allowed %>
@@ -57,9 +64,15 @@
               <% if blocked %>
                 <span class="toggle toggle--off" aria-disabled="true"><span></span></span>
               <% else %>
+                <%# A real link, so this works with no JavaScript at all — and
+                    with it, `toggle` flips the switch under the press and lets
+                    the travel finish before the frame goes and fetches itself
+                    (SPEC §8.7). %>
                 <%= link_to reports_path(builder_params(
                       sections: @sections.merge(section[:key] => !on))),
                       class: class_names("toggle", "toggle--on" => on),
+                      data: { controller: "toggle", action: "toggle#flip",
+                              toggle_key_value: section[:key] },
                       aria: { pressed: on, label: "#{on ? 'Leave out' : 'Include'} #{section[:title]}" } do %>
                   <span></span>
                 <% end %>
@@ -68,7 +81,10 @@
         <% end %>
       </div>
 
-      <%= form_with url: reports_path, class: "row row-wrap" do |form| %>
+      <%# Out of the frame: what comes back is the report itself, a page of its
+          own. %>
+      <%= form_with url: reports_path, class: "row row-wrap",
+            data: { turbo_frame: "_top" } do |form| %>
         <%= hidden_field_tag :length, @window.days %>
         <%= hidden_field_tag :start, (@window.start_date.iso8601 unless @window.current?) %>
         <% @sections.each do |key, on| %>
@@ -84,7 +100,10 @@
           <div class="stack stack-2">
             <% @made.each do |report| %>
               <div class="archive-row" data-controller="confirm-twice">
-                <%= link_to report_path(report), class: "archive-row__open" do %>
+                <%# Out of the frame: a made report is a page of its own, and a
+                    frame asked for one finds no `report_builder` in it. %>
+                <%= link_to report_path(report), class: "archive-row__open",
+                      data: { turbo_frame: "_top" } do %>
                   <span class="archive-row__date"><%= report.title %></span>
                   <span class="archive-row__period">
                     <%= report.window.label %> · made <%= l report.created_at.to_date, format: "%-d %b %Y" %>
@@ -92,7 +111,10 @@
                   <%# Empty until the ✕ is armed, as on a filed visit. %>
                   <span class="archive-row__ask" data-confirm-twice-target="label"></span>
                 <% end %>
+                <%# Carrying the builder's state, so deleting an old report leaves
+                    the one being built exactly as it was. %>
                 <%= button_to "✕", report_path(report), method: :delete,
+                      params: builder_params(sections: @sections),
                       class: "archive-row__remove", form_class: "ask-row__form",
                       data: { confirm_twice_target: "button", action: "confirm-twice#guard" },
                       aria: { label: "Delete #{report.title}" } %>
@@ -100,6 +122,7 @@
             <% end %>
           </div>
         </div>
+      <% end %>
       <% end %>
     </div>
   </div>

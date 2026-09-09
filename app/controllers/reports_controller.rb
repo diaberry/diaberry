@@ -9,6 +9,7 @@ class ReportsController < ApplicationController
   def index
     @sections = requested_sections
     @preset = Report.preset_for(@sections)
+    @open = panel_open?
     @made = Report.newest_first.to_a
     @daily_allowed = daily_allowed?
     render :index
@@ -33,6 +34,7 @@ class ReportsController < ApplicationController
     else
       @sections = sections
       @preset = "custom"
+      @open = true
       @made = Report.newest_first.to_a
       @daily_allowed = daily_allowed?
       flash.now[:alert] = report.errors.full_messages.first
@@ -44,9 +46,16 @@ class ReportsController < ApplicationController
     @document = Reports::Document.new(@report, user: Current.user)
   end
 
+  # Back to the builder as it was — the delete happens inside its frame, and a
+  # bare `reports_path` would answer with the builder reset to the clinic preset
+  # and the panel shut. No notice: the row is gone, which is the answer, and a
+  # frame render discards anything outside its frame anyway (§8.8.3's ruling).
   def destroy
     @report.destroy!
-    redirect_to reports_path, notice: "That report is gone."
+    redirect_to reports_path(@window.to_params.merge(
+      sections: requested_sections.select { |_, on| on }.keys.index_with { "1" },
+      open: params[:open]
+    ))
   end
 
   private
@@ -64,6 +73,15 @@ class ReportsController < ApplicationController
     sections["visit"] = true if params[:visit].present?
     sections = Report::PRESETS.fetch("clinic").merge("visit" => true) if sections.values.none?
     sections
+  end
+
+  # Whether the list of sections is showing. Explicit when the builder says so,
+  # and otherwise inferred from the preset — which is how someone arriving from
+  # Appointments, with the visit section already on, finds it open.
+  def panel_open?
+    return params[:open] == "1" if params.key?(:open)
+
+    @preset == "custom"
   end
 
   # A report with a page per day is not a document anyone reads at 90 days.

@@ -54,10 +54,43 @@ class ReportsTest < ActionDispatch::IntegrationTest
     get reports_path(sections: { "agp" => "1" })
 
     assert_select ".preset--on", 0
-    # The panel opens with the page, and its toggle says so.
+    # The panel opens with the page, and its toggle says so. The toggle is a
+    # link now, and whether the panel is open is a `?open=` on every link the
+    # builder draws — inferred from the preset only when nothing says (§8.7).
     assert_select ".disclosure__body:not([hidden])"
-    assert_select "[data-disclosure-target=toggle][aria-expanded=true]",
-                  text: "Hide what is included"
+    assert_select "a[aria-expanded=true]", text: "Hide what is included"
+  end
+
+  # It used to be inferred from the preset alone, so turning a section back on
+  # until the set matched a preset again shut the panel under the hand that was
+  # using it (a user report).
+  test "the panel stays open while the sections are being picked" do
+    on = Report::PRESETS["clinic"].select { |_, value| value }.keys.index_with { "1" }
+
+    get reports_path(sections: on, open: "1")
+
+    assert_select ".disclosure__body:not([hidden])"
+    assert_select "a[aria-expanded=true]", text: "Hide what is included"
+    # And every link in the builder carries that, because each one navigates
+    # the builder's own frame and the frame's URL is where the state lives.
+    assert_select ".preset[href*='open=1']", 2
+    assert_select ".toggle[href*='open=1']"
+  end
+
+  test "Hide what is included closes it, whatever the sections say" do
+    get reports_path(sections: { "agp" => "1" }, open: "0")
+
+    assert_select ".disclosure__body[hidden]"
+    assert_select "a[aria-expanded=false]", text: "Select what is included"
+  end
+
+  # The builder answers inside its own frame, so none of this moves the page.
+  test "the builder is a frame, and Make report leaves it" do
+    get reports_path
+
+    assert_select "turbo-frame#report_builder .preset-grid"
+    assert_select "turbo-frame#report_builder form[data-turbo-frame=_top] " \
+                  "input[type=submit][value='Make report']"
   end
 
   test "the six sections can each be toggled" do

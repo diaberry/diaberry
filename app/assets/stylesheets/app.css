@@ -2266,14 +2266,25 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .toggle{
   width:40px;height:22px;border-radius:var(--radius-pill);background:var(--warm-300);
   flex:none;display:flex;align-items:center;padding:2px;
+  /* How far the knob goes, named once: the CSS below moves it, and the
+     controller that carries the travel through a frame render reads it. */
+  --travel:18px;
   transition:background-color var(--dur-base) var(--ease-out);
 }
+/* The knob travels on `transform` rather than `margin-left`: the same distance,
+   off the layout and onto the compositor, and it can carry the squeeze below in
+   the same property. The two custom properties are what change; `transform` is
+   what transitions, because its computed value changes with them. */
 .toggle span{
   width:18px;height:18px;border-radius:var(--radius-pill);background:var(--white);
-  transition:margin-left var(--dur-base) var(--ease-out);
+  --knob:0;--squash:1;
+  transform:translateX(var(--knob)) scaleX(var(--squash));
+  transition:transform var(--dur-base) cubic-bezier(.22,.61,.36,1);
 }
 .toggle--on{background:var(--green-500)}
-.toggle--on span{margin-left:18px}
+.toggle--on span{--knob:var(--travel)}
+/* A squeeze under the finger, let go as it travels. */
+.toggle:active span{--squash:1.14}
 /* The report toggles are links carrying their state in the query string. The
    carbs toggle has to persist, so it is a real form — `display:contents` lets
    the button stay the flex child of the row that the link used to be. */
