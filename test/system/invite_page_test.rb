@@ -162,12 +162,29 @@ class InvitePageTest < ApplicationSystemTestCase
   # nothing at all, and left the page on step two. `--waiting` going is the
   # signal that the password has its turn, and Capybara waits for it.
   def take_both_credentials
+    # The card arrives on `om-rise`, six pixels of travel over --dur-slow, and a
+    # click sent while it is still moving lands where the button was rather than
+    # where it is — so it does nothing, the sequence never advances, and the
+    # password sits waiting for ever. It only showed in a full suite, where the
+    # machine is busy enough to widen the window.
+    assert_selector "h1", text: "Two things and you're done."
+    settle_animations
+
     address, password = all(".link-field")
 
     address.find("button").click
     assert_no_selector ".link-field--waiting"
 
     password.find("button").click
+  end
+
+  def settle_animations(within: 2)
+    deadline = Time.current + within
+    until page.evaluate_script("document.getAnimations().every((a) => a.playState !== 'running')")
+      break if Time.current > deadline
+
+      sleep 0.05
+    end
   end
 
   def font_size(selector)
