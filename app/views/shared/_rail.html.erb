@@ -10,28 +10,45 @@
       <button type="button" class="rail-tile__toggle" aria-expanded="false"
               data-collapse-target="toggle">
         Time in range
-        <span class="rail-tile__caret" data-collapse-target="caret" aria-hidden="true">▾</span>
+        <%# One chevron turned over, like the sheet's and the pattern rows'.
+            The two glyphs this replaced — ▾ and ▴ — are different sizes in the
+            vendored font, so the tile changed weight as well as direction. %>
+        <span class="rail-tile__caret" aria-hidden="true">
+          <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+            <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.4"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
       </button>
     </div>
 
-    <div class="rail-tile__body" data-collapse-target="collapsed">
-      <div class="rail-tile__big">
-        <b><%= rail.any? ? rail.tir : "—" %></b><span>% in target</span>
-        <%= render "shared/rail_chip", chip: rail.chip(:tir) if rail.chips? %>
-      </div>
-      <%= stacked_bar rail.tir_stack, height: 10, label: "Time in each range" %>
-    </div>
-
-    <div class="rail-tile__body" data-collapse-target="expanded" hidden>
-      <% rail.tir_rows.each do |row| %>
-        <div class="tir-row">
-          <span class="tir-row__range"><%= row[:range] %></span>
-          <span class="tir-row__track"><%= pill_bar row[:percent], row[:fill] %></span>
-          <span class="tir-row__pct tir--<%= row[:key] %>"><%= row[:percent] %></span>
-          <span class="tir-row__sign">%</span>
+    <%# At rest exactly one face is in the flow and the other is `hidden`, which
+        is what keeps the closed tile the height it has always been: the rail
+        stretches this tile, and a wrapper that could absorb that slack would
+        leave the big number at the top of a card of white. The fold between the
+        two heights is measured in the controller for the same reason. %>
+    <div class="rail-tile__panels" data-collapse-target="panels">
+      <div class="rail-tile__body rail-tile__body--collapsed"
+           data-collapse-target="collapsed">
+        <div class="rail-tile__big">
+          <b><%= rail.any? ? rail.tir : "—" %></b><span>% in target</span>
+          <%= render "shared/rail_chip", chip: rail.chip(:tir) if rail.chips? %>
         </div>
-      <% end %>
-      <span class="meta"><%= rail.range_footer %></span>
+        <%= stacked_bar rail.tir_stack, height: 10, label: "Time in each range" %>
+      </div>
+
+      <div class="rail-tile__body rail-tile__body--expanded"
+           data-collapse-target="expanded" hidden>
+        <% rail.tir_rows.each do |row| %>
+          <div class="tir-row">
+            <span class="tir-row__range"><%= row[:range] %></span>
+            <span class="tir-row__track"><%= pill_bar row[:percent], row[:fill] %></span>
+            <span class="tir-row__pct tir--<%= row[:key] %>"><%= row[:percent] %></span>
+            <span class="tir-row__sign">%</span>
+          </div>
+        <% end %>
+        <span class="meta"><%= rail.range_footer %></span>
+      </div>
     </div>
   </div>
 

@@ -296,10 +296,28 @@ class DiaryTest < ActionDispatch::IntegrationTest
                   "non-scaling-stroke", "round", minimum: 1
   end
 
-  test "the Time in range caret is the glyph the design uses" do
+  # One chevron for both directions: the ▾/▴ pair it replaced renders at two
+  # different sizes in the vendored font, so the tile changed weight as well as
+  # direction when it opened.
+  test "the Time in range caret is the same chevron the rest of the app turns" do
     get diary_path
 
-    assert_select ".rail-tile__caret", text: "▾"
+    assert_select ".rail-tile__caret svg path[d=?]", "M1 1l4.5 4.5L10 1"
+    assert_select ".rail-tile__caret", text: /[▾▴]/, count: 0
+  end
+
+  # The closed tile is the height of the one face in it. The breakdown is
+  # rendered but `hidden` — in the flow it would be handed the slack the rail
+  # gives this tile, and the card would end in white.
+  test "the closed Time in range tile has only its own face in the flow" do
+    seed_day(Current.today, Array.new(20) { 120 })
+    get diary_path
+
+    assert_select ".rail-tile--tir.is-open", 0
+    assert_select ".rail-tile__toggle[aria-expanded=false]"
+    assert_select ".rail-tile__panels > .rail-tile__body", 2
+    assert_select ".rail-tile__body--collapsed[hidden]", 0
+    assert_select ".rail-tile__body--expanded[hidden]", 1
   end
 
   # The + adds a *second* tag, so an untagged day has none — the design gates

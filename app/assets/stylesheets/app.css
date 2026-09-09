@@ -302,7 +302,15 @@ body{
   white-space:nowrap;display:flex;align-items:center;justify-content:space-between;
   gap:10px;width:100%;text-align:left;
 }
-.rail-tile--tir .rail-tile__caret{font-size:var(--fs-13);color:var(--ink-400);white-space:nowrap}
+/* One chevron, turned over when the tile is open — the same glyph and the same
+   turn as the sheet's sections and the pattern rows. */
+.rail-tile--tir .rail-tile__caret{
+  flex:none;width:12px;height:12px;display:inline-flex;align-items:center;
+  justify-content:center;color:var(--ink-400);
+  transition:transform var(--dur-slow) var(--ease-out);
+}
+.rail-tile--tir .rail-tile__caret svg{display:block}
+.rail-tile--tir.is-open .rail-tile__caret{transform:rotate(180deg)}
 /* Both of these grow with the rail, so their content sits in the middle rather
    than at the top with the slack below it. */
 .rail-tile--insulin{
@@ -311,19 +319,59 @@ body{
 }
 .rail-tile--insulin .rail-tile__head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
 .rail-tile__body{padding-top:16px;display:flex;flex-direction:column;gap:var(--space-3)}
-/* Only the panel that arrives on a click rises. The design animates the
-   collapsed body too, which on a server-rendered page means this one tile fades
-   in on every load while the rest of the rail is simply there — odd enough that
-   it reads as a bug. */
-.rail-tile__body[data-collapse-target="expanded"]{
-  animation:om-rise var(--dur-base) var(--ease-out) both;
-}
 
+/* The wrapper the fold animates, and nothing more: at rest it holds one face
+   and the other is `hidden`, so the closed tile is the height it always was.
+   Two rows of one grid at 1fr/0fr would have folded in CSS alone — and did, in
+   Chrome — but `fr` rows divide the *container's* height, and the rail stretches
+   this tile well past its content, so where that stretch reaches the wrapper
+   the visible face takes all of it: the big number at the top of the card and
+   150px of white under the bar. The height is measured in the controller
+   instead, which cannot be wrong about it. */
+/* `flex:none` and the centring are the two halves of that: the wrapper takes
+   its height from the face inside it and cannot grow into the tile's slack,
+   and if some engine hands it height anyway the face sits in the middle of it,
+   which is where the tile puts its content and where the design has it. */
+.rail-tile__panels{
+  display:flex;flex-direction:column;justify-content:center;flex:none;
+  position:relative;
+}
+/* Only while the fold runs: the face on its way out is out of the flow, so the
+   box measures the one coming, and both are clipped by the height the fold is
+   passing through. */
+.rail-tile__panels.is-folding{overflow:hidden}
+/* The face leaving goes first and goes alone — out inside --dur-fast — and the
+   face arriving is held at nothing until it has gone. Two faces of one tile at
+   half opacity each do not read as a fade: they read as double vision, a big
+   76% ghosted across the bands that say the same thing. The delay is why the
+   `both` fill matters on the rule below: before it elapses the arriving face
+   holds the start of its own fade, which is invisible. */
+.rail-tile__panels > .is-leaving{
+  position:absolute;top:0;left:0;right:0;pointer-events:none;
+  animation:om-fade var(--dur-fast) var(--ease-out) reverse both;
+}
+.rail-tile__panels.is-folding > :not(.is-leaving){
+  animation:om-fade var(--dur-base) var(--ease-out) var(--dur-fast) both;
+}
 /* The design's collapsed tile ends with a delta line that is always empty,
    which still leaves the flex gap under the bar. Without it this tile sits 12px
    shorter and the rail's flex distribution comes out different from the
    design's — 136/97/121 against 149/88/122. */
-.rail-tile--tir [data-collapse-target="collapsed"]{padding-bottom:12px}
+.rail-tile--tir .rail-tile__body--collapsed{padding-bottom:12px}
+/* Opening deals the five bands out rather than dropping them in one block. The
+   keyframes are the app's own rise; only the delays are new, and they start
+   where the face's own fade does — 120ms in, once the face leaving has gone.
+   Nothing animates on load: on a page the server has just rendered this face is
+   `hidden`, and an animation starts when the element does. */
+.rail-tile--tir.is-open .rail-tile__body--expanded > *{
+  animation:om-rise var(--dur-base) var(--ease-out) both;
+}
+.rail-tile--tir.is-open .rail-tile__body--expanded > :nth-child(1){animation-delay:120ms}
+.rail-tile--tir.is-open .rail-tile__body--expanded > :nth-child(2){animation-delay:145ms}
+.rail-tile--tir.is-open .rail-tile__body--expanded > :nth-child(3){animation-delay:170ms}
+.rail-tile--tir.is-open .rail-tile__body--expanded > :nth-child(4){animation-delay:195ms}
+.rail-tile--tir.is-open .rail-tile__body--expanded > :nth-child(5){animation-delay:220ms}
+.rail-tile--tir.is-open .rail-tile__body--expanded > :nth-child(6){animation-delay:245ms}
 .rail-tile__big{display:flex;align-items:baseline;gap:6px}
 .rail-tile__big b{font-size:38px;font-weight:var(--fw-semibold);color:var(--green-700);line-height:1}
 .rail-tile__big span{font-size:var(--fs-15);color:var(--ink-400)}

@@ -122,7 +122,44 @@ class DiaryCalendarTest < ApplicationSystemTestCase
 
     assert_selector ".tir-row", count: 5
     assert_selector ".meta", text: /mmol\/L · target/
+    # The face that folded away is gone from the tab order too, not just faded.
+    assert_no_selector ".rail-tile__big"
+    assert_selector ".rail-tile__toggle[aria-expanded=true]"
+
+    find(".rail-tile--tir").click
+
+    assert_selector ".rail-tile__big"
+    assert_no_selector ".tir-row"
   end
+  # The face leaving goes before the face arriving paints. Both at half opacity
+  # read as double vision rather than as a fade: a big 76% ghosted across the
+  # five bands that say the same thing.
+  test "the two faces of the tile are never on screen together" do
+    resize_to DESKTOP
+    visit diary_path
+    assert_selector ".rail-tile--tir .rail-tile__big b"
+
+    find(".rail-tile--tir").click
+
+    timings = page.evaluate_script(<<~JS)
+      (() => {
+        const ms = v => parseFloat(v) * (v.trim().endsWith("ms") ? 1 : 1000)
+        const leaving = document.querySelector(".rail-tile__panels > .is-leaving")
+        const arriving = document.querySelector(
+          ".rail-tile__panels > .rail-tile__body:not(.is-leaving)")
+        if (!leaving || !arriving) return null
+
+        const out = getComputedStyle(leaving), into = getComputedStyle(arriving)
+        return [ ms(out.animationDelay) + ms(out.animationDuration), ms(into.animationDelay) ]
+      })()
+    JS
+
+    assert_not_nil timings, "the fold was over before this could be read"
+    gone, arrives = timings
+    assert_operator arrives, :>=, gone,
+                    "the face arriving starts painting before the one leaving has gone"
+  end
+
   # Nothing in the rail animates on arrival. Animating the collapsed tile left
   # one card fading in on every load while the rest of the rail did not, which
   # read as a bug.
@@ -133,7 +170,7 @@ class DiaryCalendarTest < ApplicationSystemTestCase
     animations = page.evaluate_script(<<~JS)
       (() => {
         const name = s => getComputedStyle(document.querySelector(s)).animationName
-        return { body: name('.rail-tile--tir [data-collapse-target="collapsed"]'),
+        return { body: name('.rail-tile--tir .rail-tile__body--collapsed'),
                  tir: name('.rail-tile--tir .bar-svg'),
                  insulin: name('.rail-tile--insulin .bar-svg'),
                  cell: name('.day-cell .bar-svg') }
