@@ -28,10 +28,16 @@ class LiveRefreshTest < ActionDispatch::IntegrationTest
     assert_select "[data-live-refresh-interval-value='60000']", 1
   end
 
+  # Nothing polling: no timer, and none of the metas that would morph a tick
+  # into place. A page can carry the metas without the timer — the profile does,
+  # for its own forms (SPEC §8.8) — so the two are asserted apart.
   def assert_no_live_refresh
+    assert_select "[data-controller~=live-refresh]", 0
+  end
+
+  def assert_no_morph_metas
     assert_select "meta[name=turbo-refresh-method]", 0
     assert_select "meta[name=turbo-refresh-scroll]", 0
-    assert_select "[data-controller~=live-refresh]", 0
   end
 
   test "the diary refreshes itself every 60 seconds, morphed in place" do
@@ -63,6 +69,7 @@ class LiveRefreshTest < ActionDispatch::IntegrationTest
     assert_select ".empty-panel .page-title", text: "Fetching your readings"
     assert_select "[data-controller~=poll]", 1
     assert_no_live_refresh
+    assert_no_morph_metas
   end
 
   test "patterns does not poll" do
@@ -72,13 +79,20 @@ class LiveRefreshTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_no_live_refresh
+    assert_no_morph_metas
   end
 
-  test "the profile does not poll" do
+  # No timer here — nothing on this page goes stale on its own. It does carry
+  # the morph metas, for its own forms: every section redirects back to this
+  # address, and a replaced document put you at the top of a long page each time
+  # (SPEC §8.8).
+  test "the profile does not poll, but does morph its own refreshes" do
     get profile_path
 
     assert_response :success
     assert_no_live_refresh
+    assert_select "meta[name=turbo-refresh-method][content=morph]", 1
+    assert_select "meta[name=turbo-refresh-scroll][content=preserve]", 1
   end
 
   # The 304 is what a tick lands on when nothing has moved: no render, two

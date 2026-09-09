@@ -19,6 +19,15 @@ export default class extends Controller {
     }
     this.dialog.addEventListener("cancel", this.onCancel)
 
+    // A page that morphs patches this element instead of replacing it, and a
+    // modal left in the browser's top layer keeps the rest of the document
+    // inert — the page looks normal and nothing on it can be clicked. So a
+    // render closes it first, which is what a full replacement always did
+    // (SPEC §8.8). Frame renders are not this event, and the live refresh skips
+    // a tick while a dialog is open, so neither disturbs one.
+    this.onRender = () => { if (this.dialog.open) this.dialog.close() }
+    document.addEventListener("turbo:before-render", this.onRender)
+
     // A dialog rendered with `open` is not modal until it is shown as one.
     if (this.dialog.open && !this.dialog.dataset.modalShown) {
       this.dialog.dataset.modalShown = "true"
@@ -31,6 +40,7 @@ export default class extends Controller {
 
   disconnect() {
     this.dialog.removeEventListener("cancel", this.onCancel)
+    document.removeEventListener("turbo:before-render", this.onRender)
   }
 
   open(event) {

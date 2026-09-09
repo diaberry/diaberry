@@ -1,4 +1,15 @@
 <% content_for :title, "Profile" %>
+<%# Every section here answers a press by redirecting back to this same address
+    — adding a tag, switching units, nudging the range, taking a photo off —
+    which Turbo treats as a page refresh. Without these it replaced the whole
+    document for each one and put you back at the top: adding four tags meant
+    scrolling down four times. A morph patches what changed, keeps the scroll
+    and the flash line both, and leaves the view's entrance animation alone. The
+    same pair the onboarding steps and the two live screens carry (SPEC §8.8). %>
+<% content_for :head do %>
+  <meta name="turbo-refresh-method" content="morph">
+  <meta name="turbo-refresh-scroll" content="preserve">
+<% end %>
 <% content_for :header_left do %>
   <%= link_to root_path, class: "pill" do %>
     <span class="pill__chevron" aria-hidden="true">‹</span>Back to your data

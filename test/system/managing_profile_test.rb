@@ -181,6 +181,31 @@ class ManagingProfileTest < ApplicationSystemTestCase
 
   # The downloads are POSTs now, because each one carries a fresh assertion
   # (SPEC §6.1) — so the span rides on the form, not on an href.
+  # Every form on this page redirects back to it, which Turbo treats as a page
+  # refresh — so the morph metas keep the scroll and the flash line both. Adding
+  # four tags used to mean scrolling down four times (SPEC §8.8).
+  test "adding a tag keeps the page where it was, and still says so" do
+    visit profile_path
+    field = find("input[placeholder='Add a tag']")
+    scroll_to field
+    before = page.evaluate_script("Math.round(window.scrollY)")
+    assert_operator before, :>, 200, "the tag field should be well down the page"
+
+    field.set("Cycling")
+    click_on "Add"
+
+    assert_selector ".tag-chip", text: "Cycling"
+    assert_selector ".notice", text: /"Cycling" is in your list/
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
+
+    # And again, from where the first one left us.
+    find("input[placeholder='Add a tag']").set("Swimming")
+    click_on "Add"
+
+    assert_selector ".tag-chip", text: "Swimming"
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
+  end
+
   # A span changes nothing outside its own section, so it is a frame: a
   # whole-page visit threw the page back to the top every time you picked a
   # length, and this section is at the bottom of a long one (SPEC §8.8.6).

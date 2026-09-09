@@ -12,7 +12,6 @@ export default class extends Controller {
     event.preventDefault()
     event.stopPropagation()
 
-    this.armed = true
     this.original = this.hasLabelTarget ? this.labelTarget.textContent : null
     if (this.hasLabelTarget) this.labelTarget.textContent = this.questionValue
     this.element.classList.add("is-armed")
@@ -21,10 +20,18 @@ export default class extends Controller {
   }
 
   reset() {
-    this.armed = false
+    if (!this.armed) return
+
     if (this.hasLabelTarget && this.original !== null) this.labelTarget.textContent = this.original
     this.element.classList.remove("is-armed")
   }
+
+  // The class *is* the state, rather than a flag beside it. A page that morphs
+  // (the profile, the onboarding steps) rewrites this element's attributes from
+  // the server's HTML, which disarms the row the way a full re-render always
+  // did — where a flag of our own would have survived the morph, leaving a row
+  // that looked unarmed and deleted on one click.
+  get armed() { return this.element.classList.contains("is-armed") }
 
   disconnect() {
     if (this.timer) clearTimeout(this.timer)
