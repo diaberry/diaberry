@@ -2136,17 +2136,32 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 
 /* ------------------------------------------------ 16 profile details */
 
-.avatar-field{display:flex;flex-direction:column;align-items:center;gap:8px;flex:none}
-.avatar-field__label{position:relative;display:inline-flex;cursor:pointer;flex:none}
-.avatar-field__remove{font-size:var(--fs-13);color:var(--ink-400);text-decoration:none}
-.avatar-field__remove:hover{color:var(--ink-700);text-decoration:underline}
+.avatar-field{display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}
+/* The circle is a `<label>` when there is no photo — the file input's — and a
+   submit button when there is, the one that takes it off. Same piece either
+   way, so this resets what a button brings with it. */
+.avatar-field__label{
+  position:relative;display:inline-flex;cursor:pointer;flex:none;
+  appearance:none;background:none;border:none;padding:0;
+  border-radius:var(--radius-pill);
+}
+.avatar-field__label:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 .avatar-field__overlay{
   position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   border-radius:var(--radius-pill);background:rgba(60,50,40,.55);color:var(--white);
-  font-size:var(--fs-11);opacity:0;transition:var(--transition-hover);
+  font-size:var(--fs-11);line-height:var(--lh-tight);text-align:center;padding:0 6px;
+  opacity:0;transition:var(--transition-hover);
 }
-.avatar-field__label:hover .avatar-field__overlay{opacity:1}
+.avatar-field__label:hover .avatar-field__overlay,
+.avatar-field__label:focus-visible .avatar-field__overlay{opacity:1}
+/* A finger cannot hover: on touch the words sit under the circle rather than
+   over the photo. */
+.avatar-field__hint{display:none;font-size:var(--fs-13);color:var(--ink-400)}
+@media (hover:none){
+  .avatar-field__hint{display:block}
+}
 
+.profile__identity{flex:1;min-width:0}
 .profile__name span{cursor:text}
 
 .chip-editor{position:relative;display:inline-flex}

@@ -32,6 +32,57 @@ class ManagingProfileTest < ApplicationSystemTestCase
     DayStat.recompute(date, user: @user)
   end
 
+  # Hover says what the circle does, and it only ever does one thing: with a
+  # photo it is the way off it, without one it is the way to a photo. Swapping
+  # is therefore remove, then add.
+  test "the avatar circle offers Remove photo, then Add photo" do
+    @user.avatar.attach(io: File.open(Rails.root.join("app/assets/images/icon-192.png")),
+                        filename: "icon.png", content_type: "image/png")
+    visit profile_path
+
+    assert_selector ".avatar-field__remove"
+    assert_equal "0", overlay_opacity, "the words sit over the photo only on hover"
+
+    find(".avatar-field__remove").hover
+
+    assert_selector ".avatar-field__overlay", text: "Remove photo"
+    assert_equal "1", overlay_opacity
+
+    find(".avatar-field__remove").click
+
+    # The initials are back, and so is the offer of a photo.
+    assert_no_selector ".avatar-field__remove"
+    assert_selector ".initials"
+    find(".avatar-field__label").hover
+
+    assert_selector ".avatar-field__overlay", text: "Add photo"
+    assert_selector ".avatar-field__label input[type=file]", visible: :all
+  end
+
+  # It sat against the whole avatar block, which put it a line above anything
+  # it could line up with.
+  test "Log out lines up with the chips beside it" do
+    visit profile_path
+
+    assert_selector ".chip--loop"
+
+    rows = page.evaluate_script(<<~JS)
+      (() => {
+        const mid = e => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2) }
+        const out = document.evaluate("//button[normalize-space()='Log out']",
+                                      document, null, 9, null).singleNodeValue
+        return [ mid(document.querySelector(".chip--loop")), mid(out) ]
+      })()
+    JS
+
+    assert_in_delta rows.first, rows.last, 1, "Log out is off the chips' line"
+  end
+
+  def overlay_opacity
+    page.evaluate_script(
+      "getComputedStyle(document.querySelector('.avatar-field__overlay')).opacity")
+  end
+
   test "the name is edited in place" do
     visit profile_path
 

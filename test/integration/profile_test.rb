@@ -31,15 +31,25 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_select "img.photo--72", 0
   end
 
-  # The offer is only there when there is something to take off.
-  test "the remove link appears only once a photo is set" do
+  # The circle offers one thing at a time and says which: a photo to add when
+  # there is none, and the way off the one there is. Swapping is remove, then
+  # add — which is why there is never a file field and a remove button at once.
+  test "the circle offers a photo, or the way off one" do
     get profile_path
+
     assert_select ".avatar-field__remove", 0
+    assert_select ".avatar-field__label input[type=file]", 1
+    assert_select ".avatar-field__overlay", text: "Add photo"
+    assert_select ".avatar-field__hint", text: "Add photo"
 
     @user.avatar.attach(io: File.open(ICON), filename: "icon.png", content_type: "image/png")
 
     get profile_path
-    assert_select ".avatar-field__remove", text: "Remove photo"
+
+    assert_select "button.avatar-field__remove[aria-label=?]", "Remove your photo"
+    assert_select ".avatar-field__label input[type=file]", 0
+    assert_select ".avatar-field__overlay", text: "Remove photo"
+    assert_select ".avatar-field__hint", text: "Remove photo"
   end
 
   # A phone JPEG is commonly 5-15 MB, so the old five-megabyte wall refused

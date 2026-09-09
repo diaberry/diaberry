@@ -1,27 +1,44 @@
 <div class="stack stack-4">
   <div class="row row-wrap">
+    <%# The circle offers one thing at a time, and says which on hover: with a
+        photo it is the way off it, without one it is the way to a photo.
+        Swapping is therefore remove, then add — a maintainer decision, and it is what
+        keeps a 72px circle readable. The old arrangement hovered "Edit" and
+        stacked a "Remove photo" link underneath, which read as two half-labels
+        for one circle. %>
+    <% photo = user.avatar.attached? %>
+    <% action = photo ? "Remove photo" : "Add photo" %>
     <div class="avatar-field">
-      <%# The avatar is its own tiny form: choosing a file saves it. %>
-      <%= form_with model: user, url: profile_path, method: :patch,
-            data: { controller: "auto-submit" } do |form| %>
-        <label class="avatar-field__label" title="Choose a photo">
-          <%= avatar_for user, size: 72 %>
-          <span class="avatar-field__overlay">Edit</span>
-          <%= form.file_field :avatar, accept: "image/*", class: "visually-hidden",
-                data: { action: "change->auto-submit#submit" } %>
-        </label>
-      <% end %>
-
-      <%# Only worth offering when there is one to take off; removing it puts
-          the initials circle back, which is what the page drew before. %>
-      <% if user.avatar.attached? %>
-        <%= button_to "Remove photo", profile_path, method: :patch,
+      <% if photo %>
+        <%# Taking it off puts the initials circle back, which is what the page
+            drew before there was a photo — and the circle back to offering one. %>
+        <%= button_to profile_path, method: :patch,
               params: { user: { remove_avatar: "1" } },
-              class: "link-button avatar-field__remove" %>
+              class: "avatar-field__label avatar-field__remove",
+              title: action, aria: { label: "Remove your photo" } do %>
+          <%= avatar_for user, size: 72 %>
+          <span class="avatar-field__overlay"><%= action %></span>
+        <% end %>
+      <% else %>
+        <%# Its own tiny form: choosing a file saves it. %>
+        <%= form_with model: user, url: profile_path, method: :patch,
+              data: { controller: "auto-submit" } do |form| %>
+          <label class="avatar-field__label" title="<%= action %>">
+            <%= avatar_for user, size: 72 %>
+            <span class="avatar-field__overlay"><%= action %></span>
+            <%= form.file_field :avatar, accept: "image/*", class: "visually-hidden",
+                  data: { action: "change->auto-submit#submit" } %>
+          </label>
+        <% end %>
       <% end %>
+      <%# A finger cannot hover, so on touch the label sits under the circle
+          instead of over it: the same words, and the photo left alone. %>
+      <span class="avatar-field__hint"><%= action %></span>
     </div>
 
-    <div class="stack stack-2">
+    <%# Takes the rest of the row, so the Log out button on the chips' line ends
+        where the card does. %>
+    <div class="stack stack-2 profile__identity">
       <%= form_with model: user, url: profile_path, method: :patch,
             class: "profile__name",
             data: { controller: "inline-edit", inline_edit_target: "form" } do |form| %>
@@ -45,11 +62,13 @@
             <i class="dot"></i><%= light.chip_text %>
           </span>
         <% end %>
+        <%# On the chips' own line, not in the row above: level with the whole
+            avatar block it sat against the name, a line higher than anything it
+            could line up with. %>
+        <span class="spacer"></span>
+        <%= button_to "Log out", session_path, method: :delete, class: "pill" %>
       </div>
     </div>
-
-    <span class="spacer"></span>
-    <%= button_to "Log out", session_path, method: :delete, class: "pill" %>
   </div>
 
   <% if error.present? %>
