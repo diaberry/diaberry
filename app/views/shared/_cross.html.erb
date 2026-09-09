@@ -1,8 +1,13 @@
-<%# The ✕ a tag chip is taken off with. Drawn, not typed: U+2715 is outside the
-    unicode-range Figtree is served for, so the character came from whichever
-    font the machine fell back to and sat where that font put it — the same
-    reason the rail's two carets were two different sizes (SPEC §8.2). %>
-<svg width="9" height="9" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+<%# The ✕ a tag chip is taken off with, and the one that closes the share panel.
+    Drawn, not typed: U+2715 is outside the unicode-range Figtree is served for,
+    so the character came from whichever font the machine fell back to and sat
+    where that font put it — the same reason the rail's two carets were two
+    different sizes (SPEC §8.2).
+
+    `size` scales the box, and the stroke scales back the other way so the line
+    stays 1.3px however big the cross is drawn. %>
+<% size = local_assigns.fetch(:size, 9) %>
+<svg width="<%= size %>" height="<%= size %>" viewBox="0 0 9 9" fill="none" aria-hidden="true">
   <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor"
-        stroke-width="1.3" stroke-linecap="round"/>
+        stroke-width="<%= (1.3 * 9 / size).round(2) %>" stroke-linecap="round"/>
 </svg>

@@ -425,8 +425,11 @@ body{
   font-size:var(--fs-15);font-weight:var(--fw-medium);padding:12px 22px;
 }
 .pill--primary:hover{background:var(--green-700);border-color:var(--green-700);color:var(--white)}
+/* The design's own waiting state for a primary pill (`createShareBg`): warm-200
+   under ink-400, which can be read. A shade paler each way and the label all
+   but disappeared. */
 .pill--primary[disabled],.pill--primary[aria-disabled="true"]{
-  background:var(--warm-100);border-color:var(--warm-100);color:var(--ink-300);cursor:default;
+  background:var(--warm-200);border-color:var(--warm-200);color:var(--ink-400);cursor:default;
 }
 .pill--block{width:100%;justify-content:center;padding:12px 18px;font-size:var(--fs-15)}
 .pill--sm{padding:7px 16px;font-size:14px}
@@ -1314,18 +1317,73 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 /* The share panel scrolls both ways on a short viewport: flex-start plus an
    auto margin, rather than centring, so the close button is always reachable. */
 .dialog--share .dialog__wrap{align-items:flex-start}
-.dialog--share .dialog__panel{margin:auto;max-width:420px}
-.share-panel__head{align-items:flex-start}
-.share-panel__eyebrow{font-size:var(--fs-11);letter-spacing:.06em;text-transform:uppercase;
+/* The design's own panel: 440 wide, 32 of padding, 22 between its parts. It
+   was 420 with no padding at all, so every line in it ran to the card's edge. */
+.share-panel{
+  margin:auto;max-width:440px;padding:32px;
+  display:flex;flex-direction:column;gap:22px;
+}
+.share-panel:focus-visible{outline:none;box-shadow:var(--shadow-pop)}
+@media (max-width:520px){.share-panel{padding:24px 20px}}
+.share-panel__head{align-items:flex-start;gap:var(--space-4)}
+.share-panel__head .stack{gap:var(--space-1)}
+.share-panel__eyebrow{font-size:var(--fs-13);letter-spacing:.04em;text-transform:uppercase;
   color:var(--ink-400)}
-.share-panel__title{font-size:var(--fs-18);color:var(--ink-800)}
-.share-panel__lead{text-wrap:pretty}
+.share-panel__title{font-size:var(--fs-24);font-weight:var(--fw-bold);color:var(--ink-800);
+  line-height:var(--lh-snug)}
+/* Not a `meta` line: the sentence under the invite link is the panel's body
+   copy, and the design sets it 16px in ink-700 against the 13px footer. */
+.share-panel__lead{font-size:var(--fs-16);color:var(--ink-700);
+  line-height:var(--lh-relaxed);text-wrap:pretty}
+.share-panel__close{
+  padding:4px;border-radius:var(--radius-xs);background:none;
+  display:inline-flex;align-items:center;color:var(--ink-400);
+}
+.share-panel__close:hover{background:none;color:var(--ink-800)}
+.share-panel__invite{gap:22px}
+.share-panel__device{gap:var(--space-5)}
+.share-panel__setup{gap:14px}
 .share-panel__form{display:inline-flex}
-.share-panel__switch{gap:var(--space-2)}
-.share-panel__footer{padding-top:var(--space-3);border-top:1px solid var(--border-hairline)}
+.share-panel__qr{align-items:center;gap:14px}
+.share-panel__scan{text-align:center;max-width:44ch;line-height:var(--lh-relaxed)}
+.share-panel__footer{padding-top:18px;border-top:1px solid var(--border-hairline);gap:6px}
+.share-panel__footer .meta{color:var(--ink-500);line-height:var(--lh-relaxed);text-wrap:pretty}
 .share-qr{align-self:center;border-radius:var(--radius-sm)}
 
+/* A secret, or a URL, in a block that shows all of it. The label goes above,
+   the note below, and the value wraps rather than ellipsising: half an address
+   is no use to anyone typing it into a display. */
+.share-field__label{font-size:var(--fs-13);color:var(--ink-500)}
+.share-field__row{gap:10px;flex-wrap:wrap}
+.share-field__value{
+  flex:1;min-width:180px;background:var(--tint-cool);border-radius:var(--radius-md);
+  padding:11px 14px;font-size:14px;color:var(--ink-800);word-break:break-all;
+}
+.share-field__row .pill{flex:none}
+.share-panel__invite .share-field__value{min-width:200px}
+.share-panel__invite .share-field__row .pill{padding:10px 22px}
+/* The device panel's two Copys are the smaller pair: 13px, and only the
+   address is green. */
+.share-panel__device .share-field__row .pill{
+  padding:9px 20px;font-size:var(--fs-13);font-weight:var(--fw-regular);
+}
+
+/* Two links in a tint track, the way the install dialog's platform switch
+   looks — except these are links, because which form is showing is in the URL. */
+.segmented{
+  display:inline-flex;background:var(--tint-cool);border-radius:var(--radius-pill);
+  padding:3px;gap:2px;flex:none;
+}
+.segmented__tab{
+  padding:6px 18px;border-radius:var(--radius-pill);font-size:var(--fs-13);
+  color:var(--ink-500);text-decoration:none;white-space:nowrap;
+  transition:var(--transition-hover);
+}
+.segmented__tab--on{background:var(--white);color:var(--ink-800)}
+
 .sharing__empty{margin:0;color:var(--ink-500);font-size:var(--fs-15);text-wrap:pretty}
+/* The design's own breathing room under the list before the two Add buttons. */
+.sharing__add--after-rows{padding-top:var(--space-4)}
 
 /* A label over a hairline: the group below it has rows, or it is not drawn. */
 
@@ -1352,11 +1410,26 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .dot--expired{background:var(--coral-500)}
 .dot--dormant{background:var(--ink-300)}
 
-.share-composer{max-width:560px}
-.share-composer__title{margin:0;font-size:var(--fs-15);font-weight:var(--fw-medium);color:var(--ink-800)}
+/* The last row of the list rather than a screen of its own: a hairline over the
+   block and 16px of air either side, which is how the design separates it from
+   the shares above (lines 1889-1941). The 560 cap belongs to the row, not to
+   the whole block — the rule runs the width of the section. */
+.share-composer{padding:var(--space-4) 0;border-top:var(--border-1) solid var(--border-hairline)}
+/* Cancel sits beside the title, not at the far end of the section: with a
+   spacer between them it read as a control belonging to the page. */
+.share-composer__head{gap:var(--space-3)}
+.share-composer__title{margin:0;font-size:var(--fs-15);font-weight:var(--fw-regular);color:var(--ink-800)}
 .share-composer__label{font-size:var(--fs-13);color:var(--ink-500)}
-/* Circle, field and button on one line, the design's own row. */
-.share-composer__row{gap:10px}
+.share-composer__note{max-width:60ch;line-height:var(--lh-relaxed);text-wrap:pretty}
+/* Circle or device tiles, field and button on one line, the design's own row —
+   which stacks below 620, where 560 stops fitting. */
+.share-composer__row{gap:10px;max-width:560px}
+.share-composer__row .pill--primary{padding:10px 22px}
+.share-composer__icons{gap:6px;flex:none}
+@media (max-width:620px){
+  .share-composer__row{flex-direction:column;align-items:stretch}
+  .share-composer__icons{align-self:flex-start}
+}
 /* And the design's own field, which is not the app's big tint pill: 15px in a
    rounded rectangle, so it stands 41px beside a 34px circle instead of 50px. */
 .share-composer__row .input{
@@ -1379,10 +1452,16 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
 .icon-tile{
   display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;
-  border:1px solid var(--border-hairline);border-radius:var(--radius-md);
-  background:var(--surface-card);color:var(--ink-500);cursor:pointer;
+  border:1px solid var(--border-subtle);border-radius:var(--radius-md);
+  background:var(--white);color:var(--ink-400);cursor:pointer;
+  transition:var(--transition-hover);
 }
-.icon-tile--34{width:34px;height:34px;background:var(--tint-cool);cursor:default}
+/* The tile a device wears in a share row, which the design draws a shade
+   softer than the pickable ones: tint under a hairline, in ink-500. */
+.icon-tile--34{
+  width:34px;height:34px;background:var(--tint-cool);cursor:default;
+  border-color:var(--border-hairline);color:var(--ink-500);
+}
 .share-composer__icons input:checked + .icon-tile{
   background:var(--tint-mint);border-color:var(--green-500);color:var(--green-700);
 }

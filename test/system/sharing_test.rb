@@ -162,4 +162,89 @@ class SharingSystemTest < ApplicationSystemTestCase
 
     assert_no_selector ".share-panel"
   end
+
+  # The invite is a URL somebody has to be able to read, and the panel's fields
+  # were built out of `.source-field` — the Nightscout card's three-column grid,
+  # whose first column is 74px wide. With no label to put in it the address
+  # landed there and ellipsised to "localh…", with the Copy button stranded in
+  # the 1fr column beside it (user report: "all screens are broken").
+  test "the invite link is a block wide enough to read the whole address" do
+    share, = Share.mint!(name: "Mum", kind: "person")
+
+    visit profile_path(panel: share.id)
+
+    value = find(".share-panel .share-field__value")
+    copy = find(".share-panel .share-field__row .pill")
+
+    assert_operator value.rect.width, :>, copy.rect.width * 2,
+                    "the field is narrower than twice its Copy button"
+    assert_operator value.rect.width, :>=, 200, "the design's own minimum for this field"
+    # Nothing clipped: the whole address is on screen, not the first 74px of it.
+    assert_equal 0, page.evaluate_script(<<~JS)
+      (() => { const e = document.querySelector(".share-panel .share-field__value");
+        return Math.max(0, e.scrollWidth - e.clientWidth); })()
+    JS
+    assert_includes value.text, "/i/"
+  end
+
+  # 32px of padding and a 440 card, which is what the design draws. The panel
+  # had neither, so every line in it ran to the card's own edge.
+  test "the panel is the design's card, padded" do
+    share, = Share.mint!(name: "Mum", kind: "person")
+
+    visit profile_path(panel: share.id)
+
+    panel = find(".share-panel")
+    assert_in_delta 440, panel.rect.width, 1
+    assert_equal "32px", page.evaluate_script(
+      "getComputedStyle(document.querySelector('.share-panel')).paddingLeft")
+    assert_operator find(".share-panel__title").rect.x - panel.rect.x, :>=, 24
+  end
+
+  # `showModal()` focuses the first focusable thing inside a dialog, which put a
+  # focus ring around the ✕ every time the panel opened. The panel itself takes
+  # the focus instead: a screen reader still lands at the top of it.
+  test "opening the panel does not put a ring on its close button" do
+    share, = Share.mint!(name: "Mum", kind: "person")
+
+    visit profile_path(panel: share.id)
+
+    assert_selector ".share-panel"
+    assert_equal "share-panel", page.evaluate_script(
+      "document.activeElement.classList.contains('share-panel') ? 'share-panel' : " \
+      "document.activeElement.className")
+    assert_equal 0, page.evaluate_script(
+      "document.querySelectorAll('.share-panel__close:focus-visible').length")
+  end
+
+  # One row, the design's: the circle (or the four device tiles), the field and
+  # Make a link on one line, capped at 560. The tiles used to sit on a row of
+  # their own above the label.
+  test "the composer is one row, tiles and all" do
+    visit profile_path(add: "device")
+
+    row = find(".share-composer__row")
+    assert_operator row.rect.width, :<=, 560
+
+    middles = [ ".share-composer__icons", "#share-name", ".share-composer input[type=submit]" ]
+                 .map { find(it).rect.then { |r| (r.y + r.height / 2).round } }
+    # Centred on each other to within a pixel: the tiles are 42 and the field 41.
+    assert_operator middles.max - middles.min, :<=, 2, "not on one line: #{middles.inspect}"
+  end
+
+  # And the hairline over it, which is how the design says "this is the next row
+  # of that list" rather than "this is a new screen".
+  test "the composer sits under a rule, beside its Cancel" do
+    Share.mint!(name: "Mum", kind: "person")
+
+    visit profile_path(add: "person")
+
+    assert_equal "1px", page.evaluate_script(
+      "getComputedStyle(document.querySelector('.share-composer')).borderTopWidth")
+
+    title = find(".share-composer__title")
+    cancel = find(".share-composer__head a", text: "Cancel")
+    assert_operator cancel.rect.x - (title.rect.x + title.rect.width), :<, 24,
+                    "Cancel is not beside the title"
+  end
 end

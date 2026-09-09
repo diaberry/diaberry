@@ -37,7 +37,7 @@
     <% if composing.present? %>
       <%= render "profile/share_composer", kind: composing %>
     <% else %>
-      <div class="row row-wrap">
+      <div class="row row-wrap sharing__add <%= "sharing__add--after-rows" if rows.any? %>">
         <%# `pill--sm` like every other primary button on this page: a bare
             `pill--primary` is the design's hero size — 15px, 12/22 padding —
             which next to "Add a device" read as a different kind of control. %>

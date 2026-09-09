@@ -205,9 +205,9 @@ class SharingTest < ActionDispatch::IntegrationTest
     assert_select ".share-panel__lead", text: "Send this to Mum however you like. Opening it " \
       "once gives them everything they need to start seeing your glucose. If nobody opens it " \
       "within a week, the invite turns itself off."
-    assert_select ".share-panel .source__value",
+    assert_select ".share-panel .share-field__value",
                   text: %r{\A#{Regexp.escape(Diaberry.origin.sub(%r{\Ahttps?://}, ""))}/i/[a-z2-9]{16}\z}
-    assert_no_match(%r{https?://}, css_select(".share-panel .source__value").to_s)
+    assert_no_match(%r{https?://}, css_select(".share-panel .share-field__value").to_s)
   end
 
   test "the device panel shows Address and Password with their notes" do
@@ -216,11 +216,11 @@ class SharingTest < ActionDispatch::IntegrationTest
     get profile_path(panel: share.id)
 
     assert_select ".share-panel__title", text: "Set up Kitchen display"
-    assert_select ".share-panel .source-field__label", text: "Address"
-    assert_select ".share-panel .source__value", text: share.display_address
+    assert_select ".share-panel .share-field__label", text: "Address"
+    assert_select ".share-panel .share-field__value", text: share.display_address
     assert_select ".share-panel .meta", text: "Your device may call this the Nightscout URL."
-    assert_select ".share-panel .source-field__label", text: "Password"
-    assert_select ".share-panel .source__value", text: token
+    assert_select ".share-panel .share-field__label", text: "Password"
+    assert_select ".share-panel .share-field__value", text: token
     assert_select ".share-panel .meta",
                   text: "Often called the API secret, the token, or the URI secret."
   end
@@ -250,8 +250,8 @@ class SharingTest < ActionDispatch::IntegrationTest
     assert_select ".share-qr path"
     assert_select ".share-panel .meta", text: "Point the other device's camera at this. " \
       "It carries the address and the password together."
-    assert_select ".share-panel .source-field__label", text: "Address", count: 0
-    assert_select "a", text: "Hide this link"
+    assert_select ".share-panel .share-field__label", text: "Address", count: 0
+    assert_select "a", text: "Hide this"
   end
 
   test "the Link tab shows the self-link URL" do
@@ -260,7 +260,7 @@ class SharingTest < ActionDispatch::IntegrationTest
 
     get profile_path(panel: share.id, setup: "link")
 
-    assert_select ".share-panel .source__value", text: %r{\A[^/]+/d/[a-z2-9]{16}\z}
+    assert_select ".share-panel .share-field__value", text: %r{\A[^/]+/d/[a-z2-9]{16}\z}
     assert_select ".share-panel .meta", text: "Message this to yourself. Opening it on the " \
       "other device shows the address and the password there, so you never type either one."
   end

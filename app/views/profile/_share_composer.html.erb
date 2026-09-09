@@ -1,16 +1,16 @@
 <%# Adding a person or a device. One field either way: everything else about a
     share is decided by what it is for (SPEC §8.9).
 
-    The design's shape (`Diaberry 2.0.dc.html`): a title with Cancel, the
-    field's label on its own line, then **one row** of circle, field and Make a
-    link, capped at 560. It had drifted into a label-over-field column beside
-    the circle, using the app's big tint pill for the field and putting the
-    button on a row of its own — which left a 34px avatar against a 50px field
-    and read as a picture that had failed to load. %>
+    The design's shape (`Diaberry 2.0.dc.html` lines 1889-1941): a hairline over
+    the whole block, the title with Cancel beside it, the field's label on its
+    own line, then **one row** — the circle or the four device tiles, the field,
+    and Make a link — capped at 560 and stacking below 620. Cancel used to sit
+    at the far right of the section, the device tiles on a row of their own, and
+    the block had no rule over it, so the composer read as a screen of its own
+    rather than as the last row of the list it belongs to. %>
 <div class="share-composer stack stack-3" data-controller="share-composer">
-  <div class="row">
+  <div class="row share-composer__head">
     <h3 class="share-composer__title">Add a <%= kind %></h3>
-    <span class="spacer"></span>
     <%= link_to "Cancel", profile_path, class: "link-button" %>
   </div>
 
@@ -20,29 +20,27 @@
         data: { turbo_frame: "_top" } do |form| %>
     <%= form.hidden_field :kind, value: kind, name: "share[kind]" %>
 
-    <% if kind == "device" %>
-      <%# The placeholder follows the icon, so the field suggests the kind of
-          name that fits what you picked. %>
-      <% placeholders = { "display" => "Kitchen display", "phone" => "Spare phone",
-                          "watch" => "Smartwatch", "tablet" => "Tablet" } %>
-      <div class="row row-wrap share-composer__icons">
-        <% Share::ICONS.each do |icon| %>
-          <%= form.radio_button :icon, icon, name: "share[icon]", id: "icon-#{icon}",
-                class: "visually-hidden", checked: icon == Share::ICONS.first,
-                data: { action: "share-composer#pickedIcon",
-                        placeholder: placeholders.fetch(icon) } %>
-          <label class="icon-tile" for="icon-<%= icon %>" title="<%= icon.titleize %>">
-            <%= render "shared/icons/#{icon}" %>
-          </label>
-        <% end %>
-      </div>
-    <% end %>
-
     <label class="share-composer__label" for="share-name"><%=
       kind == "device" ? "Call it" : "Their name" %></label>
 
     <div class="row share-composer__row">
-      <% if kind == "person" %>
+      <% if kind == "device" %>
+        <%# The placeholder follows the icon, so the field suggests the kind of
+            name that fits what you picked. %>
+        <% placeholders = { "display" => "Kitchen display", "phone" => "Spare phone",
+                            "watch" => "Smartwatch", "tablet" => "Tablet" } %>
+        <span class="row share-composer__icons">
+          <% Share::ICONS.each do |icon| %>
+            <%= form.radio_button :icon, icon, name: "share[icon]", id: "icon-#{icon}",
+                  class: "visually-hidden", checked: icon == Share::ICONS.first,
+                  data: { action: "share-composer#pickedIcon",
+                          placeholder: placeholders.fetch(icon) } %>
+            <label class="icon-tile" for="icon-<%= icon %>" title="<%= icon.titleize %>">
+              <%= render "shared/icons/#{icon}" %>
+            </label>
+          <% end %>
+        </span>
+      <% else %>
         <%# An empty circle until there is a name to draw initials from: a
             placeholder letter would be a fact about nobody. %>
         <span class="initials initials--34 share-composer__preview"
@@ -58,7 +56,7 @@
     </div>
 
     <% if kind == "person" %>
-      <div class="row">
+      <div class="row row-wrap">
         <label class="pill share-composer__photo">
           Add a photo
           <%= form.file_field :photo, name: "share[photo]", accept: "image/*",
@@ -70,9 +68,9 @@
                 data-action="share-composer#clearPhoto">Remove</button>
       </div>
 
-      <span class="meta">Only you ever see this name and photo. They are how you tell your links apart later.</span>
+      <span class="meta share-composer__note">Only you ever see this name and photo. They are how you tell your links apart later.</span>
     <% else %>
-      <span class="meta">Anything that takes a Nightscout address.</span>
+      <span class="meta share-composer__note">Anything that takes a Nightscout address.</span>
     <% end %>
   <% end %>
 </div>
