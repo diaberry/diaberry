@@ -26,10 +26,11 @@
   <%= render "shared/range_preview", low_mgdl: user.low_mgdl, high_mgdl: user.high_mgdl,
         units: user.units, readings: @preview_readings %>
 
+  <%# No "most clinics start at…" line: the wizard says it once while you are
+      choosing (§8.1), and repeating it here under a range you have already set
+      is advice about a decision you have made. The button goes on the left, in
+      the column everything else on this page reads from. %>
   <div class="row row-wrap">
-    <span class="meta">Most clinics start at
-      <%= user.mgdl? ? "70 to 180 mg/dL" : "3.9 to 10.0 mmol/L" %>. Yours can be different.</span>
-    <span class="spacer"></span>
     <%= button_to "Reset to default", profile_path, method: :patch,
           params: { user: { reset_range: "1" } }, class: "link-button" %>
   </div>

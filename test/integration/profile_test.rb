@@ -283,8 +283,10 @@ class ProfileTest < ActionDispatch::IntegrationTest
 
     get profile_path
 
-    assert_select "option[selected][value='70']"
-    assert_select "span", text: /70 to 180 mg\/dL/
+    # Both ends, off the selects themselves: the line that used to say
+    # "most clinics start at 70 to 180 mg/dL" is gone (SPEC §8.8.2).
+    assert_select "select[name='user[low_display]'] option[selected][value='70']"
+    assert_select "select[name='user[high_display]'] option[selected][value='180']"
   end
 
   # ---- passkeys --------------------------------------------------------
