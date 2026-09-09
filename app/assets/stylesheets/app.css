@@ -1349,6 +1349,19 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .share-panel__footer{padding-top:18px;border-top:1px solid var(--border-hairline);gap:6px}
 .share-panel__footer .meta{color:var(--ink-500);line-height:var(--lh-relaxed);text-wrap:pretty}
 .share-qr{align-self:center;border-radius:var(--radius-sm)}
+/* The half of the panel that swaps. A frame is inline by default, which would
+   have given the fold nothing to measure. */
+.share-panel__frame{display:block}
+.share-panel__frame.is-folding{overflow:hidden}
+/* What swapped fades in; the row that swapped it does not — fading the whole
+   frame flashed the QR/Link tabs the moment they were clicked, which is the
+   blink over again in miniature. No state class: a CSS animation runs when an
+   element matching it is inserted, and a swap inserts these, so the rule is the
+   whole mechanism. The views already on screen do not re-run it. */
+.share-panel__frame .share-field,
+.share-panel__frame .share-panel__qr{
+  animation:om-fade var(--dur-base) var(--ease-out) both;
+}
 
 /* A secret, or a URL, in a block that shows all of it. The label goes above,
    the note below, and the value wraps rather than ellipsising: half an address

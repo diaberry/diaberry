@@ -50,6 +50,15 @@
         </div>
       <% else %>
         <% showing_setup = setup_view.present? && setup_link.present? %>
+        <%# The three ways this half changes — *Set it up from another device*
+            and the QR/Link switch — were whole-page visits, which tore the
+            dialog down and built it again: the panel blinked and popped back,
+            with nothing moving between the two states. A frame swaps the inside
+            only, and `frame-swap` measures the two heights so the card grows
+            into the new one instead of jumping to it. `advance` keeps `?setup=`
+            in the URL, which is what a reload reads. %>
+        <%= turbo_frame_tag "share_setup", class: "share-panel__frame",
+              data: { turbo_action: "advance", controller: "frame-swap" } do %>
         <div class="stack share-panel__device">
           <%# The two fields are replaced rather than joined while the setup
               view is up: the point of that view is not typing either one. %>
@@ -129,6 +138,7 @@
             <% end %>
           </div>
         </div>
+        <% end %>
       <% end %>
 
       <%# What this link can and cannot do, in the words the person receiving it

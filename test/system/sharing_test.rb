@@ -247,4 +247,41 @@ class SharingSystemTest < ApplicationSystemTestCase
     assert_operator cancel.rect.x - (title.rect.x + title.rect.width), :<, 24,
                     "Cancel is not beside the title"
   end
+
+  # The setup half swaps inside the dialog. *Set it up from another device* and
+  # the QR/Link switch were whole-page visits, so the dialog was torn down and
+  # built again — user report: "I get screen blink with no animation".
+  test "the setup view swaps inside the panel instead of rebuilding it" do
+    share, = Share.mint!(name: "Spare phone", kind: "device", icon: "phone")
+
+    visit profile_path(panel: share.id)
+    # A mark the server never writes: it survives a frame swap and cannot
+    # survive the dialog being rendered again.
+    page.execute_script("document.querySelector('.share-panel').dataset.mark = 'kept'")
+    fields = find(".share-panel__frame").rect.height
+
+    click_on "Set it up from another device"
+
+    assert_selector ".share-qr"
+    assert_equal "kept", find(".share-panel")["data-mark"], "the dialog was rebuilt"
+    # The height it folded between, which is why the fold is measured at all.
+    assert_not_equal fields.round, find(".share-panel__frame").rect.height.round
+    # And the arriving view fades in on the way, which is the rule's whole
+    # mechanism: a CSS animation runs when a matching element is inserted.
+    assert_equal "om-fade", page.evaluate_script(
+      "getComputedStyle(document.querySelector('.share-panel__qr')).animationName")
+    # `advance` keeps the switch in the URL, so a reload still reads it.
+    assert_includes page.current_url, "setup=qr"
+
+    click_on "Link"
+
+    assert_selector ".share-field__value", text: %r{/d/}
+    assert_equal "kept", find(".share-panel")["data-mark"], "the dialog was rebuilt"
+    assert_includes page.current_url, "setup=link"
+
+    click_on "Hide this"
+
+    assert_selector ".share-field__label", text: "Address"
+    assert_equal "kept", find(".share-panel")["data-mark"], "the dialog was rebuilt"
+  end
 end
