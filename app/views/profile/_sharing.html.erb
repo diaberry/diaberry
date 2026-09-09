@@ -9,7 +9,11 @@
 
   <% if Current.user.default_mode? %>
     <% if shares.empty? && composing.blank? %>
-      <p class="sharing__empty">Nobody yet. A partner, a parent, or a display on the wall can see your glucose, insulin and carbs. They can only read it, and you can stop it whenever you like.</p>
+      <%# Two of the three jobs this used to do belong elsewhere: what a link can
+          see and how to stop it are said in full in the share panel, one press
+          later, where you are about to send one (§8.9). What is left is the
+          state and the invitation. %>
+      <p class="sharing__empty">Nobody yet. Add someone who should be able to see your numbers.</p>
     <% end %>
 
     <%# One list, in the order that matters: working connections first, then what

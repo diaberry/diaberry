@@ -18,9 +18,8 @@ class SharingTest < ActionDispatch::IntegrationTest
     get profile_path
 
     assert_select ".section-rule span", text: "Who's looking out for me"
-    assert_select ".sharing__empty", text: "Nobody yet. A partner, a parent, or a display on the " \
-      "wall can see your glucose, insulin and carbs. They can only read it, and you can stop it " \
-      "whenever you like."
+    assert_select ".sharing__empty",
+                  text: "Nobody yet. Add someone who should be able to see your numbers."
     assert_select "a", text: "Add a person"
     assert_select "a", text: "Add a device"
     assert_select ".share-row", count: 0
