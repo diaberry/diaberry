@@ -327,6 +327,43 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_no_selector "[data-chart='glucose'] line[stroke='var(--green-500)']", visible: :all
   end
 
+  # ---- the slide in from the diary (SPEC §8.3) -------------------------
+
+  # The animation belongs to the move from the calendar into a day, so it is
+  # the calendar that grants it. Rendering the day page again — a reload above
+  # all — replayed it when the class lived in the page, and the whole day slid
+  # down and back for nothing.
+  test "clicking a day out of the calendar slides it in, and a reload does not" do
+    visit diary_path(length: 14)
+    find(".day-cell[data-day='#{@date.iso8601}'] .day-cell__open").click
+
+    assert_selector ".card__body.day"
+    assert_equal "om-rise", body_animation
+
+    page.refresh
+
+    assert_selector ".card__body.day"
+    assert_equal "none", body_animation
+  end
+
+  # Stepping day to day is not an arrival, and neither is landing on a day from
+  # a link or a bookmark.
+  test "nothing else slides the day view in" do
+    visit day_path(@date)
+    assert_selector ".card__body.day"
+    assert_equal "none", body_animation
+
+    find(".period__step[rel='prev']").click
+
+    assert_selector ".day__title", text: (@date - 1).strftime("%A")
+    assert_equal "none", body_animation
+  end
+
+  def body_animation
+    page.evaluate_script(
+      "getComputedStyle(document.querySelector('.card__body.day')).animationName")
+  end
+
   test "a day with no adjustments draws the one band it always drew" do
     visit day_path(@date)
 

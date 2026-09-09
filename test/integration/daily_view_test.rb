@@ -294,6 +294,18 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select ".end-circle--stale", count: 1
   end
 
+  # The slide the day arrives on is the diary's to give (SPEC §8.3): a class in
+  # this page would be replayed every time the page was rendered, a reload
+  # included, which slid the whole day down and back for nothing.
+  test "the day view does not carry its own entrance animation" do
+    seed_day
+
+    get day_path(@date)
+
+    assert_select ".card__body.day"
+    assert_select ".card__body.view-rise", 0
+  end
+
   # ---- the adjustments lane (SPEC §8.3.5) ------------------------------
 
   def adjustment(minute:, duration: 120, kind: "override", label: "Charging",

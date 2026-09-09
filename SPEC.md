@@ -1151,6 +1151,7 @@ Stimulus controllers only, each small and testable:
 | `chart-scrub` | daily view | pointer/touch → nearest sample, or an interpolated point on the on-board curves; desktop: floating tooltip + guide line; <860px: sticky readout bar (time, glucose, bolus, basal, IOB, COB), tap to clear |
 | `hour-tooltip` | patterns | slot hover → median + spread tooltip; on touch, the slot under the finger (a finger enters nothing, so `pointerenter` cannot answer a drag) |
 | `collapse` | rail TIR card | toggles `is-open` and `aria-expanded`; which face shows, the fold and the caret's turn are CSS (§8.6) |
+| `day-rise` | the diary, about the day view | grants the arriving day page its `view-rise` slide at `turbo:before-render`, once per stay (§8.3) |
 | `confirm-twice` | last-time/archive/report/tag deletes | first click writes "Really delete?" into the row's ask slot and arms the ✕, second submits |
 | `disclosure` | report builder's section list, Last time | opens a panel from a toggle elsewhere on the page, swapping the toggle's two labels |
 | `inline-edit` | the questions list | click the text to edit it in place; Enter commits, Esc reverts |
@@ -1319,6 +1320,8 @@ name  photo  dob  diagnosed  units  target  account  setup
 Reads raw `glucose_readings`, `treatments`, and the basal series **for that one day only**. Header: ‹ back to diary (preserving window params), *"{Weekday}, {Month} {D}"*, right-aligned tag chips (removable) + tag-pen button opening the same tag popover. Under 700px the head always wraps, so the tag row takes the whole of the line under the date and reads from the left, with the picker opening from the pen's left edge.
 
 **It keeps itself current while it is open**, on the same 60-second morph refresh as the diary and under the same manners (§8.2, §7.3), so the trace, the now-marker and its pills follow the day rather than standing where the page was opened.
+
+**It slides in from the calendar, and from nowhere else.** The `view-rise` the tab views carry in their own HTML (§7.2) is **not** in this page: a class in the page is replayed by the browser every time the page is rendered, so a reload of a day slid the whole view down and back for nothing. The move from the calendar into a day is what the animation is *for*, and the diary is the only page that knows one is happening — so `day-rise`, mounted on the diary, adds the class to the arriving day body at `turbo:before-render`: the last moment the diary is on screen, the first at which the day exists, and an event that does not fire on a reload or a cold load at all. Once per stay on the diary, because a day already in Turbo's cache renders twice and the second slide would move a page that is already sitting there. Nothing else grants it — the stepper's ‹ ›, the Today pill, a pattern's source row, a bookmark and a reload all arrive still.
 
 **Today is live.** Every chart here is drawn across a whole 24 hours, so on today the right of the plot is a future that has not happened. `Charts::NowMarker` is the line between the two (`cut_minute`, nil on a finished day):
 

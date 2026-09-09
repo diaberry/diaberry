@@ -6,8 +6,12 @@
     already refreshing this same page every three seconds (SPEC §8.2). %>
 <% unless importing? %><%= render "shared/live_refresh" %><% end %>
 
+<%# `day-rise` is the diary's only word about the next page: the slide the day
+    view arrives on is granted from here, so that a reload of a day does not
+    replay it (SPEC §8.3). %>
 <div class="layout"
-     data-controller="tag-paint"
+     data-controller="tag-paint day-rise"
+     data-action="turbo:before-render@document->day-rise#grant"
      data-tag-paint-create-url-value="<%= day_tags_path(window_params) %>"
      data-tag-paint-destroy-url-value="<%= day_tags_path(window_params) %>">
   <div class="card" data-print="page">
