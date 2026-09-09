@@ -12,12 +12,13 @@
       <p class="sharing__empty">Nobody yet. A partner, a parent, or a display on the wall can see your glucose, insulin and carbs. They can only read it, and you can stop it whenever you like.</p>
     <% end %>
 
-    <%# Three groups, and a label only over one that has rows: working
-        connections first, then what still needs doing, then what has stopped. %>
-    <% [ [ :live, nil ], [ :todo, "Still to set up" ], [ :dormant, "No longer connected" ] ].each do |group, label| %>
-      <% rows = shares[group] %>
-      <% next if rows.blank? %>
-      <%= render "shared/group_label", text: label if label %>
+    <%# One list, in the order that matters: working connections first, then what
+        still needs doing, then what has stopped. No headings over the groups —
+        nobody has more than about three of these, and every row already carries
+        a dot and a sentence saying where it stands, so `Still to set up ───`
+        was a heading explaining one row to itself (a maintainer decision). %>
+    <% rows = [ :live, :todo, :dormant ].flat_map { shares[it] || [] } %>
+    <% if rows.any? %>
       <div class="stack stack-2">
         <% rows.each { |share| %><%= render "profile/share_row", share: share %><% } %>
       </div>
@@ -27,7 +28,11 @@
       <%= render "profile/share_composer", kind: composing %>
     <% else %>
       <div class="row row-wrap">
-        <%= link_to "Add a person", profile_path(add: "person"), class: "pill pill--primary" %>
+        <%# `pill--sm` like every other primary button on this page: a bare
+            `pill--primary` is the design's hero size — 15px, 12/22 padding —
+            which next to "Add a device" read as a different kind of control. %>
+        <%= link_to "Add a person", profile_path(add: "person"),
+              class: "pill pill--primary pill--sm" %>
         <%= link_to "Add a device", profile_path(add: "device"), class: "pill" %>
       </div>
       <%# A link minted where nobody else can reach it is a link that will never

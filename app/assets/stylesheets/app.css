@@ -1303,9 +1303,6 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .sharing__empty{margin:0;color:var(--ink-500);font-size:var(--fs-15);text-wrap:pretty}
 
 /* A label over a hairline: the group below it has rows, or it is not drawn. */
-.group-label-row{display:flex;align-items:center;gap:var(--space-3);margin-top:var(--space-2)}
-.group-label{font-size:var(--fs-13);color:var(--ink-400);white-space:nowrap}
-.group-label-row > span:last-child{flex:1;height:1px;background:var(--border-hairline)}
 
 .share-row{display:flex;align-items:center;gap:var(--space-3);min-height:44px}
 .share-row__lines{display:flex;flex-direction:column;gap:2px;min-width:0}

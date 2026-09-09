@@ -26,15 +26,16 @@ class SharingTest < ActionDispatch::IntegrationTest
     assert_select ".share-row", count: 0
   end
 
-  test "rows group live, still to set up and no longer connected with labels only when populated" do
+  # One list, and no headings over it: every row says where it stands, and
+  # nobody has more than about three of these (SPEC §8.9).
+  test "rows are one list, working connections first and what has stopped last" do
     live, = Share.mint!(name: "Mum", kind: "person")
     live.fetched!
     Share.mint!(name: "Dad", kind: "person")
 
     get profile_path
 
-    assert_select ".group-label", text: "Still to set up"
-    assert_select ".group-label", text: "No longer connected", count: 0
+    assert_select ".group-label", 0
     assert_equal %w[Mum Dad], css_select(".share-row__name").map(&:text)
 
     dormant, = Share.mint!(name: "Old tablet", kind: "device", icon: "tablet")
@@ -43,8 +44,9 @@ class SharingTest < ActionDispatch::IntegrationTest
 
     get profile_path
 
-    assert_select ".group-label", text: "No longer connected"
+    assert_select ".group-label", 0
     assert_equal %w[Mum Dad Old\ tablet], css_select(".share-row__name").map(&:text)
+    assert_select ".share-row .dot--dormant", 1, "the stopped row still says so itself"
   end
 
   test "a live row has no action button and asks before turning off" do
