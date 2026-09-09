@@ -98,8 +98,10 @@ class WindowTest < ActiveSupport::TestCase
     assert_equal "21 days",  Window.new(end_date: TODAY, days: 21, today: TODAY).period_word
   end
 
-  test "to_params drops the start date for a window ending today" do
-    assert_equal({ length: 14 }, Window.from_params({}, today: TODAY).to_params)
+  # The nil is load-bearing: `default_url_options` puts the current window's
+  # start on every link, so a window ending today has to cancel it by name.
+  test "to_params nils the start date for a window ending today" do
+    assert_equal({ length: 14, start: nil }, Window.from_params({}, today: TODAY).to_params)
     assert_equal({ length: 14, start: "2026-07-01" },
                  Window.from_params({ start: "2026-07-01" }, today: TODAY).to_params)
   end

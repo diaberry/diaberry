@@ -84,6 +84,21 @@ class PeriodDialogTest < ActionDispatch::IntegrationTest
     assert_select "dialog[open]", 0
   end
 
+  # Saving a draft that reaches today from a window that does not: the URL has
+  # to name no start at all, or `default_url_options` hands it back the start
+  # the dialog was opened on and Save appears to do nothing (SPEC §8.2.1).
+  test "save from a past window can return the draft to today" do
+    get diary_path(length: 14, start: "2026-07-23", period: 1,
+                   draft_start: (Current.today - 13).iso8601)
+
+    save = css_select(".dialog__foot a.pill--primary").first
+    assert_equal "/?length=14", save["href"]
+
+    get save["href"]
+
+    assert_select ".period__label", text: "Last 2 weeks"
+  end
+
   test "cancel leaves the window where it was" do
     get diary_path(period: 1, draft_start: "2026-07-01", draft_length: 30)
 

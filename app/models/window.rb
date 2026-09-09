@@ -117,10 +117,14 @@ class Window
 
   def length_name = LENGTH_NAMES[@days] || "#{@days} days"
 
+  # The key is always present, and its value is nil for a window that runs up
+  # to today: `default_url_options` carries the *current* window's params onto
+  # every link (ApplicationController), so a link to a window ending today has
+  # to say `start: nil` out loud or it inherits the start it is stepping away
+  # from and points back at the page it is on. Never `.compact` these before
+  # handing them to `url_for`.
   def to_params
-    params = { length: @days }
-    params[:start] = start_date.iso8601 unless current? && aligned_to_today?
-    params
+    { length: @days, start: (start_date.iso8601 unless current? && aligned_to_today?) }
   end
 
   def ==(other)

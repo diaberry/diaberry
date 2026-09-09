@@ -132,6 +132,18 @@ class DiaryTest < ActionDispatch::IntegrationTest
     assert_select "a[rel=next]"
   end
 
+  # The step forward from one page back lands on today, and the window it lands
+  # on names no start date at all. `default_url_options` carries the current
+  # window onto every link, so a link that only *omits* `start` inherits the one
+  # it is stepping away from and points at the page it is already on.
+  test "the step forward into the present drops the start date it came from" do
+    get diary_path(length: 14, start: (Current.today - 27).iso8601)
+
+    assert_select "a[rel=next]" do |links|
+      assert_equal "/?length=14", links.first[:href]
+    end
+  end
+
   test "the phone grid draws a ring per day and an orange dot for tags" do
     seed_day(Current.today - 1, Array.new(10) { 120 }, tags: [ "Sick" ])
 
