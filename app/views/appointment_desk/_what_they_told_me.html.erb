@@ -38,7 +38,10 @@
         keeps the last line of the note and the buttons above it in sight, so it
         arrives with the thing it came from still readable. %>
     <div class="keep-form__experiment" id="experiment-form" data-controller="into-view">
-      <%= render "patterns/experiment_form", form: experiment_form %>
+      <%# The note travels with the card, so making an experiment out of it does
+          not take it away (SPEC §8.5). %>
+      <%= render "patterns/experiment_form", form: experiment_form,
+            note: flash[:agreed_text] %>
     </div>
   <% end %>
 </div>

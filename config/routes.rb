@@ -94,6 +94,12 @@ Rails.application.routes.draw do
       post :archive
       post :extend_run, path: "extend"
     end
+    # Cancelling the card opened from an appointment note is a POST, not a
+    # link: the note rides back in the body, because it is 🔒 and must never
+    # travel in a URL (SPEC §8.5).
+    collection do
+      post :cancel
+    end
   end
   # No :update — a filed visit is frozen, note included (APPOINTMENTS-2.0.md §8.3).
   resources :appointments, only: [ :create, :show, :destroy ]

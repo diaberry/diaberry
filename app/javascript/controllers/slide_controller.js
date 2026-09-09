@@ -4,24 +4,29 @@ const SLIDE_MS = 240
 const EASING = "cubic-bezier(.22,.61,.36,1)"
 const RENDERS = [ "turbo:before-stream-render", "turbo:before-frame-render" ]
 const GIVE_UP_MS = 2000
+// Further than any of these ever legitimately travels: a question row moves a
+// row's height.
+const FAR = 200
 
-// Things that change place across a render, seen to travel (SPEC §8.5, §8.7).
+// Things that change place across a render, seen to travel (SPEC §8.5).
 //
 // A turbo stream or a frame render replaces the elements it touches, so
 // something that has moved arrives as a *new* element already in its new place:
-// a question that went up the list simply appears higher, and a switch that was
-// pressed is simply on. Neither reads as motion. This is FLIP — where each
-// watched element was, where it now is, and one animation from the difference
-// back to nothing.
+// a question that went up the list simply appears higher, which does not read
+// as motion at all. This is FLIP — where each watched element was, where it now
+// is, and one animation from the difference back to nothing.
+//
+// The report builder's switches were the other user of this and are not any
+// more (§8.7): three attempts to carry their travel across a frame render each
+// measured clean here and doubled back on the maintainer's machine, and a switch that
+// lands where it should beats one that sometimes goes A to B to A to B. They
+// change state instantly now. What that chase did leave behind is the two
+// guards below, both of which are real.
 //
 // It sits on an element *outside* what the render replaces. The positions have
 // to be read while the old elements are still on screen and applied while the
-// new ones already are, **with no paint in between** — and that last part is
-// the whole difficulty. Two earlier attempts let a paint through and produced
-// the same artefact both times: the switch reached its destination, snapped
-// back to where it came from, and travelled again (user report: "A__B_A_B", and
-// then "it still double jumps"). Measured, with a repaint allowed before the
-// travel starts:
+// new ones already are, **with no paint in between**. Measured with a repaint
+// allowed through, the artefact that produces is unmistakable:
 //
 //   2 2 2 2 2 20 20 5.4 8.6 11.3 13.5 … 20
 //             └B ┘  └─ and off it goes from A ─┘
@@ -70,12 +75,21 @@ export default class extends Controller {
     }
   }
 
+  // Only things that are actually on the page. An element inside a `hidden`
+  // block measures nothing at all, and nothing is not a position: taken as one,
+  // the report builder's six switches were remembered at 0,0 while the list was
+  // shut, and every one of them flew in from six hundred pixels to the left
+  // when it opened — "the toggles are all green and then 1 sec later the toggle
+  // appears". Worse, a switch pressed while that was still going was skipped as
+  // already-moving and then yanked back by it.
   places() {
     const map = new Map()
     for (const element of document.querySelectorAll(this.watchValue)) {
       if (!element.id) continue
 
       const box = element.getBoundingClientRect()
+      if (box.width === 0 && box.height === 0) continue
+
       map.set(element.id, [ box.left, box.top ])
     }
     return map
@@ -95,8 +109,14 @@ export default class extends Controller {
       if (element.getAnimations().some((one) => one.playState === "running")) continue
 
       const box = element.getBoundingClientRect()
+      if (box.width === 0 && box.height === 0) continue
+
       const [ dx, dy ] = [ was[0] - box.left, was[1] - box.top ]
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue
+      // A travel is a nudge, not a flight across the page. Anything this far
+      // means the two measurements are not of the same thing in the same
+      // state, and moving it would be worse than leaving it.
+      if (Math.abs(dx) > FAR || Math.abs(dy) > FAR) continue
 
       // Composed with the transform the element already carries, whole. Where
       // the new place *is* a transform — the switch's knob is

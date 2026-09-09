@@ -2296,6 +2296,14 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .toggle--on span{--knob:var(--travel)}
 /* A squeeze under the finger, let go as it travels. */
 .toggle:active span{--squash:1.14}
+/* The report builder's switches move by being rendered again, and every attempt
+   to animate that — a class flipped under the press, an animation wound forward
+   on the arriving element, FLIP across the render — looked right in a headless
+   browser and doubled back in a real one (SPEC §8.7). a maintainer decision: no
+   animation on these. The carbs toggle keeps it, because that one morphs in
+   place and the transition has always worked there. */
+.toggle--static,.toggle--static span{transition:none}
+.toggle--static:active span{--squash:1}
 /* The report toggles are links carrying their state in the query string. The
    carbs toggle has to persist, so it is a real form — `display:contents` lets
    the button stay the flex child of the row that the link used to be. */
@@ -3277,6 +3285,10 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
    (12/22 at 15) put it a size above every other green button on the page. */
 .exp-form__save{padding:9px 20px;font-size:14.5px;font-weight:var(--fw-semibold)}
 .exp-form__cancel{font-size:14px;color:var(--ink-400);text-decoration:none}
+/* The same words, whether it is a link or the submit that carries the note
+   back with it. */
+.exp-form__cancel--button{appearance:none;background:none;border:none;padding:0;
+  font-family:var(--font-sans);cursor:pointer}
 .exp-form__promise{font-size:13px;color:var(--ink-300);text-wrap:pretty}
 
 /* ---- the empty state, and the slim one once something is running */

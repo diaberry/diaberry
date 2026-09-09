@@ -18,6 +18,14 @@
       moved off the page they were reading (SPEC §8.4.3). %>
   <%= hidden_field_tag :back, form.back, id: nil if form.back %>
 
+  <%# And what was written in "What they told me", so it is still there
+      afterwards. It rides in the body rather than the URL because it is 🔒
+      (SPEC §8.5), and it comes back through the flash on every way out of this
+      card — saved, refused or cancelled. %>
+  <% if local_assigns[:note].present? %>
+    <%= hidden_field_tag :agreed_text, note, id: nil %>
+  <% end %>
+
   <span class="exp-form__label"><%= form.label %></span>
 
   <%# The hint is a span laid over the field, not a `placeholder` attribute:
@@ -68,10 +76,19 @@
         pill: beside "Keep this visit" on the appointment desk it read as a
         different order of button altogether (user report: "its too big"). %>
     <%= f.submit form.submit, class: "pill pill--primary exp-form__save" %>
-    <%= link_to t("patterns.experiments.cancel"),
-          (form.back == "appointment_desk" ? appointment_desk_path :
-             patterns_path(patterns_params(experiment: (form.experiment&.id), edit: nil))),
-          class: "exp-form__cancel" %>
+    <%# On the desk, Cancel is a submit rather than a link: a link cannot carry
+        the note back, and going without it emptied the box somebody had just
+        typed into. %>
+    <% if local_assigns[:note].present? %>
+      <%= button_tag t("patterns.experiments.cancel"), type: "submit",
+            formaction: cancel_experiments_path, formnovalidate: true,
+            class: "exp-form__cancel exp-form__cancel--button" %>
+    <% else %>
+      <%= link_to t("patterns.experiments.cancel"),
+            (form.back == "appointment_desk" ? appointment_desk_path :
+               patterns_path(patterns_params(experiment: (form.experiment&.id), edit: nil))),
+            class: "exp-form__cancel" %>
+    <% end %>
   </div>
 
   <span class="exp-form__promise"><%= form.promise %></span>

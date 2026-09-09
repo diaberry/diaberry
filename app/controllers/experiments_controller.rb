@@ -12,12 +12,23 @@ class ExperimentsController < ApplicationController
 
     if experiment.save
       flash[:experiment_started] = { "text" => started_line(experiment), "see_it" => off_patterns? }
+      keep_the_note
       redirect_to back_to(anchor: "experiments")
     else
       # Nothing to say that the form does not already show: an empty field is
-      # the only way to fail, and the field is still there.
-      redirect_to patterns_path(back_params.merge(experiment: "new"))
+      # the only way to fail, and the field is still there. Back to the door it
+      # came in by, though — a failed save on the appointment desk used to land
+      # on Patterns.
+      keep_the_note
+      redirect_to back_to(experiment: "new")
     end
+  end
+
+  # Changed your mind. The card goes and the note stays: it comes back in the
+  # body of this request because a link could not carry it (SPEC §8.5).
+  def cancel
+    keep_the_note
+    redirect_to back_to
   end
 
   def update
@@ -76,6 +87,16 @@ class ExperimentsController < ApplicationController
   end
 
   def off_patterns? = %w[therapy appointment_desk].include?(params[:back])
+
+  # What was written in "What they told me" survives making an experiment out
+  # of it. The card is opened from that note, and every way out of the card —
+  # saving, failing, cancelling — used to come back to an empty box (user report:
+  # "can we dont cut anything from what did they change EVEN if we create
+  # experiment out of it?"). The flash, not the query string: it is 🔒.
+  def keep_the_note
+    note = params[:agreed_text]
+    flash[:agreed_text] = note if note.present?
+  end
 
   # The period is not in here: `load_window` read it from the same form, and
   # `default_url_options` puts it on every path this controller builds. Adding

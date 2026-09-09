@@ -448,6 +448,35 @@ class FilingVisitsTest < ApplicationSystemTestCase
                     :>=, 0, "the note and its buttons scrolled off"
   end
 
+  # The card is opened out of the note, and every way out of it used to come
+  # back to an empty box — the thing that had just been turned into an
+  # experiment was the thing that disappeared (user report: "can we dont cut anything
+  # from what did they change EVEN if we create experiment out of it?").
+  test "the note survives making an experiment out of it, and cancelling one" do
+    note = "Try splitting the dinner bolus. They also want my ratios looked at."
+
+    visit appointment_desk_path
+    fill_in "agreed_text", with: note
+    despite_a_document_swap { find("#test-what-they-said") }.click
+    despite_a_document_swap { assert_selector ".exp-form" }
+
+    assert_equal note, find("#agreed_text").value, "the bounce lost it"
+
+    click_on "Cancel"
+
+    assert_no_selector ".exp-form"
+    assert_equal note, find("#agreed_text").value, "Cancel lost it"
+
+    despite_a_document_swap { find("#test-what-they-said") }.click
+    despite_a_document_swap { assert_selector ".exp-form" }
+    click_on "Start experiment"
+
+    assert_selector ".experiment-line", text: /Experiment started\./
+    assert_equal note, find("#agreed_text").value, "saving lost it"
+    # Whole, not the first sentence it was prefilled from.
+    assert_equal 1, Experiment.count
+  end
+
   test "saving from the desk stays on the desk, with the way to Patterns" do
     visit appointment_desk_path
     fill_in "agreed_text", with: "Try splitting the dinner bolus."

@@ -278,38 +278,42 @@ class BuildingReportsTest < ApplicationSystemTestCase
   # The switch used to arrive flipped: a frame render replaces its children, so
   # the transition was handed a new element already at its destination. Measured
   # frame by frame, the knob moved 4.5 of its 18 pixels and then jumped.
-  test "the switch travels under the press instead of arriving flipped" do
-    visit reports_path(open: "1")
+  # These switches do not animate, and that is a decision (SPEC §8.7). Three
+  # attempts to make the knob travel across the frame render each measured clean
+  # in a headless browser and doubled back on the maintainer's — "the toggles are all
+  # green and then 1 sec later the toggle appears", then "it still double jumps"
+  # twice over. A switch that lands where it should beats one that sometimes
+  # goes A to B to A to B, so this test says it never appears anywhere except at
+  # one end or the other.
+  test "a switch is at one end or the other, and never between them" do
+    visit reports_path
 
     page.execute_script(<<~JS)
-      window.__travel = []
+      window.__seen = []
+      const start = performance.now()
       const tick = () => {
-        const knob = document.querySelector(".toggle-row:nth-child(3) .toggle span")
-        const box = knob && new DOMMatrix(getComputedStyle(knob).transform)
-        window.__travel.push(box ? Math.round(box.m41 * 10) / 10 : -1)
-        if (window.__travel.length < 40) requestAnimationFrame(tick)
+        for (const knob of document.querySelectorAll(".toggle span")) {
+          const track = knob.parentElement.getBoundingClientRect()
+          window.__seen.push(Math.round(knob.getBoundingClientRect().left - track.left))
+        }
+        if (performance.now() - start < 900) requestAnimationFrame(tick)
       }
-      document.querySelectorAll(".toggle").forEach((t) =>
-        t.addEventListener("click", () => requestAnimationFrame(tick)))
+      requestAnimationFrame(tick)
     JS
 
+    click_on "Select what is included"
+    assert_selector ".toggle-row", count: 6
+    # Pressed straight away, which is when the worst of it showed.
     find(".toggle-row", text: "Diary").find(".toggle").click
-
     within(".toggle-row", text: "Diary") { assert_selector ".toggle--on" }
+    sleep 1
 
-    # The sampler runs for forty frames; reading it while it is still going
-    # measures Capybara's own speed rather than the switch's.
-    deadline = Time.current + 3
-    sleep 0.05 while page.evaluate_script("window.__travel.length") < 40 && Time.current < deadline
-    travel = page.evaluate_script("window.__travel")
-    between = travel.count { |x| x > 1 && x < 17 }
-    assert_operator between, :>=, 3, "the knob jumped rather than travelled: #{travel.inspect}"
-    assert_equal 18, travel.last, "and it ends where it was going"
-    # One journey, not two. A first attempt flipped the class under the press
-    # *and* animated the arriving element, and a paint slipped in between: the
-    # knob reached the end, snapped back and travelled again — the maintainer's
-    # "A__B_A_B". Monotonic is the property that says it happened once.
-    assert_equal travel.sort, travel, "the knob went back on itself: #{travel.inspect}"
+    seen = page.evaluate_script("window.__seen")
+    assert_operator seen.length, :>, 50, "nothing was measured"
+    # 2 is off, 20 is on, and there is nothing in between: no travel, and
+    # certainly nothing off to the left of its own track.
+    assert_empty seen.uniq.sort - [ 0, 2, 20 ],
+                 "a knob was drawn mid-journey: #{seen.uniq.sort.inspect}"
   end
 
   # Nothing about the animation delays the link, which is the property the first
