@@ -204,6 +204,17 @@ class ManagingProfileTest < ApplicationSystemTestCase
 
     assert_selector ".tag-chip", text: "Swimming"
     assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
+
+    # Taking one off is the same journey — a DELETE that redirects here — and it
+    # also proves the armed state survives being morphed over: the class is the
+    # state, so the second click is the one that removes it.
+    find(".tag-chip", text: "Swimming").find(".tag-chip__remove").click
+    assert_selector ".tag-chip.is-armed", text: "Really delete?"
+    find(".tag-chip.is-armed .tag-chip__remove").click
+
+    assert_no_selector ".tag-chip", text: "Swimming"
+    assert_selector ".notice", text: /"Swimming" is gone/
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
   end
 
   # A span changes nothing outside its own section, so it is a frame: a
