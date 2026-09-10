@@ -116,8 +116,8 @@ module Onboarding
       )
     end
 
-    # The browser's own zone, with Nightscout's as a fallback (SPEC §4.4).
-    # How far back to walk, from what they picked.
+    # How far back to walk, from what they picked — on the import step in
+    # Default mode, on the connect step in Sidecar. Nothing picked is two weeks.
     IMPORT_DAYS = { "2w" => 14, "3m" => 90 }.freeze
 
     def start_the_import(user)
@@ -127,12 +127,12 @@ module Onboarding
     end
 
     def import_days
-      return Nightscout::Backfill::TARGET_DAYS unless @state.default_mode?
       return Nightscout::Backfill::EVERYTHING if @state.import_range == "all"
 
       IMPORT_DAYS.fetch(@state.import_range, Nightscout::Backfill::TARGET_DAYS)
     end
 
+    # The browser's own zone, with Nightscout's as a fallback (SPEC §4.4).
     def resolved_timezone
       [ @state.timezone, @state.nightscout_timezone ].compact_blank.find do |zone|
         ActiveSupport::TimeZone[zone].present?

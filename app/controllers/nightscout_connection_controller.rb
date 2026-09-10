@@ -82,6 +82,43 @@ class NightscoutConnectionController < ApplicationController
     redirect_back fallback_location: profile_path, notice: "Looking for new readings now."
   end
 
+  # "Last 3 months" and "Everything I have" in the Manage panel. Nothing after
+  # onboarding reaches further back than the first walk did — the poll and the
+  # sweep both cover a couple of days, and Save starts a default-sized walk — so
+  # an account set up with two weeks stayed at two weeks for good. This is the
+  # same job the onboarding chip enqueues, with the same targets, and it is
+  # idempotent: everything already here is upserted, only the gaps are new
+  # (SPEC §5.4, §8.8.4).
+  HISTORY_RANGES = { "3m" => 90, "all" => Nightscout::Backfill::EVERYTHING }.freeze
+
+  def history
+    connection = Current.user.nightscout_connection
+    if connection.nil?
+      return redirect_to profile_path(manage: 1),
+                         flash: { source_note: "There is no Nightscout site to bring history from yet." }
+    end
+
+    target = HISTORY_RANGES[params[:range].to_s]
+    if target.nil?
+      return redirect_to profile_path(manage: 1), flash: { source_note: "Pick how far back to go." }
+    end
+
+    # One walk at a time: the two jobs share a semaphore, so a second one would
+    # only queue behind the first and then repeat its work.
+    if Nightscout::Backfill.running?
+      return redirect_to profile_path(manage: 1),
+                         flash: { source_note: "Still bringing history across. Give it a minute." }
+    end
+
+    connection.update!(consecutive_failures: 0)
+    BackfillJob.perform_later(target_days: target)
+
+    note = target >= Nightscout::Backfill::EVERYTHING ?
+      "Bringing everything your Nightscout still keeps across. The older years arrive behind you." :
+      "Bringing your last three months across."
+    redirect_to profile_path(manage: 1), flash: { source_note: note }
+  end
+
   private
 
   # The empty diary's "Check again" has a page to say this on; the panel does

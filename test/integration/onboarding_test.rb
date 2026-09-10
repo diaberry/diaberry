@@ -160,6 +160,37 @@ class OnboardingTest < ActionDispatch::IntegrationTest
                  Onboarding::State.load(session).nightscout_url
   end
 
+  # Sidecar's Nightscout is the source, so "how far back" is asked where the
+  # source is named. Two weeks is lit before anyone taps, there is no
+  # "Nothing", and the chip travels with the credentials on Continue.
+  test "the Sidecar connect step asks how much history to bring, two weeks lit" do
+    get onboarding_path(step: "connect")
+
+    assert_select ".onboard__pills input[name='onboarding[import_range]']", count: 3
+    assert_select "#range-2w[checked]", count: 1
+    assert_select "#range-none", count: 0
+    assert_select "label[for=range-all]", text: "Everything I have"
+    assert_select "span", text: /we delete these two/, count: 0
+  end
+
+  test "the Sidecar history chip is kept with the address, and no 'none' sneaks in" do
+    stub_nightscout
+
+    patch onboarding_path(step: "connect"),
+          params: { onboarding: { nightscout_url: "mia-cgm.example.com", nightscout_secret: "secret",
+                                  import_range: "all" } }
+
+    assert_redirected_to onboarding_path(step: "name")
+    assert_equal "all", Onboarding::State.load(session).import_range
+
+    get onboarding_path(step: "connect")
+    assert_select "#range-all[checked]", count: 1
+
+    patch onboarding_path(step: "connect"),
+          params: { onboarding: { import_range: "none" }, action_name: "stay" }
+    assert_nil Onboarding::State.load(session).import_range
+  end
+
   test "the passkey step is unreachable before there is a name" do
     get onboarding_path(step: "account")
 
@@ -482,7 +513,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     patch onboarding_path(step: "aid"), params: { onboarding: { source_mode: "sidecar" } }
     patch onboarding_path(step: "connect"),
           params: { onboarding: { nightscout_url: "https://mine.example.com",
-                                  nightscout_secret: "hunter2" }, action_name: "stay" }
+                                  nightscout_secret: "hunter2", import_range: "all" }, action_name: "stay" }
     assert_equal "https://mine.example.com", Onboarding::State.load(session).nightscout_url
 
     patch onboarding_path(step: "connect"), params: { action_name: "pick_aid" }
@@ -492,6 +523,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_nil state.source_mode, "the mode is a fresh question again"
     assert_nil state.nightscout_url
     assert_nil state.nightscout_secret
+    assert_nil state.import_range, "how far back was an answer about that Nightscout"
 
     follow_redirect!
     assert_select "h1", text: "Which AID app you use right now?"

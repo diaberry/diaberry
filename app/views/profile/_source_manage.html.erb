@@ -167,6 +167,21 @@
         <span class="meta">Fetching your readings — <%= backfill[:days].to_i %> of
           <%= backfill[:target].to_i %> days so far.</span>
       <% end %>
+    <% elsif connection.persisted? %>
+      <%# The way past the first walk. Onboarding asks how far back once; an
+          account that answered two weeks, or was set up before it was asked,
+          had no way to the years behind them (SPEC §8.8.4). Hidden while a
+          walk is running: the line above says what is happening instead. %>
+      <div class="stack stack-2 source__history">
+        <span class="meta">Bring older history across. What is already here is kept; only the missing days are added, as far back as your Nightscout still keeps.</span>
+        <div class="row row-wrap">
+          <% { "3m" => "Last 3 months", "all" => "Everything I have" }.each do |range, label| %>
+            <%= button_to label, history_nightscout_connection_path, class: "pill pill--sm",
+                  params: { range: range, manage: 1 }, form_class: "source__history-form",
+                  data: { turbo_submits_with: "Starting…" } %>
+          <% end %>
+        </div>
+      </div>
     <% end %>
 
     <span class="meta">

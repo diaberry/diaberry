@@ -73,6 +73,33 @@ class Onboarding::CompletionTest < ActiveSupport::TestCase
     assert_equal 0, UploadCredential.count, "nothing uploads to us in Sidecar"
   end
 
+  # Sidecar used to be fixed at fourteen days whatever was asked, and nothing
+  # after onboarding reaches further back: the connect step's chip is the one
+  # chance to bring the years across (SPEC §8.1 item 6).
+  test "Sidecar's history chip sizes the backfill like Default's does" do
+    state = build(source_mode: "sidecar", import_range: "3m", nightscout_url: "https://a.example.com",
+                  nightscout_secret: "s", nightscout_status: "ok")
+
+    assert_enqueued_with job: BackfillJob, args: [ { target_days: 90 } ] do
+      run!(state)
+    end
+
+    connection = User.sole_user.nightscout_connection
+    assert_not connection.forget_after_import, "a longer walk does not make the source temporary"
+  end
+
+  test "Sidecar's Everything I have asks for everything, and keeps the source" do
+    state = build(source_mode: "sidecar", import_range: "all", nightscout_url: "https://a.example.com",
+                  nightscout_secret: "s", nightscout_status: "ok")
+
+    assert_enqueued_with job: BackfillJob,
+                         args: [ { target_days: Nightscout::Backfill::EVERYTHING } ] do
+      run!(state)
+    end
+
+    assert_not User.sole_user.nightscout_connection.forget_after_import
+  end
+
   test "nothing is created when the passkey fails" do
     state = build(source_mode: "sidecar")
 

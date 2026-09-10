@@ -18,6 +18,7 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
     assert_select "input[name='nightscout_connection[url]']"
     assert_select "input[type=submit][value=Connect]"
     assert_select "form[action=?]", refresh_nightscout_connection_path, count: 0
+    assert_select "form[action=?]", history_nightscout_connection_path, count: 0
   end
 
   test "connecting runs the probe, saves, and starts the backfill" do
@@ -139,6 +140,79 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
     assert_enqueued_with job: BackfillJob do
       post refresh_nightscout_connection_path
     end
+  end
+
+  # Nothing after onboarding walked further back than the first import, so a
+  # Sidecar account set up with two weeks kept two weeks for good (SPEC §8.8.4).
+  test "the panel offers to bring older history across once a site is connected" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+
+    get profile_path(manage: 1)
+
+    assert_select ".source__history form[action=?]", history_nightscout_connection_path, count: 2
+    assert_select ".source__history button", text: "Last 3 months"
+    assert_select ".source__history button", text: "Everything I have"
+  end
+
+  test "bringing three months across enqueues a sized walk and answers in the panel" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+
+    assert_enqueued_with job: BackfillJob, args: [ { target_days: 90 } ] do
+      post history_nightscout_connection_path, params: { range: "3m", manage: 1 }
+    end
+
+    assert_redirected_to profile_path(manage: 1)
+    assert_match(/last three months/, flash[:source_note])
+  end
+
+  test "everything I have asks the walk for everything" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+
+    assert_enqueued_with job: BackfillJob, args: [ { target_days: Nightscout::Backfill::EVERYTHING } ] do
+      post history_nightscout_connection_path, params: { range: "all", manage: 1 }
+    end
+
+    assert_match(/everything your Nightscout still keeps/, flash[:source_note])
+  end
+
+  test "a walk already running is not doubled, and the buttons step aside for its progress" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "running", days: 7, target: 90, updated_at: Time.current })
+
+    assert_no_enqueued_jobs only: BackfillJob do
+      post history_nightscout_connection_path, params: { range: "all", manage: 1 }
+    end
+    assert_match(/Still bringing history across/, flash[:source_note])
+
+    get profile_path(manage: 1)
+    assert_select "span", text: /7 of 90 days so far/
+    assert_select ".source__history", count: 0
+  ensure
+    Nightscout::Backfill.clear_progress
+  end
+
+  test "an unknown range and a missing site are both refused with a sentence" do
+    post history_nightscout_connection_path, params: { range: "3m", manage: 1 }
+    assert_redirected_to profile_path(manage: 1)
+    assert_match(/no Nightscout site/, flash[:source_note])
+
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+
+    assert_no_enqueued_jobs only: BackfillJob do
+      post history_nightscout_connection_path, params: { range: "forever", manage: 1 }
+    end
+    assert_match(/Pick how far back/, flash[:source_note])
   end
 
   test "refresh with nothing connected says so" do

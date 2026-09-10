@@ -223,8 +223,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     assert_selector "a", text: "Skip"
     click_on "Skip"
     find(".choice", text: "A looping app runs my insulin").click
-    find(".choice", text: "Trio").click
-    assert_selector "h1", text: "Connect Trio."
+    pick_trio
     click_on "Continue"
 
     assert_selector "h1", text: "Have you used Nightscout before?"
@@ -246,6 +245,37 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     click_on "Continue"
 
     assert_selector "h1", text: "What is your name?"
+  end
+
+  # Sidecar's chips light off the radio alone — no round trip, nothing
+  # re-rendered — so the browser has to be asked whether a tap shows. Two weeks
+  # is lit before anyone touches it; the pick rides along with Continue.
+  test "a Nightscout user picks how much history on the connect step, and the chip lights" do
+    visit onboarding_path(step: "treatment")
+    click_on "A looping app runs my insulin"
+    assert_selector "h1", text: "Which AID app you use right now?"
+    settle_motion
+    click_on "Give Diaberry a test drive first, via Nightscout"
+
+    assert_selector "h1", text: "Where is your Nightscout?"
+    assert_selector "label.chip", count: 3
+    assert_no_selector "label.chip", text: "Nothing, start fresh"
+    assert_checked_field "onboarding[import_range]", with: "2w", visible: :all
+    lit, unlit = chip_colour("Last 2 weeks"), chip_colour("Everything I have")
+    assert_not_equal lit, unlit, "two weeks is lit at first"
+
+    find("label.chip", text: "Everything I have").click
+    assert_checked_field "onboarding[import_range]", with: "all", visible: :all
+    # The colours cross-fade; read them once they have arrived.
+    settle_motion
+    assert_equal lit, chip_colour("Everything I have"), "the tapped chip lights"
+    assert_equal unlit, chip_colour("Last 2 weeks"), "and the old one goes out"
+    # Nothing was posted: the address field is still empty and untouched.
+    assert_field "onboarding[nightscout_url]", with: ""
+  end
+
+  def chip_colour(label)
+    find("label.chip", text: label).style("color")["color"]
   end
 
   test "a pens user hits the dead end" do
@@ -274,8 +304,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
   test "a polled frame reloads itself and leaves the page alone" do
     visit onboarding_path(step: "treatment")
     click_on "A looping app runs my insulin"
-    click_on "Trio"
-    assert_selector "h1", text: "Connect Trio."
+    pick_trio
 
     page.execute_script(<<~JS)
       window.__fetches = 0
@@ -326,8 +355,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
   test "the progress ring stays put when the step does not change" do
     visit onboarding_path(step: "treatment")
     click_on "A looping app runs my insulin"
-    click_on "Trio"
-    assert_selector "h1", text: "Connect Trio."
+    pick_trio
     # After its own arrival has finished travelling: that one is allowed to.
     settle_motion
 
@@ -341,6 +369,17 @@ class OnboardingFlowTest < ApplicationSystemTestCase
   end
 
   # Every frame's length of the ring's own arc.
+  # The AID step slides in for 280ms, and a press aimed at Trio while the cards
+  # are still travelling lands where Trio was a frame ago — no error, no
+  # navigation, a screenshot of the same step (`settle_motion`). Several tests
+  # in this file failed that way on a busy machine, so the wait lives here.
+  def pick_trio
+    assert_selector "h1", text: "Which AID app you use right now?"
+    settle_motion
+    find(".choice", text: "Trio").click
+    assert_selector "h1", text: "Connect Trio."
+  end
+
   def watch_the_ring
     page.execute_script(<<~JS)
       window.__ring = []
@@ -363,8 +402,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
   test "the other-device link sits in the corner, not beside the Nightscout one" do
     visit onboarding_path(step: "treatment")
     click_on "A looping app runs my insulin"
-    click_on "Trio"
-    assert_selector "h1", text: "Connect Trio."
+    pick_trio
 
     where = page.evaluate_script(<<~JS)
       (() => {
@@ -418,8 +456,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
   test "Continue posts the step that has no fields" do
     visit onboarding_path(step: "treatment")
     click_on "A looping app runs my insulin"
-    click_on "Trio"
-    assert_selector "h1", text: "Connect Trio."
+    pick_trio
 
     click_on "Continue"
 

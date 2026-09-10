@@ -109,6 +109,9 @@ Rails.application.routes.draw do
   resource :profile, only: [ :show, :update ], controller: "profile"
   resource :nightscout_connection, only: [ :update ], controller: "nightscout_connection" do
     post :refresh
+    # "Last 3 months" / "Everything I have" in the Manage panel: a longer walk
+    # for a Sidecar account that was set up with two weeks (SPEC §8.8.4).
+    post :history
   end
   # The two halves of "Where my data comes from": which door the data arrives
   # through, and the password it arrives with (SPEC §8.8.4).

@@ -99,8 +99,9 @@ class OnboardingController < ApplicationController
   end
 
   # Derived, so a new `nightscout_*` answer is cleared by this without anybody
-  # having to remember to add it.
-  NIGHTSCOUT_ANSWERS = Onboarding::State::ATTRIBUTES.grep(/\Anightscout_/).freeze
+  # having to remember to add it. The history range goes with them: it was an
+  # answer about that Nightscout.
+  NIGHTSCOUT_ANSWERS = (Onboarding::State::ATTRIBUTES.grep(/\Anightscout_/) + [ :import_range ]).freeze
 
   def setup_started_at
     restarted = session[:setup_restarted_at]
@@ -225,13 +226,21 @@ class OnboardingController < ApplicationController
     true
   end
 
+  # Sidecar's connect step carries the history chips as well as the address:
+  # its Nightscout is the source, so "how far back" is asked where the source
+  # is named rather than on a step of its own (SPEC §8.1 item 6). No "none"
+  # here — a Nightscout we will read every five minutes is not one to start
+  # fresh from.
   def apply_connect
     @state.source_mode = field(:source_mode) if field(:source_mode).presence_in(User::SOURCE_MODES)
+    if params[:onboarding]&.key?(:import_range)
+      @state.import_range = field(:import_range).presence_in(Onboarding::State::SIDECAR_RANGES)
+    end
     apply_nightscout_fields
   end
 
   def apply_import
-    @state.import_range = field(:import_range).presence_in(%w[2w 3m all none]) if params[:onboarding]&.key?(:import_range)
+    @state.import_range = field(:import_range).presence_in(Onboarding::State::IMPORT_RANGES) if params[:onboarding]&.key?(:import_range)
     apply_nightscout_fields
   end
 

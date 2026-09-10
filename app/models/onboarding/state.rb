@@ -12,6 +12,12 @@ module Onboarding
     # The steps that carry a question; the progress ring counts these.
     FIRST_QUESTION = "treatment".freeze
 
+    # How far back the history import may reach. Default's import step offers
+    # all four; Sidecar's connect step offers no "none", because a Nightscout
+    # that will be read every five minutes is not one to start fresh from.
+    IMPORT_RANGES = %w[2w 3m all none].freeze
+    SIDECAR_RANGES = %w[2w 3m all].freeze
+
     ATTRIBUTES = %i[
       treatment aid_app source_mode upload_credential_id ns_used import_range
       name photo_signed_id dob_day dob_month dob_year dx_day dx_month dx_year

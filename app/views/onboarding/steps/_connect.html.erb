@@ -116,6 +116,28 @@
       <%= password_field_tag "onboarding[nightscout_secret]", state.nightscout_secret,
             class: "input", placeholder: "Your Nightscout password", autocomplete: "off" %>
     </label>
+
+    <%# How far back to bring. In the same form as the address, lit by CSS off
+        the radio itself, so a tap changes nothing but the chip: the fields
+        under it are always there, and there is nothing to re-render. Two weeks
+        is lit until something else is, because that is what an untouched
+        Continue asks for. There is no "Nothing" in Sidecar — this Nightscout
+        is the source from here on (SPEC §8.1 item 6). %>
+    <div class="stack stack-2">
+      <span class="meta">How much history to bring across.</span>
+      <div class="row row-wrap onboard__pills">
+        <% picked = state.import_range.presence_in(Onboarding::State::SIDECAR_RANGES) || "2w" %>
+        <% [ [ "2w", "Last 2 weeks" ], [ "3m", "Last 3 months" ],
+             [ "all", "Everything I have" ] ].each do |key, label| %>
+          <%= radio_button_tag "onboarding[import_range]", key, picked == key,
+                class: "visually-hidden", id: "range-#{key}" %>
+          <label class="chip chip--lg" for="range-<%= key %>"><%= label %></label>
+        <% end %>
+      </div>
+      <%# True whichever chip is lit: the first two weeks land before the diary
+          opens, and anything older follows behind (SPEC §5.4, §8.1). %>
+      <span class="meta">Two weeks takes under a minute. Anything older arrives while you are already inside, and only reaches as far back as your Nightscout still keeps.</span>
+    </div>
   <% end %>
 
   <%# Both modes' way to the other one is drawn in the footer, in the slot Back
