@@ -8,11 +8,7 @@
     the controller. A CSS transition is no use either, because every step is a
     new document and there is nothing to transition from. %>
 <% circumference = (2 * Math::PI * 27).round(1) %>
-<%# `animate: :setup` plays the three one-shot animations once, when the setup
-    screen arrives. None of it is information, so `prefers-reduced-motion`
-    turns all three off. %>
-<span class="<%= class_names("berry-mark", "berry-mark--setup" => local_assigns[:animate] == :setup) %>"
-      title="Diaberry">
+<span class="berry-mark" title="Diaberry">
   <% if ring %>
     <svg width="<%= size %>" height="<%= size %>" viewBox="0 0 76 76" fill="none"
          role="img" aria-label="Diaberry" class="berry-ring">

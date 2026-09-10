@@ -1,7 +1,6 @@
 <%# The hand-over. Polled rather than static, because what it says depends on
-    what has actually arrived (SPEC §8.1). %>
-<turbo-frame id="setup-progress" src="<%= setup_progress_onboarding_path %>"
-             data-controller="poll" data-poll-interval-value="3000"
-             data-poll-url-value="<%= setup_progress_onboarding_path %>">
-  <%= render "onboarding/setup_progress", outcome: outcome %>
-</turbo-frame>
+    what has actually arrived (SPEC §8.1). `polling:` puts the `src` and the
+    poller on the frame here, on the page, and nowhere else: a reload response
+    whose frame carries its own `src` is one Turbo refuses as "a source URL
+    which references itself", and the card went blank. %>
+<%= render "onboarding/setup_progress", outcome: outcome, polling: true %>

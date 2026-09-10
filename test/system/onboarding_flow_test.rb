@@ -162,6 +162,37 @@ class OnboardingFlowTest < ApplicationSystemTestCase
              .filter((el) => getComputedStyle(el).animationName !== "none").length
       JS
       assert_equal 28, moving
+      assert_no_selector ".setup-field .berry-mark"
+    end
+  end
+
+  # The frame reloads itself every three seconds, and a reload used to replace
+  # the field: every blob went back to its first keyframe and the gradient
+  # visibly started over (user report: "repeats from the beginning which looks like
+  # something broken"). Morphing keeps the nodes, so the blob a person was
+  # watching is the same blob, however far along, after the poll has been round.
+  test "a poll does not restart the gradient" do
+    with_virtual_authenticator do
+      onboard_in_browser
+
+      # `complete` lands after the frame's own first load, which replaces
+      # rather than morphs; the blob to watch is the one after that.
+      assert_selector "turbo-frame#setup-progress[refresh=morph][complete]"
+      page.execute_script(<<~JS)
+        window.__blob = document.querySelector(".setup-field__layer--soft .gt")
+        window.__reloads = 0
+        document.addEventListener("turbo:frame-render", () => { window.__reloads += 1 })
+      JS
+      # Long enough for the poller to have gone round at least once.
+      sleep 4
+
+      assert_operator page.evaluate_script("window.__reloads"), :>=, 1, "the frame never reloaded"
+      assert page.evaluate_script("document.querySelector('.setup-field__layer--soft .gt') === window.__blob"),
+             "the reload replaced the field instead of morphing it"
+      running = page.evaluate_script(<<~JS)
+        window.__blob.getAnimations().some((a) => a.playState === "running" && a.currentTime > 3500)
+      JS
+      assert running, "the blob's animation was restarted by the reload"
     end
   end
 

@@ -947,7 +947,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   end
 
 
-  test "the setup block carries the gradient and the animated berry once" do
+  test "the setup block carries the gradient, and no berry on it" do
     finish_the_wizard
 
     get setup_progress_onboarding_path
@@ -956,7 +956,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_select ".setup-field__layer--soft .gt", 28
     assert_select ".setup-field__layer--hot .gt", 9
     assert_select ".setup-field__grain feTurbulence"
-    assert_select ".berry-mark--setup"
+    assert_select ".setup-field .berry-mark", count: 0
   end
 
   test "a stalled outcome hides the bar and shows the note and actions" do
@@ -991,6 +991,23 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
     assert_select ".setup-field:not(.setup-field--muted)"
     assert_select ".setup__bar"
+  end
+
+  # One frame, on the page and in every reload, and it morphs: a replacing
+  # reload restarted every blob in the field three seconds in (§8.1).
+  test "the setup frame morphs on reload and carries no berry" do
+    finish_the_wizard
+
+    get onboarding_path(step: "setup")
+    assert_select "turbo-frame#setup-progress[refresh=morph][src=?]", setup_progress_onboarding_path, count: 1
+    assert_select ".setup-field .berry-mark", count: 0
+
+    get setup_progress_onboarding_path
+    assert_select "turbo-frame#setup-progress[refresh=morph]", count: 1
+    # A reload response carrying the frame's own src is one Turbo refuses as
+    # referencing itself, and the card went blank.
+    assert_select "turbo-frame#setup-progress[src]", count: 0
+    assert_select ".setup-field .berry-mark", count: 0
   end
 end
 

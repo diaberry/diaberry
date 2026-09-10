@@ -1,4 +1,20 @@
-<turbo-frame id="setup-progress">
+<%# `refresh="morph"`, because this frame reloads itself every three seconds
+    and a reload *replaces* what is in it: every blob went back to its first
+    keyframe and the field visibly started over (user report: "gradient ends in
+    like 5 sec and then repeats from the beginning which looks like something
+    broken"). Morphing keeps the nodes that did not change — the blobs never
+    do — so their animations run on and only the words and the bar move.
+
+    The `src` and the poller ride on `polling:`, which only the page passes.
+    A reload's response must not carry the frame's own `src`: Turbo reads
+    that as a frame that references itself, refuses it, and leaves the card
+    empty. %>
+<turbo-frame id="setup-progress" refresh="morph"
+             <% if local_assigns[:polling] %>
+               src="<%= setup_progress_onboarding_path %>"
+               data-controller="poll" data-poll-interval-value="3000"
+               data-poll-url-value="<%= setup_progress_onboarding_path %>"
+             <% end %>>
   <%# The gradient field. It is doing nothing useful, and that is the point:
       this is the screen where a person is waiting on something they cannot
       hurry, and it should be worth looking at (SPEC §8.1). %>
@@ -22,8 +38,10 @@
     </svg>
     <span class="setup-field__vignette" aria-hidden="true"></span>
 
+    <%# No berry here. Green on this gradient it read as a stray (user report: "it
+        looks strangely green on that gradient"), and the words are the
+        screen. %>
     <div class="setup-field__body">
-      <%= berry_mark(76, animate: :setup) %>
       <h1 class="setup__title"><%= outcome.title %></h1>
       <p class="setup__sub"><%= outcome.sub %></p>
 
