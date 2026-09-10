@@ -901,7 +901,6 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   margin:0;font:var(--type-body);color:var(--ink-500);
   max-width:46ch;text-wrap:pretty;
 }
-.onboard__rule{height:1px;background:var(--border-hairline)}
 .onboard__foot{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4)}
 .onboard--welcome .onboard__foot{justify-content:center}
 .onboard__foot-right{display:flex;align-items:center;gap:var(--space-4)}

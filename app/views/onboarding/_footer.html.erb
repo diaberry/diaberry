@@ -9,8 +9,13 @@
   <% else %>
     <%# Back is hidden where there is nothing behind: the first question, the
         dead end, the pick that decides the path, and the two steps that come
-        after the account exists. %>
-    <% if %w[treatment mdi aid account setup].include?(step) %>
+        after the account exists. **Connect** puts its own way out in the slot
+        instead — two ways backwards on one screen was one too many, and what
+        that step offers is not a Back (user report: "here we have both back button
+        and the other one", then "put it where the back button was"). %>
+    <% if step == "connect" %>
+      <%= render "onboarding/mode_switch", state: state %>
+    <% elsif %w[treatment mdi aid account setup].include?(step) %>
       <span></span>
     <% else %>
       <%= button_to "Back", onboarding_path(step: step), method: :patch,

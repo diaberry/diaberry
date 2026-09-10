@@ -1,8 +1,15 @@
 <%# A dead end, said plainly. Better than letting someone set up an account
     that will never fill with anything. %>
 <div class="stack stack-4">
-  <%= link_to "Sign up for waitlist", Diaberry.pens_waitlist_url,
-        class: "pill pill--primary", target: "_blank", rel: "noopener" %>
+  <%# In a row of its own: a pill is `inline-flex`, and a flex column stretches
+      what is in it — this was the one button in the app four times wider than
+      its own words (user report: "this button is looong and different from
+      anything else"). Every other lone button on the app sits in a row for
+      the same reason. %>
+  <div class="row">
+    <%= link_to "Sign up for waitlist", Diaberry.pens_waitlist_url,
+          class: "pill pill--primary", target: "_blank", rel: "noopener" %>
+  </div>
 
   <%= button_to "Actually, a looping app runs my insulin", onboarding_path(step: "mdi"),
         method: :patch, params: { action_name: "back" }, class: "link-button",

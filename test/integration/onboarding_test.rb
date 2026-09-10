@@ -404,6 +404,60 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Two ways backwards on one screen is one too many (user report: "here we have
+  # both back button and the other one"). Connect carries its own way out, in
+  # its own words — it does not go back, it switches mode and stays — and it
+  # is drawn in the slot Back would have used, on the row with Continue
+  # ("put it where the back button was"). Neither variant is left with none.
+  # The connect step must never name an app the wizard has just refused. The
+  # tap is remembered — the aid step's infobox says which one, and the account
+  # records what the person told us they use — but "Connect AndroidAPS." over
+  # AndroidAPS's own instructions contradicts the card that greyed it two
+  # steps earlier. The maintainer walked into it from the Nightscout step, whose way
+  # out puts you into Default mode with whatever app the session remembers.
+  test "an unverified app is never the app the connect step names" do
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+
+    Onboarding::UNVERIFIED_APPS.each do |app|
+      patch onboarding_path(step: "aid"),
+            params: { onboarding: { aid_app: app }, action_name: "stay" }
+      patch onboarding_path(step: "connect"),
+            params: { onboarding: { source_mode: "default" }, action_name: "stay" }
+      follow_redirect!
+
+      assert_select "h1", text: "Connect your AID app."
+      assert_select "p", text: /Point your AID app|Paste the address/
+      assert_no_match(/Connect #{User::AID_LABELS.fetch(app)}/, response.body)
+      assert_equal app, Onboarding::State.load(session).aid_app, "the tap is still remembered"
+    end
+  end
+
+  test "the app a person can be invited through is named in full" do
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+    patch onboarding_path(step: "aid"), params: { onboarding: { aid_app: "trio" } }
+    follow_redirect!
+
+    assert_select "h1", text: "Connect Trio."
+  end
+
+  test "connect has one way out, in the footer where Back would be" do
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+    patch onboarding_path(step: "aid"), params: { onboarding: { source_mode: "sidecar" } }
+    get onboarding_path(step: "connect")
+
+    assert_select "button", text: "Back", count: 0
+    assert_select ".onboard__foot button",
+                  text: "Connect AID straight to Diaberry instead", count: 1
+
+    patch onboarding_path(step: "aid"), params: { onboarding: { aid_app: "trio" } }
+    get onboarding_path(step: "connect")
+
+    assert_select "button", text: "Back", count: 0
+    assert_select ".onboard__foot button",
+                  text: "I already use Nightscout and want to try Diaberry alongside it",
+                  count: 1
+  end
+
   test "the first question has nothing to go back to" do
     get onboarding_path(step: "treatment")
 
@@ -503,20 +557,48 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_not_includes Onboarding::State.load(session).visible_steps, "nsq"
   end
 
-  # AndroidAPS cannot upload to us yet, so it says so rather than letting
-  # someone find out after they have finished (§9.1 item 5).
-  test "AndroidAPS is greyed and shows the infobox without advancing" do
+  # An app nobody has walked a real phone through cannot be relied on to
+  # upload to us, so it says so rather than letting someone find out after
+  # they have finished (§9.1 item 5). Loop joined AndroidAPS on that list
+  # until there are testers (2026-09-10).
+  test "an unverified app is greyed and shows the infobox without advancing" do
+    Onboarding::UNVERIFIED_APPS.each do |app|
+      patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+
+      # The card posts `stay`, which is what keeps it on the step.
+      patch onboarding_path(step: "aid"),
+            params: { onboarding: { aid_app: app }, action_name: "stay" }
+      assert_redirected_to onboarding_path(step: "aid"), "#{app} did not stay put"
+      follow_redirect!
+
+      assert_select ".onboard__infobox",
+                    text: /on the side with Nightscout .* once #{User::AID_LABELS.fetch(app)} is supported/
+      assert_nil Onboarding::State.load(session).source_mode
+    end
+  end
+
+  # Which apps are on that list is a decision, not a law, so the test says
+  # today's answer out loud: Loop went on it because there is nobody to test
+  # it with yet (2026-09-10, "we need to gather testers first"), and
+  # taking it off is meant to be a deliberate two-line change rather than
+  # something that slips through.
+  test "Trio is the only app anyone is invited through today" do
+    assert_equal %w[loop androidaps], Onboarding::UNVERIFIED_APPS
+    assert_equal %w[trio], User::AID_APPS - Onboarding::UNVERIFIED_APPS
+  end
+
+  test "every unverified app is greyed, and the verified ones are not" do
     patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+    get onboarding_path(step: "aid")
 
-    # The card posts `stay`, which is what keeps it on the step.
-    patch onboarding_path(step: "aid"),
-          params: { onboarding: { aid_app: "androidaps" }, action_name: "stay" }
-    assert_redirected_to onboarding_path(step: "aid"), "it stays put"
-    follow_redirect!
-
-    assert_select ".onboard__infobox", text: /Not available yet but you can use Diaberry on the side with Nightscout/
-    assert_select ".choice--muted"
-    assert_nil Onboarding::State.load(session).source_mode
+    assert_select ".choice--muted", Onboarding::UNVERIFIED_APPS.length
+    Onboarding::UNVERIFIED_APPS.each do |app|
+      assert_select ".choice--muted .choice__title", text: User::AID_LABELS.fetch(app)
+    end
+    (User::AID_APPS - Onboarding::UNVERIFIED_APPS).each do |app|
+      assert_select ".choice:not(.choice--muted) .choice__title",
+                    text: User::AID_LABELS.fetch(app)
+    end
   end
 
   test "nsq yes advances, no reveals the start-from-today panel" do

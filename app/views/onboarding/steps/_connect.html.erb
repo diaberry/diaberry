@@ -78,11 +78,6 @@
       <%= link_to "Set it up from another device", onboarding_path(step: "connect", self: "qr"),
             class: "link-button" %>
     <% end %>
-
-    <%= button_to "I already use Nightscout and want to try Diaberry alongside it",
-          onboarding_path(step: "connect"), method: :patch,
-          params: { onboarding: { source_mode: "sidecar" }, action_name: "stay" },
-          class: "link-button", form_class: "choice-form" %>
   </div>
 <% else %>
   <%# Reading someone else's Nightscout. We never write to it, and the step
@@ -103,7 +98,6 @@
     </label>
   <% end %>
 
-  <%= button_to "Send straight to Diaberry instead", onboarding_path(step: "connect"),
-        method: :patch, params: { onboarding: { source_mode: "default" }, action_name: "stay" },
-        class: "link-button", form_class: "choice-form" %>
+  <%# Both modes' way to the other one is drawn in the footer, in the slot Back
+      would have used: `onboarding/_mode_switch`. %>
 <% end %>

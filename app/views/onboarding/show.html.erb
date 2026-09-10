@@ -39,10 +39,6 @@
         <% end %>
       </div>
 
-      <% unless %w[welcome intro setup].include?(@step) %>
-        <div class="onboard__rule"></div>
-      <% end %>
-
       <%= render "onboarding/footer", state: @state, step: @step %>
     </div>
 

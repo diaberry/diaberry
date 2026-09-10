@@ -308,6 +308,29 @@ class DevSeedTest < ActiveSupport::TestCase
     end
   end
 
+  # `dev:reset` exists so the wizard is reachable again, and a table it forgets
+  # is a table the wizard trips over: a claimed `UploadCredential` left behind
+  # by the deleted account made the connect step raise "Diaberry holds one
+  # upload password" (the maintainer hit this on a real reset). The list has to stay
+  # complete as models are added, so this holds it against every model there
+  # is rather than trusting it.
+  test "dev:reset empties every table there is" do
+    Rails.application.eager_load!
+    all = ApplicationRecord.descendants.reject(&:abstract_class?)
+
+    assert_empty all - Diaberry::DevReset::MODELS,
+                 "dev:reset would leave these behind, and onboarding runs into them"
+  end
+
+  # Children before parents: foreign keys are enforced, so the order is not
+  # decoration.
+  test "dev:reset deletes a sheet's rows before the sheet, and the user last" do
+    order = Diaberry::DevReset::MODELS
+    assert_operator order.index(Therapy::Setting), :<, order.index(Therapy::Sheet)
+    assert_operator order.index(DayTag), :<, order.index(Tag)
+    assert_equal User, order.last
+  end
+
   private
 
   def run_seed(env)

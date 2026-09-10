@@ -1,0 +1,19 @@
+<%# The connect step's own way out, drawn in the slot Back would have used
+    (SPEC §8.1 item 6). It is not a Back — it switches which door the readings
+    come through and stays on the step — so it says what it does rather than
+    where it goes, and it sits on the footer's row with Continue rather than
+    loose in the card above it (user report: "put it where the back button was").
+
+    No `form_class`: `button_to`'s own form is the flex child the footer lays
+    out, exactly as the Back button's is. %>
+<% if state.default_mode? %>
+  <%= button_to "I already use Nightscout and want to try Diaberry alongside it",
+        onboarding_path(step: "connect"), method: :patch,
+        params: { onboarding: { source_mode: "sidecar" }, action_name: "stay" },
+        class: "link-button" %>
+<% else %>
+  <%= button_to "Connect AID straight to Diaberry instead",
+        onboarding_path(step: "connect"), method: :patch,
+        params: { onboarding: { source_mode: "default" }, action_name: "stay" },
+        class: "link-button" %>
+<% end %>

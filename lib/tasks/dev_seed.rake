@@ -307,20 +307,14 @@ namespace :dev do
     end
   end
 
+  # What it empties, and in what order, is `Diaberry::DevReset` — out of this
+  # file so a test can hold the list against every model there is. A table it
+  # forgets is a table the wizard trips over.
   desc "Empty the database so the onboarding wizard is reachable again"
   task reset: :environment do
     abort "dev:reset never runs in production." if Rails.env.production?
 
-    ActiveRecord::Base.transaction do
-      [ DayTag, Tag, DayStat, GlucoseReading, Treatment, OnBoardSample,
-        BasalProfile, Question, Appointment, Report, Experiment, PatternMute,
-        Therapy::Change,
-        Therapy::Setting, Therapy::Preset, Therapy::Sheet, Device, Passkey,
-        NightscoutConnection, User ].each(&:delete_all)
-    end
-    ActiveStorage::Attachment.delete_all
-    ActiveStorage::Blob.delete_all
-    Rails.cache.delete(Nightscout::Backfill::PROGRESS_KEY)
+    Diaberry::DevReset.call
 
     puts "Cleared. Open http://localhost:3000 to run the sign-up wizard."
   end

@@ -1,4 +1,11 @@
 module Onboarding
+  # The AID apps nobody has walked a real phone through yet (BEACON-DATA).
+  # Greyed rather than hidden: the door exists and is tested, and nobody is
+  # invited through an unverified one — they are offered Nightscout on the
+  # side instead, and told when their app is supported. Taking an app off this
+  # list is what "we have testers now" looks like in code.
+  UNVERIFIED_APPS = %w[loop androidaps].freeze
+
   # Every line of copy the wizard shows, kept in one place (SPEC §8.1).
   #
   # No step count anywhere: "6 quick questions" was never true, because how
@@ -74,6 +81,7 @@ module Onboarding
     return SIDECAR_CONNECT unless state.default_mode?
 
     { title: "Connect #{state.aid_name}.",
-      blurb: "#{CONNECT_BLURBS.fetch(state.aid_app, CONNECT_FALLBACK)} Paste the address and the password, then turn Upload on." }
+      blurb: "#{CONNECT_BLURBS.fetch(state.connectable_aid_app, CONNECT_FALLBACK)} " \
+             "Paste the address and the password, then turn Upload on." }
   end
 end

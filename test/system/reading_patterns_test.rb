@@ -375,6 +375,10 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_selector ".pattern.is-open", count: 1
     assert_selector "##{ids.first}.is-open"
 
+    # The first one growing pushes this one down the page, so the press waits
+    # for it to stop moving — a click dispatched mid-slide lands where the row
+    # was, not where it is.
+    settle_motion
     find("##{ids.last} a.pattern__row").click
     assert_selector ".pattern.is-open", count: 1
     assert_selector "##{ids.last}.is-open"
