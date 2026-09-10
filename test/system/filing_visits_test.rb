@@ -591,4 +591,53 @@ class FilingVisitsTest < ApplicationSystemTestCase
                     "the row jumped rather than slid: #{slide.inspect}"
     assert_equal 0, slide.last
   end
+
+  # ---- what opens, opens (SPEC §8.5) ----------------------------------
+
+  # The same expansion the Therapy sheet and the report builder use: last
+  # time's note grows into place instead of appearing at full height, and
+  # collapses on the way out rather than vanishing.
+  test "last time's panel grows into place, and collapses on the way out" do
+    visit appointment_desk_path
+    fill_in "agreed_text", with: "What they told me."
+    click_on "Keep this visit"
+    assert_selector ".last-time"
+
+    watch_height(".last-time__panel")
+    click_on "See what I noted"
+    assert_selector ".ask-again, .visit-note", visible: true
+    sleep 0.6
+    grew_through_the_middle "the panel appeared at full height"
+
+    watch_height(".last-time__panel")
+    click_on "Hide"
+    assert_no_selector ".visit-note", visible: true
+    sleep 0.6
+    grew_through_the_middle "the panel vanished in one frame"
+  end
+
+  # Every frame's height of a panel that is opening or shutting.
+  def watch_height(selector, for_ms: 1200)
+    page.execute_script(<<~JS)
+      window.__seen = []
+      const start = performance.now()
+      const tick = () => {
+        const box = document.querySelector(#{"#{selector.to_json}"})
+        window.__seen.push(box ? Math.round(box.getBoundingClientRect().height) : -1)
+        if (performance.now() - start < #{"#{for_ms}"}) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    JS
+  end
+
+  # Both directions are the same assertion: the panel was drawn at a good number
+  # of heights that are neither nothing nor all of it.
+  def grew_through_the_middle(complaint)
+    seen = page.evaluate_script("window.__seen").reject { it.negative? }
+    full = seen.max
+    assert_operator full, :>, 40, "nothing was measured"
+
+    between = seen.count { it.between?(20, full - 20) }
+    assert_operator between, :>=, 5, "#{"#{complaint}"}: #{"#{seen.uniq.sort.inspect}"}"
+  end
 end

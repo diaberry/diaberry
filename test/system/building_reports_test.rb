@@ -253,6 +253,9 @@ class BuildingReportsTest < ApplicationSystemTestCase
 
     click_on "Select what is included"
     assert_selector ".disclosure__body", visible: true
+    # The list grows into place, so the page is still short for a moment after
+    # it appears — and a scroll measured then lands short with it.
+    settle_motion
 
     scroll_to find(".toggle-row", match: :first)
     before = page.evaluate_script("Math.round(window.scrollY)")
@@ -328,5 +331,49 @@ class BuildingReportsTest < ApplicationSystemTestCase
 
     assert_no_text "Date of birth"
     assert_text "Time in ranges"
+  end
+
+  # The list opens the way the Therapy sheet's sections do (§8.11.2): it grows
+  # from nothing, and on the way out it collapses before the swap that takes it
+  # away lands.
+  test "the list of sections grows into place, and collapses on the way out" do
+    visit reports_path
+
+    watch_height(".disclosure__body")
+    click_on "Select what is included"
+    assert_selector ".toggle-row", count: 6
+    sleep 0.6
+    grew_through_the_middle "the list appeared at full height"
+
+    watch_height(".disclosure__body")
+    click_on "Hide what is included"
+    assert_no_selector ".toggle-row"
+    sleep 0.6
+    grew_through_the_middle "the list vanished in one frame"
+  end
+
+  # Every frame's height of a panel that is opening or shutting.
+  def watch_height(selector, for_ms: 1200)
+    page.execute_script(<<~JS)
+      window.__seen = []
+      const start = performance.now()
+      const tick = () => {
+        const box = document.querySelector(#{"#{selector.to_json}"})
+        window.__seen.push(box ? Math.round(box.getBoundingClientRect().height) : -1)
+        if (performance.now() - start < #{"#{for_ms}"}) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    JS
+  end
+
+  # Both directions are the same assertion: the panel was drawn at a good number
+  # of heights that are neither nothing nor all of it.
+  def grew_through_the_middle(complaint)
+    seen = page.evaluate_script("window.__seen").reject { it.negative? }
+    full = seen.max
+    assert_operator full, :>, 40, "nothing was measured"
+
+    between = seen.count { it.between?(20, full - 20) }
+    assert_operator between, :>=, 5, "#{"#{complaint}"}: #{"#{seen.uniq.sort.inspect}"}"
   end
 end

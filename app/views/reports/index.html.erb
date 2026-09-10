@@ -14,7 +14,14 @@
           whole-page visit to a different URL, so the page went to the top for
           each one. The frame is inside `view-rise`, not around it: around it,
           the card's entrance would replay on every toggle. %>
-      <%= turbo_frame_tag "report_builder", class: "stack stack-8" do %>
+      <%# And it opens the way the Therapy sheet does (§8.11.2): the list that
+          arrived grows from nothing, and on the way out it collapses before
+          the swap that removes it lands. The panel is `hidden` rather than
+          absent when shut, so the selector says so. %>
+      <%= turbo_frame_tag "report_builder", class: "stack stack-8",
+            data: { controller: "accordion",
+                    accordion_panel_value: ".disclosure__body:not([hidden])",
+                    accordion_press_value: "[aria-expanded='true']" } do %>
       <div class="stack stack-4">
         <%# The toggle sits up here with the heading; its panel is below the
             presets, which is where the design keeps both. It is a link rather

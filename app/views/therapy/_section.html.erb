@@ -3,8 +3,7 @@
     (SPEC §8.11.2). The header's one slot says what this section still wants:
     "{n} to write down" while anything is blank, otherwise "At {app}'s
     defaults", otherwise nothing. %>
-<div class="<%= class_names("th-section", "is-open" => section.open?) %>"
-     data-section="<%= section.id %>">
+<div class="<%= class_names("th-section", "is-open" => section.open?) %>">
   <%= link_to therapy_path(window_params.merge(section: (section.id unless section.open?))),
         class: "th-section__head" do %>
     <span class="th-section__name"><%= section.name %></span>
@@ -17,7 +16,10 @@
   <% end %>
 
   <% if section.open? %>
-    <div class="th-section__body">
+    <%# The key tells `accordion` one section from another: swapping sections
+        grows the one that arrived, opening a row inside the one already open
+        does not. %>
+    <div class="th-section__body" data-accordion-key="<%= section.id %>">
       <% if section.note? %>
         <span class="th-section__note"><%= section.note %></span>
       <% end %>
