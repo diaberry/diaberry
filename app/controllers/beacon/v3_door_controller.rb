@@ -269,9 +269,9 @@ module Beacon
     def authenticate!
       @credential = uploader_credential
 
-      return refuse if @credential.nil? || user_is_sidecar? ||
-                       (@credential.pending? && User.exists?)
+      return refuse if @credential.nil? || user_is_sidecar?
 
+      admit!(@credential)
       Current.user = User.sole_user
       FailureCounter.forget(request.remote_ip)
     end

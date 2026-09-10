@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_10_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_10_200000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -371,6 +371,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_10_120000) do
   create_table "upload_credentials", force: :cascade do |t|
     t.datetime "claimed_at"
     t.datetime "created_at", null: false
+    t.datetime "last_refused_at"
     t.datetime "last_upload_at"
     t.string "last_upload_device"
     t.datetime "rotated_at"

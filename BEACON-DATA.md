@@ -35,6 +35,44 @@ second. Record what was sent, what we answered, and what the phone showed — th
 way `NIGHTSCOUT-DATA.md` does, with real request lines from the Puma log at
 `debug`.
 
+## Third round, 2026-09-10: "Trio says connected, and nothing ever arrives"
+
+Reported against a server whose log was not to hand, so this round is code
+and a reproduction rather than a Puma log. What was established:
+
+- **Trio's connect check is a real write**: `POST /api/v1/treatments.json` with
+  `{"eventType":"Note","enteredBy":"Trio","notes":"Trio connected"}` and the
+  SHA-1 `api-secret` (`NightscoutAPI.swift`, `checkConnection`), and Trio
+  calls it a success only on 2xx (`NetworkService.run`). So "connected" means
+  the door accepted that password *at that moment*.
+- **Trio uploads glucose only with two switches on**: `isUploadEnabled`
+  (Allow Uploads) **and** `uploadGlucose` (Upload Glucose) -
+  `NightscoutManager.uploadGlucose`'s guard. Status and treatments need only
+  the first. With the second off the diary stays empty while the ring buffer
+  fills. Our copy said "turn Upload on"; it now names both.
+- **Three wizard paths killed the password after the connect check passed**,
+  reproduced in integration tests and all fixed:
+  1. Connect Trio on the connect step, then *"I already use Nightscout and
+     want to try Diaberry alongside it"*. Account created in Sidecar, row left
+     pending: 401 for ever.
+  2. Connect Trio, then open the connect step in a second browser. A fresh
+     session minted a new credential and **destroyed** the one Trio held.
+  3. After either, the profile's switch to Default showed no password (a row
+     existed) and left it pending; rotate left it pending too. Both still 401.
+  The door now claims a pending credential meeting a Default account, the
+  wizard discards it at a Sidecar switch, a row that has accepted an upload is
+  never minted over, and `to_default!` and `rotate!` claim.
+- **The setup screen said the wrong thing over it**: *"Trio has not sent us
+  anything yet"* while the door was answering Trio 401 every five minutes.
+  `upload_credentials.last_refused_at` now records a refused password and the
+  screen says so, with a new password one press away.
+- The straight path - Trio, connect, no history, account - **worked before and
+  after**; the door code was unchanged since 2026-09-01.
+
+**Not yet observed from a phone:** any of the above against a live Trio, and
+whether Trio's own log shows `Upload of glucose failed` on a 401 (it should:
+`uploadGlucose` throws `URLError(.badServerResponse)` outside 2xx). Check 36.
+
 ## Known gaps in what has been verified
 
 - **Loop has not been tested at all.** Every Loop request shape in `SPEC.md`
@@ -757,6 +795,10 @@ AndroidAPS card in onboarding — lands only when they are not.**
 - [ ] **33.** AndroidAPS: set a Temporary Target, shorten it, then delete it → `POST v3/treatments`, `PATCH v3/treatments/{identifier}` with the elapsed duration, `DELETE v3/treatments/{identifier}`. One row throughout, `kind: "temp_target"`, `label` the reason (Custom · Hypo · Activity · Eating Soon · Automation · Wear), and the pill on the day view follows the shortened duration. Record whether the PATCH carries the whole document.
 - [ ] **34.** AndroidAPS: a 120 % / 2 h profile switch → `kind: "profile_switch"`, `percentage: 120`, `timeshift_min` in **minutes** not milliseconds, `duration_min: 120`. Then a plain permanent switch (100 %, no shift, no duration) → `other`, drawn nowhere. Confirm the `Note` twin carrying `originalProfileName` arrives and is filed as `other` rather than as a note the user wrote.
 - [ ] **35.** Loop: enable an override, edit its duration, then end it early → the **same UUID** re-POSTed each time, one row, the final duration. Record whether `insulinNeedsScaleFactor` and `correctionRange` are present on every POST or only on the first, and whether an indefinite override really omits `duration` and sends `durationType: "indefinite"`.
+
+**The wizard's password, after the third round (2026-09-10)** — the paths above were reproduced in tests, not against a phone.
+
+- [ ] **36.** Trio: connect it on the wizard's connect step, then press *"I already use Nightscout and want to try Diaberry alongside it"* and finish. Trio's next cycle must get `401` (the door is shut in Sidecar) and its log must show `Upload of glucose failed`. Then from the profile press *"Connect Trio directly to Diaberry"*: **no new password is shown, and the uploads start landing with the one Trio already has.** Then the same again, but open the connect step in a second browser after Trio has connected: that browser reads *"Already in Trio, and uploading."*, and Trio is never refused. Finally, type the password into Trio wrong on purpose and watch the setup screen: it must say *"The password in Trio is not this account's."* within a minute, not *"Trio has not sent us anything yet."*
 
 Whatever any of these contradicts in §4 is fixed in the serializers or `Beacon::Query` and written down in `BEACON-DATA.md` first.
 

@@ -90,10 +90,10 @@ module Beacon
     # authenticates itself; everything the header would have refused, it
     # refuses, in the same words.
     def authorization_request
-      credential = UploadCredential.authenticate_token(params[:auth_token])
-      return refuse if credential.nil? || user_is_sidecar? ||
-                       (credential.pending? && User.exists?)
+      @credential = UploadCredential.authenticate_token(params[:auth_token])
+      return refuse if @credential.nil? || user_is_sidecar?
 
+      admit!(@credential)
       FailureCounter.forget(request.remote_ip)
       render_json Serializers::Authorization.document(
         token: params[:auth_token],
@@ -141,10 +141,11 @@ module Beacon
       # discarded the path offers a share token instead (SPEC §5.14).
       return authenticate_as_a_share if @credential.nil?
 
-      # The door is shut in Sidecar, and shut for a wizard's leftover credential
-      # once an account exists by some other route.
-      return refuse if user_is_sidecar? || (@credential.pending? && User.exists?)
+      # The door is shut in Sidecar. A wizard's leftover credential meeting a
+      # Default account is claimed rather than refused (`admit!`).
+      return refuse if user_is_sidecar?
 
+      admit!(@credential)
       FailureCounter.forget(request.remote_ip)
     end
 

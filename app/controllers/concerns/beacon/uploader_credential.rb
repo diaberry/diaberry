@@ -50,9 +50,30 @@ module Beacon
       user.present? && user.sidecar?
     end
 
+    # A pending credential meeting an account is the wizard's leftover, and in
+    # Default mode it is the key the phone was given at the connect step. It
+    # used to be refused - "the wizard did not finish, so this is nobody's" -
+    # and a Trio that had said *connected* on that step was answered 401 for
+    # ever after, while the setup screen said it had not sent anything
+    # (2026-09-10). `Onboarding::Completion` already claims whichever row it
+    # finds; the door claiming it on the first request it would otherwise have
+    # turned down is the same decision, made where it was missing (§5.10).
+    # Sidecar is refused before this is reached: there the door is shut.
+    def admit!(credential)
+      credential.claim! if credential.pending? && User.exists?
+    end
+
     def refuse
       FailureCounter.hit!(request.remote_ip)
+      # Only a password that was offered and did not match: a share token in
+      # the same header is the read door's business, and a request with no
+      # credential at all is not a phone with the wrong one.
+      UploadCredential.first&.saw_refusal! if a_password_was_offered?
       render_status(401, "Unauthorized", "description" => "Invalid/Missing")
+    end
+
+    def a_password_was_offered?
+      @credential.nil? && (offered_secret.present? || offered_bearer.present?)
     end
   end
 end

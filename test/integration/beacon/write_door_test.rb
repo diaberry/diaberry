@@ -76,6 +76,62 @@ class Beacon::WriteDoorTest < ActionDispatch::IntegrationTest
     assert_equal 2, GlucoseReading.count
   end
 
+  # The wizard's leftover meeting a Default account: Trio was connected on the
+  # connect step, and the row was never claimed. It used to be refused for
+  # ever; it is the key the phone was given, so the door claims it.
+  test "a pending credential once a Default account exists is claimed on its first request" do
+    UploadCredential.delete_all
+    _pending, password = UploadCredential.mint!(claimed: false)
+
+    post "/api/v1/entries.json", params: fixture("trio/entries").to_json,
+         headers: header(Digest::SHA1.hexdigest(password))
+
+    assert_response :success
+    assert_equal 2, GlucoseReading.count
+    assert_not_predicate UploadCredential.sole, :pending?
+  end
+
+  test "the handshake claims a pending credential the same way" do
+    UploadCredential.delete_all
+    _pending, password = UploadCredential.mint!(claimed: false)
+
+    get "/api/v2/authorization/request/#{password}"
+
+    assert_response :success
+    assert_not_predicate UploadCredential.sole, :pending?
+  end
+
+  test "a pending credential in Sidecar is still refused, and stays pending" do
+    @user.update!(source_mode: "sidecar")
+    UploadCredential.delete_all
+    _pending, password = UploadCredential.mint!(claimed: false)
+
+    post "/api/v1/entries.json", params: "[]", headers: header(Digest::SHA1.hexdigest(password))
+
+    assert_response :unauthorized
+    assert_predicate UploadCredential.sole, :pending?
+  end
+
+  # What the setup screen reads to tell "nothing arrived" from "arrived and
+  # was turned down" (SPEC §8.1).
+  test "a wrong password is recorded on the credential, and a right one is not" do
+    post "/api/v1/entries.json", params: "[]", headers: header("deadbeef")
+    assert_response :unauthorized
+    assert_not_nil @credential.reload.last_refused_at
+
+    @credential.update_columns(last_refused_at: nil)
+    as_trio :post, "/api/v1/entries.json", []
+    assert_response :success
+    assert_nil @credential.reload.last_refused_at
+  end
+
+  test "a request offering no password at all records no refusal" do
+    post "/api/v1/entries.json", params: "[]", headers: { "CONTENT_TYPE" => "application/json" }
+
+    assert_response :unauthorized
+    assert_nil @credential.reload.last_refused_at
+  end
+
   # AndroidAPS sends the password as a Bearer, because the v2 handshake hands
   # the pasted credential straight back rather than minting a JWT (SPEC §5.13).
   # The Bearer is therefore the raw password, and this door takes it.

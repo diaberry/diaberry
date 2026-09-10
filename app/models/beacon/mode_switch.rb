@@ -15,7 +15,11 @@ module Beacon
     class << self
       # Returns the plaintext password when it had to mint one, so the panel can
       # show it the once. Nil when a password already exists: it was shown when
-      # it was minted and the server cannot produce it again.
+      # it was minted and the server cannot produce it again. A row the wizard
+      # left pending - Trio was connected on the connect step, then the person
+      # went Sidecar - is claimed here rather than left to be refused: the
+      # phone already holds that password, and this switch is what makes it
+      # the account's.
       def to_default!(user)
         password = mint_unless_claimed
         user.update!(source_mode: "default")
@@ -45,7 +49,11 @@ module Beacon
       private
 
       def mint_unless_claimed
-        return nil if UploadCredential.exists?
+        existing = UploadCredential.first
+        if existing
+          existing.claim!
+          return nil
+        end
 
         UploadCredential.mint!(claimed: true).last
       end

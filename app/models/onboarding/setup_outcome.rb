@@ -61,6 +61,7 @@ module Onboarding
         elapsed = now - started_at
 
         return nightscout_failed if backfill && backfill[:state] == "failed"
+        return refused(user) if user.default_mode? && !heard && refused_since?(started_at)
         return running(user, backfill, heard, now) if importing && backfill && backfill[:state] == "running"
         # Queued and not yet heard from is the first second of every import,
         # not the end of one. Reading it as "done" opened the door 130ms after
@@ -84,6 +85,12 @@ module Onboarding
 
         backfill.present? && backfill[:days].to_i.positive?
       end
+
+      # The door has turned a password down since this screen started counting
+      # - which is the one thing "nothing has arrived" must not be said over.
+      # A Trio that had said *connected* was refused every five minutes while
+      # this screen told the person to go and turn Upload on (2026-09-10).
+      def refused_since?(started_at) = !!UploadCredential.first&.refused_since?(started_at)
 
       # Sidecar always imports. Default only did if they had a Nightscout to
       # copy from.
@@ -118,12 +125,30 @@ module Onboarding
         )
       end
 
+      # Not "nothing has arrived": something is arriving and being turned
+      # down, and the two have opposite fixes. The new password ends the setup
+      # and is shown on the profile, the one place it can be (§8.8.4); the
+      # other button restarts the ten minutes, the way "I turned it on" does.
+      def refused(user)
+        Outcome.new(
+          outcome: "refused", percent: 34, bar_visible: false, desaturate: true,
+          title: "The password in #{user.aid_name} is not this account's.",
+          sub: "#{user.aid_name} is sending, and every upload is being turned down.",
+          note: "Paste the password again exactly as Diaberry showed it, or take a new one here and put that in #{user.aid_name} instead. Your history keeps arriving either way.",
+          actions: [
+            Action.new(label: "Give me a new password", path: "/onboarding/new_password",
+                       method: :post, primary: true),
+            Action.new(label: "I fixed it", path: "/onboarding/recheck", method: :post)
+          ]
+        )
+      end
+
       def no_source(user)
         Outcome.new(
           outcome: "no-source", percent: 34, bar_visible: false, desaturate: true,
           title: "#{user.aid_name} has not sent us anything yet.",
           sub: "We are listening, but nothing has arrived.",
-          note: "In #{user.aid_name}: Settings → Services → Nightscout, then turn Upload on. We pick it up the second it starts sending.",
+          note: "In #{user.aid_name}: Settings → Services → Nightscout, then #{Onboarding.upload_switch(user.aid_app)}. We pick it up the second it starts sending.",
           actions: [
             Action.new(label: "I turned it on", path: "/onboarding/recheck",
                        method: :post, primary: true),

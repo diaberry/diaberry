@@ -61,6 +61,17 @@ class OnboardingController < ApplicationController
     redirect_to onboarding_path(step: "setup")
   end
 
+  # "Give me a new password", from a setup screen that has watched the door
+  # turn the app's password down. The setup is over - the profile is where the
+  # new one is shown and the only place it can be - so this hands over and
+  # goes there with it (SPEC §8.1).
+  def new_password
+    credential = UploadCredential.first
+    password = credential ? credential.rotate! : UploadCredential.mint!(claimed: true).last
+    finish_setup!
+    redirect_to profile_path(manage: 1), flash: { upload_password: password }
+  end
+
   def update
     @step = requested_step
 
@@ -223,6 +234,7 @@ class OnboardingController < ApplicationController
         Onboarding::UNVERIFIED_APPS.include?(@state.aid_app) ? nil : "default"
     end
     @state.source_mode = "sidecar" if field(:source_mode) == "sidecar"
+    drop_pending_credential unless @state.default_mode?
     true
   end
 
@@ -233,6 +245,7 @@ class OnboardingController < ApplicationController
   # fresh from.
   def apply_connect
     @state.source_mode = field(:source_mode) if field(:source_mode).presence_in(User::SOURCE_MODES)
+    drop_pending_credential unless @state.default_mode?
     if params[:onboarding]&.key?(:import_range)
       @state.import_range = field(:import_range).presence_in(Onboarding::State::SIDECAR_RANGES)
     end
@@ -251,18 +264,44 @@ class OnboardingController < ApplicationController
       (@step == "import" && @state.import_range.present? && @state.import_range != "none")
   end
 
+  # Going Sidecar takes the wizard's credential with it, and the rows it let
+  # in: a pending row outliving the path that minted it was a password the
+  # door refused for ever once the account existed (SPEC §3.13). Before an
+  # account exists nothing else could have written those rows. The plaintext
+  # goes too, so coming back to Default mints afresh.
+  def drop_pending_credential
+    Beacon::PendingCredential.discard!
+    @state.upload_credential_id = nil
+    session.delete(:upload_password)
+  end
+
   # One pending credential per wizard session. The plaintext lives only in this
   # session: a wizard that is abandoned takes it with it (SPEC §3.13).
+  #
+  # Unless the phone already has it. A credential the door has accepted an
+  # upload with is in somebody's Trio, and a second browser opening this step -
+  # the laptop after the phone, a private window - used to mint a new one and
+  # destroy that one, so the app that had just said *connected* was refused
+  # from then on. That row is kept and shown as what it is: already in use.
   def mint_upload_credential
     existing = UploadCredential.find_by(id: @state.upload_credential_id)
     if existing.nil? || session[:upload_password].blank?
-      credential, password = UploadCredential.mint!(claimed: false)
-      @state.upload_credential_id = credential.id
-      @state.save(session)
-      session[:upload_password] = password
+      in_use = Beacon::PendingCredential.row
+      if in_use&.last_upload_at.present?
+        @state.upload_credential_id = in_use.id
+        @state.save(session)
+        session.delete(:upload_password)
+      else
+        credential, password = UploadCredential.mint!(claimed: false)
+        @state.upload_credential_id = credential.id
+        @state.save(session)
+        session[:upload_password] = password
+      end
     end
 
-    return unless params[:self].present?
+    # The other-device panel hands over the plaintext, so there is none to
+    # hand over for a credential this session never saw.
+    return unless params[:self].present? && session[:upload_password].present?
 
     # Only once the panel has been asked for. It used to be minted on every
     # view of the step, which is what kept the panel permanently open: the
@@ -500,7 +539,7 @@ class OnboardingController < ApplicationController
   SETUP_SURFACES = %w[setup import].freeze
 
   def setup_surface?
-    return true if %w[setup_progress enter recheck first_reading].include?(action_name)
+    return true if %w[setup_progress enter recheck new_password first_reading].include?(action_name)
 
     SETUP_SURFACES.include?(params[:step].to_s)
   end

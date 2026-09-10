@@ -76,8 +76,17 @@ module Onboarding
     # before this moment; claiming it is what makes it the account's. If it has
     # gone - a restarted wizard, a swept row - mint one rather than leave a
     # Default-mode account with no way in (SPEC §3.13).
+    #
+    # A Sidecar account keeps no pending row. One left behind - Trio connected
+    # on the connect step, then "try Diaberry alongside Nightscout" - was a
+    # password the door would refuse for ever and the profile could neither
+    # show nor replace (2026-09-10). The wizard discards it at the switch; this
+    # is the second net.
     def claim_credential
-      return unless @state.default_mode?
+      unless @state.default_mode?
+        UploadCredential.where(claimed_at: nil).destroy_all
+        return
+      end
 
       pending = UploadCredential.find_by(id: @state.upload_credential_id) || UploadCredential.first
       pending ? pending.claim! : UploadCredential.mint!(claimed: true)

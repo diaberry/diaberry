@@ -8,6 +8,7 @@ Rails.application.routes.draw do
     get  :setup_progress
     post :enter
     post :recheck
+    post :new_password
   end
 
   resource :session, only: [ :new, :create, :destroy ] do

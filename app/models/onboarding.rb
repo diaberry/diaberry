@@ -6,6 +6,17 @@ module Onboarding
   # list is what "we have testers now" looks like in code.
   UNVERIFIED_APPS = %w[loop androidaps].freeze
 
+  # What has to be switched on in each app before anything arrives, named the
+  # way the app names it. Trio has two switches, and "turn Upload on" covered
+  # one: with Allow Uploads on and Upload Glucose off it sends its loop status
+  # and treatments and never a reading, and the diary stays empty.
+  UPLOAD_SWITCHES = {
+    "trio" => "turn on Allow Uploads and Upload Glucose",
+    "loop" => "turn Upload on"
+  }.freeze
+
+  def self.upload_switch(app) = UPLOAD_SWITCHES.fetch(app, "turn uploading on")
+
   # Every line of copy the wizard shows, kept in one place (SPEC §8.1).
   #
   # No step count anywhere: "6 quick questions" was never true, because how
@@ -82,6 +93,6 @@ module Onboarding
 
     { title: "Connect #{state.aid_name}.",
       blurb: "#{CONNECT_BLURBS.fetch(state.connectable_aid_app, CONNECT_FALLBACK)} " \
-             "Paste the address and the password, then turn Upload on." }
+             "Paste the address and the password, then #{upload_switch(state.connectable_aid_app)}." }
   end
 end

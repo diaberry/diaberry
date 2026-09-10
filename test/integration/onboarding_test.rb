@@ -857,6 +857,80 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_equal 0, GlucoseReading.count, "nothing else could have written them"
   end
 
+  # Trio said *connected* on the connect step, and then the person tried
+  # Diaberry alongside Nightscout instead. The pending row used to outlive the
+  # switch, and once the account existed the door refused it for ever while
+  # the profile could neither show nor replace it (2026-09-10).
+  test "going Sidecar after the connect step takes the pending credential and its rows with it" do
+    walk_to_the_questions(mode: "default")
+    get onboarding_path(step: "connect")
+    password = session[:upload_password]
+    post "/api/v1/treatments.json",
+         params: { "eventType" => "Note", "enteredBy" => "Trio", "notes" => "Trio connected" }.to_json,
+         headers: { "HTTP_API_SECRET" => Digest::SHA1.hexdigest(password), "CONTENT_TYPE" => "application/json" }
+    assert_response :success
+    assert_equal 1, Treatment.count
+
+    patch onboarding_path(step: "connect"),
+          params: { onboarding: { source_mode: "sidecar" }, action_name: "stay" }
+
+    assert_equal 0, UploadCredential.count
+    assert_equal 0, Treatment.count, "nothing else could have written it"
+    assert_nil session[:upload_password]
+    assert_nil Onboarding::State.load(session).upload_credential_id
+  end
+
+  test "coming back to Default after a Sidecar detour mints a fresh credential" do
+    walk_to_the_questions(mode: "default")
+    get onboarding_path(step: "connect")
+    first = session[:upload_password]
+
+    patch onboarding_path(step: "connect"),
+          params: { onboarding: { source_mode: "sidecar" }, action_name: "stay" }
+    patch onboarding_path(step: "connect"),
+          params: { onboarding: { source_mode: "default" }, action_name: "stay" }
+    get onboarding_path(step: "connect")
+
+    assert_equal 1, UploadCredential.count
+    assert_not_equal first, session[:upload_password]
+    assert_select ".connect-field__value", text: session[:upload_password]
+  end
+
+  # The phone connected from one browser's connect step, and the laptop opened
+  # the same step afterwards. Minting again destroyed the row the phone was
+  # already uploading with.
+  test "a second session on the connect step keeps a credential the phone is already using" do
+    walk_to_the_questions(mode: "default")
+    get onboarding_path(step: "connect")
+    password = session[:upload_password]
+    UploadCredential.sole.saw_upload!(device: "Trio")
+
+    reset!
+    walk_to_the_questions(mode: "default")
+    get onboarding_path(step: "connect")
+
+    assert_equal 1, UploadCredential.count
+    assert_nil session[:upload_password]
+    assert_equal UploadCredential.sole.id, Onboarding::State.load(session).upload_credential_id
+    assert_select ".connect-field__value", text: "Already in Trio, and uploading."
+    assert_select "a", text: "Set it up from another device", count: 0
+    assert UploadCredential.authenticate(Digest::SHA1.hexdigest(password)).present?,
+           "the phone's password still opens the door"
+  end
+
+  test "a second session replaces a credential no phone has used yet" do
+    walk_to_the_questions(mode: "default")
+    get onboarding_path(step: "connect")
+    first = session[:upload_password]
+
+    reset!
+    walk_to_the_questions(mode: "default")
+    get onboarding_path(step: "connect")
+
+    assert_equal 1, UploadCredential.count
+    assert_not_equal first, session[:upload_password]
+  end
+
   test "switching branches on the connect step keeps the typed values" do
     walk_to_the_questions
 
@@ -872,6 +946,20 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   end
 
   # ---- the setup screen (SPEC §8.1) ------------------------------------
+
+  test "a new password from the setup screen ends the setup and shows it on the profile" do
+    finish_the_wizard
+    old = UploadCredential.sole.sha1_form_digest
+
+    post new_password_onboarding_path
+
+    assert_redirected_to profile_path(manage: 1)
+    assert_not_nil User.sole_user.setup_finished_at
+    assert_not_equal old, UploadCredential.sole.reload.sha1_form_digest
+    assert_not_predicate UploadCredential.sole, :pending?
+    follow_redirect!
+    assert_select ".source-field__note", text: /This is a new password/
+  end
 
   test "the setup step is reachable only while setup_finished_at is nil" do
     user = finish_the_wizard
@@ -966,7 +1054,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     get setup_progress_onboarding_path
 
     assert_select ".setup__bar", count: 0
-    assert_select ".setup__note", text: /Settings → Services → Nightscout, then turn Upload on/
+    assert_select ".setup__note", text: /Settings → Services → Nightscout, then turn on Allow Uploads and Upload Glucose/
     assert_select "a, button", text: "I turned it on"
   end
 

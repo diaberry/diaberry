@@ -62,15 +62,32 @@ class UploadCredential < ApplicationRecord
 
   # The old password stops working the moment this returns, which is the point:
   # revoking is one tap and takes effect before the new one is on screen.
+  #
+  # Rotating is the account's act, so a row the wizard left pending is claimed
+  # by it: a password minted for a signed-in person is theirs, and a pending
+  # one would be refused at the door however fresh it was (§5.10).
   def rotate!
     plaintext = Beacon::Secret.password
-    update!(password: plaintext, rotated_at: Time.current)
+    update!(password: plaintext, rotated_at: Time.current, claimed_at: claimed_at || Time.current)
     plaintext
   end
 
   def pending? = claimed_at.nil?
 
-  def claim! = update!(claimed_at: Time.current)
+  def claim! = pending? && update!(claimed_at: Time.current)
+
+  # The door turned a password down while this row existed. Stamped no more
+  # than once a minute, like `saw_upload!`: a phone with the wrong password
+  # knocks four times a cycle for as long as it is left to.
+  def saw_refusal!
+    return if last_refused_at.present? && last_refused_at > SEEN_EVERY.ago
+
+    update_columns(last_refused_at: Time.current)
+  end
+
+  # Whether the door has turned a password down since `since` - which is what
+  # the setup screen asks, with the moment the account was made (§8.1).
+  def refused_since?(since) = last_refused_at.present? && last_refused_at > since
 
   # `device` is whatever the newest document called itself ("Trio",
   # "loop://Mia's iPhone"). A document that names no device does not erase the

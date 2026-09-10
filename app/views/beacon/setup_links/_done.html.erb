@@ -8,7 +8,7 @@
 
   <h1 class="link-page__title">That is everything <%= subject %> needs.</h1>
 
-  <p class="invite__body">Paste them in and turn Upload on. Your first reading should reach Diaberry within 5 to 15 minutes.</p>
+  <p class="invite__body">Paste them in and <%= Onboarding.upload_switch(User::AID_LABELS.key(subject)) %>. Your first reading should reach Diaberry within 5 to 15 minutes.</p>
   <span class="meta invite__note">You can close this page now.</span>
 </div>
 

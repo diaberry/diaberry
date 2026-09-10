@@ -58,10 +58,44 @@ class Onboarding::SetupOutcomeTest < ActiveSupport::TestCase
 
     assert_equal "no-source", outcome.outcome
     assert_equal "Trio has not sent us anything yet.", outcome.title
-    assert_equal "In Trio: Settings → Services → Nightscout, then turn Upload on. We pick it up the second it starts sending.",
+    assert_equal "In Trio: Settings → Services → Nightscout, then turn on Allow Uploads and Upload Glucose. We pick it up the second it starts sending.",
                  outcome.note
     assert outcome.desaturate
     assert_equal [ "I turned it on", "Set this up later" ], outcome.actions.map(&:label)
+  end
+
+  # The one thing "nothing has arrived" must never be said over: the app is
+  # sending, and the door is turning its password down.
+  test "a password refused since the account was made says so, and offers a new one" do
+    UploadCredential.mint!(claimed: true).first.saw_refusal!
+
+    outcome = subject(started_at: NOW - 2.minutes)
+
+    assert_equal "refused", outcome.outcome
+    assert_equal "The password in Trio is not this account's.", outcome.title
+    assert_match(/every upload is being turned down/, outcome.sub)
+    assert_not outcome.bar_visible
+    assert outcome.desaturate
+    assert_equal [ "Give me a new password", "I fixed it" ], outcome.actions.map(&:label)
+    assert_equal "/onboarding/new_password", outcome.actions.first.path
+    assert_not outcome.enter?
+  end
+
+  test "a refusal from before the screen started counting is not this screen's" do
+    credential = UploadCredential.mint!(claimed: true).first
+    credential.update_columns(last_refused_at: NOW - 20.minutes)
+
+    outcome = subject(started_at: NOW - 3.minutes)
+
+    assert_equal "waiting", outcome.outcome
+  end
+
+  test "an upload that has landed outranks a refusal" do
+    credential = UploadCredential.mint!(claimed: true).first
+    credential.saw_refusal!
+    credential.saw_upload!(device: "Trio")
+
+    assert_equal "ok", subject.outcome
   end
 
   test "import progress maps onto the beat boundaries" do

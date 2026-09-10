@@ -26,19 +26,29 @@
                 as a pair of alternatives (user report: "it fights with the
                 nightscout link"). Up here it belongs to the credentials,
                 which is what it is another way of handing over. %>
-            <% if index.zero? %>
+            <% if index.zero? && upload_password.present? %>
               <span class="spacer"></span>
               <%= link_to "Set it up from another device",
                     onboarding_path(step: "connect", self: "qr"), class: "link-button" %>
             <% end %>
           </div>
-          <div class="connect-field__box" data-controller="copy"
-               data-copy-text-value="<%= value %>">
-            <span class="connect-field__value"><%= value %></span>
-            <button type="button" class="pill pill--sm" data-action="copy#copy">
-              <span data-copy-target="label">Copy</span>
-            </button>
-          </div>
+          <% if value.present? %>
+            <div class="connect-field__box" data-controller="copy"
+                 data-copy-text-value="<%= value %>">
+              <span class="connect-field__value"><%= value %></span>
+              <button type="button" class="pill pill--sm" data-action="copy#copy">
+                <span data-copy-target="label">Copy</span>
+              </button>
+            </div>
+          <% else %>
+            <%# No plaintext in this session, and the row it belongs to has
+                already accepted an upload: the password is in the app, doing
+                its job, and this browser is not the one that saw it. Saying
+                so beats minting a new one over it (SPEC §8.1). %>
+            <div class="connect-field__box">
+              <span class="connect-field__value meta">Already in <%= state.aid_name %>, and uploading.</span>
+            </div>
+          <% end %>
         </div>
       <% end %>
 

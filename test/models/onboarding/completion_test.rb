@@ -23,6 +23,17 @@ class Onboarding::CompletionTest < ActiveSupport::TestCase
     assert_not_predicate credential.reload, :pending?
   end
 
+  test "a Sidecar account leaves no pending credential behind" do
+    UploadCredential.mint!(claimed: false)
+    state = build(source_mode: "sidecar", nightscout_url: "https://a.example.com",
+                  nightscout_secret: "s", nightscout_status: "ok", import_range: "2w")
+
+    run!(state)
+
+    assert_predicate User.sole_user, :sidecar?
+    assert_equal 0, UploadCredential.count
+  end
+
   test "Everything I have asks for everything" do
     UploadCredential.mint!(claimed: false)
     state = build(source_mode: "default", aid_app: "trio", ns_used: "yes", import_range: "all",

@@ -22,6 +22,19 @@ class Beacon::ModeSwitchTest < ActiveSupport::TestCase
     assert_equal 1, UploadCredential.count
   end
 
+  # Trio connected on the wizard's connect step, the person went Sidecar, and
+  # later switched back from the profile. The phone holds that password, so the
+  # switch makes it the account's rather than leaving a row the door refuses
+  # and the panel cannot show (2026-09-10).
+  test "to_default! claims a pending credential and mints nothing over it" do
+    _pending, password = UploadCredential.mint!(claimed: false)
+
+    assert_nil Beacon::ModeSwitch.to_default!(@user)
+    assert_equal 1, UploadCredential.count
+    assert_not_predicate UploadCredential.sole, :pending?
+    assert UploadCredential.authenticate(Digest::SHA1.hexdigest(password)).present?
+  end
+
   test "to_default! keeps the Nightscout connection reading" do
     connection = @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok")
 
