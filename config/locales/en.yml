@@ -153,7 +153,6 @@ en:
       empty_title: "Test a change, get an answer"
       empty_body: "See whether a change actually improves your time in range, instead of guessing."
       start: "Try an experiment"
-      history_title: "Past experiments"
 
       new_label: "What do you want to test?"
       edit_label: "What are you testing?"
