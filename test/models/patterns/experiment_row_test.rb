@@ -94,34 +94,36 @@ class Patterns::ExperimentRowTest < ActiveSupport::TestCase
     assert_equal "Time in range in your evenings went from 78% down to 67% over two weeks.", r.line
   end
 
-  test "looks better so far says the replay count and what would settle it" do
-    r = row(decided("better_so_far", before: 71.0, since: 79.0, ahead: 82, settles: 30,
+  # A run that moved and could not prove it is one verdict now, whichever way
+  # it leaned: the direction is in the replay count, which is evidence, and not
+  # in the badge, which would be a claim (a maintainer decision, §8.4.3).
+  test "a coin toss that leaned hard says how hard, and what would settle it" do
+    r = row(decided("coin_toss", before: 71.0, since: 79.0, ahead: 82, settles: 30,
                     window: "nights"))
 
     assert r.so_far?
-    assert_equal "Looks better so far", r.badge
-    assert_equal "Time in range in your nights went from 71% to 79%. In 82 of 100 replays of " \
-                 "these days it came out ahead, so this looks like it is working, but two weeks " \
-                 "cannot prove it; a month would.", r.line
+    assert_equal "A coin toss", r.badge
+    assert_equal "Time in range in your nights went from 71% to 79%, and two weeks cannot " \
+                 "tell that from an ordinary swing: it came out ahead in 82 of 100 replays " \
+                 "of these days; a month would.", r.line
   end
 
-  test "looks lower so far counts the replays that came out behind" do
-    r = row(decided("lower_so_far", before: 80.0, since: 73.0, ahead: 18, settles: 90))
+  test "a coin toss that leaned the other way is the same verdict" do
+    r = row(decided("coin_toss", before: 80.0, since: 73.0, ahead: 18, settles: 90))
 
-    assert_equal "Looks lower so far", r.badge
-    assert_includes r.line, "In 82 of 100 replays of these days it came out behind"
-    assert_includes r.line, "but two weeks cannot prove it; three months would."
+    assert_equal "A coin toss", r.badge
+    assert_includes r.line, "it came out ahead in 18 of 100 replays of these days"
+    assert_includes r.line, "three months would."
   end
 
   test "a coin toss admits that nothing might settle it" do
     r = row(decided("coin_toss", before: 73.0, since: 76.0, ahead: 64, settles: nil,
                     window: "mornings"))
 
-    assert_equal "A coin toss so far", r.badge
-    assert_equal "Time in range in your mornings went from 73% to 76%, but that was a coin " \
-                 "toss: ahead in 64 of 100 replays of these days. Two weeks cannot tell a " \
-                 "change this size from an ordinary swing, and even three months might not.",
-                 r.line
+    assert_equal "A coin toss", r.badge
+    assert_equal "Time in range in your mornings went from 73% to 76%, and two weeks cannot " \
+                 "tell that from an ordinary swing: it came out ahead in 64 of 100 replays " \
+                 "of these days, and even three months might not.", r.line
   end
 
   test "a sensor that was off names the coverage of the thinner side" do
@@ -187,10 +189,9 @@ class Patterns::ExperimentRowTest < ActiveSupport::TestCase
 
   test "asking the clinic is offered where an outside opinion is worth something" do
     assert_not row(decided("working")).ask?, "nothing to ask about a change that worked"
-    assert_not row(decided("better_so_far")).ask?
     assert row(decided("other")).ask?
-    assert row(decided("lower_so_far")).ask?
-    assert row(decided("coin_toss")).ask?
+    assert row(decided("coin_toss")).ask?,
+           "a run that moved and could not prove it is exactly what a clinic is for"
     assert row(decided("unclear", reason: "sensor")).ask?
   end
 

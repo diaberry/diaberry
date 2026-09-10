@@ -46,11 +46,8 @@ class PlantedEffectsTest < ActiveSupport::TestCase
                     "and most of the time at 30"
 
     nudge = tallies.fetch("night_nudge")
-    so_far = %i[better_so_far lower_so_far coin_toss].sum { nudge.dig(7, it).to_i }
-    assert_operator so_far, :>=, 30,
+    assert_operator nudge.dig(7, :coin_toss).to_i, :>=, 30,
                     "a week over a small change is not a verdict, most of the time"
-    assert_operator nudge.dig(7, :better_so_far).to_i, :>=, nudge.dig(7, :lower_so_far).to_i,
-                    "and what it leans towards is the direction the change went"
   end
 
   private
@@ -94,7 +91,7 @@ class PlantedEffectsTest < ActiveSupport::TestCase
     DayStat.hourly_from(readings, low: LOW, high: HIGH, timezone: "UTC")
   end
 
-  VERDICTS = %i[working flat other better_so_far lower_so_far coin_toss unclear].freeze
+  VERDICTS = %i[working flat other coin_toss unclear].freeze
 
   def print_table(tallies)
     puts

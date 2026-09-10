@@ -233,12 +233,10 @@ namespace :dev do
                 before: 76.0, since: 77.1, ahead: 55 },
     "other" => { text: "a later dinner", window: "evenings",
                  before: 78.0, since: 67.0, ahead: 2 },
-    "better_so_far" => { text: "lowering my overnight basal", window: "nights",
-                         before: 71.0, since: 79.0, ahead: 82, settles: 30 },
-    "lower_so_far" => { text: "no snacking after 9pm", window: "evenings",
-                        before: 80.0, since: 73.0, ahead: 18, settles: 30 },
-    "coin_toss" => { text: "coffee after breakfast instead of before", window: "mornings",
-                     before: 73.0, since: 76.0, ahead: 64 },
+    # Both ends of the coin toss: one that leans hard and still cannot be
+    # proven at this length, and one that is a genuine 50/50.
+    "coin_toss" => { text: "lowering my overnight basal", window: "nights",
+                     before: 71.0, since: 79.0, ahead: 82, settles: 30 },
     "unclear" => { text: "wearing the sensor on my arm", window: "all",
                    before: 74.0, since: 79.0, reason: "sensor", coverage: 41 }
   }.freeze

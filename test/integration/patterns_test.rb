@@ -1091,9 +1091,9 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "each verdict draws its own mark" do
     seed(days_back(14), flat(120))
-    %w[working flat other better_so_far lower_so_far coin_toss unclear].each do |verdict|
+    %w[working flat other coin_toss unclear].each do |verdict|
       Experiment.delete_all
-      run = decided(verdict, settles: %w[better_so_far lower_so_far].include?(verdict) ? 30 : nil,
+      run = decided(verdict, settles: verdict == "coin_toss" ? 30 : nil,
                              reason: verdict == "unclear" ? "sensor" : nil)
 
       get patterns_path
@@ -1151,7 +1151,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "testing for longer steps up a length and clears the answer" do
     seed(days_back(14), flat(120))
-    run = decided("better_so_far", ahead: 82, settles: 30)
+    run = decided("coin_toss", ahead: 82, settles: 30)
 
     post extend_run_experiment_path(run), params: { length: 14 }
 

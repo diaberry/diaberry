@@ -30,7 +30,7 @@ class Experiment < ApplicationRecord
   }.freeze
 
   SOURCES = %w[pattern therapy appointment manual].freeze
-  VERDICTS = %w[working flat other better_so_far lower_so_far coin_toss unclear].freeze
+  VERDICTS = %w[working flat other coin_toss unclear].freeze
 
   # The ring the running row draws: a 44-radius circle's circumference.
   RING_LENGTH = 138.2

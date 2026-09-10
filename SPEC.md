@@ -478,8 +478,7 @@ days            integer, not null  — 7 | 14 | 30 | 90
 started_on      date, not null
 state           string, not null, default "running"  — running | closed
 outcome         string, nullable   — archived | stopped
-verdict         string, nullable   — working | flat | other | better_so_far |
-                                     lower_so_far | coin_toss | unclear
+verdict         string, nullable   — working | flat | other | coin_toss | unclear
 verdict_data    json, nullable     — the whole comparison, below
 decided_on      date, nullable
 source          string, not null, default "manual"  — pattern | therapy | appointment | manual
@@ -1546,10 +1545,14 @@ The section between the patterns and *Your day, in four parts*: one deliberate c
 | `working` | IT WORKED | white check on `--green-500` | *Time in range in your mornings went from 71% to 84% over two weeks.* |
 | `flat` | NO DIFFERENCE | equals in `--ink-300` on `--warm-100` | *…stayed at about 76% for two weeks.* |
 | `other` | WENT THE OTHER WAY | down arrow in `--status-amber` on `--blob-butter` | *…went from 78% down to 67% over two weeks.* |
-| `better_so_far` | LOOKS BETTER SO FAR | up chevron in `--green-700` on `--warm-100` | *…went from 71% to 79%. In 82 of 100 replays of these days it came out ahead, so this looks like it is working, but two weeks cannot prove it; a month would.* |
-| `lower_so_far` | LOOKS LOWER SO FAR | down chevron in `--status-amber` | *…In 82 of 100 replays it came out behind, so this looks like it is not helping, …* |
-| `coin_toss` | A COIN TOSS SO FAR | `?` in `--ink-400` | *…but that was a coin toss: ahead in 64 of 100 replays of these days. Two weeks cannot tell a change this size from an ordinary swing, and even three months might not.* |
+| `coin_toss` | A COIN TOSS | `?` in `--ink-400` | *…went from 71% to 79%, and two weeks cannot tell that from an ordinary swing: it came out ahead in 82 of 100 replays of these days; a month would.* |
 | `unclear` | CAN'T TELL YET | the same `?` | *Your sensor was off too much to compare: 41% of the days covered.* / *You changed two things within a week: this and a later dinner. Neither can be judged on its own.* |
+
+**Four verdicts, not six** (a maintainer decision, 2026-09-10). `better_so_far` and `lower_so_far` used to sit between a result and a coin toss: the run moved by three points or more, the interval still straddled zero, and at least 65 of 100 replays agreed on the direction. They are gone, and everything that was one is a coin toss.
+
+The case for them was that a fortnight cannot prove a real change, and calling it *No difference* talks the reader out of one that is working — the planted-effect suite (§12) bears that out: at 14 days a genuine +15-point change reads IT WORKED 26 times in 50 and would have read LOOKS BETTER SO FAR 19 more. The case against them won: against a planted change of **nothing at all**, one of those two directional badges came up on three runs in five, which is a word put on noise. A direction nobody can stand behind says nothing ("so far are stupid... it tells me really nothing").
+
+**The lean is not thrown away — it moves out of the badge and into the sentence**, as the number of replays that came out ahead, where it reads as evidence rather than as a verdict. *"…it came out ahead in 82 of 100 replays of these days; a month would."* One sentence covers the whole range, from a true 50/50 to a hard lean, and the settle clause is what **Test for longer** acts on. `CollapseLeaningVerdicts` rewrites the rows that already carry one, in the column **and** in `verdict_data`, or the badge and the sentence would disagree.
 
 A run that bundles two or more Therapy changes made on one day (§8.11.3) adds *"You changed three settings that day, so this is about the day, not any one of them."* — the honest verdict when two settings moved together.
 
@@ -1558,7 +1561,7 @@ A run that bundles two or more Therapy changes made on one day (§8.11.3) adds *
 **Actions are about the record, not a promise.** An earlier design offered *I'll keep doing it* / *I'll go back to how it was*; the app can neither know nor enforce what you do, and asking for a pledge made the row a moral test.
 
 - **Archive it** closes the run with `outcome: "archived"` and moves it to the history. The verdict stays on the row: what was archived is the answer.
-- **Ask my clinic** — only where an outside opinion is worth something, so never on `working` or `better_so_far`, and never when a number is missing. It files *"I tried a walk after dinner for two weeks and my evenings went from 78% to 67% in range. What do you make of that?"* and lands on the desk with the row flashing (§8.5).
+- **Ask my clinic** — only where an outside opinion is worth something, so never on `working`, and never when a number is missing. A coin toss offers it: a run that moved and could not prove itself is exactly what a clinic is for. It files *"I tried a walk after dinner for two weeks and my evenings went from 78% to 67% in range. What do you make of that?"* and lands on the desk with the row flashing (§8.5).
 - **Test for longer** steps to the next run length and clears `verdict`, `verdict_data` and `decided_on`. **`started_on` does not move**, so the row reads *Day 21 of 30* the moment it is pressed and the stretch it is compared against grows into the past by the same amount. Absent at three months — **and absent for any length the run has already outlived**, which is what `Experiment#next_length` means by "next": a fortnight's run whose answer sat unread for a month came back as *"Day 30 of 30 · until 31 August"*, a date in the past, and was `ready?` again the instant it was extended, so the job re-decided it on the data it had already judged (a user report). That run is now offered three months instead, and one older than three months is offered nothing.
 
 **The history** is a clock-rewind icon with no label beside the button — reference, not an action — and is absent until there is something in it. Open (`?history=1`) it is a Therapy-style vertical timeline, newest `decided_on` first: a dot coloured by verdict (green for `working`, amber for `other`, grey for the rest), the date with the year under it only when it is not this one, the run, its badge, its verdict line and its reason. Each row draws its own segment of the spine so the last one does not trail into nothing.

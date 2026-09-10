@@ -3338,15 +3338,13 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
 
 .experiment__mark--working{background:var(--green-500)}
 .experiment__mark--flat,
-.experiment__mark--better_so_far,
-.experiment__mark--lower_so_far,
 .experiment__mark--coin_toss,
 .experiment__mark--unclear{background:var(--warm-100)}
 .experiment__mark--other{background:var(--blob-butter)}
 .experiment__query{font-size:22px;font-weight:600;color:var(--ink-400);line-height:1}
 
-.experiment__badge--working,.experiment__badge--better_so_far{color:var(--green-700)}
-.experiment__badge--other,.experiment__badge--lower_so_far{color:var(--status-amber)}
+.experiment__badge--working{color:var(--green-700)}
+.experiment__badge--other{color:var(--status-amber)}
 .experiment__badge--flat,.experiment__badge--coin_toss,
 .experiment__badge--unclear{color:var(--ink-400)}
 

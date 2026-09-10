@@ -9,6 +9,12 @@ module Insights
   # replays came out ahead, and which run length would settle it. There are only
   # two states where the honest answer is "this one cannot be judged": the
   # sensor was off, or two changes landed within a week of each other.
+  #
+  # **Four verdicts, not six** (a maintainer decision): it worked, no difference,
+  # went the other way, and a coin toss. Two more used to name a direction they
+  # could not prove — measured against a planted change of *nothing at all*,
+  # one of those directional badges came up on three runs in five, which is a
+  # word put on noise.
   module Verdict
     T = Thresholds
 
@@ -17,7 +23,8 @@ module Insights
                         :before_days, :since_days, :coverage_before, :coverage_since,
                         :collided_with, keyword_init: true) do
       def unclear? = verdict == :unclear
-      def so_far? = %i[better_so_far lower_so_far coin_toss].include?(verdict)
+      # The one verdict a longer run could still turn into a result.
+      def so_far? = verdict == :coin_toss
 
       # Stored on the row as JSON. Floats to two decimals — a verdict is not a
       # measurement to four — and the counts whole.
@@ -85,12 +92,16 @@ module Insights
       result.ci_low, result.ci_high, result.ahead_pct =
         Stats.bootstrap_delta(kept_before, kept_since, seed: seed)
 
+      # Four answers, and the fourth is an admission. A run that moved but did
+      # not prove it used to be given a direction — "Looks better so far" —
+      # and a direction nobody can stand behind says nothing (user report: "so far
+      # are stupid... it tells me really nothing"). The lean is not thrown
+      # away: it is in the sentence, as the number of replays that came out
+      # ahead, where it reads as evidence rather than as a verdict.
       result.verdict =
         if delta >= T::VERDICT_POINTS && result.ci_low.positive? then :working
         elsif delta <= -T::VERDICT_POINTS && result.ci_high.negative? then :other
         elsif delta.abs < T::VERDICT_POINTS then :flat
-        elsif delta.positive? && result.ahead_pct >= 65 then :better_so_far
-        elsif delta.negative? && result.ahead_pct <= 35 then :lower_so_far
         else :coin_toss
         end
 

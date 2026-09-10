@@ -9,9 +9,6 @@ module Patterns
   # would settle it. A verdict that cannot be a result still has to say
   # something.
   class ExperimentRow
-    # The three that lean rather than conclude.
-    SO_FAR = %w[better_so_far lower_so_far coin_toss].freeze
-
     # Height in pixels per point of time in range; a missing number still draws
     # a stub, so the pair reads as a pair.
     BAR_SCALE = 0.36
@@ -33,7 +30,9 @@ module Patterns
     def open? = @open || editing?
     def editing? = @editing
     def running? = verdict.nil?
-    def so_far? = SO_FAR.include?(verdict)
+    # The one verdict that is not a result: it says the replay count and what
+    # would settle it instead.
+    def so_far? = verdict == "coin_toss"
 
     def badge = t("badges.#{running? ? 'running' : verdict}")
 
@@ -66,7 +65,7 @@ module Patterns
     # Never on a verdict that went well — there is nothing to ask about a
     # change that worked — and never on one whose numbers are missing.
     def ask?
-      return false if %w[working better_so_far].include?(verdict)
+      return false if verdict == "working"
       before_pct.present? && since_pct.present?
     end
 
@@ -102,8 +101,7 @@ module Patterns
       vars = { your: your, phrase: phrase, phrase_cap: Insights::Words.cap(phrase),
                before: before_pct&.round, since: since_pct&.round }
       return vars unless so_far?
-      ahead = data["ahead_pct"].to_i
-      vars.merge(ahead: ahead, behind: 100 - ahead, settle: settle)
+      vars.merge(ahead: data["ahead_pct"].to_i, settle: settle)
     end
 
     # What run length would settle it, or the admission that none would.

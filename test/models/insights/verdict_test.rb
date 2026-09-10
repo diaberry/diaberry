@@ -65,12 +65,17 @@ class Insights::VerdictTest < ActiveSupport::TestCase
     assert_equal 0, result.ahead_pct.round
   end
 
-  # ---- the three that say what they can, and what would settle it -------
+  # ---- the one that says what it can, and what would settle it ----------
 
-  test "six points on noisy days leans the right way: LOOKS BETTER SO FAR" do
+  # A run that moved and could not prove it is a coin toss, whichever way it
+  # leaned. It used to be given a direction — LOOKS BETTER SO FAR — and a
+  # direction nobody can stand behind says nothing (a maintainer decision, §8.4.3).
+  # The lean survives as the replay count, which is evidence rather than a
+  # verdict.
+  test "six points on noisy days is A COIN TOSS, and says which way it leaned" do
     result = compute(NOISY_LOW, NOISY_HIGH, seed: 4)
 
-    assert_equal :better_so_far, result.verdict
+    assert_equal :coin_toss, result.verdict
     assert_in_delta 6.2857, result.delta, 1e-4
     assert_in_delta(-6.0071, result.ci_low, 1e-4)
     assert_in_delta 18.4357, result.ci_high, 1e-4
@@ -78,16 +83,16 @@ class Insights::VerdictTest < ActiveSupport::TestCase
     assert_equal 90, result.settles_days, "a fortnight cannot prove it; three months would"
   end
 
-  test "the same six points the other way is LOOKS LOWER SO FAR" do
+  test "the same six points the other way is the same verdict" do
     result = compute(NOISY_HIGH, NOISY_LOW, seed: 6)
 
-    assert_equal :lower_so_far, result.verdict
+    assert_equal :coin_toss, result.verdict
     assert_in_delta(-6.2857, result.delta, 1e-4)
     assert_equal 19, result.ahead_pct.round, "so eighty-one came out behind"
     assert_equal 90, result.settles_days
   end
 
-  test "three points on noisy days is A COIN TOSS SO FAR, and nothing would settle it" do
+  test "three points on noisy days is A COIN TOSS too, and nothing would settle it" do
     result = compute(NOISY_LOW, NOISY_NUDGE, seed: 7)
 
     assert_equal :coin_toss, result.verdict
@@ -96,26 +101,21 @@ class Insights::VerdictTest < ActiveSupport::TestCase
     assert_nil result.settles_days, "even three months might not"
   end
 
-  test "the cut between leaning and a coin toss is two replays in three" do
-    result = compute(NOISY_LOW, NOISY_HIGH, seed: 4)
-
-    assert_operator result.ahead_pct, :>=, 65
-    assert_equal :better_so_far, result.verdict
-
+  # There is no cut between leaning and not any more: 80 replays in 100 and 64
+  # in 100 are the same verdict, and the number is what tells them apart.
+  test "a strong lean and a true toss are one verdict with two replay counts" do
+    leaning = compute(NOISY_LOW, NOISY_HIGH, seed: 4)
     coin = compute(NOISY_LOW, NOISY_NUDGE, seed: 7)
-    assert_operator coin.ahead_pct, :<, 65
-    assert_operator coin.ahead_pct, :>, 35
+
+    assert_equal :coin_toss, leaning.verdict
     assert_equal :coin_toss, coin.verdict
+    assert_operator leaning.ahead_pct, :>, coin.ahead_pct
   end
 
-  test "a so-far verdict never claims more than its replay count" do
-    %i[better_so_far lower_so_far coin_toss].each do |verdict|
-      result = case verdict
-      when :better_so_far then compute(NOISY_LOW, NOISY_HIGH, seed: 4)
-      when :lower_so_far then compute(NOISY_HIGH, NOISY_LOW, seed: 6)
-      else compute(NOISY_LOW, NOISY_NUDGE, seed: 7)
-      end
-
+  test "a coin toss never claims more than its replay count" do
+    [ compute(NOISY_LOW, NOISY_HIGH, seed: 4),
+      compute(NOISY_HIGH, NOISY_LOW, seed: 6),
+      compute(NOISY_LOW, NOISY_NUDGE, seed: 7) ].each do |result|
       assert result.so_far?
       assert_operator result.ci_low, :<=, 0.0
       assert_operator result.ci_high, :>=, 0.0, "the interval must straddle zero, or it is a result"
@@ -179,9 +179,9 @@ class Insights::VerdictTest < ActiveSupport::TestCase
     assert_nil result.collided_with
   end
 
-  test "a collision beats every so-far verdict" do
+  test "a collision beats a coin toss" do
     leaning = compute(NOISY_LOW, NOISY_HIGH, seed: 4)
-    assert_equal :better_so_far, leaning.verdict
+    assert_equal :coin_toss, leaning.verdict
 
     collided = compute(NOISY_LOW, NOISY_HIGH, seed: 4, collision: 9)
     assert_equal :unclear, collided.verdict
@@ -192,7 +192,7 @@ class Insights::VerdictTest < ActiveSupport::TestCase
   test "the stored shape rounds to two decimals and keeps every key" do
     stored = compute(NOISY_LOW, NOISY_HIGH, seed: 4).to_h
 
-    assert_equal "better_so_far", stored[:verdict]
+    assert_equal "coin_toss", stored[:verdict]
     assert_nil stored[:reason]
     assert_in_delta 6.29, stored[:delta], 1e-9
     assert_in_delta 72.57, stored[:before_pct], 1e-9
@@ -222,13 +222,13 @@ class Insights::VerdictTest < ActiveSupport::TestCase
   end
 
   # What "test for longer" is for: the same six points, on the same shape of
-  # days, is a leaning at two weeks and a result at ten. Nothing about the
+  # days, is a coin toss at two weeks and a result at ten. Nothing about the
   # change got better — there was simply enough of it to tell.
   test "a longer run over the same shape settles what a shorter one could not" do
     short = compute(NOISY_LOW, NOISY_HIGH, seed: 4)
     long = compute(NOISY_LOW * 5, NOISY_HIGH * 5, seed: 4)
 
-    assert_equal :better_so_far, short.verdict
+    assert_equal :coin_toss, short.verdict
     assert_equal :working, long.verdict
     assert_in_delta short.delta, long.delta, 1e-9, "and the difference itself has not moved"
     assert_operator long.ci_high - long.ci_low, :<, short.ci_high - short.ci_low
