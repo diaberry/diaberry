@@ -15,6 +15,10 @@
         <% wrapper = insight.sources? ? :a : :div %>
         <% attributes = { class: "pattern__row" } %>
         <% attributes[:href] = patterns_path(patterns_params(open: (insight.rule unless open), all: nil)) if insight.sources? %>
+        <%# Open, this row is what shuts the claim — so it says which panel it
+            shuts, and `accordion` collapses that one before the shut list
+            lands (SPEC §8.4). %>
+        <% attributes[:data] = { accordion_closes: "pattern-#{insight.rule}" } if open %>
 
         <%= content_tag wrapper, **attributes do %>
           <span class="pattern__dot pattern__dot--<%= insight.tone %>" aria-hidden="true"></span>

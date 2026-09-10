@@ -9,7 +9,10 @@
     <% end %>
 
     <% if form %>
-      <div class="<%= class_names("exp-form__slot", "exp-form__slot--ruled" => rows.any?) %>">
+      <%# The card grows into place, and brings itself onto the screen when it
+          was opened from a claim further up the tab (SPEC §8.4.3). %>
+      <div class="<%= class_names("exp-form__slot", "exp-form__slot--ruled" => rows.any?) %>"
+           data-accordion-key="experiment-form" data-controller="into-view">
         <%= render "patterns/experiment_form", form: form %>
       </div>
     <% else %>

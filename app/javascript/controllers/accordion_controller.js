@@ -5,14 +5,14 @@ import { fold, unfold, reducedMotion } from "controllers/fold"
 // rather than leave one that says it is open showing nothing.
 const GIVE_UP_MS = 1500
 
-// A turbo frame with something inside it that opens and shuts: the Therapy
-// sheet's sections (SPEC §8.11.2) and the report builder's "Select what is
-// included" (§8.7).
+// A turbo frame with things inside it that open and shut: the Therapy sheet's
+// sections (SPEC §8.11.2), the report builder's list (§8.7), and everything on
+// Patterns — a claim's days, a run, the create card, the history (§8.4).
 //
-// Both are server-rendered — the panel that is shut does not exist, or is
-// `hidden` — so opening one used to be a whole-page visit and the reader was
-// thrown back to the top of the page. Inside a frame nothing moves, and
-// nothing animates either, because a frame swaps its children in one go.
+// All of them are server-rendered — the panel that is shut does not exist, or
+// is `hidden` — so opening one used to be a whole-page visit and the reader was
+// thrown back to the top of the page. Inside a frame nothing moves, and nothing
+// animates either, because a frame swaps its children in one go.
 //
 // So each gesture animates the thing that is actually changing size:
 //
@@ -26,23 +26,20 @@ const GIVE_UP_MS = 1500
 //   until it has.
 //
 //   Anything else the frame answers — a Therapy row opened for editing, a
-//   switch flicked in the builder. Nothing arrived that could grow, so the
-//   frame's own height is folded between the two, the way the rail tile folds
-//   between its faces. Only upwards: a frame getting shorter with nothing
-//   arriving has already re-laid its contents, so a fold there is an empty
-//   white gap closing under them.
+//   switch flicked in the builder, a pattern ignored. Nothing arrived that
+//   could grow, so the frame's own height is folded between the two, the way
+//   the rail tile folds between its faces. Only upwards: a frame getting
+//   shorter with nothing arriving has already re-laid its contents, so a fold
+//   there is an empty white gap closing under them.
 //
-// Two selectors say what this frame's panel is and which press shuts it, and
-// `data-accordion-key` on the panel says *which* panel it is — swapping one
-// Therapy section for another is a different panel and grows; opening a row
-// inside the one already open is the same panel and does not.
-//
-// Switching straight from one panel to another is deliberately not two
-// animations in a row. Half a second to answer a tap is worse than the panel
-// above simply being gone.
+// **The markup says what is a panel and what shuts it**, because the server is
+// what decides: `data-accordion-key` on a panel, `data-accordion-closes` on
+// the press that shuts that key. Patterns needs it — four kinds of panel can
+// be open there at once, where the Therapy sheet allows one — and it is how a
+// swap tells a panel that arrived from one that was already open: a Therapy
+// row opened inside the section already showing is the same key, and does not
+// grow again.
 export default class extends Controller {
-  static values = { panel: String, press: String }
-
   connect() {
     this.intercept = (event) => this.take(event)
     this.watchPress = (event) => this.mayClose(event)
@@ -62,7 +59,7 @@ export default class extends Controller {
   // the swap and the animation after it, in one task, where nothing can be
   // painted between them.
   take(event) {
-    const before = this.key()
+    const before = this.keys()
     const from = this.element.getBoundingClientRect().height
     const render = event.detail.render
 
@@ -70,9 +67,11 @@ export default class extends Controller {
       // A panel on its way out finishes going before its replacement lands.
       await this.closing?.finished?.catch(() => {})
       await render(currentFrame, newFrame)
-      const opened = this.key()
 
-      if (opened !== null && opened !== before) this.reveal()
+      // One panel arrived and nothing else did: that one grows. Two at once,
+      // or none, is not an opening — it is a page that answered differently.
+      const arrived = this.keys().filter((key) => !before.includes(key))
+      if (arrived.length === 1) this.reveal(this.panel(arrived[0]))
       else this.foldFrame(from)
     }
   }
@@ -80,9 +79,8 @@ export default class extends Controller {
   // The press half of a close. The panel still exists at this point, which is
   // the whole reason this is here and not in the swap.
   mayClose(event) {
-    if (!this.hasPressValue || !event.target.closest?.(this.pressValue)) return
-
-    const panel = this.panel()
+    const key = event.target.closest?.("[data-accordion-closes]")?.dataset?.accordionCloses
+    const panel = key === undefined ? null : this.panel(key)
     const from = panel?.getBoundingClientRect().height
     if (!from || !panel.animate || reducedMotion()) return
 
@@ -92,20 +90,22 @@ export default class extends Controller {
     this.giveUp = setTimeout(() => this.settled(), GIVE_UP_MS)
   }
 
-  panel() {
-    return this.element.querySelector(this.panelValue)
+  // Every panel that is open, by name and in the order they are drawn.
+  keys() {
+    return this.panels().map((panel) => panel.dataset.accordionKey)
   }
 
-  // Which panel is open, or null when none is.
-  key() {
-    const panel = this.panel()
-    return panel ? panel.dataset.accordionKey ?? "" : null
+  panels() {
+    return [ ...this.element.querySelectorAll("[data-accordion-key]:not([hidden])") ]
+  }
+
+  panel(key) {
+    return this.panels().find((panel) => panel.dataset.accordionKey === key)
   }
 
   // The panel that has just arrived, growing from nothing. Its own height is
   // measured rather than assumed.
-  reveal() {
-    const panel = this.panel()
+  reveal(panel) {
     const to = panel?.getBoundingClientRect().height
     if (!to || !panel.animate || reducedMotion()) return this.settled()
 

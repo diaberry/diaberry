@@ -127,13 +127,16 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   end
 
   # Both directions are the same assertion: the panel was drawn at a good number
-  # of heights that are neither nothing nor all of it.
+  # of heights that are neither nothing nor all of it. The middle is a share of
+  # the panel rather than a number of pixels — these run from a 36px run's
+  # answer to a 1,476px Therapy section, and 20px either end of the smaller one
+  # leaves no middle at all.
   def grew_through_the_middle(complaint, minimum: 40)
     seen = page.evaluate_script("window.__seen").reject { it.negative? }
     full = seen.max
     assert_operator full, :>, minimum, "nothing was measured"
 
-    between = seen.count { it.between?(20, full - 20) }
+    between = seen.count { it.between?(full * 0.15, full * 0.85) }
     assert_operator between, :>=, 5, "#{complaint}: #{seen.uniq.sort.inspect}"
   end
 

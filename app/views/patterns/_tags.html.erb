@@ -19,12 +19,16 @@
             <b class="tag-row__tir"><%= row.tagged_tir %>%</b>
             <span class="tag-row__other">on tagged days</span>
           <% end %>
+          <%# `_top`, not the tab's frame: hiding a tag's days changes what the
+              right rail counts, and the rail is outside the frame (SPEC §8.4). %>
           <% if row.hidden? %>
             <%= link_to "Show these days",
-                  patterns_path(patterns_params(hide: hidden - [ row.tag ])), class: "link-button" %>
+                  patterns_path(patterns_params(hide: hidden - [ row.tag ])),
+                  class: "link-button", data: { turbo_frame: "_top" } %>
           <% else %>
             <%= link_to "Hide these days",
-                  patterns_path(patterns_params(hide: hidden + [ row.tag ])), class: "link-button" %>
+                  patterns_path(patterns_params(hide: hidden + [ row.tag ])),
+                  class: "link-button", data: { turbo_frame: "_top" } %>
           <% end %>
         </div>
       <% end %>

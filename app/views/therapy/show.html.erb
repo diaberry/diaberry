@@ -23,9 +23,7 @@
           left outside, they would send a reader who taps a date back to
           whichever section was open when the page was last loaded. %>
       <%= turbo_frame_tag "therapy_sheet", class: "stack stack-6",
-            data: { controller: "accordion",
-                    accordion_panel_value: ".th-section.is-open .th-section__body",
-                    accordion_press_value: ".th-section.is-open .th-section__head" } do %>
+            data: { controller: "accordion" } do %>
         <div class="th-sheet">
           <% @page.sections.each do |section| %>
             <%= render "therapy/section", section: section, page: @page %>

@@ -7,7 +7,24 @@
   <div class="card" data-print="page">
     <%= render "shared/tabs", active: :patterns %>
 
-    <div class="card__body view-rise stack stack-8">
+    <%# Everything the tab answers for itself is in one frame: a claim opening
+        onto its days, "See all N days", Ignore, the create card, a run, the
+        history. Every one of them was a whole-page visit to a different URL,
+        so the tab went back to the top for each (user report: "when i click on the
+        patterns it scrolls to the top again like a refresh happened... any
+        expandable options should be seamless as the rest of the product").
+        `accordion` grows what arrives and folds the rest (SPEC §8.4).
+
+        Inside `view-rise`, not around it: around it, the card's entrance would
+        replay on every press — the report builder's lesson (§8.7).
+
+        Two things stay whole-page and are marked `_top` where they are
+        written: hiding or showing a tag's days, because the rail outside this
+        frame counts the filtered days too, and "Ask about this", which is
+        meant to leave for the appointment desk. %>
+    <div class="card__body view-rise">
+      <%= turbo_frame_tag "patterns", class: "stack stack-8",
+            data: { controller: "accordion" } do %>
       <%= render "patterns/hidden_filters", hidden: @hidden_tags %>
 
       <% if @context.aggregate.any? %>
@@ -38,6 +55,7 @@
             <% end %>
           </span>
         </div>
+      <% end %>
       <% end %>
     </div>
   </div>

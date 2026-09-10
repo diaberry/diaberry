@@ -359,7 +359,8 @@ class PatternsTest < ActionDispatch::IntegrationTest
     get patterns_path
 
     assert_response :success
-    assert_select ".card__body > .tldr"
+    # Inside the tab's frame, which is the first thing in the card's body.
+    assert_select "turbo-frame#patterns > .tldr"
     assert_select ".tldr .tldr__pill", text: "Stable"
     assert_select ".tldr .tldr__headline"
     assert_select ".tldr .tldr__facts"
@@ -584,7 +585,13 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_match(/experiment=new/, link["href"])
     assert_match(/window=nights/, link["href"])
     assert_match(/rule=low_days/, link["href"])
-    assert_match(/#experiments\z/, link["href"], "the anchor puts the form in view")
+    # No anchor: a fragment is never sent to the server and fetch strips it from
+    # the response, so a frame never learns there was one (§8.5). The card
+    # brings itself into view instead.
+    assert_no_match(/#/, link["href"])
+
+    get patterns_path(experiment: "new", rule: "low_days", window: "nights")
+    assert_select ".exp-form__slot[data-controller=?]", "into-view"
   end
 
   test "each rule pre-selects the window it is about" do

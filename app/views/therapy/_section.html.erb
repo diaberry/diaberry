@@ -4,8 +4,11 @@
     "{n} to write down" while anything is blank, otherwise "At {app}'s
     defaults", otherwise nothing. %>
 <div class="<%= class_names("th-section", "is-open" => section.open?) %>">
+  <%# Open, this header is what shuts the section — so it says which panel it
+      shuts, and `accordion` collapses that one before the shut sheet lands. %>
   <%= link_to therapy_path(window_params.merge(section: (section.id unless section.open?))),
-        class: "th-section__head" do %>
+        class: "th-section__head",
+        data: { accordion_closes: (section.id if section.open?) } do %>
     <span class="th-section__name"><%= section.name %></span>
     <span class="spacer"></span>
     <% if section.count? %>

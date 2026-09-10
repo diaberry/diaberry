@@ -4,6 +4,7 @@
   <% open = params[:history].present? %>
   <%= link_to patterns_path(patterns_params(history: ("1" unless open), remove: nil)),
         class: class_names("exp-history__toggle", "is-open" => open),
+        data: { accordion_closes: ("experiment-history" if open) },
         title: t("patterns.experiments.#{open ? 'history_close' : 'history_open'}"),
         aria: { label: t("patterns.experiments.#{open ? 'history_close' : 'history_open'}") } do %>
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">

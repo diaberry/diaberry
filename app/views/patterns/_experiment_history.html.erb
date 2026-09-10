@@ -2,7 +2,7 @@
     with an answer: something stopped early has no result to report. A
     Therapy-style spine, one segment per row so the last one does not trail off
     into nothing. %>
-<div class="exp-history">
+<div class="exp-history" data-accordion-key="experiment-history">
   <% rows.each do |entry| %>
     <div class="exp-history__row">
       <% if entry.spine %><span class="exp-history__spine" aria-hidden="true"></span><% end %>
@@ -31,8 +31,7 @@
               <span class="meta"><%= t("patterns.experiments.remove_confirm") %></span>
               <%= button_to t("patterns.experiments.remove"), experiment_path(entry.id),
                     method: :delete, params: patterns_params(history: 1, remove: nil),
-                    class: "pill pill--danger pill--tiny", form_class: "exp-history__form",
-                    form: { data: { turbo: false } } %>
+                    class: "pill pill--danger pill--tiny", form_class: "exp-history__form" %>
               <%= link_to t("patterns.experiments.cancel"),
                     patterns_path(patterns_params(history: 1, remove: nil)),
                     class: "pill pill--tiny" %>

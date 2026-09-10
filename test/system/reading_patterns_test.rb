@@ -514,9 +514,17 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_selector ".exp-form"
     assert_selector ".exp-chip.is-on span", text: "nights"
     assert_selector ".exp-chip.is-on span", text: "2 weeks"
-    # The browser's own anchor scroll puts the form in view rather than below
-    # the fold, where the tap would have looked like it did nothing.
-    assert_match(/#experiments\z/, page.current_url)
+    # There is no anchor to scroll to any more — the tab answers inside its own
+    # frame, and a fragment never survives one (§8.5). What matters is the
+    # property the anchor was there for: the card is on the screen rather than
+    # below the fold, where the tap would have looked like it did nothing.
+    settle_motion
+    seen = page.evaluate_script(<<~JS)
+      (() => { const box = document.querySelector(".exp-form").getBoundingClientRect()
+        return { top: Math.round(box.top), fold: window.innerHeight } })()
+    JS
+    assert_operator seen["top"], :>=, 0, "the card is above the viewport"
+    assert_operator seen["top"], :<, seen["fold"], "the card is below the fold"
 
     fill_in "experiment[text]", with: "lowering my overnight basal"
     click_on "Start experiment"
@@ -584,9 +592,102 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     first(".pattern__row").click
 
     assert_selector ".pattern__sources"
+    # After it has finished growing: a row still clipped by the reveal is not a
+    # visible row, and Capybara counts what is visible.
+    settle_motion
     rows = all(".source-row").length
 
     assert_equal rows, all(".source-row .spark", visible: :all).length
     assert_equal rows, all(".source-row .spark rect", visible: :all).length
+  end
+
+  # ---- the tab answers in place (SPEC §8.4) ---------------------------
+
+  # Every press on this tab was a whole-page visit to a different URL, so the
+  # tab went back to the top for each one (user report: "when i click on the
+  # patterns it scrolls to the top again like a refresh happened").
+  test "opening a claim leaves the page where it is, and grows its days" do
+    plant_overnight_lows(4)
+    visit patterns_path
+    page.execute_script("window.scrollTo(0, 300)")
+    before = page.evaluate_script("Math.round(window.scrollY)")
+    assert_operator before, :>, 0, "the page never scrolled, so it cannot say it stayed"
+
+    watch_height(".pattern__sources")
+    find("#pattern-low_days a.pattern__row").click
+    assert_selector ".pattern__sources"
+    sleep 0.6
+
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 2
+    assert_equal "/patterns", URI.parse(page.current_url).path
+    grew_through_the_middle "the days appeared at full height"
+  end
+
+  # And the way out collapses first: the days are gone by the time the shut tab
+  # comes back, so the press is where that animation has to start.
+  test "closing a claim collapses its days before the shut tab lands" do
+    plant_overnight_lows(4)
+    visit patterns_path(open: "low_days")
+    assert_selector ".pattern__sources"
+
+    watch_height(".pattern__sources")
+    find("#pattern-low_days a.pattern__row").click
+    assert_no_selector ".pattern__sources"
+    sleep 0.6
+
+    grew_through_the_middle "the days vanished in one frame"
+  end
+
+  # Ignore is a form, and it used to reload the page (user report: "when pressing
+  # ignore you dont jump to the top"). The row still goes at once — the tab
+  # comes back with it already gone, so there is nothing left to collapse.
+  test "Ignore takes the claim without taking the page to the top" do
+    plant_overnight_lows(4)
+    visit patterns_path(open: "low_days")
+    assert_selector ".pattern__sources"
+    page.execute_script("window.scrollTo(0, 300)")
+    settle_motion
+    before = page.evaluate_script("Math.round(window.scrollY)")
+    assert_operator before, :>, 0
+
+    click_on "Ignore"
+
+    assert_no_selector "#pattern-low_days"
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 2
+    assert_equal 1, PatternMute.count
+  end
+
+  # The three panels of "What I'm trying", which the maintainer called a mess: a run,
+  # the history behind the clock, and the create card.
+  test "a run, the history and the create card all grow into place" do
+    finished = Experiment.create!(text: "a finished one", window: "all", days: 14,
+                                  source: "manual", started_on: Current.today - 30,
+                                  state: "closed", outcome: "archived",
+                                  verdict: "working", decided_on: Current.today - 16)
+    Experiment.create!(text: "a running one", window: "all", days: 14, source: "manual",
+                       started_on: Current.today - 3, state: "running")
+    visit patterns_path
+
+    watch_height(".experiment__open")
+    find(".experiment__row").click
+    assert_selector ".experiment__open"
+    sleep 0.6
+    grew_through_the_middle "the run opened at full height", minimum: 20
+
+    find(".experiment.is-open .experiment__row").click
+    assert_no_selector ".experiment__open"
+
+    watch_height(".exp-history")
+    find(".exp-history__toggle").click
+    assert_selector ".exp-history"
+    sleep 0.6
+    grew_through_the_middle "the history appeared at full height"
+    assert_text finished.text
+
+    watch_height(".exp-form__slot")
+    click_on "Try an experiment"
+    assert_selector ".exp-form"
+    sleep 0.6
+    grew_through_the_middle "the create card appeared at full height"
   end
 end

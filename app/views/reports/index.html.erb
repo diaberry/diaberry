@@ -16,12 +16,9 @@
           the card's entrance would replay on every toggle. %>
       <%# And it opens the way the Therapy sheet does (§8.11.2): the list that
           arrived grows from nothing, and on the way out it collapses before
-          the swap that removes it lands. The panel is `hidden` rather than
-          absent when shut, so the selector says so. %>
+          the swap that removes it lands. %>
       <%= turbo_frame_tag "report_builder", class: "stack stack-8",
-            data: { controller: "accordion",
-                    accordion_panel_value: ".disclosure__body:not([hidden])",
-                    accordion_press_value: "[aria-expanded='true']" } do %>
+            data: { controller: "accordion" } do %>
       <div class="stack stack-4">
         <%# The toggle sits up here with the heading; its panel is below the
             presets, which is where the design keeps both. It is a link rather
@@ -32,7 +29,8 @@
           <span class="page-title">What do you need?</span>
           <span class="spacer"></span>
           <%= link_to reports_path(builder_params(sections: @sections, open: !@open)),
-                class: "link-button", aria: { expanded: @open } do %>
+                class: "link-button", aria: { expanded: @open },
+                data: { accordion_closes: ("sections" if @open) } do %>
             <%= @open ? "Hide what is included" : "Select what is included" %>
           <% end %>
         </div>
@@ -57,7 +55,8 @@
         </div>
       </div>
 
-      <div class="stack stack-2 disclosure__body" <%= "hidden" unless @open %>>
+      <div class="stack stack-2 disclosure__body" data-accordion-key="sections"
+           <%= "hidden" unless @open %>>
           <% Report::SECTIONS.each do |section| %>
             <% on = @sections[section[:key]] %>
             <% blocked = section[:key] == "daily" && !@daily_allowed %>

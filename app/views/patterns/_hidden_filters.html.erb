@@ -1,7 +1,10 @@
+<%# `_top`, not the tab's frame: showing a tag's days again changes what the
+    right rail counts, and the rail is outside the frame (SPEC §8.4). %>
 <% if hidden.any? %>
   <div class="row row-wrap">
     <% hidden.each do |name| %>
-      <%= link_to patterns_path(patterns_params(hide: hidden - [ name ])), class: "chip chip--filter" do %>
+      <%= link_to patterns_path(patterns_params(hide: hidden - [ name ])),
+            class: "chip chip--filter", data: { turbo_frame: "_top" } do %>
         <%= name %> days hidden <span aria-hidden="true">✕</span>
       <% end %>
     <% end %>

@@ -4,7 +4,8 @@
 <div id="experiment-<%= row.id %>"
      class="<%= class_names("experiment", "experiment--ruled" => ruled, "is-open" => row.open?) %>">
   <%= link_to patterns_path(patterns_params(experiment: (row.id unless row.open?), edit: nil)),
-        class: "experiment__row" do %>
+        class: "experiment__row",
+        data: { accordion_closes: ("experiment-#{row.id}" if row.open?) } do %>
     <span class="experiment__mark experiment__mark--<%= row.mark %>">
       <%= render "patterns/verdict_mark", verdict: row.mark unless row.running? %>
       <% if row.running? %>
@@ -53,7 +54,7 @@
   <% end %>
 
   <% if row.open? %>
-    <div class="experiment__open">
+    <div class="experiment__open" data-accordion-key="experiment-<%= row.id %>">
       <% if row.note_line %>
         <span class="experiment__note"><%= row.note_line %></span>
       <% end %>
@@ -75,18 +76,19 @@
               <%= button_to t("patterns.experiments.stop"), stop_experiment_path(row.id),
                     params: patterns_params(experiment: nil, edit: nil),
                     class: "experiment__action experiment__action--quiet",
-                    form_class: "experiment__action-form", form: { data: { turbo: false } } %>
+                    form_class: "experiment__action-form" %>
             <% when :archive %>
               <%= button_to t("patterns.experiments.archive"), archive_experiment_path(row.id),
                     params: patterns_params(experiment: nil, edit: nil),
                     class: "experiment__action experiment__action--go",
-                    form_class: "experiment__action-form", form: { data: { turbo: false } } %>
+                    form_class: "experiment__action-form" %>
             <% when :ask %>
               <%# The question goes to the desk with the row flashing, as a
                   pattern's does (SPEC §8.4.2). %>
               <% if asked.include?(row.ask) %>
                 <%= link_to t("patterns.actions.on_list"), appointment_desk_path,
-                      class: "experiment__action experiment__action--quiet" %>
+                      class: "experiment__action experiment__action--quiet",
+                      data: { turbo_frame: "_top" } %>
               <% else %>
                 <%= button_to t("patterns.experiments.ask"), questions_path,
                       params: { question: { text: row.ask }, after: "appointments" },
@@ -97,7 +99,7 @@
               <%= button_to t("patterns.experiments.longer"), extend_run_experiment_path(row.id),
                     params: patterns_params(experiment: nil, edit: nil),
                     class: "experiment__action experiment__action--quiet",
-                    form_class: "experiment__action-form", form: { data: { turbo: false } } %>
+                    form_class: "experiment__action-form" %>
             <% end %>
           <% end %>
         </span>

@@ -4,11 +4,14 @@
 <% all = params[:all].present? %>
 <% rows = all ? evidence.rows : evidence.shown %>
 
-<div class="pattern__sources">
+<div class="pattern__sources" data-accordion-key="pattern-<%= insight.rule %>">
   <span class="pattern__lead"><%= evidence.lead %></span>
 
   <% rows.each do |row| %>
-    <%= link_to day_path(row.day), class: "source-row" do %>
+    <%# `_top`: a day is another page, and a frame handed one finds no frame of
+        its own in it (SPEC §8.4). %>
+    <%= link_to day_path(row.day), class: "source-row",
+          data: { turbo_frame: "_top" } do %>
       <span class="source-row__label"><%= row.label %></span>
       <%= render "patterns/spark", row: row, readings: context.readings_by_day[row.day],
                                    low: context.low, high: context.high %>
@@ -43,7 +46,8 @@
       <% if asked.include?(insight.ask) %>
         <%# Already filed: the control stops offering and starts navigating. %>
         <%= link_to t("patterns.actions.on_list"), appointment_desk_path,
-              class: "pattern__action pattern__action--done" %>
+              class: "pattern__action pattern__action--done",
+              data: { turbo_frame: "_top" } %>
       <% else %>
         <%# A plain submit: the desk's Turbo Streams have no target on this
             page, and the row itself has to change. `after` sends the redirect
@@ -56,22 +60,24 @@
     <% end %>
 
     <%# The form opens below with this pattern's own part of the day already
-        chosen, and the browser's own anchor scroll puts it in view. %>
-    <%# The anchor goes inside the options hash: a path helper takes one. %>
+        chosen. No anchor: a fragment is never sent to the server and the Fetch
+        API strips it from the response, so a frame never learns there was one
+        (measured — §8.5). The card brings itself into view instead. %>
     <%= link_to t("patterns.experiments.start"),
           patterns_path(patterns_params(experiment: "new", window: insight.window,
-                                        rule: insight.rule, all: nil, open: nil)
-                          .merge(anchor: "experiments")),
+                                        rule: insight.rule, all: nil, open: nil)),
           class: "experiment__action experiment__action--go" %>
 
     <%# Not deleting: the rule keeps running and says so again in three months
         if it is still true (SPEC §8.4.2). %>
     <%# The whole view state travels with it, so the row goes and the period,
         the hidden tags and the chart's own filters stay where they were. %>
+    <%# Inside the frame, so the row goes without the tab going back to the top
+        (user report: "when pressing ignore you dont jump to the top"). %>
     <%= button_to t("patterns.actions.ignore"), pattern_mutes_path,
           params: patterns_params(open: nil, all: nil)
                     .merge(rule: insight.rule, subject: insight.subject.presence),
-          class: "pattern__action pattern__action--ignore", form_class: "pattern__action-form",
-          form: { data: { turbo: false } } %>
+          class: "pattern__action pattern__action--ignore",
+          form_class: "pattern__action-form" %>
   </div>
 </div>
