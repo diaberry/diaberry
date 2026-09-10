@@ -12,12 +12,28 @@ module Onboarding
     # nagged, short enough that a wrong password is not left to sit (§9.1).
     QUIET_FOR = 10.minutes
 
-    # The walk lands a week at a time, and the first week is in within seconds
-    # on any Nightscout that answers. That is when the door opens: a calendar
-    # visibly filling in is a better first minute than a bar, and fourteen days
-    # of "worth opening" kept people on this screen for the whole second week
-    # (user report: "I dont see data i need to wait on the screen with nothing").
-    ENOUGH_DAYS = Nightscout::Backfill::WINDOW_DAYS
+    # The walk lands a week at a time, and the door opens when the second week
+    # is in: the two weeks the diary opens on, complete. It has been both
+    # numbers. Fourteen, until a screen that waited with nothing to show was
+    # the complaint (user report: "I dont see data i need to wait on the screen with
+    # nothing") — but that screen was reading a queued import as finished and
+    # had no sentence for the wait, both fixed since. Seven, until landing on a
+    # diary with the second week still blank was the complaint (the maintainer,
+    # 2026-09-10: "it lets me in and i can see 3-5 days still not loaded"), and
+    # the diary refreshes itself only once a minute, so the holes sat there.
+    #
+    # This counts days *asked for*, not days found: a thin or empty Nightscout
+    # answers its two windows just as fast and opens just as soon. For a
+    # two-week import this is the same moment as the walk finishing; a longer
+    # one opens here and carries on behind you.
+    ENOUGH_DAYS = Nightscout::Backfill::TARGET_DAYS
+
+    # A walk that has answered nothing for this long is offered a way past. The
+    # job publishes after every window, so a minute of silence is a Nightscout
+    # taking its time over one, or one that has stopped answering — and either
+    # way the person should not be the one waiting on it. Going in keeps the
+    # walk running (`enter` posts nothing that stops it).
+    SLOW_FOR = 1.minute
 
     # How long an import may go unheard-from before this screen stops calling
     # it "starting". The job writes its first progress line before it touches
@@ -45,7 +61,7 @@ module Onboarding
         elapsed = now - started_at
 
         return nightscout_failed if backfill && backfill[:state] == "failed"
-        return running(user, backfill, heard) if importing && backfill && backfill[:state] == "running"
+        return running(user, backfill, heard, now) if importing && backfill && backfill[:state] == "running"
         # Queued and not yet heard from is the first second of every import,
         # not the end of one. Reading it as "done" opened the door 130ms after
         # the account existed and dropped the person onto an empty diary while
@@ -144,8 +160,10 @@ module Onboarding
 
       def import_source(user) = user.default_mode? ? user.aid_name : "your Nightscout"
 
-      def running(user, backfill, heard)
+      def running(user, backfill, heard, now)
         days = backfill[:days].to_i
+        return import_slow(user, days) if slow?(backfill, now) && days < ENOUGH_DAYS
+
         target = [ backfill[:target].to_i, 1 ].max
         share = [ days.to_f / target, 1.0 ].min
         # Real progress, mapped onto the design's beats. Nothing having arrived
@@ -163,6 +181,30 @@ module Onboarding
           sub: beat(user, percent, backfill, heard),
           note: nil, actions: [],
           enter: days >= ENOUGH_DAYS
+        )
+      end
+
+      # Published, so the record carries a time; an older progress line without
+      # one is taken as fresh rather than as stalled.
+      def slow?(backfill, now)
+        at = backfill[:updated_at]
+        at.present? && now - at > SLOW_FOR
+      end
+
+      # Running, and nothing new for a minute. Not a refusal and not a failure —
+      # the walk is still the job's to finish — so the bar goes (it would be
+      # describing something that is not moving) and the door is offered rather
+      # than opened. The sentence has to be true of a slow Nightscout as well
+      # as a stuck one, because from here they look the same.
+      def import_slow(user, days)
+        Outcome.new(
+          outcome: "import-slow", percent: 34, bar_visible: false, desaturate: true,
+          title: "Your history is taking a while.",
+          sub: days.positive? ? "The first days are in. The next week has not landed yet." :
+                                "We asked #{import_source(user)} for it, and nothing has come back yet.",
+          note: "Nothing is lost by going in. The import carries on behind you, and the days appear as they land.",
+          actions: [ Action.new(label: "Enter Diaberry", path: "/onboarding/enter",
+                                method: :post, primary: true) ]
         )
       end
 

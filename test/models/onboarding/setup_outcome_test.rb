@@ -91,14 +91,48 @@ class Onboarding::SetupOutcomeTest < ActiveSupport::TestCase
     assert_equal "The older years will keep arriving after you are inside.", subject.sub
   end
 
-  test "auto-enter once the first week is in" do
+  # The two weeks the diary opens on, complete. At one week the second sat
+  # blank on the diary for up to a minute (user report: "3-5 days still not loaded").
+  test "auto-enter once two weeks are in, not one" do
     @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok")
 
     publish(state: "running", days: 0, target: Nightscout::Backfill::EVERYTHING)
     assert_not subject.enter?, "nothing has landed yet"
 
     publish(state: "running", days: 7, target: Nightscout::Backfill::EVERYTHING)
-    assert subject.enter?, "the first week is the door, not the finish"
+    assert_not subject.enter?, "the second week is still in flight"
+
+    publish(state: "running", days: 14, target: Nightscout::Backfill::EVERYTHING)
+    assert subject.enter?, "two weeks is the door, not the finish"
+  end
+
+  # The job publishes after every window. A minute with nothing new, before the
+  # door is reached, is a Nightscout taking its time or one that has stopped —
+  # and the person should not be the one waiting on it either way.
+  test "a walk silent for a minute offers the door and keeps the bar honest" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok")
+
+    publish(state: "running", days: 7, target: 14, updated_at: NOW - 30.seconds)
+    outcome = subject
+    assert_equal "ok", outcome.outcome, "half a minute is a request in flight"
+    assert outcome.bar_visible
+    assert_empty outcome.actions
+
+    publish(state: "running", days: 7, target: 14, updated_at: NOW - 2.minutes)
+    outcome = subject
+    assert_equal "import-slow", outcome.outcome
+    assert_equal "Your history is taking a while.", outcome.title
+    assert_equal "The first days are in. The next week has not landed yet.", outcome.sub
+    assert_not outcome.bar_visible
+    assert outcome.desaturate
+    assert_not outcome.enter?, "offered, not opened"
+    assert_equal [ "Enter Diaberry" ], outcome.actions.map(&:label)
+
+    publish(state: "running", days: 0, target: 14, updated_at: NOW - 2.minutes)
+    assert_equal "We asked Trio for it, and nothing has come back yet.", subject.sub
+
+    publish(state: "running", days: 14, target: 90, updated_at: NOW - 2.minutes)
+    assert subject.enter?, "past the door, silence is the older history's business"
   end
 
   # The first second of every import: queued, and not yet heard from. It used
@@ -163,8 +197,8 @@ class Onboarding::SetupOutcomeTest < ActiveSupport::TestCase
     Onboarding::SetupOutcome.for(@user.reload, started_at: started_at, now: NOW)
   end
 
-  def publish(state:, days:, target:)
+  def publish(state:, days:, target:, updated_at: NOW)
     Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
-                      { state: state, days: days, target: target })
+                      { state: state, days: days, target: target, updated_at: updated_at })
   end
 end
