@@ -1307,6 +1307,9 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .onboard__infobox{margin-top:var(--space-2)}
 .onboard__infobox-title{font-size:var(--fs-15);color:var(--ink-800)}
 .onboard__pills{gap:var(--space-2)}
+/* The history chips are labels over hidden radios, so the focus ring the
+   radio would draw lands on nothing. Tabbing to one draws it on the chip. */
+.onboard__pills .visually-hidden:focus-visible + .chip{box-shadow:var(--shadow-focus)}
 /* The wizard's own credential field: the label above, and the Copy **inside**
    the tint block with the value (the 2.0 onboarding page's `obFields`). Not
    `.source-field`, whose 74px label column belongs to the profile's card, and

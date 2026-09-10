@@ -66,7 +66,7 @@ class LiveRefreshTest < ActionDispatch::IntegrationTest
 
     get diary_path
 
-    assert_select ".empty-panel .page-title", text: "Fetching your readings"
+    assert_select ".empty-panel .page-title", text: "Bringing your history across."
     assert_select "[data-controller~=poll]", 1
     assert_no_live_refresh
     assert_no_morph_metas

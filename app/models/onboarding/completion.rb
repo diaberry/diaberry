@@ -9,6 +9,9 @@ module Onboarding
       def ok? = user.present?
     end
 
+    WRONG_ADDRESS = "Diaberry was set up for a different address than the one in your browser, " \
+                    "so a passkey cannot be made here. Open it at the address it was set up for."
+
     def initialize(state, credential:, challenge:, user_agent: nil)
       @state = state
       @credential = credential
@@ -35,6 +38,13 @@ module Onboarding
 
       start_the_import(user)
       Result.new(user: user, passkey: passkey)
+    # The origin failing is not the person's doing and trying again cannot
+    # mend it: the browser is on an address other than the one Diaberry was
+    # configured for (APP_ORIGIN), and every passkey made here will be refused
+    # until one of the two changes. Saying so is the only useful answer.
+    rescue WebAuthn::OriginVerificationError
+      Rails.logger.warn("Onboarding passkey refused: origin does not match APP_ORIGIN")
+      Result.new(error: WRONG_ADDRESS)
     rescue WebAuthn::Error => e
       Rails.logger.warn("Onboarding passkey refused: #{e.class}")
       Result.new(error: "That passkey could not be verified. Try again.")

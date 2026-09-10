@@ -114,7 +114,6 @@ class OnboardingController < ApplicationController
 
   MISSING = {
     "name" => "A name, so your reports have one on them.",
-    "dob"  => "A date of birth: every report carries one.",
     "connect" => "Paste the address of your Nightscout site.",
     "treatment" => "Pick the one that describes you.",
     "nsq" => "Yes or no, whichever it is.",
@@ -142,10 +141,22 @@ class OnboardingController < ApplicationController
 
     unless ok && @state.complete?(@step)
       # Otherwise Continue looks broken rather than refused.
-      flash.now[:alert] ||= MISSING.fetch(@step, "This one is needed before moving on.")
+      flash.now[:alert] ||= missing_message
       return render :show, status: :unprocessable_entity
     end
     redirect_to_step(@state.next_step(@step))
+  end
+
+  # The import step is refused for two different reasons, and the second one
+  # is not "pick how much": a range is picked, and the fields under it are
+  # empty. "Pick how much to bring over" on a lit chip would be the screen
+  # arguing with itself.
+  def missing_message
+    if @step == "import" && @state.import_range.present?
+      "Paste the address and password of your Nightscout site."
+    else
+      MISSING.fetch(@step, "This one is needed before moving on.")
+    end
   end
 
   # A refused field (a bad date, a rejected photo) renders in place — its

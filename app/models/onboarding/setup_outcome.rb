@@ -12,9 +12,18 @@ module Onboarding
     # nagged, short enough that a wrong password is not left to sit (§9.1).
     QUIET_FOR = 10.minutes
 
-    # Two weeks is enough for the diary to be worth opening, so that is when
-    # the door opens rather than when the whole walk finishes.
-    ENOUGH_DAYS = 14
+    # The walk lands a week at a time, and the first week is in within seconds
+    # on any Nightscout that answers. That is when the door opens: a calendar
+    # visibly filling in is a better first minute than a bar, and fourteen days
+    # of "worth opening" kept people on this screen for the whole second week
+    # (user report: "I dont see data i need to wait on the screen with nothing").
+    ENOUGH_DAYS = Nightscout::Backfill::WINDOW_DAYS
+
+    # How long an import may go unheard-from before this screen stops calling
+    # it "starting". The job writes its first progress line before it touches
+    # the network, so a minute of silence means it is not running, not that
+    # Nightscout is slow.
+    STARTING_FOR = 1.minute
 
     # The design's beats, and the percentages they sit at.
     HELLO = 28
@@ -37,6 +46,12 @@ module Onboarding
 
         return nightscout_failed if backfill && backfill[:state] == "failed"
         return running(user, backfill, heard) if importing && backfill && backfill[:state] == "running"
+        # Queued and not yet heard from is the first second of every import,
+        # not the end of one. Reading it as "done" opened the door 130ms after
+        # the account existed and dropped the person onto an empty diary while
+        # the walk ran behind them (a user report).
+        return starting(user, heard) if importing && backfill.nil? && elapsed < STARTING_FOR
+        return import_quiet(user) if importing && backfill.nil?
         return done(user) if importing
         return done(user) if heard
 
@@ -101,6 +116,34 @@ module Onboarding
         )
       end
 
+      # The job is queued and has not written its first line. The bar sits
+      # where the walk will pick it up, below the first beat, so nothing is
+      # claimed that has not happened.
+      def starting(user, heard)
+        Outcome.new(
+          outcome: "ok", percent: heard ? FIRST_READING : 8, bar_visible: true, desaturate: false,
+          title: "Doing a little magic in the background.",
+          sub: heard ? "Your first reading is in." : "Saying hello to #{import_source(user)}.",
+          note: nil, actions: [], enter: false
+        )
+      end
+
+      # A minute on and still nothing: the import is not running. Not a
+      # refusal — the address was probed and answered — so the way past keeps
+      # the connection, and the regular sync picks the history up from inside.
+      def import_quiet(user)
+        Outcome.new(
+          outcome: "import-quiet", percent: 34, bar_visible: false, desaturate: true,
+          title: "Your history has not started arriving.",
+          sub: "We asked #{import_source(user)} for it, and nothing has come back yet.",
+          note: "Nothing is lost by going in. Diaberry keeps asking, and the readings appear the moment they land.",
+          actions: [ Action.new(label: "Enter Diaberry", path: "/onboarding/enter",
+                                method: :post, primary: true) ]
+        )
+      end
+
+      def import_source(user) = user.default_mode? ? user.aid_name : "your Nightscout"
+
       def running(user, backfill, heard)
         days = backfill[:days].to_i
         target = [ backfill[:target].to_i, 1 ].max
@@ -131,10 +174,9 @@ module Onboarding
       end
 
       def beat(user, percent, backfill, heard)
-        source = user.default_mode? ? user.aid_name : "your Nightscout"
         # Each beat is a claim about something that happened, so it waits until
         # that thing has.
-        return "Saying hello to #{source}." unless heard
+        return "Saying hello to #{import_source(user)}." unless heard
         return "Your first reading is in." if percent < FIRST_READING + 12
         return "Bringing #{history(backfill)} across." if percent < HISTORY
 

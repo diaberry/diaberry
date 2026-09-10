@@ -91,13 +91,47 @@ class Onboarding::SetupOutcomeTest < ActiveSupport::TestCase
     assert_equal "The older years will keep arriving after you are inside.", subject.sub
   end
 
-  test "auto-enter at fourteen days covered" do
+  test "auto-enter once the first week is in" do
     @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok")
 
-    publish(state: "running", days: 13, target: Nightscout::Backfill::EVERYTHING)
-    assert_not subject.enter?, "a fortnight is the door, not the finish"
+    publish(state: "running", days: 0, target: Nightscout::Backfill::EVERYTHING)
+    assert_not subject.enter?, "nothing has landed yet"
 
-    publish(state: "running", days: 14, target: Nightscout::Backfill::EVERYTHING)
+    publish(state: "running", days: 7, target: Nightscout::Backfill::EVERYTHING)
+    assert subject.enter?, "the first week is the door, not the finish"
+  end
+
+  # The first second of every import: queued, and not yet heard from. It used
+  # to read as "done" and open the door onto an empty diary.
+  test "an import that has not reported yet is starting, not done" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok")
+
+    outcome = subject(started_at: NOW - 5.seconds)
+
+    assert_equal "ok", outcome.outcome
+    assert_equal "Saying hello to Trio.", outcome.sub
+    assert outcome.bar_visible
+    assert_operator outcome.percent, :<, Onboarding::SetupOutcome::HELLO
+    assert_not outcome.enter?
+  end
+
+  test "an import unheard from for a minute says so and keeps the connection" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok")
+
+    outcome = subject(started_at: NOW - 2.minutes)
+
+    assert_equal "import-quiet", outcome.outcome
+    assert_equal "Your history has not started arriving.", outcome.title
+    assert_not outcome.bar_visible
+    assert outcome.desaturate
+    assert_not outcome.enter?
+    assert_equal [ "Enter Diaberry" ], outcome.actions.map(&:label)
+  end
+
+  test "a finished import lets you through" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok")
+    publish(state: "done", days: 14, target: 14)
+
     assert subject.enter?
   end
 

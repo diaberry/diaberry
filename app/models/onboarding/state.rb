@@ -153,10 +153,10 @@ module Onboarding
       when "import" then import_range == "none" ||
                           (import_range.present? && nightscout_credentials?)
       when "name" then name.present?
-      # Every report carries this, so the wizard asks rather than offering to
-      # move past it. When you were diagnosed is not the same: plenty of people
-      # do not know the day, and a required field would make them invent one.
-      when "dob" then date_of_birth.present?
+      # The two dates are asked for, not demanded: a report prints "Not given"
+      # where one is missing, and the profile takes it later. A required field
+      # only makes people who would rather not say invent one, or leave
+      # (user report: "not everyone will add their data there").
       else true
       end
     end

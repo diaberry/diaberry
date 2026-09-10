@@ -218,7 +218,7 @@ class DiaryTest < ActionDispatch::IntegrationTest
 
     get diary_path
 
-    assert_select ".empty-panel .page-title", text: "Fetching your readings"
+    assert_select ".empty-panel .page-title", text: "Bringing your history across."
     assert_select ".meta", text: "7 of 14 days so far."
   end
 

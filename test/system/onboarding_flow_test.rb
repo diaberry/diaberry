@@ -1,6 +1,11 @@
 require "application_system_test_case"
 
 class OnboardingFlowTest < ApplicationSystemTestCase
+  # The import is a job, and the browser only enqueues it: performing it is
+  # the test's to do, or the setup screen is tested against an import that
+  # never ran.
+  include ActiveJob::TestHelper
+
   test "a fresh install onboards, registers a passkey and lands in the diary" do
     with_virtual_authenticator do
       onboard_in_browser
@@ -192,7 +197,14 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     with_virtual_authenticator do
       onboard_in_browser(nightscout: "mia-cgm.example.com")
 
+      # The door stays shut while the import is queued and unheard-from: it
+      # used to open on exactly this state, which is how this test passed
+      # without the job ever running.
+      assert_selector "h1", text: "Doing a little magic in the background."
+      assert_current_path onboarding_path(step: "setup")
+
       # Nothing to fetch, so the backfill finishes and the door opens itself.
+      perform_enqueued_jobs
       assert_current_path root_path, wait: 15
 
       user = User.sole_user
@@ -201,6 +213,39 @@ class OnboardingFlowTest < ApplicationSystemTestCase
       assert_not user.nightscout_connection.forget_after_import, "Sidecar keeps its source"
       assert_not_nil user.setup_finished_at
     end
+  end
+
+  # The screen the maintainer was stuck on: a Trio user who has a Nightscout. The chips
+  # have to answer a tap, and Continue has to leave.
+  test "a Trio user with a Nightscout picks how much history to bring over" do
+    visit onboarding_path
+    click_on "Set up Diaberry"
+    assert_selector "a", text: "Skip"
+    click_on "Skip"
+    find(".choice", text: "A looping app runs my insulin").click
+    find(".choice", text: "Trio").click
+    assert_selector "h1", text: "Connect Trio."
+    click_on "Continue"
+
+    assert_selector "h1", text: "Have you used Nightscout before?"
+    find(".choice", text: "Yes, I have a Nightscout").click
+
+    assert_selector "h1", text: "How much of your history should we bring over?"
+    find("label.chip", text: "Last 3 months").click
+    assert_selector "label.chip--on", text: "Last 3 months"
+    assert_field "onboarding[nightscout_url]"
+
+    # Continue with the fields empty is refused for the fields, not the range.
+    click_on "Continue"
+    assert_text "Paste the address and password of your Nightscout site."
+    assert_selector "label.chip--on", text: "Last 3 months"
+
+    find("label.chip", text: "Nothing, start fresh").click
+    assert_selector "label.chip--on", text: "Nothing, start fresh"
+    assert_no_field "onboarding[nightscout_url]"
+    click_on "Continue"
+
+    assert_selector "h1", text: "What is your name?"
   end
 
   test "a pens user hits the dead end" do

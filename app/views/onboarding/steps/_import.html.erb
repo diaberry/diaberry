@@ -1,14 +1,22 @@
 <%# Their Nightscout is holding everything so far, and this is the one moment
     it can be copied across. The credentials are borrowed for the walk and
-    deleted when it finishes (SPEC §5.4). %>
-<%= form_with url: onboarding_path(step: "import"), method: :patch, id: "onboarding-step",
-      class: "stack stack-4" do %>
+    deleted when it finishes (SPEC §5.4).
+
+    The four chips are hidden radios: picking one posts this form as "stay",
+    so the step re-renders with the chip lit and, for anything but "Nothing",
+    the two fields below. It has no id on purpose — Continue belongs to the
+    form after it. For a while the radios asked `auto-submit` to post them and
+    nothing had attached that controller, so a tap lit nothing and moved
+    nobody, and Continue was bound to this form's "stay" as well: the wizard
+    could not be got past this screen (a user report). %>
+<%= form_with url: onboarding_path(step: "import"), method: :patch,
+      class: "stack stack-4", data: { controller: "auto-submit" } do %>
   <div class="row row-wrap onboard__pills">
     <% [ [ "2w", "Last 2 weeks" ], [ "3m", "Last 3 months" ],
          [ "all", "Everything I have" ], [ "none", "Nothing, start fresh" ] ].each do |key, label| %>
       <%= radio_button_tag "onboarding[import_range]", key, state.import_range == key,
             class: "visually-hidden", id: "range-#{key}",
-            data: { action: "auto-submit#submit" } %>
+            data: { action: "change->auto-submit#submit" } %>
       <label class="chip chip--lg <%= "chip--on" if state.import_range == key %>"
              for="range-<%= key %>"><%= label %></label>
     <% end %>
@@ -16,16 +24,30 @@
   </div>
 <% end %>
 
+<%# What Continue posts. With a range that needs a Nightscout, the fields to
+    reach it; otherwise an empty form, the way the press-to-answer steps have
+    one, so "Nothing, start fresh" and Continue moves on and Continue with no
+    pick is refused with a reason. The range rides along as a hidden field so
+    the answer survives the round trip either way. %>
 <% if state.import_range.present? && state.import_range != "none" %>
   <%= form_with url: onboarding_path(step: "import"), method: :patch, id: "onboarding-step",
         class: "stack stack-3" do %>
     <%= hidden_field_tag "onboarding[import_range]", state.import_range, id: nil %>
 
     <span class="meta">
-      <% if state.import_range == "all" %>
-        We bring the last two weeks first so you can start, then the older years arrive behind you.
+      <%# How long it takes, said before it starts: people wait calmly for a
+          wait they were told about. Two weeks lands in well under a minute on
+          any Nightscout that answers; everything after the first week arrives
+          while they are already inside (SPEC §8.1). %>
+      <% case state.import_range %>
+      <% when "all" %>
+        We bring the last two weeks first, in under a minute, then the older years arrive behind you.
+      <% when "3m" %>
+        The same address and password you would give anyone who follows you. We only read.
+        The first two weeks take under a minute; the rest arrives while you are inside.
       <% else %>
         The same address and password you would give anyone who follows you. We only read.
+        Two weeks takes under a minute.
       <% end %>
     </span>
 
@@ -44,4 +66,7 @@
 
     <span class="meta">When the import finishes we delete these two from Diaberry. We only need them to fetch your history.</span>
   <% end %>
+<% else %>
+  <%= form_with url: onboarding_path(step: "import"), method: :patch,
+        id: "onboarding-step", class: "onboard__empty-form" do %><% end %>
 <% end %>

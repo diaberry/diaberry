@@ -185,6 +185,25 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_equal "required", options.dig("authenticatorSelection", "residentKey")
   end
 
+  # The server only accepts passkeys made at APP_ORIGIN. A browser on any
+  # other address (a tailnet name while the server still thought localhost)
+  # gets a refusal that names the cause, not one that suggests trying again.
+  test "a passkey made at another address is refused by name" do
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+    patch onboarding_path(step: "aid"), params: { onboarding: { source_mode: "sidecar" } }
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia" } }
+
+    post options_passkeys_path
+    elsewhere = WebAuthn::FakeClient.new("https://elsewhere.example")
+    credential = elsewhere.create(challenge: response.parsed_body["challenge"])
+    patch onboarding_path(step: "account"),
+          params: { action_name: "create", credential: credential.to_json }
+
+    assert_response :unprocessable_entity
+    assert_select ".notice--alert", text: /different address than the one in your browser/
+    assert_equal 0, User.count
+  end
+
   test "creating an account without a passkey creates nothing" do
     patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia Molvik" } }
 
@@ -502,17 +521,16 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_select "button", text: "Back", count: 0
   end
 
-  # Reports carry a date of birth, so the wizard asks rather than offering to
-  # move past it.
-  test "the date of birth cannot be skipped" do
+  # Asked for, not demanded: a report prints "Not given" where it is missing
+  # (user report: "not everyone will add their data there").
+  test "the date of birth offers Skip, and Continue with nothing typed moves on" do
     get onboarding_path(step: "dob")
-    assert_select "button", text: "Skip for now", count: 0
+    assert_select "button", text: "Skip for now"
 
     patch onboarding_path(step: "dob"), params: { onboarding: { dob_day: "", dob_month: "",
                                                                 dob_year: "" } }
 
-    assert_response :unprocessable_entity
-    assert_select "h1", text: "When were you born?"
+    assert_redirected_to onboarding_path(step: "diagnosed")
   end
 
   test "a date of birth carries the wizard on" do
@@ -553,10 +571,10 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   end
 
   test "a refused step says what it is waiting for" do
-    patch onboarding_path(step: "dob"), params: { onboarding: { dob_day: "" } }
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "" } }
 
     assert_response :unprocessable_entity
-    assert_select ".notice--alert", text: /date of birth/
+    assert_select ".notice--alert", text: /A name/
   end
 
   # ---- the new path (SPEC §8.1) ----------------------------------------
@@ -668,6 +686,33 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select "input[name=?]", "onboarding[nightscout_url]"
     assert_select ".meta", text: "When the import finishes we delete these two from Diaberry. We only need them to fetch your history."
+
+    # A range is lit and the fields are empty: the refusal names the fields,
+    # not the range.
+    patch onboarding_path(step: "import"), params: { onboarding: { import_range: "3m" } }
+    assert_response :unprocessable_entity
+    assert_select ".notice--alert", text: "Paste the address and password of your Nightscout site."
+  end
+
+  # The chips post themselves through `auto-submit`, and Continue posts the
+  # form after them through the button's `form` attribute. Two forms with that
+  # id, or chips with no controller to hear them, and the step cannot be left
+  # (user report: "i cannot select none of the options so im stuck").
+  test "the import step wires its chips to a controller and gives Continue one form" do
+    walk_to_the_questions(mode: "default")
+    patch onboarding_path(step: "nsq"), params: { onboarding: { ns_used: "yes" } }
+
+    get onboarding_path(step: "import")
+    assert_select "form[data-controller=auto-submit] input[type=radio][data-action='change->auto-submit#submit']", count: 4
+    assert_select "form#onboarding-step", count: 1
+    assert_select "input[type=submit][form=onboarding-step][value=Continue]"
+
+    patch onboarding_path(step: "import"),
+          params: { onboarding: { import_range: "all" }, action_name: "stay" }
+    follow_redirect!
+    assert_select "form#onboarding-step", count: 1
+    assert_select "form#onboarding-step input[name=?]", "onboarding[nightscout_url]"
+    assert_select "label.chip--on", text: "Everything I have"
   end
 
   test "import probes the Nightscout and reports a refusal in place" do

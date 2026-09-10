@@ -2,7 +2,10 @@
     itself until the readings land (SPEC §5.4). %>
 <div class="empty-panel stack stack-4" data-controller="poll"
      data-poll-interval-value="3000" data-poll-url-value="<%= diary_path(window_params) %>">
-  <span class="page-title">Fetching your readings</span>
+  <%# The same voice as the setup screen's beats (SPEC §8.1): this panel is
+      what shows if someone comes in ahead of the walk, and it should not
+      sound like a different app took over. %>
+  <span class="page-title">Bringing your history across.</span>
   <%# "Everything I have" has no total to count towards, so the line counts up
       and the bar goes with the denominator. A bar measured against ten years
       would sit near zero for hours and read as broken (decided 2026-08-30). %>
