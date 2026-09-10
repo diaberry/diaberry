@@ -1307,16 +1307,66 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .onboard__infobox{margin-top:var(--space-2)}
 .onboard__infobox-title{font-size:var(--fs-15);color:var(--ink-800)}
 .onboard__pills{gap:var(--space-2)}
-.onboard__selflink{align-items:flex-start}
-.onboard__switch{gap:var(--space-2)}
-.onboard__switch input:checked + .chip{background:var(--green-500);border-color:var(--green-500);
-  color:var(--white)}
+/* The wizard's own credential field: the label above, and the Copy **inside**
+   the tint block with the value (the 2.0 onboarding page's `obFields`). Not
+   `.source-field`, whose 74px label column belongs to the profile's card, and
+   not `.share-field`, which puts its Copy outside the block. The value is one
+   line and ellipsises: an address that wrapped would push the button about. */
+.connect-field{display:flex;flex-direction:column;gap:var(--space-2)}
+/* The label, and on the first field the way to hand the same two things over
+   to another device. Baselines, so a 13px label and a 14px link sit on one
+   line rather than one riding above the other. */
+.connect-field__head{display:flex;align-items:baseline;gap:var(--space-3)}
+.connect-field__label{font-size:var(--fs-13);color:var(--ink-500)}
+.connect-field__box{
+  display:flex;align-items:center;gap:var(--space-2);
+  background:var(--tint-cool);border-radius:var(--radius-md);padding:12px 12px 12px 16px;
+}
+/* On the tinted panel, where tint on tint would be invisible. */
+.connect-field__box--on-tint{background:var(--white);width:100%}
+.connect-field__value{
+  flex:1;min-width:0;font-size:var(--fs-15);color:var(--ink-800);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+/* A form with no fields is not a row of the step: it is how Continue has
+   something to post, on the five steps that answer with a press rather than a
+   field. Out of the flex flow, or it takes a gap either side of nothing — 52px
+   under the blurb where it sits in the middle of the step, and 52 above the
+   footer where it sits at the end. */
+.onboard__empty-form{display:contents}
+
+.onboard__selflink{
+  display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px;
+}
+/* Two tabs in a white pill. The chosen one takes the panel's own tint rather
+   than the app's green: neither tab is the thing to press, and a green pill on
+   a tinted panel says it is. */
+.connect-tabs{
+  display:flex;gap:4px;background:var(--white);
+  border-radius:var(--radius-pill);padding:4px;
+}
+.connect-tabs label{
+  cursor:pointer;border-radius:var(--radius-pill);padding:7px 16px;
+  font-size:var(--fs-13);color:var(--ink-500);white-space:nowrap;
+  transition:var(--transition-hover);
+}
+.connect-tabs input:checked + label{background:var(--tint-cool);color:var(--ink-800)}
+.connect-qr{
+  background:var(--white);border-radius:var(--radius-sm);padding:6px;box-sizing:content-box;
+}
 /* Which pane shows is a CSS question, not a JavaScript one. */
 .onboard__pane{display:none;width:100%}
 .onboard__selflink:has(#self-qr:checked) .onboard__pane[data-pane="qr"],
 .onboard__selflink:has(#self-link:checked) .onboard__pane[data-pane="link"]{
-  display:flex;flex-direction:column;gap:var(--space-2);align-items:flex-start;
+  display:flex;flex-direction:column;gap:10px;
 }
+/* The code is centred under its tabs and its caption sits under the code; the
+   link is a full-width field and reads from the left, like every other field
+   on the wizard. */
+.onboard__pane[data-pane="qr"]{align-items:center;text-align:center}
+.onboard__pane[data-pane="qr"] .meta{max-width:44ch}
+.onboard__pane[data-pane="link"]{align-items:flex-start}
 
 /* The setup screen's gradient field. Two blurred layers of soft circles,
    transcribed from the design one rule per circle: the blur, the layer count

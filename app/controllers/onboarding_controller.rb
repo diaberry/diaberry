@@ -21,6 +21,13 @@ class OnboardingController < ApplicationController
 
   def show
     @step = requested_step
+    # Where the ring travels from, and nothing to travel when the step has not
+    # changed: `previous_step` alone made the ring replay its journey on every
+    # render of a step, so pressing something that answers in place — "Set it
+    # up from another device", a greyed app — walked the ring backwards and
+    # filled it again for nothing (a user report).
+    @arrived_from = session[:onboarding_drawn]
+    session[:onboarding_drawn] = @step
     mint_upload_credential if @step == "connect" && @state.default_mode?
     @outcome = Onboarding::SetupOutcome.for(Current.user, started_at: setup_started_at) if @step == "setup"
   end
@@ -235,6 +242,12 @@ class OnboardingController < ApplicationController
       session[:upload_password] = password
     end
 
+    return unless params[:self].present?
+
+    # Only once the panel has been asked for. It used to be minted on every
+    # view of the step, which is what kept the panel permanently open: the
+    # view showed it whenever a link existed, so "Set it up from another
+    # device" was never drawn and there was nothing to press (§8.1 item 6).
     link = RevealLink.where(kind: "upload_setup").unrevealed.where(expires_at: Time.current..).first
     link ||= RevealLink.mint!(kind: "upload_setup", secret: session[:upload_password],
                               app_label: @state.aid_label).first

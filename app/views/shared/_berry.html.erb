@@ -1,8 +1,12 @@
 <%# The Diaberry mark. `ring` (0.0–1.0) draws the onboarding progress ring, and
     `from_ring` is where it was on the step before, so it travels rather than
-    jumps. The animation is SVG's own: a CSS transition has nothing to go from
-    when every step is a new page, and a keyframe with a computed value would
-    need an inline style, which the CSP refuses. %>
+    jumps.
+    The attribute holds the **destination**, which is what a browser that runs
+    no animation should show, and `ring` animates the travel from a scripted
+    keyframe — applied before the next paint, so there is no frame of the
+    finished ring to snap back from. SVG's own `<animate>` cannot do that: see
+    the controller. A CSS transition is no use either, because every step is a
+    new document and there is nothing to transition from. %>
 <% circumference = (2 * Math::PI * 27).round(1) %>
 <%# `animate: :setup` plays the three one-shot animations once, when the setup
     screen arrives. None of it is information, so `prefers-reduced-motion`
@@ -20,17 +24,16 @@
             class="berry-star"/>
       <circle cx="38" cy="38" r="27" fill="none" stroke="var(--warm-200)" stroke-width="3"
               class="berry-ring-circle"/>
+      <% travelled = local_assigns[:from_ring] %>
       <circle cx="38" cy="38" r="27" fill="none" stroke="var(--green-500)" stroke-width="3"
               stroke-linecap="round" transform="rotate(-90 38 38)"
-              stroke-dasharray="<%= (circumference * ring).round(1) %> <%= circumference %>">
-        <% travelled = local_assigns[:from_ring] %>
-        <% if travelled && travelled != ring %>
-          <animate attributeName="stroke-dasharray" dur="0.45s" fill="freeze"
-                   calcMode="spline" keyTimes="0;1" keySplines="0.22 0.61 0.36 1"
-                   from="<%= (circumference * travelled).round(1) %> <%= circumference %>"
-                   to="<%= (circumference * ring).round(1) %> <%= circumference %>"/>
-        <% end %>
-      </circle>
+              stroke-dasharray="<%= (circumference * ring).round(1) %> <%= circumference %>"
+              <% if travelled && travelled != ring %>
+                data-controller="ring"
+                data-ring-from-value="<%= (circumference * travelled).round(1) %>"
+                data-ring-to-value="<%= (circumference * ring).round(1) %>"
+                data-ring-circumference-value="<%= circumference %>"
+              <% end %>></circle>
     </svg>
   <% else %>
     <svg width="<%= size %>" height="<%= size %>" viewBox="0 0 36 36" fill="none"

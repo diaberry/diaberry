@@ -3,7 +3,8 @@
 
     "No" stays on the step to show what happens next, so Continue needs a form
     of its own; the answer is already in the session by then. %>
-<%= form_with url: onboarding_path(step: "nsq"), method: :patch, id: "onboarding-step" do %><% end %>
+<%= form_with url: onboarding_path(step: "nsq"), method: :patch, id: "onboarding-step",
+      class: "onboard__empty-form" do %><% end %>
 
 <div class="stack stack-3">
   <%= button_to onboarding_path(step: "nsq"), method: :patch,

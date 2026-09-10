@@ -26,4 +26,4 @@
     everything after it — the footer, and the Back button's own form — is parsed
     inside it. %>
 <%= form_with url: onboarding_path(step: "photo"), method: :patch,
-      id: "onboarding-step" do %><% end %>
+      id: "onboarding-step", class: "onboard__empty-form" do %><% end %>

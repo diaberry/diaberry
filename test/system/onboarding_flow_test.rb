@@ -252,4 +252,132 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     assert_operator page.evaluate_script("window.__fetches"), :>=, 1,
                     "and it did ask again"
   end
+
+  # The ring used to be painted at its destination and then yanked back a
+  # third of the way when SVG's own animation started — measured
+  # `39.1 → 26.1 → 39.1`, which reads as a bounce (user report: "it goes from A to
+  # B then in B it rolls back a bit"). A scripted keyframe applies before the
+  # next paint, so there is no finished ring to snap back from.
+  test "the progress ring only ever goes forwards" do
+    visit onboarding_path(step: "treatment")
+    click_on "A looping app runs my insulin"
+    assert_selector "h1", text: "Which AID app you use right now?"
+
+    watch_the_ring
+    click_on "Trio"
+    assert_selector "h1", text: "Connect Trio."
+    sleep 1
+
+    seen = page.evaluate_script("window.__ring")
+    assert_operator seen.length, :>, 10, "nothing was measured"
+    # A pixel of rounding is not a step backwards; a third of the ring is.
+    backwards = seen.each_cons(2).count { |was, now| now < was - 1 }
+    assert_equal 0, backwards, "the ring went backwards: #{seen.uniq.inspect}"
+  end
+
+  # And it does not travel at all where nothing has travelled: pressing
+  # something that answers in place used to walk it back to the step before
+  # and fill it again.
+  test "the progress ring stays put when the step does not change" do
+    visit onboarding_path(step: "treatment")
+    click_on "A looping app runs my insulin"
+    click_on "Trio"
+    assert_selector "h1", text: "Connect Trio."
+    # After its own arrival has finished travelling: that one is allowed to.
+    settle_motion
+
+    watch_the_ring
+    click_on "Set it up from another device"
+    assert_selector ".onboard__selflink"
+    sleep 1
+
+    assert_equal 1, page.evaluate_script("window.__ring").uniq.length,
+                 "the ring moved for a step that did not"
+  end
+
+  # Every frame's length of the ring's own arc.
+  def watch_the_ring
+    page.execute_script(<<~JS)
+      window.__ring = []
+      const start = performance.now()
+      const tick = () => {
+        const arc = document.querySelector(".berry-ring circle[stroke-dasharray]")
+        if (arc) window.__ring.push(Math.round(parseFloat(getComputedStyle(arc).strokeDasharray)))
+        if (performance.now() - start < 1200) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    JS
+  end
+
+  # The way to hand the credentials to another device sits in the top right,
+  # beside the Address label and flush with the field's own right edge. At the
+  # foot of the card it stood next to the footer's "I already use Nightscout"
+  # and the two read as a pair of alternatives (user report: "it fights with the
+  # nightscout link"), which they are not: one is another way to do this step,
+  # the other leaves it.
+  test "the other-device link sits in the corner, not beside the Nightscout one" do
+    visit onboarding_path(step: "treatment")
+    click_on "A looping app runs my insulin"
+    click_on "Trio"
+    assert_selector "h1", text: "Connect Trio."
+
+    where = page.evaluate_script(<<~JS)
+      (() => {
+        const label = document.querySelector(".connect-field__label").getBoundingClientRect()
+        const field = document.querySelector(".connect-field__box").getBoundingClientRect()
+        const link = [ ...document.querySelectorAll("a.link-button") ]
+          .find((a) => a.textContent.trim() === "Set it up from another device")
+          .getBoundingClientRect()
+        const foot = document.querySelector(".onboard__foot").getBoundingClientRect()
+        return { onTheLabelsLine: Math.round(Math.abs(link.top - label.top)),
+                 pastTheLabel: Math.round(link.left - label.right),
+                 flushRight: Math.round(Math.abs(link.right - field.right)),
+                 clearOfTheFooter: Math.round(foot.top - link.bottom) }
+      })()
+    JS
+
+    assert_operator where["onTheLabelsLine"], :<=, 3, "it is not on the label's line"
+    assert_operator where["pastTheLabel"], :>, 100, "it is not away to the right"
+    assert_operator where["flushRight"], :<=, 2, "it does not line up with the field"
+    assert_operator where["clearOfTheFooter"], :>, 100, "it is still down by the footer"
+  end
+
+  # A form with no fields is not a row of the step. Five steps answer with a
+  # press rather than a field, and each carries one so Continue has something
+  # to post; as an ordinary flex child it took the column's 26px gap on each
+  # side of nothing (user report: "can you reduce the gap here?", then "here is too
+  # big space still"). Where it sat in the middle that doubled the space under
+  # the blurb; where it sat at the end it piled up above the footer instead.
+  test "no step opens a gap around a form with nothing in it" do
+    %w[nsq units target photo].each do |step|
+      visit onboarding_path(step: step)
+      assert_selector ".onboard__head"
+
+      room = page.evaluate_script(<<~JS)
+        (() => {
+          const kids = [ ...document.querySelector(".onboard__step").children ]
+          const drawn = kids.filter((c) => c.getBoundingClientRect().height > 0)
+          const blurb = document.querySelector(".onboard__head").getBoundingClientRect()
+          const foot = document.querySelector(".onboard__foot").getBoundingClientRect()
+          return { under: Math.round(drawn[1].getBoundingClientRect().top - blurb.bottom),
+                   over: Math.round(foot.top - drawn[drawn.length - 1].getBoundingClientRect().bottom) }
+        })()
+      JS
+
+      assert_in_delta 26, room["under"], 3, "#{step}: under the blurb"
+      assert_operator room["over"], :<=, 30, "#{step}: above the footer"
+    end
+  end
+
+  # And the form it is all for still submits.
+  test "Continue posts the step that has no fields" do
+    visit onboarding_path(step: "treatment")
+    click_on "A looping app runs my insulin"
+    click_on "Trio"
+    assert_selector "h1", text: "Connect Trio."
+
+    click_on "Continue"
+
+    assert_no_selector "h1", text: "Connect Trio."
+  end
 end

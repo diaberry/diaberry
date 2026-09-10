@@ -365,22 +365,34 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     Avatar.define_singleton_method(:resizes?) { real_resizes? }
   end
 
-  # The ring travels from where the step before left it rather than appearing at
-  # its new length. SVG's own animation: every step is a new page, so a CSS
-  # transition has nothing to go from.
+  # The ring travels from where the step before left it rather than appearing
+  # at its new length. The attribute holds the **destination** — right for a
+  # browser that runs nothing — and the travel is a scripted keyframe, whose
+  # first frame applies before the next paint. SVG's own `<animate>` had to
+  # start after one, which painted the finished ring and then yanked it back
+  # (§8.1).
   test "the progress ring is told where it is coming from" do
+    get onboarding_path(step: "dob")
     get onboarding_path(step: "units")
 
-    assert_select ".berry-ring circle[stroke-dasharray]"
-    assert_match(/<animate attributeName="stroke-dasharray"/, response.body)
-    # It travels from where the step before left it rather than jumping.
-    assert_match(/from="[\d.]+ 169\.6"\s+to="[\d.]+ 169\.6"/m, response.body)
+    assert_select ".berry-ring circle[stroke-dasharray=?]", "130.5 169.6"
+    assert_select ".berry-ring circle[data-controller=?]", "ring"
+    assert_select ".berry-ring circle[data-ring-from-value=?]", "104.4"
+    assert_select ".berry-ring circle[data-ring-to-value=?]", "130.5"
+    assert_no_match(/<animate/, response.body, "no SMIL: it cannot help but flinch")
   end
 
-  test "the first step has nothing to animate from" do
+  # Nowhere to travel from: a step opened cold, and a step that answers in
+  # place. The ring used to replay its journey on every render, so pressing
+  # something that stays put walked it backwards and filled it again for
+  # nothing (a user report).
+  test "the ring stays put where nothing has moved" do
     get onboarding_path(step: "treatment")
+    assert_select ".berry-ring circle[data-controller]", false, "opened cold"
 
-    assert_no_match(/<animate/, response.body)
+    get onboarding_path(step: "units")
+    get onboarding_path(step: "units")
+    assert_select ".berry-ring circle[data-controller]", false, "the same step again"
   end
   # form_with without a block emits the opening tag and nothing else. Three
   # steps did that for the form Continue posts, so the footer was parsed inside
@@ -687,15 +699,15 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     walk_to_the_questions(mode: "default")
 
     get onboarding_path(step: "connect")
-    first = css_select(".source__value").map(&:text)
+    first = css_select(".connect-field__value").map(&:text)
 
     get onboarding_path(step: "connect")
 
     assert_equal 1, UploadCredential.count
-    assert_equal first, css_select(".source__value").map(&:text)
+    assert_equal first, css_select(".connect-field__value").map(&:text)
     assert_predicate UploadCredential.sole, :pending?
-    assert_select ".source-field__label", text: "Address"
-    assert_select ".source-field__label", text: "Password"
+    assert_select ".connect-field__label", text: "Address"
+    assert_select ".connect-field__label", text: "Password"
   end
 
   test "the first-reading frame flips when an upload lands" do
@@ -711,6 +723,36 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_select "span", text: "Your first reading is in."
   end
 
+  # The other-device panel is **shut** until it is asked for, and when it opens
+  # it takes the place of the address and the password rather than stacking
+  # under them (`qrClosed` in the 2.0 onboarding design). It was permanently
+  # open, because the reveal link was minted on every view of the step and the
+  # view drew the panel whenever a link existed — so the toggle that opens it
+  # was never rendered at all (user report: "expanded by default with strange
+  # buttons there i think we designed it differently").
+  test "the other-device panel is shut until it is asked for" do
+    walk_to_the_questions(mode: "default")
+
+    get onboarding_path(step: "connect")
+
+    assert_select ".connect-field__label", text: "Address"
+    assert_select "turbo-frame#first-reading"
+    assert_select ".onboard__selflink", false
+    assert_select "a", text: "Set it up from another device"
+    assert_nil RevealLink.find_by(kind: "upload_setup"), "nothing is minted until it is wanted"
+  end
+
+  test "the panel takes the place of the credentials while it is open" do
+    walk_to_the_questions(mode: "default")
+
+    get onboarding_path(step: "connect", self: "qr")
+
+    assert_select ".onboard__selflink"
+    assert_select ".connect-field__label", false, "the credentials step aside"
+    assert_select "turbo-frame#first-reading", false, "and so does the waiting line"
+    assert_select "a", text: "Hide this"
+  end
+
   test "the self-link and the QR carry the same URL" do
     walk_to_the_questions(mode: "default")
 
@@ -718,8 +760,8 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
     link = RevealLink.find_by(kind: "upload_setup")
     assert link.present?
-    assert_select "svg.share-qr[aria-label=?]", "A QR code that sets up Trio"
-    assert_select ".source__value", text: link.url.sub(%r{\Ahttps?://}, "")
+    assert_select "svg.connect-qr[aria-label=?]", "A QR code that sets up Trio"
+    assert_select ".connect-field__value", text: link.url.sub(%r{\Ahttps?://}, "")
     assert_equal session[:upload_password], link.secret
   end
 
