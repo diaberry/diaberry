@@ -13,19 +13,31 @@
           "current", no "active" (SPEC §8.11). %>
       <span class="page-title"><%= @page.title %></span>
 
-      <div class="th-sheet">
-        <% @page.sections.each do |section| %>
-          <%= render "therapy/section", section: section, page: @page %>
+      <%# Everything that changes when a section, a group or a row is opened,
+          in one frame: opening one used to be a whole-page visit, which threw
+          the reader back to the tabs (user report: "it all jumps content up"). The
+          frame moves nothing and `frame-swap` folds between the two heights,
+          which is the rail tile's expansion (SPEC §8.11.2).
+
+          The timeline is inside it because its links carry the open section:
+          left outside, they would send a reader who taps a date back to
+          whichever section was open when the page was last loaded. %>
+      <%= turbo_frame_tag "therapy_sheet", class: "th-frame stack stack-6",
+            data: { controller: "accordion" } do %>
+        <div class="th-sheet">
+          <% @page.sections.each do |section| %>
+            <%= render "therapy/section", section: section, page: @page %>
+          <% end %>
+        </div>
+
+        <%= render "therapy/start", page: @page %>
+
+        <%# The timeline does not exist until the user has started: before that
+            nothing is logged, and a timeline with nothing in it is not one. %>
+        <% if @timeline.any? %>
+          <%= render "therapy/timeline", timeline: @timeline,
+                section: params[:section].presence, picker: @timeline.date_picker %>
         <% end %>
-      </div>
-
-      <%= render "therapy/start", page: @page %>
-
-      <%# The timeline does not exist until the user has started: before that
-          nothing is logged, and a timeline with nothing in it is not one. %>
-      <% if @timeline.any? %>
-        <%= render "therapy/timeline", timeline: @timeline,
-              section: params[:section].presence, picker: @timeline.date_picker %>
       <% end %>
     </div>
   </div>

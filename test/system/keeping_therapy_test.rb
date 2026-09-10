@@ -798,6 +798,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     assert_selector ".th-cal--entry"
     assert_selector ".th-cal__month", text: "July 2026"
+    settle_motion
 
     find(".mini-calendar", match: :first).find("button", text: "13", exact_text: true).click
 
@@ -1368,5 +1369,110 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector ".experiment-line"
     assert_equal 1, Experiment.count, "one experiment about the day, not two about a setting"
     assert_equal 2, Experiment.sole.therapy_change_ids.length
+  end
+
+  # ---- the sheet opens and shuts without moving the page (SPEC §8.11.2) ----
+
+  # Every section, group and row lives in one turbo frame, so opening one moves
+  # nothing: it used to be a whole-page visit, which put the reader back at the
+  # tabs (user report: "it all jumps content up").
+  test "opening a section leaves the page exactly where it was" do
+    seed_a_log
+    visit therapy_path
+    page.execute_script("window.scrollTo(0, 240)")
+    before = page.evaluate_script("Math.round(window.scrollY)")
+    assert_operator before, :>, 0, "the page never scrolled, so it cannot say it stayed"
+
+    find(".th-section__head", text: "Therapy").click
+    assert_selector ".th-row__name", text: "Basal Rates"
+
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 2
+    assert_equal "/therapy", URI.parse(page.current_url).path
+  end
+
+  # And it grows into place rather than arriving at full height, which is the
+  # rail tile's expansion and the thing that was asked for.
+  test "a section's rows grow from nothing" do
+    visit therapy_path
+    watch_the_open_section
+
+    find(".th-section__head", text: "Therapy").click
+    assert_selector ".th-row__name", text: "Basal Rates"
+    sleep 0.6
+
+    grew_through_the_middle "the rows arrived at full height"
+  end
+
+  # The other half, and the harder one: by the time the sheet comes back the
+  # rows are already gone, so the collapse starts at the press and the swap
+  # waits for it.
+  test "a section's rows collapse before the shut sheet lands" do
+    visit therapy_path(section: "algo")
+    assert_selector ".th-row__name", text: "Autosens Max"
+    watch_the_open_section
+
+    find(".th-section__head", text: "Algorithm").click
+    assert_no_selector ".th-row__name", text: "Autosens Max"
+    sleep 0.6
+
+    grew_through_the_middle "the rows vanished in one frame"
+  end
+
+  # A fold clips; it does not shove. This is a real bug the suite caught: a flex
+  # column given a height shrinks its children instead of clipping them, the
+  # sheet absorbed all of it, and everything under the sheet slid for the length
+  # of the fold — so a press on the 13th of a month landed on the 6th.
+  test "what the fold reveals does not move while it is revealed" do
+    seed_a_log
+    travel_to Time.utc(2026, 9, 3, 12)
+    visit therapy_path
+
+    page.execute_script(<<~JS)
+      window.__tops = []
+      const start = performance.now()
+      const tick = () => {
+        const day = [ ...document.querySelectorAll(".mini-calendar button") ]
+          .find((b) => b.textContent.trim() === "13")
+        if (day) window.__tops.push(Math.round(day.getBoundingClientRect().top))
+        if (performance.now() - start < 900) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    JS
+
+    find("a.th-day__date", text: "20 Jul").click
+    assert_selector ".th-cal--entry"
+    sleep 0.6
+
+    tops = page.evaluate_script("window.__tops")
+    assert_operator tops.length, :>, 20, "nothing was measured"
+    assert_operator tops.max - tops.min, :<=, 2,
+                    "the day drifted #{tops.max - tops.min}px under the pointer"
+  ensure
+    travel_back
+  end
+
+  # Every frame's height of whichever section is open, or -1 while none is.
+  def watch_the_open_section
+    page.execute_script(<<~JS)
+      window.__seen = []
+      const start = performance.now()
+      const tick = () => {
+        const body = document.querySelector(".th-section.is-open .th-section__body")
+        window.__seen.push(body ? Math.round(body.getBoundingClientRect().height) : -1)
+        if (performance.now() - start < 1200) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    JS
+  end
+
+  # Both directions are the same assertion: the section was drawn at a good
+  # number of heights that are neither nothing nor all of it.
+  def grew_through_the_middle(complaint)
+    seen = page.evaluate_script("window.__seen").reject { it.negative? }
+    full = seen.max
+    assert_operator full, :>, 200, "nothing was measured"
+
+    between = seen.count { it.between?(30, full - 30) }
+    assert_operator between, :>=, 5, "#{complaint}: #{seen.uniq.sort.inspect}"
   end
 end

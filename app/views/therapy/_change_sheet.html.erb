@@ -25,8 +25,13 @@
      data-therapy-editor-monitor-label-value="<%= t('patterns.experiments.save_and_monitor') %>"
      data-therapy-editor-bundle-label-value="<%= t('patterns.experiments.save_and_bundle') %>"
      data-therapy-editor-monitor-anyway-value="<%= t('patterns.experiments.save_and_monitor_anyway') %>">
+  <%# The whole page, not the sheet's frame: saving can start an experiment,
+      and "Experiment started" is drawn above the card, outside the frame —
+      a frame render would have thrown that line away without a trace
+      (SPEC §8.11.3). Everything else on this page opens and closes inside the
+      frame; this is the one press that has something to say elsewhere. %>
   <%= form_with url: therapy_setting_path(key: line.key), method: :patch,
-        data: { therapy_editor_target: "form",
+        data: { turbo_frame: "_top", therapy_editor_target: "form",
                 action: "input->therapy-editor#refresh change->therapy-editor#refresh " \
                         "keydown->therapy-editor#key" } do %>
     <%= hidden_field_tag "section", section.id %>

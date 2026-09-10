@@ -2609,6 +2609,18 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 
 /* ------------------------------------------------ Therapy (SPEC §8.11) */
 
+/* The frame that holds the sheet, the intro and the timeline (SPEC §8.11.2).
+   Only while it is folding — a row opened for editing, a group folded away —
+   and for the same reason the rail tile and the share panel clip: what has
+   arrived is taller than the height being animated through, and unclipped it
+   is drawn over the card below. */
+.th-frame.is-folding{overflow:hidden}
+/* And its contents pinned while it does. A flex column given a height does not
+   clip what is inside it — it shrinks it, and the sheet, which clips its own
+   rows, absorbs the lot. Everything under the sheet then slides for the length
+   of the fold, which is how a press on the 13th of a month landed on the 6th. */
+.th-frame.is-folding > *{flex:0 0 auto}
+
 /* One white bordered container holding every section: the section is the
    container, and rows inside it are separated by hairlines rather than by
    cards. */
@@ -2635,6 +2647,12 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
   display:flex;flex-direction:column;gap:var(--space-4);padding:12px 16px 22px;
   animation:om-fade .16s var(--ease-out) both;
 }
+/* Only while the section is growing into place (SPEC §8.11.2). The rows are
+   clipped by the height the reveal is passing through, and pinned at their own
+   size while it does: a flex column told to be nothing tall squashes what is
+   inside it, which turns a reveal into forty rows being crushed. */
+.th-section__body.is-revealing{overflow:hidden}
+.th-section__body.is-revealing > *{flex:0 0 auto}
 .th-section__note{
   font-size:13.5px;line-height:1.5;color:var(--ink-400);padding:0 14px 4px;
   max-width:620px;text-wrap:pretty;

@@ -419,6 +419,7 @@ class FilingVisitsTest < ApplicationSystemTestCase
     fill_in "agreed_text", with: "Try splitting the dinner bolus."
     despite_a_document_swap { find("#test-what-they-said") }.click
     despite_a_document_swap { assert_selector ".exp-form" }
+    settle_motion
 
     # The card scrolls itself in, and smoothly, so this waits for it to settle
     # rather than measuring the first frame of the journey.
@@ -459,6 +460,7 @@ class FilingVisitsTest < ApplicationSystemTestCase
     fill_in "agreed_text", with: note
     despite_a_document_swap { find("#test-what-they-said") }.click
     despite_a_document_swap { assert_selector ".exp-form" }
+    settle_motion
 
     assert_equal note, find("#agreed_text").value, "the bounce lost it"
 
@@ -469,6 +471,7 @@ class FilingVisitsTest < ApplicationSystemTestCase
 
     despite_a_document_swap { find("#test-what-they-said") }.click
     despite_a_document_swap { assert_selector ".exp-form" }
+    settle_motion
     click_on "Start experiment"
 
     assert_selector ".experiment-line", text: /Experiment started\./
@@ -482,6 +485,7 @@ class FilingVisitsTest < ApplicationSystemTestCase
     fill_in "agreed_text", with: "Try splitting the dinner bolus."
     despite_a_document_swap { find("#test-what-they-said") }.click
     despite_a_document_swap { assert_selector ".exp-form" }
+    settle_motion
 
     click_on "Start experiment"
 
@@ -501,6 +505,7 @@ class FilingVisitsTest < ApplicationSystemTestCase
     fill_in "agreed_text", with: "Try splitting the dinner bolus."
     despite_a_document_swap { find("#test-what-they-said") }.click
     despite_a_document_swap { assert_selector ".exp-form" }
+    settle_motion
 
     click_on "Cancel"
 

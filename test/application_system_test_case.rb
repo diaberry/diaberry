@@ -109,6 +109,31 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     end
   end
 
+  # Waits until nothing on the page is moving: no animation running, and the
+  # scroll position the same twice in a row.
+  #
+  # Selenium works out where to click and then clicks there. Anything still in
+  # motion in between takes the target out from under the press, and the press
+  # lands on nothing — no error, no navigation, just a page that did not do what
+  # the test asked, and a screenshot of the page it was already on. It shows up
+  # under load, where an animation that is over in 280ms on an idle machine is
+  # not over when the rest of the suite is running beside it.
+  def settle_motion(within: 2)
+    deadline = Time.current + within
+    was = nil
+
+    loop do
+      moving, here = page.evaluate_script(<<~JS)
+        [ document.getAnimations().some((a) => a.playState === "running"),
+          Math.round(window.scrollY) ]
+      JS
+      break if (!moving && here == was) || Time.current > deadline
+
+      was = here
+      sleep 0.05
+    end
+  end
+
   # Capybara's own `hover` goes to the middle of an element and takes no
   # arguments; reading a curve needs a particular point on it. Offsets are from
   # the centre, the way Selenium measures them.

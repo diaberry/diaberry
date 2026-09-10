@@ -168,7 +168,7 @@ class InvitePageTest < ApplicationSystemTestCase
     # password sits waiting for ever. It only showed in a full suite, where the
     # machine is busy enough to widen the window.
     assert_selector "h1", text: "Two things and you're done."
-    settle_animations
+    settle_motion
 
     address, password = all(".link-field")
 
@@ -176,15 +176,6 @@ class InvitePageTest < ApplicationSystemTestCase
     assert_no_selector ".link-field--waiting"
 
     password.find("button").click
-  end
-
-  def settle_animations(within: 2)
-    deadline = Time.current + within
-    until page.evaluate_script("document.getAnimations().every((a) => a.playState !== 'running')")
-      break if Time.current > deadline
-
-      sleep 0.05
-    end
   end
 
   def font_size(selector)
