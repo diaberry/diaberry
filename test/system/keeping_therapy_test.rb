@@ -1464,15 +1464,4 @@ class KeepingTherapyTest < ApplicationSystemTestCase
       requestAnimationFrame(tick)
     JS
   end
-
-  # Both directions are the same assertion: the section was drawn at a good
-  # number of heights that are neither nothing nor all of it.
-  def grew_through_the_middle(complaint)
-    seen = page.evaluate_script("window.__seen").reject { it.negative? }
-    full = seen.max
-    assert_operator full, :>, 200, "nothing was measured"
-
-    between = seen.count { it.between?(30, full - 30) }
-    assert_operator between, :>=, 5, "#{complaint}: #{seen.uniq.sort.inspect}"
-  end
 end

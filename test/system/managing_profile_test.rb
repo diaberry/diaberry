@@ -341,6 +341,26 @@ class ManagingProfileTest < ApplicationSystemTestCase
                     "switching mode moved the page"
   end
 
+  # The same expansion as the Therapy sheet and the desk's last visit
+  # (SPEC §7.3): what Manage opens grows into place, and collapses on the way
+  # out rather than vanishing.
+  test "what Manage opens grows into place, and collapses on the way out" do
+    default_mode
+    visit profile_path
+
+    watch_height(".source__panel")
+    click_on "Manage"
+    assert_selector ".source__panel", visible: true
+    sleep 0.6
+    grew_through_the_middle "the panel appeared at full height"
+
+    watch_height(".source__panel")
+    click_on "Manage"
+    assert_no_selector ".source__panel", visible: true
+    sleep 0.6
+    grew_through_the_middle "the panel vanished in one frame"
+  end
+
   # Green while it is open, and no hairline between the button and what it
   # opened (user report: "its ugly").
   test "Manage lights up while its panel is open, with no rule under it" do

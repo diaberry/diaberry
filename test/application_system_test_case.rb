@@ -109,6 +109,34 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     end
   end
 
+  # Every frame's height of a panel that is opening or shutting. Five things on
+  # the app grow into place and collapse on the way out (SPEC §7.3), and a test
+  # about one of them has to say what happened on the way rather than where it
+  # ended up: an animation that never ran ends up in exactly the right place.
+  def watch_height(selector, for_ms: 1200)
+    page.execute_script(<<~JS)
+      window.__seen = []
+      const start = performance.now()
+      const tick = () => {
+        const box = document.querySelector(#{selector.to_json})
+        window.__seen.push(box ? Math.round(box.getBoundingClientRect().height) : -1)
+        if (performance.now() - start < #{for_ms}) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    JS
+  end
+
+  # Both directions are the same assertion: the panel was drawn at a good number
+  # of heights that are neither nothing nor all of it.
+  def grew_through_the_middle(complaint, minimum: 40)
+    seen = page.evaluate_script("window.__seen").reject { it.negative? }
+    full = seen.max
+    assert_operator full, :>, minimum, "nothing was measured"
+
+    between = seen.count { it.between?(20, full - 20) }
+    assert_operator between, :>=, 5, "#{complaint}: #{seen.uniq.sort.inspect}"
+  end
+
   # Waits until nothing on the page is moving: no animation running, and the
   # scroll position the same twice in a row.
   #

@@ -112,6 +112,24 @@ class TaggingTest < ApplicationSystemTestCase
       "getComputedStyle(document.querySelector('.day-cell--filler')).animationName")
   end
 
+  # The tray opens the way everything else on the app opens (SPEC §7.3): it
+  # grows from nothing under the tab strip, and Done collapses it.
+  test "the tag tray grows into place, and collapses on the way out" do
+    visit diary_path
+
+    watch_height(".paint-panel")
+    find(".pen-button").click
+    assert_selector ".paint-panel", visible: true
+    sleep 0.6
+    grew_through_the_middle "the tray appeared at full height"
+
+    watch_height(".paint-panel")
+    click_on "Done"
+    assert_no_selector ".paint-panel", visible: true
+    sleep 0.6
+    grew_through_the_middle "the tray vanished in one frame"
+  end
+
   # The M6 acceptance criterion: arm a tag, drag across days.
   test "paint mode drags one tag across a run of days" do
     visit diary_path

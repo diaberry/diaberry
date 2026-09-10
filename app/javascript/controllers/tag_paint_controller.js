@@ -1,8 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
+import { Panel } from "controllers/fold"
 
 // Tagging many days at once. Arm one or more tags, then click a day to toggle
 // them, or press and drag to add them across a run of days. Dragging only ever
-// adds, so a slip of the hand cannot strip a fortnight of tags (SPEC §8.2.4).
+// adds, so a slip of the hand cannot strip a fortnight of tags (SPEC §8.2 item 4).
 //
 // Requests go one day at a time and each completes on its own; the server
 // answers with a Turbo Stream that replaces just that cell.
@@ -19,6 +20,9 @@ export default class extends Controller {
   }
 
   connect() {
+    // The tray grows in and collapses out, like everything else that opens on
+    // the app (SPEC §8.2 item 4).
+    this.tray = new Panel(this.panelTarget)
     this.armed = new Set()
     this.dragging = false
     this.painted = new Set()
@@ -36,17 +40,19 @@ export default class extends Controller {
 
   toggle(event) {
     event?.preventDefault()
-    this.panelTarget.hidden ? this.open() : this.exit()
+    this.tray.shut ? this.open() : this.exit()
   }
 
   open() {
-    this.panelTarget.hidden = false
+    this.tray.open()
     this.penTarget?.setAttribute("aria-pressed", "true")
   }
 
+  // The tags are disarmed at the press, not when the collapse finishes: the
+  // tray is still on screen for those few frames and must not still paint.
   exit(event) {
     event?.preventDefault()
-    this.panelTarget.hidden = true
+    this.tray.close()
     this.penTarget?.setAttribute("aria-pressed", "false")
     this.armed.clear()
     this.armTargets.forEach((button) => button.setAttribute("aria-pressed", "false"))

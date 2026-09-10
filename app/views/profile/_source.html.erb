@@ -12,7 +12,7 @@
 <div class="stack stack-4">
   <%= render "shared/section_rule", label: "Where my data comes from" %>
 
-  <div class="source" data-controller="disclosure">
+  <div class="source" data-controller="disclosure" data-disclosure-fold-value="true">
     <div class="row source__line">
       <span class="source__icon source__icon--<%= source.state %>" role="img"
             aria-label="<%= source.icon_aria %>">

@@ -615,29 +615,4 @@ class FilingVisitsTest < ApplicationSystemTestCase
     sleep 0.6
     grew_through_the_middle "the panel vanished in one frame"
   end
-
-  # Every frame's height of a panel that is opening or shutting.
-  def watch_height(selector, for_ms: 1200)
-    page.execute_script(<<~JS)
-      window.__seen = []
-      const start = performance.now()
-      const tick = () => {
-        const box = document.querySelector(#{"#{selector.to_json}"})
-        window.__seen.push(box ? Math.round(box.getBoundingClientRect().height) : -1)
-        if (performance.now() - start < #{"#{for_ms}"}) requestAnimationFrame(tick)
-      }
-      requestAnimationFrame(tick)
-    JS
-  end
-
-  # Both directions are the same assertion: the panel was drawn at a good number
-  # of heights that are neither nothing nor all of it.
-  def grew_through_the_middle(complaint)
-    seen = page.evaluate_script("window.__seen").reject { it.negative? }
-    full = seen.max
-    assert_operator full, :>, 40, "nothing was measured"
-
-    between = seen.count { it.between?(20, full - 20) }
-    assert_operator between, :>=, 5, "#{"#{complaint}"}: #{"#{seen.uniq.sort.inspect}"}"
-  end
 end
