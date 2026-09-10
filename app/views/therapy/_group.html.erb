@@ -5,7 +5,8 @@
   <% if group.fold? %>
     <%= link_to therapy_path(window_params.merge(section: section.id,
               fold: (group.key unless group.open?))),
-          class: class_names("th-group__fold", "is-open" => group.open?) do %>
+          class: class_names("th-group__fold", "is-open" => group.open?),
+          data: { accordion_closes: ("fold-#{group.key}" if group.open?) } do %>
       <span class="th-group__caption"><%= group.caption %></span>
       <%= render "therapy/caret" %>
       <span class="spacer"></span>
@@ -41,10 +42,15 @@
   <% end %>
 
   <% if group.open? %>
-    <div class="th-rows">
+    <%# Keyed only where the group folds: a group that is always open arrives
+        with its section, and two panels arriving at once is not an opening. %>
+    <%# `tag.div`, so a group that does not fold carries no key at all: an empty
+        one would still read as a panel. %>
+    <%= tag.div class: "th-rows",
+          data: { accordion_key: ("fold-#{group.key}" if group.fold?) } do %>
       <% group.rows.each do |line| %>
         <%= render "therapy/row", line: line, section: section, page: page %>
       <% end %>
-    </div>
+    <% end %>
   <% end %>
 </div>

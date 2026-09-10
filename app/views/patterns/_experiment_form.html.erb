@@ -1,9 +1,18 @@
 <%# The create card, and the edit card, which are the same card: same field
     order, same chips, same buttons (SPEC §8.4.3). %>
+<%# Saving a *new* run has something to say outside this frame — "Experiment
+    started" is drawn above the card — so it breaks out to `_top`. An edit has
+    nothing to say anywhere, so it stays in the frame and the page does not
+    move (user report: "when i press edit and cancel it also jumps to the top... also
+    when I do edit and save").
+    `data-turbo-frame`, not `data-turbo: false`: the latter switches Turbo off
+    for **everything inside the form**, and Cancel is a link inside the form —
+    which is why cancelling reloaded the whole page. %>
 <%= form_with model: form.experiment || Experiment.new,
       url: form.editing? ? experiment_path(form.experiment) : experiments_path,
       method: form.editing? ? :patch : :post,
-      class: "exp-form", data: { turbo: false } do |f| %>
+      class: "exp-form",
+      data: (form.editing? ? {} : { turbo_frame: "_top" }) do |f| %>
   <% patterns_params(experiment: nil, edit: nil, all: nil).each do |key, value| %>
     <%= hidden_field_tag key, value, id: nil %>
   <% end %>

@@ -623,6 +623,121 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     grew_through_the_middle "the days appeared at full height"
   end
 
+  # The detail used to sit beside the claim when it was short and drop under it
+  # when it was long, so no two rows in the list were built the same way
+  # (user report: "can we move all down? so everytihng looks the same no matter the
+  # length of a descirption per pattern").
+  test "a claim's detail sits under it, however short it is" do
+    visit patterns_path
+
+    rows = page.evaluate_script(<<~JS)
+      [ ...document.querySelectorAll(".pattern") ].flatMap((row) => {
+        const title = row.querySelector(".pattern__title")
+        const body = row.querySelector(".pattern__body")
+        if (!body) return []
+        const t = title.getBoundingClientRect(), b = body.getBoundingClientRect()
+        return [ { left: Math.round(b.left - t.left), below: Math.round(b.top - t.bottom) } ]
+      })
+    JS
+
+    assert_operator rows.length, :>=, 2, "one row proves nothing about the second"
+    rows.each do |row|
+      assert_equal 0, row["left"], "the detail is indented from its claim"
+      assert_operator row["below"], :>=, 0, "the detail is beside its claim, not under it"
+    end
+  end
+
+  # `data-turbo="false"` on the card's form switched Turbo off for everything
+  # inside it, and Cancel is a link inside the form — so cancelling an edit
+  # reloaded the whole page, and so did saving one (user report: "when i press edit
+  # and cancel it also jumps to the top... also when I do edit and save").
+  test "editing a run leaves the page where it is, cancelled or saved" do
+    Experiment.create!(text: "a running one", window: "all", days: 14, source: "manual",
+                       started_on: Current.today - 3, state: "running")
+    visit patterns_path
+    page.execute_script("window.scrollTo(0, 600)")
+    settle_motion
+    before = page.evaluate_script("Math.round(window.scrollY)")
+    assert_operator before, :>, 400, "the page has to be scrolled to fall from"
+
+    find(".experiment__row").click
+    assert_selector ".experiment__open"
+    settle_motion
+    click_on "Edit"
+    assert_selector ".exp-form"
+    settle_motion
+
+    click_on "Cancel"
+    assert_no_selector ".exp-form"
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 2
+
+    click_on "Edit"
+    assert_selector ".exp-form"
+    settle_motion
+    fill_in "experiment[text]", with: "an edited one"
+    click_on "Save"
+
+    assert_no_selector ".exp-form"
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 2
+    assert_equal "an edited one", Experiment.sole.text
+  end
+
+  # Nothing in a panel may sit outside it. `.experiment__actions` carried
+  # `margin-top: -6px`, which is invisible at rest and a bug under the fold: on
+  # a run with no note those actions are the panel's only child, so they sat six
+  # pixels above the panel's own top edge and `overflow:hidden` cut their top
+  # third off for the length of the reveal (the maintainer's screenshot).
+  test "a panel's own rows stay inside it while it opens" do
+    Experiment.create!(text: "wearing the sensor on my arm", window: "all", days: 14,
+                       source: "manual", started_on: Current.today - 20, state: "running",
+                       verdict: "unclear", decided_on: Current.today - 6,
+                       verdict_data: { "reason" => "coverage", "covered_pct" => 41 })
+    visit patterns_path
+
+    page.execute_script(<<~JS)
+      window.__above = []
+      const start = performance.now()
+      const tick = () => {
+        const panel = document.querySelector(".experiment__open")
+        if (panel) {
+          const box = panel.getBoundingClientRect()
+          for (const child of panel.children) {
+            window.__above.push(Math.round(box.top - child.getBoundingClientRect().top))
+          }
+        }
+        if (performance.now() - start < 900) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    JS
+
+    find(".experiment__row").click
+    assert_selector ".experiment__actions"
+    sleep 0.6
+
+    above = page.evaluate_script("window.__above")
+    assert_operator above.length, :>, 5, "nothing was measured"
+    assert_operator above.max, :<=, 0,
+                    "a row was drawn #{above.max}px above the panel that clips it"
+  end
+
+  # The same chevron, on the same terms as the Therapy sheet's (§7.3).
+  test "a claim's chevron turns over rather than jumping" do
+    plant_overnight_lows(4)
+    visit patterns_path
+
+    watch_angle(".pattern.is-open .pattern__caret")
+    find("#pattern-low_days a.pattern__row").click
+    assert_selector ".pattern__sources"
+    sleep 0.6
+    turned_through_the_middle "the caret jumped open"
+
+    watch_angle(".pattern.is-open .pattern__caret")
+    find("#pattern-low_days a.pattern__row").click
+    assert_no_selector ".pattern__sources"
+    sleep 0.6
+    turned_through_the_middle "the caret jumped shut"
+  end
+
   # And the way out collapses first: the days are gone by the time the shut tab
   # comes back, so the press is where that animation has to start.
   test "closing a claim collapses its days before the shut tab lands" do

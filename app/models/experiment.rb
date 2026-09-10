@@ -74,7 +74,15 @@ class Experiment < ApplicationRecord
 
   def hours = WINDOWS.fetch(window)[:hours]
 
-  def next_length = LENGTHS.keys[LENGTHS.keys.index(days) + 1]
+  # The next length up **that has not already gone by**. `started_on` does not
+  # move when a run is extended (§8.4.3), so a length shorter than the run's own
+  # age buys nothing: a 14-day run whose answer sat unread for a month came back
+  # as "Day 30 of 30 · until 31 August" — a date in the past — and `ready?` was
+  # true again the instant it was extended, so the job re-decided it on the data
+  # it had already judged (user report: "when I press testing for longer it says 30
+  # days oout of 30 ... thats strange"). Nil where nothing is left to watch, and
+  # the row then offers no "For longer" at all.
+  def next_length = LENGTHS.keys.find { it > days && Current.today < started_on + it }
 
   def bundled? = Array(therapy_change_ids).length > 1
 

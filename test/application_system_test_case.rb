@@ -126,18 +126,48 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     JS
   end
 
-  # Both directions are the same assertion: the panel was drawn at a good number
-  # of heights that are neither nothing nor all of it. The middle is a share of
-  # the panel rather than a number of pixels — these run from a 36px run's
-  # answer to a 1,476px Therapy section, and 20px either end of the smaller one
-  # leaves no middle at all.
+  # Every frame's angle of a caret that is turning over, read off the composed
+  # matrix rather than the style, so a CSS rotation and a scripted one answer
+  # the same way.
+  def watch_angle(selector, for_ms: 900)
+    page.execute_script(<<~JS)
+      window.__deg = []
+      const start = performance.now()
+      const tick = () => {
+        const caret = document.querySelector(#{selector.to_json})
+        if (caret) {
+          const m = new DOMMatrix(getComputedStyle(caret).transform)
+          window.__deg.push(Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI))
+        }
+        if (performance.now() - start < #{for_ms}) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    JS
+  end
+
+  # A caret that jumps is drawn at 0 and at 180 and nowhere else.
+  def turned_through_the_middle(complaint)
+    seen = page.evaluate_script("window.__deg")
+    between = seen.count { it.between?(5, 175) }
+    assert_operator between, :>=, 3, "#{complaint}: #{seen.uniq.inspect}"
+  end
+
+  # Both directions are the same assertion: the panel was drawn at heights that
+  # are neither nothing nor all of it.
+  #
+  # A share of the panel rather than a number of pixels — these run from a 36px
+  # run's answer to a 1,476px Therapy section — and a *narrow* margin either
+  # end, 3%, because the curve is an ease-out and spends most of its frames
+  # near the top. A 15% band read a perfectly clean travel
+  # (0 → 69 → 124 → 161 → 185 → 200 → 209 → 214 → 216) as only three samples,
+  # which fails on a loaded machine that had nine frames to give.
   def grew_through_the_middle(complaint, minimum: 40)
     seen = page.evaluate_script("window.__seen").reject { it.negative? }
     full = seen.max
     assert_operator full, :>, minimum, "nothing was measured"
 
-    between = seen.count { it.between?(full * 0.15, full * 0.85) }
-    assert_operator between, :>=, 5, "#{complaint}: #{seen.uniq.sort.inspect}"
+    between = seen.count { it.between?(full * 0.03, full * 0.97) }
+    assert_operator between, :>=, 3, "#{complaint}: #{seen.uniq.sort.inspect}"
   end
 
   # Waits until nothing on the page is moving: no animation running, and the

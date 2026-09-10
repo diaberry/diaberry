@@ -28,7 +28,8 @@ export const CLIP = "is-fold-clip"
 // spacing changes in CSS does not need this to be edited too.
 export function fold(element, from, to, options = {}) {
   const style = getComputedStyle(element)
-  const ends = (value) => [ from === 0 ? "0px" : value, to === 0 ? "0px" : value ]
+  const ends = (value, nothing = "0px") =>
+    [ from === 0 ? nothing : value, to === 0 ? nothing : value ]
 
   element.classList.add(CLIP)
 
@@ -39,7 +40,17 @@ export function fold(element, from, to, options = {}) {
     marginTop: ends(style.marginTop),
     marginBottom: ends(style.marginBottom),
     borderTopWidth: ends(style.borderTopWidth),
-    borderBottomWidth: ends(style.borderBottomWidth)
+    borderBottomWidth: ends(style.borderBottomWidth),
+    // Faint while it is half-drawn. A box growing from nothing has to clip what
+    // is arriving — that is what a reveal is — and the last row in the panel
+    // therefore spends about a tenth of a second sliced by the growing edge
+    // (user report: "when i expand the options get cut in the top percentile... for
+    // a bit a few miliseconds"). It cannot be avoided, but it can be quiet: at
+    // the moment the edge is halfway through a line of text the panel is at
+    // about a third of its opacity, which reads as arriving rather than as cut.
+    // Only where one end is nothing — the frame's own fold, between two real
+    // heights, does not fade at all.
+    opacity: ends("1", "0")
   }, { duration: FOLD_MS, easing: EASING, ...options })
 }
 

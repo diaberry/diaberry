@@ -1,9 +1,17 @@
 import { Controller } from "@hotwired/stimulus"
-import { fold, unfold, reducedMotion } from "controllers/fold"
+import { fold, unfold, reducedMotion, FOLD_MS, EASING } from "controllers/fold"
 
 // If the swap a collapse was started for never arrives, put the panel back
 // rather than leave one that says it is open showing nothing.
 const GIVE_UP_MS = 1500
+// The chevron on the press that opened a panel. Every one of them already
+// declares `transition: transform` and none of them ever ran it: the frame
+// hands back a new caret already at its destination, and a transition needs
+// something to travel from (user report: "like in TIR on right rail... it also
+// turns properly not just jumps from position A to B"). The rail's own caret
+// is the exception — that element survives, so its CSS is enough.
+const CARET = "[data-caret]"
+const TURN = 180
 
 // A turbo frame with things inside it that open and shut: the Therapy sheet's
 // sections (SPEC §8.11.2), the report builder's list (§8.7), and everything on
@@ -68,10 +76,14 @@ export default class extends Controller {
       await this.closing?.finished?.catch(() => {})
       await render(currentFrame, newFrame)
 
-      // One panel arrived and nothing else did: that one grows. Two at once,
-      // or none, is not an opening — it is a page that answered differently.
-      const arrived = this.keys().filter((key) => !before.includes(key))
-      if (arrived.length === 1) this.reveal(this.panel(arrived[0]))
+      // One panel arrived: that one grows. Its own children count as part of
+      // it — a section of the Therapy sheet can arrive with a group already
+      // open inside it — so what matters is the outermost. None, or two side
+      // by side, is not an opening: it is a page that answered differently.
+      const arrived = this.panels().filter((panel) => !before.includes(panel.dataset.accordionKey))
+      const outermost = arrived.filter((panel) => !arrived.some((other) => other.contains(panel) && other !== panel))
+
+      if (outermost.length === 1) this.reveal(outermost[0])
       else this.foldFrame(from)
     }
   }
@@ -87,6 +99,7 @@ export default class extends Controller {
     this.settled()
     this.folding = panel
     this.closing = this.animation = fold(panel, from, 0, { fill: "forwards" })
+    this.turn(event.target.closest("[data-accordion-closes]"), TURN, 0, "forwards")
     this.giveUp = setTimeout(() => this.settled(), GIVE_UP_MS)
   }
 
@@ -112,6 +125,9 @@ export default class extends Controller {
     this.settled()
     this.folding = panel
     this.animation = fold(panel, 0, to)
+    // The press that opened it is the one that now says it can shut it, which
+    // is where its caret is.
+    this.turn(this.element.querySelector(this.closesSelector(panel)), 0, TURN)
     this.animation.finished.then(() => this.settled(), () => {})
   }
 
@@ -131,13 +147,33 @@ export default class extends Controller {
     this.animation.finished.then(() => this.settled(), () => {})
   }
 
+  // The chevron, through the same half-turn the panel takes to open. Opening
+  // needs no fill: the CSS holds it at 180° once the animation lets go, and
+  // that is where it lands. Closing does: the caret has to stay where it
+  // arrived until the swap replaces it with one the CSS already draws flat.
+  turn(press, from, to, fill = "none") {
+    const caret = press?.querySelector(CARET)
+    if (!caret?.animate || reducedMotion()) return
+
+    this.turning?.cancel()
+    this.turning = caret.animate(
+      { transform: [ `rotate(${from}deg)`, `rotate(${to}deg)` ] },
+      { duration: FOLD_MS, easing: EASING, fill }
+    )
+  }
+
+  closesSelector(panel) {
+    return `[data-accordion-closes="${CSS.escape(panel.dataset.accordionKey)}"]`
+  }
+
   // Where every animation ends, and where one interrupted halfway is put: no
   // inline height, no clipping, and nothing held open — or shut — by an
   // animation that has finished.
   settled() {
     clearTimeout(this.giveUp)
     this.animation?.cancel()
-    this.animation = this.closing = null
+    this.turning?.cancel()
+    this.animation = this.closing = this.turning = null
     this.element.style.height = ""
     unfold(this.folding)
     this.folding = null

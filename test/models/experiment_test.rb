@@ -89,6 +89,26 @@ class ExperimentTest < ActiveSupport::TestCase
     assert_nil experiment(days: 90).next_length
   end
 
+  # `started_on` does not move when a run is extended, so a length shorter than
+  # the run's own age buys nothing: a fortnight's run whose answer sat unread
+  # for a month came back as "Day 30 of 30" with an end date in the past, and
+  # was `ready?` again the instant it was extended (user report: "when I press
+  # testing for longer it says 30 days oout of 30").
+  test "a length the run has already outlived is not offered as longer" do
+    run = experiment(days: 14, started_on: TODAY - 40)
+
+    assert_equal 90, run.next_length, "a month has already gone by"
+
+    run.update!(days: run.next_length)
+    assert_equal 41, run.progress
+    assert_not run.ready?, "extending it must leave something left to watch"
+  end
+
+  test "nothing is offered where no length is left" do
+    assert_nil experiment(days: 14, started_on: TODAY - 100).next_length
+    assert_nil experiment(days: 30, started_on: TODAY - 91).next_length
+  end
+
   # ---- what the run may be -----------------------------------------------
 
   test "a window the arithmetic has no hours for is refused" do

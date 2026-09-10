@@ -3143,12 +3143,14 @@ a.th-day__date:hover{
 .pattern__dot--good{background:var(--green-500)}
 .pattern__dot--note{background:var(--butter-bar)}
 .pattern__dot--warn{background:var(--status-amber)}
-.pattern__say{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+/* The detail on its own line, always. Wrapping put a short one beside the
+   claim and a long one under it, so no two rows in the list were built the
+   same way (user report: "can we move all down? so everytihng looks the same no
+   matter the length of a descirption per pattern"). The 6px is what the rows
+   that already wrapped were using, so those are unchanged. */
+.pattern__say{display:flex;flex-direction:column;align-items:flex-start;gap:6px;flex:1;min-width:0}
 .pattern__title{font-size:15px;color:var(--ink-800)}
 .pattern__body{font-size:14px;color:var(--ink-400);text-wrap:pretty}
-@media (max-width:699px){
-  .pattern__say{flex-direction:column;align-items:flex-start}
-}
 
 .pattern__caret{
   flex:none;display:flex;align-items:center;margin-top:3px;color:var(--warm-400);
@@ -3246,9 +3248,15 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
 .experiment__caret svg{display:block}
 .experiment.is-open .experiment__caret{transform:rotate(180deg)}
 
-.experiment__open{display:flex;flex-direction:column;gap:14px;padding:0 2px 22px}
+/* 8px between the note and the actions, said as a gap rather than as 14 and a
+   -6 on the actions. The negative margin was invisible at rest and a bug under
+   the fold: on a run with no note the actions are this panel's only child, so
+   -6 put them six pixels above the panel's own top edge — outside the box —
+   and `overflow:hidden` cut the top third off them for the length of the
+   reveal (the maintainer's screenshot). Nothing here may sit outside its panel. */
+.experiment__open{display:flex;flex-direction:column;gap:8px;padding:0 2px 22px}
 .experiment__note{font-size:14px;color:var(--ink-400);text-wrap:pretty;max-width:62ch}
-.experiment__actions{display:flex;gap:22px;flex-wrap:wrap;margin-top:-6px;align-items:baseline}
+.experiment__actions{display:flex;gap:22px;flex-wrap:wrap;align-items:baseline}
 .experiment__action-form{display:inline-flex}
 .experiment__action{
   appearance:none;background:none;border:none;padding:0;font-family:inherit;font-size:13.5px;

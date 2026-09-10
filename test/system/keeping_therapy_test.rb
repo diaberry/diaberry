@@ -1418,6 +1418,26 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     grew_through_the_middle "the rows vanished in one frame"
   end
 
+  # The chevron turns over rather than jumping between the two states. It has
+  # declared `transition: transform` all along and never once ran it: the frame
+  # hands back a new caret already at its destination (user report: "like in TIR on
+  # right rail ... it also turns properly not just jumps from position A to B").
+  test "the chevron turns over, both ways" do
+    visit therapy_path
+
+    watch_angle(".th-section.is-open .th-caret")
+    find(".th-section__head", text: "Therapy").click
+    assert_selector ".th-row__name", text: "Basal Rates"
+    sleep 0.6
+    turned_through_the_middle "the caret jumped open"
+
+    watch_angle(".th-section.is-open .th-caret")
+    find(".th-section__head", text: "Therapy").click
+    assert_no_selector ".th-row__name", text: "Basal Rates"
+    sleep 0.6
+    turned_through_the_middle "the caret jumped shut"
+  end
+
   # A fold clips; it does not shove. This is a real bug the suite caught: a flex
   # column given a height shrinks its children instead of clipping them, the
   # sheet absorbed all of it, and everything under the sheet slid for the length
@@ -1444,7 +1464,10 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     sleep 0.6
 
     tops = page.evaluate_script("window.__tops")
-    assert_operator tops.length, :>, 20, "nothing was measured"
+    # Ten frames, not twenty: the fold is 280ms and a loaded machine gives what
+    # frames it has — eighteen, once — where the drift this catches was 226px
+    # over the same stretch.
+    assert_operator tops.length, :>, 10, "nothing was measured"
     assert_operator tops.max - tops.min, :<=, 2,
                     "the day drifted #{tops.max - tops.min}px under the pointer"
   ensure
