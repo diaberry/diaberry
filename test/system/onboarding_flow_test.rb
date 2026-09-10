@@ -219,4 +219,37 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     click_on "Actually, a looping app runs my insulin"
     assert_selector "h1", text: "How do you take your insulin?"
   end
+
+  # The frame that waits for the first upload polls itself. It used to poll by
+  # *visiting its own URL*, and a frame's URL answers with a bare partial — no
+  # layout, no card — so five seconds after the connect step opened, the
+  # wizard threw the reader onto a sentence on a white page (user report: "what is
+  # this screen... i didnt even finish onboarding"). The setup screen, the last
+  # step of the wizard, was three seconds from the same thing.
+  test "a polled frame reloads itself and leaves the page alone" do
+    visit onboarding_path(step: "treatment")
+    click_on "A looping app runs my insulin"
+    click_on "Trio"
+    assert_selector "h1", text: "Connect Trio."
+
+    page.execute_script(<<~JS)
+      window.__fetches = 0
+      document.addEventListener("turbo:before-fetch-request", () => { window.__fetches += 1 })
+      // One tick of the poller, without waiting five seconds for it.
+      const frame = document.querySelector("turbo-frame#first-reading")
+      window.Stimulus.getControllerForElementAndIdentifier(frame, "poll").again()
+    JS
+
+    # Long enough for a whole-page visit to have happened, if one was going to:
+    # asserting straight away passes either way, because the assertions resolve
+    # against the document that is still on screen.
+    sleep 1
+
+    assert_equal "/onboarding", URI.parse(page.current_url).path,
+                 "the poller navigated the page instead of reloading its frame"
+    assert_selector "turbo-frame#first-reading"
+    assert_selector "h1", text: "Connect Trio."
+    assert_operator page.evaluate_script("window.__fetches"), :>=, 1,
+                    "and it did ask again"
+  end
 end

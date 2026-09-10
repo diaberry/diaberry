@@ -12,8 +12,11 @@
         params: { onboarding: { source_mode: "sidecar" }, action_name: "stay" },
         class: "link-button" %>
 <% else %>
+  <%# Back to the picker, not a mode switched in place: the wizard asks which
+      app again, which is one screen to follow instead of a step that quietly
+      became a different one. Whatever was typed for Nightscout is dropped on
+      the way (see `ask_which_app_again`). %>
   <%= button_to "Connect AID straight to Diaberry instead",
         onboarding_path(step: "connect"), method: :patch,
-        params: { onboarding: { source_mode: "default" }, action_name: "stay" },
-        class: "link-button" %>
+        params: { action_name: "pick_aid" }, class: "link-button" %>
 <% end %>

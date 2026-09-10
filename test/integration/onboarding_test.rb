@@ -440,6 +440,32 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_select "h1", text: "Connect Trio."
   end
 
+  # The Nightscout step's way out asks the question again rather than
+  # switching mode where it stands (user report: "its fine to generically push the
+  # user to Which AID app you use right now?"). What was typed for Nightscout
+  # goes with it — `Completion` builds a connection from a URL alone, so an
+  # abandoned address would otherwise follow someone into an account they
+  # meant to point their AID at.
+  test "the Nightscout step's way out asks which app again, and drops what was typed" do
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+    patch onboarding_path(step: "aid"), params: { onboarding: { source_mode: "sidecar" } }
+    patch onboarding_path(step: "connect"),
+          params: { onboarding: { nightscout_url: "https://mine.example.com",
+                                  nightscout_secret: "hunter2" }, action_name: "stay" }
+    assert_equal "https://mine.example.com", Onboarding::State.load(session).nightscout_url
+
+    patch onboarding_path(step: "connect"), params: { action_name: "pick_aid" }
+
+    assert_redirected_to onboarding_path(step: "aid")
+    state = Onboarding::State.load(session)
+    assert_nil state.source_mode, "the mode is a fresh question again"
+    assert_nil state.nightscout_url
+    assert_nil state.nightscout_secret
+
+    follow_redirect!
+    assert_select "h1", text: "Which AID app you use right now?"
+  end
+
   test "connect has one way out, in the footer where Back would be" do
     patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
     patch onboarding_path(step: "aid"), params: { onboarding: { source_mode: "sidecar" } }

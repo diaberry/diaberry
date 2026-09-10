@@ -63,15 +63,37 @@ class OnboardingController < ApplicationController
     Beacon::PendingCredential.discard! if @step == "welcome"
 
     case params[:action_name]
-    when "back"   then redirect_to_step(@state.previous_step(@step))
-    when "skip"   then skip_step
-    when "create" then create_account
-    when "stay"   then apply_and_stay
+    when "back"     then redirect_to_step(@state.previous_step(@step))
+    when "skip"     then skip_step
+    when "create"   then create_account
+    when "stay"     then apply_and_stay
+    when "pick_aid" then ask_which_app_again
     else advance
     end
   end
 
   private
+
+  # "Connect AID straight to Diaberry instead", on the Nightscout step. It asks
+  # the question again rather than switching mode where it stands: one screen
+  # to follow instead of a mode that changed under you (user report: "its fine to
+  # generically push the user to Which AID app you use right now? ... the
+  # remembering cookie thing is just mess and hit and miss").
+  #
+  # The Nightscout answers go with it. They belong to a path no longer being
+  # taken, and one left behind is not merely untidy: `Completion` builds a
+  # connection from a URL alone, so an abandoned address would follow someone
+  # into an account they meant to point their AID at.
+  def ask_which_app_again
+    @state.source_mode = nil
+    NIGHTSCOUT_ANSWERS.each { @state.public_send(:"#{it}=", nil) }
+    @state.save(session)
+    redirect_to_step("aid")
+  end
+
+  # Derived, so a new `nightscout_*` answer is cleared by this without anybody
+  # having to remember to add it.
+  NIGHTSCOUT_ANSWERS = Onboarding::State::ATTRIBUTES.grep(/\Anightscout_/).freeze
 
   def setup_started_at
     restarted = session[:setup_restarted_at]
