@@ -6,10 +6,11 @@
 # memoised for the length of one request on `Current.loop_light`, because the
 # header asks for it and so does every etag that renders the header.
 #
-# The reading it works from is the newest devicestatus document - what the loop
-# itself uploaded - falling back to the newest glucose reading, for a loop that
-# uploads no devicestatus and for Sidecar, where devicestatus arrives with the
-# poll if it arrives at all.
+# In Default mode the reading it works from is the newest devicestatus document
+# - what the loop itself uploaded - falling back to the newest glucose reading
+# for a loop that uploads no devicestatus. In Sidecar it is the newest glucose
+# reading and nothing else: there is no loop to report on, the words say
+# "newest reading", and the number has to be the one the words name.
 module Beacon
   module LoopLight
     # Default mode: the AID uploads to us as it runs. A loop cycle is five
@@ -88,12 +89,16 @@ module Beacon
 
       # Sidecar has no loop of its own to report on: what happened is that
       # Diaberry read someone else's Nightscout, and saying "Loop" there named
-      # a thing that does not exist in this mode.
+      # a thing that does not exist in this mode. It said "Checked" for a
+      # while, over a number that was the reading's age rather than the
+      # check's - true about the data, false about the word. The age of the
+      # newest reading is the number a person actually wants, so that is what
+      # the sentence names.
       def following_sentence(short)
-        return "Nothing from Nightscout since #{clock}" if red?
-        return "Checked#{" Nightscout" unless short} just now" if age_minutes.zero?
+        return "No readings from Nightscout since #{clock}" if red?
+        return "Newest reading#{" from Nightscout" unless short} just now" if age_minutes.zero?
 
-        "Checked#{" Nightscout" unless short} #{age_phrase(short)} ago"
+        "Newest reading#{" from Nightscout" unless short} #{age_phrase(short)} ago"
       end
 
       def loop_sentence(short)
@@ -124,8 +129,8 @@ module Beacon
 
     class << self
       def current(now: Time.current, user: Current.user)
-        last_at = newest_devicestatus_at || GlucoseReading.maximum(:measured_at)
         sidecar = !!user&.sidecar?
+        last_at = (newest_devicestatus_at unless sidecar) || GlucoseReading.maximum(:measured_at)
         return Reading.new(state: :none, sidecar: sidecar) if last_at.nil?
 
         elapsed = now - last_at

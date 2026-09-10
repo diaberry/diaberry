@@ -119,7 +119,7 @@ class LoopLightTest < ActionDispatch::IntegrationTest
 
     assert_select ".avatar-button[data-loop=green]"
     assert_select ".avatar-button[aria-label=?]",
-                  "Checked Nightscout 12 minutes ago · Diaberry checks every 5 minutes."
+                  "Newest reading from Nightscout 12 minutes ago · Diaberry checks every 5 minutes."
     # The line above the card is for a source that has stopped, and this one
     # has not.
     assert_select ".status-line", count: 0
@@ -136,7 +136,7 @@ class LoopLightTest < ActionDispatch::IntegrationTest
     get diary_path
     assert_select ".avatar-button[data-loop=red]"
     assert_select ".avatar-button[aria-label=?]",
-                  "Nothing from Nightscout since 14:14 · Diaberry checks every 5 minutes"
+                  "No readings from Nightscout since 14:14 · Diaberry checks every 5 minutes"
   end
 
   # There is no loop in Sidecar. Naming one was naming a thing that does not
@@ -165,7 +165,7 @@ class LoopLightTest < ActionDispatch::IntegrationTest
 
     # The cadence belongs in the tooltip, which has room for it; the chip sits
     # beside the tabs and does not.
-    assert_select ".chip--loop[data-loop=green]", text: "Checked 3 min ago"
+    assert_select ".chip--loop[data-loop=green]", text: "Newest reading 3 min ago"
   end
 
   private

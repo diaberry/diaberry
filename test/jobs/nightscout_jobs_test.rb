@@ -14,6 +14,7 @@ class NightscoutJobsTest < ActiveJob::TestCase
     @user = create_user(timezone: "UTC")
     Current.user = @user
     Nightscout::Backfill.clear_progress
+    Nightscout::Chase.clear!
   end
 
   test "the backfill job does nothing without a connection" do
@@ -160,6 +161,70 @@ class NightscoutJobsTest < ActiveJob::TestCase
 
     assert_equal 0, connection.reload.consecutive_failures
     assert_equal "ok", connection.status
+  end
+
+  # ---- the chase (SPEC §5.5) ----
+  #
+  # Two five-minute cycles hold a constant phase, so a poll that is unlucky by
+  # forty seconds fetches every reading nearly five minutes old, forever. A run
+  # that lands a reading books one more look for when the next one is due.
+
+  test "a poll that lands a reading books a chase for when the next one is due" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok",
+                                        last_synced_at: 1.hour.ago)
+    at = NOW - 30.seconds
+    stub_all(entries: [ { "_id" => "n1", "date" => (at.to_f * 1000).round, "sgv" => 120 } ])
+
+    assert_enqueued_with(job: SyncNightscoutJob, args: [ "chase" ],
+                         at: at + Nightscout::Sync::EVERY + Nightscout::Chase::SLACK) do
+      SyncNightscoutJob.perform_now
+    end
+  end
+
+  test "a chase is a fast run, and clears its own booking" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok",
+                                        last_synced_at: 1.hour.ago)
+    at = NOW - 30.seconds
+    stub_all(entries: [ { "_id" => "n1", "date" => (at.to_f * 1000).round, "sgv" => 120 } ])
+    SyncNightscoutJob.perform_now
+    assert_not_nil Nightscout::Chase.due_at
+
+    travel_to Nightscout::Chase.due_at do
+      SyncNightscoutJob.perform_now("chase")
+    end
+
+    assert_requested :get, %r{#{URL}/api/v1/entries}, at_least_times: 2
+    assert_not_requested :get, %r{#{URL}/api/v1/profile.json}
+    # Nothing new landed, so this one booked a retry a minute on rather than
+    # leaving the booking it arrived on in place.
+    assert_equal NOW - 30.seconds + Nightscout::Sync::EVERY + Nightscout::Chase::SLACK +
+                 Nightscout::Chase::RETRY_AFTER, Nightscout::Chase.due_at
+  end
+
+  test "a poll that finds nothing while a chase is pending books nothing more" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok",
+                                        last_synced_at: 1.hour.ago)
+    at = NOW - 30.seconds
+    stub_all(entries: [ { "_id" => "n1", "date" => (at.to_f * 1000).round, "sgv" => 120 } ])
+    SyncNightscoutJob.perform_now
+
+    assert_no_enqueued_jobs(only: SyncNightscoutJob) do
+      travel 2.minutes do
+        SyncNightscoutJob.perform_now
+      end
+    end
+  end
+
+  # An instance that is not answering is the backoff's problem, not the chase's.
+  test "a failed check books no chase" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok",
+                                        last_synced_at: 1.hour.ago)
+    stub_all(entries: [])
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(status: 500, body: "")
+
+    assert_no_enqueued_jobs(only: SyncNightscoutJob) do
+      SyncNightscoutJob.perform_now
+    end
   end
 
   test "the recompute job brings stale aggregates in line with the current range" do

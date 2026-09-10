@@ -21,8 +21,15 @@ class SyncNightscoutJob < ApplicationJob
 
   # `depth` is a string because it comes out of `config/recurring.yml` and out
   # of a serialized job argument. Fast is the five-minute poll; deep is the
-  # six-hourly sweep, and what "Refresh now" asks for.
+  # six-hourly sweep, and what "Refresh now" asks for; chase is the one extra
+  # fast run the previous run asked for, timed to the reading due next
+  # (`Nightscout::Chase`, SPEC §5.5).
   def perform(depth = "fast")
+    if depth.to_s == "chase"
+      Nightscout::Chase.begin!
+      depth = "fast"
+    end
+
     connection = User.sole_user&.nightscout_connection
     return if connection.nil?
 
@@ -40,14 +47,24 @@ class SyncNightscoutJob < ApplicationJob
     # overnight when the poll had already given up on it.
     return if depth.to_sym == :fast && backing_off?(connection)
 
-    Nightscout::Sync.new(connection, depth: depth).run
+    synced = Nightscout::Sync.new(connection, depth: depth).run
 
     # The deadline can pass while the run is in flight, and the point of the
     # overlap is that the last sync before it ends actually happens.
-    connection.destroy if past_deadline?(connection)
+    return connection.destroy if past_deadline?(connection)
+
+    # A run that landed a reading knows when the next is due, and a run that
+    # found nothing may be a minute early. A failed run plans nothing: the
+    # backoff owns an instance that is not answering.
+    chase! if synced
   end
 
   private
+
+  def chase!
+    due = Nightscout::Chase.plan!
+    self.class.set(wait_until: due).perform_later("chase") if due
+  end
 
   def backing_off?(connection)
     connection.consecutive_failures >= BACKOFF_AFTER &&

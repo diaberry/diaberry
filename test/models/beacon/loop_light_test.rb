@@ -178,10 +178,37 @@ class Beacon::LoopLightTest < ActiveSupport::TestCase
 
     light = Beacon::LoopLight.current(now: NOW)
 
-    assert_equal "Checked 3 min ago", light.chip_text
-    assert_equal "Checked Nightscout 3 minutes ago · Diaberry checks every 5 minutes",
+    assert_equal "Newest reading 3 min ago", light.chip_text
+    assert_equal "Newest reading from Nightscout 3 minutes ago · Diaberry checks every 5 minutes",
                  light.tooltip_text
     assert_no_match(/Loop/, light.tooltip_text)
+  end
+
+  # "Checked 9 min ago" over a reading nine minutes old was true about the data
+  # and false about the word: Diaberry had checked four minutes before. The
+  # sentence names what the number measures.
+  test "the Sidecar sentence names the reading's age, not a check" do
+    sidecar!
+    reading_at NOW - 20.seconds
+
+    light = Beacon::LoopLight.current(now: NOW)
+
+    assert_equal "Newest reading just now", light.chip_text
+    assert_no_match(/Checked/, light.tooltip_text)
+  end
+
+  # The words say "reading", so the number has to be a reading's. Default
+  # mode's devicestatus-first rule stays where the words say "Loop ran".
+  test "in Sidecar the light reads glucose readings, never devicestatus" do
+    sidecar!
+    reading_at NOW - 9.minutes
+    DeviceStatusDocument.create!(recorded_at: NOW - 1.minute, source_uid: "ds-sidecar",
+                                 document: { "device" => "Trio" })
+
+    light = Beacon::LoopLight.current(now: NOW)
+
+    assert_equal NOW - 9.minutes, light.last_at
+    assert_equal 9, light.age_minutes
   end
 
   test "a stopped Nightscout still says so, by the clock" do
@@ -191,7 +218,7 @@ class Beacon::LoopLightTest < ActiveSupport::TestCase
     light = Beacon::LoopLight.current(now: NOW)
 
     assert_equal :red, light.state
-    assert_match(/\ANothing from Nightscout since \d\d:\d\d/, light.tooltip_text)
+    assert_match(/\ANo readings from Nightscout since \d\d:\d\d/, light.tooltip_text)
   end
 
   private

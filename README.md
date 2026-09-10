@@ -314,7 +314,12 @@ The first import walks back 2 weeks, which is enough for the diary to be worth
 opening and arrives in a couple of minutes. After that Diaberry checks every
 **five minutes**, asking only for the quarter of an hour since the last check —
 three small requests and a handful of documents, which is less than any follower
-app already asks of your Nightscout. Four times a day it does a deeper sweep
+app already asks of your Nightscout. Between those checks it looks **once more
+when your next reading is due** — five minutes after the last one, plus the
+moment your phone takes to upload it — so a reading is on the diary within a
+minute or so of reaching Nightscout rather than up to five minutes later. If the
+reading is not there yet it tries again a minute later, twice, and then leaves
+it to the regular check. Four times a day it does a deeper sweep
 that re-reads the last six hours and your basal profiles, so anything your phone
 uploaded late — an evening out of signal, say — is still picked up. Pressing
 **Refresh now** runs that deeper sweep straight away.
