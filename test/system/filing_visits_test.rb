@@ -162,6 +162,12 @@ class FilingVisitsTest < ApplicationSystemTestCase
     click_on "Add"
 
     fill_in "agreed_text", with: "Half-written note"
+    # Typed, and landed: `fill_in` returns before the browser has processed the
+    # last key, and a click dispatched into that gap loses it — the note came
+    # back as "Half-written not" once, under a loaded suite. What is being
+    # tested is that the *press* leaves the note alone, so the press waits
+    # until there is a whole note to leave alone.
+    assert_field "agreed_text", with: "Half-written note"
     find(".ask-row__check").click
 
     assert_selector ".ask-row--done"

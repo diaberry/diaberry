@@ -28,12 +28,23 @@ module Diary
     # A draft that reaches today becomes a plain "last N days" window, the way
     # the design's Save behaves — otherwise it keeps its own first day.
     def draft_window
-      if draft_ends_today?
-        Window.new(end_date: @today, days: draft_length, today: @today)
-      else
-        Window.new(start_date: draft_start, days: draft_length, today: @today)
-      end
+      @draft_window ||=
+        if draft_ends_today?
+          Window.new(end_date: @today, days: draft_length, today: @today)
+        else
+          Window.new(start_date: draft_start, days: draft_length, today: @today)
+        end
     end
+
+    # What the calendar lights: the window **Save would build**, not the draft's
+    # own two ends. Those are not the same once the draft reaches today, and the
+    # difference was visible and wrong — pressing "1 month" over a fortnight
+    # left the fortnight lit while Save quietly meant the last thirty days, so
+    # the reader concluded they had to go and tap a first day (user report: "when I
+    # press 1 month why there are still 2 weeks selected... this would save the
+    # user 1 click"). Measured before the fix: the chip, the preview and Save
+    # all said a month, and the calendar was sixteen days short.
+    def draft_range = @draft_range ||= draft_window.start_date..draft_window.end_date
 
     def draft_ends_today? = draft_end >= @today
 
@@ -56,14 +67,22 @@ module Diary
 
     private
 
-    def anchor_date = draft_start
+    # Which month the dialog opens on, before anything is picked: the one the
+    # window **ends** in. It used to be the month the window began in, so a
+    # fortnight straddling the turn of a month opened on the old one with today
+    # nowhere on the sheet, and a three-month window opened three months back
+    # (user report: "its september and the calendar picker shows august"). Not
+    # `@today` either — a window over last June should open on June, not on
+    # now. Only the first render consults this: from then on the month is in
+    # the URL as `cal`.
+    def anchor_date = draft_end
 
     def state_for(date)
       classes = []
       classes << "is-today" if date == @today
-      if date == draft_start || date == draft_end
+      if date == draft_range.first || date == draft_range.last
         classes << "is-edge"
-      elsif date.between?(draft_start, draft_end)
+      elsif draft_range.cover?(date)
         classes << "in-draft"
       end
       classes.join(" ")

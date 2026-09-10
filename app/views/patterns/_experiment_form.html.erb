@@ -93,10 +93,17 @@
             formaction: cancel_experiments_path, formnovalidate: true,
             class: "exp-form__cancel exp-form__cancel--button" %>
     <% else %>
+      <%# Cancelling the create card shuts the panel it opened, so it says which
+          one: `accordion` collapses that panel before the swap takes it away,
+          the same way a claim's own row does (§8.4). Cancelling an *edit*
+          names nothing — the run's panel stays open and only the form inside
+          it goes. %>
       <%= link_to t("patterns.experiments.cancel"),
             (form.back == "appointment_desk" ? appointment_desk_path :
                patterns_path(patterns_params(experiment: (form.experiment&.id), edit: nil))),
-            class: "exp-form__cancel" %>
+            class: "exp-form__cancel",
+            data: { accordion_closes: ("experiment-form" if form.experiment.nil? &&
+                                                            form.back != "appointment_desk") } %>
     <% end %>
   </div>
 

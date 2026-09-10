@@ -47,6 +47,48 @@ class PeriodDialogTest < ActionDispatch::IntegrationTest
     assert_select ".calendar--desktop .day-cell:not(.day-cell--filler)", 14
   end
 
+  # And the calendar lights the month it just chose. It used to light whatever
+  # the draft's own two ends were, which is not the window Save builds once the
+  # draft reaches today: on a fortnight, pressing "1 month" left the fortnight
+  # lit while Save meant the last thirty days, so the reader concluded they had
+  # to go and tap a first day as well (a user report).
+  # The dialog used to open on the month the window *began* in, so a fortnight
+  # over the turn of a month showed the old one and today was not on the sheet
+  # at all (user report: "its september and the calendar picker shows august").
+  test "the dialog opens on the month the window ends in" do
+    travel_to Time.utc(2026, 9, 3, 12)
+    seed_a_fortnight
+
+    get diary_path(period: 1)
+
+    assert_select ".menu__button", text: /September/
+    # …and today is on the sheet, as the band's own edge.
+    assert_select ".mini-calendar a.is-edge", text: "3"
+  ensure
+    travel_back
+  end
+
+  # A window over a past stretch opens where that stretch is, not on now.
+  test "a historical window opens on its own month" do
+    get diary_path(period: 1, draft_start: "2026-06-01", draft_length: 14)
+
+    assert_select ".menu__button", text: /June/
+  end
+
+  test "a length chip lights the days Save would take" do
+    get diary_path(period: 1, draft_length: 30)
+
+    # Today is 19 August, so Save takes 21 July to 19 August: on the August
+    # sheet that is the 1st to the 19th, with today as the band's own edge.
+    assert_select ".mini-calendar a.is-edge", text: "19"
+    assert_select ".mini-calendar a.in-draft", text: "1"
+    assert_select ".mini-calendar a.in-draft", text: "18"
+    lit = css_select(".mini-calendar a.is-edge, .mini-calendar a.in-draft").length
+    assert_equal 19, lit, "every August day of the last thirty is lit"
+    # Fourteen, and starting on the 6th, is what the stale draft used to light.
+    assert_select ".mini-calendar a.is-edge", text: "6", count: 0
+  end
+
   test "picking a first day previews a span rather than a named period" do
     get diary_path(period: 1, draft_start: "2026-08-01", draft_length: 14)
 

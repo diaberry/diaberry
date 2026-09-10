@@ -682,6 +682,26 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_equal "an edited one", Experiment.sole.text
   end
 
+  # The card grew into place and then vanished in one frame, because nothing
+  # told `accordion` which panel Cancel was shutting (user report: "when I click try
+  # experiment the screen nicely expands... but when I press cancel it jumps
+  # back with no animation").
+  test "the create card collapses when it is cancelled" do
+    visit patterns_path
+
+    watch_height(".exp-form__slot")
+    click_on "Try an experiment"
+    assert_selector ".exp-form"
+    sleep 0.6
+    grew_through_the_middle "the card appeared at full height"
+
+    watch_height(".exp-form__slot")
+    click_on "Cancel"
+    assert_no_selector ".exp-form"
+    sleep 0.6
+    grew_through_the_middle "the card vanished in one frame"
+  end
+
   # Nothing in a panel may sit outside it. `.experiment__actions` carried
   # `margin-top: -6px`, which is invisible at rest and a bug under the fold: on
   # a run with no note those actions are the panel's only child, so they sat six
