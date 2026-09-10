@@ -70,7 +70,7 @@ class SharingTest < ActionDispatch::IntegrationTest
     get profile_path
 
     assert_select ".share-row .dot--expired"
-    assert_select ".share-row .meta", text: "Opened, never connected · ran out 28 Aug 2026"
+    assert_select ".share-row .meta", text: "Opened, never connected · ran out 21 Aug 2026"
     assert_select ".share-row__confirm", count: 0
     assert_select "button[aria-label=?]", "Remove Dad"
     assert_select "form[action=?]", share_path(share)
@@ -96,6 +96,18 @@ class SharingTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", profile_path(panel: person.id), text: "Send the invite again"
     assert_select "a[href=?]", profile_path(panel: device.id), text: "See the address again"
     assert_select ".share-row .dot--waiting", count: 2
+  end
+
+  test "an opened invite offers a new one instead of the panel with the spent link" do
+    share, = Share.mint!(name: "Mum", kind: "person")
+    share.invite.update!(revealed_at: NOW)
+
+    get profile_path
+
+    assert_select ".share-row .dot--waiting"
+    assert_select ".share-row .meta", text: "Invite opened · not connected yet"
+    assert_select "a[href=?]", profile_path(panel: share.id), count: 0
+    assert_select "form[action=?] button", invite_share_path(share), text: "Make a new invite"
   end
 
   test "the composer for a person has Their name and the photo pill" do

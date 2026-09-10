@@ -45,14 +45,27 @@ class ShareTest < ActiveSupport::TestCase
     assert_in_delta 7.days.from_now, share.invite.expires_at, 5
   end
 
-  test "an opened invite past seven days is expired with the opened detail" do
+  test "an opened invite inside its grace is waiting, says so, and offers a new one" do
     share, = Share.mint!(name: "Dad", kind: "person")
     share.invite.update!(revealed_at: NOW)
 
-    travel 8.days
+    travel 5.minutes
+
+    assert_equal :waiting, share.reload.state
+    assert_equal "Invite opened · not connected yet", share.detail
+    assert_equal "Make a new invite", share.action_label, "the old link is bound to another browser"
+    assert share.reinvite?
+    assert share.confirm_removal?
+  end
+
+  test "an opened invite past its fifteen minutes is expired with the opened detail" do
+    share, = Share.mint!(name: "Dad", kind: "person")
+    share.invite.update!(revealed_at: NOW)
+
+    travel 16.minutes
 
     assert_equal :expired, share.reload.state
-    assert_equal "Opened, never connected · ran out 28 Aug 2026", share.detail
+    assert_equal "Opened, never connected · ran out 21 Aug 2026", share.detail
     assert_equal "Make a new invite", share.action_label
     assert_not share.confirm_removal?, "nothing still works, so the cross just removes it"
   end

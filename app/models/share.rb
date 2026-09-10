@@ -80,10 +80,15 @@ class Share < ApplicationRecord
     true
   end
 
+  # A person's row follows the invite: seven days to open it, and once opened,
+  # the fifteen minutes it stays readable (`RevealLink#expired?`). It used to
+  # read only `expires_at`, so an invite that had been tapped and had run its
+  # grace out still sat at "not opened yet · expires in 6 days" while the page
+  # it pointed to said it had run out (a user report, 2026-09-10).
   def state
     return :dormant if dormant?
     return :live if first_fetched_at.present?
-    return waiting_or_expired(invite&.expires_at) if person?
+    return invite.present? && !invite.expired? ? :waiting : :expired if person?
 
     waiting_or_expired(created_at + UNFETCHED_LIFETIME)
   end
@@ -106,16 +111,26 @@ class Share < ApplicationRecord
     case state
     when :live then "Since #{on(first_fetched_at)}"
     when :dormant then "Nothing since #{on(last_fetched_at)} · turned off"
-    when :waiting then person? ? "Invite not opened yet · expires in #{days_left}" : "Not connected yet"
+    when :waiting then waiting_detail
     else expired_detail
     end
   end
 
   def action_label
+    return "Make a new invite" if reinvite?
+
     case state
     when :waiting then person? ? "Send the invite again" : "See the address again"
-    when :expired then person? ? "Make a new invite" : nil
     end
+  end
+
+  # An invite that has been opened is bound to the browser that opened it, so
+  # sending the same link again would hand over a page that says "already
+  # opened". The only useful offer from then on is a fresh one.
+  def reinvite?
+    return false unless person?
+
+    state == :expired || invite&.revealed? || false
   end
 
   # A row that still works asks before it goes; one that has already stopped
@@ -152,13 +167,18 @@ class Share < ApplicationRecord
     deadline.present? && deadline > Time.current ? :waiting : :expired
   end
 
+  def waiting_detail
+    return "Not connected yet" if device?
+    return "Invite opened · not connected yet" if invite.revealed?
+
+    "Invite not opened yet · expires in #{days_left}"
+  end
+
   def expired_detail
     return "Not connected · ran out #{on(created_at + UNFETCHED_LIFETIME)}" if device?
+    return "Opened, never connected · ran out #{on(invite.revealed_at + RevealLink::GRACE)}" if invite&.revealed?
 
-    ran_out = on(invite&.expires_at || created_at + RevealLink::OPEN_FOR)
-    return "Opened, never connected · ran out #{ran_out}" if invite&.revealed?
-
-    "Invite not opened yet · ran out #{ran_out}"
+    "Invite not opened yet · ran out #{on(invite&.expires_at || created_at + RevealLink::OPEN_FOR)}"
   end
 
   def days_left
