@@ -286,12 +286,16 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select ".now-pill", minimum: 1
     assert_select ".now-pill--stale", count: 0
     assert_select ".end-circle--stale", count: 0
+    # The phone's chip says the same thing, and greys with the pill.
+    assert_select ".now-chip", minimum: 1
+    assert_select ".now-chip--stale", count: 0
 
     travel 20.minutes
     get day_path(Current.today)
 
     assert_select ".now-pill--stale", minimum: 1
     assert_select ".end-circle--stale", count: 1
+    assert_select ".now-chip--stale", minimum: 1
   end
 
   # The slide the day arrives on is the diary's to give (SPEC §8.3): a class in

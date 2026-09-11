@@ -131,9 +131,11 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_operator ratio, :<=, 0.20, "a short viewport should lay the chart down"
   end
 
-  # The head always wraps on a phone. The tag row takes the line under the date
-  # rather than hanging off the right of it.
-  test "on a phone the day's tags take their own line" do
+  # The line is too short for all of it on a phone, and wrapping put the pen
+  # alone on a line under the date. The pen keeps the top right corner, the
+  # word "today" drops under the date, and the chips take the line below.
+  test "on a phone the pen holds the corner and the chips take the line below" do
+    DayTag.create!(tag: Tag.find_by!(name: "Travel"), day: @date)
     resize_to PHONE
     visit day_path(@date)
 
@@ -141,19 +143,57 @@ class ReadingADayTest < ApplicationSystemTestCase
       (() => {
         const head = document.querySelector('.day__head').getBoundingClientRect()
         const title = document.querySelector('.day__title').getBoundingClientRect()
-        const tags = document.querySelector('.day__tags').getBoundingClientRect()
+        const chips = document.querySelector('.day__chips').getBoundingClientRect()
         const pen = document.querySelector('.day__tag-button').getBoundingClientRect()
-        return { headLeft: head.left, headWidth: head.width, titleBottom: title.bottom,
-                 tagsTop: tags.top, tagsWidth: tags.width, penLeft: pen.left }
+        return { headRight: head.right, headLeft: head.left, titleTop: title.top,
+                 titleBottom: title.bottom, chipsTop: chips.top, chipsLeft: chips.left,
+                 penTop: pen.top, penBottom: pen.bottom, penRight: pen.right }
       })()
     JS
 
-    assert_operator box["tagsTop"], :>=, box["titleBottom"],
-                    "the tag row should sit below the date, not beside it"
-    assert_in_delta box["headWidth"], box["tagsWidth"], 1,
-                    "the tag row should have the whole line"
-    assert_operator box["penLeft"], :<=, box["headLeft"] + box["headWidth"] / 2,
-                    "the chips and the pen should read from the left"
+    assert_in_delta box["headRight"], box["penRight"], 2, "the pen should sit at the right edge"
+    assert_operator box["penTop"], :>=, box["titleTop"] - 2
+    assert_operator box["penBottom"], :<=, box["titleBottom"] + 2, "the pen should be level with the date"
+    assert_operator box["chipsTop"], :>=, box["titleBottom"], "the chips should sit below the date"
+    assert_in_delta box["headLeft"], box["chipsLeft"], 1, "the chips should read from the left"
+  end
+
+  test "on a phone the word today sits under the date, not beside it" do
+    seed_today
+    resize_to PHONE
+    visit day_path(Current.today)
+
+    box = page.evaluate_script(<<~JS)
+      (() => {
+        const title = document.querySelector('.day__title').getBoundingClientRect()
+        const today = document.querySelector('.day__today').getBoundingClientRect()
+        return { titleBottom: title.bottom, titleLeft: title.left, todayTop: today.top, todayLeft: today.left }
+      })()
+    JS
+
+    assert_operator box["todayTop"], :>=, box["titleBottom"] - 2
+    assert_in_delta box["titleLeft"], box["todayLeft"], 1
+  end
+
+  # Below 700px the plots are stretched 2.2x tall, and a <text> inside one is
+  # squeezed to a third of its width: the now pill was a smear nobody could
+  # read. The same words sit in the chart's heading as a chip instead.
+  test "on a phone the now pill leaves the plot for the chart's heading" do
+    seed_today
+    visit day_path(Current.today)
+
+    assert_selector "[data-chart='glucose'] .now-pill", visible: true
+    assert_no_selector "[data-chart='glucose'] .now-chip", visible: true
+
+    resize_to PHONE
+    visit day_path(Current.today)
+
+    assert_no_selector "[data-chart='glucose'] .now-pill", visible: true
+    assert_selector "[data-chart='glucose'] .now-chip", visible: true, text: /\d/
+    assert_selector "[data-chart='basal'] .now-chip", visible: true, text: /U\/hr/
+    # The chip takes the legend's place: the heading has room for one of them.
+    assert_no_selector "[data-chart='glucose'] .chart-legend", visible: true
+    assert_selector "[data-chart='glucose'] .now-marker", visible: :all
   end
 
   test "the header walks from day to day and back to the diary" do

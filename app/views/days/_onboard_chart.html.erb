@@ -1,10 +1,17 @@
 <%# Insulin and carbs still working, across the day (SPEC §8.3.4). The loop's
     own figures as it uploaded them (SPEC §5.8), retrospective like the glucose
     trace beside it, and never a live number asked for now. %>
+<%# One pill for both, because the question they answer together is what is
+    still working - and each half only when there is any of it. %>
+<% now = onboard.now_values %>
+<% halves = [ ("#{number_with_precision(now[:iob], precision: 1)} U" if now[:iob]),
+              ("#{now[:cob].round} g" if now[:cob] && onboard.carbs?) ].compact %>
 <div class="chart-block" data-chart="onboard"
      data-action="pointermove->chart-scrub#hover pointerleave->chart-scrub#leave">
   <div class="chart-block__head">
     <span><%= onboard.title %></span>
+    <%# The heading already says "on board", so the chip under it does not. %>
+    <%= render "days/now_chip", text: (halves.join(" · ") if halves.any?), stale: stale %>
     <div class="chart-legend">
       <span class="legend-key"><i class="legend--iob"></i>IOB</span>
       <% if onboard.carbs? %>
@@ -35,11 +42,6 @@
     <line class="chart-crosshair" data-chart-crosshair x1="0" x2="0" y1="8" y2="92"
           stroke="var(--ink-300)" stroke-width="1" hidden/>
 
-    <%# One pill for both, because the question they answer together is what is
-        still working - and each half only when there is any of it. %>
-    <% now = onboard.now_values %>
-    <% halves = [ ("#{number_with_precision(now[:iob], precision: 1)} U" if now[:iob]),
-                  ("#{now[:cob].round} g" if now[:cob] && onboard.carbs?) ].compact %>
     <%= render "days/now", marker: marker, y1: 8, y2: 92, pill_y: 12, stale: stale,
           text: (halves.any? ? "#{halves.join(" | ")} on board" : nil) %>
   </svg>

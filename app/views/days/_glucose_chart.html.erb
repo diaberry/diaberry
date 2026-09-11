@@ -1,11 +1,14 @@
 <%# `--laned` marks a day that has adjustments under the plot. Without them the
     lane is not rendered at all and the hour labels tuck up under the trace —
     absence of pills is the message (Timeline.md §1, §6). %>
+<% pill = trace.now_pill %>
+<% pill_text = pill && [ pill.value, pill.qualifier ].compact.join(" · ") %>
 <div class="<%= class_names("chart-block", "chart-block--laned" => adjust.any?) %>"
      data-chart="glucose"
      data-action="pointermove->chart-scrub#hover pointerleave->chart-scrub#leave">
   <div class="chart-block__head">
     <span>Glucose <b><%= Glucose::Units.label(trace.units) %></b></span>
+    <%= render "days/now_chip", text: pill_text, stale: stale, tone: pill&.tone %>
     <div class="chart-legend">
       <span>low</span>
       <% trace.legend_dots.each do |fill| %>
@@ -60,7 +63,6 @@
 
     <%# The newest reading gets a ring, so the eye finds where the day is up to
         without hunting for the last dot (SPEC §8.3). %>
-    <% pill = trace.now_pill %>
     <% if pill && trace.last_point %>
       <circle class="<%= class_names("end-circle", "end-circle--stale" => stale) %>"
               cx="<%= trace.last_point.x %>" cy="<%= trace.last_point.y %>" r="5"
@@ -69,8 +71,7 @@
     <% end %>
 
     <%= render "days/now", marker: marker, y1: 8, y2: 204, pill_y: 14, stale: stale,
-          fill: pill&.fill,
-          text: pill && [ pill.value, pill.qualifier ].compact.join(" · ") %>
+          fill: pill&.fill, text: pill_text %>
   </svg>
 
   <%= render "days/chart_tip", kind: "glucose" %>

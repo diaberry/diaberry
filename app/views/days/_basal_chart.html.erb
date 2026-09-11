@@ -1,7 +1,10 @@
+<% rate = basal.rate_now(marker) %>
+<% rate_text = rate && "#{number_with_precision(rate, precision: 2)} U/hr" %>
 <div class="chart-block" data-chart="basal"
      data-action="pointermove->chart-scrub#hover pointerleave->chart-scrub#leave">
   <div class="chart-block__head">
     <span>Basal rate <b>units per hour</b></span>
+    <%= render "days/now_chip", text: rate_text, stale: stale %>
     <b><%= basal.note %></b>
   </div>
 
@@ -23,9 +26,8 @@
       <text x="40" y="<%= label[:y] + 4 %>" class="chart__axis"><%= label[:label] %></text>
     <% end %>
 
-    <% rate = basal.rate_now(marker) %>
     <%= render "days/now", marker: marker, y1: 8, y2: 90, pill_y: 12, stale: stale,
-          text: (rate && "#{number_with_precision(rate, precision: 2)} U/hr") %>
+          text: rate_text %>
   </svg>
   <%= render "days/chart_tip", kind: "basal" %>
 </div>

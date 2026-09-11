@@ -1,12 +1,20 @@
 <%# The day's tags, with the pen that opens the same picker the diary uses. %>
+<%# The chips are in a row of their own, only when there are any: on a phone
+    the head is a grid and the row takes the line under the date while the pen
+    stays in the top right corner (app.css, "the daily view"). An empty row
+    would still be a grid row, and its gap a blank line under the date. %>
 <div class="day__tags" id="<%= dom_id_for_day_tags(date) %>">
-  <% tags.each do |name| %>
-    <span class="tag-chip tag-chip--lg">
-      <span><%= name %></span>
-      <%= button_to day_tags_path(tag_form_params(date)), method: :delete,
-            params: { name: name }, class: "tag-chip__remove", form_class: "tag-chip__form",
-            aria: { label: "Take #{name} off this day" } do %><%= render "shared/cross" %><% end %>
-    </span>
+  <% if tags.any? %>
+    <div class="day__chips">
+      <% tags.each do |name| %>
+        <span class="tag-chip tag-chip--lg">
+          <span><%= name %></span>
+          <%= button_to day_tags_path(tag_form_params(date)), method: :delete,
+                params: { name: name }, class: "tag-chip__remove", form_class: "tag-chip__form",
+                aria: { label: "Take #{name} off this day" } do %><%= render "shared/cross" %><% end %>
+        </span>
+      <% end %>
+    </div>
   <% end %>
 
   <div class="day__tag-pen" data-controller="popover">

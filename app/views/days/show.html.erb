@@ -14,11 +14,14 @@
     <div class="card__body stack stack-6 day">
       <div class="day__head">
         <%= link_to diary_path(window_params), class: "day__back", title: "Back to your diary" do %>‹<% end %>
-        <%# "Thursday, August 6" — the design's long date form. %>
-        <span class="day__title"><%= l @date, format: "%A, %B %-d" %></span>
-        <%# A day that is still happening says so, quietly (SPEC §8.3). %>
-        <% if @marker.today? %><span class="day__today meta">today</span><% end %>
-        <span class="spacer"></span>
+        <%# The date and its "today" together, so that on a phone the word can
+            drop under the date instead of pushing the pen off the line. %>
+        <div class="day__heading">
+          <%# "Thursday, August 6" — the design's long date form. %>
+          <span class="day__title"><%= l @date, format: "%A, %B %-d" %></span>
+          <%# A day that is still happening says so, quietly (SPEC §8.3). %>
+          <% if @marker.today? %><span class="day__today meta">today</span><% end %>
+        </div>
         <%= render "days/tags", date: @date, tags: @tags, library: @library %>
       </div>
 
