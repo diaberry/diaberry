@@ -1,8 +1,8 @@
 # The release ritual (SPEC §13.4, README "Releasing"). Run by hand when the
 # :edge image has proven itself. It refuses unless :edge is the build of dev
-# HEAD, then tags v<VERSION>, fast-forwards main, and retags the very digest
-# that ran on edge as :<VERSION> and :stable — never a rebuild, so stable is
-# byte for byte what was tested. Bump the VERSION file in the last commit you
+# HEAD, then tags v<VERSION>, fast-forwards main, retags the very digest that
+# ran on edge as :<VERSION> and :stable — never a rebuild, so stable is
+# byte for byte what was tested — and publishes the GitHub Release. Bump the VERSION file in the last commit you
 # want shipped; this workflow refuses to ship a version twice.
 name: Promote
 
@@ -99,3 +99,19 @@ jobs:
 
           echo "Shipped: $IMAGE:$version and :stable now point at $digest," \
                "main is at $head_sha (v$version)."
+
+      # The tag is the release; this is the page for it. Notes are generated
+      # from the commits since the previous tag, and the newest ship is what
+      # the Releases panel calls Latest. A re-run finds it already there.
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.PROMOTE_TOKEN != '' && secrets.PROMOTE_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          version=$(tr -d '[:space:]' < VERSION)
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "Release v$version already exists — leaving it."
+          else
+            gh release create "v$version" --verify-tag --latest \
+              --title "Diaberry $version" --generate-notes
+          fi

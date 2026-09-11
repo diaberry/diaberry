@@ -763,7 +763,8 @@ To ship:
    unless `:edge` was built from dev HEAD, tags `v<VERSION>`, fast-forwards
    main, and retags the very digest that ran on edge as `:<VERSION>` and
    `:stable` — a retag, never a rebuild, so stable is byte for byte what
-   was tested.
+   was tested. It then publishes the GitHub Release for the tag, notes
+   generated from the commits since the last one, marked Latest.
 
 `:stable` is a promise, not a default: it means **safe to apply
 unattended**. Migrations run on boot and must stay forward-only, idempotent
