@@ -29,6 +29,7 @@ Diaberry is a self-hosted, single-account diabetes diary: Ruby on Rails 8 + SQLi
 ## Testing & CI
 
 - `bin/rails test` and `bin/rails test:system` must pass before any commit is considered done.
+- **Three branches, one rule** (SPEC §13.4): `dev` is scratch with no CI, `edge` runs CI and becomes the `:edge` image, `main` is what Promote ships as `:stable`. Each only moves forward to a commit from the one below, by fast-forward — never a merge commit, never a cherry-pick. Work on `dev`; `git merge --ff-only dev` onto `edge` when the suite is green locally.
 - `PERF=1 bin/rails test test/performance` runs the render/export budgets against a 5-year seed, the verdict job's budget, and the planted-effect suite (SPEC §12) — which prints the false-positive rate and fails if it goes over a tenth.
 - **A rule must never scan the period to answer a question about an hour.** `Context` slices by day and binary-searches inside it (`readings_touching`, `low_episode_between`, `nearest_iob`); a `select` over `readings` inside a per-meal or per-episode loop is how two rules came to take thirty seconds each. A rule's `body` is lazy like its `evidence`: twenty-one run, three survive.
 - **A perf budget only guards what its seed exercises.** The 5-year seed must keep logging meals and carrying on-board samples, or the rules with meal and loop levers return on their first line and the budget measures a page nobody sees.

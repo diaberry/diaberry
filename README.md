@@ -743,28 +743,43 @@ per-screen behavior. Code comments cite it by section (`SPEC §4.1`).
 
 ### Releasing
 
-Two branches, two image tags, one rule.
+Three branches, two image tags, one rule: a branch only ever moves forward
+to a commit from the branch above it, by fast-forward. Nothing is merged
+with a merge commit and nothing is cherry-picked, so each branch is always
+an ancestor of the one above and they cannot drift.
 
-`dev` is the workshop: commit and break things freely. Every CI-green push
-auto-builds the official image for amd64 and arm64 and pushes it to
-`ghcr.io/diaberry/diaberry:edge` — the channel the maintainer's own install
-follows, so experiments hurt their author first.
+`dev` is scratch: commit and break things freely. No CI runs on it and no
+image is built from it; nothing outside your laptop sees it. Run
+`bin/rails test` before you move on, because the next lane is the first
+place the whole suite runs.
 
-`main` is the shipped truth. Nothing is committed to it directly and nothing
-is ever cherry-picked onto it: promotion moves main forward to the tested
-dev commit, whole, by fast-forward only. Under that rule main is always an
-ancestor of dev, the branches cannot drift, and a visitor reading main reads
-exactly the code `:stable` users run. A feature that is not ready stays in
-an unmerged PR to dev — that is the only holding-back mechanism.
+`edge` is the tested workshop. Every CI-green push auto-builds the official
+image for amd64 and arm64 and pushes it to `ghcr.io/diaberry/diaberry:edge`,
+so the `:edge` image mirrors the `edge` branch — the channel the maintainer's
+own install follows, so experiments hurt their author first. It moves when
+`dev` is ready:
+
+```sh
+git checkout edge && git merge --ff-only dev && git push
+```
+
+If `edge` got a commit of its own meanwhile, rebase first
+(`git checkout dev && git rebase edge`) and then merge as above.
+
+`main` is the shipped truth. Nothing is committed to it directly: the
+Promote workflow moves it forward to the tested edge commit, whole, so a
+visitor reading main reads exactly the code `:stable` users run. A feature
+that is not ready stays on `dev` or in an unmerged PR to `edge` — that is
+the only holding-back mechanism.
 
 To ship:
 
-1. Bump `VERSION` in the last commit you want shipped, and push to dev.
+1. Bump `VERSION` in the last commit you want shipped, and get it onto edge.
 2. Let CI go green; `:edge` publishes itself, and an edge-channel install
    picks it up overnight.
 3. When it has proven itself, run the **Promote** workflow (Actions →
    Promote → Run workflow, or `gh workflow run promote.yml`). It refuses
-   unless `:edge` was built from dev HEAD, tags `v<VERSION>`, fast-forwards
+   unless `:edge` was built from edge HEAD, tags `v<VERSION>`, fast-forwards
    main, and retags the very digest that ran on edge as `:<VERSION>` and
    `:stable` — a retag, never a rebuild, so stable is byte for byte what
    was tested. It then publishes the GitHub Release for the tag, notes
