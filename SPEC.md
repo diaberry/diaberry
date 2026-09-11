@@ -7,7 +7,7 @@ This document is the app's specification: architecture, schema, glucose math, th
 
 ## 1. Product summary & principles
 
-Diaberry is the simplest possible way for one person with diabetes to see their glucose data and get ready for a clinic consultation. It does not replace Nightscout — it **connects to** an existing Nightscout instance, polls readings and treatments every five minutes, and turns them into a diary, pattern insights, and clinic-grade AGP reports.
+Diaberry is the simplest possible way for one person with diabetes to see their glucose data and get ready for a clinic consultation. Since 2.0 it stands where a Nightscout would: in **Default mode** the user's AID uploads straight to it over the Nightscout API (§5.10) and follower apps read from it the same way (§5.11); in **Sidecar mode** it **connects to** an existing Nightscout instance instead, polls readings and treatments every five minutes, and never writes to it. Either way it turns the data into a diary, pattern insights, and clinic-grade AGP reports.
 
 **Deployment model:** each user runs their own instance on their own VPS (or home server). The app is designed for exactly **one account**. There is no multi-tenancy, no user administration, no sign-up for a second person.
 

@@ -1,8 +1,11 @@
 # Diaberry
 
-A self-hosted diabetes diary. It connects to your existing Nightscout, pulls
-readings, treatments and your loop's status every five minutes, and turns them
-into a diary, a set of patterns worth noticing, and clinic-grade reports.
+A self-hosted diabetes diary. Your looping app — Trio, Loop, AndroidAPS —
+uploads straight to it, the way it would to a Nightscout, and the apps your
+family use to follow you read from it the same way. If you already run a
+Nightscout, Diaberry can read that instead and never write to it. Either way it
+turns your readings, treatments and your loop's own numbers into a diary, a set
+of patterns worth noticing, and clinic-grade reports.
 
 It is built for **exactly one person on exactly one machine**. There is no
 sign-up for a second account, no multi-tenancy, and nothing leaves your server.
@@ -18,6 +21,7 @@ sign-up for a second account, no multi-tenancy, and nothing leaves your server.
 | **Therapy** | The settings your loop runs on, written down by hand, and a timeline of every change you have made to them. |
 | **Appointments** | A list of what you want to ask, and an archive of past visits with the numbers frozen as you brought them. |
 | **Reports** | A clinic summary or your full record, printed straight from the browser. The print stylesheet *is* the PDF. |
+| **Your data, your door** | Your loop uploads to Diaberry directly, or Diaberry reads the Nightscout you already have. Followers — a partner's phone, a wall display, a watch — get their own address and password and see what your loop sent. Nothing leaves your server unless you hand someone a link. |
 
 Glucose is stored in mg/dL and displayed in whichever unit you read. Every
 screen works on a phone; it installs as a PWA.
