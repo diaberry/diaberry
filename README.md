@@ -785,6 +785,14 @@ To ship:
    was tested. It then publishes the GitHub Release for the tag, notes
    generated from the commits since the last one, marked Latest.
 
+One GitHub quirk to know: the image build is triggered *by CI finishing*,
+and GitHub reads the rules for that kind of trigger from the default
+branch, `main` — not from the branch that was pushed. So a change to
+which branches build the image only takes effect after the next Promote
+lands it on main. Until then the build silently does not fire, and
+Promote refuses because `:edge` is stale. The one-time way through is to
+make `edge` the default branch, rerun CI, promote, and set main back.
+
 `:stable` is a promise, not a default: it means **safe to apply
 unattended**. Migrations run on boot and must stay forward-only, idempotent
 and free of manual steps — a release that needs a human is not a release
