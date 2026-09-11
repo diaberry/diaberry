@@ -9,7 +9,7 @@ records what real phones send us and what they do with what we answer.
 evidence.** Where the two disagree, this file is the observation and SPEC is the
 intent — and the serializers or `Beacon::Query` get fixed, in that order.
 
-## Status: Trio verified 2026-08-30, Loop, followers and AndroidAPS not yet
+## Status: Trio verified 2026-08-30, Zukka reading 2026-09-11; Loop, other followers and AndroidAPS not yet
 
 > **2026-09-01.** Two things in the paragraphs below have been overtaken and are
 > kept as the record rather than corrected in place: API v3 **is** served now,
@@ -436,6 +436,31 @@ new stored digest — the share token is already looked up by digest. That is
 option (b) of the three the plan listed, and it is now the one with evidence
 behind it.
 
+**Confirmed on the phone, 2026-09-11.** Zukka reads glucose from the root door.
+No server log was to hand, so the request lines are not recorded; what was
+recorded is the setup that failed and the one that worked, and that is the
+finding:
+
+- **Address:** Zukka keeps only the scheme and host. The `/b/<token>` path is
+  removed at the moment the URL is saved
+  (`SettingsViewNightscoutSettingsViewModel.swift`: *"make a clean URL with just
+  the scheme and host"*), so `https://<host>/b/<token>` and `https://<host>` are
+  the same setting.
+- **Password in the API_SECRET box: fails.** Zukka sends `sha1(API_SECRET)` in
+  the header, and a share token is only ever matched in the clear (§5.14), so
+  the key can never match there. This is what the first attempt today did, and
+  it is what our own invite page suggests — *"Often called the API secret, the
+  token, or the URI secret"* — which for this app is the one wrong box out of
+  three.
+- **Password in the Token box: works.** Zukka appends `?token=<share token>` to
+  every request, which is the root door's own scheme. Glucose arrived; the rest
+  of item 20 is still to check.
+- **One-paste shape exists.** The same URL handler pulls a `token` query
+  parameter out of a pasted address and fills the Token box with it, so
+  `https://<host>/?token=<share token>` would set both fields in one paste. Not
+  offered by the invite page as of this writing; GlucoseBar and nightguard need
+  the token in the path, so it would be a second address, not a replacement.
+
 ### The three follower apps, read in full
 
 Read from source on 2026-08-30/31, at `master`: `johandegraeve/xdripswift`
@@ -767,7 +792,9 @@ should now hold in Sidecar as well as in Default. Check it in both modes.
 
 - [x] **19.** Paste the address (and the password where a field is mandatory). Record every request the app makes (path, query, headers, `Accept`), whether it sent `api-secret`, `?token=`, or tried `/api/v2/authorization`.
       **GlucoseBar, 2026-08-30: failed.** It sends no `api-secret` and no `?token=`; it asks only for the v2 handshake and socket.io. **Zukka, 2026-08-30: failed differently** — it discards the path and asks `/api/v1/*` at the origin root with no credential at all, so every request is a 401 and the tenth locks the address. Both are written up below.
+      **Zukka, 2026-09-11: connected.** Address as the bare host (the path is dropped either way), the share token in Zukka's **Token** box, API_SECRET empty → `?token=` at the root, served (§5.14). The same token in the API_SECRET box fails, because Zukka hashes that box before sending. Written up in the Zukka section.
 - [ ] **20.** Glucose, delta, arrow and age appear within 5–15 minutes; IOB/COB where the app shows them; basal now; pump reservoir/battery; last loop time; temp target / override where shown; the profile's targets and units colour the app correctly (`status.json` `settings.units`/`thresholds`).
+      **Zukka, 2026-09-11: glucose arrived** through the root door. Delta, arrow, age, IOB/COB and colours not yet checked.
 - [ ] **21.** The row on Profile flips to *Since <date>* after the first fetch.
 - [ ] **22.** Turn the link off → the app stops updating on its next poll and shows its own stale state.
 - [ ] **23.** Open the invite on a second phone after the first revealed it → *This invite has already been used.*; on the first phone after 16 minutes → *This invite ran out.*

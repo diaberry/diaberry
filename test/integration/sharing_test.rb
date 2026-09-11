@@ -247,7 +247,7 @@ class SharingTest < ActionDispatch::IntegrationTest
     assert_select ".share-panel .share-field__label", text: "Password"
     assert_select ".share-panel .share-field__value", text: token
     assert_select ".share-panel .meta",
-                  text: "Often called the API secret, the token, or the URI secret."
+                  text: "Paste this in the box called Token. If the app only has an API secret box, use that instead."
   end
 
   test "the footer speaks about a device or a person" do
