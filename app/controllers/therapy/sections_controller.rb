@@ -6,8 +6,11 @@ module Therapy
   # install, so a section offers to confirm the lot in one tap rather than
   # making the user open twenty-three rows and press Save on each.
   #
-  # It writes **one** entry, not twenty-three: the timeline records what the
-  # user did, and what they did was confirm a section.
+  # It writes **nothing** to the timeline. It only exists before the start, and
+  # everything the user settled before the start is one line there: *"You
+  # wrote your settings down"*. Three sections confirmed in three taps used to
+  # be three lines above the origin on its own day, and the same-day warning
+  # counted them as changes (2026-09-10).
   class SectionsController < ApplicationController
     include TherapySheet
 
@@ -25,17 +28,11 @@ module Therapy
     # changed through the change sheet like any other.
     def confirm!(section)
       standing = @sheet.settings.where(key: section.rows.map(&:key), state: "default")
-      count = standing.count
-      return if count.zero?
+      return unless standing.exists?
 
-      Therapy::Sheet.transaction do
-        # `changed_on` stays nil: the user confirmed these values, they did not
-        # change them, so the sheet must not claim a date it does not have.
-        standing.update_all(state: "own", updated_at: Time.current)
-        @sheet.entries.create!(kind: "kept_defaults", setting_key: section.id,
-                               setting_name: section.name, count: count,
-                               changed_on: Current.today)
-      end
+      # `changed_on` stays nil: the user confirmed these values, they did not
+      # change them, so the sheet must not claim a date it does not have.
+      standing.update_all(state: "own", updated_at: Time.current)
     end
 
     def back_params

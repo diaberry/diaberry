@@ -1144,10 +1144,12 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_equal Date.current, Therapy::Sheet.current.started_on
   end
 
-  # What the first run actually is, start to finish.
-  test "a section confirmed before the start shows up above the origin after it" do
+  # What the first run actually is, start to finish: one dot, whatever was
+  # confirmed on the way there (2026-09-10).
+  test "a section confirmed before the start is part of the origin's one line" do
     visit therapy_path(section: "algo")
     click_on "Keep Trio's defaults for these 38"
+    assert_no_selector ".th-keep"
 
     sheet = Therapy::Sheet.current
     sheet.settings.where(key: sheet.tree.class_one_rows.map(&:key)).update_all(state: "own")
@@ -1156,14 +1158,11 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     click_on "Start tracking changes"
 
     within(".th-log") do
-      assert_selector ".th-entry__name", text: "Algorithm"
-      assert_selector ".th-entry__delta", text: "kept Trio's defaults for 38 settings"
+      assert_selector ".th-entry", count: 1
       assert_selector ".th-entry__name", text: "You wrote your settings down"
+      assert_no_text "Algorithm"
     end
-    # Both on today, so one dot — and the origin is the last line.
     assert_selector ".th-day", count: 1
-    assert_equal "You wrote your settings down",
-                 all(".th-entry__name").last.text
   end
 
   # After the start, a default row is changed through the sheet like any other

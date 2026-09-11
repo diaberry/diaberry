@@ -145,14 +145,14 @@ class Therapy::TimelineTest < ActiveSupport::TestCase
     assert_equal "written down as 3 U", timeline.days.sole.entries.sole.delta
   end
 
-  test "a section's kept defaults are one line that says how many" do
+  # Sheets started before 2026-09-11 carry one of these per section confirmed
+  # before the start. Everything before the start is the origin's one line.
+  test "a legacy kept-defaults entry is not a line" do
     log(key: "algo", name: "Algorithm", on: Date.current, kind: "kept_defaults", count: 23)
+    log(key: nil, name: nil, on: Date.current, kind: "origin")
 
-    entry = timeline.days.sole.entries.sole
-
-    assert_equal "Algorithm", entry.name
-    assert_equal "kept Trio's defaults for 23 settings", entry.delta
-    assert_empty entry.lines
+    assert_equal [ "You wrote your settings down" ],
+                 timeline.days.sole.entries.map(&:name)
   end
 
   test "the origin is a starting point, not a change" do
@@ -168,17 +168,15 @@ class Therapy::TimelineTest < ActiveSupport::TestCase
     assert_empty entry.lines
   end
 
-  # It is where the record starts, so a section's kept defaults written the
-  # same day sit above it.
+  # It is where the record starts, so a change made the same day sits above it.
   test "the origin is the last line of the whole timeline" do
-    log(key: "algo", name: "Algorithm", on: Date.new(2025, 12, 14),
-        kind: "kept_defaults", count: 23)
     log(key: nil, name: nil, on: Date.new(2025, 12, 14), kind: "origin")
+    log(key: "therapy/iob", name: "Max IOB", on: Date.new(2025, 12, 14), old: 3, new: 4)
     log(key: "a", name: "A", on: Date.new(2026, 1, 5), old: 1, new: 2)
 
     last_day = timeline.days.last
 
-    assert_equal [ "Algorithm", "You wrote your settings down" ],
+    assert_equal [ "Max IOB", "You wrote your settings down" ],
                  last_day.entries.map(&:name)
     assert last_day.entries.last.origin?
   end

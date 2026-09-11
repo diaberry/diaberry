@@ -1006,7 +1006,8 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_select ".th-entry__delta", 0
   end
 
-  test "a section's kept defaults are one line under its own name" do
+  # Written by sheets started before 2026-09-11; not a line any more (§8.11.6).
+  test "a legacy kept-defaults entry draws no line" do
     sign_in_running("trio")
     sheet = Therapy::Sheet.current
     sheet.update!(started_on: Current.today)
@@ -1015,8 +1016,8 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     get therapy_path
 
-    assert_select ".th-entry__name", text: "Algorithm"
-    assert_select ".th-entry__delta", text: "kept Trio's defaults for 23 settings"
+    assert_select ".th-entry__name", text: "Algorithm", count: 0
+    assert_select ".th-entry__delta", text: /kept Trio's defaults/, count: 0
   end
 
   test "a save lands in the timeline it wrote to" do
@@ -1601,7 +1602,9 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_select ".th-keep", 0
   end
 
-  test "keeping a section's defaults writes one entry, not one per row" do
+  # Everything settled before the start is the origin's one line, so confirming
+  # a section logs nothing of its own (2026-09-10).
+  test "keeping a section's defaults flips the rows and writes no entry" do
     sign_in_running("trio")
     travel_to Time.utc(2026, 9, 3, 12)
     sheet = Therapy::Sheet.current
@@ -1609,12 +1612,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     post therapy_section_keep_defaults_path("algo")
 
     assert_redirected_to therapy_path(length: 14, section: "algo")
-    entry = sheet.entries.sole
-    assert_equal "kept_defaults", entry.kind
-    assert_equal "Algorithm", entry.setting_name
-    assert_equal "algo", entry.setting_key
-    assert_equal 38, entry.count
-    assert_equal Date.new(2026, 9, 3), entry.changed_on
+    assert_equal 0, sheet.entries.count
 
     # Every one of them is the user's own now, and none claims a date it does
     # not have: they confirmed these values, they did not change them.
@@ -1640,27 +1638,46 @@ class TherapyTest < ActionDispatch::IntegrationTest
                  css_select(".th-section__count").map { it.text.strip }
   end
 
-  # The entry is written before the start, and simply not shown until the
-  # timeline opens (D4).
-  test "an entry written before the start is invisible until the timeline opens" do
+  # Three sections confirmed in three taps used to be three lines above the
+  # origin. The first run is one dot (2026-09-10).
+  test "the timeline opens with the origin as its only line" do
     sign_in_running("trio")
     sheet = Therapy::Sheet.current
 
     post therapy_section_keep_defaults_path("algo")
+    post therapy_section_keep_defaults_path("features")
+    post therapy_section_keep_defaults_path("devices")
     follow_redirect!
 
-    assert_equal 1, sheet.entries.count
     assert_select ".th-log", 0
 
     write_down_everything(sheet)
     post start_therapy_path
     follow_redirect!
 
-    assert_select ".th-log .th-entry__name", text: "Algorithm"
-    assert_select ".th-entry__delta", text: "kept Trio's defaults for 38 settings"
-    # The origin is the last line of the whole timeline.
-    assert_equal "You wrote your settings down",
-                 css_select(".th-day:last-of-type .th-entry__name").last.text
+    assert_select ".th-day", 1
+    assert_select ".th-log .th-entry", 1
+    assert_select ".th-log .th-entry__name", text: "You wrote your settings down"
+  end
+
+  # Sheets started before 2026-09-11 still carry one `kept_defaults` row per
+  # section confirmed. The timeline skips them, and the same-day warning does
+  # not count them.
+  test "a legacy kept-defaults entry is neither shown nor counted" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    write_down_everything(sheet)
+    post start_therapy_path
+    sheet.entries.create!(kind: "kept_defaults", setting_key: "algo", setting_name: "Algorithm",
+                          count: 38, changed_on: Date.current)
+
+    get therapy_path(section: "therapy", open: "therapy/iob")
+
+    assert_select ".th-log .th-entry", 1
+    assert_select ".th-entry__name", text: "Algorithm", count: 0
+    # The editor's same-day notices, rendered as data: no day carries one.
+    assert_equal "{}", css_select(".th-sheet-open").sole["data-therapy-editor-notices-value"]
+    assert_equal 0, sheet.entries.real_changes.count
   end
 
   # Once tracking has started, a default row is changed through the sheet like
@@ -1677,6 +1694,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     # And the endpoint refuses too.
     post therapy_section_keep_defaults_path("algo")
     assert_equal 1, sheet.entries.count, "only the origin"
+    assert_equal 0, sheet.entries.real_changes.count
     assert_equal 38, sheet.settings.where(key: sheet.tree.section("algo").rows.map(&:key))
                         .on_defaults.count
   end

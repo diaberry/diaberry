@@ -257,6 +257,17 @@ class DiaryTest < ActionDispatch::IntegrationTest
     assert_select ".page-title", text: "How my Trio is set up right now"
   end
 
+  # Tapping the tab you are already on reloaded and jumped the page, and there
+  # is nothing that tap could mean — so the current tab is not a link
+  # (2026-09-10).
+  test "the current tab is not a link" do
+    get diary_path
+
+    assert_select ".tabs a[aria-current=page]:not([href])", text: "Diary"
+    assert_select ".tabs a[href]", text: "Diary", count: 0
+    assert_select ".tabs a[href]", text: "Patterns"
+  end
+
   test "the Default-mode empty diary names the app" do
     UploadCredential.mint!(claimed: true)
     @user.update!(source_mode: "default", aid_app: "trio")

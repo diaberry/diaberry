@@ -55,14 +55,15 @@ class Therapy::ChangeTest < ActiveSupport::TestCase
     assert_equal 3, subject.new_data
   end
 
-  test "keeping a section's defaults is one entry that says how many" do
+  # No longer written; sheets started before 2026-09-11 still hold them.
+  test "a legacy kept-defaults entry is neither shown nor a real change" do
     subject = @sheet.entries.create!(kind: "kept_defaults", setting_key: "algo",
                                      setting_name: "Algorithm", count: 23,
                                      changed_on: Date.current)
 
     assert subject.kept_defaults?
-    assert_equal 23, subject.count
-    assert_nil subject.old_data
+    assert_not_includes @sheet.entries.shown, subject
+    assert_not_includes @sheet.entries.real_changes, subject
   end
 
   test "the origin entry is a starting point, not a change" do

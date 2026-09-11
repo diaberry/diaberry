@@ -64,7 +64,7 @@ module Therapy
 
     private
 
-    def entries = @entries ||= sheet.entries.to_a
+    def entries = @entries ||= sheet.entries.shown.to_a
 
     def build_days
       grouped = entries.group_by(&:changed_on).sort_by { |date, _| date }.reverse
@@ -89,7 +89,7 @@ module Therapy
 
     # Newest write first within a day, except the origin, which is always the
     # last line of the whole timeline: it is where the record starts, and a
-    # section's kept defaults written the same day sit above it.
+    # change made the same day sits above it.
     def ordered(rows)
       rows.partition { !it.origin? }.flatten
     end
@@ -116,8 +116,6 @@ module Therapy
     # The one line beside the name.
     def delta_for(change)
       return nil if change.origin?
-      # One entry for a whole section's worth of defaults, not one per row.
-      return "kept #{sheet.label}'s defaults for #{change.count} settings" if change.kept_defaults?
       # "Switched from Trio to Loop" is the whole of what it says.
       return nil if change.kind == "app_switched"
 
@@ -130,7 +128,7 @@ module Therapy
 
     def lines_for(change)
       row = row_for(change)
-      return [] if row.nil? || change.origin? || change.kept_defaults?
+      return [] if row.nil? || change.origin?
 
       Diff.lines(row, change.old_data, change.new_data, units: units)
     end

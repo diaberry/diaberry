@@ -221,7 +221,7 @@ body{
   transition:var(--transition-hover);
 }
 .tabs a:hover{color:var(--ink-800)}
-.tabs a[aria-current="page"]{color:var(--ink-900);border-bottom-color:var(--green-500)}
+.tabs a[aria-current="page"]{color:var(--ink-900);border-bottom-color:var(--green-500);cursor:default}
 .tabs-fade{
   display:none;position:absolute;top:0;right:0;width:64px;height:40px;
   pointer-events:none;

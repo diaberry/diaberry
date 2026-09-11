@@ -1,5 +1,10 @@
 <%# Diary · Patterns · Therapy · Appointments · Reports. `active` is a symbol.
 
+    The tab you are on has no `href`: an anchor without one is not a link, so
+    it takes no click, no focus and no Turbo visit. Tapping the tab you are
+    already on reloaded the page and jumped it — there is nothing that tap
+    could mean (2026-09-10).
+
     Therapy is skipped when no AID app is known — Sidecar mode, where Diaberry
     never learns what is behind the Nightscout it reads, so there is nothing
     honest to keep a settings sheet of (SPEC §7.2, §8.11). %>
@@ -9,8 +14,11 @@
       <nav class="tabs" aria-label="Sections">
         <% Diaberry::TABS.each do |tab| %>
           <% next if tab[:key] == :therapy && Current.user&.aid_app.blank? %>
-          <%= link_to tab[:label], send(tab[:path], window_params),
-                aria: { current: ("page" if active == tab[:key]) } %>
+          <% if active == tab[:key] %>
+            <%= content_tag :a, tab[:label], aria: { current: "page" } %>
+          <% else %>
+            <%= link_to tab[:label], send(tab[:path], window_params) %>
+          <% end %>
         <% end %>
       </nav>
     </div>

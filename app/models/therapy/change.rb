@@ -21,8 +21,9 @@ module Therapy
     # `written_down` — the first time a blank row got a value, after tracking
     #                  began. Filling a blank *before* the start writes nothing.
     # `origin` — "You wrote your settings down", the day tracking began.
-    # `kept_defaults` — one entry for a whole section's worth of defaults the
-    #                   user confirmed in a single tap, not one per row.
+    # `kept_defaults` — **no longer written.** One entry per section confirmed
+    #                   before the start; sheets started before 2026-09-11
+    #                   still hold them, and the timeline skips them (§8.11.6).
     # `app_switched` — "Switched from Trio to Loop", in the new sheet's log.
     KINDS = %w[change written_down origin kept_defaults app_switched].freeze
 
@@ -42,8 +43,12 @@ module Therapy
     scope :newest_first, -> { order(changed_on: :desc, id: :desc) }
     scope :on_day, ->(date) { where(changed_on: date) }
     # What the same-day warning counts. The origin is not a change the user
-    # made, so it never triggers "you changed something today".
-    scope :real_changes, -> { where.not(kind: "origin") }
+    # made, so it never triggers "you changed something today" — and neither
+    # is a section's defaults kept before the start.
+    scope :real_changes, -> { where.not(kind: %w[origin kept_defaults]) }
+    # What the timeline shows. Everything settled before the start is the
+    # origin's one line, so a legacy `kept_defaults` entry adds nothing to it.
+    scope :shown, -> { where.not(kind: "kept_defaults") }
 
     def origin? = kind == "origin"
     def kept_defaults? = kind == "kept_defaults"
