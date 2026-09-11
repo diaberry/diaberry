@@ -1107,8 +1107,9 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_equal 38, Therapy::Sheet.current.settings
                        .where(key: Therapy::Tree.for("trio").section("algo").rows.map(&:key))
                        .own.count
-    # One entry, not thirty-eight — and not shown until the timeline opens.
-    assert_equal 1, Therapy::Sheet.current.entries.count
+    # And nothing in the log: everything settled before the start is what the
+    # origin's one line will say (2026-09-10).
+    assert_equal 0, Therapy::Sheet.current.entries.count
     assert_no_selector ".th-log"
   end
 
