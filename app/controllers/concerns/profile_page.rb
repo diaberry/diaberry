@@ -26,6 +26,25 @@ module ProfilePage
     # The plaintext exists only in the response that minted or rotated it, and
     # this is where it is read (SPEC §6.6).
     @upload_password = flash[:upload_password]
+    load_setup_link
+  end
+
+  # "Set it up from another device" in the Manage panel (SPEC §8.8.4). A live
+  # `upload_setup` link — one nobody has opened, still within its week — has its
+  # token on the row, so the URL is rebuilt on any GET; the wizard's precedent.
+  # With none, a link is minted from the plaintext only the response that
+  # rotated the password carries. With neither there is nothing to hand over,
+  # and the panel says so instead of showing a code.
+  def load_setup_link
+    @setup_view = params[:self].presence_in(%w[qr link])
+    return if @setup_view.nil? || !Current.user.default_mode?
+
+    link = RevealLink.where(kind: "upload_setup").unrevealed.where(expires_at: Time.current..).first
+    if link.nil? && @upload_password.present?
+      link = RevealLink.mint!(kind: "upload_setup", secret: @upload_password,
+                              app_label: Current.user.aid_label).first
+    end
+    @setup_link = link&.url
   end
 
   # The panel that shows an address or an invite. The plaintext token lives on

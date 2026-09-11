@@ -341,6 +341,31 @@ class ManagingProfileTest < ApplicationSystemTestCase
                     "switching mode moved the page"
   end
 
+  # A new phone: the wizard's other-device panel, from the Manage panel, for the
+  # person who already has an AID connected and otherwise had to message the
+  # address and the password to themselves (2026-09-11).
+  test "the Manage panel sets a replacement phone up with a code" do
+    default_mode
+
+    visit profile_path(manage: 1)
+    click_on "Set it up from another device"
+
+    assert_selector ".selflink--ask", text: /makes a new one/
+    assert_no_selector ".source-field__label", text: "Password"
+    click_on "Make a new password"
+
+    assert_selector "svg.connect-qr"
+    assert_text "This carries a new password."
+    assert_selector ".source__panel", visible: true
+
+    choose "Send a link", allow_label_click: true
+    assert_selector ".selflink__pane[data-pane='link'] .connect-field__value", visible: true, text: %r{/s/}
+
+    click_on "Hide this"
+    assert_selector ".source-field__label", text: "Password"
+    assert_no_selector ".selflink"
+  end
+
   # The same expansion as the Therapy sheet and the desk's last visit
   # (SPEC §7.3): what Manage opens grows into place, and collapses on the way
   # out rather than vanishing.

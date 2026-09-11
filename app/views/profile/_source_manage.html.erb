@@ -13,6 +13,31 @@
   <% end %>
 
   <% if Current.user.default_mode? %>
+    <%# A new phone. The wizard's "Set it up from another device" (§8.1 item 6),
+        here for the person who already has an AID connected and has to do it
+        again — who otherwise had to message the address and the password to
+        themselves (2026-09-11). While it is open it takes the place of
+        the two fields, the way it does on the wizard. %>
+    <% if setup_view.present? && setup_link.present? %>
+      <%= render "shared/setup_link_panel", setup_link: setup_link, subject: Current.user.aid_name,
+            view: setup_view, hide_path: profile_path(manage: 1),
+            note: (password.present? && "This carries a new password. Nothing uploads until it is in your app.") %>
+    <% elsif setup_view.present? %>
+      <%# Nothing to hand over: the password is not stored (SPEC §6.6), and no
+          live link carries it. Only a new one can go in the code, and that
+          stops the phone that has the old one — which is fine when that phone
+          is the one being replaced, and worth saying when it is not. %>
+      <div class="connect-field__head">
+        <span class="spacer"></span>
+        <%= link_to "Hide this", profile_path(manage: 1), class: "link-button" %>
+      </div>
+      <div class="tint-panel selflink selflink--ask">
+        <span class="meta">Your password isn't kept here, so this makes a new one and puts it in the code. The phone that has the old one stops uploading until the new password is in it — fine if that phone is the one you're replacing.</span>
+        <%= button_to "Make a new password", upload_credential_path, method: :patch,
+              params: { self: setup_view }, class: "pill pill--sm pill--danger",
+              form_class: "selflink__form" %>
+      </div>
+    <% else %>
     <div class="source-field">
       <span class="source-field__label">Address</span>
       <span class="source__value"><%= UploadCredential.address %></span>
@@ -21,6 +46,10 @@
         <button type="button" class="pill pill--sm" data-action="copy#copy">
           <span data-copy-target="label">Copy</span>
         </button>
+        <% if credential.present? %>
+          <%= link_to "Set it up from another device", profile_path(manage: 1, self: "qr"),
+                class: "link-button source-field__selflink" %>
+        <% end %>
       </div>
     </div>
 
@@ -91,6 +120,7 @@
         <span class="field-error source-field__note">This is a new password. Nothing uploads until it is in your app.</span>
       <% end %>
     </div>
+    <% end %>
 
     <div class="row row-wrap source__apps">
       <% User::AID_APPS.each do |app| %>

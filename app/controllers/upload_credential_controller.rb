@@ -32,7 +32,10 @@ class UploadCredentialController < ApplicationController
 
   private
 
+  # `self` rides along so a rotation asked for by the other-device panel comes
+  # back with that panel open, and the plaintext goes into the code (§8.8.4).
   def reveal(password)
-    redirect_to profile_path(manage: 1), flash: { upload_password: password }
+    redirect_to profile_path(manage: 1, self: params[:self].presence_in(%w[qr link])),
+                flash: { upload_password: password }
   end
 end

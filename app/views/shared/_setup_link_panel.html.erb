@@ -1,0 +1,58 @@
+<%# The other-device panel: the address and the password in a form another
+    device can read, as a QR code or a link to message to yourself. One partial
+    for both places it opens — the wizard's connect step (SPEC §8.1 item 6) and
+    the profile's Manage panel, for the phone you replaced (SPEC §8.8.4). The
+    code carries the `/s/` link, never the credentials themselves: a `/s/` link
+    is spent the moment it is opened, where a code holding the password would
+    be a working key for as long as the password lived (§8.10's ruling).
+    Locals: setup_link, subject (the app's name), view ("qr" or "link"),
+    hide_path, and an optional note under the panel. %>
+<%# The same corner as the link that opened it. %>
+<div class="connect-field__head">
+  <span class="spacer"></span>
+  <%= link_to "Hide this", hide_path, class: "link-button" %>
+</div>
+
+<div class="tint-panel selflink" data-controller="switcher">
+  <%# Two tabs in a white pill, the chosen one filled with the panel's own
+      tint rather than the app's green: on a tinted panel the green pill
+      reads as the thing to press, and neither of these is (the design's
+      `qrTabBg`). %>
+  <div class="connect-tabs">
+    <%= radio_button_tag "self_link_view", "qr", view != "link",
+          class: "visually-hidden", id: "self-qr",
+          data: { action: "switcher#pick" } %>
+    <label for="self-qr">Scan a code</label>
+    <%= radio_button_tag "self_link_view", "link", view == "link",
+          class: "visually-hidden", id: "self-link",
+          data: { action: "switcher#pick" } %>
+    <label for="self-link">Send a link</label>
+  </div>
+
+  <div class="selflink__pane" data-switcher-target="pane" data-pane="qr">
+    <% qr = Install::QrCode.for(setup_link) %>
+    <svg class="connect-qr" width="188" height="188"
+         viewBox="0 0 <%= qr.size %> <%= qr.size %>" shape-rendering="crispEdges"
+         role="img" aria-label="A QR code that sets up <%= subject %>">
+      <rect width="<%= qr.size %>" height="<%= qr.size %>" fill="var(--white)"/>
+      <path d="<%= qr.path %>" fill="var(--ink-800)"/>
+    </svg>
+    <span class="meta">Point the other device's camera at this. It carries the address and the password together.</span>
+  </div>
+
+  <div class="selflink__pane" data-switcher-target="pane" data-pane="link">
+    <%# White, not tint: this box sits *on* the tinted panel. %>
+    <div class="connect-field__box connect-field__box--on-tint"
+         data-controller="copy" data-copy-text-value="<%= setup_link %>">
+      <span class="connect-field__value"><%= setup_link.sub(%r{\Ahttps?://}, "") %></span>
+      <button type="button" class="pill pill--sm" data-action="copy#copy">
+        <span data-copy-target="label">Copy</span>
+      </button>
+    </div>
+    <span class="meta">Message this to yourself. Opening it on the other device shows the address and the password there, so you never type either one.</span>
+  </div>
+
+  <% if local_assigns[:note].present? %>
+    <span class="field-error selflink__note"><%= note %></span>
+  <% end %>
+</div>

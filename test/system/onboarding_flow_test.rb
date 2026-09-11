@@ -392,7 +392,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
 
     watch_the_ring
     click_on "Set it up from another device"
-    assert_selector ".onboard__selflink"
+    assert_selector ".selflink"
     sleep 1
 
     assert_equal 1, page.evaluate_script("window.__ring").uniq.length,

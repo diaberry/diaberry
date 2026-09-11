@@ -111,6 +111,88 @@ class SourceCardTest < ActionDispatch::IntegrationTest
     assert_select "[data-action*='reveal#show']", count: 0
   end
 
+  # ---- set it up from another device (SPEC §8.8.4) -----------------------
+
+  test "Manage offers to set the app up from another device" do
+    default_mode
+
+    get profile_path(manage: 1)
+
+    assert_select "a.source-field__selflink[href=?]", profile_path(manage: 1, self: "qr"),
+                  text: "Set it up from another device"
+    assert_select ".selflink", false
+  end
+
+  test "with nothing to hand over the panel asks for a new password instead of showing a code" do
+    default_mode
+
+    get profile_path(manage: 1, self: "qr")
+
+    assert_select ".selflink--ask", text: /makes a new one/
+    assert_select ".selflink--ask form[action=?]", upload_credential_path do
+      assert_select "input[name=self][value=qr]"
+      assert_select "button", text: "Make a new password"
+    end
+    assert_select "svg.connect-qr", false
+    assert_select ".source-field__label", false, "the fields step aside"
+    assert_select "a", text: "Hide this"
+    assert_nil RevealLink.find_by(kind: "upload_setup"), "nothing is minted without a password to carry"
+  end
+
+  test "making the new password comes back with the code, which opens on the new password" do
+    old = default_mode
+
+    patch upload_credential_path, params: { self: "qr" }
+    assert_redirected_to profile_path(manage: 1, self: "qr")
+    follow_redirect!
+
+    link = RevealLink.find_by(kind: "upload_setup")
+    assert link.present?
+    assert_select "svg.connect-qr[aria-label=?]", "A QR code that sets up Trio"
+    assert_select ".connect-field__value", text: link.url.sub(%r{\Ahttps?://}, "")
+    assert_select ".selflink__note", text: "This carries a new password. Nothing uploads until it is in your app."
+    assert UploadCredential.authenticate_token(link.password).present?, "the link opens the door"
+    assert_nil UploadCredential.authenticate_token(old), "and the old password does not"
+  end
+
+  test "a link nobody has opened is shown again without another password" do
+    default_mode
+    patch upload_credential_path, params: { self: "qr" }
+    follow_redirect!
+    link = RevealLink.find_by(kind: "upload_setup")
+
+    get profile_path(manage: 1, self: "link")
+
+    assert_select "svg.connect-qr"
+    assert_select ".connect-field__value", text: link.url.sub(%r{\Ahttps?://}, "")
+    assert_select ".selflink--ask", false
+    assert_select ".selflink__note", false, "no new password, no warning about one"
+    assert_equal 1, RevealLink.where(kind: "upload_setup").count
+  end
+
+  test "rotating the password retires every setup link that carried the old one" do
+    default_mode
+    patch upload_credential_path, params: { self: "qr" }
+    follow_redirect!
+    stale = RevealLink.find_by(kind: "upload_setup")
+
+    patch upload_credential_path
+    follow_redirect!
+
+    assert_nil RevealLink.find_by(id: stale.id)
+    assert_select ".selflink", false, "rotating from the field does not open the panel"
+  end
+
+  test "Sidecar has no other device to set up" do
+    @user.create_nightscout_connection!(url: "https://mia-cgm.example.com",
+                                        api_secret: "secret", status: "ok")
+
+    get profile_path(manage: 1, self: "qr")
+
+    assert_select ".selflink", false
+    assert_select "a", text: "Set it up from another device", count: 0
+  end
+
   test "rotating refuses the old password at the model" do
     old = default_mode
 

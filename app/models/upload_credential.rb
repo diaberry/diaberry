@@ -22,6 +22,7 @@ class UploadCredential < ApplicationRecord
     # (SPEC §8.1); the row is pending until onboarding claims it.
     def mint!(claimed: User.exists?)
       where(claimed_at: nil).destroy_all
+      retire_setup_links
       plaintext = Beacon::Secret.password
       [ create!(password: plaintext, claimed_at: (Time.current if claimed)), plaintext ]
     end
@@ -50,6 +51,11 @@ class UploadCredential < ApplicationRecord
     # Where an AID is told to upload: this instance's own origin, because in
     # Default mode Diaberry *is* the Nightscout the app is configured with.
     def address = Diaberry.origin
+
+    # A setup link is the password in another form (SPEC §3.16): one minted
+    # for the password that is going carries a key that no longer opens the
+    # door, and the page it opens would hand a phone a dead password.
+    def retire_setup_links = RevealLink.where(kind: "upload_setup").destroy_all
   end
 
   # The only way a password gets onto the row, and it does not get onto the row:
@@ -68,7 +74,10 @@ class UploadCredential < ApplicationRecord
   # one would be refused at the door however fresh it was (§5.10).
   def rotate!
     plaintext = Beacon::Secret.password
-    update!(password: plaintext, rotated_at: Time.current, claimed_at: claimed_at || Time.current)
+    transaction do
+      self.class.retire_setup_links
+      update!(password: plaintext, rotated_at: Time.current, claimed_at: claimed_at || Time.current)
+    end
     plaintext
   end
 

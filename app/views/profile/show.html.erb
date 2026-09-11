@@ -33,6 +33,7 @@
       <%= render "profile/source", source: @source, connection: @connection,
             error: @connection_error, backfill: @backfill, holdings: @holdings,
             credential: @credential, password: @upload_password,
+            setup_view: @setup_view, setup_link: @setup_link,
             open: params[:manage].present? || @connection_error.present? %>
       <%= render "profile/units", user: Current.user %>
       <%= render "profile/carbs", user: Current.user %>

@@ -1360,9 +1360,17 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
    footer where it sits at the end. */
 .onboard__empty-form{display:contents}
 
-.onboard__selflink{
+/* The other-device panel: the wizard's connect step and the profile's Manage
+   panel draw the same one (shared/_setup_link_panel). */
+.selflink{
   display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px;
 }
+/* Before there is anything to put in a code: one sentence and the button that
+   makes the new password. From the left, like a paragraph. */
+.selflink--ask{align-items:flex-start;gap:12px}
+.selflink--ask .meta{max-width:60ch}
+.selflink__form{display:inline-flex}
+.selflink__note{align-self:flex-start}
 /* Two tabs in a white pill. The chosen one takes the panel's own tint rather
    than the app's green: neither tab is the thing to press, and a green pill on
    a tinted panel says it is. */
@@ -1380,17 +1388,17 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   background:var(--white);border-radius:var(--radius-sm);padding:6px;box-sizing:content-box;
 }
 /* Which pane shows is a CSS question, not a JavaScript one. */
-.onboard__pane{display:none;width:100%}
-.onboard__selflink:has(#self-qr:checked) .onboard__pane[data-pane="qr"],
-.onboard__selflink:has(#self-link:checked) .onboard__pane[data-pane="link"]{
+.selflink__pane{display:none;width:100%}
+.selflink:has(#self-qr:checked) .selflink__pane[data-pane="qr"],
+.selflink:has(#self-link:checked) .selflink__pane[data-pane="link"]{
   display:flex;flex-direction:column;gap:10px;
 }
 /* The code is centred under its tabs and its caption sits under the code; the
    link is a full-width field and reads from the left, like every other field
    on the wizard. */
-.onboard__pane[data-pane="qr"]{align-items:center;text-align:center}
-.onboard__pane[data-pane="qr"] .meta{max-width:44ch}
-.onboard__pane[data-pane="link"]{align-items:flex-start}
+.selflink__pane[data-pane="qr"]{align-items:center;text-align:center}
+.selflink__pane[data-pane="qr"] .meta{max-width:44ch}
+.selflink__pane[data-pane="link"]{align-items:flex-start}
 
 /* The setup screen's gradient field. Two blurred layers of soft circles,
    transcribed from the design one rule per circle: the blur, the layer count

@@ -814,7 +814,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
     assert_select ".connect-field__label", text: "Address"
     assert_select "turbo-frame#first-reading"
-    assert_select ".onboard__selflink", false
+    assert_select ".selflink", false
     assert_select "a", text: "Set it up from another device"
     assert_nil RevealLink.find_by(kind: "upload_setup"), "nothing is minted until it is wanted"
   end
@@ -824,7 +824,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
     get onboarding_path(step: "connect", self: "qr")
 
-    assert_select ".onboard__selflink"
+    assert_select ".selflink"
     assert_select ".connect-field__label", false, "the credentials step aside"
     assert_select "turbo-frame#first-reading", false, "and so does the waiting line"
     assert_select "a", text: "Hide this"

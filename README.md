@@ -277,6 +277,12 @@ token, and **turn Use WebSockets off** — Diaberry has no websocket channel, an
 with the setting on AAPS will not fall back to plain HTTP. Tell us how it goes;
 that is what turns the card back on.
 
+**Changed phones?** In **Profile → Where my data comes from → Manage**, *Set it
+up from another device* turns the address and the password into a QR code or a
+link, the same way the setup wizard does. Your password is never stored, so this
+makes a new one and puts it in the code: the old phone stops uploading the
+moment you press it, and the new one takes over once the code is scanned.
+
 **Sidecar** reads a Nightscout you already run, every five minutes, and never
 writes a thing to it. It is the way to try Diaberry without changing anything:
 your setup keeps working exactly as it does now.

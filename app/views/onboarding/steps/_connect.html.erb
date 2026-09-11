@@ -61,52 +61,8 @@
     <% end %>
 
     <% if setup_link.present? %>
-      <%# The same corner as the link that opened it. %>
-      <div class="connect-field__head">
-        <span class="spacer"></span>
-        <%= link_to "Hide this", onboarding_path(step: "connect"), class: "link-button" %>
-      </div>
-
-      <div class="tint-panel onboard__selflink" data-controller="switcher">
-        <%# Two tabs in a white pill, the chosen one filled with the panel's own
-            tint rather than the app's green: on a tinted panel the green pill
-            reads as the thing to press, and neither of these is (the design's
-            `qrTabBg`). %>
-        <div class="connect-tabs">
-          <%= radio_button_tag "self_link_view", "qr", params[:self] != "link",
-                class: "visually-hidden", id: "self-qr",
-                data: { action: "switcher#pick" } %>
-          <label for="self-qr">Scan a code</label>
-          <%= radio_button_tag "self_link_view", "link", params[:self] == "link",
-                class: "visually-hidden", id: "self-link",
-                data: { action: "switcher#pick" } %>
-          <label for="self-link">Send a link</label>
-        </div>
-
-        <div class="onboard__pane" data-switcher-target="pane" data-pane="qr">
-          <% qr = Install::QrCode.for(setup_link) %>
-          <svg class="connect-qr" width="188" height="188"
-               viewBox="0 0 <%= qr.size %> <%= qr.size %>" shape-rendering="crispEdges"
-               role="img" aria-label="A QR code that sets up <%= state.aid_name %>">
-            <rect width="<%= qr.size %>" height="<%= qr.size %>" fill="var(--white)"/>
-            <path d="<%= qr.path %>" fill="var(--ink-800)"/>
-          </svg>
-          <span class="meta">Point the other device's camera at this. It carries the address and the password together.</span>
-        </div>
-
-        <div class="onboard__pane" data-switcher-target="pane" data-pane="link">
-          <%# White, not tint: this box sits *on* the tinted panel. %>
-          <div class="connect-field__box connect-field__box--on-tint"
-               data-controller="copy" data-copy-text-value="<%= setup_link %>">
-            <span class="connect-field__value"><%= setup_link.sub(%r{\Ahttps?://}, "") %></span>
-            <button type="button" class="pill pill--sm" data-action="copy#copy">
-              <span data-copy-target="label">Copy</span>
-            </button>
-          </div>
-          <span class="meta">Message this to yourself. Opening it on the other device shows the address and the password there, so you never type either one.</span>
-        </div>
-      </div>
-
+      <%= render "shared/setup_link_panel", setup_link: setup_link, subject: state.aid_name,
+            view: params[:self], hide_path: onboarding_path(step: "connect") %>
     <% end %>
   </div>
 <% else %>
