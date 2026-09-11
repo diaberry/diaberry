@@ -9,7 +9,7 @@ records what real phones send us and what they do with what we answer.
 evidence.** Where the two disagree, this file is the observation and SPEC is the
 intent — and the serializers or `Beacon::Query` get fixed, in that order.
 
-## Status: Trio verified 2026-08-30, Zukka reading 2026-09-11; Loop, other followers and AndroidAPS not yet
+## Status: Trio verified 2026-08-30, Zukka verified 2026-09-11; Loop, other followers and AndroidAPS not yet
 
 > **2026-09-01.** Two things in the paragraphs below have been overtaken and are
 > kept as the record rather than corrected in place: API v3 **is** served now,
@@ -461,6 +461,66 @@ finding:
   offered by the invite page as of this writing; GlucoseBar and nightguard need
   the token in the path, so it would be a second address, not a replacement.
 
+**Full run on the dev rig, 2026-09-11 13:24–14:02** (`bin/rails server`,
+`tailscale serve` → `https://<host>.ts.net`, Puma log at `debug`). Trio 0.8.4
+uploading in Default mode, Zukka on a second phone, both on the tailnet.
+
+```
+13:24:48  wizard mints the upload password; Trio claims it
+13:30:42  POST /api/v1/devicestatus.json                                 → 200   (two per cycle, every cycle)
+13:38:12  POST /shares  (a device share for Zukka)
+13:39:27  GET /api/v1/{devicestatus,profile,treatments}?token=<typo>     → 401 ×3
+13:39:42  GET /api/v1/{devicestatus,profile,treatments}?token=<share>    → 200 ×3
+13:39:58  DELETE /shares/26  (by hand, to see what happens)
+13:41:52  GET /api/v1/{devicestatus,profile,treatments}?token=<deleted>  → 401   (every poll from here)
+13:49:49  new share; Zukka still holding the old token                   → 401
+13:50:10  GET /api/v1/devicestatus?token=<new share>                     → 200
+13:50:14  GET /api/v1/status.json   (no credential, see below)           → 401
+```
+
+What it settles:
+
+- **Items 20 and 21, ticked for Zukka.** IOB, COB, pump battery and uploader
+  battery appeared on the phone from the first successful poll. The eight
+  documents in the ring buffer at 14:02 were pulled and run through Zukka's own
+  `NightscoutDeviceStatusResponse` decoder (compiled from source): every field
+  decodes — `suggested.IOB` −0.284, `COB` 0, `pump.battery.percent` 100,
+  `uploader.battery` 20. The share row read *Since 11 Sep 2026* after the
+  first 200 (`first_fetched_at` 11:50:10 UTC).
+- **Item 22, observed from the server side.** A deleted share is refused on
+  the app's very next poll, ~2 minutes later; nothing is cached on our side.
+  What Zukka's screen did afterwards was not recorded — it keeps showing the
+  last numbers it fetched, and hides IOB/COB/battery once the newest document
+  it holds is older than **17 minutes** (`ConstantsHomeView.loopShowNoDataAfterMinutes`).
+- **Zukka fetches status only when it syncs**, not on a timer of its own: one
+  fetch at 13:50:10 and none in the following twelve minutes with the phone
+  idle. Its home screen shows the *reading's* age, not the loop's — so
+  "glucose fine, minutes ticking, no IOB" is what a stale or absent
+  devicestatus looks like from the phone, and is the picture reported against
+  the hosted server on 09-10/11 while Trio's loop was switched off. No log
+  from that server was kept, so that is the best-supported reading, not a
+  measurement.
+- **Zukka probes `/api/v1/status.json` with no credential**, once a minute
+  while its Nightscout settings screen is open
+  (`FollowerServiceStatusMonitor.swift`, `Timer … 60`). Nightscout answers
+  that path publicly; Diaberry answers `401`, Zukka decodes that as
+  *fetch error* in its service-status line, and **each probe costs the
+  address one of its ten strikes a minute** (`refuse` → `FailureCounter.hit!`,
+  regardless of whether a credential was offered). One a minute cannot lock
+  anything on its own; combined with a stale token it is three of the ten.
+  Whether to answer an anonymous `status.json` the way Nightscout does is a
+  decision, not a bug — see `docs/2.0/DECISIONS.md`.
+- **The lockout is per address, and a household is one address.** Trio and
+  Zukka were two tailnet IPs here; behind a home router at a hosted install
+  they would be one, and ten follower refusals in a minute would answer the
+  AID's uploads `429` too. Not observed — the two phones had different
+  addresses — but it follows from `refuse_a_flood` keying on `remote_ip`.
+- **A second follower read share 25 over v3 at 13:33–13:36**: the
+  `/b/<token>/api/v2/authorization/request` handshake followed by
+  `/b/<token>/api/v3/{entries,devicestatus}` with `fields=` and
+  `sort$desc=`, all `200` — the GlucoseBar pattern from 08-30, served end to
+  end this time. Which app it was is not recorded.
+
 ### The three follower apps, read in full
 
 Read from source on 2026-08-30/31, at `master`: `johandegraeve/xdripswift`
@@ -794,9 +854,11 @@ should now hold in Sidecar as well as in Default. Check it in both modes.
       **GlucoseBar, 2026-08-30: failed.** It sends no `api-secret` and no `?token=`; it asks only for the v2 handshake and socket.io. **Zukka, 2026-08-30: failed differently** — it discards the path and asks `/api/v1/*` at the origin root with no credential at all, so every request is a 401 and the tenth locks the address. Both are written up below.
       **Zukka, 2026-09-11: connected.** Address as the bare host (the path is dropped either way), the share token in Zukka's **Token** box, API_SECRET empty → `?token=` at the root, served (§5.14). The same token in the API_SECRET box fails, because Zukka hashes that box before sending. Written up in the Zukka section.
 - [ ] **20.** Glucose, delta, arrow and age appear within 5–15 minutes; IOB/COB where the app shows them; basal now; pump reservoir/battery; last loop time; temp target / override where shown; the profile's targets and units colour the app correctly (`status.json` `settings.units`/`thresholds`).
-      **Zukka, 2026-09-11: glucose arrived** through the root door. Delta, arrow, age, IOB/COB and colours not yet checked.
-- [ ] **21.** The row on Profile flips to *Since <date>* after the first fetch.
+      **Zukka, 2026-09-11 (dev rig): IOB, COB, pump battery and uploader battery shown**, from the first successful poll; reservoir is a dash because Trio reports an Omnipod with the `0xDEADBEEF` placeholder and no `pump.manufacturer`, which Zukka would show as a dash against Nightscout too. Colours/thresholds not checked — Zukka never receives `status.json` (it asks without a credential, see the Zukka section).
+- [x] **21.** The row on Profile flips to *Since <date>* after the first fetch.
+      **Zukka, 2026-09-11: *Since 11 Sep 2026*** after the first 200; `first_fetched_at` set on the response actually served, not on the 401s before it.
 - [ ] **22.** Turn the link off → the app stops updating on its next poll and shows its own stale state.
+      **Zukka, 2026-09-11: server half seen** — a share deleted at 13:39:58 was refused on the next poll at 13:41:52 and every one after. The phone's screen was not recorded; Zukka hides IOB/COB/battery 17 minutes after the newest document it holds.
 - [ ] **23.** Open the invite on a second phone after the first revealed it → *This invite has already been used.*; on the first phone after 16 minutes → *This invite ran out.*
 - [x] **24.** Record which apps **discard the `/b/<token>` path** and hit `/api/v1/*` at the root (401) — NightscoutKit-based followers (LoopFollow, LoopCaregiver) are expected to; this decides whether a host-based token is ever worth building.
       **GlucoseBar, 2026-08-30: partly** — it polled `/socket.io/` at the origin root 63 times but kept the path for everything else. **Zukka, 2026-08-30: completely** — it is the 401 case this check anticipated, confirmed from `xdripswift`'s source: the endpoint is built from host and scheme only and the path is a constant.
