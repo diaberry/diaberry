@@ -1,7 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
   <head><%= render "shared/head" %></head>
-  <body data-print="root">
+  <%# Nothing transitions while the viewport is changing size: a zoom moves the
+      page under the pointer and every hover transition it passes starts at
+      once, which is what makes a zoom look broken rather than slow (§7.3). %>
+  <body data-print="root" data-controller="hold-still">
     <div class="shell <%= content_for :shell_class %>" data-print="shell">
       <%= render "shared/app_header" %>
       <%= render "shared/status_line" %>

@@ -1532,6 +1532,44 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     travel_back
   end
 
+  # A zoom is a resize, and a resize moves the layout under a pointer that has
+  # not moved: the row that was hovered is somewhere else now, the row under the
+  # pointer now was not before, and both of their backgrounds start travelling
+  # in the same frame — while the browser scales the old raster over the top of
+  # a layout it has not finished redoing. Two rows lit at once, at two different
+  # widths (user report: "when you zoom out card is stuck for like a few ms").
+  #
+  # Read in one round trip so there is no race with the tenth of a second: the
+  # listener runs inside `dispatchEvent`, so the style is already off by the
+  # time the same script asks for it.
+  test "nothing transitions while the viewport is changing size" do
+    visit therapy_path(section: "therapy")
+    assert_selector ".th-row__tap"
+
+    assert_equal "0.14s", row_transition, "the rows fade their hover at rest"
+
+    assert_equal "0s", page.evaluate_script(<<~JS), "a resize left the transitions running"
+      (() => {
+        window.dispatchEvent(new Event("resize"))
+        return getComputedStyle(document.querySelector(".th-row__tap")).transitionDuration
+      })()
+    JS
+
+    # And they come back on their own, without a second resize to release them.
+    assert_equal "0.14s", row_transition, "the page stayed frozen"
+  end
+
+  def row_transition
+    deadline = Time.current + 2
+    loop do
+      seen = page.evaluate_script(<<~JS)
+        getComputedStyle(document.querySelector(".th-row__tap")).transitionDuration
+      JS
+      return seen if seen == "0.14s" || Time.current > deadline
+      sleep 0.05
+    end
+  end
+
   # Every frame's height of whichever section is open, or -1 while none is.
   def watch_the_open_section
     page.execute_script(<<~JS)

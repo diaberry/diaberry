@@ -9,6 +9,16 @@
 
 *,*::before,*::after{box-sizing:border-box}
 
+/* While the viewport is changing size — a browser zoom is a resize — nothing
+   transitions. A zoom moves the layout under a pointer that has not moved, so
+   the hover transitions of everything it passes start in the same frame, and
+   the browser is scaling a stale raster over the top while it re-lays the page
+   out: two rows lit at once, at two different widths (the maintainer's screenshot).
+   The stale frame is the browser's; the half-finished transitions are ours.
+   Scripted animations are left alone — a fold is mid-gesture, not mid-reflow
+   (`hold_still_controller.js`). */
+.is-resizing *,.is-resizing *::before,.is-resizing *::after{transition:none !important}
+
 /* Several components lay themselves out with flex, which would otherwise win
    against the browser's own [hidden] rule. */
 [hidden]{display:none !important}
