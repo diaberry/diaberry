@@ -2672,9 +2672,12 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 .install-banner__title{font-size:var(--fs-15);font-weight:var(--fw-semibold);color:var(--ink-800)}
 .install-banner__note{font-size:var(--fs-13);color:var(--ink-500);text-wrap:pretty}
 .install-banner__close-form{display:contents}
+/* A square box, not padding around a glyph: `\2715` is wider than it is tall,
+   so `padding:4px` made the hover pill an ellipse. */
 .install-banner__close{
   appearance:none;cursor:pointer;background:transparent;border:none;
-  color:var(--ink-400);font-size:var(--fs-13);line-height:1;padding:4px;flex:none;
+  color:var(--ink-400);font-size:var(--fs-13);line-height:1;padding:0;flex:none;
+  width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;
   border-radius:var(--radius-pill);
 }
 .install-banner__close:hover{background:var(--surface-hover);color:var(--ink-600)}
