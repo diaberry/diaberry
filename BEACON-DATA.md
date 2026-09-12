@@ -9,7 +9,7 @@ records what real phones send us and what they do with what we answer.
 evidence.** Where the two disagree, this file is the observation and SPEC is the
 intent — and the serializers or `Beacon::Query` get fixed, in that order.
 
-## Status: Trio verified 2026-08-30, Zukka verified 2026-09-11; Loop offered from 2026-09-12 on a source re-read; other followers and AndroidAPS not yet (AAPS re-read 2026-09-12, one bug fixed)
+## Status: Trio verified 2026-08-30, Zukka verified 2026-09-11; Loop and AndroidAPS offered from 2026-09-12 on source re-reads, neither yet seen from a phone; other followers not yet
 
 > **2026-09-12.** Loop is back on the wizard's cards. Not because a phone was
 > pointed at this — none has — but because the whole path was re-read against
@@ -17,6 +17,11 @@ intent — and the serializers or `Beacon::Query` get fixed, in that order.
 > disagrees with the door, and because the first Loop users are onboarded
 > one-to-one, in person: items 11–17 get ticked with them rather than before
 > them. The one thing the re-read changed is copy: Loop has no upload switch.
+> AndroidAPS followed the same day on the same terms, after its own re-read
+> found and fixed the profile-read `ETag` bug ("AndroidAPS, re-read
+> 2026-09-12"). Its setup sentence carries the three things to get right:
+> no `https://` in the address, the password as *Nightscout access token*,
+> *Connect to websockets* off.
 
 > **2026-09-01.** Two things in the paragraphs below have been overtaken and are
 > kept as the record rather than corrected in place: API v3 **is** served now,

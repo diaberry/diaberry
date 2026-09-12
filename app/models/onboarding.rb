@@ -7,8 +7,11 @@ module Onboarding
   # 2026-09-12: its whole upload path was re-read against NightscoutKit and
   # NightscoutService at source (BEACON-DATA, "Loop, re-read 2026-09-12") and
   # the first Loop users are onboarded one-to-one, in person, which is the
-  # phone test.
-  UNVERIFIED_APPS = %w[androidaps].freeze
+  # phone test. AndroidAPS followed the same day, for the same reason, after its
+  # master and dev trees were re-read against the v3 door and the one bug that
+  # turned up was fixed (BEACON-DATA, "AndroidAPS, re-read 2026-09-12"). The
+  # list is empty and stays: it is the mechanism for the next app, not a relic.
+  UNVERIFIED_APPS = %w[].freeze
 
   # What has to be switched on in each app before anything arrives, named the
   # way the app names it. Trio has two switches, and "turn Upload on" covered
@@ -18,9 +21,16 @@ module Onboarding
   # API Secret and a Login button, and it uploads from the moment Login
   # succeeds (`NightscoutServiceKitUI/Views/CredentialsView.swift`). "Turn
   # Upload on" would have sent people looking for a setting that is not there.
+  # AndroidAPS has three things to get right and no upload switch to find:
+  # `NsClientUrl` is taken with `https://` stripped and re-added, the password
+  # is the field it calls the Nightscout access token, and *Connect to
+  # websockets* defaults on and must be off, because Diaberry has none
+  # (SPEC §14). With it on, AndroidAPS waits for a socket that never opens.
   UPLOAD_SWITCHES = {
     "trio" => "turn on Allow Uploads and Upload Glucose",
-    "loop" => "press Login (the password goes in the API Secret field)"
+    "loop" => "press Login (the password goes in the API Secret field)",
+    "androidaps" => "leave https:// off the address, put the password in Nightscout access token, " \
+                    "and turn Connect to websockets off"
   }.freeze
 
   def self.upload_switch(app) = UPLOAD_SWITCHES.fetch(app, "turn uploading on")
@@ -81,13 +91,22 @@ module Onboarding
     "setup" => { title: "", blurb: "" }
   }.freeze
 
-  # Where each app hides the Nightscout settings. AndroidAPS never reaches this
-  # step, because it cannot upload to us yet (§9.1 item 5).
+  # Where each app hides the Nightscout settings. The setup screen's
+  # `no-source` note reads the same table, so the two never disagree.
   CONNECT_BLURBS = {
     "trio" => "In Trio: Settings → Services → Nightscout.",
-    "loop" => "In Loop: Settings → Services → Add Service → Nightscout."
+    "loop" => "In Loop: Settings → Services → Add Service → Nightscout.",
+    "androidaps" => "In AndroidAPS: Config Builder → Synchronization → NSClientV3."
   }.freeze
   CONNECT_FALLBACK = "Wherever your app asks to connect Nightscout.".freeze
+
+  def self.connect_blurb(app) = CONNECT_BLURBS.fetch(app, CONNECT_FALLBACK)
+
+  # One sentence for the setup screen: where, then what. "In Trio: Settings →
+  # Services → Nightscout, then turn on Allow Uploads and Upload Glucose."
+  def self.where_and_what(app)
+    "#{connect_blurb(app).delete_suffix('.')}, then #{upload_switch(app)}."
+  end
 
   SIDECAR_CONNECT = {
     title: "Where is your Nightscout?",
@@ -100,7 +119,7 @@ module Onboarding
     return SIDECAR_CONNECT unless state.default_mode?
 
     { title: "Connect #{state.aid_name}.",
-      blurb: "#{CONNECT_BLURBS.fetch(state.connectable_aid_app, CONNECT_FALLBACK)} " \
+      blurb: "#{connect_blurb(state.connectable_aid_app)} " \
              "Paste the address and the password, then #{upload_switch(state.connectable_aid_app)}." }
   end
 end

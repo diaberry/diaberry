@@ -478,6 +478,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   # steps earlier. The maintainer walked into it from the Nightscout step, whose way
   # out puts you into Default mode with whatever app the session remembers.
   test "an unverified app is never the app the connect step names" do
+    skip "no app is unverified today; the mechanism waits for the next one" if Onboarding::UNVERIFIED_APPS.empty?
     patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
 
     Onboarding::UNVERIFIED_APPS.each do |app|
@@ -650,6 +651,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   # they have finished (§9.1 item 5). Loop was on that list from 2026-09-10 to
   # 2026-09-12; AndroidAPS remains.
   test "an unverified app is greyed and shows the infobox without advancing" do
+    skip "no app is unverified today; the mechanism waits for the next one" if Onboarding::UNVERIFIED_APPS.empty?
     Onboarding::UNVERIFIED_APPS.each do |app|
       patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
 
@@ -670,12 +672,25 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   # nobody to test it with ("we need to gather testers first") and came off on
   # 2026-09-12: its upload path was re-read against Loop's source and the first
   # Loop users are onboarded in person, which is the phone test (BEACON-DATA).
-  # AndroidAPS stays until a phone has been through its v3 door. Changing the
-  # list is meant to be a deliberate two-line change rather than something
-  # that slips through.
-  test "Trio and Loop are the apps anyone is invited through today" do
-    assert_equal %w[androidaps], Onboarding::UNVERIFIED_APPS
-    assert_equal %w[trio loop], User::AID_APPS - Onboarding::UNVERIFIED_APPS
+  # AndroidAPS followed the same day, for the same reason, after its source was
+  # re-read against the v3 door and the one bug found was fixed. The list is
+  # empty and kept: the next app goes on it. Changing the list is meant to be a
+  # deliberate two-line change rather than something that slips through.
+  test "every app is one anyone is invited through today" do
+    assert_equal %w[], Onboarding::UNVERIFIED_APPS
+    assert_equal %w[trio loop androidaps], User::AID_APPS - Onboarding::UNVERIFIED_APPS
+  end
+
+  # AndroidAPS has no upload switch either, and three settings to get right.
+  test "the connect step tells an AndroidAPS user where, and to turn websockets off" do
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+    patch onboarding_path(step: "aid"), params: { onboarding: { aid_app: "androidaps" } }
+    get onboarding_path(step: "connect")
+
+    assert_select "h1", text: "Connect AndroidAPS."
+    assert_match(/Config Builder → Synchronization → NSClientV3/, response.body)
+    assert_match(/Nightscout access token/, response.body)
+    assert_match(/Connect to websockets off/, response.body)
   end
 
   # Loop has no upload switch, so the sentence the connect step and the setup

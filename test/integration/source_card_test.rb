@@ -208,7 +208,7 @@ class SourceCardTest < ActionDispatch::IntegrationTest
     {
       "trio" => "In Trio: Settings → Services → Nightscout.",
       "loop" => "In Loop: Settings → Services → Add Service → Nightscout.",
-      "androidaps" => "For now, run AndroidAPS alongside your Nightscout."
+      "androidaps" => "In AndroidAPS: Config Builder → Synchronization → NSClientV3, with Connect to websockets off."
     }.each do |app, sentence|
       @user.update!(aid_app: app)
 

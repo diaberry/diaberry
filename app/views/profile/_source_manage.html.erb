@@ -135,7 +135,7 @@
     <%# One sentence per app, telling you where the setting lives in it. %>
     <% help = { "trio" => "In Trio: Settings → Services → Nightscout.",
                 "loop" => "In Loop: Settings → Services → Add Service → Nightscout.",
-                "androidaps" => "For now, run AndroidAPS alongside your Nightscout." } %>
+                "androidaps" => "In AndroidAPS: Config Builder → Synchronization → NSClientV3, with Connect to websockets off." } %>
     <% if help[Current.user.aid_app].present? %>
       <span class="meta source__help"><%= help[Current.user.aid_app] %></span>
     <% end %>

@@ -148,7 +148,7 @@ module Onboarding
           outcome: "no-source", percent: 34, bar_visible: false, desaturate: true,
           title: "#{user.aid_name} has not sent us anything yet.",
           sub: "We are listening, but nothing has arrived.",
-          note: "In #{user.aid_name}: Settings → Services → Nightscout, then #{Onboarding.upload_switch(user.aid_app)}. We pick it up the second it starts sending.",
+          note: "#{Onboarding.where_and_what(user.aid_app)} We pick it up the second it starts sending.",
           actions: [
             Action.new(label: "I turned it on", path: "/onboarding/recheck",
                        method: :post, primary: true),
