@@ -11,9 +11,11 @@ module Therapy
     # ~55 rows on a Trio sheet, so **one section open at a time**: two open
     # made the page unreadable, and every row is still one tap away.
     Section = Struct.new(:id, :name, :note, :open, :groups, :count, :count_tone,
-                         :keep_label, :preset_kinds, keyword_init: true) do
+                         :keep_label, :legend, :preset_kinds, keyword_init: true) do
       def open? = !!open
       def note? = note.present?
+      # What the grey in this section means, while it has any.
+      def legend? = legend.present?
       def count? = count.present?
       # A section holding the app's shipped defaults offers to confirm the lot
       # in one tap rather than making the user open twenty-three rows. A
@@ -206,7 +208,8 @@ module Therapy
         open: open_section == source.id, groups: groups,
         count: count_for(source, groups, blanks, defaults.size),
         count_tone: blanks.positive? ? "wanted" : "quiet",
-        keep_label: keep_label_for(defaults), preset_kinds: source.preset_kinds
+        keep_label: keep_label_for(defaults), legend: legend_for(defaults),
+        preset_kinds: source.preset_kinds
       )
     end
 
@@ -226,6 +229,25 @@ module Therapy
       return "#{defaults} still #{app}'s" if defaults.positive?
       return "None yet" if source.presets? && groups.empty?
       nil
+    end
+
+    # What the grey means, said where the grey is (§8.11.2).
+    #
+    # A row standing on a value the app shipped draws it in `--ink-400`, a row
+    # the user wrote draws it in `--ink-700`, and that was the whole of the
+    # difference — so three devices somebody had chosen and one nobody had
+    # touched read as four rows the same (2026-09-12: "1 setting is
+    # default but why as User i feel everything is default"). Colour alone is
+    # not a signal anybody has been told how to read.
+    #
+    # Only the open section carries it, and only while it has something to
+    # explain: one section is open at a time, so it is on screen once, beside
+    # the rows it is about, and gone the moment it stops being true. It is
+    # drawn in the same `--ink-400` it is describing.
+    def legend_for(defaults)
+      return nil if defaults.empty?
+
+      "Values in grey came with #{app} — not yours yet."
     end
 
     # The one tap that settles a section's worth of shipped values (§8.11.6),

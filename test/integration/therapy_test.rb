@@ -1601,6 +1601,28 @@ class TherapyTest < ActionDispatch::IntegrationTest
     travel_back
   end
 
+  # Colour alone is not a signal anybody has been told how to read: a row the
+  # app shipped and a row the user wrote differ by one shade of ink, so a
+  # section with three of its own and one of Trio's read as four the same
+  # (user report: "1 setting is default but why as User i feel everything is
+  # default").
+  test "an open section says what the grey in it means" do
+    sign_in_running("trio")
+
+    get therapy_path(section: "devices")
+    assert_select ".th-section__note", text: "Values in grey came with Trio — not yours yet."
+
+    # Therapy is all class one — nothing was shipped, so there is no grey and
+    # nothing to explain.
+    get therapy_path(section: "therapy")
+    assert_select ".th-section__note", 0
+
+    # And it goes as soon as the section has no shipped values left in it.
+    post therapy_section_keep_defaults_path("devices")
+    get therapy_path(section: "devices")
+    assert_select ".th-section__note", 0
+  end
+
   # ---- keeping a section's defaults ------------------------------------
 
   test "a section with shipped values offers to confirm the lot in one tap" do

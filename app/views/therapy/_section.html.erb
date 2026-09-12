@@ -27,6 +27,14 @@
         <span class="th-section__note"><%= section.note %></span>
       <% end %>
 
+      <%# What the grey means, in the grey it means it in (SPEC §8.11.2). One
+          section is open at a time, so this is said once, beside the rows it
+          is about, and it goes as soon as the section has no shipped values
+          left in it. %>
+      <% if section.legend? %>
+        <span class="th-section__note"><%= section.legend %></span>
+      <% end %>
+
       <% section.groups.each do |group| %>
         <%= render "therapy/group", group: group, section: section, page: page %>
       <% end %>
