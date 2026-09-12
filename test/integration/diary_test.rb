@@ -307,6 +307,13 @@ class DiaryTest < ActionDispatch::IntegrationTest
     assert_select ".empty-panel .meta",
                   text: /Your diary starts on #{I18n.l(first, format: "%-d %B %Y")}/
     assert_select ".empty-panel a[href*=?]", "start=#{first.iso8601}", text: "Go to your first day"
+    # And the way home, in the green that says it is the one to press. Its href
+    # names no start date at all: `default_url_options` carries the current
+    # window onto every link, so a link that only omits `start` inherits the one
+    # it is stepping away from and points back at the empty page.
+    assert_select ".empty-panel a.pill--primary", text: "Go to today"
+    home = css_select(".empty-panel a.pill--primary").first["href"]
+    assert_no_match(/start=/, home)
     assert_no_match(/sends a reading every few minutes/, response.body)
     assert_no_match(/Open your profile/, response.body)
   end
@@ -323,6 +330,7 @@ class DiaryTest < ActionDispatch::IntegrationTest
     assert_select ".empty-panel .meta",
                   text: /Your last reading was on #{I18n.l(last, format: "%-d %B %Y")}/
     assert_select ".empty-panel a", text: "Go to your last day"
+    assert_select ".empty-panel a.pill--primary", text: "Go to today"
   end
 
   # A hole with history on both sides is neither, and saying so is the whole
@@ -335,7 +343,7 @@ class DiaryTest < ActionDispatch::IntegrationTest
 
     assert_select ".empty-panel .page-title", text: "Nothing in this period."
     assert_select ".empty-panel .meta", text: /readings before and after it, but none in it/
-    assert_select ".empty-panel a", text: "Today"
+    assert_select ".empty-panel a.pill--primary", text: "Go to today"
   end
 
   # An empty window that runs up to today is a CGM that stopped this week, not

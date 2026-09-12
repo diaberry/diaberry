@@ -10,8 +10,12 @@
       Your diary starts on <%= l empty.first_day, format: "%-d %B %Y" %> —
       this period is before that.
     </span>
-    <div class="row">
+    <%# Two ways out, and the green one is today: the reader got here by paging
+        back and the shortest way home should not be the quieter button. %>
+    <div class="row row-wrap">
       <%= link_to "Go to your first day", url_for(empty.first_day_params), class: "pill" %>
+      <%= link_to "Go to today", url_for(length: window.days, start: nil),
+            class: "pill pill--primary pill--sm" %>
     </div>
   <% elsif empty.after_end? %>
     <span class="page-title">Nothing in this period.</span>
@@ -19,16 +23,19 @@
       Your last reading was on <%= l empty.last_day, format: "%-d %B %Y" %> —
       this period is after that.
     </span>
-    <div class="row">
+    <div class="row row-wrap">
       <%= link_to "Go to your last day", url_for(empty.last_day_params), class: "pill" %>
+      <%= link_to "Go to today", url_for(length: window.days, start: nil),
+            class: "pill pill--primary pill--sm" %>
     </div>
   <% elsif empty.gap? %>
     <span class="page-title">Nothing in this period.</span>
     <span class="meta">
       There are readings before and after it, but none in it.
     </span>
-    <div class="row">
-      <%= link_to "Today", url_for(length: window.days, start: nil), class: "pill" %>
+    <div class="row row-wrap">
+      <%= link_to "Go to today", url_for(length: window.days, start: nil),
+            class: "pill pill--primary pill--sm" %>
     </div>
   <% else %>
     <span class="page-title">Nothing here yet.</span>
