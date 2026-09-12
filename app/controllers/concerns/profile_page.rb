@@ -13,7 +13,6 @@ module ProfilePage
     @holdings = holdings
     @library = Tag.ordered.to_a
     @devices = Current.user.devices.recent.to_a
-    @preview_readings = yesterdays_readings
     @credential = UploadCredential.first
     # Grouped here rather than in the view: `state` is derived, so grouping by
     # it is a decision about the list rather than about the markup (SPEC §8.9).
@@ -57,12 +56,6 @@ module ProfilePage
 
     @panel_setup_view = params[:setup].presence_in(%w[qr link])
     @panel_setup_link = @panel_share.reveal_links.find_by(kind: "share_setup")&.url
-  end
-
-  # The recolouring strip shows a real day when there is one.
-  def yesterdays_readings
-    GlucoseReading.on(Current.today - 1).chronological.pluck(:value_mgdl).presence ||
-      GlucoseReading.order(measured_at: :desc).limit(288).pluck(:value_mgdl).reverse.presence
   end
 
   # A count and a span, straight from the aggregates — cheap even with years of

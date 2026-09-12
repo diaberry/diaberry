@@ -270,10 +270,39 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_in_delta 180.0, @user.high_mgdl, 0.01
   end
 
-  test "the preview strip shows a real day when there is one" do
+  # The strip draws the wizard's own curve and reads no readings at all, so it
+  # looks the same on the first day as on the thousandth. It used to take
+  # yesterday, and a yesterday of six readings drew six dots in a huddle at the
+  # left edge (a user report, 2026-09-12).
+  test "the preview strip is the seeded curve, whatever the account holds" do
+    get profile_path
+    full = css_select(".range-preview circle").map { it["cx"] }
+
+    GlucoseReading.delete_all
+    get profile_path
+    empty = css_select(".range-preview circle").map { it["cx"] }
+
+    assert_equal Charts::RangePreview::POINTS, full.length
+    assert_equal full, empty
+    assert_in_delta 18.0, full.first.to_f, 0.01
+    assert_in_delta 532.8, full.last.to_f, 0.01
+  end
+
+  # No query behind it either: the section is two dropdowns and a picture. The
+  # page still asks the readings table for the loop light's freshness — one
+  # MAX on an indexed column — but nothing reads a glucose value any more.
+  test "drawing the preview reads no glucose values" do
+    plucks = []
+    subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+      sql = payload[:sql].to_s
+      plucks << sql if sql.include?("glucose_readings") && sql.include?("value_mgdl")
+    end
+
     get profile_path
 
-    assert_select ".range-preview circle", minimum: 20
+    assert_empty plucks, "the profile page read glucose values"
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscriber)
   end
 
   # ---- units -----------------------------------------------------------

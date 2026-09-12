@@ -1,7 +1,6 @@
 <%# The strip that recolours as the white target band moves. Labels live inside
     the SVG so no inline CSS is needed. %>
-<% preview = Charts::RangePreview.for(low_mgdl: low_mgdl, high_mgdl: high_mgdl,
-                                      readings: local_assigns[:readings]) %>
+<% preview = Charts::RangePreview.for(low_mgdl: low_mgdl, high_mgdl: high_mgdl) %>
 <div class="range-preview">
   <svg viewBox="0 0 <%= Charts::RangePreview::WIDTH %> <%= Charts::RangePreview::HEIGHT %>"
        role="img" aria-label="A sample day, coloured by your range">

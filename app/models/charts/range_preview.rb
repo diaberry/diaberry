@@ -1,6 +1,15 @@
 module Charts
   # The recolouring strip behind the target-range steppers. A fixed seeded
   # curve, so moving the band is the only thing that changes (SPEC §8.1 step 8).
+  #
+  # It used to draw a real day on the profile, and that was worth less than it
+  # cost. What it showed was *one* day, sampled down to forty dots, picked by a
+  # rule nobody on screen could see — a good day flattered the range and a
+  # rough one condemned it, and either read as a summary of control rather than
+  # the picture of a threshold it actually is. The seeded curve fills the box
+  # and recolours under the steppers exactly as well, it matches what the
+  # wizard drew while the range was being chosen, and it cannot depend on how
+  # much data the reader happens to have (2026-09-12).
   class RangePreview
     WIDTH = 560
     HEIGHT = 150
@@ -13,21 +22,16 @@ module Charts
 
     Point = Struct.new(:x, :y, :bucket, keyword_init: true)
 
-    def self.for(low_mgdl:, high_mgdl:, readings: nil)
-      new(low_mgdl: low_mgdl, high_mgdl: high_mgdl, readings: readings)
+    def self.for(low_mgdl:, high_mgdl:)
+      new(low_mgdl: low_mgdl, high_mgdl: high_mgdl)
     end
 
-    # Onboarding has no data yet, so it gets the seeded curve. Profile shows a
-    # real day, which makes the recolouring mean something.
-    def initialize(low_mgdl:, high_mgdl:, readings: nil)
+    def initialize(low_mgdl:, high_mgdl:)
       @low = low_mgdl / Glucose::Units::MGDL_PER_MMOL
       @high = high_mgdl / Glucose::Units::MGDL_PER_MMOL
-      @readings = readings.presence
     end
 
-    def points
-      @points ||= @readings ? from_readings : build
-    end
+    def points = @points ||= build
 
     def band_y  = y_for(@high).round(1)
     def band_height = (y_for(@low) - y_for(@high)).round(1)
@@ -38,19 +42,10 @@ module Charts
 
     def y_for(mmol) = TOP + (V_MAX - mmol) / (V_MAX - V_MIN) * PLOT_HEIGHT
 
-    # A real day, thinned to the same number of dots as the seeded curve.
-    def from_readings
-      stride = [ @readings.length / POINTS, 1 ].max
-      chosen = @readings.each_slice(stride).map(&:first).first(POINTS)
-      chosen.each_with_index.map do |value_mgdl, index|
-        mmol = value_mgdl / Glucose::Units::MGDL_PER_MMOL
-        Point.new(x: ((18 + index * 13.2) * 10).round / 10.0,
-                  y: (y_for(mmol.clamp(2.9, 16.2)) * 10).round / 10.0,
-                  bucket: bucket_for(mmol))
-      end
-    end
-
     # The curve: a breakfast rise, a dip, a dinner rise and a small evening dip.
+    # POINTS dots at a fixed spacing, which together are the full width of the
+    # strip — the two numbers belong to each other, and one moving without the
+    # other is what left six dots huddled at the left edge.
     def build
       rng = Diaberry::SeededRandom.new(SEED)
       value = 5.2
