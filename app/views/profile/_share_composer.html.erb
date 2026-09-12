@@ -81,6 +81,15 @@
                 data-action="share-composer#clearPhoto">Remove</button>
       </div>
 
+      <%# Only when the browser cannot draw what was picked — a phone's HEIC in
+          a browser that does not decode one. The file is chosen either way and
+          it is sent either way: what gets saved is the variant the server
+          makes, which every browser can draw. Without this line the circle sat
+          empty beside a Remove button, which is the app looking like it lost
+          the picture. %>
+      <span class="meta share-composer__note" hidden role="status"
+            data-share-composer-target="note">Your browser can't show this kind of picture. It is still chosen, and it appears in the circle once you make the link.</span>
+
       <span class="meta share-composer__note">Only you ever see this name and photo. They are how you tell your links apart later.</span>
     <% else %>
       <span class="meta share-composer__note">Anything that takes a Nightscout address.</span>

@@ -12,7 +12,7 @@ const PALETTE = [
 ]
 
 export default class extends Controller {
-  static targets = ["name", "preview", "submit", "photo", "clear", "picture"]
+  static targets = ["name", "preview", "submit", "photo", "clear", "picture", "note"]
 
   named() {
     const name = this.nameTarget.value.trim()
@@ -30,19 +30,25 @@ export default class extends Controller {
   // browser — a data: URL, which the page's CSP already admits for images — so
   // there is nothing to fetch and nothing saved until Make a link. Cancel is a
   // link away from the form, and the picture goes with it (SPEC §8.9).
+  //
+  // Whatever was picked is drawn, without asking the browser what it is
+  // first. `file.type` is the OS guessing from the extension, and it is the
+  // empty string for anything the OS has no mapping for — so a gate on it
+  // refused to preview pictures the server saves happily, and the circle then
+  // filled in only after Make a link. That is issue #5 over again, from the
+  // other end, and it reads the same way: as if choosing the file had not
+  // gone through. The image itself is the only honest test of an image, so
+  // the fallback is `onerror` rather than a guess made in advance.
   chose() {
     const file = this.photoTarget.files[0]
-    const usable = file !== undefined && file.type.startsWith("image/")
     if (this.hasClearTarget) this.clearTarget.hidden = file === undefined
     if (!this.hasPictureTarget) return
+    if (file === undefined) return this.hidePicture()
 
-    if (usable) {
-      const reader = new FileReader()
-      reader.onload = () => this.showPicture(reader.result)
-      reader.readAsDataURL(file)
-    } else {
-      this.showPicture(null)
-    }
+    const reader = new FileReader()
+    reader.onload = () => this.showPicture(reader.result)
+    reader.onerror = () => this.cannotPreview()
+    reader.readAsDataURL(file)
   }
 
   clearPhoto() {
@@ -51,14 +57,34 @@ export default class extends Controller {
   }
 
   showPicture(source) {
-    if (source) {
-      this.pictureTarget.src = source
-      this.pictureTarget.hidden = false
-    } else {
-      this.pictureTarget.removeAttribute("src")
-      this.pictureTarget.hidden = true
-    }
-    if (this.hasPreviewTarget) this.previewTarget.hidden = Boolean(source)
+    // Before the src, or a picture that fails on the first line never reports
+    // it: the handler has to be there when the browser starts decoding.
+    this.pictureTarget.onerror = () => this.cannotPreview()
+    this.pictureTarget.src = source
+    this.pictureTarget.hidden = false
+    if (this.hasPreviewTarget) this.previewTarget.hidden = true
+    this.showNote(false)
+  }
+
+  hidePicture() {
+    this.pictureTarget.onerror = null
+    this.pictureTarget.removeAttribute("src")
+    this.pictureTarget.hidden = true
+    if (this.hasPreviewTarget) this.previewTarget.hidden = false
+    this.showNote(false)
+  }
+
+  // The file is chosen and it will be sent; this browser simply cannot draw
+  // it — a phone's HEIC decodes in Safari and not in Chrome. Saying so is the
+  // point: an empty circle beside a Remove button is the app looking like it
+  // lost the picture.
+  cannotPreview() {
+    this.hidePicture()
+    this.showNote(true)
+  }
+
+  showNote(shown) {
+    if (this.hasNoteTarget) this.noteTarget.hidden = !shown
   }
 
   drawPreview(name) {

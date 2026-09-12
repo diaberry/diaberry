@@ -82,6 +82,47 @@ class SharingSystemTest < ApplicationSystemTestCase
     assert_no_selector "button", text: "Remove", visible: :visible
   end
 
+  # `file.type` is the OS guessing from the extension, and it is blank for
+  # anything the OS has no mapping for. The preview used to gate on it, so a
+  # picture the server saves happily — Active Storage sniffs the bytes — drew
+  # nothing at all, and the circle filled in only after Make a link: issue #5
+  # over again, reported as "makes me think it didn't go through".
+  test "a picture the browser cannot name still shows at once" do
+    unnamed = File.join(Dir.tmpdir, "diaberry-photo.unknown-to-the-os")
+    FileUtils.cp(Rails.root.join("app/assets/images/icon-512.png"), unnamed)
+
+    visit profile_path(add: "person")
+    fill_in "share[name]", with: "Anna Molvik"
+    attach_file "share[photo]", unnamed, make_visible: true
+
+    assert_equal "", page.evaluate_script(
+      "document.querySelector('input[name=\"share[photo]\"]').files[0].type"),
+                 "the browser named this file after all, so the test proves nothing"
+
+    picture = find("img.share-composer__picture", visible: :visible)
+    assert_match %r{\Adata:}, picture[:src]
+    assert_no_selector ".share-composer__preview", visible: :visible
+    assert_no_selector "[data-share-composer-target=note]", visible: :visible
+  end
+
+  # What is left when the browser really cannot draw it — a phone's HEIC in a
+  # browser that does not decode one. The initials come back and a line says
+  # why, because an empty circle beside a Remove button reads as a lost photo.
+  test "a picture the browser cannot draw says so, and keeps the initials" do
+    broken = File.join(Dir.tmpdir, "diaberry-not-really.png")
+    File.write(broken, "this is not a picture")
+
+    visit profile_path(add: "person")
+    fill_in "share[name]", with: "Anna Molvik"
+    attach_file "share[photo]", broken, make_visible: true
+
+    assert_selector "[data-share-composer-target=note]", visible: :visible,
+                    text: "Your browser can't show this kind of picture"
+    assert_no_selector "img.share-composer__picture", visible: :visible
+    assert_equal "AM", find(".share-composer__preview").text
+    assert_selector "button", text: "Remove", visible: :visible
+  end
+
   # Opening the composer and cancelling it are this section's own business, so
   # the section is a frame and the page does not move for either (SPEC §8.9).
   test "opening the composer leaves the page where it was" do
