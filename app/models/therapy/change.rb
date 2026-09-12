@@ -50,6 +50,12 @@ module Therapy
     # origin's one line, so a legacy `kept_defaults` entry adds nothing to it.
     scope :shown, -> { where.not(kind: "kept_defaults") }
 
+    # The number this entry moved off was the app's, not the user's: Diaberry
+    # filled it in from the tree and nobody ever said it was right. Nil on an
+    # entry written before the column existed, which does not know and so says
+    # nothing (§8.11.4).
+    def from_default? = from_default == true
+
     def origin? = kind == "origin"
     def kept_defaults? = kind == "kept_defaults"
     def first_write? = kind == "written_down"
@@ -88,6 +94,12 @@ module Therapy
     # monitor because nothing was logged.
     def self.write!(sheet, setting, row, wanted, reason, on)
       was_blank = setting.blank?
+      # Read before the patch, because the patch is what destroys it: whether
+      # the number being moved off was the app's own shipped value, filled in
+      # by Diaberry and never confirmed by anybody (SPEC §8.11.4). The timeline
+      # says so, and it is not recoverable afterwards — the same number could
+      # equally be one the user wrote down and meant.
+      was_shipped = setting.state == "default"
       previous = setting.data
       setting.update!(data: wanted, state: "own", changed_on: on)
       return nil unless sheet.started?
@@ -96,7 +108,7 @@ module Therapy
         kind: was_blank ? "written_down" : "change",
         setting_key: setting.key, setting_name: row.name, changed_on: on,
         old_value: was_blank ? nil : JSON.dump(previous), new_value: JSON.dump(wanted),
-        reason: reason.presence
+        from_default: was_shipped, reason: reason.presence
       )
     end
 

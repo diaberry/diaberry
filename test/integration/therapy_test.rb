@@ -151,8 +151,8 @@ class TherapyTest < ActionDispatch::IntegrationTest
     get therapy_path
 
     counts = css_select(".th-section__count").map { it.text.strip }
-    assert_equal [ "3 to write down", "9 to write down", "38 still Trio's",
-                   "8 still Trio's", "None yet" ], counts
+    assert_equal [ "3 to write down", "9 to write down", "38 to check",
+                   "8 to check", "None yet" ], counts
     assert_select ".th-section__count--wanted", 2
     assert_select ".th-section__count--quiet", 3
   end
@@ -166,7 +166,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     get therapy_path
 
-    assert_equal "1 still Trio's", css_select(".th-section__count").first.text.strip
+    assert_equal "1 to check", css_select(".th-section__count").first.text.strip
   end
 
   test "a section with nothing left to say says nothing" do
@@ -1029,7 +1029,9 @@ class TherapyTest < ActionDispatch::IntegrationTest
     follow_redirect!
 
     assert_select ".th-log .th-entry__name", text: "Max SMB Basal Minutes"
-    assert_select ".th-entry__delta", text: "30 → 90 min"
+    # Trio's 30, not the user's: nobody had confirmed it, and a year from now
+    # nothing else on the page would say so (§8.11.4).
+    assert_select ".th-entry__delta", text: "Trio's 30 → 90 min"
     assert_select ".th-entry__why", text: "SMBs too timid after meals."
     # And the row above shows the new value.
     assert_select ".th-row__value", text: "90 min"
@@ -1602,25 +1604,70 @@ class TherapyTest < ActionDispatch::IntegrationTest
   end
 
   # Colour alone is not a signal anybody has been told how to read: a row the
-  # app shipped and a row the user wrote differ by one shade of ink, so a
-  # section with three of its own and one of Trio's read as four the same
-  # (user report: "1 setting is default but why as User i feel everything is
-  # default").
-  test "an open section says what the grey in it means" do
+  # app shipped and a row the user wrote differed by one shade of ink and
+  # nothing else (user report: "i cannot even recognise whats grey and whats not").
+  # The row says where the number came from, in words, after the value.
+  test "a row standing on a shipped value says so in words" do
     sign_in_running("trio")
 
     get therapy_path(section: "devices")
-    assert_select ".th-section__note", text: "Values in grey came with Trio — not yours yet."
+    assert_select ".th-row__from", 1, "one of the four devices is Trio's"
+    assert_select ".th-row__from", text: "Trio's"
 
-    # Therapy is all class one — nothing was shipped, so there is no grey and
-    # nothing to explain.
+    # Therapy is all class one — the app ships nothing, so there is nothing to
+    # label and no row carries one.
     get therapy_path(section: "therapy")
-    assert_select ".th-section__note", 0
+    assert_select ".th-row__from", 0
+  end
 
-    # And it goes as soon as the section has no shipped values left in it.
+  # Nothing about any of this is Trio's: the label, the timeline's "whose was
+  # it" and the change sheet's hint all read the user's own app off the sheet.
+  test "the label names whichever app the sheet is for" do
+    sign_in_running("loop")
+    sheet = Therapy::Sheet.current
+    sheet.update!(started_on: Current.today)
+
+    get therapy_path(section: "algo")
+    # Two of Loop's four shipped rows live in a folded group, which is shut.
+    assert_select ".th-row__from", text: "Loop's", count: 2
+    assert_select ".th-row__from", text: "Trio's", count: 0
+
+    entry = Therapy::Change.record!(sheet: sheet, key: "algo/closed", value: "1")
+    assert entry.from_default?
+    assert_match(/\ALoop's /, Therapy::Timeline.new(sheet, units: "mmol")
+                                 .days.first.entries.first.delta)
+  end
+
+  # A label, not a task: it goes when the number becomes the user's, and not
+  # before — opening a section is not somebody telling us anything.
+  test "the label goes when the row is written down" do
+    sign_in_running("trio")
+
     post therapy_section_keep_defaults_path("devices")
+
     get therapy_path(section: "devices")
-    assert_select ".th-section__note", 0
+    assert_select ".th-row__from", 0
+    assert_equal "Off", Therapy::Value.format(Therapy::Sheet.current.tree.row("devices/smooth"),
+                                              Therapy::Sheet.current.setting("devices/smooth").data)
+  end
+
+  # The count is a first-run nudge and nothing more. After tracking starts the
+  # sheet is a record rather than a form, and a header still asking would be
+  # nagging about a job with no end.
+  test "the count of shipped values goes once tracking has started" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    sheet.settings.where(state: "blank").update_all(state: "own")
+
+    get therapy_path
+    assert_select ".th-section__count", text: "38 to check", count: 1
+
+    sheet.update!(started_on: Date.current)
+
+    get therapy_path
+    # Only the preset section's "None yet" is left, which is about presets and
+    # not about defaults at all.
+    assert_equal [ "None yet" ], css_select(".th-section__count").map { it.text.strip }
   end
 
   # ---- keeping a section's defaults ------------------------------------
@@ -1630,11 +1677,12 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     get therapy_path(section: "algo")
 
-    assert_select ".th-keep", text: "Keep Trio's defaults for these 38"
-    # Devices has one defaulted row of four, and at one the row is named:
-    # "these 1" is not English, and it leaves the reader asking which one.
+    assert_select ".th-keep", text: "All 38 match"
+    # Devices has one defaulted row of four, and at one the link names the row:
+    # "Keep Trio's defaults for these 1" is not English, and it left the reader
+    # asking which one.
     get therapy_path(section: "devices")
-    assert_select ".th-keep", text: "Keep Trio's default for Smooth Glucose Value"
+    assert_select ".th-keep", text: "Smooth Glucose Value matches"
     # Therapy is all class one, so there is nothing to confirm.
     get therapy_path(section: "therapy")
     assert_select ".th-keep", 0
@@ -1672,7 +1720,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     assert_select ".th-keep", 0
     # Algorithm has nothing left to say; Features still stands on its own.
-    assert_equal [ "3 to write down", "9 to write down", "8 still Trio's", "None yet" ],
+    assert_equal [ "3 to write down", "9 to write down", "8 to check", "None yet" ],
                  css_select(".th-section__count").map { it.text.strip }
   end
 

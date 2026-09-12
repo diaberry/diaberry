@@ -28,6 +28,25 @@ class Therapy::DiffTest < ActiveSupport::TestCase
     assert_equal "80 → 100%", delta(row(unit: "%", dec: 0), 80, 100)
   end
 
+  # "1.2 → 1.4" states the old number as a fact about the user's therapy. Where
+  # the row was still standing on the app's own shipped value, it never was one
+  # — Diaberry filled it in and nobody confirmed it — so the line says whose it
+  # was (SPEC §8.11.4).
+  test "a number moved off the app's own value says whose it was" do
+    assert_equal "Trio's 1.2 → 1.4", delta(row(dec: 1), 1.2, 1.4, shipped: "Trio")
+    assert_equal "Loop's 30 → 90 min", delta(row(unit: "min", dec: 0), 30, 90, shipped: "Loop")
+    # And the second change to the same row moves off a number the user wrote.
+    assert_equal "1.4 → 1.6", delta(row(dec: 1), 1.4, 1.6)
+  end
+
+  # A first write has no old value to point at, so there is nothing to say
+  # whose it was — and a schedule is class one in every tree, so the app ships
+  # nothing for it and there is no default to move off.
+  test "nothing is claimed where there is no old value to claim" do
+    assert_equal "written down as 6 U",
+                 delta(row(unit: "U", dec: 0), nil, 6, first_write: true, shipped: "Trio")
+  end
+
   test "a glucose value reads in the reader's own unit, both sides" do
     target = row(unit: "@g")
 

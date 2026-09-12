@@ -100,6 +100,27 @@ class Therapy::ChangeTest < ActiveSupport::TestCase
     assert_not @sheet.entries.build(kind: "change").valid?
   end
 
+  # "1.2 → 1.4" states the old number as a fact about the user's therapy. When
+  # the row was still standing on the app's own shipped value, it never was one
+  # — Diaberry filled it in and nobody confirmed it — so the entry remembers
+  # that, because the patch is what destroys it (SPEC §8.11.4).
+  test "an entry remembers whether the value it moved off was the app's own" do
+    @sheet.update!(started_on: Date.current - 30)
+
+    off_default = Therapy::Change.record!(sheet: @sheet, key: "algo/smbmin", value: 45)
+    assert off_default.from_default?, "nobody had confirmed Trio's 30 minutes"
+
+    # And the second change to the same row moves off a number the user wrote.
+    off_own = Therapy::Change.record!(sheet: @sheet, key: "algo/smbmin", value: 60)
+    assert_not off_own.from_default?
+  end
+
+  # An entry written before the column existed does not know, and a row's state
+  # at the time cannot be recovered from anything that was stored.
+  test "an entry that does not know says nothing" do
+    assert_not entry(from_default: nil).from_default?
+  end
+
   # The log has to survive the sheet changing under it: a row renamed in the
   # tree, or a preset removed.
   test "the name is kept beside the key, so a renamed row keeps its history" do

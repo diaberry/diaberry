@@ -103,6 +103,20 @@ class Therapy::TimelineTest < ActiveSupport::TestCase
     assert_empty entry.lines
   end
 
+  # The entry knows it, so the line says it — and an entry written before the
+  # column existed does not know, and says nothing rather than guess.
+  test "a delta off the app's own value names the app" do
+    log(key: "algo/asmax", name: "Autosens Max", on: Date.current,
+        old: 1.2, new: 1.4, from_default: true)
+    log(key: "algo/smbmin", name: "Max SMB Basal Minutes", on: Date.current,
+        old: 30, new: 90, from_default: nil)
+
+    deltas = timeline.days.sole.entries.map(&:delta)
+
+    assert_includes deltas, "Trio's 1.2 → 1.4"
+    assert_includes deltas, "30 → 90 min"
+  end
+
   # Nothing in the row holds "30 → 90 min", so switching unit reaches an entry
   # written a year ago.
   test "a glucose delta reads in whichever unit the reader uses now" do

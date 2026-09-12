@@ -123,7 +123,8 @@ module Therapy
       return nil if row.nil?
 
       Diff.delta(row, change.old_data, change.new_data, units: units,
-                 first_write: change.first_write?)
+                 first_write: change.first_write?,
+                 shipped: (sheet.label if change.from_default?))
     end
 
     def lines_for(change)

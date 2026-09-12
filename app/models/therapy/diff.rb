@@ -18,13 +18,20 @@ module Therapy
       # The one line beside the setting's name. `first_write:` is the case
       # where a blank row got a value after tracking began — there is no old
       # value to point at, so it says what was written down instead.
-      def delta(row, old, new, units: nil, first_write: false)
+      #
+      # `shipped:` names the app when the number being moved off was the app's
+      # own, filled in by Diaberry and never confirmed: **"Trio's 1.2 → 1.4"**
+      # rather than "1.2 → 1.4", which states the old number as a fact about
+      # the user's therapy when it was only ever our guess (SPEC §8.11.4).
+      # Never on a schedule: every schedule is class one, so the app ships
+      # nothing for it and there is no default to move off.
+      def delta(row, old, new, units: nil, first_write: false, shipped: nil)
         return "written down as #{Value.format(row, new, units: units)}" if first_write
 
         if row.schedule?
           segment_delta(row, old, new, units: units)
         else
-          "#{Value.bare(row, old, units: units)} #{ARROW} " \
+          "#{"#{shipped}'s " if shipped}#{Value.bare(row, old, units: units)} #{ARROW} " \
             "#{Value.format(row, new, units: units)}"
         end
       end
