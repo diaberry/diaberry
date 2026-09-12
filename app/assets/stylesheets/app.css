@@ -3136,16 +3136,24 @@ a.th-day__date:hover{
    only the rows the app ships no default for are genuinely unknown, and the
    foot of the sheet counts them down. */
 .th-start{
-  display:flex;flex-direction:column;gap:10px;background:var(--paper-band);
+  display:flex;flex-direction:column;gap:3px;background:var(--paper-band);
   border:var(--border-1) solid var(--warm-200);border-radius:var(--radius-md);
-  padding:16px 18px;margin-top:2px;
+  padding:14px 16px;margin-top:2px;
 }
-.th-start__intro{font-size:14px;line-height:1.5;color:var(--ink-500);text-wrap:pretty}
-.th-start__row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+/* Two sentences, set tight enough to read as one paragraph: evenly spaced they
+   read as three separate announcements, which is how the duplicated count got
+   in unnoticed. The task line carries the count and sits with the intro rather
+   than beside the button — what to do, then how much of it. */
+.th-start__intro,
+.th-start__task{font-size:14px;line-height:1.5;color:var(--ink-500);text-wrap:pretty}
+.th-start__row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:9px}
+/* A caption for the grey button rather than a third statement: it only says
+   why the button is not ready yet. */
 .th-start__note{
-  flex:1;min-width:220px;font-size:14px;line-height:1.5;color:var(--ink-400);
+  flex:1;min-width:200px;font-size:13px;line-height:1.5;color:var(--ink-300);
   text-wrap:pretty;
 }
+.th-start__note--ready{font-size:14px;color:var(--ink-500)}
 .th-start__form{display:contents}
 .th-start__go{
   appearance:none;cursor:pointer;background:var(--green-500);border:none;

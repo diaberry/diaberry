@@ -98,26 +98,48 @@ module Therapy
     # The rows this app ships no default for. **An empty Therapy page is not an
     # empty page**: class two and three are already correct on a fresh install,
     # and only these are genuinely unknown.
-    def class_one_total = tree.class_one_rows.length
-
     def blank_left = @blank_left ||= sheet.blank_keys.length
 
     # The gate is on all of them, deliberately. The user is recording a
     # starting point, and a starting point with holes in it is not one.
     def ready_to_start? = blank_left.zero?
 
+    # Three lines at the foot, and **the count appears in exactly one of them**.
+    # The intro said the total and the note said the same total again — "12
+    # settings are yours to write down", then "12 of your 12 settings still to
+    # write down" — which read, on the one screen a new user meets first, as
+    # the page repeating itself (2026-09-12).
+    #
+    # So each line has one job: the intro names what is wanted and why, the
+    # task counts and tells both kinds of user what to do, and the note only
+    # explains the button.
     def intro
       return "Every change you make from here is tracked over time." if started?
 
-      "#{class_one_total} settings are yours to write down. " \
-        "The rest are #{app}'s defaults until you change them."
+      "Your pump, your targets, your settings. " \
+        "Write them down so Diaberry can track them over time."
+    end
+
+    # The one line that counts, and the only one that does. Gone at zero: the
+    # note and the green button take over there.
+    #
+    # **Both kinds of user in one sentence.** The question is rhetorical: the
+    # page branches on nothing and nobody answers anything before they start.
+    # A fresh install really is at the app's defaults and only the blanks want
+    # anything; a phone two years into looping is not, and its owner has to
+    # copy the lot or the sheet's starting point is a fiction the timeline will
+    # repeat forever.
+    def task
+      return nil if started? || ready_to_start?
+
+      "Just getting started? #{fill_in}. Otherwise, copy your whole setup."
     end
 
     def start_note
       return "Your setup is written down. From here, Diaberry tracks what you change." if
         ready_to_start?
 
-      "#{blank_left} of your #{class_one_total} settings still to write down."
+      "Ready when nothing is blank."
     end
 
     # The same-day warning, one line per day that already carries a change
@@ -147,6 +169,14 @@ module Therapy
     end
 
     private
+
+    # "Fill in the blank 1 fields" is not a sentence, and the last row is worth
+    # saying out loud anyway.
+    def fill_in
+      return "Fill in the last blank field" if blank_left == 1
+
+      "Fill in the blank #{blank_left} fields"
+    end
 
     # "today" only when the day being saved is today. Backdating onto a busy
     # day is exactly the case this warning is for, and a line that said "today"

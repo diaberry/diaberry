@@ -1062,9 +1062,12 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     visit therapy_path
 
     assert_selector ".th-start__intro",
-                    text: "12 settings are yours to write down. " \
-                          "The rest are Trio's defaults until you change them."
-    assert_selector ".th-start__note", text: "12 of your 12 settings still to write down."
+                    text: "Your pump, your targets, your settings. " \
+                          "Write them down so Diaberry can track them over time."
+    assert_selector ".th-start__task",
+                    text: "Just getting started? Fill in the blank 12 fields. " \
+                          "Otherwise, copy your whole setup."
+    assert_selector ".th-start__note", text: "Ready when nothing is blank."
     assert_selector ".th-start__go--idle"
     assert_no_selector ".th-log"
 
@@ -1088,7 +1091,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     click_on "Save"
 
     assert_selector ".th-row__value", text: "3 U"
-    assert_selector ".th-start__note", text: "11 of your 12 settings still to write down."
+    assert_selector ".th-start__task", text: "Fill in the blank 11 fields"
     assert_equal 0, Therapy::Sheet.current.entries.count
     assert_no_selector ".th-log"
   end
@@ -1122,7 +1125,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
          .update_all(state: "own")
 
     visit therapy_path
-    assert_selector ".th-start__note", text: "1 of your 12 settings still to write down."
+    assert_selector ".th-start__task", text: "Fill in the last blank field"
     assert_selector ".th-start__go--idle[disabled]"
     assert_no_selector ".th-start__form"
 
@@ -1132,6 +1135,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     assert_selector ".th-start__note",
                     text: "Your setup is written down. From here, Diaberry tracks what you change."
+    assert_no_selector ".th-start__task"
     assert_no_selector ".th-start__go--idle"
 
     click_on "Start tracking changes"
@@ -1231,7 +1235,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     visit therapy_path
     assert_selector ".page-title", text: "How my Loop is set up right now"
     assert_selector ".th-section", count: 4
-    assert_selector ".th-start__note", text: "13 of your 13 settings still to write down."
+    assert_selector ".th-start__task", text: "Fill in the blank 13 fields"
     # Loop's own row that Trio does not have, and no sign of Trio's.
     visit therapy_path(section: "therapy")
     assert_selector ".th-row__name", text: "Glucose Safety Limit"

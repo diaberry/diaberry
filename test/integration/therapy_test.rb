@@ -1499,27 +1499,40 @@ class TherapyTest < ActionDispatch::IntegrationTest
       get therapy_path
 
       assert_select ".th-start__intro",
-                    text: "#{gate} settings are yours to write down. " \
-                          "The rest are #{label}'s defaults until you change them."
-      assert_select ".th-start__note",
-                    text: "#{gate} of your #{gate} settings still to write down."
+                    text: "Your pump, your targets, your settings. " \
+                          "Write them down so Diaberry can track them over time."
+      # The count is here and nowhere else: the note only says why the button
+      # is grey, and the intro never counts at all.
+      assert_select ".th-start__task",
+                    text: "Just getting started? Fill in the blank #{gate} fields. " \
+                          "Otherwise, copy your whole setup."
+      assert_select ".th-start__note", text: "Ready when nothing is blank."
       assert_select ".th-start__go--idle[disabled]", 1
       assert_select ".th-start__form", 0, "and no way to press it"
       assert_equal rows, Therapy::Sheet.current.settings.count
     end
   end
 
-  test "the note counts down as rows are written down" do
+  test "the task line counts down as rows are written down" do
     sign_in_running("trio")
     sheet = Therapy::Sheet.current
 
     get therapy_path
-    assert_select ".th-start__note", text: "12 of your 12 settings still to write down."
+    assert_select ".th-start__task", text: /Fill in the blank 12 fields/
 
     sheet.setting("therapy/iob").update!(state: "own", data: 3)
     get therapy_path
-    assert_select ".th-start__note", text: "11 of your 12 settings still to write down."
+    assert_select ".th-start__task", text: /Fill in the blank 11 fields/
     assert_select ".th-start__go--idle", 1
+
+    # "the blank 1 fields" is not a sentence, and the last row is worth saying
+    # out loud anyway.
+    sheet.settings.where(key: sheet.tree.class_one_rows.map(&:key).drop(1))
+         .update_all(state: "own")
+    get therapy_path
+    assert_select ".th-start__task",
+                  text: "Just getting started? Fill in the last blank field. " \
+                        "Otherwise, copy your whole setup."
   end
 
   test "at zero the note says what pressing it means and the button turns real" do
@@ -1530,6 +1543,8 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     assert_select ".th-start__note",
                   text: "Your setup is written down. From here, Diaberry tracks what you change."
+    # The one line that counts is gone: there is nothing left to count.
+    assert_select ".th-start__task", 0
     assert_select ".th-start__go--idle", 0
     assert_select ".th-start__form button", text: "Start tracking changes"
   end
@@ -1774,7 +1789,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     get therapy_path
     assert_select ".page-title", text: "How my Loop is set up right now"
     assert_select ".th-section", 4
-    assert_select ".th-start__note", text: "13 of your 13 settings still to write down."
+    assert_select ".th-start__task", text: /Fill in the blank 13 fields/
     # The new sheet's log is written but not shown: it has not started.
     assert_select ".th-log", 0
 

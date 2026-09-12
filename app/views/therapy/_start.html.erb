@@ -2,22 +2,31 @@
     (SPEC §8.11.6).
 
     **The gate is on all of the class-one rows, deliberately.** The button stays
-    grey and inert while any of them is blank, with the note counting down; at
-    zero it turns green and the note says what pressing it means. %>
+    grey and inert while any of them is blank, with the task line counting
+    down; at zero it turns green and the note says what pressing it means. %>
 <% if page.started? %>
   <span class="th-intro"><%= page.intro %></span>
 <% else %>
   <div class="th-start">
     <span class="th-start__intro"><%= page.intro %></span>
+    <%# The one line that counts. It is gone at zero, where the note and the
+        green button say what is left to do instead. %>
+    <% if page.task %>
+      <span class="th-start__task"><%= page.task %></span>
+    <% end %>
     <div class="th-start__row">
-      <span class="th-start__note"><%= page.start_note %></span>
+      <%# Quiet while it is only explaining a grey button; full strength at
+          zero, where it is the sentence the whole first run was for. %>
+      <% note_class = class_names("th-start__note",
+                                  "th-start__note--ready" => page.ready_to_start?) %>
+      <span class="<%= note_class %>"><%= page.start_note %></span>
       <span class="spacer"></span>
       <% if page.ready_to_start? %>
         <%= button_to "Start tracking changes", start_therapy_path(window_params),
               class: "th-start__go", form_class: "th-start__form" %>
       <% else %>
         <%# Rendered, and inert: the button is the shape of the thing that is
-            not ready, so hiding it would hide what the note is counting to. %>
+            not ready, so hiding it would hide what the task line counts to. %>
         <button type="button" class="th-start__go th-start__go--idle" disabled>
           Start tracking changes
         </button>

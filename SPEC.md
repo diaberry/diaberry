@@ -1934,7 +1934,13 @@ The first-run state is **the same page**, not a separate onboarding layout. And 
 - The rows' `changed_on` stays **nil**. They confirmed these values, they did not change them, so the sheet must not claim a date it does not have — and the change sheet's *"since {date}"* line stays quiet.
 - It is a **first-run affordance only**. Once tracking has started the link is gone and the endpoint refuses: from then on a default row is changed through the change sheet like any other, and says *"{app}'s default, not yours yet"* while it does.
 
-**The foot of the sheet, before the start.** An intro — *"{N} settings are yours to write down. The rest are {app}'s defaults until you change them."* — then a note counting down, *"{n} of your {N} settings still to write down."*, and a grey inert **Start tracking changes**. The button is rendered rather than hidden: it is the shape of the thing the note is counting to. At zero the note reads *"Your setup is written down. From here, Diaberry tracks what you change."* and the button turns green.
+**The foot of the sheet, before the start.** Three lines, and **the count appears in exactly one of them** — the intro and the note both carried it once ("12 settings are yours to write down", then "12 of your 12 settings still to write down"), which read as the page repeating itself on the one screen a new user meets first (2026-09-12).
+
+1. An intro that names what is wanted and why, and never counts: *"Your pump, your targets, your settings. Write them down so Diaberry can track them over time."*
+2. The task line, the only one that counts: *"Just getting started? Fill in the blank {n} fields. Otherwise, copy your whole setup."* — *"Fill in the last blank field"* at one, because "the blank 1 fields" is not a sentence. **Both kinds of user in one sentence, and the question is rhetorical**: a fresh install really is at the app's defaults and only the blanks want anything, while a phone two years into looping is not — and its owner has to copy the lot or the sheet's starting point is a fiction the timeline will repeat forever. Nothing branches on the answer and nobody is gated behind it.
+3. A note beside a grey inert **Start tracking changes**, saying only why the button is grey: *"Ready when nothing is blank."* The button is rendered rather than hidden: it is the shape of the thing the task line is counting to.
+
+At zero the task line is gone, the note reads *"Your setup is written down. From here, Diaberry tracks what you change."* and the button turns green.
 
 **The gate is on all of the class-one rows, deliberately** — Trio 12, Loop 13, AndroidAPS 13. The user is recording a starting point, and a starting point with holes in it is not one. `POST therapy/start` refuses too, not only the button: a hand-made request should not be able to start a sheet the page would not.
 
