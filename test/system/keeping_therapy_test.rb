@@ -157,6 +157,27 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_no_selector ".page-title", text: /How my/
   end
 
+  # A shipped value and a written one used to differ by one shade of ink, and
+  # nothing on the page said so (user report: "i cannot even recognise whats grey
+  # and whats not"). The row says where its number came from, in words, after
+  # the value — and it is a label rather than a task, so the only thing that
+  # takes it away is the number becoming the user's.
+  test "a row the app shipped says so, and stops once the value is the user's" do
+    visit therapy_path(section: "devices")
+
+    assert_selector ".th-row__from", count: 1, text: "Trio's"
+    row = find(".th-row", text: "Smooth Glucose Value")
+    assert_equal "Off", row.find(".th-row__value").text
+    # After the value, not before the name: the eye is already in that column.
+    assert_operator row.find(".th-row__from").rect.x, :>, row.find(".th-row__value").rect.x
+
+    click_on "Smooth Glucose Value matches"
+
+    assert_no_selector ".th-row__from"
+    assert_equal "Off", find(".th-row", text: "Smooth Glucose Value").find(".th-row__value").text
+    assert_equal "own", Therapy::Sheet.current.setting("devices/smooth").state
+  end
+
   # ---- the change sheet (SPEC §8.11.3) ---------------------------------
 
   def start_tracking
@@ -1125,8 +1146,8 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   test "keeping a section's defaults confirms them all in one tap" do
     visit therapy_path(section: "algo")
 
-    assert_selector ".th-section__count", text: "38 still Trio's"
-    click_on "Keep Trio's defaults for these 38"
+    assert_selector ".th-section__count", text: "38 to check"
+    click_on "All 38 match"
 
     assert_no_selector ".th-keep"
     # The rows are the user's own now, so they read at full strength — the
@@ -1179,7 +1200,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   # confirmed on the way there (2026-09-10).
   test "a section confirmed before the start is part of the origin's one line" do
     visit therapy_path(section: "algo")
-    click_on "Keep Trio's defaults for these 38"
+    click_on "All 38 match"
     assert_no_selector ".th-keep"
 
     sheet = Therapy::Sheet.current

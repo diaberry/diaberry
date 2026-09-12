@@ -11,11 +11,9 @@ module Therapy
     # ~55 rows on a Trio sheet, so **one section open at a time**: two open
     # made the page unreadable, and every row is still one tap away.
     Section = Struct.new(:id, :name, :note, :open, :groups, :count, :count_tone,
-                         :keep_label, :legend, :preset_kinds, keyword_init: true) do
+                         :keep_label, :preset_kinds, keyword_init: true) do
       def open? = !!open
       def note? = note.present?
-      # What the grey in this section means, while it has any.
-      def legend? = legend.present?
       def count? = count.present?
       # A section holding the app's shipped defaults offers to confirm the lot
       # in one tap rather than making the user open twenty-three rows. A
@@ -40,6 +38,10 @@ module Therapy
                       keyword_init: true) do
       def child? = !!child
       def blank? = state == "blank"
+      # Standing on a value the app shipped rather than one the user wrote.
+      # The row says so in words — a shade of ink is not a signal anybody has
+      # been told how to read (§8.11.2).
+      def shipped? = state == "default"
       # The row whose change sheet is open. It renders in place of the row
       # rather than over it — a modal would cost a dismiss tap.
       def open? = !!open
@@ -208,56 +210,47 @@ module Therapy
         open: open_section == source.id, groups: groups,
         count: count_for(source, groups, blanks, defaults.size),
         count_tone: blanks.positive? ? "wanted" : "quiet",
-        keep_label: keep_label_for(defaults), legend: legend_for(defaults),
-        preset_kinds: source.preset_kinds
+        keep_label: keep_label_for(defaults), preset_kinds: source.preset_kinds
       )
     end
 
     # The header's one slot, in the order the design puts it: what the section
     # still wants, then what it is standing on, then nothing at all.
     #
-    # **The second one counts.** It used to read "At {app}'s defaults", which
-    # is a claim about the whole section and was false in every section where
-    # some rows had been written down and some had not: three devices the user
-    # had chosen and one still Trio's, under a header saying the lot was
-    # standard (2026-09-12: "1 setting is default but why as User i
-    # feel everything is default"). It says the number instead, and says it as
-    # a state rather than as a task — these are the rows nobody has had to
-    # think about, not nine more things to do.
+    # **Both of them count, and both name a job.** The second used to read "At
+    # {app}'s defaults", which is a claim about a whole section and was false
+    # wherever some rows had been written down and some had not — three devices
+    # the user had chosen under a header saying the lot was standard. Counting
+    # them was not enough on its own either: "{n} still {app}'s" reads like a
+    # complaint about the page rather than a thing to do (2026-09-12).
+    #
+    # "{n} to check" is what it actually is, and it is the same shape as the
+    # line above it.
+    #
+    # **It is a nudge for the first run and nothing more.** It says "there are
+    # values in here that came from the app rather than from you, have a look",
+    # and it goes for good the moment tracking starts — after that the sheet is
+    # a record rather than a form, and a header still asking would be nagging
+    # about a job that has no end. Which row is which is on the row itself, in
+    # words, for as long as it is true (§8.11.2).
     def count_for(source, groups, blanks, defaults)
       return "#{blanks} to write down" if blanks.positive?
-      return "#{defaults} still #{app}'s" if defaults.positive?
+      return "#{defaults} to check" if defaults.positive? && !started?
       return "None yet" if source.presets? && groups.empty?
       nil
     end
 
-    # What the grey means, said where the grey is (§8.11.2).
+    # A section's worth of shipped values in one tap (§8.11.6), and the only
+    # way to say "yes, mine" about a value without changing it — the change
+    # sheet will not save a value that is the same as the one already there.
     #
-    # A row standing on a value the app shipped draws it in `--ink-400`, a row
-    # the user wrote draws it in `--ink-700`, and that was the whole of the
-    # difference — so three devices somebody had chosen and one nobody had
-    # touched read as four rows the same (2026-09-12: "1 setting is
-    # default but why as User i feel everything is default"). Colour alone is
-    # not a signal anybody has been told how to read.
-    #
-    # Only the open section carries it, and only while it has something to
-    # explain: one section is open at a time, so it is on screen once, beside
-    # the rows it is about, and gone the moment it stops being true. It is
-    # drawn in the same `--ink-400` it is describing.
-    def legend_for(defaults)
-      return nil if defaults.empty?
-
-      "Values in grey came with #{app} — not yours yet."
-    end
-
-    # The one tap that settles a section's worth of shipped values (§8.11.6),
-    # and at one row it names the row: "these 1" is not English, and "which
-    # one?" is the first thing a link that says it makes the reader ask.
+    # At one row it names the row. "Keep {app}'s defaults for these 1" is not
+    # English, and it was the reason the reader had to ask which one.
     def keep_label_for(defaults)
       return nil if started? || defaults.empty?
-      return "Keep #{app}'s default for #{defaults.sole.name}" if defaults.one?
+      return "#{defaults.sole.name} matches" if defaults.one?
 
-      "Keep #{app}'s defaults for these #{defaults.size}"
+      "All #{defaults.size} match"
     end
 
     # A preset section has no fixed rows: its groups are the objects the user

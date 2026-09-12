@@ -27,20 +27,14 @@
         <span class="th-section__note"><%= section.note %></span>
       <% end %>
 
-      <%# What the grey means, in the grey it means it in (SPEC §8.11.2). One
-          section is open at a time, so this is said once, beside the rows it
-          is about, and it goes as soon as the section has no shipped values
-          left in it. %>
-      <% if section.legend? %>
-        <span class="th-section__note"><%= section.legend %></span>
-      <% end %>
-
       <% section.groups.each do |group| %>
         <%= render "therapy/group", group: group, section: section, page: page %>
       <% end %>
 
-      <%# One tap for a section's worth of shipped values, rather than
-          twenty-three rows opened and saved (SPEC §8.11.6). %>
+      <%# One tap for a whole section's worth of shipped values, rather than
+          twenty-three rows opened and saved (SPEC §8.11.6) — and the only way
+          to say "yes, mine" about a value without changing it, since the change
+          sheet refuses a value that is the same as the one already there. %>
       <% if section.offer_defaults? %>
         <%= button_to section.keep_label,
               therapy_section_keep_defaults_path(section.id, window_params),

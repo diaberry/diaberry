@@ -2815,6 +2815,19 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
   transition:background-color .14s ease;
 }
 .th-row__tap:hover{background:var(--white)}
+/* Where the number came from, on a row still standing on a value the app
+   shipped (SPEC §8.11.2). A shipped value and a written one differ by one
+   shade of ink — --ink-400 against --ink-700 — and that was the whole of the
+   difference, which is a signal nobody has been told how to read and most
+   people cannot see at all (user report: "i cannot even recognise whats grey and
+   whats not"). It sits after the value, where the eye already is, and it is a
+   label rather than a task: nothing to tick, and it goes when the row is
+   written down, because then the number is the user's. */
+.th-row__from{
+  flex:none;padding:2px 8px;border-radius:var(--radius-pill);
+  background:var(--warm-100);color:var(--ink-400);
+  font-size:11.5px;line-height:1.5;white-space:nowrap;
+}
 .th-row__name{flex:1;min-width:0;font-size:15.5px;color:var(--ink-800)}
 /* Six settings are "a toggle, and if on, these fields apply". A child is
    indented and quieter, so the pair reads as one thing. */

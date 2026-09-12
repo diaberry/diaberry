@@ -13,6 +13,18 @@
           class: "th-row__tap" do %>
       <span class="th-row__name"><%= line.name %></span>
       <span class="th-row__value th-row__value--<%= line.state %>"><%= line.value %></span>
+      <%# Where the number came from, for a row standing on a value the app
+          shipped rather than one the user wrote (SPEC §8.11.2). The two used
+          to differ by one shade of ink and nothing else, which is a signal
+          nobody has been told how to read and most people cannot see at all
+          (user report: "i cannot even recognise whats grey and whats not").
+
+          A label, not a task: there is nothing to tick and nothing to clear.
+          It goes when the row is written down, because then the number is the
+          user's and the label would be false. %>
+      <% if line.shipped? %>
+        <span class="th-row__from"><%= page.app %>'s</span>
+      <% end %>
       <span class="th-row__more" aria-hidden="true">›</span>
     <% end %>
   <% end %>
