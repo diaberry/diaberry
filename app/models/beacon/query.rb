@@ -100,8 +100,27 @@ module Beacon
       # touched since my checkpoint" (SPEC §5.16). Strictly after, oldest
       # first, and bounded by the limit rather than by `DEPTH` - the window is
       # the client's own checkpoint, so a five-year table is never scanned.
+      #
+      # **A page never splits a millisecond.** The client takes its next
+      # checkpoint off the page's newest `updated_at` and asks for strictly
+      # after it - and SQLite stamps every row of one `upsert_all` with the
+      # same millisecond, so a page cut inside such a batch would hand back
+      # part of it and a checkpoint past the rest, for good. Found by walking
+      # a 1,150-row import at 300 a page: 750 arrived. So a full page is
+      # topped up with whatever else shares its last millisecond; a page can
+      # run a chunk over the limit, and no row is ever skipped.
       def delta(scope)
-        scope.where("updated_at > ?", modified_since).order(:updated_at).limit(count)
+        page = scope.where("updated_at > ?", modified_since).order(:updated_at, :id).limit(count).to_a
+        return page if page.length < count
+
+        # Not `where(updated_at: last)`: SQLite keeps the column as text with
+        # three decimals and Rails binds six, so equality never matches where
+        # `>` and `<=` compare digit by digit and do. The same one-millisecond
+        # arithmetic the checkpoint uses, exact in Rational.
+        last = page.last.updated_at
+        rest_of_the_millisecond = scope.where("updated_at > ? AND updated_at <= ?", last - Rational(1, 1000), last)
+                                       .where.not(id: page.map(&:id)).order(:id)
+        page + rest_of_the_millisecond.to_a
       end
 
       # Only v3 has `skip`, and only a positive one changes the query - so a v1

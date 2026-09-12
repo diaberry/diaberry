@@ -823,6 +823,15 @@ traffic. Everything in the endpoint table holds. What is new or sharper:
   LoopCaregiver sends) stay out (§14). A follower reads Loop's data through the
   read door unchanged; a caregiver app cannot bolus through Diaberry.
 
+**Pinned, 2026-09-12:** *"Loop's first day, request by request, in
+NightscoutKit's own shapes"* in `client_compatibility_test.rb` replays the
+above end to end - `checkAuth` and a wrong secret, a float-valued entry batch
+with an `mbg` in it, the nine treatment shapes in one POST, a temp basal
+re-POSTed short, the carb PUT and DELETE by our `_id`, the override DELETE by
+its UUID and re-POST, a `StoredDosingDecision`-shaped devicestatus relayed
+verbatim, and the profile POST, PUT, `profile/current` and `profiles?find[startDate]`
+reads. Every request the phone will make on day one has a test making it.
+
 ## AndroidAPS, read from source 2026-08-31, built 2026-09-01
 
 `nightscout/AndroidAPS` at `master`, `core/nssdk` and `plugins/sync` read in
@@ -1029,6 +1038,21 @@ from), and everything else stamps now. Pinned in
 phone does. **Only this door**: Loop and Trio speak v1, and a follower's v3
 lives under the share path on the read door; the whole compatibility file and
 both door suites stayed green.
+
+### 🐛 Fixed: a delta page could split a millisecond, and the rest of the batch never arrived
+
+`history/{from}` paged with `updated_at > from ORDER BY updated_at LIMIT n`
+and handed back the page's newest `updated_at` as the checkpoint. SQLite's
+`now` is fixed for the duration of one statement, so every row of one
+`upsert_all` - Diaberry imports in chunks of 500, on both doors and in the
+Sidecar backfill - carries the **same** `updated_at`. A page cut inside a chunk
+returned part of it and a checkpoint strictly past the rest. Walked in a test:
+1,150 notes in one POST, read back at 300 a page → 750 reached the client.
+AAPS reads 500 a page (`RECORDS_TO_LOAD`), the same as the chunk, which is why
+it lined up by luck; two chunks written inside one millisecond would not have.
+A full page is now topped up with whatever else shares its last millisecond
+(`Beacon::Query#delta`), so a page can run a chunk over the limit and no row
+is skipped. Test: *"AndroidAPS's delta pages never lose a row of a big import"*.
 
 ### Sharper than on 08-31
 

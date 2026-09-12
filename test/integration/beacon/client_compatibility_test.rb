@@ -223,6 +223,165 @@ class Beacon::ClientCompatibilityTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized, "shut, not absent"
   end
 
+  # Loop's first day, in the shapes NightscoutKit builds (`dictionaryRepresentation`
+  # of GlucoseEntry, the treatment classes, DeviceStatus and ProfileSet, read
+  # 2026-09-12 from NightscoutKit @ main 4ec9fd1 and NightscoutService @ dev
+  # 8cd05a3). No phone has sent these; this is the closest thing until one does.
+  test "Loop's first day, request by request, in NightscoutKit's own shapes" do
+    # checkAuth: needs a 200 and nothing else; a wrong secret must be a 401.
+    aid_get :get, "/api/v1/experiments/test"
+    assert_response :success
+    reset_body
+    get "/api/v1/experiments/test", headers: { "HTTP_API_SECRET" => Digest::SHA1.hexdigest("wrong") }
+    assert_response :unauthorized
+
+    # Entries: floats everywhere, `date` in ms with a fraction, an `mbg` in the
+    # same batch. Every echoed object needs a string `_id`; the batch length
+    # must match.
+    aid :post, "/api/v1/entries",
+        [ { "date" => ms(NOW) + 0.456, "dateString" => NOW.iso8601(3), "device" => "Dexcom G7 DXCM01",
+            "type" => "sgv", "sgv" => 112.0, "trend" => 4, "direction" => "Flat",
+            "trendRate" => 0.3, "isCalibration" => false },
+          { "date" => ms(NOW - 10.minutes).to_f, "dateString" => (NOW - 10.minutes).iso8601(3),
+            "device" => "loop://iPhone", "type" => "mbg", "mbg" => 95.0, "isCalibration" => false } ]
+    assert_response :success
+    assert_equal 2, body.length
+    assert body.all? { it["_id"].is_a?(String) }, "postToNS reads a string _id off every object"
+    assert_equal 112, GlucoseReading.find_by(source_uid: "sgv-#{NOW.to_i}").value_mgdl
+    assert_equal 3, GlucoseReading.count, "the fingerstick is echoed and not stored"
+
+    # Treatments: one batch of everything Loop's service produces.
+    override_id = "6F9619FF-8B86-D011-B42D-00C04FC964FF"
+    batch = [
+      loop_bolus("BOLUS-HAND", 2.0, automatic: false),
+      loop_bolus("BOLUS-AUTO", 0.35, automatic: true),
+      loop_temp_basal("TB-1", rate: 1.2, minutes: 30.0),
+      loop_temp_basal("TB-SUSPEND", rate: 0.0, minutes: 30.0, reason: "suspend"),
+      { "created_at" => NOW.iso8601(3), "timestamp" => NOW.iso8601(3), "enteredBy" => "loop://iPhone",
+        "eventType" => "Carb Correction", "syncIdentifier" => "CARB-1", "carbs" => 45,
+        "absorptionTime" => 180.0, "foodType" => "🍕", "userEnteredAt" => NOW.iso8601(3) },
+      { "created_at" => (NOW - 1.hour).iso8601(3), "timestamp" => (NOW - 1.hour).iso8601(3),
+        "enteredBy" => "loop://iPhone", "eventType" => "Sensor Start", "notes" => "SensorID: 8ABC12" },
+      { "created_at" => (NOW - 2.hours).iso8601(3), "timestamp" => (NOW - 2.hours).iso8601(3),
+        "enteredBy" => "loop://iPhone", "eventType" => "Site Change", "notes" => "Pod change" },
+      { "created_at" => (NOW - 3.hours).iso8601(3), "timestamp" => (NOW - 3.hours).iso8601(3),
+        "enteredBy" => "loop://iPhone", "eventType" => "Note", "notes" => "Pod expires in 4 hours" },
+      { "created_at" => NOW.iso8601(3), "timestamp" => NOW.iso8601(3), "enteredBy" => "Loop",
+        "_id" => override_id, "eventType" => "Temporary Override", "duration" => 60.0,
+        "reason" => "🏃 Running", "insulinNeedsScaleFactor" => 0.8, "correctionRange" => [ 140.0, 160.0 ] }
+    ]
+    aid :post, "/api/v1/treatments", batch
+    assert_response :success
+    assert_equal batch.length, body.length
+    assert body.all? { it["_id"].is_a?(String) }
+    carb_id = body[4]["_id"]
+
+    assert_equal "bolus", Treatment.find_by(source_uid: "BOLUS-HAND").kind, "automatic: false is believed"
+    assert_equal "smb", Treatment.find_by(source_uid: "BOLUS-AUTO").kind
+    assert_equal %w[temp_basal], Treatment.where(source_uid: %w[TB-1 TB-SUSPEND]).pluck(:kind).uniq
+    assert Treatment.where(source_uid: %w[TB-1 TB-SUSPEND]).all?(&:automatic)
+    assert_in_delta 0.0, Treatment.find_by(source_uid: "TB-SUSPEND").rate, 0.001
+    assert_equal 45.0, Treatment.find_by(source_uid: "CARB-1").carbs
+    assert_equal "sensor_start", Treatment.where(kind: "sensor_start").sole.kind
+    assert_equal 1, Treatment.where(kind: "site_change").count
+    assert_equal 1, Treatment.where(kind: "note").count
+    assert_equal "override", Treatment.find_by(source_uid: override_id).kind
+    assert_equal 60.0, Treatment.find_by(source_uid: override_id).duration_min
+
+    # A temp basal is never PUT: Loop re-POSTs it with the same syncIdentifier
+    # when it is cut short. One row, the final duration.
+    aid :post, "/api/v1/treatments", [ loop_temp_basal("TB-1", rate: 1.2, minutes: 12.0) ]
+    assert_response :success
+    assert_equal 1, Treatment.where(source_uid: "TB-1").count
+    assert_equal 12.0, Treatment.find_by(source_uid: "TB-1").duration_min
+
+    # Carbs are the one thing Loop PUTs, with the `_id` it was handed; deletes
+    # go to `/treatments/<that _id>`.
+    aid :put, "/api/v1/treatments",
+        { "_id" => carb_id, "created_at" => NOW.iso8601(3), "timestamp" => NOW.iso8601(3),
+          "enteredBy" => "loop://iPhone", "eventType" => "Carb Correction", "syncIdentifier" => "CARB-1",
+          "carbs" => 60, "absorptionTime" => 180.0 }
+    assert_response :success
+    assert_equal 1, Treatment.where(kind: "carbs").count
+    assert_equal 60.0, Treatment.find_by(source_uid: "CARB-1").carbs
+    aid_get :delete, "/api/v1/treatments/#{carb_id}"
+    assert_response :success
+    assert_equal 0, Treatment.where(kind: "carbs").count
+
+    # An override ended early: DELETE by the UUID Loop chose, then a re-POST.
+    aid_get :delete, "/api/v1/treatments/#{override_id}"
+    assert_response :success
+    assert_nil Treatment.find_by(source_uid: override_id)
+    aid :post, "/api/v1/treatments", [ batch.last.merge("duration" => 23.0) ]
+    assert_response :success
+    assert_equal 23.0, Treatment.find_by(source_uid: override_id).duration_min
+
+    # Devicestatus, as `StoredDosingDecision.deviceStatus` builds it.
+    aid :post, "/api/v1/devicestatus", [ loop_devicestatus ]
+    assert_response :success
+    assert body.first["_id"].is_a?(String)
+    sample = OnBoardSample.sole
+    assert_in_delta 1.25, sample.iob, 0.001
+    assert_in_delta 20.0, sample.cob, 0.001
+    assert_nil sample.basal_iob, "current Loop sends no basaliob, and none is derived"
+    aid_get :get, "/api/v1/devicestatus.json?count=1"
+    assert_equal 3600.0, body.first["override"]["duration"], "relayed to followers verbatim"
+    assert_equal 8, body.first["loop"]["predicted"]["values"].length
+
+    # The profile: POST as `uploadProfiles` sends it, PUT as `updateProfile`
+    # does, then the two reads the therapy-settings import makes.
+    aid :post, "/api/v1/profile", [ loop_profile_set ]
+    assert_response :success
+    profile_id = body.first["_id"]
+    assert profile_id.is_a?(String)
+    assert_equal 1, BasalProfile.count
+    assert_in_delta 0.85, BasalProfile.sole.schedule.first["rate"], 0.001
+
+    aid :put, "/api/v1/profile", loop_profile_set.merge("_id" => profile_id)
+    assert_response :success
+    assert_equal 1, BasalProfile.count, "a PUT with our _id edits, it does not add"
+
+    aid_get :get, "/api/v1/profile/current"
+    assert_response :success
+    assert_equal "ETC/GMT-2", body["store"]["Default"]["timezone"], "handed back as uploaded"
+    assert_equal true, body["loopSettings"]["dosingEnabled"]
+    assert body["_id"].is_a?(String), "ProfileSet(rawValue:) requires _id"
+
+    aid_get :get, "/api/v1/profiles?find[startDate][$gte]=#{(NOW - 1.day).iso8601}" \
+                  "&find[startDate][$lte]=#{(NOW + 1.day).iso8601}&count=1"
+    assert_response :success
+    assert_equal 1, body.length
+  end
+
+  # AAPS pages a delta by `updated_at > checkpoint`, 500 at a time, and takes
+  # the checkpoint off the page's ETag. SQLite stamps every row of one upsert
+  # with the same millisecond, so a page cut inside such a batch would skip
+  # the rest of the batch for good. A page never splits a millisecond.
+  test "AndroidAPS's delta pages never lose a row of a big import" do
+    notes = (1..1_150).map do |i|
+      { "eventType" => "Note", "notes" => "n#{i}", "enteredBy" => "Trio",
+        "created_at" => (NOW - i.minutes).iso8601(3), "id" => "IMPORT-#{i}" }
+    end
+    aid :post, "/api/v1/treatments", notes
+    assert_response :success
+    assert_equal 1_150, Treatment.count
+
+    # 300 a page against 500-row import chunks: a page that split a millisecond
+    # would hand back 300 of the 500 and a checkpoint past the other 200.
+    seen = []
+    checkpoint = 0
+    12.times do
+      aaps :get, "/api/v3/treatments/history/#{checkpoint}?limit=300"
+      assert_response :success
+      page = body["result"].map { it["identifier"] }
+      break if page.empty?
+      seen.concat(page)
+      checkpoint = response.headers["ETag"][3..-2].to_i
+    end
+    assert_equal 1_150, seen.uniq.length, "every row reached the phone exactly once"
+    assert_equal seen.length, seen.uniq.length
+  end
+
   # ---- the three followers ----------------------------------------------
 
   test "GlucoseBar: the v2 handshake, then v3 entries under the path" do
@@ -353,6 +512,55 @@ class Beacon::ClientCompatibilityTest < ActionDispatch::IntegrationTest
                                 "basal" => [ { "time" => "00:00", "value" => 0.85 } ],
                                 "carbratio" => [ { "time" => "00:00", "value" => 9 } ],
                                 "sens" => [ { "time" => "00:00", "value" => 2.4 } ] } } }
+  end
+
+
+  # ---- Loop's shapes, from NightscoutKit --------------------------------
+
+  def loop_bolus(sync_id, units, automatic:)
+    { "created_at" => NOW.iso8601(3), "timestamp" => NOW.iso8601(3), "enteredBy" => "loop://iPhone",
+      "eventType" => "Correction Bolus", "syncIdentifier" => sync_id, "type" => "normal",
+      "insulin" => units, "programmed" => units, "unabsorbed" => 0, "duration" => 0.5,
+      "automatic" => automatic, "insulinType" => "Humalog" }
+  end
+
+  def loop_temp_basal(sync_id, rate:, minutes:, reason: nil)
+    { "created_at" => NOW.iso8601(3), "timestamp" => NOW.iso8601(3), "enteredBy" => "loop://iPhone",
+      "eventType" => "Temp Basal", "syncIdentifier" => sync_id, "temp" => "absolute",
+      "rate" => rate, "absolute" => rate, "duration" => minutes, "amount" => rate * minutes / 60,
+      "automatic" => true, "reason" => reason }.compact
+  end
+
+  def loop_devicestatus
+    at = NOW.iso8601(3)
+    { "device" => "loop://iPhone", "created_at" => at,
+      "pump" => { "clock" => at, "pumpID" => "1F2E3D", "manufacturer" => "Insulet", "model" => "Dash",
+                  "battery" => { "percent" => 100 }, "suspended" => false, "bolusing" => false,
+                  "reservoir" => 112.5, "secondsFromGMT" => 7200 },
+      "uploader" => { "name" => "iPhone", "timestamp" => at, "battery" => 81, "isCharging" => false },
+      "loop" => { "name" => "Loop", "version" => "3.6.2", "timestamp" => at,
+                  "iob" => { "timestamp" => at, "iob" => 1.25 },
+                  "cob" => { "timestamp" => at, "cob" => 20.0 },
+                  "predicted" => { "startDate" => at, "values" => [ 112, 115, 118, 120, 121, 121, 120, 118 ] },
+                  "automaticDoseRecommendation" => { "timestamp" => at, "tempBasalAdjustment" => { "rate" => 0.0, "duration" => 30 }, "bolusVolume" => 0 },
+                  "recommendedBolus" => 0.0,
+                  "enacted" => { "rate" => 0.0, "duration" => 30, "timestamp" => at, "received" => true, "bolusVolume" => 0 } },
+      "override" => { "timestamp" => at, "active" => true, "name" => "🏃 Running",
+                      "currentCorrectionRange" => { "minValue" => 140, "maxValue" => 160 },
+                      "duration" => 3600.0, "multiplier" => 0.8 } }
+  end
+
+  def loop_profile_set
+    item = ->(value) { { "time" => "00:00", "value" => value, "timeAsSeconds" => 0 } }
+    { "defaultProfile" => "Default", "startDate" => NOW.iso8601(3), "mills" => ms(NOW).to_s,
+      "units" => "mg/dL", "enteredBy" => "Loop", "isAPNSProduction" => true,
+      "loopSettings" => { "dosingEnabled" => true, "overridePresets" => [], "minimumBGGuard" => 75,
+                          "maximumBasalRatePerHour" => 5.0, "maximumBolus" => 10.0,
+                          "dosingStrategy" => "automaticBolus", "bundleIdentifier" => "com.example.loop" },
+      "store" => { "Default" => { "dia" => 6.0, "carbs_hr" => "0", "delay" => "0", "timezone" => "ETC/GMT-2",
+                                  "target_low" => [ item.(100) ], "target_high" => [ item.(110) ],
+                                  "sens" => [ item.(45) ], "basal" => [ item.(0.85) ],
+                                  "carbratio" => [ item.(10) ], "units" => "mg/dL" } } }
   end
 
   def seed
