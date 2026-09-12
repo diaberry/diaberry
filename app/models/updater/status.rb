@@ -1,60 +1,92 @@
-# What the host-side updater last did, read from the one bridge it has into
-# the app: storage/updater/status.json, written from outside after every run
-# and read locally here — never a network request from this process
-# (SPEC §13.4). The file is
+# What edition this is and when it last changed, read from the two files under
+# storage/updater — never from a request: the app checks nothing over the
+# network (SPEC §8.8 item 7, §13.4).
 #
-#   { "checked_at": iso8601, "running_version": "0.3.1",
+# status.json is the host-side updater's, written from outside after every run:
+#
+#   { "checked_at": iso8601, "running_version": "0.3.1", "channel": "stable" | "edge",
 #     "result": "up_to_date" | "updated_from" | "update_failed",
 #     "detail": "...", "updated_epoch": 173... }
 #
-# where detail carries the old version after an update, and updated_epoch
-# lets the updater keep "updated from" on show for a few days of no-op runs.
-# A missing or garbled file is not an error — it just means updates are
-# manual here.
+# installed.json is the image's own, written by the entrypoint the first time
+# a version boots on this volume:
+#
+#   { "version": "2.0.1", "at": iso8601 }
+#
+# The image cannot know its channel — :stable is byte-for-byte the :edge that
+# proved itself — so only the updater can say which one it follows. A missing
+# or garbled file is not an error: with no updater at all this is a dev copy,
+# and with no installed marker there is simply no date to show.
 module Updater
   class Status
     FILE = "updater/status.json".freeze
-    # No file means no updater has ever run here: a bare `docker run`, or an
-    # install that said `--no-auto-update`. A label rather than a sentence
-    # (a maintainer decision) — the explanation it used to carry sent people back to
-    # the install script, which is the long way round when `diaberry-update
-    # --on` is the short one, and neither belongs on a line about what version
-    # this is.
-    MANUAL = "Manual Update Version".freeze
+    INSTALLED_FILE = "updater/installed.json".freeze
     # The three a status file can say. Anything else — missing, garbled, a
-    # result from a future version — is manual.
+    # result from a future version — means no updater has ever run here.
     RESULTS = %w[up_to_date updated_from update_failed].freeze
+    # The two channels the updater follows (SPEC §13.4), and the label for a
+    # copy nothing updates: a checkout, or an image run by hand.
+    EDITIONS = { "stable" => "Stable version", "edge" => "Edge version" }.freeze
+    DEV = "Dev version".freeze
 
     def self.read(root: Rails.root.join("storage"))
-      raw = JSON.parse(File.read(root.join(FILE)))
-      new(result: raw["result"], detail: raw["detail"],
-          checked_at: Time.zone.parse(raw["checked_at"].to_s))
-    rescue StandardError
-      new(result: nil, detail: nil, checked_at: nil)
+      status = parse(root.join(FILE))
+      installed = parse(root.join(INSTALLED_FILE))
+      new(result: status["result"], detail: status["detail"], channel: status["channel"],
+          checked_at: time(status["checked_at"]), updated_at: time(installed["at"]))
     end
 
-    def initialize(result:, detail:, checked_at:)
+    def self.parse(path)
+      raw = JSON.parse(File.read(path))
+      raw.is_a?(Hash) ? raw : {}
+    rescue StandardError
+      {}
+    end
+
+    def self.time(value)
+      Time.zone.parse(value.to_s)
+    rescue StandardError
+      nil
+    end
+
+    attr_reader :updated_at
+
+    def initialize(result:, detail:, channel:, checked_at:, updated_at:)
       @result = result
       @detail = detail
+      @channel = channel
       @checked_at = checked_at
+      @updated_at = updated_at
     end
 
-    # Whether an update could have happened here at all. The About line's
-    # "no update button, on purpose" belongs to the installs where one could
-    # have: a manual install gets the label and nothing after it.
-    def manual? = !RESULTS.include?(@result)
+    # Whether the host-side updater has ever written here. Without it there is
+    # no channel to speak of, so the copy is a dev one.
+    def updater? = RESULTS.include?(@result)
 
-    def line
-      case @result
-      when "up_to_date"
-        "It updates itself — last checked #{when_phrase}, up to date."
-      when "updated_from"
-        "Updated from #{@detail.presence || "the previous version"} #{when_phrase} — quietly, as intended."
-      when "update_failed"
-        "An update failed #{when_phrase} — it will retry tonight. Details: docker logs diaberry"
-      else
-        MANUAL
-      end
+    # "Stable version", "Edge version" or "Dev version" — the first line of
+    # About, ahead of the version number. An updater older than the channel
+    # field writes none, and it followed stable: that was the only default.
+    def edition
+      return DEV unless updater?
+
+      EDITIONS.fetch(@channel) { EDITIONS["stable"] }
+    end
+
+    # The second line, in the user's own clock: "Last updated on 1 January
+    # 2026, 13:20". Nil when no version has ever been stamped on this volume.
+    def updated_line
+      return if @updated_at.nil?
+
+      "Last updated on #{@updated_at.in_time_zone(Current.timezone).strftime('%-d %B %Y, %H:%M')}"
+    end
+
+    # The one thing the updater can say that the user has to hear. Every other
+    # outcome is already told by the two lines above (a maintainer decision: the
+    # sentences about quiet updates were too long for what they said).
+    def failure_line
+      return unless @result == "update_failed"
+
+      "An update failed #{when_phrase} — it will retry tonight. Details: docker logs diaberry"
     end
 
     private

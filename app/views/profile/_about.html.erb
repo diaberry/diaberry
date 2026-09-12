@@ -1,13 +1,16 @@
-<%# What version this is, and what the host-side updater last did — read from
-    storage/updater/status.json, never from a request (SPEC §8.8, §13.4). %>
+<%# Which edition this is, and when it last changed — read from the two files
+    under storage/updater, never from a request (SPEC §8.8, §13.4). Two short
+    lines (a maintainer decision in issue #4), and a third only when an update failed. %>
 <% status = Updater::Status.read %>
 <div class="stack stack-4">
   <%= render "shared/section_rule", label: "About this app" %>
-  <span class="meta">
-    Diaberry <%= Diaberry::VERSION %>. / <%= status.line %><%
-      # The design statement belongs to the installs where an update could have
-      # happened. Where nothing updates this copy at all, the label is the whole
-      # answer and "there is no update button" only raises the question.
-      %><% unless status.manual? %> There is no update button, on purpose.<% end %>
-  </span>
+  <div class="stack">
+    <span class="meta"><%= status.edition %> <%= Diaberry::VERSION %></span>
+    <% if status.updated_line %>
+      <span class="meta"><%= status.updated_line %></span>
+    <% end %>
+    <% if status.failure_line %>
+      <span class="meta"><%= status.failure_line %></span>
+    <% end %>
+  </div>
 </div>

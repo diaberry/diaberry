@@ -13,9 +13,9 @@
 #   4. healthy -> prune the old image; not healthy -> put the old one
 #      back and try again tomorrow
 #
-# It writes storage/updater/status.json after every run, which is the
-# only bridge into the app: written from outside, read locally, no
-# network (SPEC §13.4).
+# It writes storage/updater/status.json after every run — the channel it
+# follows and what happened — which is the host's one bridge into the app:
+# written from outside, read locally, no network (SPEC §13.4).
 #
 #   diaberry-update              check and apply now
 #   diaberry-update --status     what happened last, and when it runs
@@ -65,17 +65,20 @@ image_version() {
   docker run --rm --entrypoint cat "$1" VERSION 2>/dev/null | tr -d '[:space:]' || echo unknown
 }
 
-# {checked_at, running_version, result, detail, updated_epoch} —
-# SPEC §13.4. Written into the data volume through the container; if no
-# container is running there is nowhere to write, and that is fine.
+# {checked_at, running_version, channel, result, detail, updated_epoch} —
+# SPEC §13.4. The channel is here because the image cannot know it: :stable
+# is byte-for-byte the :edge that proved itself, and Profile → About says
+# "Stable version" or "Edge version" from this field alone. Written into the
+# data volume through the container; if no container is running there is
+# nowhere to write, and that is fine.
 write_status() { # result detail [updated_epoch]
   result="$1"
   # Deleting the quote and backslash characters, not escaping one.
   # shellcheck disable=SC1003
   detail="$(echo "$2" | tr -d '"\\' | tr '\n' ' ')"
   epoch="${3:-0}"
-  printf '{"checked_at":"%s","running_version":"%s","result":"%s","detail":"%s","updated_epoch":%s}\n' \
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(running_version)" "$result" "$detail" "$epoch" |
+  printf '{"checked_at":"%s","running_version":"%s","channel":"%s","result":"%s","detail":"%s","updated_epoch":%s}\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(running_version)" "$DIABERRY_CHANNEL" "$result" "$detail" "$epoch" |
     docker exec -i "$CONTAINER" sh -c \
       'umask 0077; mkdir -p storage/updater; cat > storage/updater/status.json' \
     2>/dev/null || true

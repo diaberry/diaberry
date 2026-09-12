@@ -485,8 +485,9 @@ pulls the release channel, and on a new version takes a consistent
 pre-update snapshot **first** — no snapshot, no update — then swaps the
 container, waits for it to answer, and puts the old version back by
 itself if the new one does not. You do nothing, and Profile → About
-tells you the truth about what happened last, read from a local file the
-updater writes — the app itself never checks anything over the network.
+says which channel you are on and when the app last changed, read from
+two local files — the app itself never checks anything over the network.
+If an update fails it says so there too, and that it will retry tonight.
 
 ```sh
 diaberry-update --status      # what happened last, and when it runs

@@ -102,15 +102,17 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_select ".page-title", text: "Mia Molvik"
   end
 
-  # A dev checkout and a bare `docker run` have no updater status file, and the
-  # About line says so in three words. It used to send the reader back to the
-  # install script and then add "there is no update button, on purpose", which
-  # on a copy nothing updates only raises the question (a maintainer decision).
-  test "with no updater status file, About is a version and a label" do
+  # A dev checkout has neither of the files under storage/updater, so About is
+  # the edition and the version, and no date: there is no moment to name. The
+  # sentences it used to carry about quiet updates were too long for what they
+  # said (a maintainer decision, issue #4).
+  test "with no updater files, About is the edition and the version" do
     get profile_path
 
-    about = css_select(".meta").map(&:text).find { it.include?("Diaberry #{Diaberry::VERSION}.") }
-    assert_equal "Diaberry #{Diaberry::VERSION}. / Manual Update Version", about.squish
+    lines = css_select(".meta").map { it.text.squish }
+    assert_includes lines, "Dev version #{Diaberry::VERSION}"
+    assert_not lines.any? { it.start_with?("Last updated on") }
+    assert_not lines.any? { it.include?("Diaberry #{Diaberry::VERSION}.") }
   end
 
   # The order the design asks for (SPEC §8.8). Asserted as an order rather than

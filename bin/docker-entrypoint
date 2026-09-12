@@ -16,8 +16,27 @@ if [ -d /rails/storage ]; then
   tighten /rails/storage
 fi
 
+# The first time this version runs on this volume, note the moment — it is
+# what Profile → About's "Last updated on" reads (SPEC §8.8 item 7). The image
+# stamps it rather than the host updater, so a bare `docker run` and an install
+# whose updater predates the file both get one. A rollback stamps too: the app
+# changed. Never let this stop the app from booting either.
+stamp_installed() {
+  version="$(tr -d '[:space:]' < /rails/VERSION 2>/dev/null || true)"
+  marker=/rails/storage/updater/installed.json
+  installed="$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' "${marker}" 2>/dev/null || true)"
+  if [ -n "${version}" ] && [ "${installed}" != "${version}" ]; then
+    mkdir -p /rails/storage/updater 2>/dev/null || return 0
+    printf '{"version":"%s","at":"%s"}\n' "${version}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+      > "${marker}" 2>/dev/null || true
+  fi
+}
+
 # If running the rails server then create or migrate existing database
 if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
+  if [ -d /rails/storage ]; then
+    stamp_installed
+  fi
   ./bin/rails db:prepare
 fi
 
