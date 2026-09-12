@@ -24,9 +24,8 @@ module Beacon
     Line = Struct.new(:text, :cta_label, :cta_path, :tone, keyword_init: true)
 
     class << self
-      def for(user:, light:, latest_reading: nil, on_profile: false, shares_exist: false,
-              unseen_answers: [])
-        return gone_quiet(user, light, on_profile, shares_exist) if light.red?
+      def for(user:, light:, latest_reading: nil, on_profile: false, unseen_answers: [])
+        return gone_quiet(user, light, on_profile) if light.red?
         return answer_waiting(unseen_answers) unless light.green?
 
         low_right_now(user, latest_reading, on_profile) || answer_waiting(unseen_answers)
@@ -34,13 +33,17 @@ module Beacon
 
       private
 
-      def gone_quiet(user, light, on_profile, shares_exist)
+      def gone_quiet(user, light, on_profile)
         # The line names the source. In Default mode that is the app; in Sidecar
         # it is Nightscout, and the ban on that word covers Default-mode copy
         # only - here it is the plain truth about what stopped.
+        #
+        # One sentence. A second used to follow it where a share existed -
+        # "Anyone following you sees the same gap." - which the maintainer cut: it is a
+        # consequence anyone can work out from the first, and it made the one
+        # line on the screen long enough to wrap on a phone.
         source = user.default_mode? ? user.aid_name : "Nightscout"
         text = "#{source} hasn't sent any readings to Diaberry since #{light.clock}."
-        text += " Anyone following you sees the same gap." if shares_exist
 
         # On Profile the panel the CTA would open is already on the page.
         Line.new(text: text, tone: :coral,

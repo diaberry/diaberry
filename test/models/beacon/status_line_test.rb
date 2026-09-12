@@ -26,13 +26,13 @@ class Beacon::StatusLineTest < ActiveSupport::TestCase
     assert_equal "Nightscout hasn't sent any readings to Diaberry since 14:05.", line.text
   end
 
-  test "the gap clause needs a share" do
-    quiet = light(:red, at: NOW - 25.minutes)
-
-    assert_no_match(/following you/, line_for(light: quiet).text)
-    assert_equal "Trio hasn't sent any readings to Diaberry since 14:05. " \
-                 "Anyone following you sees the same gap.",
-                 line_for(light: quiet, shares_exist: true).text
+  # The red line is one sentence whatever else is true of the account. A second
+  # one followed it where a share existed - "Anyone following you sees the same
+  # gap." - and the maintainer cut it: it says what the first already implies, and it
+  # was what made the line wrap on a phone.
+  test "the red line says one thing and stops" do
+    assert_equal "Trio hasn't sent any readings to Diaberry since 14:05.",
+                 line_for(light: light(:red, at: NOW - 25.minutes)).text
   end
 
   test "on Profile the red line keeps its sentence and loses the CTA" do
@@ -87,7 +87,7 @@ class Beacon::StatusLineTest < ActiveSupport::TestCase
   test "there is no sharing-failure line" do
     # The third case in the briefing was removed: the server cannot see its own
     # unreachability honestly, and there is no support destination.
-    assert_nil line_for(light: light(:green, at: NOW - 2.minutes), shares_exist: true)
+    assert_nil line_for(light: light(:green, at: NOW - 2.minutes))
     assert_nil line_for(light: light(:none))
   end
 
@@ -142,12 +142,10 @@ class Beacon::StatusLineTest < ActiveSupport::TestCase
 
   private
 
-  def line_for(light:, latest_reading: nil, on_profile: false, shares_exist: false,
-               unseen_answers: [])
+  def line_for(light:, latest_reading: nil, on_profile: false, unseen_answers: [])
     travel_to NOW
     Beacon::StatusLine.for(user: @user, light: light, latest_reading: latest_reading,
-                           on_profile: on_profile, shares_exist: shares_exist,
-                           unseen_answers: unseen_answers)
+                           on_profile: on_profile, unseen_answers: unseen_answers)
   ensure
     travel_back
   end

@@ -26,8 +26,6 @@ module ApplicationHelper
   # The one line above the card (SPEC §7.2). The newest reading is fetched only
   # on a green light, because that is the only case that can ask about it - so
   # every other page pays nothing, and a green one pays one index seek.
-  #
-  # TODO(P3-T5): pass shares_exist: Share.exists? once the list is built.
   def status_line
     return nil if Current.user.nil?
 
