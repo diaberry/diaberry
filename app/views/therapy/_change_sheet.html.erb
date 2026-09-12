@@ -124,6 +124,21 @@
       <%= link_to "Cancel", therapy_path(window_params.merge(section: section.id)),
             class: "th-open__cancel",
             data: { therapy_editor_target: "cancel", action: "therapy-editor#shut" } %>
+
+      <%# Why Save is grey, said the way the first-run button's note says it
+          about its own grey button (§8.11.6). A grey button with nothing on
+          screen explaining it is the one thing in this sheet that reads as
+          broken (user report: "shouldn't we say something somewhere? so the user
+          wouldn't be this is broken").
+
+          A range rather than a refusal: it is the same sentence before you get
+          it wrong as after, so it is also the hint on a row nobody has written
+          down yet — and one line answers all three ways a number can be
+          refused, empty, out of bounds and off the step. %>
+      <% if (bounds = Therapy::Value.bounds(row, units: page.units)) %>
+        <span class="th-open__bounds" data-therapy-editor-target="bounds"
+              hidden><%= bounds %></span>
+      <% end %>
     </div>
   <% end %>
 </div>

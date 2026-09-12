@@ -184,6 +184,39 @@ class Therapy::ValueTest < ActiveSupport::TestCase
     assert_not Therapy::Value.same?(rate, 0.7, 0.75, units: "mmol")
   end
 
+  # Why Save is grey, said as a range rather than as a refusal (SPEC §8.11.3):
+  # the same sentence before you get it wrong as after, and one line for all
+  # three ways a number can be refused — empty, out of bounds, off the step.
+  test "the bounds read as what the field will take" do
+    assert_equal "Between 0.00 and 5.00 U/h, in steps of 0.05.",
+                 Therapy::Value.bounds(row(unit: "U/h", dec: 2, step: 0.05, min: 0, max: 5))
+
+    # The step is printed to its own precision, not the row's: a carb ratio is
+    # written in whole grams and moves half a gram at a time.
+    assert_equal "Between 1 and 40 g/U, in steps of 0.5.",
+                 Therapy::Value.bounds(row(unit: "g/U", step: 0.5, min: 1, max: 40))
+
+    # Nothing to say about a step that is simply the finest the decimals allow.
+    assert_equal "Between 1.0 and 3.0.",
+                 Therapy::Value.bounds(row(dec: 1, step: 0.1, min: 1, max: 3))
+
+    # One-sided, and unitless where the row is.
+    assert_equal "30 min at most.", Therapy::Value.bounds(row(unit: "min", max: 30))
+    assert_equal "1 U at least.", Therapy::Value.bounds(row(unit: "U", min: 1))
+    assert_nil Therapy::Value.bounds(row(type: "text", unit: ""))
+  end
+
+  # A bound is already in the unit on screen — `min_for` resolved it — so it
+  # must not be converted a second time, and a schedule's bounds are the bounds
+  # of each of its segments rather than nothing at all.
+  test "a glucose bound is converted once, whatever the row's type" do
+    target = Therapy::Row.new(id: :t, name: "T", type: "sched", section: "s",
+                              unit: "@g", min: 54, max: 216)
+
+    assert_equal "Between 3.0 and 12.0 mmol/L.", Therapy::Value.bounds(target, units: "mmol")
+    assert_equal "Between 54 and 216 mg/dL.", Therapy::Value.bounds(target, units: "mgdl")
+  end
+
   test "a real tree row formats out of its own sheet" do
     Current.user = create_user(aid_app: "trio", units: "mmol")
     sheet = Therapy::Sheet.current

@@ -245,6 +245,32 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector "[data-therapy-editor-target='save']", visible: true
   end
 
+  # And it says why, the way the first-run button's note says why that one is
+  # grey (§8.11.6). A grey button with nothing on screen explaining it is the
+  # one thing in this sheet that reads as broken (user report: "shouldn't we say
+  # something somewhere? so the user wouldn't be this is broken").
+  test "a grey Save says what the row will take" do
+    visit therapy_path(section: "algo", open: "algo/asmax")
+
+    assert_no_selector ".th-open__bounds", visible: true, wait: 1
+
+    find(".th-step__input").set("9")
+    assert_selector ".th-open__bounds", text: "Between 1.0 and 3.0."
+
+    find(".th-step__input").set("1.5")
+    assert_no_selector ".th-open__bounds", visible: true
+  end
+
+  # The same sentence before you get it wrong as after: on a row nobody has
+  # written down the field is empty, which is already a reason the button is
+  # grey, so the line is standing there as the hint.
+  test "a blank row says what it wants before anything is typed" do
+    visit therapy_path(section: "therapy", open: "therapy/maxbasal")
+
+    assert_selector ".th-open__was", text: "not written down"
+    assert_selector ".th-open__bounds", text: "Between 0.0 and 10.0 U/h."
+  end
+
   # You cannot pick what you already have: the current option is not among the
   # chips at all (Therapy.md §5).
   test "the option already chosen is not offered" do

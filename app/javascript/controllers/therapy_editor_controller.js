@@ -31,7 +31,7 @@ export default class extends Controller {
     "schedule", "step", "from", "to", "template", "cancel",
     "saveWarn", "warning", "warningText", "calendar", "onDate", "dateToday",
     "dateChosen", "dateLabel",
-    "plain", "plainIdle", "saveLabel", "saveWarnLabel"
+    "plain", "plainIdle", "saveLabel", "saveWarnLabel", "bounds"
   ]
   static values = {
     dec: { type: Number, default: 0 },
@@ -142,6 +142,11 @@ export default class extends Controller {
       this.plainIdleTarget.hidden = ready
     }
     this.labelMonitor(this.bundling())
+
+    // Why the button is grey, and only while it is grey for that reason. The
+    // sentence is the server's — nothing here knows what a setting means, or
+    // what unit it is in.
+    if (this.hasBoundsTarget) this.boundsTarget.hidden = valid
 
     if (this.hasWarningTarget) {
       this.warningTarget.hidden = !(dirty && notice)

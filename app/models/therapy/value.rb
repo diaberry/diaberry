@@ -51,6 +51,24 @@ module Therapy
         end
       end
 
+      # What the field will take, for the one moment the change sheet's Save is
+      # grey with nothing on screen saying why (SPEC §8.11.3).
+      #
+      # Said as a range rather than as a refusal: it is the same sentence
+      # before you get it wrong as after, and it answers all three ways a
+      # number field can be invalid — empty, out of bounds, and off the step —
+      # with one line, so nothing has to branch on which.
+      #
+      # The step is named only when it is coarser than the decimals already
+      # imply: `0.1 mmol/L` in steps of 0.1 says nothing twice.
+      def bounds(row, units: nil)
+        units ||= default_units
+        low, high = row.min_for(units), row.max_for(units)
+        return nil if low.nil? && high.nil?
+
+        "#{span_of(row, low, high, units)}#{steps_of(row, units)}."
+      end
+
       # One step of a schedule: a number, or a low–high pair on a range-valued
       # one. `with_unit: false` for the left of a delta, as above.
       def segment(row, value, units: nil, with_unit: true)
@@ -82,6 +100,34 @@ module Therapy
       private
 
       def default_units = Current.user&.units || Glucose::Units::MMOL
+
+      # A bound is one number in the row's own unit whatever the row's type is —
+      # a schedule's bounds are the bounds of each of its segments — so these
+      # do not go through `format`, which would read a scalar on a `sched` row
+      # as nothing at all, nor through `number`, which would convert a glucose
+      # bound a second time: `min_for` has already resolved it for the unit on
+      # screen. The unit is said once, on whichever end of the span carries it.
+      def span_of(row, low, high, units)
+        return "Between #{figure(row, low, units)} and #{amount(row, high, units)}" if low && high
+        return "#{amount(row, high, units)} at most" if high
+
+        "#{amount(row, low, units)} at least"
+      end
+
+      # Nothing when a step is simply the finest number the decimals can say.
+      # Printed to its own precision rather than the row's: Trio's carb ratio
+      # is written in whole grams and moves half a gram at a time, and a step
+      # rounded to the row's places would read "in steps of 0".
+      def steps_of(row, units)
+        step = row.step_for(units)
+        places = row.dec_for(units)
+        return "" if step.nil? || (step.to_f - 10.0**-places).abs < 1e-9
+
+        ", in steps of #{("%.4f" % step).sub(/0+\z/, "").sub(/\.\z/, "")}"
+      end
+
+      def figure(row, value, units) = "%.#{row.dec_for(units)}f" % value.to_f
+      def amount(row, value, units) = with_unit(figure(row, value, units), row, units)
 
       # No space before a per-cent sign, one space before every other unit,
       # and nothing at all for a ratio — Trio's Autosens Max reads `1.2`.

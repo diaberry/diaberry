@@ -2996,6 +2996,13 @@ input:checked ~ .th-open__revealed{display:flex}
   background:none;border:none;padding:0;font-family:var(--font-sans);
   font-size:14px;color:var(--ink-400);text-decoration:none;
 }
+/* Why Save is grey, said the way the first-run button's note says it about its
+   own grey button (§8.11.6): quiet, at the far end of the row it explains, and
+   gone the moment the number is one the row will take. */
+.th-open__bounds{
+  flex:1;min-width:150px;text-align:right;font-size:13px;line-height:1.4;
+  color:var(--ink-300);text-wrap:pretty;
+}
 
 /* The date, stated as text rather than offered as a control: it is today
    almost every time (SPEC §8.11.3). */
