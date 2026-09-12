@@ -1,0 +1,19 @@
+<%# "Experiment started" is drawn above the card, outside every frame on the
+    app (SPEC §8.4.3) — and a frame render keeps the frame and throws the rest
+    of the page away, which is why saving used to break out to `_top` and land
+    the reader back at the top of the page.
+
+    So on a frame request the line rides *inside* the frame, as a turbo stream
+    aimed at the layout's `#experiment_line`. A `<turbo-stream>` does its work
+    when it is connected to the document, whatever brought it there, so it
+    arrives with the frame and lands outside it.
+
+    Rendered even when there is nothing to say: that is what clears the line an
+    earlier save left. %>
+<% if turbo_frame_request? %>
+  <%= turbo_stream.update "experiment_line" do %>
+    <% if flash[:experiment_started].present? %>
+      <%= render "shared/experiment_line", line: flash[:experiment_started] %>
+    <% end %>
+  <% end %>
+<% end %>

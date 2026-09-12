@@ -17,6 +17,13 @@
 /* Turbo frames are inline by default; the ones here are panels. */
 turbo-frame{display:block}
 
+/* A `<turbo-stream>` that rides inside a frame (SPEC §8.4.3) is a child of
+   whichever `stack` it lands in until it has done its work and removed itself
+   — which is one repaint, and one repaint is long enough for a flex gap to
+   open under it and shove everything below down by 26px in the middle of a
+   fold. It draws nothing, so it takes no room either. */
+turbo-stream{display:none}
+
 body{
   /* dvh, not vh: on iOS a home-screen app measures 100vh against the whole
      display while the page itself starts below the status bar, so anything
@@ -956,6 +963,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
 @keyframes om-rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes om-pop{from{opacity:0;transform:scale(.97) translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes om-pop-out{from{opacity:1;transform:none}to{opacity:0;transform:scale(.97) translateY(-4px)}}
 @keyframes om-fade{from{opacity:0}to{opacity:1}}
 @keyframes om-berry{0%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(-4deg)}100%{transform:translateY(0) rotate(0)}}
 @keyframes ob-line{0%{opacity:0;transform:translateY(6px)}6%,26%{opacity:1;transform:none}32%,100%{opacity:0;transform:translateY(-6px)}}
@@ -2817,6 +2825,11 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
   border-radius:var(--radius-md);box-shadow:var(--shadow-card);
   padding:16px 16px 18px;animation:om-pop .18s var(--ease-out) both;
 }
+/* And shuts back into it. The sheet used to be cut away the instant the swap
+   landed (user report: "it just bam pushes it back"); it now retracts to the height
+   of the row that replaces it, through the pop run backwards, while the swap
+   waits (SPEC §8.11.3). */
+.th-sheet-open.is-leaving{animation:om-pop-out .2s var(--ease-out) both}
 .th-sheet-open form{display:flex;flex-direction:column;gap:var(--space-4)}
 
 .th-open__head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}

@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { fold, unfold, reducedMotion } from "controllers/fold"
 
 // The change sheet's two gates, and the schedule editor's circular day
 // (SPEC §8.11.3).
@@ -18,6 +19,11 @@ import { Controller } from "@hotwired/stimulus"
 // warning are hidden until dirty — you cannot write a reason for a change you
 // have not made.
 const MINUTES_IN_DAY = 24 * 60
+// If the swap the close was started for never arrives, put the sheet back
+// rather than leave a page with a hole where a setting was. The same number
+// `accordion` gives a section for the same reason.
+const GIVE_UP_MS = 1500
+const LEAVING = "is-leaving"
 
 export default class extends Controller {
   static targets = [
@@ -49,6 +55,70 @@ export default class extends Controller {
     this.syncBoundaries()
     this.refresh()
     this.focusFirst()
+
+    this.frame = this.element.closest("turbo-frame")
+    this.holdTheSwap = (event) => this.hold(event)
+    this.frame?.addEventListener("turbo:before-frame-render", this.holdTheSwap)
+  }
+
+  disconnect() {
+    this.frame?.removeEventListener("turbo:before-frame-render", this.holdTheSwap)
+    this.settled()
+  }
+
+  // ---- shutting the sheet (SPEC §8.11.3) ---------------------------------
+
+  // Save and Cancel both take the sheet away, and both used to take it away in
+  // one frame: the row below it jumped up by a whole sheet's height the instant
+  // the swap landed (user report: "it just bam pushes it back"). So the press starts
+  // the close and the swap waits for it — the same two halves a section is
+  // already shut in (§8.11.2), and the reason `accordion` does its half at the
+  // press rather than at the swap: the thing that has to go is still there.
+  //
+  // It shuts to **the height of a row**, not to nothing. A row is what arrives
+  // in its place, so folding to nothing would slide everything below up and
+  // then drop it back by those 44px — one motion made into two, which is the
+  // jolt this is here to remove.
+  shut() {
+    const from = this.element.getBoundingClientRect().height
+    if (!from || !this.element.animate || reducedMotion()) return
+
+    this.settled()
+    this.element.classList.add(LEAVING)
+    this.closing = fold(this.element, from, this.rowHeight(), { fill: "forwards" })
+    this.giveUp = setTimeout(() => this.settled(), GIVE_UP_MS)
+  }
+
+  // Turbo's own hook for taking the swap over, which `frame-swap` and
+  // `accordion` use to measure around it. Here it is used to hold it: the frame
+  // does not change until what is leaving has left.
+  hold(event) {
+    if (!this.closing) return
+
+    const render = event.detail.render
+    event.detail.render = async (currentFrame, newFrame) => {
+      await this.closing.finished.catch(() => {})
+      await render(currentFrame, newFrame)
+    }
+  }
+
+  // The row that comes back, measured off the rows it sits among rather than
+  // written down here: they are all the same height, and a setting whose name
+  // wraps makes a taller one than any number in this file could know about.
+  rowHeight() {
+    const twin = this.element.closest(".th-sheet")?.querySelector(".th-row:not(.is-open) .th-row__tap")
+    return twin ? twin.getBoundingClientRect().height : 0
+  }
+
+  // Where the close ends, and where one that was interrupted is put: nothing
+  // clipping the sheet, nothing holding it half-shut, and no timer left to fire
+  // at a sheet that has already gone.
+  settled() {
+    clearTimeout(this.giveUp)
+    this.closing?.cancel()
+    this.closing = null
+    this.element.classList.remove(LEAVING)
+    unfold(this.element)
   }
 
   // ---- the two gates -----------------------------------------------------

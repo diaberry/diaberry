@@ -6,10 +6,15 @@
       <%= render "shared/app_header" %>
       <%= render "shared/status_line" %>
       <%= render "shared/flash" %>
-      <%# What an experiment just did, in the loop line's own idiom (SPEC §8.4.3). %>
-      <% if flash[:experiment_started].present? %>
-        <%= render "shared/experiment_line", line: flash[:experiment_started] %>
-      <% end %>
+      <%# What an experiment just did, in the loop line's own idiom (SPEC §8.4.3).
+          The slot is always in the document, empty or not: a Therapy save shuts
+          its sheet inside the page's frame and streams this line into here,
+          which needs something to aim at (SPEC §8.11.3). %>
+      <div id="experiment_line">
+        <% if flash[:experiment_started].present? %>
+          <%= render "shared/experiment_line", line: flash[:experiment_started] %>
+        <% end %>
+      </div>
       <%= yield %>
       <%= render "shared/footer_mark" %>
     </div>

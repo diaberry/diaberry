@@ -2,10 +2,9 @@ module Therapy
   # Writing one setting down (SPEC §8.11.3).
   #
   # One transaction: the setting is patched and — only once tracking has
-  # started — an entry is appended. The response is a redirect rather than a
-  # turbo stream, which is the plainer half of the two and the right one here:
-  # there is nothing else half-typed on this page to protect, the URL then says
-  # which section is open, and the timeline below re-renders with it.
+  # started — an entry is appended. The answer is a redirect, and the press
+  # that asked for it never leaves the sheet's turbo frame, so the redirect is
+  # a frame navigation and the page does not move (SPEC §8.11.3).
   class SettingsController < ApplicationController
     include TherapySheet
 

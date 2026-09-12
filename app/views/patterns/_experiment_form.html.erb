@@ -1,18 +1,20 @@
 <%# The create card, and the edit card, which are the same card: same field
     order, same chips, same buttons (SPEC §8.4.3). %>
-<%# Saving a *new* run has something to say outside this frame — "Experiment
-    started" is drawn above the card — so it breaks out to `_top`. An edit has
-    nothing to say anywhere, so it stays in the frame and the page does not
-    move (user report: "when i press edit and cancel it also jumps to the top... also
-    when I do edit and save").
-    `data-turbo-frame`, not `data-turbo: false`: the latter switches Turbo off
-    for **everything inside the form**, and Cancel is a link inside the form —
-    which is why cancelling reloaded the whole page. %>
+<%# Nothing here leaves the frame. Saving a *new* run used to break out to
+    `_top`, because "Experiment started" is drawn above the card and a frame
+    render would have thrown that line away — and a whole-page visit lands at
+    the top of the page (user report: "when i press edit and cancel it also jumps to
+    the top... also when I do edit and save"). The line rides into the frame as
+    a stream instead (§8.4.3), so a save shuts the card where it stands, like
+    Cancel already did.
+
+    Never `data-turbo: false`: that switches Turbo off for **everything inside
+    the form**, and Cancel is a link inside the form — which is why cancelling
+    reloaded the whole page. %>
 <%= form_with model: form.experiment || Experiment.new,
       url: form.editing? ? experiment_path(form.experiment) : experiments_path,
       method: form.editing? ? :patch : :post,
-      class: "exp-form",
-      data: (form.editing? ? {} : { turbo_frame: "_top" }) do |f| %>
+      class: "exp-form" do |f| %>
   <% patterns_params(experiment: nil, edit: nil, all: nil).each do |key, value| %>
     <%= hidden_field_tag key, value, id: nil %>
   <% end %>
@@ -84,7 +86,13 @@
     <%# The design's own size for this button (9/20, 14.5px), not the app's hero
         pill: beside "Keep this visit" on the appointment desk it read as a
         different order of button altogether (user report: "its too big"). %>
-    <%= f.submit form.submit, class: "pill pill--primary exp-form__save" %>
+    <%# Saving the create card shuts the panel it opened, the way Cancel below
+        does: `accordion` collapses it before the swap brings the new run's row
+        in its place, so the card leaves rather than being cut away. An *edit*
+        names nothing — its panel stays open, and only the form inside it goes. %>
+    <%= f.submit form.submit, class: "pill pill--primary exp-form__save",
+          data: { accordion_closes: ("experiment-form" if form.experiment.nil? &&
+                                                          form.back != "appointment_desk") } %>
     <%# On the desk, Cancel is a submit rather than a link: a link cannot carry
         the note back, and going without it emptied the box somebody had just
         typed into. %>

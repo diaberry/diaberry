@@ -25,6 +25,11 @@
     <div class="card__body view-rise">
       <%= turbo_frame_tag "patterns", class: "stack stack-8",
             data: { controller: "accordion" } do %>
+      <%# Starting a run has one thing to say outside this frame — "Experiment
+          started", drawn above the card — and this is how it gets there
+          without the save leaving the frame (SPEC §8.4.3). %>
+      <%= render "shared/experiment_stream" %>
+
       <%= render "patterns/hidden_filters", hidden: @hidden_tags %>
 
       <% if @context.aggregate.any? %>

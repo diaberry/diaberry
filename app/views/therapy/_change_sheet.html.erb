@@ -25,15 +25,16 @@
      data-therapy-editor-monitor-label-value="<%= t('patterns.experiments.save_and_monitor') %>"
      data-therapy-editor-bundle-label-value="<%= t('patterns.experiments.save_and_bundle') %>"
      data-therapy-editor-monitor-anyway-value="<%= t('patterns.experiments.save_and_monitor_anyway') %>">
-  <%# The whole page, not the sheet's frame: saving can start an experiment,
-      and "Experiment started" is drawn above the card, outside the frame —
-      a frame render would have thrown that line away without a trace
-      (SPEC §8.11.3). Everything else on this page opens and closes inside the
-      frame; this is the one press that has something to say elsewhere. %>
+  <%# Stays in the frame, like everything else on this page. It used to carry
+      `data-turbo-frame="_top"`, because saving can start an experiment and
+      "Experiment started" is drawn above the card — and a whole-page visit
+      lands at the top of the page, a long way from a row you just saved in the
+      last section (user report: "it just makes you dizzy"). The line rides into the
+      frame as a stream instead (SPEC §8.11.3). %>
   <%= form_with url: therapy_setting_path(key: line.key), method: :patch,
-        data: { turbo_frame: "_top", therapy_editor_target: "form",
+        data: { therapy_editor_target: "form",
                 action: "input->therapy-editor#refresh change->therapy-editor#refresh " \
-                        "keydown->therapy-editor#key" } do %>
+                        "keydown->therapy-editor#key submit->therapy-editor#shut" } do %>
     <%= hidden_field_tag "section", section.id %>
 
     <%# The old value stays visible for the whole edit: it is what the user is
@@ -117,8 +118,12 @@
                 data-therapy-editor-target="saveIdle">Save</button>
       <% end %>
 
+      <%# Cancel shuts the sheet the same way Save does — it is the same
+          departure, and only one of them writes anything down. Escape goes
+          through this link rather than a second path to the same place. %>
       <%= link_to "Cancel", therapy_path(window_params.merge(section: section.id)),
-            class: "th-open__cancel", data: { therapy_editor_target: "cancel" } %>
+            class: "th-open__cancel",
+            data: { therapy_editor_target: "cancel", action: "therapy-editor#shut" } %>
     </div>
   <% end %>
 </div>

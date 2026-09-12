@@ -706,6 +706,47 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     grew_through_the_middle "the card vanished in one frame"
   end
 
+  # And when it is *saved*. That press used to break out to `_top`, because
+  # "Experiment started" is drawn above the card and a frame render would have
+  # thrown the line away — so the card snapped shut and the page went to the
+  # top with it. The line rides into the frame as a stream now, and the card
+  # collapses before the new run's row lands (SPEC §8.4.3).
+  test "the create card collapses when it is saved, and the page stays put" do
+    Experiment.create!(text: "a running one", window: "all", days: 14, source: "manual",
+                       started_on: Current.today - 3, state: "running")
+    visit patterns_path
+    page.execute_script("window.scrollTo(0, 600)")
+    settle_motion
+
+    click_on "Try an experiment"
+    assert_selector ".exp-form"
+    settle_motion
+    assert_operator page.evaluate_script("Math.round(window.scrollY)"), :>, 200,
+                    "the page has to be scrolled to fall from"
+
+    # Where the section sits on the screen, not the scroll position: the status
+    # line lands above the card and is 60px tall, and the browser pays for that
+    # out of the scroll so that what you are reading does not move. Which is
+    # the whole claim — window.scrollY moving by exactly that much is the page
+    # holding still, not the page jumping.
+    where = -> { page.evaluate_script(<<~JS) }
+      Math.round(document.querySelector("#experiments").getBoundingClientRect().top)
+    JS
+    before = where.call
+
+    fill_in "experiment[text]", with: "splitting the dinner bolus 60/40"
+
+    watch_height(".exp-form__slot")
+    click_on "Start experiment"
+    assert_no_selector ".exp-form"
+    sleep 0.6
+
+    grew_through_the_middle "the card vanished in one frame"
+    assert_selector ".experiment-line", text: /Experiment started\./
+    assert_in_delta before, where.call, 4
+    assert_equal 2, Experiment.count
+  end
+
   # Nothing in a panel may sit outside it. `.experiment__actions` carried
   # `margin-top: -6px`, which is invisible at rest and a bug under the fold: on
   # a run with no note those actions are the panel's only child, so they sat six

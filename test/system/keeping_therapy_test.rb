@@ -1394,6 +1394,60 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_equal "/therapy", URI.parse(page.current_url).path
   end
 
+  # Nor does saving one. The save used to be a whole-page redirect, and a
+  # redirect is a visit, and a visit lands at the top of the page — so writing
+  # down five settings in a row meant scrolling back down four times (user report:
+  # "it just makes you dizzy"). It is a turbo stream now (SPEC §8.11.3).
+  test "saving a setting leaves the page exactly where it was" do
+    started_sheet
+    visit therapy_path(section: "algo", open: "algo/asmax")
+    assert_selector ".th-sheet-open"
+
+    page.execute_script("window.scrollTo(0, 240)")
+    before = page.evaluate_script("Math.round(window.scrollY)")
+    assert_operator before, :>, 0, "the page never scrolled, so it cannot say it stayed"
+
+    dirty_the_sheet("1.4")
+    find(".th-open__plain", match: :first).click
+
+    assert_no_selector ".th-sheet-open"
+    assert_selector ".th-row__value", text: "1.4"
+    assert_selector ".th-section.is-open .th-row__name", text: "Autosens Max",
+                    exact_text: true
+    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 2
+  end
+
+  # The other half of the same gesture. The sheet used to be cut away the
+  # instant the swap landed, so everything under it jumped up by a whole
+  # sheet's height (user report: "it just bam pushes it back"). The press starts the
+  # close and the swap waits for it, the way a section is already shut — and it
+  # shuts to the height of the row that replaces it, so there is one motion and
+  # not two.
+  test "the sheet retracts into its row before the swap lands, cancelled or saved" do
+    started_sheet
+    visit therapy_path(section: "algo", open: "algo/asmax")
+    assert_selector ".th-sheet-open"
+    settle_motion
+
+    watch_height(".th-sheet-open")
+    click_on "Cancel"
+    assert_no_selector ".th-sheet-open"
+    sleep 0.6
+    grew_through_the_middle "the cancelled sheet vanished in one frame"
+
+    find(".th-row__tap", text: "Autosens Max").click
+    assert_selector ".th-sheet-open"
+    settle_motion
+    dirty_the_sheet("1.4")
+
+    watch_height(".th-sheet-open")
+    find(".th-open__plain", match: :first).click
+    assert_no_selector ".th-sheet-open"
+    sleep 0.6
+    grew_through_the_middle "the saved sheet vanished in one frame"
+    assert_selector ".th-row__value", text: "1.4"
+  end
+
   # And it grows into place rather than arriving at full height, which is the
   # rail tile's expansion and the thing that was asked for.
   test "a section's rows grow from nothing" do
