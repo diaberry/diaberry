@@ -4,13 +4,16 @@
 <% if line %>
   <div class="status-line status-line--<%= line.tone %>" role="status">
     <%# An answer waiting wears the experiments' own mark rather than a dot:
-        it is the one case that is not about the loop (SPEC §8.4.3). %>
-    <% if line.tone == :mint %>
-      <span class="status-line__mark"><%= render "patterns/atom", size: 17, opacity: 0.75 %></span>
-    <% else %>
-      <i class="status-line__dot" aria-hidden="true"></i>
-    <% end %>
-    <span><%= line.text %></span>
+        it is the one case that is not about the loop (SPEC §8.4.3).
+
+        Inside the sentence, not beside it. As a flex item of its own the mark
+        stayed on the first line while the text it belongs to wrapped to the
+        second, which left a dot sitting alone above the words — every time on
+        a phone, and on a desktop as soon as the sentence ran long (the maintainer).
+        Riding inside the span, it wraps the way any first word does. %>
+    <span><% if line.tone == :mint %><span class="status-line__mark"><%=
+      render "patterns/atom", size: 17, opacity: 0.75 %></span><% else %><i
+      class="status-line__dot" aria-hidden="true"></i><% end %><%= line.text %></span>
     <% if line.cta_label %>
       <%= link_to line.cta_label, line.cta_path, class: "status-line__cta" %>
     <% end %>

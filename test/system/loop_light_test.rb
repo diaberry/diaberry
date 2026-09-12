@@ -87,6 +87,57 @@ class LoopLightSystemTest < ApplicationSystemTestCase
     assert_operator space, :>=, 6, "the dot is touching the sentence"
   end
 
+  # The dot used to be a flex item beside the sentence, so a sentence too long
+  # for one line moved wholesale to the next and left the dot alone above the
+  # words — a phone every time, and a desktop as soon as the line ran long.
+  # Inside the span it wraps the way a first word does.
+  #
+  # The width is set here rather than left to the window: Chrome on macOS will
+  # not go below about 500px (see the note on `resize_to`), where this sentence
+  # still fits on one line, so a test that waited for a natural wrap would prove
+  # nothing on half the machines that run it. 300px is a real phone's content
+  # width, which CI has for real.
+  test "the line's dot stays on the words when the sentence wraps" do
+    GlucoseReading.delete_all
+    seed_a_reading(at: 25.minutes.ago)
+
+    resize_to PHONE
+    visit diary_path
+
+    assert_selector ".status-line", text: /hasn't sent any readings/
+
+    # Measured off the sentence's own text rather than off any one element, so
+    # this answers the same way whether the dot sits inside the span or beside
+    # it — the old markup has to be able to fail it.
+    wrapped, dot_on_the_words = page.evaluate_script(<<~JS)
+      (() => {
+        const line = document.querySelector(".status-line")
+        line.style.maxWidth = "300px"
+
+        const dot = line.querySelector(".status-line__dot")
+        const box = dot.getBoundingClientRect()
+        const middle = (box.top + box.bottom) / 2
+
+        const sentence = [ ...line.querySelectorAll("span") ]
+          .find((span) => span.textContent.trim().length > 20)
+        const range = document.createRange()
+        range.selectNodeContents(sentence)
+        // One rect per line box, plus a small one for the dot where the dot is
+        // inside the span: the width filter keeps only lines of words.
+        const rows = [ ...range.getClientRects() ].filter((rect) => rect.width > 40)
+
+        return [
+          rows.length,
+          rows.some((rect) => middle >= rect.top - 1 && middle <= rect.bottom + 1)
+        ]
+      })()
+    JS
+
+    assert_operator wrapped, :>=, 2,
+                    "the sentence fit on one line, so this proves nothing"
+    assert dot_on_the_words, "the dot sat alone on a line above its sentence"
+  end
+
   def ring_colour
     page.evaluate_script(
       "getComputedStyle(document.querySelector('.avatar-button')).boxShadow")

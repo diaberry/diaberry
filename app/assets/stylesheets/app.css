@@ -166,11 +166,22 @@ body{
   background:var(--blob-butter);border-radius:var(--radius-md);
   font-size:var(--fs-15);color:var(--ink-800);
 }
-.status-line__dot{width:8px;height:8px;border-radius:var(--radius-pill);flex:none}
+/* Both marks sit inside the sentence rather than beside it: as flex items of
+   their own they held the first line while the text wrapped to the second,
+   which is a dot alone above the words. Inline, the mark wraps with the
+   sentence it belongs to, and `middle` puts it on the run of lowercase
+   letters rather than on the baseline under them. */
+.status-line__dot{
+  width:8px;height:8px;border-radius:var(--radius-pill);
+  display:inline-block;vertical-align:middle;margin-right:var(--space-2);
+}
 .status-line--coral .status-line__dot{background:var(--coral-500)}
 /* An answer waiting: the experiments' own mint, and their own mark. */
 .status-line--mint{background:var(--blob-mint);color:var(--ink-700)}
-.status-line__mark{flex:none;display:inline-flex;color:var(--ink-800)}
+.status-line__mark{
+  display:inline-flex;vertical-align:middle;margin-right:var(--space-2);
+  color:var(--ink-800);
+}
 .status-line--mint .status-line__cta{color:var(--green-700)}
 .status-line__cta{color:var(--ink-800);text-decoration:underline;white-space:nowrap}
 .status-line__cta:hover{color:var(--text-link-hover)}
