@@ -11,7 +11,7 @@ module Beacon
     # Where the Nightscout settings live in each app, as a crumb trail.
     CRUMBS = {
       "Trio" => "Trio → Settings → Services → Nightscout",
-      "Loop" => "Loop → Settings → Services → Nightscout"
+      "Loop" => "Loop → Settings → Services → Add Service → Nightscout"
     }.freeze
     APP_CRUMBS = "Your app → Settings → Nightscout".freeze
     DEVICE_CRUMBS = "Your device → Settings → Nightscout".freeze

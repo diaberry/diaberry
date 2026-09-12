@@ -3,16 +3,24 @@ module Onboarding
   # Greyed rather than hidden: the door exists and is tested, and nobody is
   # invited through an unverified one — they are offered Nightscout on the
   # side instead, and told when their app is supported. Taking an app off this
-  # list is what "we have testers now" looks like in code.
-  UNVERIFIED_APPS = %w[loop androidaps].freeze
+  # list is what "we have testers now" looks like in code. Loop came off it on
+  # 2026-09-12: its whole upload path was re-read against NightscoutKit and
+  # NightscoutService at source (BEACON-DATA, "Loop, re-read 2026-09-12") and
+  # the first Loop users are onboarded one-to-one, in person, which is the
+  # phone test.
+  UNVERIFIED_APPS = %w[androidaps].freeze
 
   # What has to be switched on in each app before anything arrives, named the
   # way the app names it. Trio has two switches, and "turn Upload on" covered
   # one: with Allow Uploads on and Upload Glucose off it sends its loop status
-  # and treatments and never a reading, and the diary stays empty.
+  # and treatments and never a reading, and the diary stays empty. Loop has no
+  # upload switch at all: its screen is "Nightscout Login" with a Site URL, an
+  # API Secret and a Login button, and it uploads from the moment Login
+  # succeeds (`NightscoutServiceKitUI/Views/CredentialsView.swift`). "Turn
+  # Upload on" would have sent people looking for a setting that is not there.
   UPLOAD_SWITCHES = {
     "trio" => "turn on Allow Uploads and Upload Glucose",
-    "loop" => "turn Upload on"
+    "loop" => "press Login (the password goes in the API Secret field)"
   }.freeze
 
   def self.upload_switch(app) = UPLOAD_SWITCHES.fetch(app, "turn uploading on")
@@ -77,7 +85,7 @@ module Onboarding
   # step, because it cannot upload to us yet (§9.1 item 5).
   CONNECT_BLURBS = {
     "trio" => "In Trio: Settings → Services → Nightscout.",
-    "loop" => "In Loop: Settings → Services → Nightscout."
+    "loop" => "In Loop: Settings → Services → Add Service → Nightscout."
   }.freeze
   CONNECT_FALLBACK = "Wherever your app asks to connect Nightscout.".freeze
 

@@ -9,7 +9,14 @@ records what real phones send us and what they do with what we answer.
 evidence.** Where the two disagree, this file is the observation and SPEC is the
 intent — and the serializers or `Beacon::Query` get fixed, in that order.
 
-## Status: Trio verified 2026-08-30, Zukka verified 2026-09-11; Loop, other followers and AndroidAPS not yet
+## Status: Trio verified 2026-08-30, Zukka verified 2026-09-11; Loop offered from 2026-09-12 on a source re-read; other followers and AndroidAPS not yet
+
+> **2026-09-12.** Loop is back on the wizard's cards. Not because a phone was
+> pointed at this — none has — but because the whole path was re-read against
+> Loop's current source (below, "Loop, re-read 2026-09-12") and nothing in it
+> disagrees with the door, and because the first Loop users are onboarded
+> one-to-one, in person: items 11–17 get ticked with them rather than before
+> them. The one thing the re-read changed is copy: Loop has no upload switch.
 
 > **2026-09-01.** Two things in the paragraphs below have been overtaken and are
 > kept as the record rather than corrected in place: API v3 **is** served now,
@@ -729,6 +736,87 @@ inference — items 11–17 below.
 - [ ] **15.** A temp basal running then finalised → one row, final duration.
 - [ ] **16.** `loop.iob.iob`/`loop.cob.cob` land as samples; the on-board lane draws; `override.duration` (seconds) is relayed verbatim to followers.
 - [ ] **17.** Loop therapy-settings import from Diaberry → `GET /profile/current` parses (`store.*.timezone` as `ETC/GMT±N` — record whether Loop accepts what it uploaded).
+
+## Loop, re-read 2026-09-12
+
+The 08-31 reading above was checked again against the trees Loop `dev` builds
+from today: `LoopKit/NightscoutKit` @ `main` 4ec9fd1 (2026-06-26) and
+`LoopKit/NightscoutService` @ `dev` 8cd05a3 (2026-09-05). Still source, not
+traffic. Everything in the endpoint table holds. What is new or sharper:
+
+- **Loop has no upload switch.** The service's only screen is *Nightscout
+  Login*: `Site URL`, `API Secret`, `Login` (`CredentialsView.swift`). `Login`
+  runs `checkAuth` (`GET /api/v1/experiments/test`, needs a 200), and from
+  then on every upload path runs with no further setting. The status screen
+  shows URL, Status (*OK*), One-Time Password and Logout — nothing else. The
+  wizard's *"then turn Upload on"* was wrong and now says *press Login*; the
+  setup screen's `no-source` sentence reads the same table.
+- **The secret is always `SHA1_hex(secret)` in `api-secret`**, on GET, POST,
+  PUT and DELETE alike (`callNS`). `Beacon::Secret` keeps that form. The path
+  the user pastes is **dropped**: `url(with:)` rebuilds every request from
+  scheme, host and port only, so a Diaberry that is not at the origin root
+  would never be reached. Ours is.
+- **A write must answer exactly 200.** `callNS` treats any other status,
+  201 included, as failure; a POST also needs a JSON array of the same length
+  with `_id` strings (`postToNS`), a PUT or DELETE an empty body or valid
+  JSON. `render_json` answers 200 with an echo on all three.
+- **Doses are always POSTed, never PUT.** `DoseEntry.treatment` leaves `_id`
+  out on purpose (the comment says so), so a temp basal that is superseded or
+  finalised is re-POSTed with the same `syncIdentifier`; only carbs are PUT,
+  and only with the `_id` we echoed (`ObjectIdCache`). Deletes of carbs and
+  doses go to `DELETE /api/v1/treatments/<our _id>`; deletes of overrides to
+  `DELETE /api/v1/treatments/<UUID>`, the UUID being the `_id` Loop set
+  itself. `source_uid` and `delete_treatment_by_id` handle both.
+- **Every bolus is `Correction Bolus`**, with `automatic: true|false`,
+  `type: normal|square`, `insulin`, `programmed`, `duration` (min) and
+  `insulinType`; `Meal Bolus` exists in the kit and is never produced. The
+  mapper reads `automatic` (`classify`), so an automatic bolus is an `smb`
+  whatever its size and a hand-given 2 U is a `bolus`; the ≤3 U rule is the
+  fallback for a document with no flag.
+
+  🐛 **Fixed while re-reading:** it was not. `automatic: false` was read as
+  "no flag", and the micro-bolus rule then filed every hand-given Loop bolus
+  of 3 U or less as an SMB — a Loop user's own corrections would have joined
+  the loop's total on the diary. A stated no now beats the size rule; Trio,
+  which sends neither key, is unaffected. Test: *"a small bolus a Loop user
+  gave, flagged manual, stays a bolus"*.
+- **A reading carries `sgv` as a float** (`112.0`), `date` in epoch
+  milliseconds as a float, `dateString`, `device` (the CGM's
+  "manufacturer model name" or `loop://<phone>`), `type: "sgv"`, and `trend`
+  + `direction` when known; a fingerstick is `type: "mbg"` with `mbg` and no
+  `sgv`, echoed and not stored.
+- **Current Loop sends `loop.iob.iob` and no `basaliob`** —
+  `StoredDosingDecision.loopStatusIOB` builds `IOBStatus(timestamp:, iob:)`
+  only. The 08-31 `basaliob` fix stands for a Loop that does send it and costs
+  nothing for one that does not; `basal_iob` will be nil for these users,
+  which is the loop's own number being absent rather than ours being wrong.
+- **A devicestatus is uploaded per dosing decision whose reason is
+  `updateRemoteRecommendation`, `normalBolus`, `simpleBolus` or `watchBolus`**,
+  each carrying the last `loop` decision's `enacted` and `failureReason`
+  (`uploadDosingDecisionData`); the `loop` decision alone uploads nothing.
+  Loop refreshes its remote recommendation after every cycle, so the cadence is
+  still one per cycle — but if a phone shows a green light and no samples, this
+  is the first place to look.
+- **Batch limits are per collection**: 1000 readings, 1000 doses, 1000 carbs,
+  1000 pump events, 50 devicestatus (each up to 20 KB), 400 settings profiles
+  (each up to 2.5 KB). One request per batch, well inside the uploader budget.
+- **Sensor starts** come from CGM events as `Sensor Start` with
+  `notes: "SensorID: …"`; **site changes** from pump events (`infusionSet`,
+  `pump`) as `Site Change`; pump alarms as `Note`. All `enteredBy:
+  loop://<phone>`. The kit rules read the first two.
+- **Overrides**: `_id` = `syncIdentifier` UUID, `enteredBy: "Loop"` or
+  `"Loop (via remote command)"` (then also `remoteAddress`), `reason` =
+  `"<symbol> <preset name>"`, `"Custom Override"`, `"Workout"` or
+  `"Pre-Meal"` in the kit — but only `scheduleOverride` changes are recorded
+  into the history that uploads (`LoopDataManager.swift`,
+  `overrideHistory.recordOverride`); the pre-meal override is a separate
+  setting and never reaches it, so the 09-02 table stands: Pre-Meal is not
+  uploaded, and Workout is a preset in Loop 3. `duration` in minutes when
+  finite, `durationType: "indefinite"` otherwise, never both.
+  An edit or early end is `DELETE /treatments/<UUID>` then a re-POST.
+- **Remote commands** (`/api/v2/notifications/loop`, and the APNS push that
+  LoopCaregiver sends) stay out (§14). A follower reads Loop's data through the
+  read door unchanged; a caregiver app cannot bolus through Diaberry.
 
 ## AndroidAPS, read from source 2026-08-31, built 2026-09-01
 

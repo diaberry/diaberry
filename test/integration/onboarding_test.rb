@@ -647,8 +647,8 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
   # An app nobody has walked a real phone through cannot be relied on to
   # upload to us, so it says so rather than letting someone find out after
-  # they have finished (§9.1 item 5). Loop joined AndroidAPS on that list
-  # until there are testers (2026-09-10).
+  # they have finished (§9.1 item 5). Loop was on that list from 2026-09-10 to
+  # 2026-09-12; AndroidAPS remains.
   test "an unverified app is greyed and shows the infobox without advancing" do
     Onboarding::UNVERIFIED_APPS.each do |app|
       patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
@@ -666,13 +666,29 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   end
 
   # Which apps are on that list is a decision, not a law, so the test says
-  # today's answer out loud: Loop went on it because there is nobody to test
-  # it with yet (2026-09-10, "we need to gather testers first"), and
-  # taking it off is meant to be a deliberate two-line change rather than
-  # something that slips through.
-  test "Trio is the only app anyone is invited through today" do
-    assert_equal %w[loop androidaps], Onboarding::UNVERIFIED_APPS
-    assert_equal %w[trio], User::AID_APPS - Onboarding::UNVERIFIED_APPS
+  # today's answer out loud. Loop went on it on 2026-09-10 because there was
+  # nobody to test it with ("we need to gather testers first") and came off on
+  # 2026-09-12: its upload path was re-read against Loop's source and the first
+  # Loop users are onboarded in person, which is the phone test (BEACON-DATA).
+  # AndroidAPS stays until a phone has been through its v3 door. Changing the
+  # list is meant to be a deliberate two-line change rather than something
+  # that slips through.
+  test "Trio and Loop are the apps anyone is invited through today" do
+    assert_equal %w[androidaps], Onboarding::UNVERIFIED_APPS
+    assert_equal %w[trio loop], User::AID_APPS - Onboarding::UNVERIFIED_APPS
+  end
+
+  # Loop has no upload switch, so the sentence the connect step and the setup
+  # screen end with must not tell a Loop user to find one.
+  test "the connect step tells a Loop user to press Login, not to find a switch" do
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+    patch onboarding_path(step: "aid"), params: { onboarding: { aid_app: "loop" } }
+    get onboarding_path(step: "connect")
+
+    assert_select "h1", text: "Connect Loop."
+    assert_match(/Add Service → Nightscout/, response.body)
+    assert_match(/press Login/, response.body)
+    assert_no_match(/turn Upload on/, response.body)
   end
 
   test "every unverified app is greyed, and the verified ones are not" do

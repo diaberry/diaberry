@@ -245,6 +245,11 @@ module Nightscout
 
         if BOLUS_EVENTS.include?(event)
           return [ "smb", { automatic: true } ] if truthy?(smb)
+          # Loop says `automatic: false` on every bolus a person gave, and an
+          # uploader that says so is believed: the micro-bolus rule below is
+          # for the one that says nothing (Trio, NIGHTSCOUT-DATA §"isSMB"),
+          # and without this line a Loop user's own 2 U correction was an SMB.
+          return [ "bolus", { automatic: false } ] if falsy?(document["automatic"])
           return [ "smb", { automatic: true } ] if unflagged_micro_bolus?(document, event)
           return [ "bolus", { automatic: false } ]
         end
@@ -412,6 +417,10 @@ module Nightscout
       end
 
       def truthy?(value) = [ true, "true", 1, "1" ].include?(value)
+
+      # Present and false, as against absent: `nil` is "the uploader did not
+      # say", and only a stated no turns the micro-bolus rule off.
+      def falsy?(value) = [ false, "false", 0, "0" ].include?(value)
 
       def float(value)
         return nil if value.nil? || value.to_s.strip.empty?

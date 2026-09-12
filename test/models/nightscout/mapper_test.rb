@@ -104,6 +104,24 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
     assert row[:automatic]
   end
 
+  # Loop flags every bolus: `automatic: true` for its own, `automatic: false`
+  # for one a person gave (`DoseEntry.treatment`, NightscoutService). A stated
+  # no beats the size rule, or a Loop user's own small correction is an SMB.
+  test "a small bolus a Loop user gave, flagged manual, stays a bolus" do
+    row = treatment("_id" => "hand", "created_at" => "2026-08-18T08:00:00Z",
+                    "eventType" => "Correction Bolus", "insulin" => 2.0,
+                    "automatic" => false, "enteredBy" => "loop://Mia's iPhone")
+
+    assert_equal "bolus", row[:kind]
+    assert_not row[:automatic]
+
+    auto = treatment("_id" => "auto", "created_at" => "2026-08-18T08:05:00Z",
+                     "eventType" => "Correction Bolus", "insulin" => 3.4,
+                     "automatic" => true, "enteredBy" => "loop://Mia's iPhone")
+
+    assert_equal "smb", auto[:kind], "a flagged automatic bolus is one whatever its size"
+  end
+
   test "every closed-loop uploader is recognised, not just Trio" do
     %w[openaps Loop AAPS AndroidAPS Trio].each do |uploader|
       row = treatment("_id" => uploader, "created_at" => "2026-08-18T08:00:00Z",
