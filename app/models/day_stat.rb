@@ -8,6 +8,9 @@ class DayStat < ApplicationRecord
 
   scope :between, ->(from, to) { where(day: from..to) }
   scope :chronological, -> { order(:day) }
+  # A row exists for a day the sync touched, which is not the same as a day
+  # that has readings in it.
+  scope :with_readings, -> { where("readings_count > 0") }
   scope :stale_for, ->(low, high) {
     where.not(range_low_mgdl: low).or(where.not(range_high_mgdl: high))
   }

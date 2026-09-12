@@ -117,6 +117,10 @@ class DiaryTest < ActionDispatch::IntegrationTest
   end
 
   test "the period control steps the window by its own length" do
+    # One day older than the window, or there is nowhere to step back to and
+    # the arrow is greyed rather than linked.
+    seed_day(Current.today - 40, Array.new(20) { 120 })
+
     get diary_path(length: 14)
 
     assert_response :success
@@ -285,6 +289,126 @@ class DiaryTest < ActionDispatch::IntegrationTest
     get diary_path
 
     assert_select ".meta", text: /Come back after 14 days\. Nightscout needs a little history/
+  end
+
+  # Paging back past the start of the history used to land on the first-run
+  # panel — "Trio sends a reading every few minutes" over a fortnight that
+  # predates the account, which reads as "wait and it will fill in" when
+  # nothing is coming (2026-09-12).
+  test "a period before the diary begins names the first day rather than promising readings" do
+    UploadCredential.mint!(claimed: true)
+    @user.update!(source_mode: "default", aid_app: "trio")
+    first = Current.today - 13
+    (0..13).each { |back| seed_day(Current.today - back, Array.new(20) { 120 }) }
+
+    get diary_path(length: 14, start: (first - 14).iso8601)
+
+    assert_select ".empty-panel .page-title", text: "Nothing in this period."
+    assert_select ".empty-panel .meta",
+                  text: /Your diary starts on #{I18n.l(first, format: "%-d %B %Y")}/
+    assert_select ".empty-panel a[href*=?]", "start=#{first.iso8601}", text: "Go to your first day"
+    assert_no_match(/sends a reading every few minutes/, response.body)
+    assert_no_match(/Open your profile/, response.body)
+  end
+
+  # The mirror: someone who stopped uploading in the spring, paging around the
+  # summer. "Your diary starts on" would be true and useless.
+  test "a period after the last reading names the last day" do
+    last = Current.today - 50
+    (0..9).each { |back| seed_day(last - back, Array.new(20) { 120 }) }
+
+    get diary_path(length: 14, start: (Current.today - 30).iso8601)
+
+    assert_select ".empty-panel .page-title", text: "Nothing in this period."
+    assert_select ".empty-panel .meta",
+                  text: /Your last reading was on #{I18n.l(last, format: "%-d %B %Y")}/
+    assert_select ".empty-panel a", text: "Go to your last day"
+  end
+
+  # A hole with history on both sides is neither, and saying so is the whole
+  # answer: the days that are missing are missing, not late.
+  test "a hole in the middle says there are readings on both sides of it" do
+    (0..5).each { |back| seed_day(Current.today - 60 - back, Array.new(20) { 120 }) }
+    (0..5).each { |back| seed_day(Current.today - back, Array.new(20) { 120 }) }
+
+    get diary_path(length: 14, start: (Current.today - 40).iso8601)
+
+    assert_select ".empty-panel .page-title", text: "Nothing in this period."
+    assert_select ".empty-panel .meta", text: /readings before and after it, but none in it/
+    assert_select ".empty-panel a", text: "Today"
+  end
+
+  # An empty window that runs up to today is a CGM that stopped this week, not
+  # a fact about history. That has a live answer, and it keeps it.
+  test "an empty current period still shows the connection's own status line" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok")
+    (0..5).each { |back| seed_day(Current.today - 60 - back, Array.new(20) { 120 }) }
+
+    get diary_path
+
+    assert_select ".empty-panel .meta", text: /No readings landed for this period/
+    assert_no_match(/Your last reading was on/, response.body)
+    assert_select ".empty-panel", text: /Check again/
+  end
+
+  # A walk that died halfway has a first day that is an accident of where it
+  # stopped. The panel does not get to call that the start of the diary.
+  test "a failed import never claims a start date" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "unreachable",
+                                        last_error: "That address didn't answer.")
+    (0..5).each { |back| seed_day(Current.today - 20 - back, Array.new(20) { 120 }) }
+
+    get diary_path(length: 14, start: (Current.today - 60).iso8601)
+
+    assert_no_match(/Your diary starts on/, response.body)
+    assert_select ".empty-panel .meta", text: /That address didn't answer/
+  end
+
+  # Someone two weeks into looping could walk back through a year of empty
+  # grids one fortnight at a time, and every one of them said a reading was
+  # coming. The arrow that leads nowhere is dead (2026-09-12).
+  test "the back arrow is dead when there is no day older than the window" do
+    (0..13).each { |back| seed_day(Current.today - back, Array.new(20) { 120 }) }
+
+    get diary_path(length: 14)
+
+    assert_select "a[rel=prev]", 0
+    assert_select ".period__step[aria-disabled=true]", text: "‹"
+  end
+
+  # A day older than the window, even by one, and it is live again.
+  test "the back arrow wakes for a single older day" do
+    (0..13).each { |back| seed_day(Current.today - back, Array.new(20) { 120 }) }
+    seed_day(Current.today - 14, Array.new(20) { 120 })
+
+    get diary_path(length: 14)
+
+    assert_select "a[rel=prev]"
+    assert_select ".period__step[aria-disabled=true]", 0
+  end
+
+  # A hole is not the end of the history. Greying against the *previous page*
+  # alone would strand every day on the far side of a gap.
+  test "the back arrow stays live across a hole" do
+    (0..5).each { |back| seed_day(Current.today - 60 - back, Array.new(20) { 120 }) }
+    (0..5).each { |back| seed_day(Current.today - back, Array.new(20) { 120 }) }
+
+    get diary_path(length: 14, start: (Current.today - 40).iso8601)
+
+    assert_select "a[rel=prev]"
+  end
+
+  # And while the walk is still running, every empty window is the progress
+  # panel — including one paged back to where the walk has not reached yet.
+  test "an import in flight owns the paged-back window too" do
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "running", days: 140, target: Nightscout::Backfill::EVERYTHING })
+    (0..5).each { |back| seed_day(Current.today - back, Array.new(20) { 120 }) }
+
+    get diary_path(length: 14, start: (Current.today - 60).iso8601)
+
+    assert_select ".empty-panel .page-title", text: "Bringing your history across."
+    assert_no_match(/Your diary starts on/, response.body)
   end
   # A rounded rect inside a viewBox stretched by preserveAspectRatio="none" gets
   # its radius stretched too, which turns every pill cap into a long ellipse.

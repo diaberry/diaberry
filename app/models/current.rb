@@ -13,6 +13,13 @@ class Current < ActiveSupport::CurrentAttributes
 
   def self.loop_light = super || (self.loop_light = Beacon::LoopLight.current)
 
+  # The first and last day there is anything for. Same reason as above: the
+  # period control asks on every windowed screen, the diary's empty panel asks
+  # again, and it is two min/max that should happen once.
+  attribute :history
+
+  def self.history = super || (self.history = History.current)
+
   def self.timezone
     user&.timezone.presence || "UTC"
   end

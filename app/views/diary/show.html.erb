@@ -31,7 +31,7 @@
       <% if importing? %>
         <%= render "diary/backfill", progress: @backfill %>
       <% elsif !@calendar.any_data? %>
-        <%= render "diary/no_readings" %>
+        <%= render "diary/no_readings", empty: @empty, window: @window %>
       <% else %>
         <%# animate: only on a visit that is really arriving. Opening the period
             dialog re-renders the page behind it, and the grid fading in under a

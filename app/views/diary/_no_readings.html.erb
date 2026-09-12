@@ -1,23 +1,56 @@
+<%# An empty window, and the reason it is empty decides what to say
+    (Diary::EmptyState). The paged-back sentences come first because they are
+    the ones that end the question: there is nothing here, here is where your
+    days actually are. Below them is the first-run panel, which is a promise
+    that something is on its way — only ever true for a window near today. %>
 <div class="empty-panel stack stack-3">
-  <span class="page-title">Nothing here yet.</span>
-  <span class="meta">
-    <%# In Default mode the app uploads to us, so there is no site to check and
-        no word for one: the sentence names what sends (SPEC §8.2). %>
-    <% if Current.user.default_mode? %>
-      <%= Current.user.aid_name %> sends a reading every few minutes.
-    <% elsif Current.user.nightscout_connection&.empty_source? %>
-      There are no readings here yet. Come back after 14 days. Nightscout needs a little
-      history before Diaberry has something to show.
-    <% elsif Current.user.nightscout_connection.present? %>
-      No readings landed for this period. <%= Current.user.nightscout_connection.status_line %>
-    <% else %>
-      Connect your Nightscout site and your readings will appear here.
-    <% end %>
-  </span>
-  <div class="row">
-    <% if Current.user.sidecar? && Current.user.nightscout_connection.present? %>
-      <%= button_to "Check again", refresh_nightscout_connection_path, class: "pill" %>
-    <% end %>
-    <%= link_to "Open your profile", profile_path, class: "link-button" %>
-  </div>
+  <% if empty.before_start? %>
+    <span class="page-title">Nothing in this period.</span>
+    <span class="meta">
+      Your diary starts on <%= l empty.first_day, format: "%-d %B %Y" %> —
+      this period is before that.
+    </span>
+    <div class="row">
+      <%= link_to "Go to your first day", url_for(empty.first_day_params), class: "pill" %>
+    </div>
+  <% elsif empty.after_end? %>
+    <span class="page-title">Nothing in this period.</span>
+    <span class="meta">
+      Your last reading was on <%= l empty.last_day, format: "%-d %B %Y" %> —
+      this period is after that.
+    </span>
+    <div class="row">
+      <%= link_to "Go to your last day", url_for(empty.last_day_params), class: "pill" %>
+    </div>
+  <% elsif empty.gap? %>
+    <span class="page-title">Nothing in this period.</span>
+    <span class="meta">
+      There are readings before and after it, but none in it.
+    </span>
+    <div class="row">
+      <%= link_to "Today", url_for(length: window.days, start: nil), class: "pill" %>
+    </div>
+  <% else %>
+    <span class="page-title">Nothing here yet.</span>
+    <span class="meta">
+      <%# In Default mode the app uploads to us, so there is no site to check and
+          no word for one: the sentence names what sends (SPEC §8.2). %>
+      <% if Current.user.default_mode? %>
+        <%= Current.user.aid_name %> sends a reading every few minutes.
+      <% elsif Current.user.nightscout_connection&.empty_source? %>
+        There are no readings here yet. Come back after 14 days. Nightscout needs a little
+        history before Diaberry has something to show.
+      <% elsif Current.user.nightscout_connection.present? %>
+        No readings landed for this period. <%= Current.user.nightscout_connection.status_line %>
+      <% else %>
+        Connect your Nightscout site and your readings will appear here.
+      <% end %>
+    </span>
+    <div class="row">
+      <% if Current.user.sidecar? && Current.user.nightscout_connection.present? %>
+        <%= button_to "Check again", refresh_nightscout_connection_path, class: "pill" %>
+      <% end %>
+      <%= link_to "Open your profile", profile_path, class: "link-button" %>
+    </div>
+  <% end %>
 </div>
