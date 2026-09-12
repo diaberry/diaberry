@@ -42,9 +42,15 @@
         </span>
       <% else %>
         <%# An empty circle until there is a name to draw initials from: a
-            placeholder letter would be a fact about nobody. %>
+            placeholder letter would be a fact about nobody. A chosen photo
+            takes the circle's place at once, before anything is saved — it
+            used to appear only after Make a link (issue #5). The picture is
+            the file read in the browser, never fetched: Cancel drops it with
+            the form. %>
         <span class="initials initials--34 share-composer__preview"
               data-share-composer-target="preview" aria-hidden="true"></span>
+        <img class="photo photo--34 share-composer__picture" hidden alt="" aria-hidden="true"
+             data-share-composer-target="picture">
       <% end %>
 
       <%= form.text_field :name, name: "share[name]", id: "share-name",

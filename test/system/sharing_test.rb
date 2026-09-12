@@ -60,6 +60,28 @@ class SharingSystemTest < ApplicationSystemTestCase
     assert_not_equal tint, preview_background, "the circle is still the empty tint one"
   end
 
+  # The photo used to show only after Make a link (issue #5). Now choosing one
+  # puts it in the circle's place at once, read from the file in the browser,
+  # and Remove puts the initials back — nothing is saved either way.
+  test "a chosen photo shows at once, and Remove takes it away again" do
+    visit profile_path(add: "person")
+    fill_in "share[name]", with: "Anna Molvik"
+    assert_no_selector "img.share-composer__picture", visible: :visible
+
+    attach_file "share[photo]", readable_copy_of("app/assets/images/icon-512.png"), make_visible: true
+
+    picture = find("img.share-composer__picture", visible: :visible)
+    assert_match %r{\Adata:image/png;base64,}, picture[:src]
+    assert_no_selector ".share-composer__preview", visible: :visible
+    assert_equal 0, Share.count, "choosing a photo saved nothing"
+
+    click_on "Remove"
+
+    assert_no_selector "img.share-composer__picture", visible: :visible
+    assert_equal "AM", find(".share-composer__preview").text
+    assert_no_selector "button", text: "Remove", visible: :visible
+  end
+
   # Opening the composer and cancelling it are this section's own business, so
   # the section is a frame and the page does not move for either (SPEC §8.9).
   test "opening the composer leaves the page where it was" do
@@ -72,6 +94,15 @@ class SharingSystemTest < ApplicationSystemTestCase
 
     assert_selector ".share-composer"
     assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
+  end
+
+  # From the temp directory, not the project: on macOS the browser is not
+  # allowed to read the files under ~/Desktop, and the upload fails inside
+  # Chrome with "the requested file could not be read".
+  def readable_copy_of(path)
+    copy = File.join(Dir.tmpdir, "diaberry-#{File.basename(path)}")
+    FileUtils.cp(Rails.root.join(path), copy)
+    copy
   end
 
   def preview_background

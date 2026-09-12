@@ -12,7 +12,7 @@ const PALETTE = [
 ]
 
 export default class extends Controller {
-  static targets = ["name", "preview", "submit", "photo", "clear"]
+  static targets = ["name", "preview", "submit", "photo", "clear", "picture"]
 
   named() {
     const name = this.nameTarget.value.trim()
@@ -26,13 +26,39 @@ export default class extends Controller {
     if (suggestion) this.nameTarget.placeholder = suggestion
   }
 
+  // A chosen photo takes the circle's place at once, read from the file in the
+  // browser — a data: URL, which the page's CSP already admits for images — so
+  // there is nothing to fetch and nothing saved until Make a link. Cancel is a
+  // link away from the form, and the picture goes with it (SPEC §8.9).
   chose() {
-    if (this.hasClearTarget) this.clearTarget.hidden = this.photoTarget.files.length === 0
+    const file = this.photoTarget.files[0]
+    const usable = file !== undefined && file.type.startsWith("image/")
+    if (this.hasClearTarget) this.clearTarget.hidden = file === undefined
+    if (!this.hasPictureTarget) return
+
+    if (usable) {
+      const reader = new FileReader()
+      reader.onload = () => this.showPicture(reader.result)
+      reader.readAsDataURL(file)
+    } else {
+      this.showPicture(null)
+    }
   }
 
   clearPhoto() {
     this.photoTarget.value = ""
     this.chose()
+  }
+
+  showPicture(source) {
+    if (source) {
+      this.pictureTarget.src = source
+      this.pictureTarget.hidden = false
+    } else {
+      this.pictureTarget.removeAttribute("src")
+      this.pictureTarget.hidden = true
+    }
+    if (this.hasPreviewTarget) this.previewTarget.hidden = Boolean(source)
   }
 
   drawPreview(name) {
