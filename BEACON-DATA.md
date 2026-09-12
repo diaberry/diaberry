@@ -9,7 +9,7 @@ records what real phones send us and what they do with what we answer.
 evidence.** Where the two disagree, this file is the observation and SPEC is the
 intent — and the serializers or `Beacon::Query` get fixed, in that order.
 
-## Status: Trio verified 2026-08-30, Zukka verified 2026-09-11; Loop offered from 2026-09-12 on a source re-read; other followers and AndroidAPS not yet
+## Status: Trio verified 2026-08-30, Zukka verified 2026-09-11; Loop offered from 2026-09-12 on a source re-read; other followers and AndroidAPS not yet (AAPS re-read 2026-09-12, one bug fixed)
 
 > **2026-09-12.** Loop is back on the wizard's cards. Not because a phone was
 > pointed at this — none has — but because the whole path was re-read against
@@ -980,6 +980,78 @@ AndroidAPS card in onboarding — lands only when they are not.**
 Whatever any of these contradicts in §4 is fixed in the serializers or `Beacon::Query` and written down in `BEACON-DATA.md` first.
 
 ---
+
+## AndroidAPS, re-read 2026-09-12
+
+The tree AAPS releases are built from - `master` @ 598e2eb, 2026-08-02 - has
+not moved since the 08-31 reading: `core/nssdk` and `plugins/sync` are the
+same files, so everything in the table above holds by identity. `dev` @ 5d2852b
+(2026-09-11) is a rewrite of the same code onto Kotlin Multiplatform and Ktor
+(`core/nssdk/src/commonMain/.../networking/NightscoutApi.kt`, `NsAuth.kt`,
+`NsHttpResponse.kt`): the endpoints, the empty-Bearer-then-handshake dance, the
+`Date header out of tolerance` trap and the positional `ETag` parse
+(`eTagAsLong()`) are all carried over unchanged, and the food update/delete
+that master only commented out is now refused before a request is built. Still
+source, not traffic; items 26–34 stay unticked.
+
+### 🐛 Fixed: the second round would have died on the profile read, and the phone never uploaded again
+
+`NSAndroidClientImpl.getLastProfileStore` - `GET v3/profile?sort$desc=date&limit=1`,
+the first-load profile read - does the same `eTagString.substring(3, length - 1).toLong()`
+the history pages do. Diaberry set an `ETag` of its own only on `history/{from}`,
+so this answer (and `status`, `lastModified`, `food`, `entries`, `treatments`)
+carried Rack::ETag's default, `W/"<32 hex>"`. Probed on 2026-09-12:
+`W/"277c7c80973ad05430bd40ed1bf11e02"`. `toLong()` on that throws
+`NumberFormatException`, which is not in `callWrapper`'s excluded list, so it is
+retried three times and then escapes `LoadProfileStoreWorker` as
+`Result.failure` - and a failed link ends the WorkManager chain, whose **last**
+link is `DataSyncWorker`, the upload.
+
+The sequence on a real phone: round one skips the profile read (Diaberry's
+`lastModified.profile` is 0, nothing newer than `now - maxAge`), so the upload
+runs and AAPS posts its whole history **and its profile store**; round two finds
+a profile newer than the checkpoint, calls `getLastProfileStore`, throws, and
+never reaches the upload - and every round after it does the same, because the
+profile checkpoint only advances on a successful read. AAPS's status line shows
+*Error*; nothing arrives.
+
+Every answer this door gives now carries a numeric `ETag`
+(`V3DoorController#numeric_etag`, `#serve`): the reads stamp the newest row's
+own `updated_at` (the same number a history page gives, so the checkpoint AAPS
+stores from the profile read is the right one to page `profile/history/{from}`
+from), and everything else stamps now. Pinned in
+`client_compatibility_test.rb`, which makes the profile read in the order the
+phone does. **Only this door**: Loop and Trio speak v1, and a follower's v3
+lives under the share path on the read door; the whole compatibility file and
+both door suites stayed green.
+
+### Sharper than on 08-31
+
+- **The round is a chain, and a chain breaks at its weakest link.**
+  `LoadStatus → LoadLastModification → LoadBg → LoadTreatments → LoadFoods →
+  LoadProfileStore → LoadDeviceStatus → DataSync`. Any download worker that
+  throws stops the uploads for that round. So every GET this door answers is
+  load-bearing for the uploads, not just the writes.
+- **First load reads back up to 100 days** (`maxAge = T.days(100)`) in pages
+  of 500 (`RECORDS_TO_LOAD`), treatments always, entries only when Nightscout
+  is the BG source or *Accept CGM data* is on. Devicestatus is read back for
+  the last 7 minutes only, never paged.
+- **What must be set on the phone**: `NsClientUrl` is taken with `https://`
+  stripped and re-added - HTTPS only, no port juggling; the password goes in
+  *NS access token* (`NsClientAccessToken`); *Use WebSockets* (`NsClient3UseWs`)
+  defaults **on** and must be off; *Upload data to NS* (`NsClientUploadData`)
+  defaults on. With WebSockets off the loop runs every 5 minutes, 1 minute when
+  the last BG is stale, first run 2 minutes after start.
+- **`isFull()` gates the upload worker**: `DataSyncWorker` uploads only when
+  `hasWritePermission`, i.e. all six `apiPermissions` are `crud`, `settings`
+  and `food` included. Diaberry says `crud` for all six and means it for four.
+- **A 4xx on a create is logged and skipped, not retried** (`◄ FAIL`, cursor
+  moves on) except a 404, which is `◄ NOT_FOUND` and also moves on; a 5xx or a
+  thrown exception returns `false` and the cursor stays - that is the
+  "re-uploads forever" case, and it is the server's own errors that cause it.
+- **Doses and the rest are one document per request with `slowDown()` of
+  10 ms between them** (250 ms with *Slow sync* on); the 1200-a-minute uploader
+  budget stands.
 
 ## Adjustments on the wire, read from source 2026-09-02
 

@@ -25,6 +25,16 @@ module Beacon
     include UploaderCredential
 
     before_action :authenticate!
+    # **Every answer carries a checkpoint AAPS can read as a number.** Its client
+    # parses `ETag` positionally and calls `toLong()` on it - on the delta pages,
+    # and on `GET profile?sort$desc=date&limit=1`, the first-load profile read.
+    # An answer with no `ETag` of its own gets Rack::ETag's MD5 instead, which
+    # is letters, and the parse throws; a thrown worker ends the round, and the
+    # upload worker is the last link in that chain. A phone would have uploaded
+    # once - Diaberry had no profile to hand back yet - and never again
+    # (BEACON-DATA, "AndroidAPS, re-read 2026-09-12"). Only this door: Loop
+    # and Trio speak v1, and a follower's v3 lives under the share path.
+    after_action :numeric_etag
     # The same two budgets as the v1 door, chosen by what the request
     # authenticated as. Nothing but the uploader gets in here at all, so the
     # second one only ever counts refusals.
@@ -74,11 +84,15 @@ module Beacon
     # understood `sort$desc=date`, `date$gt=` and `limit=`; these are the same
     # rows the v1 door and the read door serve, through the same parser.
 
-    def entries = render_json Serializers::V3.entries(read(:entries))
+    def entries = serve(:entries)
 
-    def treatments = render_json Serializers::V3.treatments(read(:treatments))
+    def treatments = serve(:treatments)
 
-    def profile = render_json Serializers::V3.profiles(read(:profile))
+    # The first-load profile read. AAPS stores this answer's `ETag` as its
+    # profile checkpoint and pages `profile/history/{from}` from it after, so
+    # it is the newest row's own `updated_at`, the same number a history page
+    # would have given.
+    def profile = serve(:profile)
 
     # A collection Diaberry has no table for, answered honestly rather than
     # left to 404. AAPS reads food and never writes it today - the upload is
@@ -145,6 +159,19 @@ module Beacon
 
     def read(collection)
       Query.parse_v3(params, collection: collection).public_send(READS.fetch(collection))
+    end
+
+    def serve(collection)
+      rows = read(collection).to_a
+      response.headers["ETag"] = etag_for(rows, Time.current)
+      render_json Serializers::V3.public_send(SERIALIZE.fetch(collection), rows)
+    end
+
+    # What is left after the reads have stamped their own: `status`,
+    # `lastModified`, `food`, and every write. Nothing parses these today, and
+    # the one thing that must never happen is a letter where a number is read.
+    def numeric_etag
+      response.headers["ETag"] = %(W/"#{Serializers.ms(Time.current)}") if response.headers["ETag"].blank?
     end
 
     # A delta page, and the checkpoint that comes with it.

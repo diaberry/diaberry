@@ -964,6 +964,8 @@ The page carries **`ETag: W/"<max updated_at in ms>"`**, which is the checkpoint
 
 > **Not built, deliberately.** WebSockets — `NsClient3UseWs` defaults **true** in AAPS and must be turned off by the user; Diaberry has no socket.io (§14). The legacy `NSClient` plugin, which is socket.io only. `/api/v2/notifications/loop`-style remote commands, which Diaberry relays nothing of (§14). Food **uploads**, which AAPS master does not send.
 
+> **Every answer carries a numeric `ETag`.** AAPS parses the header positionally and as a number on the delta pages *and* on the first-load profile read (`GET v3/profile?sort$desc=date&limit=1`); an answer without one of Diaberry's own carried Rack::ETag's MD5, the parse threw, and a thrown download worker ends the round before the upload worker runs - the phone would have uploaded once and never again. The reads stamp the newest row's `updated_at`, everything else stamps now (`V3DoorController#numeric_etag`; `BEACON-DATA.md`, "AndroidAPS, re-read 2026-09-12").
+
 > **Not verified.** Everything here is read from AAPS's source. `BEACON-DATA.md` items 26 onwards are the emulator or phone run that would change that, and until they are ticked the onboarding card for AndroidAPS stays greyed (`Onboarding::UNVERIFIED_APPS`, §8.1) — the door exists and is tested, and nobody is invited through an unverified one. Loop's card was greyed the same way from 2026-09-10 to 2026-09-12 and is offered again: its path was re-read against source and its first users are onboarded in person (§8.1 item 5).
 
 ---

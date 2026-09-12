@@ -191,6 +191,24 @@ class Beacon::ClientCompatibilityTest < ActionDispatch::IntegrationTest
     aaps :get, "/api/v3/food?limit=1000"
     assert_equal({ "status" => 200, "result" => [] }, body)
 
+    # The second round's first-load profile read. AAPS calls `toLong()` on this
+    # answer's `ETag` too, and without one of Diaberry's own the header was
+    # Rack::ETag's MD5 - the parse threw, the round ended before the upload
+    # worker, and the phone never uploaded again (2026-09-12).
+    aaps :get, "/api/v3/profile?sort$desc=date&limit=1"
+    assert_response :success
+    assert_equal "AAPS-PROFILE-1", body["result"].sole["identifier"]
+    assert_match(%r{\AW/"\d+"\z}, response.headers["ETag"], "parsed with toLong()")
+    assert_equal (BasalProfile.sole.updated_at.to_r * 1000).ceil, response.headers["ETag"][3..-2].to_i,
+                 "the checkpoint is the newest row's own updated_at"
+
+    # And nothing this door answers may carry a letter where a number is read.
+    %w[/api/v3/status /api/v3/lastModified /api/v3/entries?sort$desc=date&type=sgv
+       /api/v3/treatments?sort=created_at&created_at$gt=2026-01-01T00:00:00.000Z&limit=500].each do |path|
+      aaps :get, path
+      assert_match(%r{\AW/"\d+"\z}, response.headers["ETag"], path)
+    end
+
     # 7. And the two things about the root that must not move.
     reset_body
     get "/api/v3/version", headers: { "HTTP_AUTHORIZATION" => "Bearer #{bearer}" }
