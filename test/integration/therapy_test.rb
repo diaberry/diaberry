@@ -151,8 +151,8 @@ class TherapyTest < ActionDispatch::IntegrationTest
     get therapy_path
 
     counts = css_select(".th-section__count").map { it.text.strip }
-    assert_equal [ "3 to write down", "9 to write down", "At Trio's defaults",
-                   "At Trio's defaults", "None yet" ], counts
+    assert_equal [ "3 to write down", "9 to write down", "38 still Trio's",
+                   "8 still Trio's", "None yet" ], counts
     assert_select ".th-section__count--wanted", 2
     assert_select ".th-section__count--quiet", 3
   end
@@ -166,7 +166,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     get therapy_path
 
-    assert_equal "At Trio's defaults", css_select(".th-section__count").first.text.strip
+    assert_equal "1 still Trio's", css_select(".th-section__count").first.text.strip
   end
 
   test "a section with nothing left to say says nothing" do
@@ -1609,9 +1609,10 @@ class TherapyTest < ActionDispatch::IntegrationTest
     get therapy_path(section: "algo")
 
     assert_select ".th-keep", text: "Keep Trio's defaults for these 38"
-    # Devices has one defaulted row of four.
+    # Devices has one defaulted row of four, and at one the row is named:
+    # "these 1" is not English, and it leaves the reader asking which one.
     get therapy_path(section: "devices")
-    assert_select ".th-keep", text: "Keep Trio's defaults for these 1"
+    assert_select ".th-keep", text: "Keep Trio's default for Smooth Glucose Value"
     # Therapy is all class one, so there is nothing to confirm.
     get therapy_path(section: "therapy")
     assert_select ".th-keep", 0
@@ -1649,7 +1650,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     assert_select ".th-keep", 0
     # Algorithm has nothing left to say; Features still stands on its own.
-    assert_equal [ "3 to write down", "9 to write down", "At Trio's defaults", "None yet" ],
+    assert_equal [ "3 to write down", "9 to write down", "8 still Trio's", "None yet" ],
                  css_select(".th-section__count").map { it.text.strip }
   end
 

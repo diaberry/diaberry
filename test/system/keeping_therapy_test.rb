@@ -1125,7 +1125,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   test "keeping a section's defaults confirms them all in one tap" do
     visit therapy_path(section: "algo")
 
-    assert_selector ".th-section__count", text: "At Trio's defaults"
+    assert_selector ".th-section__count", text: "38 still Trio's"
     click_on "Keep Trio's defaults for these 38"
 
     assert_no_selector ".th-keep"

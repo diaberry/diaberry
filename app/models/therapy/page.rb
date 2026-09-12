@@ -11,7 +11,7 @@ module Therapy
     # ~55 rows on a Trio sheet, so **one section open at a time**: two open
     # made the page unreadable, and every row is still one tap away.
     Section = Struct.new(:id, :name, :note, :open, :groups, :count, :count_tone,
-                         :defaults_count, :preset_kinds, keyword_init: true) do
+                         :keep_label, :preset_kinds, keyword_init: true) do
       def open? = !!open
       def note? = note.present?
       def count? = count.present?
@@ -19,7 +19,7 @@ module Therapy
       # in one tap rather than making the user open twenty-three rows. A
       # first-run affordance only: once tracking has started, a default row is
       # changed through the sheet like any other.
-      def offer_defaults? = defaults_count.positive?
+      def offer_defaults? = keep_label.present?
       def presets? = preset_kinds.any?
     end
 
@@ -198,25 +198,44 @@ module Therapy
     def section_for(source)
       rows = lines_in(source)
       blanks = rows.count(&:blank?)
-      defaults = rows.count { it.state == "default" }
+      defaults = rows.select { it.state == "default" }
       groups = groups_for(source)
 
       Section.new(
         id: source.id, name: source.name, note: source.note,
         open: open_section == source.id, groups: groups,
-        count: count_for(source, groups, blanks, defaults),
+        count: count_for(source, groups, blanks, defaults.size),
         count_tone: blanks.positive? ? "wanted" : "quiet",
-        defaults_count: started? ? 0 : defaults, preset_kinds: source.preset_kinds
+        keep_label: keep_label_for(defaults), preset_kinds: source.preset_kinds
       )
     end
 
     # The header's one slot, in the order the design puts it: what the section
     # still wants, then what it is standing on, then nothing at all.
+    #
+    # **The second one counts.** It used to read "At {app}'s defaults", which
+    # is a claim about the whole section and was false in every section where
+    # some rows had been written down and some had not: three devices the user
+    # had chosen and one still Trio's, under a header saying the lot was
+    # standard (2026-09-12: "1 setting is default but why as User i
+    # feel everything is default"). It says the number instead, and says it as
+    # a state rather than as a task — these are the rows nobody has had to
+    # think about, not nine more things to do.
     def count_for(source, groups, blanks, defaults)
       return "#{blanks} to write down" if blanks.positive?
-      return "At #{app}'s defaults" if defaults.positive?
+      return "#{defaults} still #{app}'s" if defaults.positive?
       return "None yet" if source.presets? && groups.empty?
       nil
+    end
+
+    # The one tap that settles a section's worth of shipped values (§8.11.6),
+    # and at one row it names the row: "these 1" is not English, and "which
+    # one?" is the first thing a link that says it makes the reader ask.
+    def keep_label_for(defaults)
+      return nil if started? || defaults.empty?
+      return "Keep #{app}'s default for #{defaults.sole.name}" if defaults.one?
+
+      "Keep #{app}'s defaults for these #{defaults.size}"
     end
 
     # A preset section has no fixed rows: its groups are the objects the user

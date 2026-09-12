@@ -34,7 +34,7 @@
       <%# One tap for a section's worth of shipped values, rather than
           twenty-three rows opened and saved (SPEC §8.11.6). %>
       <% if section.offer_defaults? %>
-        <%= button_to "Keep #{page.app}'s defaults for these #{section.defaults_count}",
+        <%= button_to section.keep_label,
               therapy_section_keep_defaults_path(section.id, window_params),
               class: "th-keep", form_class: "th-keep__form" %>
       <% end %>
