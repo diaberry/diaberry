@@ -411,13 +411,25 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Connect Trio."
   end
 
+  # Every frame of the ring, except the frames that are not this ring.
+  #
+  # Turbo paints a cached snapshot of the page it is going to while it fetches
+  # the real one, and the whole suite shares one browser — so a step an earlier
+  # test walked through has a snapshot, and that snapshot holds the ring at the
+  # value it finished on. Sampling it reads the destination before the step
+  # that travels there has begun, which is a bounce in the numbers and nothing
+  # on the screen. `data-turbo-preview` is Turbo's own word for "this is not
+  # the live page yet", so those frames are skipped rather than measured. A
+  # laptop swaps the preview out before the first frame and never saw it; a
+  # runner at half the speed holds it for several.
   def watch_the_ring
     page.execute_script(<<~JS)
       window.__ring = []
       const start = performance.now()
       const tick = () => {
+        const preview = document.documentElement.hasAttribute("data-turbo-preview")
         const arc = document.querySelector(".berry-ring circle[stroke-dasharray]")
-        if (arc) window.__ring.push(Math.round(parseFloat(getComputedStyle(arc).strokeDasharray)))
+        if (arc && !preview) window.__ring.push(Math.round(parseFloat(getComputedStyle(arc).strokeDasharray)))
         if (performance.now() - start < 1200) requestAnimationFrame(tick)
       }
       requestAnimationFrame(tick)

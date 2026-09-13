@@ -743,6 +743,13 @@ class ReadingPatternsTest < ApplicationSystemTestCase
 
     grew_through_the_middle "the card vanished in one frame"
     assert_selector ".experiment-line", text: /Experiment started\./
+    # Where the section lands, once it has landed. The browser pays for the
+    # status line out of the scroll, and it does that as part of settling the
+    # layout — so measuring on a timer measures whatever the machine had got to
+    # by then. On a runner at half this one's speed that was 59px short, which
+    # is the status line almost exactly: the compensation had not happened yet,
+    # not a page that jumped.
+    settle_motion
     assert_in_delta before, where.call, 4
     assert_equal 2, Experiment.count
   end
