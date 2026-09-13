@@ -512,6 +512,31 @@ diaberry-update --channel     # stable (the default) or edge
 green commit, the maintainer's own channel (see Releasing). Migrations
 run on boot. There is no update button in the app, on purpose.
 
+### Two ways to end up with an install that looks fine and is not
+
+**Let the installer make the install.** On Linux it needs root — it says
+so and stops otherwise — because the config, the helpers and the timers
+go in places a user cannot write. A container started by hand, or by a
+deploy script of your own, skips all three: no `diaberry-*` commands, no
+daily timer, and nothing writing the status file the app reads. It runs,
+it serves, it updates when you remember to. Nothing warns you, and
+Profile → About goes on reporting whatever the last thing to write that
+file said — which, if nothing ever did, is a version and a channel that
+were true once.
+
+**Run the installed `diaberry-update`, never a copy in a checkout.** The
+helpers keep themselves current out of the image, and they can only do
+that to the copy that was installed: one run from a clone refreshes
+nothing and says nothing, and the clone then ages quietly while the app
+reports what it writes as fact. If you are unsure which you have,
+`command -v diaberry-update` is the answer.
+
+If Diaberry needs flags of its own — a Docker network it has to join, an
+extra mount — put them in `DIABERRY_RUN_ARGS` in `install.conf` rather
+than in a wrapper around the updater. The updater rebuilds the container
+from that line alone, so anything kept anywhere else is lost on the next
+update and on every rollback.
+
 A migration that adds something derived — a new number worked out from
 readings you already have — leaves the days before it holding a default,
 and they correct themselves the next time anything touches them. To stop
