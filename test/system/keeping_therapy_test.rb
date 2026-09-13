@@ -35,6 +35,15 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector ".th-section.is-open", count: 1
     assert_selector ".th-row__name", text: "Basal Rates"
 
+    # The rows arriving is not the section having finished arriving: the panel
+    # unfolds, and the next header travels 363px down the page while it does.
+    # Selenium resolves an element, works out where to press, and presses —
+    # anything still moving in between takes the target out from under the
+    # press, and the press lands on a row instead. A laptop finishes the fold
+    # before the press is dispatched and a loaded CI runner does not, which is
+    # this test failing on CI and nowhere else.
+    settle_motion
+
     find(".th-section__head", text: "Algorithm").click
 
     assert_selector ".th-section.is-open", count: 1
