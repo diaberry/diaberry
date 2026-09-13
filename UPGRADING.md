@@ -47,16 +47,18 @@ comes from* — and is simply absent in Sidecar mode.
 This release adds one column to your day summaries: `hourly`, a small vector of
 the 24 hours of each day (SPEC §3.7). It is what lets an experiment compare a
 part of the day across six months without ever reading half a million raw
-readings. Adding the column is instant, but it starts out empty, so run
+readings.
 
-```
-bin/rails diaberry:recompute_all
-```
+**There is nothing to run.** The column starts out empty, and a migration fills
+it on the way through: every day summary is rebuilt from the readings already on
+disk, newest first, because those are the days every screen and every experiment
+reads. Tens of seconds at five years, instant on a fresh install. An update
+never needs a human (SPEC §13.4).
 
-once after updating. It rebuilds every day summary from the readings already on
-disk — tens of seconds at five years — and changes nothing else about them.
-Until it has run, days from before the update read as days the sensor did not
-cover, which is exactly what the screens say about them.
+Running it twice is harmless — a day that already has its vector is left alone —
+so `bin/rails diaberry:recompute_all` repeats the pass if the migration dies
+halfway. Until a day has been rebuilt it reads as a day the sensor did not
+cover, which is exactly what the screens say about it.
 
 This release also widens the `treatments` CHECK constraint a second time, so a
 site change and a sensor start can be stored as themselves rather than as
