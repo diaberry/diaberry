@@ -382,6 +382,50 @@ class Beacon::ClientCompatibilityTest < ActionDispatch::IntegrationTest
     assert_equal seen.length, seen.uniq.length
   end
 
+  # The other half of that: two imports **inside** one millisecond. 0.4ms is an
+  # ordinary gap between two `upsert_all` calls, and the stamps are planted here
+  # rather than raced for — the test above spaced its chunks 35ms apart on a
+  # laptop and saw nothing, and landed them close enough together on CI to fail
+  # on the first run it ever had.
+  #
+  # The top-up that keeps a page from splitting a millisecond used to ask only
+  # about the millisecond, so the second page's window reached back over the
+  # first page and handed the phone 600 rows it already had. Nothing was lost;
+  # everything came twice, which on a busy uploader is the same sync for ever.
+  test "AndroidAPS's delta pages send nothing twice when two imports share a millisecond" do
+    notes = ->(range) do
+      range.map do |i|
+        { "eventType" => "Note", "notes" => "n#{i}", "enteredBy" => "Trio",
+          "created_at" => (NOW - i.minutes).iso8601(3), "id" => "IMPORT-#{i}" }
+      end
+    end
+    aid :post, "/api/v1/treatments", notes.call(1..600)
+    assert_response :success
+    aid :post, "/api/v1/treatments", notes.call(601..1_150)
+    assert_response :success
+    assert_equal 1_150, Treatment.count
+
+    inside_one_millisecond = Time.utc(2026, 8, 21, 12, 0) + Rational(363, 1_000)
+    ids = Treatment.order(:id).pluck(:id)
+    Treatment.where(id: ids.first(600)).update_all(updated_at: inside_one_millisecond)
+    Treatment.where(id: ids.drop(600))
+             .update_all(updated_at: inside_one_millisecond + Rational(4, 10_000))
+
+    seen = []
+    checkpoint = 0
+    12.times do
+      aaps :get, "/api/v3/treatments/history/#{checkpoint}?limit=300"
+      assert_response :success
+      page = body["result"].map { it["identifier"] }
+      break if page.empty?
+      seen.concat(page)
+      checkpoint = response.headers["ETag"][3..-2].to_i
+    end
+
+    assert_equal 1_150, seen.uniq.length, "a row went missing"
+    assert_equal seen.length, seen.uniq.length, "a row the phone already had came again"
+  end
+
   # ---- the three followers ----------------------------------------------
 
   test "GlucoseBar: the v2 handshake, then v3 entries under the path" do

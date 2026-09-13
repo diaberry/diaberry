@@ -117,8 +117,18 @@ module Beacon
         # three decimals and Rails binds six, so equality never matches where
         # `>` and `<=` compare digit by digit and do. The same one-millisecond
         # arithmetic the checkpoint uses, exact in Rational.
+        #
+        # **Still strictly after the checkpoint.** The top-up used to ask only
+        # about the millisecond, so where two imports landed inside one
+        # - 0.4ms apart is an ordinary gap between two `upsert_all` calls - the
+        # second page's window reached back over the first page and handed the
+        # client rows it already had. Nothing was lost and everything arrived
+        # twice, which is the same sync run twice for ever on a busy uploader.
+        # A laptop happened to space its imports 35ms apart and never saw it;
+        # CI did, on the first run.
         last = page.last.updated_at
-        rest_of_the_millisecond = scope.where("updated_at > ? AND updated_at <= ?", last - Rational(1, 1000), last)
+        floor = [ last - Rational(1, 1000), modified_since ].max
+        rest_of_the_millisecond = scope.where("updated_at > ? AND updated_at <= ?", floor, last)
                                        .where.not(id: page.map(&:id)).order(:id)
         page + rest_of_the_millisecond.to_a
       end
