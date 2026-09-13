@@ -84,6 +84,80 @@ write_status() { # result detail [updated_epoch]
     2>/dev/null || true
 }
 
+# ---------------------------------------------------------------- helpers
+#
+# The helpers age where the app does not. They are copied onto the host once,
+# by the installer, and nothing ever replaced them — so an install made before
+# a field existed keeps a helper that never writes it, for ever. That is not a
+# hypothetical: 2.0.1 added `channel` to status.json, and every install older
+# than it went on saying nothing, which Profile → About reads as "Stable
+# version" whatever the machine actually follows (SPEC §13.4).
+#
+# Every image carries the current helpers at /rails/script, which is already
+# where the installer takes them from when it cannot see a checkout. So each
+# run takes them from the container it just checked: the helpers end up at the
+# version of the app that is running, the same way everything else does.
+#
+# Three rules:
+#
+#   Only what is already there. A helper the operator never installed is not
+#   installed now — this replaces files, it does not add them.
+#
+#   The swap is a rename. Bash reads a script as it runs it, so writing over
+#   this file while it executes is how a machine ends up running half of one
+#   version and half of another. A rename leaves the running process on the
+#   old inode and gives the next run the new one.
+#
+#   It never fails the update. An unwritable bin directory — a user install
+#   whose timer runs as someone else — is a thing to mention, not to abort on.
+HELPERS="update:diaberry-update backup:diaberry-backup start:diaberry-start stop:diaberry-stop uninstall:diaberry-uninstall"
+
+# Where the helpers live: beside this one, whatever path it was invoked by.
+bin_dir() {
+  self="$0"
+  case "$self" in
+    /*) ;;
+    */*) self="$PWD/$self" ;;
+    *) self="$(command -v "$self" 2>/dev/null || echo "$self")" ;;
+  esac
+  dirname "$self"
+}
+
+refresh_helpers() {
+  dir="$(bin_dir)" || return 0
+  [ -d "$dir" ] || return 0
+
+  refreshed=""
+  for pair in $HELPERS; do
+    src="${pair%%:*}"
+    dst="$dir/${pair##*:}"
+    # Never add, only replace.
+    [ -f "$dst" ] || continue
+
+    tmp="$(mktemp "$dir/.diaberry-helper.XXXXXX" 2>/dev/null)" || {
+      echo "  (the helper scripts could not be refreshed: $dir is not writable)"
+      return 0
+    }
+    if docker exec "$CONTAINER" cat "/rails/script/$src" > "$tmp" 2>/dev/null &&
+       [ -s "$tmp" ] && ! cmp -s "$tmp" "$dst"; then
+      cp -p "$dst" "$dst.bak" 2>/dev/null || true
+      chmod 0755 "$tmp" 2>/dev/null || true
+      if mv -f "$tmp" "$dst" 2>/dev/null; then
+        refreshed="$refreshed ${pair##*:}"
+      else
+        rm -f "$tmp" 2>/dev/null || true
+        echo "  (the helper scripts could not be refreshed: $dir is not writable)"
+        return 0
+      fi
+    else
+      rm -f "$tmp" 2>/dev/null || true
+    fi
+  done
+
+  [ -n "$refreshed" ] && echo "  Helper scripts brought up to date:$refreshed"
+  return 0
+}
+
 # A quiet no-op day still keeps "updated from X" on show for three days
 # after an update — proof of value arriving over time, not one night's
 # footnote.
@@ -226,6 +300,9 @@ cmd_update() {
   if [ "$new_id" = "$cur_id" ]; then
     write_up_to_date
     echo "Diaberry $(running_version) — already current on $DIABERRY_CHANNEL."
+    # Here too, not only after an update: the common case is an install whose
+    # app is current and whose helpers are years behind it.
+    refresh_helpers
     return 0
   fi
 
@@ -248,6 +325,9 @@ cmd_update() {
     docker image rm "$cur_id" >/dev/null 2>&1 || true
     write_status "updated_from" "$old_version" "$(date +%s)"
     echo "Updated to Diaberry $new_version and healthy."
+    # After the new image is up, so the helpers come from the version that
+    # just proved itself rather than the one being replaced.
+    refresh_helpers
   else
     tail="$(docker logs --tail 20 "$CONTAINER" 2>&1 || true)"
     docker rm -f "$CONTAINER" >/dev/null 2>&1 || true

@@ -489,6 +489,17 @@ says which channel you are on and when the app last changed, read from
 two local files — the app itself never checks anything over the network.
 If an update fails it says so there too, and that it will retry tonight.
 
+The five `diaberry-*` commands below are kept current by the same run.
+They live on the machine rather than in the app, and until this they
+stayed at whatever version installed them — so a machine set up a year
+ago kept a year-old updater, and an updater that predates a thing cannot
+report it. That is why About said *Stable version* on some edge machines:
+the helper was older than the channel it was being asked about. Each run
+now takes the helpers out of the container it just checked, replacing
+only the ones already installed and keeping the previous copy beside them
+as `.bak`. If the machine will not let it write there it says so and
+carries on updating.
+
 ```sh
 diaberry-update --status      # what happened last, and when it runs
 diaberry-update               # check and apply right now
