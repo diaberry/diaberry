@@ -64,7 +64,70 @@ class InvitePageTest < ApplicationSystemTestCase
     assert_text "Nothing Diaberry does can reach your pump."
   end
 
+  # Taking the password is taking the last field on a long card, so it is taken
+  # from the bottom of the screen — and the done panel is a sibling swapped in
+  # rather than a page visited, so nothing moved the scroll back (user report: "i
+  # usually look at the bottom part of the screen"). On a phone the berry and
+  # the green tick were above the fold every time.
+  #
+  # A phone, because the desktop window the suite runs at is taller than the
+  # done panel: the browser clamps the scroll to the top on its own there, and
+  # the page looks fine for a reason that has nothing to do with the page.
+  test "finishing the invite puts the top of the page back on screen" do
+    resize_to PHONE
+    visit "/i/#{@token}"
+    click_on "Show me what to do"
+    grant_clipboard
+
+    scroll_to_bottom
+    assert_operator scroll_y, :>, 0, "the steps card is short enough not to test this"
+
+    take_both_credentials
+    assert_selector "h1", text: "That's it."
+
+    settle_motion
+    assert_equal 0, scroll_y
+    assert_equal "That's it. You're looking out for Mia.", focused_text
+  end
+
+  test "finishing the setup page puts the top of the page back on screen" do
+    UploadCredential.mint!(claimed: true)
+    _link, token = RevealLink.mint!(kind: "upload_setup", secret: "kq7f-8w2d-3m2p",
+                                    app_label: "Trio")
+
+    resize_to PHONE
+    visit "/s/#{token}"
+    click_on "Show me what to do"
+    grant_clipboard
+
+    scroll_to_bottom
+    assert_operator scroll_y, :>, 0, "the steps card is short enough not to test this"
+
+    take_both_credentials
+    assert_selector "h1", text: "That is everything Trio needs."
+
+    settle_motion
+    assert_equal 0, scroll_y
+    assert_equal "That is everything Trio needs.", focused_text
+  end
+
   private
+
+  def scroll_to_bottom
+    settle_motion
+    page.execute_script("window.scrollTo(0, document.documentElement.scrollHeight)")
+    settle_motion
+  end
+
+  def scroll_y
+    page.evaluate_script("Math.round(window.scrollY)")
+  end
+
+  # The heading takes focus, so a keyboard and a screen reader arrive where the
+  # page now is rather than on the button that has just been hidden.
+  def focused_text
+    page.evaluate_script("document.activeElement.textContent.trim()")
+  end
 
   def grant_clipboard
     page.driver.browser.execute_cdp("Browser.grantPermissions",
