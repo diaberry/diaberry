@@ -2266,7 +2266,13 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
    The button is never disabled, because CSS cannot undo that attribute — the
    inert look is cosmetic and the controller is the real guard. */
-.pill--keep{background:transparent;border-color:var(--border-subtle);color:var(--ink-300)}
+/* Sized like "Add" one block up, which takes the field row's measurements to
+   stand beside its input. Two buttons on the same screen doing the same kind of
+   work should not be two different sizes. */
+.pill--keep{
+  background:transparent;border-color:var(--border-subtle);color:var(--ink-300);
+  padding:11px 20px;font-size:var(--fs-15);
+}
 .pill--keep.is-available{color:var(--ink-700)}
 .pill--keep.is-available:hover{background:var(--surface-hover)}
 .pill--keep.is-ready{
@@ -3441,9 +3447,13 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
 .exp-form__label{font-size:12.5px;color:var(--ink-400)}
 .exp-form__field{position:relative;display:block}
 .exp-form__input{width:100%;box-sizing:border-box;font-size:15px}
-/* Laid over the field, so it can fade between ideas; a `placeholder` cannot. */
+/* Laid over the field, so it can fade between ideas; a `placeholder` cannot.
+   The left padding is the input's own 20px plus its 1px border, so the idea
+   begins exactly where typing will: a narrower one put the caret eight pixels
+   into the first word (user report: "the cursor is blinking not in the beginning of
+   text"). The same sum is why `.ask-field__hint` sits at 17px. */
 .exp-form__hint{
-  position:absolute;inset:0;display:flex;align-items:center;padding:0 13px;
+  position:absolute;inset:0;display:flex;align-items:center;padding:0 21px;
   pointer-events:none;font-size:15px;line-height:1;color:var(--ink-300);
   white-space:nowrap;overflow:hidden}
 .exp-form__hint.is-turning{animation:exp-hint-turn .4s var(--ease-out) both}
