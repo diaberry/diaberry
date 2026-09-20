@@ -42,7 +42,7 @@ class AvatarSizingTest < ActionDispatch::IntegrationTest
     defined = css.scan(/\.initials--(\d+)\{/).flatten.to_set
 
     asked = Dir[Rails.root.join("app/views/**/*.erb")].flat_map do |file|
-      File.read(file).scan(/(?:initials_avatar[^%]*?|avatar_for[^%]*?)size:\s*(\d+)/)
+      File.read(file).scan(%r{(?:initials_avatar[^%]*?|avatar_for[^%]*?|shared/photo[^%]*?)size:\s*(\d+)})
     end.flatten.to_set
     # The helper's own default, which no call site has to name.
     asked << "34"

@@ -241,6 +241,14 @@ body{
      whatever shape the camera gave it. */
   object-fit:cover;object-position:center;
 }
+/* A photo stands on its own initials, so one that never arrives shows the
+   letters instead of the browser's broken-image box. The initials underneath
+   give the stack its size and the photo covers them exactly. */
+.photo-stack{position:relative;display:inline-flex;flex:0 0 auto}
+.photo-stack .photo{position:absolute;top:0;left:0}
+/* `.photo` sets a display, and an author rule beats the browser's own
+   [hidden] — so the failed photo has to be told a second time. */
+.photo[hidden]{display:none}
 
 /* ----------------------------------------------------------------- 3 tabs */
 

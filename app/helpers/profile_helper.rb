@@ -50,7 +50,7 @@ module ProfileHelper
     return render("shared/initials_avatar", name: share.name, size: 34) if share.person? && !share.photo.attached?
 
     if share.person?
-      image_tag photo_at(share.photo, 34), class: "photo photo--34", alt: "", aria: { hidden: true }
+      render "shared/photo", attachment: share.photo, name: share.name, size: 34
     else
       tag.span(class: "icon-tile icon-tile--34", title: "A #{share.icon}") do
         render "shared/icons/#{share.icon}"

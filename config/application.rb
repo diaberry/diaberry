@@ -35,6 +35,19 @@ module Diaberry
     # too, but this way it is the app's own behaviour and not the proxy's.
     config.middleware.use Rack::Deflater
 
+    # A photo goes down one URL, not two. Active Storage's default is a 302 to
+    # a disk URL signed for five minutes, and the same response tells the
+    # browser to keep that redirect for five minutes — two clocks started
+    # together and run out together. A browser replaying the saved redirect a
+    # moment late follows it to a signature that has already expired, Rails
+    # answers 404, and the broken-image box sits in the header of an installed
+    # app until someone reloads a page that never reloads. The proxy route
+    # streams the bytes itself, from a URL with no expiry and a response the
+    # browser may cache for good — which also means a resumed app that is a
+    # second ahead of its network draws the photo from its own cache instead of
+    # failing (SPEC §6.5).
+    config.active_storage.resolve_model_to_route = :rails_storage_proxy
+
     # A share token is a password that lives in the path, and Rails filters
     # query parameters rather than path segments. Inserted *before* the request
     # logger so nothing has written the token down by the time it runs

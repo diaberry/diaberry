@@ -9,13 +9,7 @@ module ApplicationHelper
   def avatar_for(user, size: 34, decorative: false)
     name = user&.name.presence || "You"
     if user&.avatar&.attached?
-      # Width and height on the tag, not only a class. A size with no
-      # `.photo--N` rule behind it used to render the photo at whatever the
-      # camera gave it — the header's 28 had no rule, so a real portrait filled
-      # the screen. The attributes cannot go missing the way a class can.
-      image_tag photo_at(user.avatar, size),
-                class: "photo photo--#{size}", width: size, height: size,
-                alt: "", aria: { hidden: true }
+      render "shared/photo", attachment: user.avatar, name: name, size: size
     else
       render "shared/initials_avatar", name: name, size: size, decorative: decorative
     end
@@ -72,9 +66,17 @@ module ApplicationHelper
 
   # A square variant where the machine can make one, the original where it
   # cannot (see Avatar.resizes?).
+  # A path, not the model itself. Handing `image_tag` the model sends it through
+  # `url_for`, which folds in `default_url_options` — so the diary's window rode
+  # along in the query string and the same photo had a different URL on every
+  # period. Nothing about a photo depends on which fortnight is on screen, and a
+  # URL that keeps changing is a cache that never hits: the browser fetched the
+  # photo afresh on every move through the calendar, which is a great many more
+  # chances to land on the one that fails. The keys come from the window itself
+  # so this cannot drift from what `default_url_options` puts in.
   def photo_at(attachment_or_blob, size)
-    return attachment_or_blob unless Avatar.resizes?
-    attachment_or_blob.variant(resize_to_fill: [ size * 2, size * 2 ])
+    subject = Avatar.resizes? ? attachment_or_blob.variant(resize_to_fill: [ size * 2, size * 2 ]) : attachment_or_blob
+    polymorphic_path(subject, **window_params.keys.index_with(nil).symbolize_keys)
   end
 
   # Formatting in a unit that is not the signed-in user's — onboarding has no

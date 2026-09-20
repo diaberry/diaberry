@@ -1,6 +1,7 @@
 <div class="onboard__photo">
   <% if (blob = state.photo) %>
-    <%= image_tag photo_at(blob, 96), class: "photo photo--96", alt: "Your photo" %>
+    <%= render "shared/photo", attachment: blob, name: state.name.presence || "You",
+          size: 96, alt: "Your photo" %>
   <% else %>
     <%= render "shared/initials_avatar", name: state.name.presence || "You", size: 96 %>
   <% end %>

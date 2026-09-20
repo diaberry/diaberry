@@ -1,0 +1,20 @@
+<%# A photo standing on its own initials (SPEC §7.1). An <img> that does not
+    arrive paints the browser's own broken-image box — a grey square with a
+    question mark — and in an installed app nothing reloads the page that would
+    put it right, so it sits in the header for a day. The letters are underneath
+    from the start and the controller hides the img the moment it fails, which
+    uncovers them. Belt to the proxy route's braces (`config/application.rb`):
+    that fixes the one cause found, this covers the ones that were not.
+
+    Width and height on the tag, not only a class. A size with no `.photo--N`
+    rule behind it used to render the photo at whatever the camera gave it — the
+    header's 28 had no rule, so a real portrait filled the screen. The
+    attributes cannot go missing the way a class can. %>
+<% alt = local_assigns.fetch(:alt, "") %>
+<span class="photo-stack">
+  <%= render "shared/initials_avatar", name: name, size: size, decorative: true %>
+  <%= image_tag photo_at(attachment, size),
+        class: "photo photo--#{size}", width: size, height: size,
+        alt: alt, aria: (alt.blank? ? { hidden: true } : {}),
+        data: { controller: "photo", action: "error->photo#failed" } %>
+</span>
