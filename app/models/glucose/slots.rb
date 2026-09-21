@@ -8,6 +8,7 @@ module Glucose
     HALF_HOUR = 30
     QUARTER_HOUR = 15
     MINUTES = 1440
+    DAY_SECONDS = 86_400
 
     PERCENTILES = [ 0, 10, 25, 50, 75, 90, 100 ].freeze
 
@@ -74,18 +75,42 @@ module Glucose
 
     private
 
+    # Deliberately not `pluck`: casting a stored timestamp into a Time costs
+    # more than the query that fetched it. Ninety days is 26,000 rows, where
+    # SQLite's own work is 8 ms and Ruby's casting is 110 — paid for a number
+    # we only want an hour and a minute out of (SPEC §11.2).
+    #
+    # The zone is the one thing the Time was doing for us. Rows arrive in
+    # (day, measured_at) order, the covering index's own, so one offset carries
+    # until the clocks change and tzinfo is asked twice a year rather than
+    # 26,000 times — exact across a spring-forward, not merely close.
     def values_by_slot
       @values_by_slot ||= begin
         out = Hash.new { |hash, key| hash[key] = [] }
         return out if @dates.empty?
 
-        GlucoseReading.where(day: @dates).pluck(:measured_at, :value_mgdl).each do |at, value|
-          local = at.in_time_zone(@timezone)
-          minute = local.hour * 60 + local.min
-          out[minute / @slot_minutes] << value
+        tzinfo = Time.find_zone!(@timezone).tzinfo
+        offset = 0
+        offset_until = -Float::INFINITY
+
+        epochs_and_values.each do |epoch, value|
+          if epoch >= offset_until
+            period = tzinfo.period_for_utc(Time.at(epoch).utc)
+            offset = period.utc_total_offset
+            offset_until = period.ends_at&.to_i || Float::INFINITY
+          end
+          out[(((epoch + offset) % DAY_SECONDS) / 60) / @slot_minutes] << value
         end
         out
       end
+    end
+
+    # SQLite parses the timestamp, which is the whole point of not plucking it.
+    def epochs_and_values
+      epoch = Arel.sql("CAST(strftime('%s', measured_at) AS INTEGER) AS epoch")
+      relation = GlucoseReading.where(day: @dates).order(:day, :measured_at)
+                               .select(epoch, :value_mgdl)
+      GlucoseReading.lease_connection.exec_query(relation.to_sql, "Glucose::Slots Load").rows
     end
   end
 end

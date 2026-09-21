@@ -284,6 +284,77 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame#hour-by-hour .hour-chart"
     assert_select "turbo-frame#hour-by-hour .chip--day", 7
   end
+
+  # And a tap on a chip is answered with that section alone. The whole page for
+  # one chip ran twenty-one rules, the tag explanations and the experiments to
+  # redraw a chart that costs 5 ms, and shipped 86 KB so the browser could keep
+  # 35 (SPEC §8.4.6, §11.7).
+  test "a frame request answers with the chart and nothing around it" do
+    seed(days_back(14), flat(120, every: 5))
+
+    get patterns_path(dows: [ 0 ]), headers: { "Turbo-Frame" => "hour-by-hour" }
+
+    assert_response :success
+    assert_select "turbo-frame#hour-by-hour .hour-chart"
+    assert_select ".chip--day[aria-pressed=true]", 1
+    assert_select ".part-tile", 0, "the day parts did not run"
+    assert_select ".pattern", 0, "the rules did not run"
+    assert_select ".rail", 0
+    assert_select "body", 0, "no layout"
+  end
+
+  test "the frame draws the same chart the whole page would" do
+    seed(days_back(14), flat(120, every: 5))
+    seed([ TODAY - 1 ], flat(260, every: 5))
+
+    get patterns_path(dows: [ 0, 1, 2, 3 ])
+    whole = css_select(".hour-chart g[data-median]").map { it["data-median"] }
+
+    get patterns_path(dows: [ 0, 1, 2, 3 ]), headers: { "Turbo-Frame" => "hour-by-hour" }
+    frame = css_select(".hour-chart g[data-median]").map { it["data-median"] }
+
+    assert_equal whole, frame
+    assert_predicate whole, :any?
+  end
+
+  test "the frame keeps the hidden tags out of the chart" do
+    seed(days_back(14), flat(120, every: 5))
+    seed([ TODAY - 2 ], flat(300, every: 5))
+    DayTag.create!(tag: Tag.find_by!(name: "Sick"), day: TODAY - 2)
+
+    get patterns_path(hide: [ "Sick" ]), headers: { "Turbo-Frame" => "hour-by-hour" }
+
+    assert_response :success
+    assert_select ".hour-chart g[data-p100='300']", 0, "the sick day is out of the percentiles"
+    assert_select ".hour-chart g[data-p100='120']", 48
+  end
+
+  test "the frame honours the mode pill" do
+    seed(days_back(14), flat(120, every: 5))
+
+    get patterns_path, headers: { "Turbo-Frame" => "hour-by-hour" }
+    usual = css_select(".hour-chart g rect").length
+
+    get patterns_path(mode: "full"), headers: { "Turbo-Frame" => "hour-by-hour" }
+
+    assert_operator css_select(".hour-chart g rect").length, :>, usual
+    assert_select ".chip[aria-pressed=true]", text: "Full range"
+  end
+
+  # The links inside the frame have to carry the rest of the view state, or a
+  # second tap drops the window and the tags the first one was filtering.
+  test "a chip inside the frame keeps the window and the hidden tags" do
+    seed(days_back(30), flat(120, every: 5))
+
+    get patterns_path(length: 30, hide: [ "Sick" ], dows: [ 0 ]),
+        headers: { "Turbo-Frame" => "hour-by-hour" }
+
+    assert_select ".chip--day[title='Tue']" do |links|
+      href = links.first["href"]
+      assert_includes href, "length=30"
+      assert_includes href, "hide%5B%5D=Sick"
+    end
+  end
   # The design rises each view in as you move between tabs; the diary is out
   # of it, because its cells rise one by one instead.
   test "a tab view rises in, and the diary does not" do

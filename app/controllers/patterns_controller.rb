@@ -2,10 +2,14 @@ class PatternsController < ApplicationController
   before_action :load_window
   before_action :load_period
 
+  HOUR_FRAME = "hour-by-hour".freeze
+
   # Reads the window's raw readings once (≤ 92 days, index-served by `day`) plus
   # its day_stats. Everything except "What your tags explain" is computed over
   # the filtered set of days (SPEC §8.4).
   def show
+    return render_hour_by_hour if turbo_frame_request_id == HOUR_FRAME
+
     @library = Tag.ordered.to_a
     @hidden_tags = hidden_tags
     @hidden_days = days_hidden_by_tags
@@ -69,6 +73,35 @@ class PatternsController < ApplicationController
   end
 
   private
+
+  # A weekday chip or a mode pill changes one section, and Turbo asks for that
+  # section by name — so answer with it and nothing else. The whole page for
+  # one chip meant twenty-one rules, the tag explanations and the experiments
+  # all ran to redraw a chart that takes 5 ms to build: 400 ms and 86 KB at
+  # ninety days, of which the browser kept 35 and threw the rest away
+  # (SPEC §8.4.6, §11.7).
+  #
+  # No `stale?`: the chart a tap asks for is by definition not the one the
+  # browser is already showing, so an ETag here would buy a 304 that never
+  # comes and cost the queries to build the key.
+  def render_hour_by_hour
+    @library = Tag.ordered.to_a
+    @hidden_tags = hidden_tags
+    @hidden_days = days_hidden_by_tags
+    @weekdays = selected_weekdays
+    @chart = Charts::HourByHour.new(Glucose::Slots.for(chart_dates), low: low, high: high,
+                                    units: units, mode: params[:mode].to_s)
+
+    render partial: "patterns/hour_by_hour", locals: { chart: @chart, weekdays: @weekdays }
+  end
+
+  # The same set of days the whole page would have fed the chart: the window,
+  # less the days a hidden tag covers, less the weekdays turned off.
+  def chart_dates
+    dates = @window.to_a - @hidden_days
+    return dates if @weekdays.length == 7
+    dates.select { @weekdays.include?((it.wday + 6) % 7) }
+  end
 
   # Deviation A (SPEC §8.4.4): the tab is not a daily habit, so with no length
   # in the URL it opens on the stretch since the person last looked, rounded to
