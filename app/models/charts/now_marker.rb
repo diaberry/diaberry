@@ -40,12 +40,16 @@ module Charts
     # the pill inside the plot.
     CHAR_WIDTH = 7.4
     PILL_PADDING = 9
+    # A second pill stacks under the first: its 22 of height and a 6 gap.
+    PILL_STEP = 28
 
     def pill_width(text) = (text.to_s.length * CHAR_WIDTH + PILL_PADDING * 2).round(1)
 
-    def pill_x(width)
+    # `room:` is the widest pill in a stack, so pills stacked at one marker
+    # all take the same side of it rather than splitting across the line.
+    def pill_x(width, room: width)
       return nil if x.nil?
-      x + PILL_GAP + width > DayGeometry::WIDTH ? (x - PILL_GAP - width).round(1) : (x + PILL_GAP).round(1)
+      x + PILL_GAP + room > DayGeometry::WIDTH ? (x - PILL_GAP - width).round(1) : (x + PILL_GAP).round(1)
     end
 
     # How long ago something happened, in whole minutes, or nil when it did not

@@ -2,7 +2,11 @@
     everything to the right of it is a future the day has not reached. The pill
     beside it is what is true at the cut, and it greys whole when the loop has
     gone quiet - the numbers are still the last ones we had, but "now" is no
-    longer a word we can stand behind. %>
+    longer a word we can stand behind.
+
+    `note` is the adjustment running at the cut, in a second pill under the
+    first. Dashed like the lane's pills, because it is the same thing: an
+    instruction to the loop, not a measurement. %>
 <% if marker&.cut_minute %>
   <line class="now-marker" x1="<%= marker.x %>" x2="<%= marker.x %>"
         y1="<%= y1 %>" y2="<%= y2 %>"
@@ -10,13 +14,27 @@
 
   <% if local_assigns[:text].present? %>
     <% stale = local_assigns[:stale] %>
+    <% note = local_assigns[:note].presence %>
     <% width = marker.pill_width(text) %>
-    <% left = marker.pill_x(width) %>
+    <% note_width = note && marker.pill_width(note) %>
+    <% room = [ width, note_width.to_f ].max %>
+    <% left = marker.pill_x(width, room: room) %>
     <g class="<%= class_names("now-pill", "now-pill--stale" => stale) %>">
       <rect x="<%= left %>" y="<%= pill_y %>" width="<%= width %>" height="22" rx="11"
             fill="var(--surface-card)" stroke="var(--border-hairline)" stroke-width="1"/>
       <text x="<%= left + Charts::NowMarker::PILL_PADDING %>" y="<%= pill_y + 15 %>"
             class="now-pill__text" fill="<%= stale ? "var(--ink-400)" : (local_assigns[:fill] || "var(--ink-800)") %>"><%= text %></text>
     </g>
+
+    <% if note %>
+      <% note_left = marker.pill_x(note_width, room: room) %>
+      <% note_y = pill_y + Charts::NowMarker::PILL_STEP %>
+      <g class="<%= class_names("now-pill now-pill--adjust", "now-pill--stale" => stale) %>">
+        <rect class="now-pill__outline" x="<%= note_left %>" y="<%= note_y %>" width="<%= note_width %>"
+              height="22" rx="11"/>
+        <text x="<%= note_left + Charts::NowMarker::PILL_PADDING %>" y="<%= note_y + 15 %>"
+              class="now-pill__text"><%= note %></text>
+      </g>
+    <% end %>
   <% end %>
 <% end %>

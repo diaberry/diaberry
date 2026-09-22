@@ -423,6 +423,36 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "Ends", "no end time set" ] ], JSON.parse(pill["data-adj-rows"])
   end
 
+  test "today names the adjustment running now, under the glucose pill" do
+    seed_today(minutes_ago: 3)
+    start = Time.current - 30.minutes
+    Treatment.import([ { occurred_at: start, day: Current.today, kind: "override",
+                         label: "Exercise", duration_min: 90.0, source_uid: "run-now" } ])
+
+    get day_path(Current.today)
+
+    assert_select "[data-chart='glucose'] .now-pill--adjust .now-pill__text", text: "Exercise"
+    assert_select "[data-chart='glucose'] .now-chip--adjust", text: "Exercise"
+    assert_select ".now-pill--adjust", 1, "only the glucose chart carries it"
+
+    travel 2.hours
+    get day_path(Current.today)
+
+    assert_select ".now-pill--adjust", 0, "nothing runs once it has ended"
+    assert_select ".now-chip--adjust", 0
+    assert_select ".adjust-lane__pill", 1, "the lane still shows where it ran"
+  end
+
+  test "a past day names no running adjustment" do
+    seed_day(treatments: [ adjustment(minute: 1260, duration: nil, indefinite: true,
+                                      label: "Cruise") ])
+
+    get day_path(@date)
+
+    assert_select ".now-pill--adjust", 0
+    assert_select ".now-chip--adjust", 0
+  end
+
   test "the scrub bar gains an adjustment slot only on a day that has one" do
     seed_day(treatments: [ adjustment(minute: 600, duration: 240, label: "Charging") ])
 

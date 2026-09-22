@@ -3,12 +3,14 @@
     absence of pills is the message (Timeline.md §1, §6). %>
 <% pill = trace.now_pill %>
 <% pill_text = pill && [ pill.value, pill.qualifier ].compact.join(" · ") %>
+<% running = pill && adjust.running_now(marker) %>
 <div class="<%= class_names("chart-block", "chart-block--laned" => adjust.any?) %>"
      data-chart="glucose"
      data-action="pointermove->chart-scrub#hover pointerleave->chart-scrub#leave">
   <div class="chart-block__head">
     <span>Glucose <b><%= Glucose::Units.label(trace.units) %></b></span>
     <%= render "days/now_chip", text: pill_text, stale: stale, tone: pill&.tone %>
+    <%= render "days/now_chip", text: running, stale: stale, adjust: true %>
     <div class="chart-legend">
       <span>low</span>
       <% trace.legend_dots.each do |fill| %>
@@ -71,7 +73,7 @@
     <% end %>
 
     <%= render "days/now", marker: marker, y1: 8, y2: 204, pill_y: 14, stale: stale,
-          fill: pill&.fill, text: pill_text %>
+          fill: pill&.fill, text: pill_text, note: running %>
   </svg>
 
   <%= render "days/chart_tip", kind: "glucose" %>

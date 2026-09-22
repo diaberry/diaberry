@@ -150,6 +150,16 @@ body{
 .now-pill__text{font-size:13px;font-weight:var(--fw-medium)}
 .now-pill--stale .now-pill__text{fill:var(--ink-400)}
 .end-circle--stale{stroke:var(--ink-300)}
+/* The adjustment running now, under the glucose pill. Dashed like the lane's
+   pills, and in their hover green, because it is the same thing said louder:
+   an instruction to the loop, not a measurement. Ink, never a range colour,
+   so a name beside a value never reads as a high or a low (SPEC §8.3). */
+.now-pill__outline{
+  fill:var(--surface-card);stroke:var(--green-500);stroke-width:1;stroke-dasharray:2 4;
+}
+.now-pill--adjust .now-pill__text{fill:var(--ink-800)}
+.now-pill--adjust.now-pill--stale .now-pill__text{fill:var(--ink-400)}
+.now-pill--adjust.now-pill--stale .now-pill__outline{stroke:var(--ink-300)}
 /* The same pill as HTML, in the chart's heading, for the phone: the SVG one is
    drawn inside a plot that is stretched 2.2x tall below 700px and came out as
    a smear a third of its width (a user report). Hidden above 700px, where
@@ -167,6 +177,11 @@ body{
 .now-chip[data-tone="high"]{color:var(--violet-400)}
 .now-chip[data-tone="vhigh"]{color:var(--violet-600)}
 .now-chip--stale,.now-chip--stale[data-tone]{color:var(--ink-400)}
+.now-chip--adjust{
+  border:var(--border-1) dashed var(--green-500);
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;
+}
+.now-chip--adjust.now-chip--stale{border-color:var(--ink-300)}
 
 .status-line{
   display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;
@@ -1985,6 +2000,12 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
      to keep. The cut line stays, so the eye still finds where the day is. */
   .day-charts .now-pill{display:none}
   .day-charts .now-chip{display:inline-flex;margin-left:auto}
+  /* The adjustment's chip follows the value's, and takes a line of its own
+     when the two do not fit beside the title. */
+  .day-charts .chart-block__head:has(.now-chip--adjust){flex-wrap:wrap;row-gap:var(--space-2)}
+  .day-charts .now-chip + .now-chip--adjust{margin-left:0}
+  /* A block, not a flex box, so a long name can end in an ellipsis. */
+  .day-charts .now-chip--adjust{display:inline-block;line-height:22px}
   .day-charts .chart-block__head:has(.now-chip) > .chart-legend,
   .day-charts .chart-block__head:has(.now-chip) > b{display:none}
   /* An off-scale caret is a glyph, and a stretched glyph is a smear; scaled

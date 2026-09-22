@@ -108,6 +108,14 @@ module Charts
            .max_by(&:start_min)&.name
     end
 
+    # The name of what is running at the cut, for the now pill that sits under
+    # the glucose value on today (SPEC §8.3). Nil on a finished day, and when
+    # nothing is running: the person's usual settings have no name to show.
+    def running_now(marker)
+      minute = marker&.cut_minute
+      minute && label_at(minute)
+    end
+
     Pill = Struct.new(:id, :x, :width, :row, :y, :height, :rx, :family_label, :name,
                       :when_text, :rows, :ends_row, :start_min, :end_min,
                       keyword_init: true) do

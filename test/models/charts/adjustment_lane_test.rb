@@ -254,6 +254,18 @@ class Charts::AdjustmentLaneTest < ActiveSupport::TestCase
     assert_nil subject.label_at(840), "the run has ended by the minute it ends on"
   end
 
+  test "what is running now is named only on today, at the cut" do
+    subject = lane(adjustment(minute: 600, duration: 240, label: "Charging"))
+    at = ->(minute) { Charts::NowMarker.new(DAY, today: DAY, timezone: "UTC",
+                                             now: @midnight + minute.minutes) }
+
+    assert_equal "Charging", subject.running_now(at.(700))
+    assert_nil subject.running_now(at.(900)), "it had ended by then"
+    assert_nil subject.running_now(Charts::NowMarker.new(DAY, today: DAY + 1)),
+               "a finished day has no now"
+    assert_nil subject.running_now(nil)
+  end
+
   test "the etag moves when an adjustment lands or changes and not otherwise" do
     one = adjustment(minute: 600, duration: 240)
     assert_equal lane(one).etag, lane(one).etag
