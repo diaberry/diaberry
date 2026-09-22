@@ -152,21 +152,15 @@ class DayStat < ApplicationRecord
 
   def sensor_partial? = sensor_pct < SENSOR_PARTIAL_BELOW
 
-  # A hole worth drawing. Half an hour is about where a missing sensor stops
-  # being the ordinary shrug of a warm-up or a lost signal and starts being a
-  # reason the day's numbers read the way they do (SPEC §8.2.2).
-  GAP_WORTH_SHOWING = 30
+  # A hole worth drawing, and `gap_minutes` is a total rather than a stretch:
+  # a healthy sensor loses a dozen single reads a day to a phone left in
+  # another room, which summed to over half an hour and drew a slice on every
+  # cell of every month. Three hours cannot be reached that way — it is one
+  # real hole — and it is the first size the slice is wide enough to see
+  # (SPEC §8.2.2).
+  GAP_WORTH_SHOWING = 180
 
   def gap?(threshold = GAP_WORTH_SHOWING) = gap_minutes >= threshold
-
-  # "40 min with no data" / "4.5 h with no data". Hours to one decimal, and a
-  # trailing .0 dropped, because "2 h" is what a person would say.
-  def gap_label
-    return "#{gap_minutes} min with no data" if gap_minutes < 60
-
-    hours = (gap_minutes / 60.0).round(1)
-    "#{hours == hours.to_i ? hours.to_i : hours} h with no data"
-  end
 
   def any_readings? = readings_count.positive?
 

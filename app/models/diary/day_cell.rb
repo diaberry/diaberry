@@ -46,12 +46,12 @@ module Diary
 
     def weekday = WEEKDAYS[(@date.wday + 6) % 7]
 
-    # What the day is missing: the part not lived yet, or the part the sensor
-    # did not see.
+    # What the day is missing: the part not lived yet. A finished day says
+    # nothing — the hollow in its bar is the whole of what a missing sensor
+    # has to say, and the day's own chart shows the hole to anyone who opens
+    # it (SPEC §8.2.2).
     def partial_note
-      return "so far today" if today?
-      return @stat.gap_label if gap?
-      nil
+      today? ? "so far today" : nil
     end
 
     def tir

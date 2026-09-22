@@ -10,7 +10,7 @@ class Diary::DayCellTest < ActiveSupport::TestCase
     Current.user = @user
   end
 
-  test "a finished day with a 30-minute hole draws a warm slice proportional to it" do
+  test "a finished day with a real hole draws a warm slice proportional to it" do
     cell = cell_for(gap_minutes: 360)
 
     segments = cell.bar_segments
@@ -20,11 +20,11 @@ class Diary::DayCellTest < ActiveSupport::TestCase
     assert_in_delta 100.0, segments.sum(&:first), 0.001
     # The colours keep their proportions to each other, in the space left.
     assert_in_delta 75.0, segments[0...-1].sum(&:first), 0.001
-    assert_equal "6 h with no data", cell.partial_note
+    assert_nil cell.partial_note, "the hollow says it; the card does not"
   end
 
-  test "a 20-minute hole draws no slice" do
-    cell = cell_for(gap_minutes: 20)
+  test "a day of scattered missed reads draws no slice" do
+    cell = cell_for(gap_minutes: 90)
 
     assert_equal 3, cell.bar_segments.length
     assert_no_match(/warm-200/, cell.bar_segments.to_s)

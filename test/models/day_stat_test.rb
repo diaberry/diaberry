@@ -189,17 +189,15 @@ class DayStatTest < ActiveSupport::TestCase
     assert_not stat.gap?
   end
 
-  test "gap_label reads minutes under an hour and hours above" do
-    stat = DayStat.new
+  # The single reads a working sensor loses all day long sum to something that
+  # looks like a hole and never was one, which is why the threshold is hours.
+  test "a day of scattered missed reads is not a gap" do
+    add_readings(Array.new(275) { 120 })
 
-    stat.gap_minutes = 40
-    assert_equal "40 min with no data", stat.gap_label
+    stat = DayStat.recompute(DAY, user: @user)
 
-    stat.gap_minutes = 270
-    assert_equal "4.5 h with no data", stat.gap_label
-
-    stat.gap_minutes = 120
-    assert_equal "2 h with no data", stat.gap_label
+    assert_equal 65, stat.gap_minutes
+    assert_not stat.gap?
   end
 
   test "today's gap is measured against the minutes elapsed" do
