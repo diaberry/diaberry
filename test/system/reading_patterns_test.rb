@@ -410,8 +410,21 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_selector ".exp-form"
 
     fill_in "experiment[text]", with: "splitting the dinner bolus 60/40"
+    # The chips clicked are the chips shown: the green leaves the opening
+    # choice and lands on the click, rather than the radio moving unseen.
+    shade = ->(chip) { evaluate_script(<<~JS) }
+      getComputedStyle([...document.querySelectorAll("label.exp-chip")]
+        .find(l => l.textContent.trim() === #{chip.to_json})).backgroundColor
+    JS
+    chosen = shade["the whole day"]
+    assert_equal chosen, shade["2 weeks"]
     find("label.exp-chip", text: "evenings").click
     find("label.exp-chip", text: "1 month").click
+    # The chips fade between shades, so this waits for the fade to land.
+    page.document.synchronize do
+      shades = [ "evenings", "1 month", "the whole day", "2 weeks" ].map(&shade)
+      raise Capybara::ExpectationNotMet, shades.inspect unless shades.map { it == chosen } == [ true, true, false, false ]
+    end
     click_on "Start experiment"
 
     assert_selector ".experiment-line", text: /Experiment started\./

@@ -3503,7 +3503,9 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
   border:var(--border-1) solid var(--warm-200);border-radius:var(--radius-pill);
   padding:6px 13px;white-space:nowrap;transition:var(--transition-hover)}
 .exp-chip:hover{background:var(--surface-hover)}
-.exp-chip.is-on{background:var(--green-500);color:var(--white);border-color:var(--green-500)}
+/* Green follows the radio, not `.is-on`: that class is the server's opening
+   choice and nothing moves it, so a click chose a chip the page never showed. */
+.exp-chip:has(:checked){background:var(--green-500);color:var(--white);border-color:var(--green-500)}
 .exp-chip:has(:focus-visible){box-shadow:var(--shadow-focus)}
 
 .exp-form__warning{
