@@ -245,6 +245,12 @@ body{
    Written `.chip.chip--loop`, because `.chip` sets `display` too and sits
    further down the file, where at equal specificity it would win. */
 .chip.chip--loop{display:inline-flex;align-items:center;gap:var(--space-2);cursor:default}
+/* The red sentence is the long one — "No readings from Nightscout since
+   22 Sep, 12:55 pm" — and on a phone it ran past the card. It wraps instead,
+   as the status line above it does. A radius over half the chip's height is
+   drawn as a pill on one line and a rounded box on two, so both read as the
+   same chip. */
+.chip.chip--loop{white-space:normal;max-width:100%;border-radius:var(--radius-xl);text-align:left}
 [data-loop="green"] > .dot,.dwell__pop .dot[data-loop="green"]{background:var(--green-500)}
 [data-loop="amber"] > .dot,.dwell__pop .dot[data-loop="amber"]{background:var(--status-amber)}
 [data-loop="red"] > .dot,.dwell__pop .dot[data-loop="red"]{background:var(--coral-500)}
