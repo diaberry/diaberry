@@ -3045,6 +3045,30 @@ input:checked ~ .th-open__revealed{display:flex}
   width:20px;height:20px;font-size:var(--fs-15);color:var(--ink-300);
 }
 .th-sched__drop:hover{color:var(--ink-600)}
+/* A row is from, to, one or two values, a unit and an × — about 470px, and
+   570 for a range. The box is nested three cards deep, so on a phone it has
+   about 205px of its own, and the row used to scroll sideways under its
+   clipping edge with the start time cut off. Asked of the box rather than of
+   the screen, like the question row's (§8.5): below 560px the times keep the
+   first line and the values take the second, the spacer that pushed them
+   right becoming the break. A flex row wraps before it shrinks anything, so
+   the fields start from nothing and share their line, up to the width they
+   have on a wide screen, but never under the widest thing they hold —
+   "12:30 pm", "10.0" — because a field that hides a digit reads as a
+   different number. Wrapping further is the lesser harm. The spacer's own
+   line would add a second gap, which its margin takes back, and "from" goes:
+   "[12:00 am] to [7:15 am]" says it, and the select still carries the label
+   for a screen reader. */
+.th-sched{container-type:inline-size;container-name:sched}
+@container sched (max-width:559px){
+  .th-sched__step{flex-wrap:wrap;gap:8px 6px}
+  .th-sched__step > .spacer{flex:0 0 100%;height:0;margin-top:-8px}
+  .th-sched__step > .th-sched__label:first-child{display:none}
+  .th-sched__time{flex:1 1 0;max-width:88px;min-width:4.8em;width:auto;padding-inline:4px}
+  .th-sched__value{flex:1 1 0;max-width:76px;min-width:3.2em;width:auto;padding-inline:6px}
+  .th-sched__unit{min-width:0}
+  .th-sched__drop{margin-left:auto}
+}
 .th-sched__add{
   appearance:none;cursor:pointer;background:none;border:none;text-align:left;
   border-top:var(--border-1) solid var(--border-hairline);padding:10px;
