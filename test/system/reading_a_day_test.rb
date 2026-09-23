@@ -72,6 +72,36 @@ class ReadingADayTest < ApplicationSystemTestCase
     within(".scrub-bar") { assert_match(/\d+:\d\d (am|pm)/, find(".scrub-bar__time").text) }
   end
 
+  # The browser writes these times itself, and the server writes the ones
+  # beside them (SPEC §4.9). There is no JavaScript test runner, so this is the
+  # only thing that notices when controllers/clock.js drifts from Clock: an
+  # exact string, never a pattern that both would satisfy.
+  test "the scrub bar and the card write a reading's time exactly as the server does" do
+    seed_a_reading_at(7 * 60 + 5)
+    at_705 = (46 + (425 / 1440.0) * 954) / 1000.0
+
+    visit day_path(@date - 1)
+    hover_at(".chart--glucose", at_705)
+    assert_equal "7:05 am", find(".chart-tip__time", visible: true).text
+
+    resize_to PHONE
+    visit day_path(@date - 1)
+    hover_at(".chart--glucose", at_705)
+    within(".scrub-bar") { assert_equal "7:05 am", find(".scrub-bar__time").text }
+  end
+
+  # One reading on each hour and one at `minute`, so a pointer within half an
+  # hour of it can only land on it, whatever a pixel rounds to.
+  def seed_a_reading_at(minute)
+    day = @date - 1
+    midnight = day.in_time_zone("UTC").beginning_of_day
+    minutes = (0...24).map { it * 60 }.reject { (it - minute).abs < 60 } + [ minute ]
+    GlucoseReading.import(minutes.map { |m|
+      { measured_at: midnight + m.minutes, value_mgdl: 110, source_uid: "at-#{m}", day: day }
+    })
+    DayStat.recompute(day, user: @user)
+  end
+
   # A chart that keeps its proportions is 71px tall on a phone: a day squeezed
   # into a ribbon, with no room to put a finger. It is stretched below 700px,
   # and the dots are scaled back so the trace gains the height, not the dots.

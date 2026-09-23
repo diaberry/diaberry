@@ -57,15 +57,11 @@ module Insights
         span = concentrated? && hours_span
         return say(:title_fallback, n: worded(days), period: period_phrase, low: fmt(context.low)) unless span
 
+        # "between 2 and 5 am", but "between 11 am and 1 pm": the meridiem is
+        # dropped from the first only when both share it (SPEC §4.9).
+        from, to = Clock.hour_pair(*span)
         say(:title, n: worded(days), noun: noun.pluralize(days), period: period_phrase,
-                    low: fmt(context.low), from: from_hour(*span), to: Words.hour(span.last))
-      end
-
-      # "between 2 and 5 am", but "between 11 am and 1 pm": the meridiem is
-      # dropped from the first only when both share it.
-      def from_hour(from, to)
-        same = Words.hour(from).split.last == Words.hour(to).split.last
-        same ? Words.hour(from).split.first : Words.hour(from)
+                    low: fmt(context.low), from: from, to: to)
       end
 
       # ---- the lever --------------------------------------------------------

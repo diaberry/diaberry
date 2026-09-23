@@ -608,6 +608,29 @@ It answers "how much was in me at 3pm on Tuesday", never "how much is in me now"
 
 **Carry-over.** The 00:00 point of a day's chart needs a neighbour, so the lane reads the tail of the day before as well — bounded to the fifteen minutes it would join across anyway (§8.3.4). Still one day's worth of rows on one index, so §11.2 holds.
 
+### 4.9 Clock
+
+`Clock` (`app/models/clock.rb`) is the **only** place a time of day becomes a string, the way `Glucose::Units` is for glucose (§4.1). In the browser, `controllers/clock.js` follows the same rules, and the two must agree to the character: the scrub bar and the hover cards sit beside text the server rendered. A system test pins the exact strings both write (`reading_a_day_test`, `reading_patterns_test`), because there is no JavaScript test runner to do it.
+
+Nothing stored changes. Readings and treatments are UTC timestamps, schedule starts are `"HH:MM"` on a 24-hour clock (§8.11.3), and a time of day inside the app is a minute of the local day, 0–1440. Only what a person reads goes through `Clock`, and nothing ever parses its output back.
+
+| Method | Writes | 12-hour |
+|---|---|---|
+| `Clock.time(minute)` | a minute of the local day | `"12:00 am"`, `"7:35 am"`, `"12:00 pm"`, `"11:59 pm"` |
+| `Clock.hour(h)` | a whole hour, 0–24 | `"12 am"`, `"2 am"`, `"12 pm"`, `"5 pm"` |
+| `Clock.span(from, to)` | a run of time (the adjustment pills, §8.3.5) | `"5:20 – 6:50 pm"`, `"10:30 pm – 12:30 am"` |
+| `Clock.hour_pair(from, to)` | the two ends of "between X and Y" | `["2", "5 am"]`, `["11 am", "1 pm"]` |
+| `Clock.hour_labels` | the daily charts' axis, every three hours | `"12 am"`, `"3 am"` … `"9 pm"` |
+
+The rules, written once:
+
+- **12-hour**: no leading zero on the hour, minutes always two digits, a space, then `am` or `pm` in lowercase, **never dotted** — a full stop would end a Patterns sentence (§9).
+- **The meridiem said once.** `span` and `hour_pair` print it only on the second end when both ends share it: "between 2 and 5 am", but "between 11 am and 1 pm".
+- **The end of the day.** A minute is taken modulo 1440, except exactly 1440, which is the end of *this* day rather than the start of the next — a part of the day that runs to midnight ends there. In 12-hour that is `"12:00 am"` (and hour 24 is `"12 am"`): midnight closing a window is the midnight the next one starts from.
+- **24-hour**: `"07:05"`, always padded, never a meridiem. Every screen reads 12-hour for now; the loop light (§7.2), the updater's "Last updated on…" line (§8.8) and the Therapy history (§8.11.7) have always printed 24-hour, and ask `Clock` for it by name.
+
+Words stay words. "Between midnight and six" and the other parts of the day in `Insights::Words::SPAN` are spoken English, not clock readouts, and do not go through `Clock` (§9's language law).
+
 ---
 
 ## 5. Nightscout integration
@@ -2016,7 +2039,7 @@ Every candidate also carries what the tab needs around the claim: **`evidence`**
 
 **Every rule tries its levers in one order: logged, then the loop, then the denominator.** What somebody typed comes first — a bolus, grams, when a meal was dosed — because it is the thing they can change. When that gate cannot be met, the low rules and the highs rule ask what the loop itself uploaded (§5.8): how much insulin it said was still working at the moment (`IOB_LEVER_UNITS`, and `IOB_LEVER_BIG_UNITS` after a large dose), and whether it had already taken the basal to zero. A sample speaks for a moment only within `IOB_MATCH_MINUTES` of it; a day with no samples contributes nothing and the gate fails honestly, which is what somebody with no loop, or with data from before they installed one, should get. Most people log carbs, some never will, and a loop gives most of its insulin without a hand on it — a tab that could only speak to the first group would be silent for half its users. When no lever fires the body **is** the counterweight, and the grey line under the rows is then not drawn twice (§8.4.2).
 
-**Every number the tab is decided by lives in `Insights::Thresholds`** — the card's three points of time in range, two of time low and four of CV; the 70% sensor wear and seven days under which the card says it cannot tell; a verdict's three points and 90% interval; how long an ignored pattern stays ignored; and each lever's own gate (§8.4). A threshold hidden in a rule body is one nobody can find and nobody can tune, so there are none. `Insights::Words` holds what the sentences interpolate — number words nought to twelve for anything read as a sentence, digits for a readout — and `Insights::Stats` the mean, median and seeded bootstrap interval behind a verdict (§8.4.3).
+**Every number the tab is decided by lives in `Insights::Thresholds`** — the card's three points of time in range, two of time low and four of CV; the 70% sensor wear and seven days under which the card says it cannot tell; a verdict's three points and 90% interval; how long an ignored pattern stays ignored; and each lever's own gate (§8.4). A threshold hidden in a rule body is one nobody can find and nobody can tune, so there are none. `Insights::Words` holds what the sentences interpolate — number words nought to twelve for anything read as a sentence, digits for a readout — and its clock time and whole hour (`Words.clock`, `Words.hour`) hand straight to `Clock` (§4.9). A clock time in a Patterns string is a placeholder filled that way rather than a literal: the dawn strings take `%{early}` and `%{later}` ("at 4 am … by 8 am") and their ask `%{from}` and `%{to}` ("between 4 and 8 am"), from the rule's own `EARLY_MINUTE` and `LATER_MINUTE`. `Insights::Stats` the mean, median and seeded bootstrap interval behind a verdict (§8.4.3).
 
 The core five rules (keep the exact copy patterns):
 

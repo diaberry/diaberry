@@ -111,7 +111,7 @@ en:
         session_clear: "%{label} at %{t}, no low after it."
         preset_clear: "%{label} at %{t}, no low."
         in_range: "%{pct}% in range."
-        dawn: "%{a} at 4 am, %{b} by 8 am."
+        dawn: "%{a} at %{early}, %{b} by %{later}."
         rebound: "Low at %{t1}, %{v2} %{unit} by %{t2}."
         big_bolus: "%{u} at %{t1}, low at %{t2}."
         variability: "Variability %{cv}%."
@@ -386,13 +386,13 @@ en:
       dawn_climb:
         # The two numbers moved into the title, and the body answers the only
         # question a dawn rise raises: was it something eaten, or nothing done.
-        title: "Your glucose climbs from %{a} at 4 am to %{b} by 8 am, most mornings."
-        title_fallback: "Your glucose climbs from %{a} at 4 am to %{b} by 8 am, on %{k} of %{n} mornings."
+        title: "Your glucose climbs from %{a} at %{early} to %{b} by %{later}, most mornings."
+        title_fallback: "Your glucose climbs from %{a} at %{early} to %{b} by %{later}, on %{k} of %{n} mornings."
         # Naming the mornings, because the title above it counts a different
         # pair of numbers and "Five of five" under "five of eleven" tells a
         # reader nothing about which is which.
         body: "On %{k} of those %{n} mornings there was nothing eaten and no insulin given."
-        ask: "My glucose climbs from %{a} to %{b} between 4 and 8 am. Is this dawn phenomenon, and would you adjust my basal?"
+        ask: "My glucose climbs from %{a} to %{b} between %{from} and %{to}. Is this dawn phenomenon, and would you adjust my basal?"
         counter:
           one: "%{m} morning did not climb."
           other: "%{m} mornings did not climb."

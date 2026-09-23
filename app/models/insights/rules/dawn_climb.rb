@@ -30,7 +30,7 @@ module Insights
           window: "mornings",
           title: title,
           body: -> { body },
-          ask: say(:ask, a: fmt(early.median), b: fmt(later.median))
+          ask: say(:ask, a: fmt(early.median), b: fmt(later.median), **between)
         )
       end
 
@@ -51,8 +51,18 @@ module Insights
 
       def title
         key = climbed.length.to_f / measured_mornings.length >= 0.5 ? :title : :title_fallback
-        say(key, a: fmt(early.median), b: fmt(later.median),
+        say(key, a: fmt(early.median), b: fmt(later.median), **ends,
                  k: Words.number(climbed.length), n: Words.number(measured_mornings.length))
+      end
+
+      # The two hours the climb is measured between, in the reader's clock
+      # (SPEC §4.9): "at 4 am … by 8 am", and "between 4 and 8 am" with the
+      # meridiem said once.
+      def ends = { early: Words.hour(EARLY_MINUTE / 60), later: Words.hour(LATER_MINUTE / 60) }
+
+      def between
+        from, to = Clock.hour_pair(EARLY_MINUTE / 60, LATER_MINUTE / 60)
+        { from: from, to: to }
       end
 
       # ---- the lever --------------------------------------------------------
@@ -108,7 +118,7 @@ module Insights
       end
 
       def row_for(day, from, to, rise)
-        source_row(day, note: note(:dawn, a: fmt(from[:value]), b: fmt(to[:value])),
+        source_row(day, note: note(:dawn, a: fmt(from[:value]), b: fmt(to[:value]), **ends),
                    meta: meta(:up_by, d: fmt(rise), unit: unit), focus: to)
       end
     end

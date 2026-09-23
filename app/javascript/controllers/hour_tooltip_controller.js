@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { clock } from "controllers/clock"
 
 // Reading a slot of the hour-by-hour chart: the half hour it covers, the
 // median, and how wide the usual spread was (SPEC §8.4.6).
@@ -18,7 +19,11 @@ const BAR_LAYOUT_MAX = 860
 
 export default class extends Controller {
   static targets = ["slot", "tip", "span", "median", "spread", "crosshair"]
-  static values = { mmol: { type: Boolean, default: true }, unit: String, full: Boolean }
+  static values = {
+    mmol: { type: Boolean, default: true }, unit: String, full: Boolean,
+    // "12h" or "24h", the account's clock (SPEC §4.9).
+    clock: { type: String, default: "12h" }
+  }
 
   connect() {
     this.slotTargets.forEach((slot) => {
@@ -74,7 +79,8 @@ export default class extends Controller {
   render = (slot) => {
     const data = slot.dataset
 
-    this.spanTarget.textContent = `${this.clock(+data.from)} – ${this.clock(+data.to)}`
+    const from = clock(+data.from, this.clockValue)
+    this.spanTarget.textContent = `${from} – ${clock(+data.to, this.clockValue)}`
     this.medianTarget.textContent = `${this.format(+data.median)} ${this.unitValue}`
     this.spreadTarget.textContent = this.fullValue
       ? `lowest ${this.format(+data.p0)}, highest ${this.format(+data.p100)}`
@@ -110,12 +116,5 @@ export default class extends Controller {
   format(mgdl) {
     if (!this.mmolValue) return String(Math.round(mgdl))
     return (mgdl / 18.0182).toFixed(1)
-  }
-
-  clock(minute) {
-    const hour = Math.floor(minute / 60) % 24
-    const meridiem = hour < 12 ? "am" : "pm"
-    const display = hour % 12 === 0 ? 12 : hour % 12
-    return `${display}:${String(minute % 60).padStart(2, "0")} ${meridiem}`
   }
 }

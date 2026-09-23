@@ -85,7 +85,7 @@ module Therapy
           next if same_segment?(row, previous["v"], step["v"], units)
 
           [ step["t"],
-            "#{step['t']} · #{Value.segment(row, previous['v'], units: units, with_unit: false)} " \
+            "#{at(step['t'])} · #{Value.segment(row, previous['v'], units: units, with_unit: false)} " \
             "#{ARROW} #{Value.segment(row, step['v'], units: units)}" ]
         end
       end
@@ -102,16 +102,25 @@ module Therapy
 
           gone.delete(departed)
           fresh.delete(arrival)
-          [ departed["t"], "#{departed['t']} #{ARROW} #{arrival['t']} · #{MOVED}" ]
+          [ departed["t"], "#{at(departed['t'])} #{ARROW} #{at(arrival['t'])} · #{MOVED}" ]
         end
       end
 
       def added_line(row, step, units)
-        "added #{step['t']} · #{Value.segment(row, step['v'], units: units)}"
+        "added #{at(step['t'])} · #{Value.segment(row, step['v'], units: units)}"
       end
 
       def removed_line(row, step, units)
-        "removed #{step['t']} · #{Value.segment(row, step['v'], units: units)}"
+        "removed #{at(step['t'])} · #{Value.segment(row, step['v'], units: units)}"
+      end
+
+      # A stored start ("07:30", always 24-hour — SPEC §8.11.3) as the reader
+      # sees it. Sorting and matching stay on the stored string; only the line
+      # goes through `Clock` (SPEC §4.9), still on the 24-hour clock this
+      # history has always been written in.
+      def at(stored)
+        hours, minutes = stored.to_s.split(":").map(&:to_i)
+        Clock.time(hours.to_i * 60 + minutes.to_i, format: Clock::H24)
       end
 
       def same_segment?(row, one, other, units)

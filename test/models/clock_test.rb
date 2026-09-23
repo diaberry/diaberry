@@ -1,51 +1,58 @@
 require "test_helper"
 
-# Characterization: the new formatter against every copy it replaces, before
-# any caller moves over. Temporary — once the callers read `Clock`, the old
-# copies go and the literal tables below are what stays.
-class ClockCharacterizationTest < ActiveSupport::TestCase
-  test "time matches both old clocks for every minute of the day" do
-    (0..1440).each do |m|
-      assert_equal Charts::DayGeometry.clock(m), Clock.time(m, format: "12h"), "minute #{m}"
-      assert_equal Insights::Words.clock(m), Clock.time(m, format: "12h"), "minute #{m}"
-    end
+# The one formatter for a time of day (SPEC §4.9). Every 12-hour string here is
+# what the screens printed before `Clock` existed; the characterization walk
+# that proved it against the old copies lives in the commit that introduced it.
+class ClockTest < ActiveSupport::TestCase
+  test "the clock reads the way a person would say it" do
+    assert_equal "12:00 am", Clock.time(0, format: "12h")
+    assert_equal "12:30 am", Clock.time(30, format: "12h")
+    assert_equal "7:35 am", Clock.time(455, format: "12h")
+    assert_equal "12:00 pm", Clock.time(720, format: "12h")
+    assert_equal "1:05 pm", Clock.time(785, format: "12h")
+    assert_equal "11:59 pm", Clock.time(1439, format: "12h")
   end
 
-  test "hour matches both old hours for every hour, 24 included" do
-    context = Insights::Context.allocate
-    (0..24).each do |h|
-      assert_equal Insights::Words.hour(h), Clock.hour(h, format: "12h"), "hour #{h}"
-      assert_equal context.clock_hour(h), Clock.hour(h, format: "12h"), "hour #{h}"
-    end
+  test "exactly 1440 is the end of the day, and anything else wraps" do
+    assert_equal "12:00 am", Clock.time(1440, format: "12h")
+    assert_equal "1:00 am", Clock.time(1500, format: "12h")
+    assert_equal "11:30 pm", Clock.time(-30, format: "12h")
   end
 
-  test "span matches the adjustment lane's, ends past midnight included" do
-    lane = Charts::AdjustmentLane.allocate
-    (0..1440).step(10).each do |from|
-      (0..2880).step(10).each do |to|
-        assert_equal lane.send(:span, from, to), Clock.span(from, to, format: "12h"), "#{from}..#{to}"
-      end
-    end
-  end
-
-  test "hour_pair matches the low-days title for every pair of hours" do
-    rule = Insights::Rules::LowDays.allocate
-    (0..24).each do |from|
-      (0..24).each do |to|
-        expected = [ rule.send(:from_hour, from, to), Insights::Words.hour(to) ]
-        assert_equal expected, Clock.hour_pair(from, to, format: "12h"), "#{from}..#{to}"
-      end
-    end
-  end
-
-  test "hour labels match the chart's" do
-    assert_equal Charts::DayGeometry::HOUR_LABELS, Clock.hour_labels(format: "12h")
-  end
-
-  test "24h matches what the loop light and the updater print today" do
+  test "the loop light and the updater write 24-hour as strftime did" do
     [ 0, 5, 455, 842, 1439 ].each do |m|
       at = Time.utc(2026, 9, 22) + m.minutes
       assert_equal at.strftime("%H:%M"), Clock.time(m, format: "24h")
     end
+  end
+
+  test "a whole hour drops the minutes, and midnight closing a window is am" do
+    assert_equal "12 am", Clock.hour(0, format: "12h")
+    assert_equal "2 am", Clock.hour(2, format: "12h")
+    assert_equal "12 pm", Clock.hour(12, format: "12h")
+    assert_equal "5 pm", Clock.hour(17, format: "12h")
+    assert_equal "12 am", Clock.hour(24, format: "12h")
+  end
+
+  test "a span says a shared meridiem once" do
+    assert_equal "5:20 – 6:50 pm", Clock.span(1040, 1130, format: "12h")
+    assert_equal "10:30 pm – 12:30 am", Clock.span(1350, 1470, format: "12h")
+    assert_equal "11:00 am – 1:00 pm", Clock.span(660, 780, format: "12h")
+    assert_equal "10:00 pm – 12:00 am", Clock.span(1320, 1440, format: "12h")
+  end
+
+  test "an hour pair drops the first meridiem only when both share it" do
+    assert_equal [ "2", "5 am" ], Clock.hour_pair(2, 5, format: "12h")
+    assert_equal [ "11 am", "1 pm" ], Clock.hour_pair(11, 13, format: "12h")
+    assert_equal [ "11 pm", "12 am" ], Clock.hour_pair(23, 24, format: "12h")
+  end
+
+  test "the chart axis every three hours" do
+    assert_equal [ "12 am", "3 am", "6 am", "9 am", "12 pm", "3 pm", "6 pm", "9 pm" ],
+                 Clock.hour_labels(format: "12h")
+  end
+
+  test "every screen reads 12-hour until the account can choose" do
+    assert_equal "7:35 am", Clock.time(455)
   end
 end

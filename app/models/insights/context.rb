@@ -409,8 +409,8 @@ module Insights
           name: part[:name],
           from_hour: part[:from],
           to_hour: part[:to],
-          from: clock_hour(part[:from]),
-          to: clock_hour(part[:to]),
+          from: Clock.hour(part[:from]),
+          to: Clock.hour(part[:to]),
           above: total.zero? ? 0 : (inside.count { it[:value] > @high } * 100.0 / total).round,
           below: total.zero? ? 0 : (inside.count { it[:value] < @low } * 100.0 / total).round,
           count: total
@@ -433,12 +433,6 @@ module Insights
     end
 
     def choppy_days = @choppy_days ||= @stats.select { it.cv.present? && it.cv > CHOPPY_CV }
-
-    def clock_hour(hour)
-      display = hour % 12
-      display = 12 if display.zero?
-      "#{display} #{hour < 12 || hour == 24 ? 'am' : 'pm'}"
-    end
 
     private
 

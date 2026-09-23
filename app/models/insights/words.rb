@@ -40,14 +40,13 @@ module Insights
 
       def grams(g) = "#{g.round} g"
 
-      # "3:12 am", "12:05 pm", "11:40 pm" — minute of the local day.
-      def clock(minute)
-        h, m = minute.to_i.divmod(60)
-        "#{display_hour(h)}:#{format('%02d', m)} #{meridiem(h)}"
-      end
+      # "3:12 am", "12:05 pm", "11:40 pm" — minute of the local day. A clock
+      # time is a readout, so it stays digits; `Clock` writes it (SPEC §4.9).
+      def clock(minute) = Clock.time(minute)
 
-      # "2 am", "12 pm", "5 pm" — a whole hour, as `Context#clock_hour` says it.
-      def hour(h) = "#{display_hour(h)} #{meridiem(h)}"
+      # "2 am", "12 pm", "5 pm" — a whole hour. 24 is "12 am": a part of the
+      # day that runs to 24 ends at the midnight the next one starts from.
+      def hour(h) = Clock.hour(h)
 
       # How long after something else: "25 min later", "2 h later",
       # "1 h 40 min later".
@@ -95,17 +94,6 @@ module Insights
         name = SLOTS.fetch(key.to_sym)
         plural ? name.pluralize : name
       end
-
-      private
-
-      def display_hour(h)
-        display = h.to_i % 12
-        display.zero? ? 12 : display
-      end
-
-      # Midnight at the end of a window is "12 am", not "12 pm": a part of the
-      # day that runs to 24 ends where the next one starts.
-      def meridiem(h) = h.to_i < 12 || h.to_i == 24 ? "am" : "pm"
     end
   end
 end

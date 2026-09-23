@@ -102,6 +102,19 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_match(/usually .+ to .+/, find(".chart-tip__spread").text)
   end
 
+  # Written by controllers/clock.js, and it has to agree with Clock to the
+  # character (SPEC §4.9). The last slot runs to minute 1440, the end of the
+  # day, which is the one minute the two old copies wrapped differently.
+  test "a slot's hours are written exactly as the server writes a time" do
+    visit patterns_path
+
+    first("g[data-median]").hover
+    assert_equal "12:00 am – 12:30 am", find(".chart-tip--slot .chart-tip__time", visible: true).text
+
+    all(".hour-chart g[data-median]").last.hover
+    assert_equal "11:30 pm – 12:00 am", find(".chart-tip--slot .chart-tip__time", visible: true).text
+  end
+
   test "full range mode changes the spread wording" do
     visit patterns_path
 

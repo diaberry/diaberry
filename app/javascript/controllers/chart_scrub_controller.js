@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { clock } from "controllers/clock"
 
 // Reading a day. On a wide screen each chart answers the pointer on its own —
 // a crosshair inside its own plot and a card above it, which is what the
@@ -42,7 +43,9 @@ export default class extends Controller {
     adjustments: { type: Array, default: [] },
     // Where today stops. The plot is a whole day wide, so on today the right of
     // it is a future with nothing in it to read (SPEC §8.3).
-    cut: { type: Number, default: MINUTES }
+    cut: { type: Number, default: MINUTES },
+    // "12h" or "24h", the account's clock (SPEC §4.9).
+    clock: { type: String, default: "12h" }
   }
 
   // ---- one chart at a time, on a wide screen ----------------------------
@@ -80,7 +83,7 @@ export default class extends Controller {
     const reading = this.nearestReading(minute)
     if (!reading) return null
     const [at, mgdl] = reading
-    return { minute: at, time: this.clock(at), value: `${this.format(mgdl)} ${this.unitValue}`,
+    return { minute: at, time: clock(at, this.clockValue), value: `${this.format(mgdl)} ${this.unitValue}`,
              tone: this.tone(mgdl) }
   }
 
@@ -97,7 +100,7 @@ export default class extends Controller {
       }
     }
     if (!best || distance > BOLUS_REACH) return null
-    return { minute: best[0], time: this.clock(best[0]),
+    return { minute: best[0], time: clock(best[0], this.clockValue),
              value: `${best[1].toFixed(2)} U`, tone: "bolus" }
   }
 
@@ -109,7 +112,8 @@ export default class extends Controller {
     )
     if (!segment) return null
     const [start, length, rate] = segment
-    return { minute: minute, time: `${this.clock(start)} to ${this.clock(start + length)}`,
+    const span = `${clock(start, this.clockValue)} to ${clock(start + length, this.clockValue)}`
+    return { minute: minute, time: span,
              value: `${rate.toFixed(2)} U/hr`, tone: "basal" }
   }
 
@@ -121,7 +125,7 @@ export default class extends Controller {
     const at = this.onBoardAt(minute)
     if (!at) return null
 
-    const readout = { minute: minute, time: this.clock(minute),
+    const readout = { minute: minute, time: clock(minute, this.clockValue),
                       value: `${this.units(at.iob)} U`, tone: "iob" }
     if (this.carbsValue) readout.second = at.cob === null ? "—" : `${Math.round(at.cob)} g`
     return readout
@@ -332,7 +336,7 @@ export default class extends Controller {
     if (this.hasHintTarget) this.hintTarget.hidden = true
 
     this.barTarget.hidden = false
-    this.timeTarget.textContent = this.clock(readingMinute)
+    this.timeTarget.textContent = clock(readingMinute, this.clockValue)
     this.glucoseTarget.textContent = this.format(mgdl)
     this.bolusReadoutTarget.textContent = this.bolusNear(minute)
     this.basalReadoutTarget.textContent = this.basalAt(minute)
@@ -417,13 +421,5 @@ export default class extends Controller {
   // minus sign — the typographic one, not the hyphen toFixed hands back.
   units(value) {
     return value.toFixed(2).replace("-", "−")
-  }
-
-  clock(minute) {
-    const wrapped = ((minute % MINUTES) + MINUTES) % MINUTES
-    const hour = Math.floor(wrapped / 60)
-    const meridiem = hour < 12 ? "am" : "pm"
-    const display = hour % 12 === 0 ? 12 : hour % 12
-    return `${display}:${String(wrapped % 60).padStart(2, "0")} ${meridiem}`
   }
 }

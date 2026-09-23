@@ -1,11 +1,13 @@
 module Patterns
-  # Your day in four parts (SPEC §8.4.3).
+  # Your day in four parts (SPEC §8.4.3). The hours under each name are
+  # written when the tile is, because they are in the reader's own clock
+  # (SPEC §4.9) and a constant cannot know whose.
   class DayParts
     PARTS = [
-      { label: "Night", from: 0, to: 6, hours: "12 am – 6 am" },
-      { label: "Morning", from: 6, to: 12, hours: "6 am – 12 pm" },
-      { label: "Afternoon", from: 12, to: 18, hours: "12 pm – 6 pm" },
-      { label: "Evening", from: 18, to: 24, hours: "6 pm – 12 am" }
+      { label: "Night", from: 0, to: 6 },
+      { label: "Morning", from: 6, to: 12 },
+      { label: "Afternoon", from: 12, to: 18 },
+      { label: "Evening", from: 18, to: 24 }
     ].freeze
 
     Part = Struct.new(:label, :hours, :tir, :note, :tone, keyword_init: true) do
@@ -26,19 +28,20 @@ module Patterns
     private
 
     def part_for(definition)
+      hours = "#{Clock.hour(definition[:from])} – #{Clock.hour(definition[:to])}"
       inside = @readings.select do |reading|
         reading[:minute] >= definition[:from] * 60 && reading[:minute] < definition[:to] * 60
       end
 
       if inside.empty?
-        return Part.new(label: definition[:label], hours: definition[:hours], tir: nil,
+        return Part.new(label: definition[:label], hours: hours, tir: nil,
                         note: "no readings", tone: :none)
       end
 
       stats = Glucose::Stats.new(inside.map { it[:value] }, low: @low, high: @high)
       tone = tone_for(stats)
 
-      Part.new(label: definition[:label], hours: definition[:hours], tir: stats.tir.round,
+      Part.new(label: definition[:label], hours: hours, tir: stats.tir.round,
                note: note_for(tone), tone: tone)
     end
 

@@ -26,13 +26,4 @@ class Charts::DayGeometryTest < ActiveSupport::TestCase
     assert_equal 46.0, lines.first
     assert_equal Charts::DayGeometry.x(1260), lines.last
   end
-
-  test "the clock reads the way a person would say it" do
-    assert_equal "12:00 am", Charts::DayGeometry.clock(0)
-    assert_equal "12:30 am", Charts::DayGeometry.clock(30)
-    assert_equal "7:35 am", Charts::DayGeometry.clock(455)
-    assert_equal "12:00 pm", Charts::DayGeometry.clock(720)
-    assert_equal "1:05 pm", Charts::DayGeometry.clock(785)
-    assert_equal "11:59 pm", Charts::DayGeometry.clock(1439)
-  end
 end

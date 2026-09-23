@@ -188,28 +188,17 @@ module Charts
     # "5:20 – 6:50 pm", "10:30 pm – 1:00 am, from yesterday", "1:20 pm onwards".
     # An en dash, and the meridiem printed once when both ends share it — two
     # of them in "5:20 pm – 6:50 pm" is a word the reader does not need twice.
+    # The span itself is `Clock`'s (SPEC §4.9).
     def when_text(treatment, start_min, end_min)
       from = start_min.clamp(0, DayGeometry::MINUTES)
       text =
         if open_ended?(treatment)
-          "#{DayGeometry.clock(from)} onwards"
+          "#{Clock.time(from)} onwards"
         else
-          span(from, end_min)
+          Clock.span(from, end_min)
         end
       start_min.negative? ? "#{text}, from yesterday" : text
     end
-
-    def span(from, to)
-      if meridiem(from) == meridiem(to)
-        "#{clock_without_meridiem(from)} – #{DayGeometry.clock(to)}"
-      else
-        "#{DayGeometry.clock(from)} – #{DayGeometry.clock(to)}"
-      end
-    end
-
-    def meridiem(minute) = (minute / 60) % 24 < 12 ? "am" : "pm"
-
-    def clock_without_meridiem(minute) = DayGeometry.clock(minute).sub(/ [ap]m\z/, "")
 
     # Which rows the card shows, in the order the design puts them. Every one
     # is conditional: an adjustment is only as detailed as the document behind

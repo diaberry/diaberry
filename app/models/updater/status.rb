@@ -77,7 +77,9 @@ module Updater
     def updated_line
       return if @updated_at.nil?
 
-      "Last updated on #{@updated_at.in_time_zone(Current.timezone).strftime('%-d %B %Y, %H:%M')}"
+      local = @updated_at.in_time_zone(Current.timezone)
+      "Last updated on #{local.strftime('%-d %B %Y')}, " \
+        "#{Clock.time(local.hour * 60 + local.min, format: Clock::H24)}"
     end
 
     # The one thing the updater can say that the user has to hear. Every other
