@@ -124,7 +124,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
     headings = css_select(".section-rule span:first-child").map(&:text)
 
     assert_equal [ "Diaberry on your phone", "Who's looking out for me", "My target range", "My tags",
-                   "Where my data comes from", "The units I use",
+                   "Where my data comes from", "The units I use", "The clock I use",
                    "Carbohydrates", "My passkeys", "Devices signed in", "Export my data",
                    "Danger zone", "About this app" ],
                  headings
@@ -329,6 +329,39 @@ class ProfileTest < ActionDispatch::IntegrationTest
     # "most clinics start at 70 to 180 mg/dL" is gone (SPEC §8.8.2).
     assert_select "select[name='user[low_display]'] option[selected][value='70']"
     assert_select "select[name='user[high_display]'] option[selected][value='180']"
+  end
+
+  # ---- the clock (SPEC §4.9, §8.8) ---------------------------------------
+
+  test "the clock is two chips, each an example of itself" do
+    get profile_path
+
+    assert_select "label.chip[for='clock-12h'][title=?]", "12-hour clock", text: "1:30 pm"
+    assert_select "label.chip[for='clock-24h'][title=?]", "24-hour clock", text: "13:30"
+    assert_select "label.chip.chip--on[for='clock-12h']"
+    assert_select "input[type=radio][name='user[clock]'][value='24h']" \
+                  "[data-action='change->auto-submit#submit']"
+  end
+
+  test "pressing a clock saves it and says so" do
+    patch profile_path, params: { user: { clock: "24h" } }
+
+    assert_redirected_to profile_path
+    assert_equal "24h", @user.reload.clock
+    assert_equal "Now showing 24-hour times.", flash[:notice]
+
+    follow_redirect!
+    assert_select "label.chip.chip--on[for='clock-24h']"
+
+    patch profile_path, params: { user: { clock: "12h" } }
+    assert_equal "Now showing 12-hour times.", flash[:notice]
+  end
+
+  test "a clock that is not one of the two is refused" do
+    patch profile_path, params: { user: { clock: "36h" } }
+
+    assert_response :unprocessable_entity
+    assert_equal "12h", @user.reload.clock
   end
 
   # ---- passkeys --------------------------------------------------------

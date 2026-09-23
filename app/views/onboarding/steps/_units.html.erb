@@ -1,4 +1,8 @@
-<%= form_with url: onboarding_path(step: "units", action_name: "stay"), method: :patch do %>
+<%# Two questions on one screen, each button sending only its own field, so
+    pressing one never resets the other. The clock starts pressed with a guess
+    from the timezone (SPEC §8.1); what is pressed on Continue is what is kept. %>
+<%= form_with url: onboarding_path(step: "units", action_name: "stay"), method: :patch,
+      class: "stack stack-6" do %>
   <div class="choice-grid">
     <% Glucose::Units::ALL.each do |unit| %>
       <%= button_tag type: "submit", name: "onboarding[units]", value: unit,
@@ -7,6 +11,19 @@
         <span><%= unit == "mmol" ? "Most of Europe" : "Most of the US" %></span>
       <% end %>
     <% end %>
+  </div>
+
+  <div class="stack stack-4">
+    <%= render "shared/section_rule", label: "And the time?" %>
+    <div class="choice-grid">
+      <% Clock::NAMES.each do |clock, name| %>
+        <%= button_tag type: "submit", name: "onboarding[clock]", value: clock,
+              class: "choice", aria: { pressed: state.clock_choice == clock } do %>
+          <span><%= Clock.time(13 * 60 + 30, format: clock) %></span>
+          <span><%= name %></span>
+        <% end %>
+      <% end %>
+    </div>
   </div>
 <% end %>
 <%# Continue posts this one, through the form attribute on the button. With a

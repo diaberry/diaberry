@@ -52,10 +52,19 @@ class Updater::StatusTest < ActiveSupport::TestCase
 
   test "the installed marker gives the date, in the user's own clock" do
     with_files(installed: { version: "2.0.1", at: "2026-01-01T12:20:00Z" }.to_json) do |status|
+      # The 24-hour clock this was written for (SPEC §4.9).
+      Current.user = create_user(timezone: "UTC", clock: "24h")
       assert_equal "Last updated on 1 January 2026, 12:20", status.updated_line
 
-      Current.user = create_user(timezone: "Europe/Oslo")
+      Current.user.update!(timezone: "Europe/Oslo")
       assert_equal "Last updated on 1 January 2026, 13:20", status.updated_line
+
+      Current.user.update!(clock: "12h")
+      assert_equal "Last updated on 1 January 2026, 1:20 pm", status.updated_line
+
+      Current.user = nil
+      assert_equal "Last updated on 1 January 2026, 12:20 pm", status.updated_line,
+                   "with no account there is no clock to follow, and 12-hour is the default"
     end
   ensure
     Current.reset

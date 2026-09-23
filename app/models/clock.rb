@@ -13,6 +13,10 @@ module Clock
   H24 = "24h".freeze
   ALL = [ H12, H24 ].freeze
 
+  # What the two choices are called, under an example of each (Profile and
+  # the onboarding units screen).
+  NAMES = { H12 => "12-hour clock", H24 => "24-hour clock" }.freeze
+
   DAY = 1440
 
   class << self
@@ -50,6 +54,13 @@ module Clock
 
     # The daily charts' axis, every three hours (SPEC §8.3).
     def hour_labels(format: Current.clock) = (0...24).step(3).map { hour(it, format: format) }
+
+    # Which clock a new account is offered first (SPEC §8.1): 24-hour for a
+    # European timezone, 12-hour for anything else, a missing zone included.
+    # Only the button that starts pressed — the person confirms it. The
+    # migration that added `users.clock` applies the same rule to accounts
+    # that existed before, in SQL; change one and change the other.
+    def guess(timezone) = timezone.to_s.start_with?("Europe/") ? H24 : H12
 
     private
 

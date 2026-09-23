@@ -1,0 +1,17 @@
+<%# How a time of day is written everywhere a person reads one (SPEC §4.9,
+    §8.8). An example on each chip, because "1:30 pm" says what it means and
+    "12-hour" makes the reader work it out. %>
+<div class="stack stack-4">
+  <%= render "shared/section_rule", label: "The clock I use" %>
+  <%= form_with model: Current.user, url: profile_path, method: :patch, class: "row row-wrap",
+        data: { controller: "auto-submit" } do |form| %>
+    <% Clock::NAMES.each do |clock, name| %>
+      <%= form.radio_button :clock, clock, class: "visually-hidden", id: "clock-#{clock}",
+            data: { action: "change->auto-submit#submit" } %>
+      <label class="chip <%= "chip--on" if Current.user.clock == clock %>" for="clock-<%= clock %>"
+             title="<%= name %>">
+        <%= Clock.time(13 * 60 + 30, format: clock) %>
+      </label>
+    <% end %>
+  <% end %>
+</div>

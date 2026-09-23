@@ -21,7 +21,7 @@ module Onboarding
     ATTRIBUTES = %i[
       treatment aid_app source_mode upload_credential_id ns_used import_range
       name photo_signed_id dob_day dob_month dob_year dx_day dx_month dx_year
-      units low_mgdl high_mgdl nightscout_url nightscout_secret nightscout_auth_kind
+      units clock low_mgdl high_mgdl nightscout_url nightscout_secret nightscout_auth_kind
       nightscout_status nightscout_empty nightscout_timezone timezone webauthn_id
     ].freeze
 
@@ -72,6 +72,14 @@ module Onboarding
     def diagnosed_given? = [ dx_day, dx_month, dx_year ].any?(&:present?)
 
     def default_mode? = source_mode == "default"
+
+    # The clock button shown pressed, and the clock the account is created
+    # with — one method, so the two cannot disagree. A press is stored; until
+    # there is one it is the guess from the timezone the name step posted, or
+    # Nightscout's on a path that has only that (SPEC §8.1, §4.9).
+    def clock_choice
+      clock.presence_in(Clock::ALL) || Clock.guess(timezone.presence || nightscout_timezone)
+    end
 
     def pens? = treatment == "mdi"
 

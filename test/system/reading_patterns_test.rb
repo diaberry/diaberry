@@ -115,6 +115,18 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_equal "11:30 pm – 12:00 am", find(".chart-tip--slot .chart-tip__time", visible: true).text
   end
 
+  # 24:00 only here, where a slot runs to the end of the day (SPEC §4.9).
+  test "on the 24-hour clock a slot is padded, and the last one ends at 24:00" do
+    @user.update!(clock: "24h")
+    visit patterns_path
+
+    first("g[data-median]").hover
+    assert_equal "00:00 – 00:30", find(".chart-tip--slot .chart-tip__time", visible: true).text
+
+    all(".hour-chart g[data-median]").last.hover
+    assert_equal "23:30 – 24:00", find(".chart-tip--slot .chart-tip__time", visible: true).text
+  end
+
   test "full range mode changes the spread wording" do
     visit patterns_path
 

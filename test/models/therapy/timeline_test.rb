@@ -3,7 +3,7 @@ require "test_helper"
 # The timeline, which is the actual product (SPEC §8.11.4).
 class Therapy::TimelineTest < ActiveSupport::TestCase
   setup do
-    Current.user = create_user(aid_app: "trio", units: "mmol")
+    Current.user = create_user(aid_app: "trio", units: "mmol", clock: "24h")
     @sheet = Therapy::Sheet.current
     @sheet.update!(started_on: Date.new(2025, 12, 14))
   end

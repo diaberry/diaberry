@@ -52,7 +52,56 @@ class ClockTest < ActiveSupport::TestCase
                  Clock.hour_labels(format: "12h")
   end
 
-  test "every screen reads 12-hour until the account can choose" do
+  test "24-hour is padded, has no meridiem, and ends the day at 24:00" do
+    assert_equal "00:00", Clock.time(0, format: "24h")
+    assert_equal "07:35", Clock.time(455, format: "24h")
+    assert_equal "12:00", Clock.time(720, format: "24h")
+    assert_equal "23:59", Clock.time(1439, format: "24h")
+    assert_equal "24:00", Clock.time(1440, format: "24h"), "exactly 1440 is the end of this day"
+    assert_equal "01:00", Clock.time(1500, format: "24h")
+    assert_equal "23:30", Clock.time(-30, format: "24h")
+  end
+
+  test "a 24-hour hour is a padded time, 24 included" do
+    assert_equal "00:00", Clock.hour(0, format: "24h")
+    assert_equal "02:00", Clock.hour(2, format: "24h")
+    assert_equal "12:00", Clock.hour(12, format: "24h")
+    assert_equal "17:00", Clock.hour(17, format: "24h")
+    assert_equal "24:00", Clock.hour(24, format: "24h")
+  end
+
+  test "24-hour spans and pairs share nothing" do
+    assert_equal "17:20 – 18:50", Clock.span(1040, 1130, format: "24h")
+    assert_equal "22:30 – 00:30", Clock.span(1350, 1470, format: "24h")
+    assert_equal "22:00 – 24:00", Clock.span(1320, 1440, format: "24h")
+    assert_equal [ "02:00", "05:00" ], Clock.hour_pair(2, 5, format: "24h")
+    assert_equal [ "23:00", "24:00" ], Clock.hour_pair(23, 24, format: "24h")
+  end
+
+  test "the 24-hour chart axis" do
+    assert_equal [ "00:00", "03:00", "06:00", "09:00", "12:00", "15:00", "18:00", "21:00" ],
+                 Clock.hour_labels(format: "24h")
+  end
+
+  test "the account's clock is the default, and no account is 12-hour" do
     assert_equal "7:35 am", Clock.time(455)
+
+    Current.user = create_user(clock: "24h")
+    assert_equal "07:35", Clock.time(455)
+  ensure
+    Current.reset
+  end
+
+  # The same rule the migration applied to existing accounts, in SQL.
+  test "a new account is offered 24-hour in Europe and 12-hour anywhere else" do
+    assert_equal "24h", Clock.guess("Europe/Oslo")
+    assert_equal "24h", Clock.guess("Europe/London")
+    assert_equal "12h", Clock.guess("America/Chicago")
+    assert_equal "12h", Clock.guess("Asia/Tokyo")
+    assert_equal "12h", Clock.guess("UTC")
+    assert_equal "12h", Clock.guess(nil)
+    assert_equal "12h", Clock.guess("")
+    assert_equal "12h", Clock.guess("not a zone")
+    assert_equal "12h", Clock.guess("europe/oslo"), "IANA names are case-sensitive; this is not one"
   end
 end

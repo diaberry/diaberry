@@ -221,7 +221,9 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
   # Walks the wizard the way a person would. `nightscout:` takes the Sidecar
   # path; without it the AID uploads to us and there is nothing to type.
-  def onboard_in_browser(name: "Mia Molvik", nightscout: nil)
+  # `clock:` is the label of a clock button to press ("13:30"); without one the
+  # guess from the machine's own timezone is left as it is.
+  def onboard_in_browser(name: "Mia Molvik", nightscout: nil, clock: nil)
     visit onboarding_path
     click_on "Set up Diaberry"
 
@@ -277,6 +279,10 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_selector "h1", text: "How do you read your sugar?"
     find("button.choice", text: "mmol/L").click
     assert_selector "button.choice[aria-pressed=true]", text: "mmol/L"
+    if clock
+      find("button.choice", text: clock).click
+      assert_selector "button.choice[aria-pressed=true]", text: clock
+    end
     click_on "Continue"
 
     assert_selector "h1", text: "What is your range?"

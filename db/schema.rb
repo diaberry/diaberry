@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_12_214437) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_23_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -384,6 +384,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_12_214437) do
   create_table "users", force: :cascade do |t|
     t.string "aid_app"
     t.datetime "authenticated_at"
+    t.string "clock", default: "12h", null: false
     t.boolean "count_carbs"
     t.datetime "created_at", null: false
     t.text "date_of_birth"
@@ -401,6 +402,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_12_214437) do
     t.string "webauthn_id", null: false
     t.index ["webauthn_id"], name: "index_users_on_webauthn_id", unique: true
     t.check_constraint "aid_app IS NULL OR aid_app IN ('trio', 'loop', 'androidaps', 'other')", name: "users_aid_app_is_known"
+    t.check_constraint "clock IN ('12h', '24h')", name: "users_clock_is_known"
     t.check_constraint "source_mode IN ('default', 'sidecar')", name: "users_source_mode_is_known"
   end
 

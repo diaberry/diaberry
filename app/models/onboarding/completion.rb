@@ -60,6 +60,7 @@ module Onboarding
         date_of_birth: @state.date_of_birth,
         diagnosed_on: @state.diagnosed_on,
         units: @state.units,
+        clock: @state.clock_choice,
         low_mgdl: @state.low_mgdl,
         high_mgdl: @state.high_mgdl,
         source_mode: @state.source_mode.presence || "sidecar",

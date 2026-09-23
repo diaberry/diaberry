@@ -8,7 +8,8 @@
 <div class="stack stack-4" data-controller="hour-tooltip"
      data-hour-tooltip-unit-value="<%= unit_label %>"
      data-hour-tooltip-mmol-value="<%= (!Glucose::Units.mgdl?(Current.user.units)).to_s %>"
-     data-hour-tooltip-full-value="<%= chart.full?.to_s %>">
+     data-hour-tooltip-full-value="<%= chart.full?.to_s %>"
+     data-hour-tooltip-clock-value="<%= Current.clock %>">
   <div class="chart-block__head">
     <%= render "shared/section_rule", label: "Hour by hour" %>
   </div>

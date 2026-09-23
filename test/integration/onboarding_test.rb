@@ -244,6 +244,98 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_equal 0, User.count
   end
 
+  # ---- the clock, asked on the units screen (SPEC §8.1, §4.9) ------------
+
+  def clock_pressed = css_select(".choice[name='onboarding[clock]'][aria-pressed=true]").sole["value"]
+  def units_pressed = css_select(".choice[name='onboarding[units]'][aria-pressed=true]").sole["value"]
+
+  test "the units screen starts with the clock the timezone suggests" do
+    walk_to_the_questions
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia", timezone: "Europe/Oslo" } }
+
+    get onboarding_path(step: "units")
+
+    assert_equal "24h", clock_pressed
+    assert_select ".choice[value='12h'] span", text: "1:30 pm"
+    assert_select ".choice[value='24h'] span", text: "13:30"
+    assert_select ".choice[value='24h'] span", text: "24-hour clock"
+  end
+
+  test "pressing a clock keeps the units, and pressing a unit keeps the clock" do
+    walk_to_the_questions
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia", timezone: "Europe/Oslo" } }
+    patch onboarding_path(step: "units"), params: { onboarding: { units: "mgdl" }, action_name: "stay" }
+
+    patch onboarding_path(step: "units"), params: { onboarding: { clock: "12h" }, action_name: "stay" }
+    follow_redirect!
+    assert_equal "12h", clock_pressed
+    assert_equal "mgdl", units_pressed
+
+    patch onboarding_path(step: "units"), params: { onboarding: { units: "mmol" }, action_name: "stay" }
+    follow_redirect!
+    assert_equal "12h", clock_pressed
+    assert_equal "mmol", units_pressed
+  end
+
+  test "going back to the name and forward again keeps the clock that was pressed" do
+    walk_to_the_questions
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia", timezone: "Europe/Oslo" } }
+    patch onboarding_path(step: "units"), params: { onboarding: { clock: "12h" }, action_name: "stay" }
+
+    patch onboarding_path(step: "units"), params: { action_name: "back" }
+    assert_redirected_to onboarding_path(step: "diagnosed")
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia", timezone: "Europe/Oslo" } }
+
+    get onboarding_path(step: "units")
+    assert_equal "12h", clock_pressed
+  end
+
+  # Continue posts an empty form, and stores whatever was showing pressed.
+  test "continuing without a press keeps the clock that was shown" do
+    walk_to_the_questions
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia", timezone: "UTC" } }
+
+    patch onboarding_path(step: "units")
+
+    assert_redirected_to onboarding_path(step: "target")
+    assert_equal "12h", Onboarding::State.load(session).clock
+  end
+
+  # Nightscout's zone is the only one a Sidecar path has had, when the browser
+  # posted none.
+  test "a Sidecar path with only Nightscout's timezone is offered its clock" do
+    walk_to_the_questions(mode: "sidecar")
+    stub_nightscout
+    patch onboarding_path(step: "connect"),
+          params: { onboarding: { nightscout_url: "mia-cgm.example.com", nightscout_secret: "secret" } }
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia" } }
+
+    get onboarding_path(step: "units")
+
+    assert_equal "Europe/Oslo", Onboarding::State.load(session).nightscout_timezone
+    assert_equal "24h", clock_pressed
+  end
+
+  # The Create button posts the timezone again, after the units screen. The
+  # account gets the clock that was pressed, not a guess made again from it.
+  test "the account is created with the clock that was pressed" do
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+    patch onboarding_path(step: "aid"), params: { onboarding: { aid_app: "trio" } }
+    get onboarding_path(step: "connect")
+    patch onboarding_path(step: "connect")
+    patch onboarding_path(step: "nsq"), params: { onboarding: { ns_used: "no" } }
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia", timezone: "Europe/Oslo" } }
+    patch onboarding_path(step: "units"), params: { onboarding: { clock: "12h" }, action_name: "stay" }
+    patch onboarding_path(step: "units")
+
+    patch onboarding_path(step: "account"),
+          params: { action_name: "create", credential: created_credential.to_json,
+                    onboarding: { timezone: "Europe/Oslo" } }
+
+    assert_equal "12h", User.sole_user.clock
+    assert_equal "Europe/Oslo", User.sole_user.timezone
+  end
+
   private
 
   def stub_nightscout

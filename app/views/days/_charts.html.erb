@@ -14,7 +14,8 @@
      data-chart-scrub-mmol-value="<%= (!Glucose::Units.mgdl?(trace.units)).to_s %>"
      data-chart-scrub-low-value="<%= trace.low %>"
      data-chart-scrub-high-value="<%= trace.high %>"
-     data-chart-scrub-cut-value="<%= marker.cut_minute || Charts::DayGeometry::MINUTES %>">
+     data-chart-scrub-cut-value="<%= marker.cut_minute || Charts::DayGeometry::MINUTES %>"
+     data-chart-scrub-clock-value="<%= Current.clock %>">
 
   <%= render "days/scrub_bar", onboard: onboard.any?, carbs: onboard.carbs?,
         adjustments: adjust.any? %>

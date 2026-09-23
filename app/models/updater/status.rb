@@ -79,7 +79,7 @@ module Updater
 
       local = @updated_at.in_time_zone(Current.timezone)
       "Last updated on #{local.strftime('%-d %B %Y')}, " \
-        "#{Clock.time(local.hour * 60 + local.min, format: Clock::H24)}"
+        "#{Clock.time(local.hour * 60 + local.min)}"
     end
 
     # The one thing the updater can say that the user has to hear. Every other

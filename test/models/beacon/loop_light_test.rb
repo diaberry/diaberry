@@ -9,8 +9,10 @@ require "test_helper"
 class Beacon::LoopLightTest < ActiveSupport::TestCase
   NOW = Time.utc(2026, 8, 21, 14, 30)
 
+  # On the 24-hour clock these were written for; the 12-hour form of the
+  # red sentence is asserted on its own below (SPEC §4.9).
   setup do
-    @user = create_user(timezone: "Europe/Oslo", source_mode: "default", aid_app: "trio")
+    @user = create_user(timezone: "Europe/Oslo", source_mode: "default", aid_app: "trio", clock: "24h")
     Current.user = @user
   end
 
@@ -115,6 +117,16 @@ class Beacon::LoopLightTest < ActiveSupport::TestCase
 
     @user.update!(timezone: "UTC")
     assert_equal "Loop hasn't run since 14:00", Beacon::LoopLight.current(now: NOW).chip_text
+  end
+
+  test "the red clock is in the user's own clock" do
+    reading_at NOW - 30.minutes
+    @user.update!(clock: "12h")
+
+    light = Beacon::LoopLight.current(now: NOW)
+    assert_equal "Loop hasn't run since 4:00 pm", light.chip_text
+    assert_equal "Loop hasn't run since 4:00 pm", light.tooltip_text
+    assert_equal "Loop hasn't run since 4:00 pm", light.aria_text
   end
 
   test "the etag changes when the light does" do

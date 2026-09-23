@@ -410,8 +410,14 @@ class OnboardingController < ApplicationController
 
   # Everything after this step re-renders in the chosen unit; the stored
   # numbers never move, because they are mg/dL underneath.
+  #
+  # The clock is stored on every answer, Continue included — whose form is
+  # empty, so it stores whatever was showing pressed. Worked out again at the
+  # end it could differ: the Create button posts the timezone a second time,
+  # after this screen, and the guess would follow it (SPEC §8.1).
   def apply_units
     @state.units = field(:units).presence_in(Glucose::Units::ALL) || @state.units
+    @state.clock = field(:clock).presence_in(Clock::ALL) || @state.clock_choice
     true
   end
 

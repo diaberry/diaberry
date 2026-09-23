@@ -23,6 +23,18 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     end
   end
 
+  # Which clock starts pressed depends on the timezone of the machine running
+  # this, so only the press is asserted here; the guess is the integration
+  # test's (SPEC §8.1).
+  test "the clock pressed on the units screen is the account's" do
+    with_virtual_authenticator do
+      onboard_in_browser(clock: "13:30")
+
+      assert_text "Still waiting on Trio."
+      assert_equal "24h", User.sole_user.clock
+    end
+  end
+
   test "the second visit needs the passkey, and the passkey works" do
     with_virtual_authenticator do
       onboard_in_browser

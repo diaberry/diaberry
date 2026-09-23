@@ -8,8 +8,9 @@ require "test_helper"
 # schema, so these tests used to assert the loop's wording and the loop's
 # minutes against a Sidecar user — which is the bug they were meant to guard.
 class LoopLightTest < ActionDispatch::IntegrationTest
+  # The 24-hour clock these were written for (SPEC §4.9).
   setup do
-    @user = create_user_with_passkey(timezone: "UTC", source_mode: "default", aid_app: "trio")
+    @user = create_user_with_passkey(timezone: "UTC", source_mode: "default", aid_app: "trio", clock: "24h")
     Current.user = @user
     sign_in_with_passkey
     travel_to Time.utc(2026, 8, 21, 14, 30)
@@ -77,6 +78,20 @@ class LoopLightTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select ".avatar-button[data-loop=amber]"
+  end
+
+  test "a 12-hour account reads the red time on the 12-hour clock" do
+    @user.update!(clock: "12h")
+    reading_at 25.minutes.ago
+
+    get diary_path
+
+    assert_select ".avatar-button[aria-label=?]", "Loop hasn't run since 2:05 pm"
+    assert_select ".status-line", text: /Trio hasn't sent any readings to Diaberry since 2:05 pm\./
+
+    get profile_path
+
+    assert_select ".chip--loop[data-loop=red]", text: "Loop hasn't run since 2:05 pm"
   end
 
   test "the red line renders above the card" do

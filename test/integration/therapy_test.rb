@@ -941,7 +941,8 @@ class TherapyTest < ActionDispatch::IntegrationTest
   # Nothing in the row holds "2 segments changed": it is worked out at render
   # time from the values the entry stored (SPEC §3.20).
   test "a delta and its lines are computed, not stored" do
-    sign_in_running("trio")
+    # The 24-hour clock this was written for; 12-hour is asserted below.
+    sign_in_running("trio").update!(clock: "24h")
     sheet = Therapy::Sheet.current
     sheet.update!(started_on: Current.today)
     logged(sheet, key: "therapy/basal", name: "Basal Rates", on: Current.today,
@@ -955,6 +956,11 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_select ".th-entry__name", text: "Basal Rates"
     assert_select ".th-entry__delta", text: "2 segments changed"
     assert_equal [ "06:00 · 0.90 → 0.85 U/h", "23:00 · 0.80 → 0.75 U/h" ],
+                 css_select(".th-entry__line").map(&:text)
+
+    @user.update!(clock: "12h")
+    get therapy_path
+    assert_equal [ "6:00 am · 0.90 → 0.85 U/h", "11:00 pm · 0.80 → 0.75 U/h" ],
                  css_select(".th-entry__line").map(&:text)
     # Nothing stored says any of that.
     assert_nil Therapy::Change.column_names.find { it.include?("delta") }

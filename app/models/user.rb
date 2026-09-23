@@ -27,6 +27,7 @@ class User < ApplicationRecord
 
   validates :name, presence: true
   validates :units, inclusion: { in: Glucose::Units::ALL }
+  validates :clock, inclusion: { in: Clock::ALL }
   validates :source_mode, inclusion: { in: SOURCE_MODES }
   validates :aid_app, inclusion: { in: AID_APPS }, allow_nil: true
   validates :low_mgdl, :high_mgdl, presence: true

@@ -73,10 +73,10 @@ module Beacon
 
       # The wall-clock time the source last spoke, in the user's own zone.
       # Public because the status line says it in its own sentence (SPEC §7.2).
-      # 24-hour, as it has always been written (SPEC §4.9).
+      # In the reader's own clock (SPEC §4.9).
       def clock
         local = last_at&.in_time_zone(Current.timezone)
-        local && Clock.time(local.hour * 60 + local.min, format: Clock::H24)
+        local && Clock.time(local.hour * 60 + local.min)
       end
 
       private

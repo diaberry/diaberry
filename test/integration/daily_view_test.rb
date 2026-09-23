@@ -410,6 +410,52 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_equal "12:00 – 6:00 am, from yesterday", pill["data-adj-when"]
   end
 
+  # The same day on the 24-hour clock (SPEC §4.9): the axis, the pill, and the
+  # value the browser writes the scrub bar and the cards with.
+  test "a 24-hour account reads the day on the 24-hour clock" do
+    @user.update!(clock: "24h")
+    seed_day(treatments: [ adjustment(minute: 1320, duration: 90, label: "🌙 Sleep") ])
+
+    get day_path(@date)
+
+    assert_equal [ "00:00", "03:00", "06:00", "09:00", "12:00", "15:00", "18:00", "21:00" ],
+                 css_select(".chart-hours span").map { it.text.strip }.first(8)
+    assert_equal "22:00 – 23:30", css_select(".adjust-lane__pill").sole["data-adj-when"]
+    assert_select ".day-charts[data-chart-scrub-clock-value=?]", "24h"
+  end
+
+  # Every etag on a page that writes a time carries the account's
+  # `updated_at`, and the clock is a column on it — so a switch is never
+  # answered with a cached page in the other clock (SPEC §4.9, §11.6).
+  test "switching the clock turns the day's etag over" do
+    seed_day
+
+    get day_path(@date)
+    etag = response.headers["ETag"]
+    get day_path(@date), headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :not_modified
+
+    patch profile_path, params: { user: { clock: "24h" } }
+    get day_path(@date), headers: { "HTTP_IF_NONE_MATCH" => etag }
+
+    assert_response :success
+    assert_select ".chart-hours span", text: "21:00"
+  end
+
+  test "switching the clock turns the diary's etag over" do
+    seed_day
+
+    get root_path
+    etag = response.headers["ETag"]
+    get root_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :not_modified
+
+    patch profile_path, params: { user: { clock: "24h" } }
+    get root_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+
+    assert_response :success
+  end
+
   test "a run with no end time reaches the right edge and says so" do
     seed_day(treatments: [
       adjustment(minute: 1260, duration: nil, indefinite: true, label: "Cruise")

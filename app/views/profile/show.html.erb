@@ -36,6 +36,7 @@
             setup_view: @setup_view, setup_link: @setup_link,
             open: params[:manage].present? || @connection_error.present? %>
       <%= render "profile/units", user: Current.user %>
+      <%= render "profile/clock" %>
       <%= render "profile/carbs", user: Current.user %>
       <%= render "profile/passkeys", passkeys: Current.user.passkeys.recent %>
       <%= render "profile/devices", devices: @devices %>

@@ -90,6 +90,21 @@ class ReadingADayTest < ApplicationSystemTestCase
     within(".scrub-bar") { assert_equal "7:05 am", find(".scrub-bar__time").text }
   end
 
+  test "on the 24-hour clock the scrub bar and the card write it padded" do
+    @user.update!(clock: "24h")
+    seed_a_reading_at(7 * 60 + 5)
+    at_705 = (46 + (425 / 1440.0) * 954) / 1000.0
+
+    visit day_path(@date - 1)
+    hover_at(".chart--glucose", at_705)
+    assert_equal "07:05", find(".chart-tip__time", visible: true).text
+
+    resize_to PHONE
+    visit day_path(@date - 1)
+    hover_at(".chart--glucose", at_705)
+    within(".scrub-bar") { assert_equal "07:05", find(".scrub-bar__time").text }
+  end
+
   # One reading on each hour and one at `minute`, so a pointer within half an
   # hour of it can only land on it, whatever a pixel rounds to.
   def seed_a_reading_at(minute)

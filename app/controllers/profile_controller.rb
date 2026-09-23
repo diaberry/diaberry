@@ -49,12 +49,12 @@ class ProfileController < ApplicationController
   end
 
   def profile_params
-    permitted = params.expect(user: [ :name, :units,
+    permitted = params.expect(user: [ :name, :units, :clock,
                                       :avatar, :low_display, :high_display,
                                       :dob_day, :dob_month, :dob_year,
                                       :dx_day, :dx_month, :dx_year, :reset_range,
                                       :count_carbs, :aid_app, :remove_avatar ])
-    attributes = permitted.slice(:name, :units, :avatar, :aid_app).to_h.compact_blank
+    attributes = permitted.slice(:name, :units, :clock, :avatar, :aid_app).to_h.compact_blank
     if attributes[:avatar].respond_to?(:open)
       attributes[:avatar] = downscaled(attributes[:avatar])
     end
@@ -136,6 +136,7 @@ class ProfileController < ApplicationController
     changed = Current.user.previous_changes.keys
     return "Your range is saved. Your numbers are being worked out again." if range_changed?
     return "Now showing #{Glucose::Units.label(Current.user.units)}." if changed.include?("units")
+    return "Now showing #{Current.user.clock == Clock::H24 ? 24 : 12}-hour times." if changed.include?("clock")
     if changed.include?("count_carbs")
       return Current.user.counts_carbs? ? "Now counting carbohydrates." : "Carbohydrates are hidden."
     end

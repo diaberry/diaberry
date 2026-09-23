@@ -63,6 +63,39 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".part-tile__note", text: "mostly in range", minimum: 2
   end
 
+  # The same page on the 24-hour clock (SPEC §4.9): the tiles, a rule title,
+  # and the value the hour-by-hour card is written with.
+  test "a 24-hour account reads Patterns on the 24-hour clock" do
+    @user.update!(clock: "24h")
+    shape = flat(120).merge((11 * 60...17 * 60).step(30).to_h { [ it, 260 ] })
+    seed(days_back(14), shape)
+
+    get patterns_path
+
+    assert_select ".part-tile__hours", text: "12:00 – 18:00"
+    assert_select ".part-tile__hours", text: "18:00 – 24:00"
+    assert_select ".pattern__title", text: "14 of 14 afternoons ran above range, 11:00 to 17:00."
+    assert_select "[data-controller~=hour-tooltip][data-hour-tooltip-clock-value=?]", "24h"
+  end
+
+  test "switching the clock turns the Patterns etag over" do
+    seed(days_back(14), flat(120))
+    # The first visit of the day stamps `patterns_seen_at`, whose date is in
+    # the key, so the etag to hold is the second one.
+    get patterns_path
+
+    get patterns_path
+    etag = response.headers["ETag"]
+    get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :not_modified
+
+    patch profile_path, params: { user: { clock: "24h" } }
+    get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+
+    assert_response :success
+    assert_select ".part-tile__hours", text: "00:00 – 06:00"
+  end
+
   test "the week has a bar per weekday and marks the ones with no data" do
     seed(days_back(3), flat(120))
 

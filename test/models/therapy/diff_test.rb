@@ -2,6 +2,10 @@ require "test_helper"
 
 # What changed, in the words the timeline uses (SPEC §8.11.7, §8.11.4).
 class Therapy::DiffTest < ActiveSupport::TestCase
+  # The 24-hour clock these lines were written for; the 12-hour form is
+  # asserted on its own below (SPEC §4.9).
+  setup { Current.user = create_user(clock: "24h") }
+
   def row(**attributes)
     Therapy::Row.new(**{ id: :x, name: "X", type: "num", section: "s" }.merge(attributes))
   end
@@ -105,6 +109,15 @@ class Therapy::DiffTest < ActiveSupport::TestCase
 
     assert_equal "06:00 · 0.90 → 0.85 U/h", delta(basal, was, now)
     assert_empty lines(basal, was, now), "one line is the delta, so there is nothing beneath"
+  end
+
+  test "a line says its time in the reader's clock, and matches on the stored one" do
+    Current.user.update!(clock: "12h")
+    was = steps([ "00:00", 0.7 ], [ "06:00", 0.9 ], [ "18:00", 0.8 ])
+    now = steps([ "00:00", 0.7 ], [ "06:30", 0.9 ], [ "18:00", 0.75 ])
+
+    assert_equal [ "6:00 am → 6:30 am · start moved", "6:00 pm · 0.80 → 0.75 U/h" ],
+                 lines(basal, was, now)
   end
 
   test "several segments moving becomes a count, with the lines underneath" do

@@ -114,13 +114,12 @@ module Therapy
         "removed #{at(step['t'])} · #{Value.segment(row, step['v'], units: units)}"
       end
 
-      # A stored start ("07:30", always 24-hour — SPEC §8.11.3) as the reader
-      # sees it. Sorting and matching stay on the stored string; only the line
-      # goes through `Clock` (SPEC §4.9), still on the 24-hour clock this
-      # history has always been written in.
+      # A stored start ("07:30", always 24-hour — SPEC §8.11.3) in the
+      # reader's own clock (SPEC §4.9). Sorting and matching stay on the stored
+      # string; only the line goes through `Clock`.
       def at(stored)
         hours, minutes = stored.to_s.split(":").map(&:to_i)
-        Clock.time(hours.to_i * 60 + minutes.to_i, format: Clock::H24)
+        Clock.time(hours.to_i * 60 + minutes.to_i)
       end
 
       def same_segment?(row, one, other, units)

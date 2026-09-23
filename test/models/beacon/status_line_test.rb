@@ -4,8 +4,9 @@ require "test_helper"
 class Beacon::StatusLineTest < ActiveSupport::TestCase
   NOW = Time.utc(2026, 8, 21, 14, 30)
 
+  # The 24-hour clock these were written for (SPEC §4.9).
   setup do
-    @user = create_user(timezone: "UTC", aid_app: "trio", source_mode: "default")
+    @user = create_user(timezone: "UTC", aid_app: "trio", source_mode: "default", clock: "24h")
     Current.user = @user
   end
 
@@ -16,6 +17,13 @@ class Beacon::StatusLineTest < ActiveSupport::TestCase
     assert_equal "Check the connection", line.cta_label
     assert_equal "/profile?manage=1", line.cta_path
     assert_equal :coral, line.tone
+  end
+
+  test "the red line says the time in the user's own clock" do
+    @user.update!(clock: "12h")
+
+    assert_equal "Trio hasn't sent any readings to Diaberry since 2:05 pm.",
+                 line_for(light: light(:red, at: NOW - 25.minutes)).text
   end
 
   test "in Sidecar the line names Nightscout" do
