@@ -1,18 +1,25 @@
 <%# One segment: `from [00:00] to [06:00]`, the value, its unit, and an × that
-    is not offered on the last one — a day has to be covered. %>
+    is not offered on the last one — a day has to be covered.
+
+    The times are a half-hour list in the reader's own clock, not the
+    browser's time box, which the device drew in whichever clock it liked.
+    Each option's value is the stored "HH:MM" either way (SPEC §8.11.3). %>
 <div class="th-sched__step" data-therapy-editor-target="step">
   <span class="th-sched__label">from</span>
-  <input type="time" value="<%= step&.dig("t") %>" required
-         class="th-sched__time" aria-label="From"
-         data-therapy-editor-target="from"
-         data-action="change->therapy-editor#retime"
-         name="<%= "steps[][t]" if step %>">
+  <select required class="th-sched__time" aria-label="From"
+          data-therapy-editor-target="from"
+          data-action="change->therapy-editor#retime"
+          name="<%= "steps[][t]" if step %>">
+    <%= options_for_select(times, step&.dig("t")) %>
+  </select>
   <span class="th-sched__label th-sched__label--quiet">to</span>
   <%# The next segment's start, and the last one's is the first one's: editing
       it moves that boundary rather than storing one of its own. %>
-  <input type="time" class="th-sched__time" aria-label="To"
-         data-therapy-editor-target="to"
-         data-action="change->therapy-editor#boundary">
+  <select class="th-sched__time" aria-label="To"
+          data-therapy-editor-target="to"
+          data-action="change->therapy-editor#boundary">
+    <%= options_for_select(times) %>
+  </select>
   <span class="spacer"></span>
   <% if row.range? %>
     <input type="number" value="<%= step && Glucose::Units.format(Array(step["v"]).first, units: page.units) %>"

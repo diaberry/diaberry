@@ -19,6 +19,14 @@ module Clock
 
   DAY = 1440
 
+  # A schedule start as it is stored (SPEC §8.11.3): "HH:MM", 24-hour, the
+  # pattern `Therapy::Input` accepts. The one kind of time this module reads.
+  STORED = /\A([01]\d|2[0-3]):[0-5]\d\z/
+
+  # The Therapy picker's step. Loop and Trio schedule in half hours and
+  # AndroidAPS by the hour, so a half-hour list offers every start they take.
+  GRID = 30
+
   class << self
     # Minute of the local day -> "7:05 am" / "07:05".
     def time(minute, format: Current.clock)
@@ -54,6 +62,22 @@ module Clock
 
     # The daily charts' axis, every three hours (SPEC §8.3).
     def hour_labels(format: Current.clock) = (0...24).step(3).map { hour(it, format: format) }
+
+    # The Therapy schedule editor's list: every half hour, plus every start this
+    # schedule already holds, as [label, stored] pairs in the order of the day
+    # (SPEC §8.11.3). A stored "07:15" that were not on the list would be
+    # replaced by whatever the browser showed first, and saving would change
+    # somebody's basal without their touching it — so it is always an option.
+    def options(extra: [], format: Current.clock)
+      grid = (0...DAY).step(GRID).map { "%02d:%02d" % it.divmod(60) }
+      (grid + Array(extra).grep(STORED)).uniq.sort.map { [ time(minute_of(it), format: format), it ] }
+    end
+
+    # A stored start to a minute of the day: "07:30" -> 450.
+    def minute_of(stored)
+      hours, minutes = stored.to_s.split(":").map(&:to_i)
+      hours.to_i * 60 + minutes.to_i
+    end
 
     # Which clock a new account is offered first (SPEC §8.1): 24-hour for a
     # European timezone, 12-hour for anything else, a missing zone included.

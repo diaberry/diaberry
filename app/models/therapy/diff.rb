@@ -117,10 +117,7 @@ module Therapy
       # A stored start ("07:30", always 24-hour — SPEC §8.11.3) in the
       # reader's own clock (SPEC §4.9). Sorting and matching stay on the stored
       # string; only the line goes through `Clock`.
-      def at(stored)
-        hours, minutes = stored.to_s.split(":").map(&:to_i)
-        Clock.time(hours.to_i * 60 + minutes.to_i)
-      end
+      def at(stored) = Clock.time(Clock.minute_of(stored))
 
       def same_segment?(row, one, other, units)
         Value.segment(row, one, units: units) == Value.segment(row, other, units: units)

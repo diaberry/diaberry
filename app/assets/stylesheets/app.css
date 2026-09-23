@@ -3029,8 +3029,10 @@ input:checked ~ .th-open__revealed{display:flex}
   background:var(--white);border:var(--border-1) solid var(--warm-300);
   border-radius:var(--radius-sm);padding:7px 8px;
 }
-/* Wide enough for the browser's own time control, clock icon and all. */
-.th-sched__time{width:112px;text-align:center}
+/* A half-hour list drawn as the same box as the value beside it, with no
+   caret — the profile's range pickers are the precedent. Wide enough for
+   "12:30 pm", the longest label either clock writes. */
+.th-sched__time{appearance:none;cursor:pointer;width:88px;text-align:center;text-align-last:center}
 .th-sched__value{width:76px;text-align:right}
 .th-sched__value::-webkit-outer-spin-button,
 .th-sched__value::-webkit-inner-spin-button{appearance:none;margin:0}

@@ -352,11 +352,10 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
   # The day is a circle: the two rows that share a boundary always agree, so
   # there are no gaps and no overlaps.
-  # `<input type="time">` is a browser widget, and Capybara's `set` types into
-  # its segments one at a time. Which segment gets what, and whether a `change`
-  # comes out the other end, depends on the Chrome build: locally this worked
-  # every time and on CI it landed a value the editor never heard about, so the
-  # save button it reveals never appeared. The value and the event, explicitly.
+  # The times were an `<input type="time">` once, which Capybara typed into a
+  # segment at a time and which on CI landed a value the editor never heard
+  # about. They are a half-hour `<select>` now (SPEC §8.11.3), and the value
+  # and the event, explicitly, still say exactly what is being tested.
   def retime(field, value)
     page.execute_script(
       "arguments[0].value = arguments[1];" \
@@ -401,6 +400,70 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     # As above: wait for the editor to have reacted before reading a value.
     assert_selector "[data-therapy-editor-target='save']", visible: true
     assert_equal "08:00", all(".th-sched__step").first.find("[aria-label='To']").value
+  end
+
+  # ---- the half-hour picker (SPEC §8.11.3, §4.9) -------------------------
+
+  # The worst thing the picker could do: a start the list does not offer would
+  # show as the first option, submit as it, and save a basal nobody touched.
+  test "a stored start off the half hour is kept, and opening it changes nothing" do
+    start_tracking
+    write_down("therapy/basal", [ { "t" => "00:00", "v" => 0.7 },
+                                  { "t" => "07:15", "v" => 0.9 } ])
+
+    visit therapy_path(section: "therapy", open: "therapy/basal")
+    assert_selector ".th-sched__step", count: 2
+
+    start = all(".th-sched__step")[1].find("[aria-label='From']")
+    assert_equal "07:15", start.value
+    assert_equal "7:15 am", start.find("option[selected]").text
+    assert_equal "07:15", all(".th-sched__step").first.find("[aria-label='To']").value
+    assert_selector ".th-open__save--idle", visible: true
+
+    all(".th-sched__step").first.find("[aria-label='Value']").set("0.75")
+    click_on "Save and monitor it"
+
+    assert_selector ".th-row__value", text: "0.75–0.90 U/h"
+    assert_equal [ { "t" => "00:00", "v" => 0.75 }, { "t" => "07:15", "v" => 0.9 } ],
+                 Therapy::Sheet.current.setting("therapy/basal").data
+  end
+
+  test "the times read in the user's clock and are stored as 24-hour either way" do
+    write_down("therapy/basal", [ { "t" => "00:00", "v" => 0.7 } ])
+
+    visit therapy_path(section: "therapy", open: "therapy/basal")
+    assert_selector ".th-sched__step", count: 1
+    assert_selector ".th-sched__step [aria-label='From'] option[value='19:30']", text: "7:30 pm"
+
+    click_on "＋ Add a step"
+    assert_selector ".th-sched__step", count: 2
+    retime(all(".th-sched__step")[1].find("[aria-label='From']"), "19:30")
+    all(".th-sched__step")[1].find("[aria-label='Value']").set("0.8")
+    click_on "Save"
+    assert_selector ".th-row__value", text: "0.70–0.80 U/h"
+    assert_equal "19:30", Therapy::Sheet.current.setting("therapy/basal").data.last["t"]
+
+    @user.update!(clock: "24h")
+    visit therapy_path(section: "therapy", open: "therapy/basal")
+    assert_selector ".th-sched__step", count: 2
+    assert_equal "19:30", all(".th-sched__step")[1].find("[aria-label='From'] option[selected]").text
+    assert_equal "19:30", all(".th-sched__step")[1].find("[aria-label='From']").value
+  end
+
+  # It used to suggest halfway to midnight, which after 23:30 was 23:30 again —
+  # a duplicate start the server refuses.
+  test "adding a step after a last start of 23:30 suggests a free half hour" do
+    write_down("therapy/basal", [ { "t" => "00:00", "v" => 0.7 },
+                                  { "t" => "23:30", "v" => 0.8 } ])
+
+    visit therapy_path(section: "therapy", open: "therapy/basal")
+    assert_selector ".th-sched__step", count: 2
+
+    click_on "＋ Add a step"
+    assert_selector ".th-sched__step", count: 3
+
+    suggested = all(".th-sched__step").last.find("[aria-label='From']").value
+    assert_equal "23:00", suggested
   end
 
   test "a step can be added and removed, but never the last one" do

@@ -92,6 +92,31 @@ class ClockTest < ActiveSupport::TestCase
     Current.reset
   end
 
+  test "the Therapy picker offers every half hour, valued as stored" do
+    twelve = Clock.options(format: "12h")
+    assert_equal 48, twelve.length
+    assert_equal [ "12:00 am", "00:00" ], twelve.first
+    assert_equal [ "7:30 pm", "19:30" ], twelve.find { it.last == "19:30" }
+    assert_equal [ "11:30 pm", "23:30" ], twelve.last
+
+    assert_equal [ "19:30", "19:30" ], Clock.options(format: "24h").find { it.last == "19:30" }
+  end
+
+  test "a stored start off the half hour is an option, in its place in the day" do
+    options = Clock.options(extra: [ "07:15", "07:30", nil, "7:15", "24:00" ], format: "12h")
+
+    assert_equal 49, options.length, "one extra; the on-grid, blank and malformed ones add nothing"
+    values = options.map(&:last)
+    assert_equal values.sort, values
+    assert_equal [ "7:15 am", "07:15" ], options[values.index("07:15")]
+  end
+
+  test "a stored start reads back as a minute of the day" do
+    assert_equal 0, Clock.minute_of("00:00")
+    assert_equal 450, Clock.minute_of("07:30")
+    assert_equal 1439, Clock.minute_of("23:59")
+  end
+
   # The same rule the migration applied to existing accounts, in SQL.
   test "a new account is offered 24-hour in Europe and 12-hour anywhere else" do
     assert_equal "24h", Clock.guess("Europe/Oslo")

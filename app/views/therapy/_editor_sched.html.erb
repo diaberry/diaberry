@@ -7,10 +7,15 @@
     so the two rows that share a boundary always agree and the day is covered
     with no gaps. That rule is the controller's. %>
 <% steps = Therapy::Value.steps(line.setting&.data) %>
+<%# One list for every time picker in this editor, the template's included:
+    the circular day copies one select's value into another, and a value the
+    other does not offer silently becomes nothing. The leading blank is the
+    template's "not chosen yet", which `required` and `suggestTime` read. %>
+<% times = [ [ "—", "" ] ] + Clock.options(extra: steps.map { it["t"] }) %>
 <div class="th-sched" data-therapy-editor-target="schedule">
   <% steps.each_with_index do |step, index| %>
     <%= render "therapy/sched_step", row: row, page: page, step: step,
-          index: index, count: steps.length %>
+          index: index, count: steps.length, times: times %>
   <% end %>
 
   <button type="button" class="th-sched__add" data-action="therapy-editor#addStep">
@@ -21,6 +26,6 @@
       in the list, so an unused template submits nothing. %>
   <template data-therapy-editor-target="template">
     <%= render "therapy/sched_step", row: row, page: page, step: nil,
-          index: nil, count: 2 %>
+          index: nil, count: 2, times: times %>
   </template>
 </div>

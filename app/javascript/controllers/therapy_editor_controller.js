@@ -19,6 +19,8 @@ import { fold, unfold, reducedMotion } from "controllers/fold"
 // warning are hidden until dirty — you cannot write a reason for a change you
 // have not made.
 const MINUTES_IN_DAY = 24 * 60
+// The picker's step, `Clock::GRID` on the server (SPEC §8.11.3).
+const GRID = 30
 // If the swap the close was started for never arrives, put the sheet back
 // rather than leave a page with a hole where a setting was. The same number
 // `accordion` gives a section for the same reason.
@@ -350,18 +352,29 @@ export default class extends Controller {
   }
 
   // Halfway between the last start and midnight, so a new step lands somewhere
-  // plausible rather than on top of one that exists.
+  // plausible — on the picker's half-hour grid, because a value the list does
+  // not offer cannot be set, and never on a start that exists, which the
+  // server refuses as unreadable. After a last start of 23:30 there is nothing
+  // later, so it looks earlier instead.
   suggestTime(step) {
     const from = step.querySelector("[data-therapy-editor-target='from']")
     if (!from || from.value) return
 
-    const previous = this.orderedSteps()
+    const taken = new Set(this.orderedSteps()
       .map((each) => each.querySelector("[data-therapy-editor-target='from']").value)
-      .filter((value) => value)
-      .map((value) => this.minutes(value))
+      .filter((value) => value))
+    const previous = [...taken].map((value) => this.minutes(value))
     const last = previous.length ? Math.max(...previous) : 0
-    const minute = Math.min(MINUTES_IN_DAY - 30, last + Math.round((MINUTES_IN_DAY - last) / 2))
-    from.value = this.clock(minute)
+    const halfway = last + (MINUTES_IN_DAY - last) / 2
+    const start = Math.min(MINUTES_IN_DAY - GRID, Math.round(halfway / GRID) * GRID)
+
+    const later = []
+    for (let minute = start; minute < MINUTES_IN_DAY; minute += GRID) later.push(minute)
+    const earlier = []
+    for (let minute = start - GRID; minute >= 0; minute -= GRID) earlier.push(minute)
+
+    const free = [...later, ...earlier].find((minute) => !taken.has(this.clock(minute)))
+    if (free !== undefined) from.value = this.clock(free)
   }
 
   minutes(clock) {
@@ -369,6 +382,8 @@ export default class extends Controller {
     return hours * 60 + mins
   }
 
+  // The stored "HH:MM" a field holds, never what a person reads — the picker's
+  // labels are the server's, in the reader's own clock (SPEC §4.9).
   clock(minute) {
     const hours = Math.floor(minute / 60)
     return `${String(hours).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`
