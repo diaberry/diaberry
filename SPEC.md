@@ -1540,6 +1540,8 @@ The disclosure is a link carrying `?open=<rule key>` in the URL — one open at 
 
 **Evidence is lazy.** Thirteen rules run and three survive `Insights::Engine`; only those three are ever asked for their days, and each builds them once. Nothing here queries: the rows are sliced in Ruby from the period's readings the controller already loaded (§11.2), and `Context` loads the period's treatments **once**, every kind, for the same reason.
 
+Every time in a note — `{t}`, `{t1}`, `{early}` — is written by `Clock` in the reader's clock (§4.9): *Low at 4:30 am.* or *Low at 04:30.*
+
 | rule | lead | one row per | note · meta | dot | order |
 |---|---|---|---|---|---|
 | Time-of-day highs | *Days behind this* | day where ≥ 25% of that window was above range | *{pct}% of the window above range.* · *peak {v} at {t} · {g} logged* / *nothing logged* | the peak | above share, worst first |
@@ -1547,7 +1549,7 @@ The disclosure is a link carrying `?open=<rule key>` in the URL — one open at 
 | Overnight lows | *Every overnight low* | overnight **episode** | *Low at {t}.* · *down to {v}* | the nadir | newest first |
 | Toughest weekday | *Every {weekday} in this period* | instance of that weekday | *{pct}% in range.* · *lows recorded* / *mostly above range* / *no lows, no highs* | — | newest first |
 | Period-over-period | *Weakest days in this period* | the six lowest-TIR days | *{pct}% in range.* · *lows recorded* / *time above range* | — | lowest first |
-| Dawn climb | *Mornings that climbed* | morning whose 8 am reading beat its 4 am reading by ≥ 2 mmol/L, both measured within half an hour of the mark | *{a} at 4 am, {b} by 8 am.* · *up {d}* | the 8 am reading | biggest climb first |
+| Dawn climb | *Mornings that climbed* | morning whose 8 am reading beat its 4 am reading by ≥ 2 mmol/L, both measured within half an hour of the mark | *{a} at {early}, {b} by {later}.* · *up {d}* | the 8 am reading | biggest climb first |
 | Rebound highs | *Lows that turned into highs* | episode that rebounded | *Low at {t1}, {v2} by {t2}.* · *{gap}* | **the high** | newest first |
 | Lows after big boluses | *Big boluses that ended low* | (large bolus, low) pair | *{u} at {t1}, low at {t2}.* · *{gap}* | the low | newest first |
 | Weekend gap | *Every weekend day in this period* | Saturday or Sunday | *{pct}% in range.* · *Saturday* / *Sunday* | — | newest first |
