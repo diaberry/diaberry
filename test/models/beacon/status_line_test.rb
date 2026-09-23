@@ -26,6 +26,15 @@ class Beacon::StatusLineTest < ActiveSupport::TestCase
                  line_for(light: light(:red, at: NOW - 25.minutes)).text
   end
 
+  test "the red line says the day when it went quiet on an earlier one" do
+    assert_equal "Trio hasn't sent any readings to Diaberry since 20 Aug, 14:05.",
+                 line_for(light: light(:red, at: NOW - 1.day - 25.minutes)).text
+
+    @user.update!(clock: "12h")
+    assert_equal "Trio hasn't sent any readings to Diaberry since 20 Aug, 2:05 pm.",
+                 line_for(light: light(:red, at: NOW - 1.day - 25.minutes)).text
+  end
+
   test "in Sidecar the line names Nightscout" do
     @user.update!(source_mode: "sidecar")
 

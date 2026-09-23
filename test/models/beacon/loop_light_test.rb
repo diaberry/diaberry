@@ -119,6 +119,30 @@ class Beacon::LoopLightTest < ActiveSupport::TestCase
     assert_equal "Loop hasn't run since 14:00", Beacon::LoopLight.current(now: NOW).chip_text
   end
 
+  # "since 16:30" after a quiet night reads as this afternoon (SPEC §7.2).
+  test "a light that went quiet yesterday says which day" do
+    reading_at NOW - 1.day
+
+    light = Beacon::LoopLight.current(now: NOW)
+    assert_equal "Loop hasn't run since 20 Aug, 16:30", light.chip_text
+    assert_equal "Loop hasn't run since 20 Aug, 16:30", light.tooltip_text
+    assert_equal "Loop hasn't run since 20 Aug, 16:30", light.aria_text
+
+    @user.update!(clock: "12h")
+    assert_equal "Loop hasn't run since 20 Aug, 4:30 pm", Beacon::LoopLight.current(now: NOW).chip_text
+  end
+
+  # 23:58 in Oslo is 21:58 UTC, and 00:20 the next morning is 22:20 — the
+  # same UTC date. The light's day is the user's.
+  test "just past the user's midnight, yesterday's time gets its date" do
+    last = Time.utc(2026, 8, 20, 21, 58)
+    reading_at last
+
+    light = Beacon::LoopLight.current(now: last + 22.minutes)
+    assert_equal :red, light.state
+    assert_equal "Loop hasn't run since 20 Aug, 23:58", light.chip_text
+  end
+
   test "the red clock is in the user's own clock" do
     reading_at NOW - 30.minutes
     @user.update!(clock: "12h")

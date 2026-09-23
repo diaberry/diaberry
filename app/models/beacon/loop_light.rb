@@ -28,7 +28,9 @@ module Beacon
     SIDECAR_AMBER_FROM = Nightscout::Sync::EVERY * 3
     SIDECAR_RED_FROM = Nightscout::Sync::EVERY * 5
 
-    Reading = Struct.new(:state, :last_at, :age_minutes, :sidecar, keyword_init: true) do
+    # `now` is the moment the age was measured from, and the red sentence's
+    # "today" is its day: the two have to agree.
+    Reading = Struct.new(:state, :last_at, :age_minutes, :sidecar, :now, keyword_init: true) do
       def green? = state == :green
       def amber? = state == :amber
       def red? = state == :red
@@ -71,12 +73,13 @@ module Beacon
       # has changed colour is never answered from a browser's cache.
       def etag = [ state, age_minutes ]
 
-      # The wall-clock time the source last spoke, in the user's own zone.
-      # Public because the status line says it in its own sentence (SPEC §7.2).
-      # In the reader's own clock (SPEC §4.9).
+      # When the source last spoke, in the user's own zone and clock (SPEC
+      # §4.9), with the date in front once that was an earlier day — "since
+      # 14:02" after a quiet night read as this afternoon. Public because the
+      # status line says it in its own sentence (SPEC §7.2). A reading built
+      # without a `now` is as of now.
       def clock
-        local = last_at&.in_time_zone(Current.timezone)
-        local && Clock.time(local.hour * 60 + local.min)
+        last_at && Clock.moment(last_at, now: now || Time.current, zone: Current.timezone)
       end
 
       private
@@ -139,7 +142,7 @@ module Beacon
 
         elapsed = now - last_at
         Reading.new(state: state_for(elapsed, sidecar: sidecar), last_at: last_at, sidecar: sidecar,
-                    age_minutes: (elapsed / 60).floor.clamp(0, Float::INFINITY).to_i)
+                    now: now, age_minutes: (elapsed / 60).floor.clamp(0, Float::INFINITY).to_i)
       end
 
       private

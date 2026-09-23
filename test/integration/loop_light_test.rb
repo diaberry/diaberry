@@ -94,6 +94,19 @@ class LoopLightTest < ActionDispatch::IntegrationTest
     assert_select ".chip--loop[data-loop=red]", text: "Loop hasn't run since 2:05 pm"
   end
 
+  test "a light quiet since yesterday names the day everywhere it says the time" do
+    reading_at 1.day.ago
+
+    get diary_path
+
+    assert_select ".avatar-button[aria-label=?]", "Loop hasn't run since 20 Aug, 14:30"
+    assert_select ".status-line", text: /Trio hasn't sent any readings to Diaberry since 20 Aug, 14:30\./
+
+    get profile_path
+
+    assert_select ".chip--loop[data-loop=red]", text: "Loop hasn't run since 20 Aug, 14:30"
+  end
+
   test "the red line renders above the card" do
     reading_at 25.minutes.ago
 

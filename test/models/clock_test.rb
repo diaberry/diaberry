@@ -117,6 +117,43 @@ class ClockTest < ActiveSupport::TestCase
     assert_equal 1439, Clock.minute_of("23:59")
   end
 
+  # ---- a moment, with its day when it was not today (SPEC §7.2) ----------
+
+  NOW = Time.utc(2026, 9, 23, 12, 30) # 14:30 in Oslo
+
+  test "a moment today is the time alone" do
+    at = Time.utc(2026, 9, 23, 12, 2)
+    assert_equal "14:02", Clock.moment(at, now: NOW, zone: "Europe/Oslo", format: "24h")
+    assert_equal "2:02 pm", Clock.moment(at, now: NOW, zone: "Europe/Oslo", format: "12h")
+  end
+
+  test "a moment on an earlier day this year leads with the date" do
+    at = Time.utc(2026, 9, 22, 12, 2)
+    assert_equal "22 Sep, 14:02", Clock.moment(at, now: NOW, zone: "Europe/Oslo", format: "24h")
+    assert_equal "22 Sep, 2:02 pm", Clock.moment(at, now: NOW, zone: "Europe/Oslo", format: "12h")
+
+    january = Time.utc(2026, 1, 30, 22, 0)
+    february = Time.utc(2026, 2, 2, 9, 0)
+    assert_equal "30 Jan, 23:00", Clock.moment(january, now: february, zone: "Europe/Oslo", format: "24h")
+  end
+
+  test "a moment in an earlier year says the year" do
+    at = Time.utc(2025, 12, 31, 20, 15)
+    now = Time.utc(2026, 1, 1, 9, 0)
+    assert_equal "31 Dec 2025, 21:15", Clock.moment(at, now: now, zone: "Europe/Oslo", format: "24h")
+    assert_equal "31 Dec 2025, 9:15 pm", Clock.moment(at, now: now, zone: "Europe/Oslo", format: "12h")
+  end
+
+  # 23:58 and 00:20 in Oslo are 21:58 and 22:20 UTC, one UTC date. The day has
+  # to be the reader's, or the hour after their midnight says no date at all.
+  test "today is the reader's own day, not UTC's" do
+    at = Time.utc(2026, 9, 22, 21, 58)
+    now = Time.utc(2026, 9, 22, 22, 20)
+
+    assert_equal "22 Sep, 23:58", Clock.moment(at, now: now, zone: "Europe/Oslo", format: "24h")
+    assert_equal "21:58", Clock.moment(at, now: now, zone: "UTC", format: "24h")
+  end
+
   # The same rule the migration applied to existing accounts, in SQL.
   test "a new account is offered 24-hour in Europe and 12-hour anywhere else" do
     assert_equal "24h", Clock.guess("Europe/Oslo")

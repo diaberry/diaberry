@@ -63,6 +63,26 @@ module Clock
     # The daily charts' axis, every three hours (SPEC §8.3).
     def hour_labels(format: Current.clock) = (0...24).step(3).map { hour(it, format: format) }
 
+    # A moment the reader has to place, as the red loop light says it (SPEC
+    # §7.2): the time alone when it is today, "22 Sep, 14:02" when it was an
+    # earlier day, and "22 Sep 2025, 14:02" an earlier year. A date rather
+    # than "yesterday", which a page left open past midnight would make
+    # wrong. Today is `now`'s date in `zone` — never UTC's, which puts the
+    # hour after local midnight on the wrong side of it.
+    #
+    # The one place this module writes a date, on purpose: a time with no day
+    # after a quiet night reads as this afternoon. Dates everywhere else are
+    # not a clock's business.
+    def moment(at, now:, zone:, format: Current.clock)
+      local = at.in_time_zone(zone)
+      today = now.in_time_zone(zone).to_date
+      clock = time(local.hour * 60 + local.min, format: format)
+      return clock if local.to_date == today
+
+      date = I18n.l(local.to_date, format: local.year == today.year ? "%-d %b" : "%-d %b %Y")
+      "#{date}, #{clock}"
+    end
+
     # The Therapy schedule editor's list: every half hour, plus every start this
     # schedule already holds, as [label, stored] pairs in the order of the day
     # (SPEC §8.11.3). A stored "07:15" that were not on the list would be
