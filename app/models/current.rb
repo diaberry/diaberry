@@ -24,6 +24,13 @@ class Current < ActiveSupport::CurrentAttributes
     user&.timezone.presence || "UTC"
   end
 
+  # How a time of day is written (SPEC §4.9). Every screen reads 12-hour until
+  # the account can choose; the loop light, the updater line and the Therapy
+  # history still ask `Clock` for 24-hour by name, as they always printed it.
+  def self.clock
+    Clock::H12
+  end
+
   # "Today" is midnight-to-midnight in the user's own timezone (SPEC §4.4).
   def self.today
     Time.current.in_time_zone(timezone).to_date
