@@ -63,10 +63,16 @@ namespace :dev do
                                              day_number: i)
       midnight = zone.parse("#{date.iso8601} 00:00")
       cutoff = date == today ? Time.current : nil
+      # A generated day is 1440 minutes from midnight, and the day the clocks
+      # spring forward has 1380: its last hour is already tomorrow, where it
+      # would sit under the wrong date (SPEC §3.4). Drop it rather than file
+      # it there. The fall-back day keeps its extra hour empty.
+      day_end = zone.parse("#{(date + 1).iso8601} 00:00")
+      past_day = ->(at) { at >= day_end || (cutoff && at > cutoff) }
 
       generated.readings.each do |reading|
         at = midnight + reading.minute.minutes
-        next if cutoff && at > cutoff
+        next if past_day.(at)
         readings << {
           measured_at: at,
           value_mgdl: (reading.mmol * Glucose::Units::MGDL_PER_MMOL).round,
@@ -78,7 +84,7 @@ namespace :dev do
 
       generated.doses.each do |dose|
         at = midnight + dose.minute.minutes
-        next if cutoff && at > cutoff
+        next if past_day.(at)
         treatments << {
           occurred_at: at, day: date,
           kind: dose.kind.to_s,
@@ -92,7 +98,7 @@ namespace :dev do
 
       generated.meals.each do |meal|
         at = midnight + meal[:minute].minutes
-        next if cutoff && at > cutoff
+        next if past_day.(at)
         treatments << {
           occurred_at: at, day: date, kind: "carbs", carbs: meal[:carbs].to_f,
           label: meal[:label], source_uid: "seed-c-#{date.iso8601}-#{meal[:minute]}",
@@ -124,7 +130,7 @@ namespace :dev do
       # rules reads them.
       generated.kit_events.each do |event|
         at = midnight + event.minute.minutes
-        next if cutoff && at > cutoff
+        next if past_day.(at)
         treatments << {
           occurred_at: at, day: date, kind: event.kind, label: event.label,
           source_uid: "seed-k-#{date.iso8601}-#{event.kind}",
@@ -134,7 +140,7 @@ namespace :dev do
 
       generated.basal.each do |segment|
         at = midnight + segment.minute.minutes
-        next if cutoff && at > cutoff
+        next if past_day.(at)
         treatments << {
           occurred_at: at, day: date, kind: "temp_basal",
           rate: segment.rate, duration_min: segment.length.to_f,
@@ -148,7 +154,7 @@ namespace :dev do
       # (SPEC §5.8). Its own numbers on the real thing; a fixture here.
       generated.on_board.each do |sample|
         at = midnight + sample.minute.minutes
-        next if cutoff && at > cutoff
+        next if past_day.(at)
         on_board << {
           sampled_at: at, day: date, iob: sample.iob, basal_iob: sample.basal_iob,
           bolus_iob: sample.bolus_iob, cob: sample.cob, device: "Trio",

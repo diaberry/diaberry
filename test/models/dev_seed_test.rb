@@ -331,6 +331,25 @@ class DevSeedTest < ActiveSupport::TestCase
     assert_equal User, order.last
   end
 
+  # A generated day is 1440 minutes long and the spring-forward day is 1380,
+  # so its last hour belongs to the next date and would be filed under the
+  # wrong one (SPEC §3.4).
+  test "the seed files every row on the date it falls on, across a clock change" do
+    create_user(timezone: "Europe/Oslo")
+    travel_to Time.utc(2026, 3, 31, 12) do
+      run_seed("DAYS" => "4")
+    end
+
+    zone = ActiveSupport::TimeZone["Europe/Oslo"]
+    { GlucoseReading => :measured_at, Treatment => :occurred_at,
+      OnBoardSample => :sampled_at }.each do |model, column|
+      misfiled = model.pluck(column, :day).reject { |at, day| at.in_time_zone(zone).to_date == day }
+      assert_empty misfiled, "#{model.name} rows filed under a date they do not fall on"
+    end
+    assert_operator GlucoseReading.on(Date.new(2026, 3, 29)).count, :<,
+                    GlucoseReading.on(Date.new(2026, 3, 28)).count
+  end
+
   private
 
   def run_seed(env)
