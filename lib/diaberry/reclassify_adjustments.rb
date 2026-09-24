@@ -33,11 +33,11 @@ module Diaberry
       # adjustments must not quietly start rewriting sensor starts, and the
       # reverse.
       def run!(log: nil, kinds: Treatment::ADJUSTMENT_KINDS)
-        timezone = Current.user&.timezone.presence || User.sole_user&.timezone.presence || "UTC"
+        zones = Zones::Timeline.for(Current.user || User.sole_user)
         changed = 0
 
         Treatment.where(kind: "other").in_batches(of: BATCH) do |batch|
-          changed += apply(batch, timezone, kinds)
+          changed += apply(batch, zones, kinds)
           log&.call("reclassified #{changed}")
         end
         changed
@@ -45,8 +45,8 @@ module Diaberry
 
       private
 
-      def apply(batch, timezone, kinds)
-        updates = batch.pluck(:id, :raw).filter_map { |id, raw| wanted(id, raw, timezone, kinds) }
+      def apply(batch, zones, kinds)
+        updates = batch.pluck(:id, :raw).filter_map { |id, raw| wanted(id, raw, zones, kinds) }
         return 0 if updates.empty?
 
         Treatment.transaction do
@@ -58,11 +58,11 @@ module Diaberry
       # Nil unless the mapper now reads this document as something other than
       # what the row says — which for an ordinary sensor-start note is every
       # time, so the comparison is on the fields and not on the mapper's mood.
-      def wanted(id, raw, timezone, kinds)
+      def wanted(id, raw, zones, kinds)
         document = parse(raw)
         return nil if document.blank?
 
-        row = Nightscout::Mapper.treatment(document, timezone: timezone)
+        row = Nightscout::Mapper.treatment(document, zones: zones)
         return nil if row.nil?
 
         attributes = FIELDS.index_with { row[it] }

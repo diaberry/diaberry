@@ -14,7 +14,7 @@ class Charts::BolusBarsTest < ActiveSupport::TestCase
     bolus(minute, units, kind: "smb", label: "SMB").tap { it.automatic = true }
   end
 
-  def bars_for(treatments) = Charts::BolusBars.new(treatments, timezone: "UTC")
+  def bars_for(treatments) = Charts::BolusBars.new(treatments, zones: "UTC")
 
   test "a bar is centred on its dose's minute" do
     bar = bars_for([ bolus(455, 4.0) ]).bars.sole

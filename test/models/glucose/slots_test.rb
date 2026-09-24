@@ -10,7 +10,7 @@ class Glucose::SlotsTest < ActiveSupport::TestCase
     # 23:30 UTC in January is 00:30 in Oslo, the day after.
     store(Time.utc(2026, 1, 16, 23, 30), 140, day: Date.new(2026, 1, 17))
 
-    slots = Glucose::Slots.for([ Date.new(2026, 1, 17) ], timezone: OSLO).slots
+    slots = Glucose::Slots.for([ Date.new(2026, 1, 17) ], zones: OSLO).slots
 
     assert_equal [ 140 ], filled_values(slots)
     assert_equal 1, slots.find { it.any? }.index      # 00:30 local
@@ -24,7 +24,7 @@ class Glucose::SlotsTest < ActiveSupport::TestCase
     store(Time.utc(2026, 3, 29, 0, 30), 100, day: day)   # 01:30 local, UTC+1
     store(Time.utc(2026, 3, 29, 1, 30), 200, day: day)   # 03:30 local, UTC+2
 
-    slots = Glucose::Slots.for([ day ], timezone: OSLO).slots
+    slots = Glucose::Slots.for([ day ], zones: OSLO).slots
 
     assert_equal [ 100 ], slots[3].percentiles.values.uniq   # 01:30–02:00
     assert_equal [ 200 ], slots[7].percentiles.values.uniq   # 03:30–04:00
@@ -36,7 +36,7 @@ class Glucose::SlotsTest < ActiveSupport::TestCase
     store(Time.utc(2026, 10, 25, 0, 30), 100, day: day)  # 02:30 local, still UTC+2
     store(Time.utc(2026, 10, 25, 1, 30), 200, day: day)  # 02:30 local again, UTC+1
 
-    slots = Glucose::Slots.for([ day ], timezone: OSLO).slots
+    slots = Glucose::Slots.for([ day ], zones: OSLO).slots
 
     assert_equal 2, slots[5].count, "both hours fall in the same local slot"
     assert_equal 100, slots[5].p(0)
@@ -51,7 +51,7 @@ class Glucose::SlotsTest < ActiveSupport::TestCase
       store(day.in_time_zone(OSLO).beginning_of_day.utc + minute.minutes, 100 + i, day: day)
     end
 
-    queried = Glucose::Slots.for([ day ], timezone: OSLO).slots
+    queried = Glucose::Slots.for([ day ], zones: OSLO).slots
     in_memory = Glucose::Slots.from_readings(
       minutes.each_with_index.map { |minute, i| { minute: minute, value: 100 + i } }).slots
 
@@ -60,7 +60,7 @@ class Glucose::SlotsTest < ActiveSupport::TestCase
   end
 
   test "no days is no query and no slots" do
-    assert_equal 0, Glucose::Slots.for([], timezone: OSLO).slots.count(&:any?)
+    assert_equal 0, Glucose::Slots.for([], zones: OSLO).slots.count(&:any?)
   end
 
   private

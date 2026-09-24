@@ -15,7 +15,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
                     pct_high: value < 180 ? 0.0 : 100.0, pct_vhigh: 0.0, sensor_pct: 100.0,
                     range_low_mgdl: 70.0, range_high_mgdl: 180.0,
                     hourly: DayStat.hourly_from(readings, low: 70.0, high: 180.0,
-                                                timezone: "UTC"))
+                                                zones: "UTC"))
   end
 
   def sign_in_running(app)

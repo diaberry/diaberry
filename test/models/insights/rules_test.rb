@@ -61,7 +61,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
     Insights::Context.new(
       window: window, dates: window.to_a,
       stats: DayStat.between(window.start_date, window.end_date).to_a,
-      low: LOW, high: HIGH, units: "mmol", timezone: "UTC", previous: previous,
+      low: LOW, high: HIGH, units: "mmol", zones: "UTC", previous: previous,
       previous_stats: previous_stats
     )
   end

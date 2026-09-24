@@ -1,5 +1,5 @@
 namespace :dev do
-  desc "Fill the database with synthetic days so every screen is developable without Nightscout (DAYS=120, RESET=1, SCENARIO=night_fix)"
+  desc "Fill the database with synthetic days so every screen is developable without Nightscout (DAYS=120, RESET=1, SCENARIO=night_fix, TRIP=Tokyo:2026-08-12..2026-08-26)"
   task seed_synthetic: :environment do
     abort "dev:seed_synthetic never runs in production." if Rails.env.production?
 
@@ -43,12 +43,17 @@ namespace :dev do
     clear_seeded_data! if reset
     Tag.seed_library!
     seed_default_mode(user, aid_app)
+    # TRIP=Tokyo:2026-08-12..2026-08-26 files those days in Tokyo time
+    # (SPEC §3.23), so a flight's short and long days are developable. It
+    # changes only which clock each generated day is laid out on; it draws
+    # nothing from the generator, whose stream is pinned (SPEC §12).
+    seed_trip(user, ENV["TRIP"]) if ENV["TRIP"].present?
 
-    zone = ActiveSupport::TimeZone[user.timezone] || Time.zone
-    today = Time.current.in_time_zone(zone).to_date
+    zones = Current.zones
+    today = Current.today
     dates = ((today - (days - 1))..today).to_a
 
-    seed_basal_profile(zone, dates.first)
+    seed_basal_profile(zones, dates.first)
 
     readings = []
     treatments = []
@@ -61,13 +66,15 @@ namespace :dev do
       # counted against.
       generated = Diaberry::SyntheticDay.new(date, index: index, scenario: scenario,
                                              day_number: i)
-      midnight = zone.parse("#{date.iso8601} 00:00")
+      # A generated day is 1440 minutes from the moment the date began, and a
+      # date lasts what the clock made of it (SPEC §4.4): 1380 minutes the day
+      # the clocks spring forward, 17 hours the day of a flight east. What
+      # would fall past its end is already the next date, where it would sit
+      # under the wrong one; it is dropped rather than filed there. A longer
+      # day keeps its extra hours empty, and a date the clock skipped gets
+      # nothing.
+      midnight, day_end = zones.bounds(date)
       cutoff = date == today ? Time.current : nil
-      # A generated day is 1440 minutes from midnight, and the day the clocks
-      # spring forward has 1380: its last hour is already tomorrow, where it
-      # would sit under the wrong date (SPEC §3.4). Drop it rather than file
-      # it there. The fall-back day keeps its extra hour empty.
-      day_end = zone.parse("#{(date + 1).iso8601} 00:00")
       past_day = ->(at) { at >= day_end || (cutoff && at > cutoff) }
 
       generated.readings.each do |reading|
@@ -114,7 +121,7 @@ namespace :dev do
         at = midnight + adjustment.minute.minutes
         next if cutoff && at > cutoff
         treatments << {
-          occurred_at: at, day: at.in_time_zone(zone).to_date,
+          occurred_at: at, day: zones.day_of(at),
           kind: adjustment.kind, label: adjustment.label,
           duration_min: adjustment.duration_min, percentage: adjustment.percentage,
           target_low: adjustment.target_low, target_high: adjustment.target_high,
@@ -180,7 +187,7 @@ namespace :dev do
 
     puts "" unless quiet
     dates.each_with_index do |date, i|
-      DayStat.recompute(date, user: user)
+      DayStat.recompute(date, user: user, zones: zones)
       print "\r  #{i + 1}/#{days} days aggregated" if !quiet && (i % 10).zero?
     end
     puts "" unless quiet
@@ -397,7 +404,26 @@ namespace :dev do
     end
   end
 
-  def seed_basal_profile(zone, from)
+  # "Tokyo:2026-08-12..2026-08-26": arrive at the start of the first date in
+  # Tokyo, home at the start of the second in the home zone (SPEC §3.23). The
+  # place is an IANA identifier or its last part. Replaces any trips there
+  # were, so the seed can be run again with another.
+  def seed_trip(user, spec)
+    match = spec.match(/\A(?<place>[^:]+):(?<from>\d{4}-\d{2}-\d{2})\.\.(?<to>\d{4}-\d{2}-\d{2})\z/)
+    abort "TRIP must look like Tokyo:2026-08-12..2026-08-26." if match.nil?
+
+    wanted = match[:place].strip.tr(" ", "_").downcase
+    zone = TZInfo::Timezone.all_identifiers.find { it.downcase == wanted } ||
+           TZInfo::Timezone.all_identifiers.find { it.split("/").last.downcase == wanted }
+    abort "No time zone is called #{match[:place]}." if zone.nil?
+
+    ZonePeriod.trips.destroy_all
+    ZonePeriod.create!(kind: "trip", zone: zone, city: ZonePeriod.city_for(zone),
+                       starts_at: ActiveSupport::TimeZone[zone].parse("#{match[:from]} 00:00"),
+                       ends_at: ActiveSupport::TimeZone[user.timezone].parse("#{match[:to]} 00:00"))
+  end
+
+  def seed_basal_profile(zones, from)
     schedule = [
       { "minutes" => 0,    "rate" => 0.75 },
       { "minutes" => 180,  "rate" => 0.95 },
@@ -407,7 +433,7 @@ namespace :dev do
       { "minutes" => 1320, "rate" => 0.70 }
     ]
     BasalProfile.find_or_create_by!(source_uid: "seed-profile") do |profile|
-      profile.starts_at = zone.parse("#{from.iso8601} 00:00") - 1.day
+      profile.starts_at = zones.bounds(from).first - 1.day
       profile.schedule = schedule
     end
   end

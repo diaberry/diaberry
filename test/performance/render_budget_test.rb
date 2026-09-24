@@ -199,7 +199,7 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
         # sit at the same UTC minutes, so eleven vectors cover 1,825 days.
         hourly = hourly_cache[jitter] ||= DayStat.hourly_from(
           values.each_with_index.map { |value, i| [ midnight + (i * INTERVAL_MIN).minutes, value ] },
-          low: @user.low_mgdl, high: @user.high_mgdl, timezone: "UTC")
+          low: @user.low_mgdl, high: @user.high_mgdl, zones: "UTC")
         day_stats << {
           day: date, readings_count: values.length, expected_count: READINGS_PER_DAY,
           avg_mgdl: stats.average_mgdl, sd_mgdl: stats.sd_mgdl,

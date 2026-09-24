@@ -95,7 +95,7 @@ module Patterns
     def context
       @context ||= Insights::Context.new(
         window: window, dates: window.to_a, stats: stats, low: user.low_mgdl,
-        high: user.high_mgdl, units: user.units, timezone: user.timezone,
+        high: user.high_mgdl, units: user.units, zones: Zones::Timeline.for(user),
         previous: Glucose::Aggregate.for_window(window.previous, stats: previous_stats),
         previous_stats: previous_stats)
     end

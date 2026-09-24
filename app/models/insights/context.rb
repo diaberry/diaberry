@@ -16,12 +16,12 @@ module Insights
     CHOPPY_CV = 40.0
     GOOD_TIR = Glucose::Aggregate::GOOD_TIR
 
-    attr_reader :window, :dates, :low, :high, :units, :timezone
+    attr_reader :window, :dates, :low, :high, :units, :zones
 
     # `readings` is optional: a caller that already loaded the window's
     # readings in this shape (the report document) hands them over instead of
     # paying for the same 26k-row scan twice.
-    def initialize(window:, dates:, stats:, low:, high:, units:, timezone: Current.timezone,
+    def initialize(window:, dates:, stats:, low:, high:, units:, zones: Current.zones,
                    previous: nil, previous_stats: nil, readings: nil)
       @window = window
       @dates = Array(dates)
@@ -29,7 +29,7 @@ module Insights
       @low = low
       @high = high
       @units = units
-      @timezone = timezone
+      @zones = Zones::Timeline.coerce(zones)
       @previous = previous
       @previous_stats = previous_stats
       @readings = readings
@@ -54,7 +54,7 @@ module Insights
 
     def unit_label = Glucose::Units.label(@units)
 
-    # Every reading in the window as [local minute, day, value]. One query.
+    # Every reading in the window as [clock minute, day, value]. One query.
     def readings
       @readings ||= begin
         return [] if @dates.empty?
@@ -63,8 +63,7 @@ module Insights
         GlucoseReading.where(day: @dates).order(:day, :measured_at)
                       .pluck(:measured_at, :day, :value_mgdl)
                       .map do |at, day, value|
-          local = at.in_time_zone(@timezone)
-          { at: at, minute: local.hour * 60 + local.min, day: day, value: value }
+          { at: at, minute: @zones.clock_minute(at), day: day, value: value }
         end
       end
     end
@@ -152,8 +151,10 @@ module Insights
     # times. SPEC §11.2 is about queries; this is the same idea in Ruby, and it
     # was worth a minute of wall clock on the Patterns page.
     def readings_touching(from, to)
-      first = from.in_time_zone(@timezone).to_date
-      last = to.in_time_zone(@timezone).to_date
+      # The date a moment is filed under only ever moves forward (SPEC §4.4),
+      # so the days between the two ends are the days to slice.
+      first = @zones.day_of(from)
+      last = @zones.day_of(to)
       return day_slice(first, from, to) if first == last
       (first..last).flat_map { day_slice(it, from, to) }
     end
@@ -200,7 +201,7 @@ module Insights
       wanted = Array(times).uniq
       return {} if wanted.empty? || @dates.empty?
 
-      samples = on_board_samples_for(wanted.map { it.in_time_zone(@timezone).to_date }.uniq)
+      samples = on_board_samples_for(wanted.map { @zones.day_of(it) }.uniq)
       wanted.index_with { |at| nearest_iob(samples, at.to_i) }
     end
 
@@ -255,7 +256,7 @@ module Insights
       to = meal[:at] + Thresholds::PREBOLUS_TO_MIN.minutes
       # An hour before the food can be yesterday, so both days are candidates;
       # the predicate is unchanged and decides.
-      candidates = [ boluses_by_day[from.in_time_zone(@timezone).to_date],
+      candidates = [ boluses_by_day[@zones.day_of(from)],
                      boluses_by_day[meal[:day]] ].compact.reduce(:|) || []
       candidates.find do |bolus|
         !bolus[:automatic] && bolus[:units] >= Thresholds::BOLUS_MIN_UNITS &&
@@ -329,7 +330,7 @@ module Insights
     end
 
     def overnight_insulin_for(day)
-      basal = Charts::BasalPath.new(day, timezone: @timezone, profile: profile_for(day),
+      basal = Charts::BasalPath.new(day, zones: @zones, profile: profile_for(day),
                                     temp_basals: temp_basals_touching(day)).segments
       overnight = basal.sum { overlap_units(it) }
       overnight + boluses.select { it[:day] == day && it[:minute] < OVERNIGHT_MINUTES }
@@ -533,7 +534,7 @@ module Insights
     end
 
     def as_hash(row)
-      { at: row.occurred_at, minute: row.minute_of_day(@timezone), day: row.day,
+      { at: row.occurred_at, minute: row.minute_of_day(@zones), day: row.day,
         kind: row.kind, insulin: row.insulin, carbs: row.carbs, rate: row.rate,
         duration_min: row.duration_min, label: row.label, automatic: row.automatic,
         target_low: row.target_low, target_high: row.target_high,

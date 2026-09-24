@@ -9,10 +9,11 @@ class BasalProfile < ApplicationRecord
 
   scope :chronological, -> { order(:starts_at) }
 
-  # The profile in force on a given day.
-  def self.active_on(date, timezone = Current.timezone)
-    cutoff = date.in_time_zone(timezone).end_of_day
-    where(starts_at: ..cutoff).order(starts_at: :desc).first || order(:starts_at).first
+  # The profile in force on a given day: the last one to start before it
+  # ended (SPEC §4.4).
+  def self.active_on(date, zones = Current.zones)
+    cutoff = Zones::Timeline.coerce(zones).bounds(date).last
+    where(starts_at: ...cutoff).order(starts_at: :desc).first || order(:starts_at).first
   end
 
   # Memoized: BasalPath asks rate_at for all 1440 minutes of a day, and the

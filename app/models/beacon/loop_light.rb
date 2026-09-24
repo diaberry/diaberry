@@ -73,13 +73,14 @@ module Beacon
       # has changed colour is never answered from a browser's cache.
       def etag = [ state, age_minutes ]
 
-      # When the source last spoke, in the user's own zone and clock (SPEC
-      # §4.9), with the date in front once that was an earlier day — "since
-      # 14:02" after a quiet night read as this afternoon. Public because the
-      # status line says it in its own sentence (SPEC §7.2). A reading built
-      # without a `now` is as of now.
+      # When the source last spoke, in the zone the user is on now and their
+      # clock (SPEC §4.4, §4.9), with the date in front once that was an
+      # earlier day — "since 14:02" after a quiet night read as this
+      # afternoon. Public because the status line says it in its own sentence
+      # (SPEC §7.2). A reading built without a `now` is as of now.
       def clock
-        last_at && Clock.moment(last_at, now: now || Time.current, zone: Current.timezone)
+        at = now || Time.current
+        last_at && Clock.moment(last_at, now: at, zone: Current.zones.zone_at(at))
       end
 
       private

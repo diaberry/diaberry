@@ -3,9 +3,9 @@ require "test_helper"
 class Nightscout::MapperTest < ActiveSupport::TestCase
   TZ = "Europe/Oslo".freeze
 
-  def reading(document) = Nightscout::Mapper.reading(document, timezone: TZ)
-  def treatment(document) = Nightscout::Mapper.treatment(document, timezone: TZ)
-  def on_board(document) = Nightscout::Mapper.on_board_sample(document, timezone: TZ)
+  def reading(document) = Nightscout::Mapper.reading(document, zones: Zones::Timeline.single(TZ))
+  def treatment(document) = Nightscout::Mapper.treatment(document, zones: Zones::Timeline.single(TZ))
+  def on_board(document) = Nightscout::Mapper.on_board_sample(document, zones: Zones::Timeline.single(TZ))
 
   # The verified shape, trimmed from a real Trio document off the owner's
   # instance (NIGHTSCOUT-DATA.md §4). The forecasts and the free-text `reason`
@@ -460,11 +460,11 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
   test "a reading carries the device that sent it" do
     at = Time.utc(2026, 8, 21, 9, 15)
     row = Nightscout::Mapper.reading({ "sgv" => 126, "date" => (at.to_f * 1000).round,
-                                       "device" => "Dexcom G7" }, timezone: "UTC")
+                                       "device" => "Dexcom G7" }, zones: Zones::Timeline.single("UTC"))
 
     assert_equal "Dexcom G7", row[:device]
     assert_nil Nightscout::Mapper.reading({ "sgv" => 126, "date" => (at.to_f * 1000).round },
-                                          timezone: "UTC")[:device]
+                                          zones: Zones::Timeline.single("UTC"))[:device]
   end
 
   # Trio's `id` is its own field, not Nightscout's `_id`, so Nightscout never
@@ -714,10 +714,10 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
     JSON.parse(Rails.root.join("test/fixtures/files/kit/#{name}.json").read)
   end
 
-  def uid(document) = Nightscout::Mapper.reading(document, timezone: "UTC")[:source_uid]
+  def uid(document) = Nightscout::Mapper.reading(document, zones: Zones::Timeline.single("UTC"))[:source_uid]
 
   def treatment_uid(document)
-    Nightscout::Mapper.treatment(document.dup, timezone: "UTC")[:source_uid]
+    Nightscout::Mapper.treatment(document.dup, zones: Zones::Timeline.single("UTC"))[:source_uid]
   end
 
   def pair(name)

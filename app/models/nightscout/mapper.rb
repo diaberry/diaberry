@@ -39,7 +39,7 @@ module Nightscout
       # so are ones the server has marked invalid — `isValid` is a Nocturne
       # addition that cgm-remote-monitor does not send, so only an explicit
       # false counts (NIGHTSCOUT-DATA.md §3).
-      def reading(document, timezone:)
+      def reading(document, zones:)
         return nil if document["isValid"] == false
 
         sgv = document["sgv"]
@@ -56,7 +56,7 @@ module Nightscout
           # same reading arrives with a different `_id` on each path, and a CGM
           # does not emit two readings in one second (SPEC §5.6).
           source_uid: "sgv-#{at.to_i}",
-          day: at.in_time_zone(timezone).to_date
+          day: zones.day_of(at)
         }
       end
 
@@ -78,7 +78,7 @@ module Nightscout
       # record invalid rather than deleting it in some paths, and a row nobody
       # should draw is better not stored at all — both doors still echo the
       # document they were handed, so the client is none the wiser.
-      def treatment(document, timezone:)
+      def treatment(document, zones:)
         return nil if document["isValid"] == false
 
         at = time_of(document["created_at"] || document["timestamp"] || document["date"])
@@ -90,7 +90,7 @@ module Nightscout
         kind, extra = classify(document)
         {
           occurred_at: at,
-          day: at.in_time_zone(timezone).to_date,
+          day: zones.day_of(at),
           kind: kind,
           insulin: float(document["insulin"]),
           carbs: float(document["carbs"]),
@@ -145,7 +145,7 @@ module Nightscout
       # (NIGHTSCOUT-DATA.md §4). A document carrying no readable IOB at all —
       # a pump-only status, an uploader reporting its battery — is not a
       # sample of zero insulin, so it is skipped.
-      def on_board_sample(document, timezone:)
+      def on_board_sample(document, zones:)
         at = devicestatus_time(document)
         return nil if at.nil?
 
@@ -157,7 +157,7 @@ module Nightscout
 
         {
           sampled_at: at,
-          day: at.in_time_zone(timezone).to_date,
+          day: zones.day_of(at),
           iob: iob,
           # Loop's `IOBStatus` sends `iob` and `basaliob` and no `bolusiob`
           # (NightscoutKit `Models/IOBStatus.swift`). Take the half it sends;

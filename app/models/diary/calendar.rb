@@ -49,7 +49,7 @@ module Diary
     def units = @user&.units || Glucose::Units::MMOL
 
     def minutes_elapsed
-      @minutes_elapsed ||= DayStat.minutes_elapsed(today, @user&.timezone || "UTC")
+      @minutes_elapsed ||= DayStat.minutes_elapsed(today, @user ? Current.zones : "UTC")
     end
   end
 end

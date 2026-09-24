@@ -10,20 +10,19 @@ module Charts
   class NowMarker
     attr_reader :date
 
-    def initialize(date, today: Current.today, timezone: Current.timezone, now: Time.current)
+    def initialize(date, today: Current.today, zones: Current.zones, now: Time.current)
       @date = date
       @today = today
-      @timezone = timezone
+      @zones = Zones::Timeline.coerce(zones)
       @now = now
     end
 
     def today? = @date == @today
 
-    # Minutes since local midnight, or nil on a day that is over.
+    # What the clock says now, or nil on a day that is over.
     def cut_minute
       return nil unless today?
-      local = @now.in_time_zone(@timezone)
-      local.hour * 60 + local.min
+      @zones.clock_minute(@now)
     end
 
     def x

@@ -37,10 +37,7 @@ class Treatment < ApplicationRecord
     end
   end
 
-  def minute_of_day(timezone = Current.timezone)
-    local = occurred_at.in_time_zone(timezone)
-    local.hour * 60 + local.min
-  end
+  def minute_of_day(zones = Current.zones) = Zones::Timeline.coerce(zones).clock_minute(occurred_at)
 
   def bolus? = BOLUS_KINDS.include?(kind)
 

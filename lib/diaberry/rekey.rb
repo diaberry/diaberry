@@ -57,7 +57,7 @@ module Diaberry
         document = raw.is_a?(String) ? JSON.parse(raw) : raw
         return nil if document.blank?
 
-        Nightscout::Mapper.treatment(document, timezone: "UTC")&.fetch(:source_uid)
+        Nightscout::Mapper.treatment(document, zones: Zones::Timeline.single("UTC"))&.fetch(:source_uid)
       rescue JSON::ParserError
         nil
       end

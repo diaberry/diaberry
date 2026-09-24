@@ -31,6 +31,13 @@ class Current < ActiveSupport::CurrentAttributes
 
   def self.zones = super || (self.zones = Zones::Timeline.for(user))
 
+  # A timeline read before the user was known is UTC's; it must not outlive
+  # the user arriving.
+  def user=(value)
+    super
+    self.zones = nil
+  end
+
   # How a time of day is written (SPEC §4.9). A job has no user and gets
   # 12-hour, which is harmless: none of them writes a time anyone reads.
   def self.clock

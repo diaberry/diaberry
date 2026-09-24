@@ -41,7 +41,7 @@ class Insights::TldrTest < ActiveSupport::TestCase
   def context_for(window, now, before, days: 14)
     @context = Insights::Context.new(
       window: window, dates: window.to_a, stats: now, low: LOW, high: HIGH,
-      units: Glucose::Units::MMOL, timezone: "UTC", readings: [],
+      units: Glucose::Units::MMOL, zones: "UTC", readings: [],
       previous: Glucose::Aggregate.new(before, days: days), previous_stats: before)
   end
 

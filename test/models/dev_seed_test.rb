@@ -78,7 +78,7 @@ class DevSeedTest < ActiveSupport::TestCase
     (0..27).flat_map { Diaberry::SyntheticDay.new(Date.new(2026, 8, 1) + it).adjustments }
            .each do |adjustment|
       document = adjustment.document.merge("created_at" => at.iso8601(3))
-      row = Nightscout::Mapper.treatment(document, timezone: "UTC")
+      row = Nightscout::Mapper.treatment(document, zones: Zones::Timeline.single("UTC"))
 
       assert_equal adjustment.kind, row[:kind], adjustment.label
       assert_equal adjustment.label, row[:label]
@@ -350,6 +350,31 @@ class DevSeedTest < ActiveSupport::TestCase
                     GlucoseReading.on(Date.new(2026, 3, 28)).count
   end
 
+  # A trip changes only which clock each generated day is laid out on
+  # (SPEC §3.23). A whole day in Tokyo is the same values in the same order as
+  # the day at home was; had the option drawn a number, every value after it
+  # would differ (the generator is pinned by checksum).
+  test "TRIP= lays the trip's days out in its zone without drawing from the generator" do
+    create_user(timezone: "Europe/Oslo")
+    values = -> { GlucoseReading.order(:measured_at).group_by(&:day).transform_values { it.map(&:value_mgdl) } }
+
+    travel_to Time.utc(2026, 8, 20, 12) do
+      run_seed("DAYS" => "6")
+      at_home = values.call
+      run_seed("DAYS" => "6", "RESET" => "1", "TRIP" => "Tokyo:2026-08-16..2026-08-19")
+      away = values.call
+
+      [ Date.new(2026, 8, 17), Date.new(2026, 8, 18) ].each do |day|
+        assert_equal at_home.fetch(day), away.fetch(day), "#{day} drew differently in Tokyo"
+      end
+      assert_equal Date.new(2026, 8, 17), GlucoseReading.find_by!(measured_at: Time.utc(2026, 8, 16, 15)).day,
+                   "15:00 UTC on the 16th is midnight into the 17th in Tokyo"
+      assert_operator away.fetch(Date.new(2026, 8, 15)).length, :<, at_home.fetch(Date.new(2026, 8, 15)).length,
+                      "the day of the flight east is seventeen hours long"
+      assert Zones::Verify.new(user: User.sole_user).run.clean?
+    end
+  end
+
   private
 
   def run_seed(env)
@@ -357,7 +382,7 @@ class DevSeedTest < ActiveSupport::TestCase
     Rails.application.load_tasks unless Rake::Task.task_defined?("dev:seed_synthetic")
     Rake::Task["dev:seed_synthetic"].reenable
 
-    with_env({ "QUIET" => "1", "TZ" => nil, "THERAPY" => nil, "AID" => nil }.merge(env)) do
+    with_env({ "QUIET" => "1", "TZ" => nil, "THERAPY" => nil, "AID" => nil, "TRIP" => nil, "RESET" => nil }.merge(env)) do
       Rake::Task["dev:seed_synthetic"].invoke
     end
   end

@@ -77,7 +77,7 @@ module Updater
     def updated_line
       return if @updated_at.nil?
 
-      local = @updated_at.in_time_zone(Current.timezone)
+      local = @updated_at.in_time_zone(Current.zones.zone_at(Time.current))
       "Last updated on #{local.strftime('%-d %B %Y')}, " \
         "#{Clock.time(local.hour * 60 + local.min)}"
     end

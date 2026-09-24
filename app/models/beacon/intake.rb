@@ -16,7 +16,7 @@ module Beacon
       @user = user
       @credential = credential
       @now = now
-      @timezone = user&.timezone.presence || "UTC"
+      @zones = Zones::Timeline.for(user)
       @touched_days = Set.new
     end
 
@@ -27,7 +27,7 @@ module Beacon
       echoed = Array.wrap(documents).map do |document|
         document = document.dup
         Nightscout::Mapper.normalize_client_id!(document)
-        row = Nightscout::Mapper.reading(document, timezone: @timezone)
+        row = Nightscout::Mapper.reading(document, zones: @zones)
         rows << row if row
         echo_entry(document, row)
       end
@@ -42,7 +42,7 @@ module Beacon
         document = document.dup
         stamp_the_arrival(document)
         Nightscout::Mapper.normalize_client_id!(document)
-        row = Nightscout::Mapper.treatment(document, timezone: @timezone)
+        row = Nightscout::Mapper.treatment(document, zones: @zones)
         rows << row if row
         echo_treatment(document, row)
       end
@@ -61,7 +61,7 @@ module Beacon
         document["created_at"] = iso(@now) if document["created_at"].blank?
 
         at = Nightscout::Mapper.devicestatus_time(document)
-        row = Nightscout::Mapper.on_board_sample(document, timezone: @timezone)
+        row = Nightscout::Mapper.on_board_sample(document, zones: @zones)
         rows << row if row
         RingBuffer.store(document, recorded_at: at, device: document["device"])
         @credential&.saw_upload!(device: document["device"])
@@ -111,11 +111,11 @@ module Beacon
       case collection
       when :entries
         Nightscout::Mapper.normalize_client_id!(document)
-        entry_uid(document, Nightscout::Mapper.reading(document, timezone: @timezone))
+        entry_uid(document, Nightscout::Mapper.reading(document, zones: @zones))
       when :treatments
         stamp_the_arrival(document)
         Nightscout::Mapper.normalize_client_id!(document)
-        row = Nightscout::Mapper.treatment(document, timezone: @timezone)
+        row = Nightscout::Mapper.treatment(document, zones: @zones)
         row ? row[:source_uid] : document["_id"].presence
       else
         document["_id"].presence || document["identifier"].presence

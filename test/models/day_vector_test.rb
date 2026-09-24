@@ -22,10 +22,10 @@ class DayVectorTest < ActiveSupport::TestCase
     end
   end
 
-  def hourly(skip: [], timezone: "UTC")
-    midnight = DAY.in_time_zone(timezone).beginning_of_day
+  def hourly(skip: [], zones: "UTC")
+    midnight = DAY.in_time_zone(zones).beginning_of_day
     readings = shape(skip: skip).map { |minute, value| [ midnight + minute.minutes, value ] }
-    DayStat.hourly_from(readings, low: LOW, high: HIGH, timezone: timezone)
+    DayStat.hourly_from(readings, low: LOW, high: HIGH, zones: zones)
   end
 
   def vector(hourly, expected_count: 288)
@@ -53,7 +53,7 @@ class DayVectorTest < ActiveSupport::TestCase
     midnight = DAY.in_time_zone("UTC").beginning_of_day
     readings = [ 100, 140, 180 ].each_with_index.map { |v, i| [ midnight + (i * 5).minutes, v ] }
 
-    count, mean, sd, below, above = DayStat.hourly_from(readings, low: LOW, high: HIGH, timezone: "UTC").first
+    count, mean, sd, below, above = DayStat.hourly_from(readings, low: LOW, high: HIGH, zones: "UTC").first
 
     assert_equal 3, count
     assert_in_delta 140.0, mean, 0.001
@@ -114,7 +114,7 @@ class DayVectorTest < ActiveSupport::TestCase
       rng = Diaberry::SeededRandom.new(seed)
       values = Array.new(288) { (40 + rng.next_float * 280).round }
       readings = values.each_with_index.map { |v, i| [ midnight + (i * 5).minutes, v ] }
-      rows = DayStat.hourly_from(readings, low: LOW, high: HIGH, timezone: "UTC")
+      rows = DayStat.hourly_from(readings, low: LOW, high: HIGH, zones: "UTC")
 
       assert_in_delta Glucose::Stats.new(values, low: LOW, high: HIGH).tir,
                       vector(rows).tir(0...24), 1e-9, "seed #{seed}"
@@ -154,7 +154,7 @@ class DayVectorTest < ActiveSupport::TestCase
       midnight = day.in_time_zone("Europe/Oslo").beginning_of_day
       readings = (0...(real_hours * 12)).map { [ midnight + (it * 5).minutes, 120 ] }
 
-      rows = DayStat.hourly_from(readings, low: LOW, high: HIGH, timezone: "Europe/Oslo")
+      rows = DayStat.hourly_from(readings, low: LOW, high: HIGH, zones: "Europe/Oslo")
 
       assert_equal 24, rows.length, "#{day} should still hold 24 entries"
       assert_equal real_hours * 12, rows.sum { it[0] }
@@ -166,7 +166,7 @@ class DayVectorTest < ActiveSupport::TestCase
     midnight = fall_back.in_time_zone("Europe/Oslo").beginning_of_day
     readings = (0...300).map { [ midnight + (it * 5).minutes, 120 ] }
 
-    rows = DayStat.hourly_from(readings, low: LOW, high: HIGH, timezone: "Europe/Oslo")
+    rows = DayStat.hourly_from(readings, low: LOW, high: HIGH, zones: "Europe/Oslo")
 
     assert_equal 24, rows[2][0], "02:00 runs twice on the fall-back day"
 
@@ -174,7 +174,7 @@ class DayVectorTest < ActiveSupport::TestCase
     midnight = spring_forward.in_time_zone("Europe/Oslo").beginning_of_day
     readings = (0...276).map { [ midnight + (it * 5).minutes, 120 ] }
 
-    rows = DayStat.hourly_from(readings, low: LOW, high: HIGH, timezone: "Europe/Oslo")
+    rows = DayStat.hourly_from(readings, low: LOW, high: HIGH, zones: "Europe/Oslo")
 
     assert_equal [ 0, nil, nil, 0, 0 ], rows[2], "02:00 does not exist on the spring-forward day"
   end

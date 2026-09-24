@@ -1,15 +1,15 @@
 module Diaberry
-  # How many minutes a calendar day actually has in a zone: 1440, except the
-  # two DST switch days — 1380 where the clock springs forward, 1500 where it
-  # falls back. Everything that divides by "a day" (sensor expectations, time
-  # in automated, basal totals) divides by this, not by a constant.
+  # How many minutes a date actually lasted: 1440, except the two DST switch
+  # days — 1380 where the clock springs forward, 1500 where it falls back —
+  # and the days around a flight, anything from 0 to about 2,900 (SPEC §4.4).
+  # Everything that divides by "a day" (sensor expectations, time in
+  # automated, basal totals) divides by this, not by a constant, and must
+  # survive a 0.
+  #
+  # The timeline's answer; a zone name is a timeline with one home.
   module DayLength
-    def self.minutes(day, timezone)
-      zone = timezone.is_a?(ActiveSupport::TimeZone) ? timezone : ActiveSupport::TimeZone[timezone.to_s]
-      zone ||= Time.zone
-      start_of_day = day.in_time_zone(zone).beginning_of_day
-      start_of_next = (day + 1).in_time_zone(zone).beginning_of_day
-      ((start_of_next - start_of_day) / 60).round
+    def self.minutes(day, zones = Current.zones)
+      Zones::Timeline.coerce(zones).minutes(day)
     end
   end
 end

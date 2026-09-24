@@ -98,10 +98,7 @@ module Insights
 
       def gap_minutes(episode) = ((episode.rebound_at - episode.nadir[:at]) / 60).round
 
-      def minute_of(at)
-        local = at.in_time_zone(context.timezone)
-        local.hour * 60 + local.min
-      end
+      def minute_of(at) = context.zones.clock_minute(at)
     end
   end
 end

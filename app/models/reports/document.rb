@@ -30,8 +30,7 @@ module Reports
                                   .order(:day, :measured_at)
                                   .pluck(:measured_at, :day, :value_mgdl)
                                   .map do |at, day, value|
-        local = at.in_time_zone(@user.timezone)
-        { minute: local.hour * 60 + local.min, day: day, value: value, at: at }
+        { minute: zones.clock_minute(at), day: day, value: value, at: at }
       end
     end
 
@@ -117,8 +116,7 @@ module Reports
     def profiles
       @profiles ||= stats.select(&:any_readings?).map do |stat|
         Charts::MiniProfile.new(date: stat.day, readings: readings_by_day[stat.day] || [],
-                                low: low, high: high, tir: stat.pct_target,
-                                timezone: @user.timezone)
+                                low: low, high: high, tir: stat.pct_target)
       end
     end
 
@@ -142,17 +140,20 @@ module Reports
     # One query for the whole report; the table holds one row per profile
     # change, so it stays tiny for life.
     def basal_profile_for(date)
-      cutoff = date.in_time_zone(@user.timezone).end_of_day
-      basal_profiles.reverse_each.find { it.starts_at <= cutoff } || basal_profiles.first
+      cutoff = zones.bounds(date).last
+      basal_profiles.reverse_each.find { it.starts_at < cutoff } || basal_profiles.first
     end
 
     private
+
+    # Which clock every moment in the period was on (SPEC §4.4).
+    def zones = @zones ||= Zones::Timeline.for(@user)
 
     def basal_profiles = @basal_profiles ||= BasalProfile.chronological.to_a
 
     def insight_context
       Insights::Context.new(window: window, dates: window.to_a, stats: stats, low: low,
-                            high: high, units: units, timezone: @user.timezone,
+                            high: high, units: units, zones: zones,
                             previous: Glucose::Aggregate.for_window(window.previous),
                             readings: readings)
     end

@@ -456,6 +456,28 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # A trip moves which day and hour every reading is filed and drawn under,
+  # and the page's etag carries the account's `updated_at`: saving one has to
+  # touch it (SPEC §3.23).
+  test "adding a trip turns the day's and the diary's etags over" do
+    seed_day
+
+    etags = [ day_path(@date), root_path ].index_with do |path|
+      get path
+      response.headers["ETag"].tap { get path, headers: { "HTTP_IF_NONE_MATCH" => it } }
+                              .tap { assert_response :not_modified }
+    end
+
+    ZonePeriod.create!(kind: "trip", zone: "Asia/Tokyo", city: "Tokyo",
+                       starts_at: @date.in_time_zone("Asia/Tokyo").beginning_of_day - 2.days,
+                       ends_at: @date.in_time_zone("Europe/Oslo").beginning_of_day + 3.days)
+
+    etags.each do |path, etag|
+      get path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+      assert_response :success, path
+    end
+  end
+
   test "a run with no end time reaches the right edge and says so" do
     seed_day(treatments: [
       adjustment(minute: 1260, duration: nil, indefinite: true, label: "Cruise")

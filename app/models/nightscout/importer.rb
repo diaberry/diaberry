@@ -63,7 +63,9 @@ module Nightscout
     def initialize(connection, client: nil, user: User.sole_user, capabilities: nil)
       @connection = connection
       @user = user
-      @timezone = user&.timezone || "UTC"
+      # Which day each row is filed under (SPEC §3.4, §4.4): the whole
+      # timeline, once for the run, because a backfill crosses every trip.
+      @zones = Zones::Timeline.for(user)
       @client = client || Client.new(url: connection.url, secret: connection.api_secret,
                                      auth_kind: connection.auth_kind)
       @capabilities = capabilities || Capabilities.for(connection, @client)
@@ -88,7 +90,7 @@ module Nightscout
           slice(bulk_entries(from), from: from, to: to) { Mapper.entry_time(it) }
         end
 
-      rows = documents.filter_map { Mapper.reading(it, timezone: @timezone) }
+      rows = documents.filter_map { Mapper.reading(it, zones: @zones) }
       record(rows)
       @readings_imported += GlucoseReading.import(rows)
       documents.length
@@ -102,7 +104,7 @@ module Nightscout
           slice(bulk_treatments(from), from: from, to: to) { Mapper.treatment_time(it) }
         end
 
-      rows = documents.filter_map { Mapper.treatment(it, timezone: @timezone) }
+      rows = documents.filter_map { Mapper.treatment(it, zones: @zones) }
       rows.each { @touched_days << it[:day] }
       @treatments_imported += Treatment.import(rows)
       documents.length
@@ -140,7 +142,7 @@ module Nightscout
       # the unique index: two rows with the same key in one upsert statement is
       # a question about the database's conflict handling that nothing needs
       # to ask.
-      rows = inside.filter_map { Mapper.on_board_sample(it, timezone: @timezone) }
+      rows = inside.filter_map { Mapper.on_board_sample(it, zones: @zones) }
                    .uniq { it[:source_uid] }
       @samples_imported += OnBoardSample.import(rows)
 

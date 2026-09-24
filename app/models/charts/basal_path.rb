@@ -5,8 +5,9 @@ module Charts
   class BasalPath
     # The nominal day, and the day the chart draws (00:00–24:00). The math
     # runs over the day's REAL minute count — 1380 or 1500 on the DST switch
-    # days — so basal_units and time-in-automated stay honest there; only the
-    # drawing clamps to this.
+    # days, anything from 0 up around a flight (SPEC §4.4) — so basal_units
+    # and time-in-automated stay honest there; only the drawing clamps to
+    # this.
     NOMINAL_MINUTES = 1440
 
     Segment = Struct.new(:start_min, :len_min, :rate, keyword_init: true) do
@@ -22,11 +23,11 @@ module Charts
       new(day, **options).segments
     end
 
-    def initialize(day, timezone: Current.timezone, profile: UNSET, temp_basals: UNSET)
+    def initialize(day, zones: Current.zones, profile: UNSET, temp_basals: UNSET)
       @day = day
-      @timezone = timezone
-      @day_minutes = Diaberry::DayLength.minutes(day, timezone)
-      @profile = profile == UNSET ? BasalProfile.active_on(day, timezone) : profile
+      @zones = Zones::Timeline.coerce(zones)
+      @day_minutes = @zones.minutes(day)
+      @profile = profile == UNSET ? BasalProfile.active_on(day, @zones) : profile
       @temp_basals = temp_basals == UNSET ? default_temp_basals : Array(temp_basals)
     end
 
@@ -126,14 +127,15 @@ module Charts
       @profile.rate_at(wall_minute(minute))
     end
 
-    # The schedule speaks wall-clock minutes. On an ordinary day elapsed and
-    # wall time agree; on a DST switch day they drift apart at the transition,
-    # and only the two odd days a year pay for the zone lookups.
+    # The schedule speaks clock minutes; this array is elapsed ones (SPEC
+    # §4.4). On an ordinary day they agree; on a day the clock changed they
+    # drift apart at the change, and only those days pay for the lookups.
     def wall_minute(minute)
-      return minute if @day_minutes == NOMINAL_MINUTES
-      local = midnight + minute.minutes # TimeWithZone arithmetic is DST-aware
-      local.hour * 60 + local.min
+      return minute if steady?
+      @zones.clock_minute(midnight + minute * 60)
     end
+
+    def steady? = @steady.nil? ? (@steady = @day_minutes == NOMINAL_MINUTES && @zones.steady?(@day)) : @steady
 
     def each_covered_minute(treatment)
       start_min = minutes_from_midnight(treatment.occurred_at)
@@ -144,7 +146,7 @@ module Charts
       end
     end
 
-    def midnight = @midnight ||= @day.in_time_zone(@timezone).beginning_of_day
+    def midnight = @midnight ||= @zones.bounds(@day).first
 
     # Negative for a temp basal that began yesterday and runs into this day.
     def minutes_from_midnight(time)

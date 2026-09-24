@@ -21,7 +21,7 @@ class Charts::AdjustmentLaneTest < ActiveSupport::TestCase
   end
 
   def lane(*rows, units: "mmol")
-    Charts::AdjustmentLane.new(DAY, timezone: "UTC", rows: rows.flatten, units: units)
+    Charts::AdjustmentLane.new(DAY, zones: "UTC", rows: rows.flatten, units: units)
   end
 
   # ---- geometry --------------------------------------------------------
@@ -256,7 +256,7 @@ class Charts::AdjustmentLaneTest < ActiveSupport::TestCase
 
   test "what is running now is named only on today, at the cut" do
     subject = lane(adjustment(minute: 600, duration: 240, label: "Charging"))
-    at = ->(minute) { Charts::NowMarker.new(DAY, today: DAY, timezone: "UTC",
+    at = ->(minute) { Charts::NowMarker.new(DAY, today: DAY, zones: "UTC",
                                              now: @midnight + minute.minutes) }
 
     assert_equal "Charging", subject.running_now(at.(700))
@@ -301,7 +301,7 @@ class Charts::AdjustmentLaneTest < ActiveSupport::TestCase
         insulin: 6.0, label: "Meal Bolus", source_uid: "b455" }
     ])
 
-    subject = Charts::AdjustmentLane.new(DAY, timezone: "UTC", units: "mmol")
+    subject = Charts::AdjustmentLane.new(DAY, zones: "UTC", units: "mmol")
 
     # In start order: the standing run began first, then last night's, then
     # this morning's. Everything else on the table is out of reach or not an
@@ -315,7 +315,7 @@ class Charts::AdjustmentLaneTest < ActiveSupport::TestCase
         label: "Future cruise", indefinite: true, source_uid: "future" }
     ])
 
-    assert_not Charts::AdjustmentLane.new(DAY, timezone: "UTC", units: "mmol").any?
+    assert_not Charts::AdjustmentLane.new(DAY, zones: "UTC", units: "mmol").any?
   end
 
   private

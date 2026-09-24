@@ -38,8 +38,8 @@ module Charts
 
     # `carbs:` is the user's preference, not a question about the data: with it
     # off the lane draws insulin alone and says so in its title (SPEC §4.8).
-    def initialize(day, timezone: Current.timezone, samples: nil, carbs: true, marker: nil)
-      @midnight = day.in_time_zone(timezone).beginning_of_day
+    def initialize(day, zones: Current.zones, samples: nil, carbs: true, marker: nil)
+      @midnight = Zones::Timeline.coerce(zones).bounds(day).first
       @carbs = carbs
       @marker = marker
       @rows = samples || self.class.samples_for(day, midnight: @midnight)

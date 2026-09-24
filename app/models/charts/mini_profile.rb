@@ -26,13 +26,12 @@ module Charts
 
     attr_reader :date, :tir
 
-    def initialize(date:, readings:, low:, high:, tir:, timezone: Current.timezone)
+    def initialize(date:, readings:, low:, high:, tir:)
       @date = date
       @readings = readings
       @low = low
       @high = high
       @tir = tir
-      @timezone = timezone
     end
 
     def any? = @readings.any?

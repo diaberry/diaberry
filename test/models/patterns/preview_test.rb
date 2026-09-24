@@ -61,7 +61,7 @@ class Patterns::PreviewTest < ActiveSupport::TestCase
     before = DayStat.between(window.previous.start_date, window.previous.end_date).to_a
     tldr = Insights::Tldr.new(
       Insights::Context.new(window: window, dates: window.to_a, stats: stats,
-                            low: LOW, high: HIGH, units: @user.units, timezone: "UTC",
+                            low: LOW, high: HIGH, units: @user.units, zones: "UTC",
                             previous: Glucose::Aggregate.new(before, days: 14),
                             previous_stats: before))
 

@@ -186,7 +186,8 @@ class Share < ApplicationRecord
     "#{days} #{'day'.pluralize(days)}"
   end
 
-  def on(time) = time&.in_time_zone(Current.timezone)&.strftime("%-d %b %Y")
+  # A date as the person reads it: in the zone they are on now (SPEC §4.4).
+  def on(time) = time&.in_time_zone(Current.zones.zone_at(Time.current))&.strftime("%-d %b %Y")
 
   def photo_is_a_reasonable_image
     return unless photo.attached?

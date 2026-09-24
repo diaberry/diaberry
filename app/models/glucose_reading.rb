@@ -17,11 +17,8 @@ class GlucoseReading < ApplicationRecord
     end
   end
 
-  # Minutes since local midnight, for time-of-day slotting.
-  def minute_of_day(timezone = Current.timezone)
-    local = measured_at.in_time_zone(timezone)
-    local.hour * 60 + local.min
-  end
+  # What the clock said, for time-of-day slotting (SPEC §4.4).
+  def minute_of_day(zones = Current.zones) = Zones::Timeline.coerce(zones).clock_minute(measured_at)
 
   def bucket(low:, high:) = Glucose::Buckets.classify(value_mgdl, low: low, high: high)
 end

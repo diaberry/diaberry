@@ -1,9 +1,10 @@
 module Diaberry
-  # Moves the whole diary to a new timezone (SPEC §3.4, §4.4): a day is
-  # midnight-to-midnight in the user's zone, and `day` is denormalized onto
-  # every reading and treatment at import time — so changing the zone means
-  # rewriting those columns and rebuilding every aggregate. Rare, deliberate,
-  # console-only; the rake task diaberry:timezone is the way in.
+  # Moves the whole diary to a new home timezone (SPEC §3.4, §4.4): `day` is
+  # denormalized onto every reading and treatment at import time, so changing
+  # the zone means rewriting those columns and rebuilding every aggregate.
+  # Rare, deliberate, console-only; the rake task diaberry:timezone is the
+  # way in. Writing `users.timezone` moves the latest home with it (SPEC
+  # §3.23), and the days are filed by the timeline that leaves.
   class TimezoneChange
     BATCH = 5_000
 
@@ -20,6 +21,7 @@ module Diaberry
       return say("Already on #{@timezone}; nothing to do.") if @user.timezone == @timezone
 
       @user.update!(timezone: @timezone)
+      @zones = Zones::Timeline.for(@user)
       rebucket(GlucoseReading, :measured_at)
       rebucket(Treatment, :occurred_at)
       rebucket(OnBoardSample, :sampled_at)
@@ -40,7 +42,7 @@ module Diaberry
       model.in_batches(of: BATCH) do |batch|
         by_new_day = batch.pluck(:id, time_column, :day)
                           .filter_map { |id, at, old_day|
-                            new_day = at.in_time_zone(@zone).to_date
+                            new_day = @zones.day_of(at)
                             [ new_day, id ] unless new_day == old_day
                           }
                           .group_by(&:first)
@@ -59,7 +61,7 @@ module Diaberry
       DayStat.delete_all
       days = (GlucoseReading.distinct.pluck(:day) | Treatment.distinct.pluck(:day)).sort
       days.each_with_index do |day, index|
-        DayStat.recompute(day, user: @user)
+        DayStat.recompute(day, user: @user, zones: @zones)
         say "day_stats: #{index + 1} of #{days.length} rebuilt" if ((index + 1) % 200).zero?
       end
       say "day_stats: #{days.length} days rebuilt."

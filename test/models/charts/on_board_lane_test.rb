@@ -18,7 +18,7 @@ class Charts::OnBoardLaneTest < ActiveSupport::TestCase
   end
 
   def lane(rows, carbs: true)
-    Charts::OnBoardLane.new(DAY, timezone: "UTC", samples: rows, carbs: carbs)
+    Charts::OnBoardLane.new(DAY, zones: "UTC", samples: rows, carbs: carbs)
   end
 
   def ys_of(path) = path.scan(/[ML] [\d.-]+ ([\d.-]+)/).flatten.map(&:to_f)
@@ -185,7 +185,7 @@ class Charts::OnBoardLaneTest < ActiveSupport::TestCase
       { sampled_at: midnight - 3.hours, day: DAY - 1, iob: 9.9, source_uid: "evening" }
     ])
 
-    drawn = Charts::OnBoardLane.new(DAY, timezone: "UTC")
+    drawn = Charts::OnBoardLane.new(DAY, zones: "UTC")
 
     assert_in_delta 3.5, drawn.samples.first[1], 0.0001
   end
@@ -194,31 +194,31 @@ class Charts::OnBoardLaneTest < ActiveSupport::TestCase
     OnBoardSample.import([
       { sampled_at: midnight + 600.minutes, day: DAY, iob: 1.0, source_uid: "a" }
     ])
-    before = Charts::OnBoardLane.new(DAY, timezone: "UTC").etag
+    before = Charts::OnBoardLane.new(DAY, zones: "UTC").etag
 
     # A re-sync that re-upserts the same document changes nothing.
     OnBoardSample.import([
       { sampled_at: midnight + 600.minutes, day: DAY, iob: 1.0, source_uid: "a" }
     ])
-    assert_equal before, Charts::OnBoardLane.new(DAY, timezone: "UTC").etag
+    assert_equal before, Charts::OnBoardLane.new(DAY, zones: "UTC").etag
 
     OnBoardSample.import([
       { sampled_at: midnight + 605.minutes, day: DAY, iob: 1.1, source_uid: "b" }
     ])
-    assert_not_equal before, Charts::OnBoardLane.new(DAY, timezone: "UTC").etag
+    assert_not_equal before, Charts::OnBoardLane.new(DAY, zones: "UTC").etag
   end
 
   test "a day with no samples has an etag of its own" do
-    assert_equal [ 0, nil ], Charts::OnBoardLane.new(DAY, timezone: "UTC").etag
+    assert_equal [ 0, nil ], Charts::OnBoardLane.new(DAY, zones: "UTC").etag
   end
 
   test "now_values drops halves at zero" do
     now = Time.utc(2026, 8, 21, 14, 30)
     travel_to now
-    marker = Charts::NowMarker.new(now.to_date, today: now.to_date, timezone: "UTC")
+    marker = Charts::NowMarker.new(now.to_date, today: now.to_date, zones: "UTC")
 
     lane = ->(iob, cob) do
-      Charts::OnBoardLane.new(now.to_date, timezone: "UTC", marker: marker,
+      Charts::OnBoardLane.new(now.to_date, zones: "UTC", marker: marker,
                               samples: [ [ now - 3.minutes, iob, cob ] ])
     end
 
@@ -228,7 +228,7 @@ class Charts::OnBoardLaneTest < ActiveSupport::TestCase
     assert_equal({ iob: nil, cob: nil }, lane.call(0.0, 0.0).now_values)
 
     # Nothing recent enough to be "now".
-    old = Charts::OnBoardLane.new(now.to_date, timezone: "UTC", marker: marker,
+    old = Charts::OnBoardLane.new(now.to_date, zones: "UTC", marker: marker,
                                   samples: [ [ now - 40.minutes, 4.2, 18.0 ] ])
     assert_equal({ iob: nil, cob: nil }, old.now_values)
   ensure
@@ -237,8 +237,8 @@ class Charts::OnBoardLaneTest < ActiveSupport::TestCase
 
   test "a past day has no now values" do
     day = Date.new(2026, 8, 20)
-    marker = Charts::NowMarker.new(day, today: Date.new(2026, 8, 21), timezone: "UTC")
-    lane = Charts::OnBoardLane.new(day, timezone: "UTC", marker: marker,
+    marker = Charts::NowMarker.new(day, today: Date.new(2026, 8, 21), zones: "UTC")
+    lane = Charts::OnBoardLane.new(day, zones: "UTC", marker: marker,
                                    samples: [ [ day.in_time_zone("UTC").noon, 4.2, 18.0 ] ])
 
     assert_equal({ iob: nil, cob: nil }, lane.now_values)
@@ -248,11 +248,11 @@ class Charts::OnBoardLaneTest < ActiveSupport::TestCase
     day = Date.new(2026, 8, 20)
     midnight = day.in_time_zone("UTC").beginning_of_day
 
-    quiet = Charts::OnBoardLane.new(day, timezone: "UTC",
+    quiet = Charts::OnBoardLane.new(day, zones: "UTC",
                                     samples: [ [ midnight + 1.hour, 0.8, 0.0 ] ])
     assert_in_delta 4.0, quiet.insulin_top, 0.001
 
-    busy = Charts::OnBoardLane.new(day, timezone: "UTC",
+    busy = Charts::OnBoardLane.new(day, zones: "UTC",
                                    samples: [ [ midnight + 1.hour, 6.3, 0.0 ] ])
     assert_in_delta 7.0, busy.insulin_top, 0.001
   end
@@ -261,11 +261,11 @@ class Charts::OnBoardLaneTest < ActiveSupport::TestCase
     day = Date.new(2026, 8, 20)
     midnight = day.in_time_zone("UTC").beginning_of_day
 
-    quiet = Charts::OnBoardLane.new(day, timezone: "UTC",
+    quiet = Charts::OnBoardLane.new(day, zones: "UTC",
                                     samples: [ [ midnight + 1.hour, 1.0, 12.0 ] ])
     assert_in_delta 60.0, quiet.carb_scale, 0.001
 
-    busy = Charts::OnBoardLane.new(day, timezone: "UTC",
+    busy = Charts::OnBoardLane.new(day, zones: "UTC",
                                    samples: [ [ midnight + 1.hour, 1.0, 84.0 ] ])
     assert_in_delta 90.0, busy.carb_scale, 0.001
   end

@@ -47,9 +47,9 @@ module Charts
     # to the far edge even on today, because the now-marker already says where
     # the day has got to and stopping the pill there would say the adjustment
     # stopped.
-    def initialize(day, timezone: Current.timezone, rows: nil, units: nil, marker: nil)
+    def initialize(day, zones: Current.zones, rows: nil, units: nil, marker: nil)
       @day = day
-      @midnight = day.in_time_zone(timezone).beginning_of_day
+      @midnight = Zones::Timeline.coerce(zones).bounds(day).first
       @units = units || Current.user&.units
       @rows = rows || self.class.rows_for(day, midnight: @midnight)
     end

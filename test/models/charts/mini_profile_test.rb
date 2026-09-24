@@ -7,8 +7,7 @@ class Charts::MiniProfileTest < ActiveSupport::TestCase
 
   def profile(pairs, tir: 50.0)
     readings = pairs.map { |minute, value| { minute: minute, value: value } }
-    Charts::MiniProfile.new(date: DAY, readings: readings, low: LOW, high: HIGH, tir: tir,
-                            timezone: "UTC")
+    Charts::MiniProfile.new(date: DAY, readings: readings, low: LOW, high: HIGH, tir: tir)
   end
 
   test "a day with no readings draws nothing" do
@@ -61,7 +60,7 @@ class Charts::MiniProfileTest < ActiveSupport::TestCase
   test "the weekday index puts the day in its own column, Monday first" do
     assert_equal 1, profile([]).weekday_index
     monday = Charts::MiniProfile.new(date: Date.new(2026, 8, 17), readings: [], low: LOW,
-                                     high: HIGH, tir: 0, timezone: "UTC")
+                                     high: HIGH, tir: 0)
     assert_equal 0, monday.weekday_index
   end
 

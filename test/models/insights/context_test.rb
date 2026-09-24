@@ -12,7 +12,7 @@ class Insights::ContextTest < ActiveSupport::TestCase
   def context(**overrides)
     Insights::Context.new(window: @window, dates: @window.to_a,
                           stats: DayStat.between(@window.start_date, @window.end_date).to_a,
-                          low: 70.0, high: 180.0, units: "mmol", timezone: "UTC", **overrides)
+                          low: 70.0, high: 180.0, units: "mmol", zones: "UTC", **overrides)
   end
 
   def seed(day, minute_values)

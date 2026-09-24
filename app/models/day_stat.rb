@@ -21,29 +21,49 @@ class DayStat < ApplicationRecord
 
   # Recompute one day from raw rows. One pass over that day's readings plus
   # its treatments; called after every sync for the days it touched.
-  def self.recompute(day, user: User.sole_user)
-    low  = user&.low_mgdl  || 70.0
-    high = user&.high_mgdl || 180.0
-    timezone = user&.timezone || "UTC"
-
-    readings = GlucoseReading.on(day).chronological.pluck(:measured_at, :value_mgdl)
-    treatments = Treatment.on(day).chronological.to_a
-
-    if readings.empty? && treatments.empty?
+  #
+  # `zones` is the user's timeline; a caller recomputing many days passes it
+  # once rather than reading `zone_periods` again per day.
+  def self.recompute(day, user: User.sole_user, zones: nil)
+    attributes = attributes_for(day, user: user, zones: zones)
+    if attributes.nil?
       find_by(day: day)&.destroy
       return nil
     end
 
+    # Two writers can race to create the same day (a backfill window and a
+    # range-change recompute overlap on it); the unique index on day turns the
+    # loser's insert into RecordNotUnique, and the loser updates instead.
+    begin
+      row = find_or_initialize_by(day: day)
+      row.update!(attributes.except(:day))
+      row
+    rescue ActiveRecord::RecordNotUnique
+      find_by!(day: day).tap { it.update!(attributes.except(:day)) }
+    end
+  end
+
+  # What `recompute` would write for a day, written nowhere: nil when the day
+  # has no rows. `bin/rails zones:verify` compares it with what is stored.
+  def self.attributes_for(day, user: User.sole_user, zones: nil)
+    low  = user&.low_mgdl  || 70.0
+    high = user&.high_mgdl || 180.0
+    zones ||= Zones::Timeline.for(user)
+
+    readings = GlucoseReading.on(day).chronological.pluck(:measured_at, :value_mgdl)
+    treatments = Treatment.on(day).chronological.to_a
+    return nil if readings.empty? && treatments.empty?
+
     values = readings.map(&:last)
     stats = Glucose::Stats.new(values, low: low, high: high)
     interval = detect_interval(readings.map(&:first))
-    minutes = minutes_elapsed(day, timezone)
+    minutes = minutes_elapsed(day, zones)
     expected = [ (minutes / interval.to_f).round, 1 ].max
 
-    basal = Charts::BasalPath.new(day, timezone: timezone,
+    basal = Charts::BasalPath.new(day, zones: zones,
                                   temp_basals: treatments.select { it.kind == "temp_basal" })
 
-    attributes = {
+    {
       day: day,
       readings_count: readings.length,
       expected_count: expected,
@@ -64,19 +84,8 @@ class DayStat < ApplicationRecord
       sensor_pct: [ readings.length * 100.0 / expected, 100.0 ].min,
       range_low_mgdl: low,
       range_high_mgdl: high,
-      hourly: hourly_from(readings, low: low, high: high, timezone: timezone)
+      hourly: hourly_from(readings, low: low, high: high, zones: zones)
     }
-
-    # Two writers can race to create the same day (a backfill window and a
-    # range-change recompute overlap on it); the unique index on day turns the
-    # loser's insert into RecordNotUnique, and the loser updates instead.
-    begin
-      row = find_or_initialize_by(day: day)
-      row.update!(attributes.except(:day))
-      row
-    rescue ActiveRecord::RecordNotUnique
-      find_by!(day: day).tap { it.update!(attributes.except(:day)) }
-    end
   end
 
   # The day vector (SPEC §3.7): 24 entries, one per local hour, each
@@ -87,12 +96,14 @@ class DayStat < ApplicationRecord
   #
   # The edges are `Glucose::Buckets`': below is `< low`, above is `> high`, and
   # `low ≤ v ≤ high` is in range, which is what makes `DayVector#tir` exact.
-  # On the two DST days an hour holds none or twice its readings; that is the
-  # truth of that day and is stored as such.
-  def self.hourly_from(readings, low:, high:, timezone:)
-    zone = ActiveSupport::TimeZone[timezone] || Time.zone
+  # The hour is the clock's, not the day's elapsed hours (SPEC §4.4): on the
+  # two DST days an hour holds none or twice its readings, and a 41-hour day
+  # after a flight west counts seventeen of its hours twice. That is the truth
+  # of that day and is stored as such.
+  def self.hourly_from(readings, low:, high:, zones:)
+    zones = Zones::Timeline.coerce(zones)
     buckets = Array.new(24) { [] }
-    readings.each { |measured_at, value| buckets[measured_at.in_time_zone(zone).hour] << value }
+    readings.each { |measured_at, value| buckets[zones.clock_minute(measured_at) / 60] << value }
 
     buckets.map do |values|
       next [ 0, nil, nil, 0, 0 ] if values.empty?
@@ -107,12 +118,14 @@ class DayStat < ApplicationRecord
   # Today is only partly over, so its expectations are only partly due: sensor
   # wear and time in automated are measured against the minutes that have
   # actually passed (SPEC §4.4). A finished day is measured against the
-  # minutes it really had — 1380 or 1500 on the DST switch days.
-  def self.minutes_elapsed(day, timezone)
-    zone = ActiveSupport::TimeZone[timezone] || Time.zone
-    now = Time.current.in_time_zone(zone)
-    return Diaberry::DayLength.minutes(day, zone) unless now.to_date == day
-    [ ((now - now.beginning_of_day) / 60).round, 1 ].max
+  # minutes it really had — 1380 or 1500 on the DST switch days, and whatever
+  # a flight made of it. A date the clock jumped over has none, and finds no
+  # rows to recompute.
+  def self.minutes_elapsed(day, zones)
+    zones = Zones::Timeline.coerce(zones)
+    now = Time.current
+    return zones.minutes(day) unless zones.day_of(now) == day
+    [ ((now - zones.bounds(day).first) / 60).round, 1 ].max
   end
 
   # The sensor's own cadence, as the median gap between samples. Most CGMs
@@ -127,6 +140,8 @@ class DayStat < ApplicationRecord
   end
 
   def self.automated_pct(basal, treatments, minutes_of_day)
+    return nil unless minutes_of_day.positive?
+
     smbs = treatments.count { it.kind == "smb" }
     return nil if !basal.any_automated? && smbs.zero?
     covered = basal.automated_minutes

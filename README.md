@@ -549,6 +549,19 @@ bin/rails diaberry:recompute_all
 It reads nothing over the network and changes no readings; it only
 rebuilds the daily summaries the diary and the reports are drawn from.
 
+Every reading is filed under a day by the clock you were on at the time.
+To check that every one of them is where that rule puts it, without
+writing anything:
+
+```sh
+bin/rails zones:verify
+```
+
+On a healthy install it ends with *0 rows would move*. The update that
+brought the rule in re-filed one hour a year for the few places whose
+clocks go back at midnight (Santiago, Asunción, Beirut, Cairo, Tehran);
+for everyone else it moved nothing.
+
 ### Leaving the master key behind
 
 Installs made before the single-secret boot keep their encryption keys in

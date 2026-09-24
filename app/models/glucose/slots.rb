@@ -22,8 +22,8 @@ module Glucose
 
     # `dates` is the exact set of days to include — already filtered by hidden
     # tags and by weekday, so the query stays a single bounded range.
-    def self.for(dates, slot_minutes: HALF_HOUR, timezone: Current.timezone, percentiles: PERCENTILES)
-      new(dates, slot_minutes: slot_minutes, timezone: timezone, percentiles: percentiles)
+    def self.for(dates, slot_minutes: HALF_HOUR, zones: Current.zones, percentiles: PERCENTILES)
+      new(dates, slot_minutes: slot_minutes, zones: zones, percentiles: percentiles)
     end
 
     # Built from readings already in memory, so a screen that has fetched the
@@ -34,11 +34,11 @@ module Glucose
       new([], slot_minutes: slot_minutes, percentiles: percentiles, values_by_slot: grouped)
     end
 
-    def initialize(dates, slot_minutes: HALF_HOUR, timezone: Current.timezone,
+    def initialize(dates, slot_minutes: HALF_HOUR, zones: Current.zones,
                    percentiles: PERCENTILES, values_by_slot: nil)
       @dates = Array(dates)
       @slot_minutes = slot_minutes
-      @timezone = timezone
+      @zones = Zones::Timeline.coerce(zones)
       @wanted = percentiles
       @values_by_slot = values_by_slot
     end
@@ -80,25 +80,22 @@ module Glucose
     # SQLite's own work is 8 ms and Ruby's casting is 110 — paid for a number
     # we only want an hour and a minute out of (SPEC §11.2).
     #
-    # The zone is the one thing the Time was doing for us. Rows arrive in
-    # (day, measured_at) order, the covering index's own, so one offset carries
-    # until the clocks change and tzinfo is asked twice a year rather than
-    # 26,000 times — exact across a spring-forward, not merely close.
+    # The clock is the one thing the Time was doing for us. Rows arrive in
+    # (day, measured_at) order, the covering index's own — the same order,
+    # because a filed date only moves forward (SPEC §4.4) — so one offset
+    # carries until the clock changes, and the timeline is asked at each
+    # clock change and each flight rather than 26,000 times. Exact across a
+    # spring-forward, not merely close.
     def values_by_slot
       @values_by_slot ||= begin
         out = Hash.new { |hash, key| hash[key] = [] }
         return out if @dates.empty?
 
-        tzinfo = Time.find_zone!(@timezone).tzinfo
         offset = 0
         offset_until = -Float::INFINITY
 
         epochs_and_values.each do |epoch, value|
-          if epoch >= offset_until
-            period = tzinfo.period_for_utc(Time.at(epoch).utc)
-            offset = period.utc_total_offset
-            offset_until = period.ends_at&.to_i || Float::INFINITY
-          end
+          offset, offset_until = @zones.offset_run(epoch) if epoch >= offset_until
           out[(((epoch + offset) % DAY_SECONDS) / 60) / @slot_minutes] << value
         end
         out

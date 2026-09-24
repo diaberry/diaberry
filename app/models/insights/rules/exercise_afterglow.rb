@@ -84,7 +84,7 @@ module Insights
       # used to cost.
       def midnight(day)
         @midnight ||= {}
-        @midnight[day] ||= day.in_time_zone(context.timezone).beginning_of_day
+        @midnight[day] ||= context.zones.bounds(day).first
       end
 
       def rate_ratio = @rate_ratio ||= (hits.length.to_f / sessions.length) / base

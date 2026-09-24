@@ -12,7 +12,7 @@ class Charts::DayTraceTest < ActiveSupport::TestCase
   end
 
   def trace(readings, units: "mmol")
-    Charts::DayTrace.new(readings, low: LOW, high: HIGH, units: units, timezone: "UTC")
+    Charts::DayTrace.new(readings, low: LOW, high: HIGH, units: units, zones: "UTC")
   end
 
   test "a reading lands at its own minute and value" do
@@ -74,7 +74,7 @@ class Charts::DayTraceTest < ActiveSupport::TestCase
   end
 
   test "the band moves when the range does" do
-    narrow = Charts::DayTrace.new([], low: 90.0, high: 160.0, units: "mmol", timezone: "UTC")
+    narrow = Charts::DayTrace.new([], low: 90.0, high: 160.0, units: "mmol", zones: "UTC")
     wide = trace([])
 
     assert_operator narrow.band_height, :<, wide.band_height
@@ -83,7 +83,7 @@ class Charts::DayTraceTest < ActiveSupport::TestCase
   test "the day is read in the user's own timezone" do
     # 22:30 UTC is 00:30 the next day in Oslo
     subject = Charts::DayTrace.new([ reading(1350, 120) ], low: LOW, high: HIGH,
-                                   units: "mmol", timezone: "Europe/Oslo")
+                                   units: "mmol", zones: "Europe/Oslo")
 
     assert_equal 30, subject.points.sole.minute
   end
@@ -164,7 +164,7 @@ class Charts::DayTraceTest < ActiveSupport::TestCase
   test "a reading above 18 mmol is a caret, not a pinned point" do
     trace = Charts::DayTrace.new(
       [ reading_at(60, 126), reading_at(120, 340), reading_at(180, 40) ],
-      low: 70.0, high: 180.0, units: "mmol", timezone: "UTC"
+      low: 70.0, high: 180.0, units: "mmol", zones: "UTC"
     )
 
     assert_equal 1, trace.points.length, "only the reading inside the scale is plotted"
@@ -181,16 +181,16 @@ class Charts::DayTraceTest < ActiveSupport::TestCase
 
   test "the top label becomes 18+ only when a caret exists" do
     inside = Charts::DayTrace.new([ reading_at(60, 126) ], low: 70.0, high: 180.0,
-                                  units: "mmol", timezone: "UTC")
+                                  units: "mmol", zones: "UTC")
     assert_empty inside.carets
     assert_nil inside.axis_top_label
 
     over = Charts::DayTrace.new([ reading_at(60, 340) ], low: 70.0, high: 180.0,
-                                units: "mmol", timezone: "UTC")
+                                units: "mmol", zones: "UTC")
     assert_equal "18+", over.axis_top_label
 
     mgdl = Charts::DayTrace.new([ reading_at(60, 340) ], low: 70.0, high: 180.0,
-                                units: "mgdl", timezone: "UTC")
+                                units: "mgdl", zones: "UTC")
     assert_equal "324+", mgdl.axis_top_label
   end
 
@@ -208,9 +208,9 @@ class Charts::DayTraceTest < ActiveSupport::TestCase
   # whether there is a pill at all.
   def trace_ending(at, value_mgdl)
     readings = [ GlucoseReading.new(measured_at: at, value_mgdl: value_mgdl, day: at.to_date) ]
-    marker = Charts::NowMarker.new(at.to_date, today: NOW.to_date, timezone: "UTC")
+    marker = Charts::NowMarker.new(at.to_date, today: NOW.to_date, zones: "UTC")
     Charts::DayTrace.new(readings, low: 70.0, high: 180.0, units: "mmol",
-                         timezone: "UTC", marker: marker)
+                         zones: "UTC", marker: marker)
   end
 end
 

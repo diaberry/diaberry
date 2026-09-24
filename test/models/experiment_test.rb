@@ -37,7 +37,7 @@ class ExperimentTest < ActiveSupport::TestCase
                     avg_mgdl: 120.0, sd_mgdl: 20.0, min_mgdl: 60, max_mgdl: 250,
                     pct_vlow: 0.0, pct_low: 0.0, pct_target: 100.0, pct_high: 0.0, pct_vhigh: 0.0,
                     sensor_pct: covered * 100, range_low_mgdl: LOW, range_high_mgdl: HIGH,
-                    hourly: DayStat.hourly_from(readings, low: LOW, high: HIGH, timezone: "UTC"))
+                    hourly: DayStat.hourly_from(readings, low: LOW, high: HIGH, zones: "UTC"))
   end
 
   # A whole run: `before` and `since` values for the watched hours.

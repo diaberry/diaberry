@@ -14,12 +14,13 @@ class ExportController < ApplicationController
 
   def csv
     # Resolved once, not once per row — a five-year export is half a million
-    # rows, and each of these lookups is loop-invariant.
-    zone = ActiveSupport::TimeZone[Current.user.timezone]
+    # rows. Each reading is written in the clock that was on the wall when it
+    # was measured (SPEC §4.4).
+    zones = Current.zones
     stream("csv", "text/csv") do |out|
       out << "date,time,glucose,unit\n"
       each_reading do |reading|
-        local = reading.measured_at.in_time_zone(zone)
+        local = reading.measured_at.in_time_zone(zones.zone_at(reading.measured_at))
         out << "#{local.to_date.iso8601},#{local.strftime('%H:%M')}," \
                "#{Glucose::Units.format(reading.value_mgdl, units: units)},#{unit_label}\n"
       end

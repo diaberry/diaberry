@@ -43,7 +43,7 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
     window = Window.new(end_date: TODAY, days: length, today: TODAY)
     stats = DayStat.between(window.start_date, window.end_date).to_a
     Insights::Context.new(window: window, dates: window.to_a, stats: stats,
-                          low: LOW, high: HIGH, units: "mmol", timezone: "UTC",
+                          low: LOW, high: HIGH, units: "mmol", zones: "UTC",
                           previous: previous, previous_stats: nil)
   end
 

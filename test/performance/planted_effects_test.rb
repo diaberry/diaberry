@@ -88,7 +88,7 @@ class PlantedEffectsTest < ActiveSupport::TestCase
     readings = generated.readings.map do |reading|
       [ midnight + reading.minute.minutes, (reading.mmol * Glucose::Units::MGDL_PER_MMOL).round ]
     end
-    DayStat.hourly_from(readings, low: LOW, high: HIGH, timezone: "UTC")
+    DayStat.hourly_from(readings, low: LOW, high: HIGH, zones: "UTC")
   end
 
   VERDICTS = %i[working flat other coin_toss unclear].freeze

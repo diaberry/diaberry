@@ -25,11 +25,11 @@ module Charts
       def automatic? = automatic
     end
 
-    def initialize(treatments, timezone: Current.timezone)
+    def initialize(treatments, zones: Current.zones)
       doses = treatments.select { it.bolus? && it.insulin.to_f.positive? }
       @manual = doses.reject(&:automatic).sort_by(&:occurred_at)
       @automated = doses.select(&:automatic).sort_by(&:occurred_at)
-      @timezone = timezone
+      @zones = Zones::Timeline.coerce(zones)
     end
 
     def any? = @manual.any? || @automated.any?
@@ -89,9 +89,6 @@ module Charts
       )
     end
 
-    def minute_of(treatment)
-      local = treatment.occurred_at.in_time_zone(@timezone)
-      local.hour * 60 + local.min
-    end
+    def minute_of(treatment) = @zones.clock_minute(treatment.occurred_at)
   end
 end

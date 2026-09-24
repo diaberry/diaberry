@@ -78,6 +78,22 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select "[data-controller~=hour-tooltip][data-hour-tooltip-clock-value=?]", "24h"
   end
 
+  test "adding a trip turns the Patterns etag over" do
+    seed(days_back(14), flat(120))
+    get patterns_path
+
+    get patterns_path
+    etag = response.headers["ETag"]
+    get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :not_modified
+
+    ZonePeriod.create!(kind: "trip", zone: "Asia/Tokyo", city: "Tokyo",
+                       starts_at: 5.days.ago, ends_at: 2.days.ago)
+    get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+
+    assert_response :success
+  end
+
   test "switching the clock turns the Patterns etag over" do
     seed(days_back(14), flat(120))
     # The first visit of the day stamps `patterns_seen_at`, whose date is in

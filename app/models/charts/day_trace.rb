@@ -34,12 +34,12 @@ module Charts
 
     attr_reader :low, :high, :units
 
-    def initialize(readings, low:, high:, units:, timezone: Current.timezone, marker: nil)
+    def initialize(readings, low:, high:, units:, zones: Current.zones, marker: nil)
       @readings = readings
       @low = low
       @high = high
       @units = units
-      @timezone = timezone
+      @zones = Zones::Timeline.coerce(zones)
       @marker = marker
     end
 
@@ -171,8 +171,7 @@ module Charts
         if reading.is_a?(Hash)
           [ reading[:minute], reading[:value] ]
         else
-          local = reading.measured_at.in_time_zone(@timezone)
-          [ local.hour * 60 + local.min, reading.value_mgdl ]
+          [ @zones.clock_minute(reading.measured_at), reading.value_mgdl ]
         end
       end
     end
