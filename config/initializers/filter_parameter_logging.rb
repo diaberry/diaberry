@@ -22,5 +22,8 @@ Rails.application.config.filter_parameters += [
   # The Therapy sheet (SPEC §3.17-§3.20): a basal rate says as much about a
   # person as a glucose reading does, and the line of why they changed it says
   # more. `value` covers the setting and both halves of a logged change.
-  :value, :reason, :why, :steps, :lo, :hi
+  :value, :reason, :why, :steps, :lo, :hi,
+
+  # Where someone was, and when they moved (SPEC §3.23).
+  :city, :zone
 ]

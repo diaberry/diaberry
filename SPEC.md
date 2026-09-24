@@ -85,7 +85,7 @@ units                string   — enum: mmol | mgdl (default mmol)
 clock                string   — enum: 12h | 24h (default 12h, CHECK users_clock_is_known) — how a time of day is written (§4.9)
 low_mgdl             float    — bottom of target range, canonical mg/dL (default 70.0)
 high_mgdl            float    — top of target range, canonical mg/dL (default 180.0)
-timezone             string   — IANA name, e.g. "Europe/Oslo" (captured at onboarding from the browser)
+timezone             string   — IANA name, e.g. "Europe/Oslo" (captured at onboarding from the browser); the current home, mirrored from `zone_periods` (§3.23)
 count_carbs          boolean  — NULL = derive from the data, true/false = the user said so (§4.8)
 webauthn_id          string   — random WebAuthn user handle, generated once
 ```
@@ -518,6 +518,24 @@ unique index on [rule, subject]
 Ignoring a pattern is not deleting it: the rule keeps running, and a thing that is still true in three months says so again. A first ignore lasts `MUTE_DAYS` (90); a second one, pressed after the first has run out, lasts `MUTE_AGAIN_DAYS` (365) — someone who ignores the same thing twice has answered the question. Pressing Ignore on a row that is already gone changes nothing, so the clock cannot be restarted by accident.
 
 Keyed on `(rule, subject)`, because a rule can be about more than one thing: ignoring *You run high in the afternoon* must not silence the same rule when it starts firing about the evenings. `subject` is `""` — not NULL, which would not take part in the unique index — for the rules that can only be about one thing. `PatternMute.active` is `muted_until >= today` (inclusive: an ignore does not lapse on its last day), and `PatternMute.active_keys` hands the engine one hash for all thirteen rules.
+
+### 3.23 `zone_periods` — which clock, when
+
+```
+kind          string, not null — home | trip (CHECK zone_periods_kind_is_known)
+city          string 🔒, not null — the name the person picked, as shown ("Tokyo")
+zone          string 🔒, not null — IANA identifier, validated against TZInfo
+starts_at     datetime — nil only for the first home
+start_minute  integer — the "Around what time?" answer; nil = start of the day
+ends_at       datetime — trips only
+end_minute    integer — trips only; nil = start of the day
+```
+
+- **Homes chain end to end**, ordered by `starts_at`: the first has none, each move starts the next. The latest home is the current one and `users.timezone` **mirrors it** (§3.1) — `User` writes the latest home whenever the column changes (`ZonePeriod.follow_home!`), so code that reads the column (`Clock.guess`, onboarding) keeps working. The account's first home is written with the account; the migration that made the table wrote one for an existing account from `users.timezone`.
+- **Trips lay over the chain.** Before an arrival the home in force applies, from it until the return the trip's zone, then home again. The arrival instant is read **in the trip's zone**, the return **in the home zone** in force then, a move **in the new zone** — each stored resolved, as `starts_at`/`ends_at`; the minutes are kept only to reopen the form as it was entered. Back-to-back trips are allowed and overlapping ones refused; a move can't be dated before the last one. A trip still running at a move's moment ends there.
+- `Zones::Timeline` reads the whole table — a handful of rows for life, and `city`/`zone` are encrypted without determinism, so it could not be queried by value anyway — and answers which day and hour every moment is filed and drawn under (§4.4). `Current.zones` holds it for a request.
+- Every save or delete **touches the user**, because every page's ETag carries `users.updated_at` and every day may have moved, and drops `Current.zones`.
+- Rows only say where the clock was. Stored readings never change: a trip changes which `day` a row is filed under and which hour it is drawn at, so adding, editing or deleting one is safe and reversible.
 
 ---
 

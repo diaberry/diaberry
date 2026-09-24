@@ -19,7 +19,7 @@ module Diaberry
       DeviceStatusDocument, BasalProfile, Question, Appointment, Report,
       Experiment, PatternMute, Therapy::Change, Therapy::Setting,
       Therapy::Preset, Therapy::Sheet, Share, Device, Passkey,
-      NightscoutConnection, RevealLink, UploadCredential, User
+      NightscoutConnection, RevealLink, UploadCredential, ZonePeriod, User
     ].freeze
 
     def self.call

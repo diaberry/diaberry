@@ -38,6 +38,9 @@ class User < ApplicationRecord
 
   before_validation :ensure_webauthn_id
   before_create :refuse_a_second_account
+  # `timezone` is the current home, and `zone_periods` holds the chain of
+  # homes it heads (SPEC §3.1, §3.23): whatever writes one writes the other.
+  after_save :follow_home, if: -> { saved_change_to_timezone? && timezone.present? }
 
   def self.sole_user = first
 
@@ -105,6 +108,11 @@ class User < ApplicationRecord
   def range_label = Glucose::Units.range_label(low_mgdl, high_mgdl, units: units)
 
   private
+
+  def follow_home
+    ZonePeriod.follow_home!(timezone)
+    Current.zones = nil
+  end
 
   def ensure_webauthn_id
     self.webauthn_id ||= WebAuthn.generate_user_id

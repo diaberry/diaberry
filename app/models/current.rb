@@ -24,14 +24,22 @@ class Current < ActiveSupport::CurrentAttributes
     user&.timezone.presence || "UTC"
   end
 
+  # Which clock the person was on, and when (SPEC §4.4): every moment's day
+  # and hour. Read once per request — it is the whole of `zone_periods`, a
+  # handful of rows — and dropped whenever one of them is saved.
+  attribute :zones
+
+  def self.zones = super || (self.zones = Zones::Timeline.for(user))
+
   # How a time of day is written (SPEC §4.9). A job has no user and gets
   # 12-hour, which is harmless: none of them writes a time anyone reads.
   def self.clock
     user&.clock.presence || Clock::H12
   end
 
-  # "Today" is midnight-to-midnight in the user's own timezone (SPEC §4.4).
+  # "Today" is the date the running clock has reached (SPEC §4.4) — which
+  # on the stretch after a clock went back is not the wall's own date.
   def self.today
-    Time.current.in_time_zone(timezone).to_date
+    zones.day_of(Time.current)
   end
 end

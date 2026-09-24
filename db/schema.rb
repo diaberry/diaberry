@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_23_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_24_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -404,6 +404,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_23_120000) do
     t.check_constraint "aid_app IS NULL OR aid_app IN ('trio', 'loop', 'androidaps', 'other')", name: "users_aid_app_is_known"
     t.check_constraint "clock IN ('12h', '24h')", name: "users_clock_is_known"
     t.check_constraint "source_mode IN ('default', 'sidecar')", name: "users_source_mode_is_known"
+  end
+
+  create_table "zone_periods", force: :cascade do |t|
+    t.string "city", null: false
+    t.datetime "created_at", null: false
+    t.integer "end_minute"
+    t.datetime "ends_at"
+    t.string "kind", null: false
+    t.integer "start_minute"
+    t.datetime "starts_at"
+    t.datetime "updated_at", null: false
+    t.string "zone", null: false
+    t.check_constraint "kind IN ('home', 'trip')", name: "zone_periods_kind_is_known"
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
