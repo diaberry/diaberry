@@ -20,6 +20,9 @@
     </div>
   </div>
 
+  <%# The plot and, on a day the clock changed, its marker drawn over it in
+      CSS pixels, so the badge stays round however the chart is stretched. %>
+  <div class="chart-plot">
   <svg class="chart chart--glucose" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::DayTrace::HEIGHT %>"
        preserveAspectRatio="none" role="img" aria-label="Glucose through the day">
     <rect x="46" y="8" width="954" height="196" fill="var(--tint-cool)"/>
@@ -31,7 +34,7 @@
     <rect x="46" y="<%= trace.band_y %>" width="954" height="<%= trace.band_height %>"
           fill="var(--white)"/>
 
-    <% Charts::DayGeometry.grid_lines.each do |x| %>
+    <% Charts::DayGeometry.grid_lines(day).each do |x| %>
       <line x1="<%= x %>" y1="8" x2="<%= x %>" y2="204" stroke="var(--border-hairline)" stroke-width="1"/>
     <% end %>
 
@@ -75,8 +78,12 @@
     <%= render "days/now", marker: marker, y1: 8, y2: 204, pill_y: 14, stale: stale,
           fill: pill&.fill, text: pill_text, note: running %>
   </svg>
+  <%= render "days/jump", jump: day.jump, day: day if day.jump %>
+  </div>
 
   <%= render "days/chart_tip", kind: "glucose" %>
   <%= render "days/adjustment_lane", adjust: adjust if adjust.any? %>
-  <%= render "days/hour_labels" %>
+  <%# An ordinary day keeps the fixed three-hourly labels every other chart
+      uses; a day the clock changed on labels its own (SPEC §8.3). %>
+  <%= day.ordinary? ? render("days/hour_labels") : render("days/day_ticks", day: day) %>
 </div>

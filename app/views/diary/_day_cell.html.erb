@@ -14,6 +14,8 @@
 
   <div class="day-cell__row">
     <span class="day-cell__date"><%= cell.date_label %></span>
+    <%# The desktop grid only: the phone's dots have no room for it (SPEC §8.2). %>
+    <% if cell.flight %><span class="day-cell__flight" title="<%= cell.flight %>">✈&#xFE0E;</span><% end %>
   </div>
 
   <%# The whole row, not just the +, is absent on an untagged day: an empty

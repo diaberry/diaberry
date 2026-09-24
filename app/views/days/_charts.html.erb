@@ -14,7 +14,8 @@
      data-chart-scrub-mmol-value="<%= (!Glucose::Units.mgdl?(trace.units)).to_s %>"
      data-chart-scrub-low-value="<%= trace.low %>"
      data-chart-scrub-high-value="<%= trace.high %>"
-     data-chart-scrub-cut-value="<%= marker.cut_minute || Charts::DayGeometry::MINUTES %>"
+     data-chart-scrub-cut-value="<%= marker.cut_minute || day.length %>"
+     data-chart-scrub-day-value="<%= day.scrub.to_json %>"
      data-chart-scrub-clock-value="<%= Current.clock %>">
 
   <%= render "days/scrub_bar", onboard: onboard.any?, carbs: onboard.carbs?,
@@ -27,13 +28,13 @@
     <span class="day-charts__guide" data-chart-scrub-target="guide" hidden></span>
 
     <%= render "days/glucose_chart", trace: trace, marker: marker, stale: stale,
-          adjust: adjust %>
+          adjust: adjust, day: day %>
     <%# No samples, no lane: never an empty loop chart in front of someone on
         injections, or on a day before Diaberry was installed (SPEC §8.3.4). %>
-    <%= render "days/onboard_chart", onboard: onboard, marker: marker, stale: stale if onboard.any? %>
+    <%= render "days/onboard_chart", onboard: onboard, marker: marker, stale: stale, day: day if onboard.any? %>
     <%# Basal before bolus: the background rate is the floor everything else sits
         on, and the doses read against it (SPEC §8.3). %>
-    <%= render "days/basal_chart", basal: basal, marker: marker, stale: stale %>
-    <%= render "days/bolus_chart", bolus: bolus, marker: marker, stale: stale %>
+    <%= render "days/basal_chart", basal: basal, marker: marker, stale: stale, day: day %>
+    <%= render "days/bolus_chart", bolus: bolus, marker: marker, stale: stale, day: day %>
   </div>
 </div>

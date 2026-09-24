@@ -21,13 +21,22 @@
           <span class="day__title"><%= l @date, format: "%A, %B %-d" %></span>
           <%# A day that is still happening says so, quietly (SPEC §8.3). %>
           <% if @marker.today? %><span class="day__today meta">today</span><% end %>
+          <%# A whole day away: every time on it is that city's (SPEC §8.3).
+              Not on the day of the flight, whose marker says it instead. %>
+          <% if (city = @day.trip_city) %>
+            <span class="day-pill" title="<%= t("zones.day.pill_title", city: city) %>">
+              <%= render "days/clock_glyph" %><%= t("zones.day.pill", city: city) %>
+            </span>
+          <% end %>
         </div>
         <%= render "days/tags", date: @date, tags: @tags, library: @library %>
       </div>
 
-      <% if @trace.any? %>
+      <% if @day.zero? %>
+        <%= render "days/zero_day", day: @day %>
+      <% elsif @trace.any? %>
         <%= render "days/charts", trace: @trace, bolus: @bolus, basal: @basal, adjust: @adjust,
-              onboard: @onboard, marker: @marker, stale: Current.loop_light.stale? %>
+              onboard: @onboard, marker: @marker, day: @day, stale: Current.loop_light.stale? %>
       <% else %>
         <div class="empty-panel">
           <span class="meta">No readings landed on this day.</span>
@@ -36,7 +45,8 @@
     </div>
   </div>
 
-  <%= render "shared/rail", rail: @rail %>
+  <%# A date with no hours has nothing to sum. %>
+  <%= render "shared/rail", rail: @rail unless @day.zero? %>
 </div>
 
 <%= render "days/day_dialog", picker: @picker %>

@@ -11,7 +11,7 @@
   <svg class="chart chart--basal" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::BasalPath::HEIGHT %>"
        preserveAspectRatio="none" role="img" aria-label="<%= basal.note %>">
     <rect x="46" y="8" width="954" height="82" fill="var(--tint-cool)"/>
-    <% Charts::DayGeometry.grid_lines.each do |x| %>
+    <% Charts::DayGeometry.grid_lines(day).each do |x| %>
       <line x1="<%= x %>" y1="8" x2="<%= x %>" y2="90" stroke="var(--border-hairline)" stroke-width="1"/>
     <% end %>
 

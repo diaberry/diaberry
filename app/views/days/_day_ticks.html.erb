@@ -1,0 +1,13 @@
+<%# The hour labels of a day the clock changed on (SPEC §8.3): each where its
+    moment falls on the day's real length, saying what the clock read there,
+    and a small +1 or −1 when the clock was on another date than this one.
+
+    SVG with percentage positions and no viewBox, so the text keeps its size
+    however wide the chart is and needs no inline style (SPEC §6.2). Not
+    `days/hour_labels`: Patterns and the report's AGP share that one, and they
+    keep their twenty-four fixed hours. %>
+<svg class="day-ticks" aria-hidden="true">
+  <% day.ticks.each do |tick| %>
+    <text class="day-ticks__label" x="<%= Charts::DayGeometry.percent(tick.elapsed, day.length) %>%" y="13"><%= tick.label %><% if tick.sup %><tspan class="day-ticks__sup" dx="2" dy="-4"><%= tick.sup %></tspan><title><%= tick.sup_title %></title><% end %></text>
+  <% end %>
+</svg>

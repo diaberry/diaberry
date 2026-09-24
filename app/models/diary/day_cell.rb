@@ -7,11 +7,13 @@ module Diary
     RING_CIRCUMFERENCE = 94.2
     GOOD_TIR = Glucose::Aggregate::GOOD_TIR
 
-    attr_reader :date, :stat, :tags
+    # `flight` is "Flew to Tokyo" on a day the plane left, and nil otherwise.
+    attr_reader :date, :stat, :tags, :flight
 
     def initialize(date:, stat: nil, tags: [], first_in_window: false, today: nil,
-                   minutes_elapsed: nil, units: Glucose::Units::MMOL)
+                   minutes_elapsed: nil, units: Glucose::Units::MMOL, flight: nil)
       @date = date
+      @flight = flight
       @stat = stat
       @tags = tags
       @first_in_window = first_in_window

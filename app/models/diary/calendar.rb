@@ -18,7 +18,7 @@ module Diary
       @day_cells ||= @window.to_a.each_with_index.map do |date, index|
         DayCell.new(date: date, stat: stats[date], tags: tags[date] || [],
                     first_in_window: index.zero?, today: today,
-                    minutes_elapsed: minutes_elapsed, units: units)
+                    minutes_elapsed: minutes_elapsed, units: units, flight: flights[date])
       end
     end
 
@@ -43,6 +43,14 @@ module Diary
     def stats = @stats ||= DayStat.for_window(@window)
 
     def tags = @tags ||= DayTag.names_by_day(@window.dates)
+
+    # "Flew to Tokyo", on the date the plane left, for the desktop grid's ✈
+    # (SPEC §8.2). From the timeline, a handful of rows: no readings read.
+    def flights
+      @flights ||= (@user ? Current.zones.flights : []).to_h do |date, event|
+        [ date, I18n.t(event.home? ? "zones.flew_home" : "zones.flew_to", city: event.after.city) ]
+      end
+    end
 
     def today = @today ||= (@user ? Current.today : Date.current)
 

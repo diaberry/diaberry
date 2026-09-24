@@ -10,24 +10,27 @@ module Charts
   class NowMarker
     attr_reader :date
 
-    def initialize(date, today: Current.today, zones: Current.zones, now: Time.current)
+    # `day:` is the day view's `Zones::Day`: the cut is then the elapsed
+    # minute, on the same axis as everything the day view draws (SPEC §8.3).
+    def initialize(date, today: Current.today, zones: Current.zones, now: Time.current, day: nil)
       @date = date
       @today = today
       @zones = Zones::Timeline.coerce(zones)
       @now = now
+      @day = day
     end
 
     def today? = @date == @today
 
-    # What the clock says now, or nil on a day that is over.
+    # Where now is on the day's axis, or nil on a day that is over.
     def cut_minute
       return nil unless today?
-      @zones.clock_minute(@now)
+      @day ? @day.elapsed(@now).clamp(0, @day.length) : @zones.clock_minute(@now)
     end
 
     def x
       minute = cut_minute
-      minute && DayGeometry.x(minute)
+      minute && DayGeometry.x(minute, @day&.length || DayGeometry::MINUTES)
     end
 
     # The pill sits beside the marker, on whichever side of it has room - late

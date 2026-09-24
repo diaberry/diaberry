@@ -47,30 +47,35 @@ module Charts
     # to the far edge even on today, because the now-marker already says where
     # the day has got to and stopping the pill there would say the adjustment
     # stopped.
+    #
+    # Minutes here are elapsed ones, from the day's first moment, and the lane
+    # is as long as the day was (SPEC §4.4, §8.3); the card writes the clock.
     def initialize(day, zones: Current.zones, rows: nil, units: nil, marker: nil)
       @day = day
-      @midnight = Zones::Timeline.coerce(zones).bounds(day).first
+      @clock = Zones::Timeline.coerce(zones).day(day)
+      @midnight = @clock.first
+      @length = @clock.length
       @units = units || Current.user&.units
-      @rows = rows || self.class.rows_for(day, midnight: @midnight)
+      @rows = rows || self.class.rows_for(day, ending: @clock.last)
     end
 
     # Yesterday and today, because a finite run crosses midnight, plus the one
     # most recent standing adjustment from up to thirty days back. Two days of
     # rows on the `(day, occurred_at)` index and one indexed `LIMIT 1` — well
     # inside SPEC §11's rule against multi-day raw reads.
-    def self.rows_for(day, midnight:)
+    def self.rows_for(day, ending:)
       window = Treatment.adjustments.where(day: (day - 1)..day).chronological.to_a
-      (window + standing(day, midnight)).uniq(&:id)
+      (window + standing(day, ending)).uniq(&:id)
     end
 
     # A run with no end time that began before this day did. Ordered newest
     # first and stopped after one: an older standing adjustment has been
     # superseded by definition, since none of the three apps lets two run at
     # once.
-    def self.standing(day, midnight)
+    def self.standing(day, ending)
       Treatment.adjustments
                .where(indefinite: true, day: (day - LOOKBACK_DAYS)..day)
-               .where(occurred_at: ...(midnight + 1.day))
+               .where(occurred_at: ...ending)
                .order(occurred_at: :desc)
                .limit(1)
                .to_a
@@ -145,7 +150,7 @@ module Charts
       @drawable ||= @rows.filter_map { |treatment|
         start_min = minutes_from_midnight(treatment)
         end_min = end_minute(treatment, start_min)
-        next if end_min <= 0 || start_min >= DayGeometry::MINUTES
+        next if end_min <= 0 || start_min >= @length
         next if end_min <= start_min
 
         [ treatment, start_min, end_min ]
@@ -159,20 +164,20 @@ module Charts
     # now-marker already says where today has got to, and clipping the pill
     # there would say the adjustment stopped.
     def end_minute(treatment, start_min)
-      return DayGeometry::MINUTES if open_ended?(treatment)
+      return @length if open_ended?(treatment)
       start_min + treatment.duration_min.round
     end
 
     def open_ended?(treatment) = treatment.indefinite? || treatment.duration_min.nil?
 
     def pill_for(treatment, start_min, end_min, row)
-      left = start_min.clamp(0, DayGeometry::MINUTES)
-      right = end_min.clamp(0, DayGeometry::MINUTES)
-      x = DayGeometry.x(left)
+      left = start_min.clamp(0, @length)
+      right = end_min.clamp(0, @length)
+      x = DayGeometry.x(left, @length)
 
       Pill.new(
         id: treatment.source_uid,
-        x: x, width: (DayGeometry.x(right) - x).round(1),
+        x: x, width: (DayGeometry.x(right, @length) - x).round(1),
         row: row, y: row * ROW_HEIGHT, height: PILL_HEIGHT, rx: RADIUS,
         family_label: FAMILIES.fetch(treatment.kind, FAMILIES["override"]),
         name: treatment.label.presence || FAMILIES.fetch(treatment.kind),
@@ -189,13 +194,16 @@ module Charts
     # An en dash, and the meridiem printed once when both ends share it — two
     # of them in "5:20 pm – 6:50 pm" is a word the reader does not need twice.
     # The span itself is `Clock`'s (SPEC §4.9).
+    #
+    # The minutes are elapsed ones, so the clock is read off the day: after a
+    # flight the lane's 18:00 is not 18:00 on the wall.
     def when_text(treatment, start_min, end_min)
-      from = start_min.clamp(0, DayGeometry::MINUTES)
+      from = @clock.wall_at(start_min.clamp(0, @length))
       text =
         if open_ended?(treatment)
           "#{Clock.time(from)} onwards"
         else
-          Clock.span(from, end_min)
+          Clock.span(from, @clock.wall_at(end_min))
         end
       start_min.negative? ? "#{text}, from yesterday" : text
     end
@@ -228,7 +236,7 @@ module Charts
     # "1h 30m", "2h", "45m" — never decimal hours. Measured over the part of
     # the run that happened on this day, which is what the pill draws.
     def duration_text(start_min, end_min)
-      minutes = end_min.clamp(0, DayGeometry::MINUTES) - start_min.clamp(0, DayGeometry::MINUTES)
+      minutes = end_min.clamp(0, @length) - start_min.clamp(0, @length)
       clock_duration(minutes)
     end
 

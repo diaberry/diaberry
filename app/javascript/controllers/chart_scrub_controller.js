@@ -8,6 +8,12 @@ import { clock } from "controllers/clock"
 //
 // Every number shown was rendered into the page by the server. This never
 // fetches anything.
+//
+// The plot is as long as the day was (SPEC §4.4, §8.3): 1440 minutes on an
+// ordinary one, 1380 or 1500 when the clocks change, anything around a
+// flight. Minutes here are elapsed ones, from the day's first moment, and
+// the time a card writes is read off the day's segments: what the clock on
+// the wall said, with the date after it when that was not this one.
 const WIDTH = 1000
 const GUTTER = 46
 const PLOT = WIDTH - GUTTER
@@ -21,6 +27,9 @@ const VERY_HIGH_MGDL = 250
 // Past this much of the way across the plot the adjustment card would run off
 // the right edge, so it opens leftwards instead.
 const ADJUST_TIP_FLIP_PCT = 72
+// The jump card hangs centred under its badge, except near either edge, where
+// it opens away from it (the design's tzJumpShift).
+const JUMP_TIP_EDGE_PCT = 12
 const ADJUST_TIP_GAP = 7
 
 export default class extends Controller {
@@ -44,6 +53,10 @@ export default class extends Controller {
     // Where today stops. The plot is a whole day wide, so on today the right of
     // it is a future with nothing in it to read (SPEC §8.3).
     cut: { type: Number, default: MINUTES },
+    // { length, segments: [[elapsed, wall]], dates: { "-1": "1 Jan", … } }:
+    // how long the day was, what the clock read from each elapsed minute on,
+    // and the other dates it might have read (SPEC §8.3).
+    day: { type: Object, default: {} },
     // "12h" or "24h", the account's clock (SPEC §4.9).
     clock: { type: String, default: "12h" }
   }
@@ -56,7 +69,7 @@ export default class extends Controller {
     // The pill wins. While one is hovered the glucose crosshair and readout
     // stay out of the way, because the card explaining the pill is the answer
     // the pointer asked for (Timeline.md §4).
-    if (this.adjustHovered) return this.hide(block)
+    if (this.adjustHovered || this.jumpHovered) return this.hide(block)
 
     const minute = this.minuteAt(event, block)
     if (minute === null) return this.hide(block)
@@ -83,7 +96,7 @@ export default class extends Controller {
     const reading = this.nearestReading(minute)
     if (!reading) return null
     const [at, mgdl] = reading
-    return { minute: at, time: clock(at, this.clockValue), value: `${this.format(mgdl)} ${this.unitValue}`,
+    return { minute: at, time: this.time(at), value: `${this.format(mgdl)} ${this.unitValue}`,
              tone: this.tone(mgdl) }
   }
 
@@ -100,7 +113,7 @@ export default class extends Controller {
       }
     }
     if (!best || distance > BOLUS_REACH) return null
-    return { minute: best[0], time: clock(best[0], this.clockValue),
+    return { minute: best[0], time: this.time(best[0]),
              value: `${best[1].toFixed(2)} U`, tone: "bolus" }
   }
 
@@ -112,7 +125,7 @@ export default class extends Controller {
     )
     if (!segment) return null
     const [start, length, rate] = segment
-    const span = `${clock(start, this.clockValue)} to ${clock(start + length, this.clockValue)}`
+    const span = `${clock(this.wall(start), this.clockValue)} to ${clock(this.wall(start + length), this.clockValue)}`
     return { minute: minute, time: span,
              value: `${rate.toFixed(2)} U/hr`, tone: "basal" }
   }
@@ -125,7 +138,7 @@ export default class extends Controller {
     const at = this.onBoardAt(minute)
     if (!at) return null
 
-    const readout = { minute: minute, time: clock(minute, this.clockValue),
+    const readout = { minute: minute, time: this.time(minute),
                       value: `${this.units(at.iob)} U`, tone: "iob" }
     if (this.carbsValue) readout.second = at.cob === null ? "—" : `${Math.round(at.cob)} g`
     return readout
@@ -202,7 +215,7 @@ export default class extends Controller {
   }
 
   plotX(minute) {
-    return GUTTER + (minute / MINUTES) * PLOT
+    return this.length ? GUTTER + (minute / this.length) * PLOT : GUTTER
   }
 
   plotTop(block, plot) {
@@ -218,8 +231,70 @@ export default class extends Controller {
     if (event.clientY > box.bottom) return null
     const x = ((event.clientX - box.left) / box.width) * WIDTH
     if (x < GUTTER) return null
-    const minute = Math.min(MINUTES - 1, Math.max(0, Math.round(((x - GUTTER) / PLOT) * MINUTES)))
+    const minute = this.minuteFrom(x)
     return minute > this.cutValue ? null : minute
+  }
+
+  // ---- the day's length and its clock ------------------------------------
+
+  get length() {
+    return this.dayValue.length ?? MINUTES
+  }
+
+  minuteFrom(x) {
+    const last = Math.max(0, this.length - 1)
+    return Math.min(last, Math.max(0, Math.round(((x - GUTTER) / PLOT) * this.length)))
+  }
+
+  // Minutes from this date's own midnight on the wall at an elapsed minute:
+  // negative while the clock still read the day before, past 1440 once it
+  // read the next.
+  wall(minute) {
+    const segments = this.dayValue.segments ?? [[0, 0]]
+    let segment = segments[0]
+    for (const candidate of segments) {
+      if (candidate[0] <= minute) segment = candidate
+      else break
+    }
+    return segment[1] + (minute - segment[0])
+  }
+
+  // "9:00 pm · 1 Jan" where the clock was on another date (the design's dclk).
+  time(minute) {
+    const wall = this.wall(minute)
+    const text = clock(((wall % MINUTES) + MINUTES) % MINUTES, this.clockValue)
+    const offset = Math.floor(wall / MINUTES)
+    const date = offset === 0 ? null : this.dayValue.dates?.[offset]
+    return date ? `${text} · ${date}` : text
+  }
+
+  // ---- the jump marker --------------------------------------------------
+
+  // The card was filled by the server; this only places it, and shows the
+  // dashed line under the badge. While it is open the glucose readout keeps
+  // out of the way, the way it does for an adjustment's card.
+  jumpEnter(event) {
+    const block = event.currentTarget.closest(".chart-block")
+    const tip = block?.querySelector("[data-day-jump-tip]")
+    if (!tip) return
+
+    const left = parseFloat(tip.dataset.left)
+    tip.style.left = `${left}%`
+    tip.style.transform = left < JUMP_TIP_EDGE_PCT ? "translateX(-10px)"
+      : left > 100 - JUMP_TIP_EDGE_PCT ? "translateX(calc(-100% + 10px))" : "translateX(-50%)"
+    tip.hidden = false
+    block.querySelector("[data-day-jump-line]")?.removeAttribute("hidden")
+
+    this.jumpHovered = true
+    this.hide(block)
+  }
+
+  jumpLeave(event) {
+    const block = event.currentTarget.closest(".chart-block")
+    const tip = block?.querySelector("[data-day-jump-tip]")
+    if (tip) tip.hidden = true
+    block?.querySelector("[data-day-jump-line]")?.setAttribute("hidden", "")
+    this.jumpHovered = false
   }
 
   // ---- the adjustments lane ---------------------------------------------
@@ -311,7 +386,7 @@ export default class extends Controller {
     const x = ((point.clientX - box.left) / box.width) * WIDTH
     if (x < GUTTER) return this.clear()
 
-    const minute = Math.min(MINUTES - 1, Math.max(0, Math.round(((x - GUTTER) / PLOT) * MINUTES)))
+    const minute = this.minuteFrom(x)
     if (minute > this.cutValue) return this.clear()
 
     const reading = this.nearestReading(minute)
@@ -329,14 +404,14 @@ export default class extends Controller {
 
   show(reading, minute) {
     const [readingMinute, mgdl] = reading
-    const left = `${((GUTTER + (readingMinute / MINUTES) * PLOT) / WIDTH) * 100}%`
+    const left = `${(this.plotX(readingMinute) / WIDTH) * 100}%`
 
     this.guideTarget.hidden = false
     this.guideTarget.style.left = left
     if (this.hasHintTarget) this.hintTarget.hidden = true
 
     this.barTarget.hidden = false
-    this.timeTarget.textContent = clock(readingMinute, this.clockValue)
+    this.timeTarget.textContent = this.time(readingMinute)
     this.glucoseTarget.textContent = this.format(mgdl)
     this.bolusReadoutTarget.textContent = this.bolusNear(minute)
     this.basalReadoutTarget.textContent = this.basalAt(minute)

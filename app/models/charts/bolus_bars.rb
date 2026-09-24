@@ -25,11 +25,14 @@ module Charts
       def automatic? = automatic
     end
 
-    def initialize(treatments, zones: Current.zones)
+    # `day:` places the bars at elapsed minutes across the day's real length,
+    # as `DayTrace` does (SPEC §8.3).
+    def initialize(treatments, zones: Current.zones, day: nil)
       doses = treatments.select { it.bolus? && it.insulin.to_f.positive? }
       @manual = doses.reject(&:automatic).sort_by(&:occurred_at)
       @automated = doses.select(&:automatic).sort_by(&:occurred_at)
       @zones = Zones::Timeline.coerce(zones)
+      @day = day
     end
 
     def any? = @manual.any? || @automated.any?
@@ -77,7 +80,7 @@ module Charts
       height = [ MIN_HEIGHT, treatment.insulin.to_f / scale * FULL_HEIGHT ].max.round(1)
       width = automatic ? AUTO_BAR_WIDTH : BAR_WIDTH
       Bar.new(
-        x: (DayGeometry.x(minute) - width / 2.0).round(1),
+        x: (DayGeometry.x(minute, @day&.length || DayGeometry::MINUTES) - width / 2.0).round(1),
         y: (BASELINE - height).round(1),
         width: width,
         height: height,
@@ -89,6 +92,6 @@ module Charts
       )
     end
 
-    def minute_of(treatment) = @zones.clock_minute(treatment.occurred_at)
+    def minute_of(treatment) = @day ? @day.elapsed(treatment.occurred_at) : @zones.clock_minute(treatment.occurred_at)
   end
 end

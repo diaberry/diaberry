@@ -1,0 +1,13 @@
+<%# A date the clock jumped over, crossing the date line eastward (SPEC §8.3).
+    Nothing is filed under it, because no moment was ever on it; the readings
+    are on the dates either side, and the two buttons go there. %>
+<div class="zero-day">
+  <span class="zero-day__title"><%= day.zero_title %></span>
+  <span class="zero-day__text"><%= day.zero_text %></span>
+  <div class="zero-day__steps">
+    <%= link_to "‹ #{l day.previous_date, format: "%-d %b"}", day_path(day.previous_date, window_params),
+          class: "zero-day__step" %>
+    <%= link_to "#{l day.next_date, format: "%-d %b"} ›", day_path(day.next_date, window_params),
+          class: "zero-day__step" %>
+  </div>
+</div>

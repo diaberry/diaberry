@@ -23,7 +23,7 @@
   <svg class="chart chart--onboard" viewBox="0 0 <%= Charts::DayGeometry::WIDTH %> <%= Charts::OnBoardLane::HEIGHT %>"
        preserveAspectRatio="none" role="img" aria-label="<%= onboard.title %>">
     <rect x="46" y="8" width="954" height="84" fill="var(--tint-cool)"/>
-    <% Charts::DayGeometry.grid_lines.each do |x| %>
+    <% Charts::DayGeometry.grid_lines(day).each do |x| %>
       <line x1="<%= x %>" y1="8" x2="<%= x %>" y2="92" stroke="var(--border-hairline)" stroke-width="1"/>
     <% end %>
 

@@ -38,20 +38,24 @@ module Charts
 
     # `carbs:` is the user's preference, not a question about the data: with it
     # off the lane draws insulin alone and says so in its title (SPEC §4.8).
+    #
+    # The lane runs from the day's first moment to its last, however long the
+    # clock made it (SPEC §4.4, §8.3): minutes here are elapsed ones.
     def initialize(day, zones: Current.zones, samples: nil, carbs: true, marker: nil)
-      @midnight = Zones::Timeline.coerce(zones).bounds(day).first
+      @midnight, ending = Zones::Timeline.coerce(zones).bounds(day)
+      @length = ((ending - @midnight) / 60).round
       @carbs = carbs
       @marker = marker
-      @rows = samples || self.class.samples_for(day, midnight: @midnight)
+      @rows = samples || self.class.samples_for(day, midnight: @midnight, ending: ending)
     end
 
     # The 00:00 grid point needs a neighbour, and its nearest is the last
     # sample of the day before — so the tail of yesterday is read too, bounded
     # by the gap the lane would refuse to draw across anyway. Still one day's
     # worth of rows on one index, so §11.2 holds.
-    def self.samples_for(day, midnight:)
+    def self.samples_for(day, midnight:, ending:)
       OnBoardSample.where(day: (day - 1)..day)
-                   .where(sampled_at: (midnight - GAP_MIN.minutes)..(midnight + 1.day))
+                   .where(sampled_at: (midnight - GAP_MIN.minutes)..ending)
                    .chronological
                    .pluck(:sampled_at, :iob, :cob)
     end
@@ -88,7 +92,7 @@ module Charts
       { iob: (iob if iob.to_f.positive?), cob: (cob if cob.to_f.positive?) }
     end
 
-    def minutes = @minutes ||= (0..DayGeometry::MINUTES).step(STEP_MIN).to_a
+    def minutes = @minutes ||= (0..@length).step(STEP_MIN).to_a
 
     def insulin_series = resampled.map { it&.first }
 
@@ -121,8 +125,8 @@ module Charts
       runs(carb_series).map { |run|
         first = run.first.first
         last = run.last.first
-        "#{trace(run) { carb_y(it) }} L #{DayGeometry.x(last)} #{zero_y} " \
-          "L #{DayGeometry.x(first)} #{zero_y} Z"
+        "#{trace(run) { carb_y(it) }} L #{x(last)} #{zero_y} " \
+          "L #{x(first)} #{zero_y} Z"
       }.join(" ")
     end
 
@@ -209,8 +213,10 @@ module Charts
 
     def trace(run)
       run.each_with_index.map { |(minute, value), index|
-        "#{index.zero? ? 'M' : 'L'} #{DayGeometry.x(minute)} #{yield(value)}"
+        "#{index.zero? ? 'M' : 'L'} #{x(minute)} #{yield(value)}"
       }.join(" ")
     end
+
+    def x(minute) = DayGeometry.x(minute, @length)
   end
 end

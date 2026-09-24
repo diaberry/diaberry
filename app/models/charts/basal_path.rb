@@ -23,10 +23,13 @@ module Charts
       new(day, **options).segments
     end
 
-    def initialize(day, zones: Current.zones, profile: UNSET, temp_basals: UNSET)
+    # `real_length:` draws across the day's real length, as the day view does
+    # (SPEC §8.3); the report's pages keep the nominal 24 hours.
+    def initialize(day, zones: Current.zones, profile: UNSET, temp_basals: UNSET, real_length: false)
       @day = day
       @zones = Zones::Timeline.coerce(zones)
       @day_minutes = @zones.minutes(day)
+      @axis = real_length ? @day_minutes : NOMINAL_MINUTES
       @profile = profile == UNSET ? BasalProfile.active_on(day, @zones) : profile
       @temp_basals = temp_basals == UNSET ? default_temp_basals : Array(temp_basals)
     end
@@ -66,14 +69,14 @@ module Charts
 
     def y(rate) = (BASELINE - [ rate / scale, 1.0 ].min * FULL_HEIGHT).round(1)
 
-    # A step line: hold each rate across its own span, then jump. The chart's
-    # axis is the nominal 00:00–24:00, so a fall-back day's extra hour draws
-    # compressed against the right edge rather than past it.
+    # A step line: hold each rate across its own span, then jump. On a report
+    # page the axis is the nominal 00:00–24:00, so a fall-back day's extra
+    # hour draws compressed against the right edge rather than past it.
     def step_path
       return "" if segments.empty?
       segments.each_with_index.map { |segment, index|
-        x0 = DayGeometry.x([ segment.start_min, NOMINAL_MINUTES ].min)
-        x1 = DayGeometry.x([ segment.end_min, NOMINAL_MINUTES ].min)
+        x0 = DayGeometry.x([ segment.start_min, @axis ].min, @axis)
+        x1 = DayGeometry.x([ segment.end_min, @axis ].min, @axis)
         level = y(segment.rate)
         "#{index.zero? ? 'M' : 'L'} #{x0} #{level} L #{x1} #{level}"
       }.join(" ")
@@ -153,7 +156,10 @@ module Charts
       ((time - midnight) / 60).floor
     end
 
+    # A date the clock jumped over has no minutes and no segments (SPEC §4.4).
     def encode(rates)
+      return [] if rates.empty?
+
       out = []
       start = 0
       rates.each_with_index do |rate, i|

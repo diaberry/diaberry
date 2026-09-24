@@ -447,3 +447,49 @@ en:
         counter:
           one: "%{m} day was fully covered."
           other: "%{m} days were fully covered."
+
+  # What the day view says about a day the clock changed on (SPEC §8.3),
+  # verbatim from the time zone design. Built from these and nothing else.
+  zones:
+    day:
+      kind:
+        flight: "Travel"
+        home: "Back home"
+        move: "Moved"
+        summer: "Summer time"
+        winter: "Winter time"
+      title:
+        place: "%{city} time from here"
+        summer: "Summer time starts"
+        winter: "Summer time ends"
+      when: "%{from} became %{to}"
+      when_before: "%{from} became %{to} the day before"
+      when_on: "%{from} became %{to} on %{date}"
+      midnight: "Midnight"
+      rows:
+        clocks: "Clocks"
+        forward: "forward %{shift}"
+        back: "back %{shift}"
+        length: "This day"
+        hours: "%{hours} hours"
+        before: "Before"
+        before_value: "%{city} time"
+        skipped: "Skipped"
+        next: "Next"
+        next_value: "%{date} starts here"
+        started: "Started"
+        started_value: "At the jump"
+        date: "Date"
+        date_value: "Stays %{date} until midnight"
+      shift:
+        hours: "%{h} h"
+        minutes: "%{m} min"
+        both: "%{h} h %{m} min"
+      tick_after: "The next date, local time"
+      tick_before: "The date before, local time"
+      zero_title: "You skipped %{date}"
+      zero_text: "You crossed the date line, so your clock went from %{previous} straight to %{next}. All your readings are there, on those two days."
+      pill: "%{city} time"
+      pill_title: "You were in %{city} this day. Times are %{city} time."
+    flew_to: "Flew to %{city}"
+    flew_home: "Flew home to %{city}"

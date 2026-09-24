@@ -94,11 +94,20 @@ module Zones
       end
     end
 
+    # A place the clock changed: a flight or a move (a stretch edge between
+    # two zones), for the diary's plane and the day view's marker.
+    Event = Data.define(:at, :before, :after) do
+      def flight? = before.kind == :trip || after.kind == :trip
+      def home? = after.kind == :home
+    end
+
     attr_reader :stretches, :holds
 
     def initialize(homes:, trips: [])
       @stretches = build_stretches(homes, trips)
       @starts = @stretches.map { it.from || -Float::INFINITY }
+      @pieces = offset_pieces
+      @piece_starts = @pieces.map(&:first)
       @holds = build_holds
       @hold_starts = @holds.map(&:from)
       @fast = @stretches.one? && @holds.empty?
@@ -177,6 +186,34 @@ module Zones
       offset_run(first.to_i).last >= last.to_i
     end
 
+    # The whole date, drawn: its segments, its jump, its ticks (SPEC §8.3).
+    def day(date) = Day.new(self, date)
+
+    # Every offset change from `from` to `to`, both ends included, as
+    # `[epoch, offset_before, offset_after]` in seconds.
+    def changes_between(from, to)
+      first = [ @piece_starts.bsearch_index { it >= from } || @pieces.length, 1 ].max
+      (first...@pieces.length).take_while { @pieces[it].first <= to }
+                              .map { [ @pieces[it].first, @pieces[it - 1].last, @pieces[it].last ] }
+    end
+
+    # The edge between two stretches on different clocks at `epoch`, or nil.
+    def event_at(epoch)
+      index = @starts.index(epoch)
+      return nil if index.nil? || index.zero?
+
+      before, after = @stretches[index - 1], @stretches[index]
+      Event.new(at: epoch, before: before, after: after) unless before.zone.tzinfo.name == after.zone.tzinfo.name
+    end
+
+    # Flights, by the date the clock before them showed as the plane left
+    # (the diary's ✈, SPEC §8.2).
+    def flights
+      @flights ||= @starts.drop(1).filter_map { |epoch| event_at(epoch) }.select(&:flight?).map do |event|
+        [ Time.at(event.at - 1).in_time_zone(event.before.zone).to_date, event ]
+      end
+    end
+
     private
 
     def hold_at(epoch)
@@ -230,7 +267,7 @@ module Zones
     # up with the date it had shown. Only those that cross a midnight are
     # kept: a clock going back from 03:00 to 02:00 changes no date.
     def build_holds
-      pieces = offset_pieces
+      pieces = @pieces
       holds = []
       reached = nil
       pieces.each_with_index do |(start, offset), index|

@@ -9,12 +9,18 @@ class DaysController < ApplicationController
     treatments = Treatment.on(@date).chronological.to_a
     units = Current.user.units
 
+    # The date as the clock made it (SPEC §4.4, §8.3): 23 or 25 hours when the
+    # clocks change, anything around a flight, and none at all on a date the
+    # clock jumped over. Every chart below draws across its real length.
+    @day = Current.zones.day(@date)
+
     # Today ends at now: the charts are drawn across a whole day, and the part
     # of it that has not happened yet is not data (SPEC §8.3).
-    @marker = Charts::NowMarker.new(@date)
+    @marker = Charts::NowMarker.new(@date, day: @day)
 
-    @bolus = Charts::BolusBars.new(treatments)
-    @basal = Charts::BasalPath.new(@date, temp_basals: treatments.select { it.kind == "temp_basal" })
+    @bolus = Charts::BolusBars.new(treatments, day: @day)
+    @basal = Charts::BasalPath.new(@date, temp_basals: treatments.select { it.kind == "temp_basal" },
+                                   real_length: true)
     # What the loop said was on board, its own numbers (SPEC §5.8). Reads the
     # tail of yesterday too, so the 00:00 grid point has a neighbour. Still a
     # single day's worth of rows on one index, so it stays inside §11's rule
@@ -26,7 +32,8 @@ class DaysController < ApplicationController
     # above it, so §11's rule holds.
     @adjust = Charts::AdjustmentLane.new(@date, units: units, marker: @marker)
     @trace = Charts::DayTrace.new(readings, low: Current.user.low_mgdl,
-                                  high: Current.user.high_mgdl, units: units, marker: @marker)
+                                  high: Current.user.high_mgdl, units: units, marker: @marker,
+                                  day: @day)
     @rail = Rail.new(Glucose::Aggregate.new([ @stat ].compact, days: 1), units: units,
                      insulin_label: "Insulin", carbs_label: "Carbs",
                      low: Current.user.low_mgdl, high: Current.user.high_mgdl)

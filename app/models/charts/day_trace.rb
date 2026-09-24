@@ -34,13 +34,18 @@ module Charts
 
     attr_reader :low, :high, :units
 
-    def initialize(readings, low:, high:, units:, zones: Current.zones, marker: nil)
+    # `day:` is the day view's `Zones::Day`: with it the dots sit at the
+    # elapsed minute, across the day's real length (SPEC §8.3). Without it —
+    # the report's pages — they sit at the clock minute on a 24-hour axis.
+    def initialize(readings, low:, high:, units:, zones: Current.zones, marker: nil, day: nil)
       @readings = readings
       @low = low
       @high = high
       @units = units
       @zones = Zones::Timeline.coerce(zones)
       @marker = marker
+      @day = day
+      @length = day&.length || DayGeometry::MINUTES
     end
 
     def points
@@ -48,7 +53,7 @@ module Charts
         next nil unless value.between?(V_MIN_MGDL, V_MAX_MGDL)
 
         Point.new(
-          x: DayGeometry.x(minute),
+          x: DayGeometry.x(minute, @length),
           y: y(value),
           fill: fill_for(value),
           minute: minute,
@@ -65,7 +70,7 @@ module Charts
       @carets ||= minute_values.filter_map do |minute, value|
         next nil if value.between?(V_MIN_MGDL, V_MAX_MGDL)
 
-        { x: DayGeometry.x(minute), edge: value > V_MAX_MGDL ? :top : :bottom,
+        { x: DayGeometry.x(minute, @length), edge: value > V_MAX_MGDL ? :top : :bottom,
           fill: fill_for(value) }
       end
     end
@@ -167,9 +172,11 @@ module Charts
     # {minute:, value:} hashes, whose minute is already localized — reuse it
     # rather than paying for thousands of zone conversions per report.
     def minute_values
-      @readings.map do |reading|
+      @minute_values ||= @readings.map do |reading|
         if reading.is_a?(Hash)
           [ reading[:minute], reading[:value] ]
+        elsif @day
+          [ @day.elapsed(reading.measured_at), reading.value_mgdl ]
         else
           [ @zones.clock_minute(reading.measured_at), reading.value_mgdl ]
         end
