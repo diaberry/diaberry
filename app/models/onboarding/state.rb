@@ -23,6 +23,7 @@ module Onboarding
       name photo_signed_id dob_day dob_month dob_year dx_day dx_month dx_year
       units clock low_mgdl high_mgdl nightscout_url nightscout_secret nightscout_auth_kind
       nightscout_status nightscout_empty nightscout_timezone timezone webauthn_id
+      home_zone home_city
     ].freeze
 
     attr_accessor(*ATTRIBUTES)
@@ -79,6 +80,29 @@ module Onboarding
     # Nightscout's on a path that has only that (SPEC §8.1, §4.9).
     def clock_choice
       clock.presence_in(Clock::ALL) || Clock.guess(timezone.presence || nightscout_timezone)
+    end
+
+    # ---- which clock is home (SPEC §8.1) ------------------------------------
+    #
+    # `timezone` is what the browser posts, from the name step and again from
+    # the Create button; `home_zone` is what the units screen stored when it was
+    # answered. Once there is one, a later post of the browser's zone never
+    # overrides it — the same trap the clock guess had with the same button.
+
+    def phone_zone = real_zone(timezone)
+    def nightscout_zone = real_zone(nightscout_timezone)
+
+    # The zone the line shows: the one chosen, else the phone's, else the
+    # Nightscout's, else UTC.
+    def zone_shown = real_zone(home_zone) || phone_zone || nightscout_zone || "UTC"
+
+    # Phone and Nightscout on different clocks, and nobody has said which is
+    # home yet: the line becomes a question. Compared by offset now, so Oslo
+    # and Berlin are not a disagreement.
+    def zones_disagree?
+      return false if real_zone(home_zone) || phone_zone.nil? || nightscout_zone.nil?
+      now = Time.current
+      now.in_time_zone(phone_zone).utc_offset != now.in_time_zone(nightscout_zone).utc_offset
     end
 
     def pens? = treatment == "mdi"
@@ -206,5 +230,7 @@ module Onboarding
         { label: "Nightscout", value: nightscout_host.presence || "Not connected" }
       ]
     end
+
+    def real_zone(zone) = (zone if zone.present? && ActiveSupport::TimeZone[zone.to_s] && zone.to_s.include?("/"))
   end
 end

@@ -1,0 +1,36 @@
+<%# "Your device is on New York time." (SPEC §7.6): the one nudge towards the
+    time zone window, and a safety net rather than the way in. Rendered hidden
+    with the zone Diaberry expects now; `time-zone-card` compares that
+    zone's offset with the device's own, reveals the card when they differ,
+    and remembers a Not now per device zone in a cookie. It fetches nothing.
+
+    In the install banner's corner, and on phones too. When both would show,
+    this one does and the banner waits (the CSS after it). Never
+    alarm-coloured: it is a question, not a warning. %>
+<div class="install-banner tz-card" data-print="hide" hidden
+     data-controller="time-zone-card"
+     data-time-zone-card-expected-value="<%= Current.user.timezone %>"
+     data-time-zone-card-url-value="<%= profile_path(tz: { mode: "new", zone: "__ZONE__" }) %>"
+     data-time-zone-card-title-value="<%= t("zones.card.title", city: "%{city}") %>"
+     data-time-zone-card-body-value="<%= t("zones.card.body", city: "%{city}") %>">
+  <div class="install-banner__row">
+    <span class="tz-card__clock" aria-hidden="true">
+      <svg width="19" height="19" viewBox="0 0 20 20" fill="none">
+        <circle cx="10" cy="10" r="8.3" stroke="currentColor" stroke-width="1.6"/>
+        <line x1="10" y1="10" x2="10" y2="5.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+              data-time-zone-card-target="hour"/>
+        <line x1="10" y1="10" x2="10" y2="3.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"
+              data-time-zone-card-target="minute"/>
+      </svg>
+    </span>
+    <div class="install-banner__copy">
+      <span class="install-banner__title" data-time-zone-card-target="title"></span>
+      <span class="install-banner__note" data-time-zone-card-target="body"></span>
+    </div>
+  </div>
+  <div class="row tz-card__buttons">
+    <a class="pill pill--primary pill--sm" data-time-zone-card-target="go"
+       data-action="time-zone-card#go"><%= t("zones.card.go") %></a>
+    <button type="button" class="pill pill--sm" data-action="time-zone-card#later"><%= t("zones.card.later") %></button>
+  </div>
+</div>

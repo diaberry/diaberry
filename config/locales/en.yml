@@ -561,3 +561,18 @@ en:
       problem_overlap: "This overlaps your %{city} trip, %{dates}. Change that one first."
       problem_same_move: "You’re already on %{home} time."
       problem_before_move: "That’s before your last move, on %{date}."
+    # The card, when the device is on another clock (SPEC §7.6).
+    card:
+      title: "Your device is on %{city} time."
+      body: "Travelling? Tell Diaberry, so your days line up with %{city} clocks."
+      go: "Change time zone"
+      later: "Not now"
+    # The sign-up line on the units and clock screen (SPEC §8.1). Built from
+    # the design brief's piece 0; there is no drawn design for it yet.
+    signup:
+      line: "Your time zone:"
+      change: "Change"
+      keep: "Keep %{city}"
+      question: "Your phone says %{phone}, your Nightscout says %{nightscout}. Which is home?"
+      phone: "Your phone"
+      nightscout: "Your Nightscout"

@@ -3857,3 +3857,26 @@ a.tz-calendar__day:hover{background:var(--surface-hover)}
 .tz-window__problem{font-size:var(--fs-13);color:var(--coral-500);line-height:1.55;text-wrap:pretty}
 .tz-window__buttons{justify-content:flex-end;gap:8px}
 .dialog--zone .dialog__wrap{align-items:flex-start}
+
+/* ---- the time zone card (SPEC §7.6) --------------------------------------
+   The install banner's shell and corner, and on phones too. While it shows,
+   the install banner after it waits. */
+.tz-card{max-width:340px}
+.tz-card[hidden]{display:none}
+.tz-card:not([hidden]) ~ .install-banner{display:none}
+.tz-card__clock{
+  flex:none;width:36px;height:36px;border-radius:var(--radius-pill);background:var(--tint-cool);
+  display:inline-flex;align-items:center;justify-content:center;color:var(--green-700);
+}
+.tz-card__buttons{gap:8px}
+@media (max-width:699px){
+  .tz-card{left:16px;right:16px;bottom:16px;max-width:none}
+}
+
+/* The sign-up time zone line (SPEC §8.1): a line under the clock question,
+   a question in the screen's own choice buttons when phone and Nightscout
+   disagree, and the city search when Change is pressed. */
+.onboard-zone__line{font-size:var(--fs-15);color:var(--ink-600)}
+.onboard-zone__line b{font-weight:var(--fw-semibold);color:var(--ink-800)}
+.onboard-zone__question{font-size:var(--fs-15);color:var(--ink-700);text-wrap:pretty}
+.onboard-zone__keep{align-self:flex-start;font-size:var(--fs-13)}

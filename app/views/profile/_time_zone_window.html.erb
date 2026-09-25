@@ -30,35 +30,9 @@
               <% end %>
             </div>
           <% else %>
-            <% home = draft.home_zone %>
-            <% now = Time.current %>
-            <% zones = Zones::Places.all.map(&:zone).uniq %>
-            <div class="tz-search" data-controller="place-search"
-                 data-place-search-places-value="<%= Zones::Places.all.map { [ it.name, it.sub, it.zone, it.city, it.kind ] }.to_json %>"
-                 data-place-search-offsets-value="<%= zones.index_with { now.in_time_zone(it).utc_offset / 60 }.to_json %>"
-                 data-place-search-deltas-value="<%= zones.index_with { Zones::Words.delta(it, home, at: now) }.to_json %>"
-                 data-place-search-url-value="<%= profile_path(draft.params_with(zone: "__ZONE__", city: "__CITY__")) %>"
-                 data-place-search-clock-value="<%= Current.clock %>">
-              <input type="text" inputmode="search" class="tz-search__input" placeholder="<%= t("zones.window.search") %>"
-                     autocomplete="off" autofocus aria-label="<%= t("zones.window.search") %>"
-                     data-place-search-target="input" data-action="input->place-search#filter">
-              <div class="tz-search__recent" data-place-search-target="recent">
-                <% recent = draft.recent %>
-                <% if recent.any? %>
-                  <span class="tz-search__label"><%= t("zones.window.recent") %></span>
-                  <div class="tz-places">
-                    <% recent.each do |place| %>
-                      <%= link_to profile_path(draft.params_with(zone: place.zone, city: place.city)), class: "tz-place" do %>
-                        <span class="tz-place__name"><span><%= place.name %></span><span class="tz-place__sub"><%= place.sub %></span></span>
-                        <span class="tz-place__time"><span><%= Zones::Words.now_in(place.zone, at: now) %></span><span class="tz-place__delta"><%= Zones::Words.delta(place.zone, home, at: now) %></span></span>
-                      <% end %>
-                    <% end %>
-                  </div>
-                <% end %>
-              </div>
-              <div class="tz-places" data-place-search-target="results" hidden></div>
-              <span class="tz-search__none" data-place-search-target="none" hidden><%= t("zones.window.nothing") %></span>
-            </div>
+            <%= render "shared/place_search", home: draft.home_zone, recent: draft.recent,
+                  url: profile_path(draft.params_with(zone: "__ZONE__", city: "__CITY__")),
+                  pick: ->(place) { profile_path(draft.params_with(zone: place.zone, city: place.city)) } %>
           <% end %>
         </div>
 

@@ -418,7 +418,25 @@ class OnboardingController < ApplicationController
   def apply_units
     @state.units = field(:units).presence_in(Glucose::Units::ALL) || @state.units
     @state.clock = field(:clock).presence_in(Clock::ALL) || @state.clock_choice
+    apply_home_zone
     true
+  end
+
+  # The time zone line on the same screen (SPEC §8.1): whatever it showed when
+  # the screen was answered is home, and is stored now, because the Create
+  # button posts the browser's zone again later and must not override a
+  # choice. A name is kept only if it really names that zone.
+  #
+  # Continue always answers it — with the zone shown, when the form carried
+  # none. A unit or a clock pressed while phone and Nightscout disagree does
+  # not: its form leaves the question open on purpose.
+  def apply_home_zone
+    zone = @state.real_zone(field(:home_zone))
+    zone ||= @state.real_zone(@state.zone_shown) unless params[:action_name] == "stay"
+    return if zone.nil?
+
+    @state.home_zone = zone
+    @state.home_city = Zones::Places.city_for(zone, field(:home_city))
   end
 
   def apply_target

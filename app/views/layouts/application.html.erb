@@ -21,6 +21,9 @@
       <%= yield %>
       <%= render "shared/footer_mark" %>
     </div>
+    <%# Before the install banner on purpose: when this one shows, the banner
+        waits (a sibling rule in app.css), SPEC §7.6. %>
+    <%= render "shared/time_zone_card" if show_time_zone_card? %>
     <% if show_install_banner? %>
       <%= render "shared/install_banner" %>
     <% end %>

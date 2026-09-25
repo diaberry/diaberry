@@ -1,6 +1,10 @@
 <%# Two questions on one screen, each button sending only its own field, so
     pressing one never resets the other. The clock starts pressed with a guess
     from the timezone (SPEC §8.1); what is pressed on Continue is what is kept. %>
+<% picked = state.real_zone(params[:zone]) %>
+<% zone = picked || state.zone_shown %>
+<% city = picked ? Zones::Places.city_for(picked, params[:city]) : (state.home_city.presence || ZonePeriod.city_for(zone)) %>
+<% asking = !picked && state.zones_disagree? %>
 <%= form_with url: onboarding_path(step: "units", action_name: "stay"), method: :patch,
       class: "stack stack-6" do %>
   <div class="choice-grid">
@@ -25,10 +29,56 @@
       <% end %>
     </div>
   </div>
+
+  <%# The time zone line (SPEC §8.1): read from the phone's own clock
+      settings, so a VPN changes nothing, and shown so that a phone set to
+      the wrong zone, or a sign-up made on holiday, is caught here rather
+      than by charts that look odd later. Whatever it shows when the screen is
+      answered is stored as home; a zone picked from the search arrives in the
+      query string and rides in both forms until then. %>
+  <%# While the question is open, pressing a unit or a clock does not answer
+      it; Continue does, with the phone's pressed. %>
+  <% unless asking %>
+    <%= hidden_field_tag "onboarding[home_zone]", zone, id: nil %>
+    <%= hidden_field_tag "onboarding[home_city]", city, id: nil %>
+  <% end %>
+  <% if params[:zone_search].present? %>
+    <div class="stack stack-4 onboard-zone">
+      <%= render "shared/place_search", home: zone, recent: [], clock: state.clock_choice,
+            url: onboarding_path(step: "units", zone: "__ZONE__", city: "__CITY__"), pick: nil %>
+      <%= link_to t("zones.signup.keep", city: city), onboarding_path(step: "units", zone: picked, city: (city if picked)),
+            class: "link-button onboard-zone__keep" %>
+    </div>
+  <% elsif asking %>
+    <div class="stack stack-4 onboard-zone">
+      <p class="onboard-zone__question">
+        <%= t("zones.signup.question", phone: ZonePeriod.city_for(state.phone_zone),
+                                       nightscout: ZonePeriod.city_for(state.nightscout_zone)) %>
+      </p>
+      <div class="choice-grid">
+        <% [ [ state.phone_zone, t("zones.signup.phone") ], [ state.nightscout_zone, t("zones.signup.nightscout") ] ].each do |choice, source| %>
+          <%= button_tag type: "submit", name: "onboarding[home_zone]", value: choice,
+                class: "choice", aria: { pressed: choice == zone } do %>
+            <span><%= ZonePeriod.city_for(choice) %></span>
+            <span><%= source %></span>
+          <% end %>
+        <% end %>
+      </div>
+    </div>
+  <% else %>
+    <p class="onboard-zone onboard-zone__line">
+      <%= t("zones.signup.line") %> <b><%= city %></b> ·
+      <%= link_to t("zones.signup.change"), onboarding_path(step: "units", zone_search: 1, zone: picked, city: (city if picked)),
+            class: "link-button" %>
+    </p>
+  <% end %>
 <% end %>
 <%# Continue posts this one, through the form attribute on the button. With a
     block so it closes: without one, form_with emits the opening tag alone, and
     everything after it — the footer, and the Back button's own form — is parsed
     inside it. %>
 <%= form_with url: onboarding_path(step: "units"), method: :patch,
-      id: "onboarding-step", class: "onboard__empty-form" do %><% end %>
+      id: "onboarding-step", class: "onboard__empty-form" do %>
+  <%= hidden_field_tag "onboarding[home_zone]", zone, id: nil %>
+  <%= hidden_field_tag "onboarding[home_city]", city, id: nil %>
+<% end %>

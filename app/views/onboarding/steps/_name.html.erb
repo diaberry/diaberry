@@ -1,4 +1,9 @@
-<%= form_with url: onboarding_path(step: "name"), method: :patch, id: "onboarding-step" do |form| %>
+<%# `timezone` fills the hidden field with the device's own zone, which the
+    units screen's clock guess and its time zone line read (SPEC §8.1). The
+    field was here without the controller, so it went up empty and both
+    guessed from nothing until the Create button posted a zone at the end. %>
+<%= form_with url: onboarding_path(step: "name"), method: :patch, id: "onboarding-step",
+      data: { controller: "timezone" } do |form| %>
   <%= hidden_field_tag "onboarding[timezone]", nil, data: { timezone_target: "field" } %>
   <%= text_field_tag "onboarding[name]", state.name, class: "input input--lg",
         placeholder: "Your name", autofocus: true, autocomplete: "name",

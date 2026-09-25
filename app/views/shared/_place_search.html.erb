@@ -1,0 +1,32 @@
+<%# The city search, in the time zone window and on the sign-up screen
+    (SPEC §8.1, §8.8). `place-search` filters the list rendered here as the
+    person types and builds each row as a link from `url`, with __ZONE__ and
+    __CITY__ filled in; it fetches nothing. An empty search shows `recent`,
+    whose rows link through `pick`. %>
+<% now = Time.current %>
+<% zones = Zones::Places.all.map(&:zone).uniq %>
+<div class="tz-search" data-controller="place-search"
+     data-place-search-places-value="<%= Zones::Places.all.map { [ it.name, it.sub, it.zone, it.city, it.kind ] }.to_json %>"
+     data-place-search-offsets-value="<%= zones.index_with { now.in_time_zone(it).utc_offset / 60 }.to_json %>"
+     data-place-search-deltas-value="<%= zones.index_with { Zones::Words.delta(it, home, at: now) }.to_json %>"
+     data-place-search-url-value="<%= url %>"
+     data-place-search-clock-value="<%= local_assigns[:clock] || Current.clock %>">
+  <input type="text" inputmode="search" class="tz-search__input" placeholder="<%= t("zones.window.search") %>"
+         autocomplete="off" autofocus aria-label="<%= t("zones.window.search") %>"
+         data-place-search-target="input" data-action="input->place-search#filter">
+  <div class="tz-search__recent" data-place-search-target="recent">
+    <% if recent.any? %>
+      <span class="tz-search__label"><%= t("zones.window.recent") %></span>
+      <div class="tz-places">
+        <% recent.each do |place| %>
+          <%= link_to pick.(place), class: "tz-place" do %>
+            <span class="tz-place__name"><span><%= place.name %></span><span class="tz-place__sub"><%= place.sub %></span></span>
+            <span class="tz-place__time"><span><%= Zones::Words.now_in(place.zone, at: now) %></span><span class="tz-place__delta"><%= Zones::Words.delta(place.zone, home, at: now) %></span></span>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+  <div class="tz-places" data-place-search-target="results" hidden></div>
+  <span class="tz-search__none" data-place-search-target="none" hidden><%= t("zones.window.nothing") %></span>
+</div>

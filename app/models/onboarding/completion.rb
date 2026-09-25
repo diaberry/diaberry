@@ -29,6 +29,7 @@ module Onboarding
       passkey = nil
       ActiveRecord::Base.transaction do
         user = create_user
+        name_the_home
         attach_photo(user)
         passkey = create_passkey(user)
         claim_credential
@@ -107,6 +108,14 @@ module Onboarding
       )
     end
 
+    # The account's first home is written with the account, named after its
+    # zone; a name picked on the units screen ("Bergen") replaces that.
+    def name_the_home
+      return if @state.home_city.blank? || @state.home_zone.blank?
+
+      ZonePeriod.homes.sole.update!(city: @state.home_city) if @state.home_zone == resolved_timezone
+    end
+
     # In Default mode the address and secret are borrowed for one history walk
     # and deleted when it ends (SPEC §5.4); in Sidecar they are the source and
     # stay.
@@ -142,9 +151,10 @@ module Onboarding
       IMPORT_DAYS.fetch(@state.import_range, Nightscout::Backfill::TARGET_DAYS)
     end
 
-    # The browser's own zone, with Nightscout's as a fallback (SPEC §4.4).
+    # The zone the units screen stored as home, else the browser's own, with
+    # Nightscout's as a fallback (SPEC §4.4, §8.1).
     def resolved_timezone
-      [ @state.timezone, @state.nightscout_timezone ].compact_blank.find do |zone|
+      [ @state.home_zone, @state.timezone, @state.nightscout_timezone ].compact_blank.find do |zone|
         ActiveSupport::TimeZone[zone].present?
       end || "UTC"
     end
