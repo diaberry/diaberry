@@ -492,15 +492,17 @@ module Insights
       PART_HOURS.index { it.cover?(minute / 60) } || 0
     end
 
-    # The newest profile in force on that day. One query for the period, not one
-    # a day (SPEC §11.2).
+    # The newest profile in force on that day: the last to start before the day
+    # ended, the rule `BasalProfile.active_on` uses (SPEC §4.4). One query for
+    # the period, not one a day (SPEC §11.2).
     def profile_for(day)
-      profiles.reverse.find { it.starts_at.to_date <= day }
+      ending = @zones.bounds(day).last
+      profiles.reverse.find { it.starts_at < ending }
     end
 
     def profiles
-      @profiles ||= BasalProfile.where(starts_at: ..@dates.last&.end_of_day)
-                                .order(:starts_at).to_a
+      @profiles ||= @dates.empty? ? [] : BasalProfile.where(starts_at: ...@zones.bounds(@dates.last).last)
+                                                     .order(:starts_at).to_a
     end
 
     # A temp basal that started yesterday can still be running at midnight, so

@@ -17,7 +17,7 @@ module Appointments
 
     def initialize(appointment, today: nil)
       @appointment = appointment
-      @today = today || Date.current
+      @today = today || Current.today
       @data = appointment.stats_snapshot
     end
 

@@ -101,6 +101,39 @@ class TimeZoneTest < ActionDispatch::IntegrationTest
     assert_equal 1, ZonePeriod.trips.count
   end
 
+  # D16: each reading in the clock that was on the wall, with that clock
+  # named; and the periods themselves in the JSON, so `day` can be read back.
+  test "the export writes a trip's readings in its time and says whose" do
+    post zone_periods_path, params: { tz: { zone: "Asia/Tokyo", kind: "trip", a: "2026-08-12", b: "2026-08-16" } }
+
+    post csv_export_path(span: "all"), params: { credential: passkey_proof }
+    rows = response.body.lines.map(&:strip)
+    assert_equal "date,time,glucose,unit,timezone", rows.first
+    # Arriving at the start of the 12th in Tokyo is 15:00 UTC on the 11th;
+    # the hour before it is Oslo's 16:00, still at home. Back at the start
+    # of the 16th in Oslo, Tokyo's 07:00: the times go back, as they did.
+    assert_includes rows, "2026-08-12,00:00,6.7,mmol/L,Asia/Tokyo"
+    assert_includes rows, "2026-08-11,16:00,6.7,mmol/L,Europe/Oslo"
+    assert_equal [ "2026-08-16,06:00,6.7,mmol/L,Asia/Tokyo", "2026-08-16,00:00,6.7,mmol/L,Europe/Oslo" ],
+                 rows.each_cons(2).find { |a, b| a.end_with?("Tokyo") && b.end_with?("Oslo") }
+
+    post json_export_path(span: "all"), params: { credential: passkey_proof }
+    zones = JSON.parse(response.body)["time_zones"]
+    assert_equal [ [ "home", "Oslo", nil ], [ "trip", "Tokyo", "2026-08-11T15:00:00Z" ] ],
+                 zones.map { it.values_at("kind", "city", "starts_at") }
+  end
+
+  test "a report, and the builder, say how many days were on another clock" do
+    post zone_periods_path, params: { tz: { zone: "Asia/Tokyo", kind: "trip", a: "2026-08-12", b: "2026-08-16" } }
+
+    get reports_path(length: 14)
+    assert_select ".meta", "4 of these days are in Tokyo time."
+
+    post reports_path, params: { length: 14, sections: { agp: "1" } }
+    follow_redirect!
+    assert_select ".report__zone-note", "4 of these days are in Tokyo time."
+  end
+
   test "a place that is not a zone is not a place" do
     get profile_path(tz: { zone: "Atlantis/Central", city: "Atlantis" })
     assert_select ".tz-city", count: 0

@@ -577,6 +577,10 @@ brought the rule in re-filed one hour a year for the few places whose
 clocks go back at midnight (Santiago, Asunción, Beirut, Cairo, Tehran);
 for everyone else it moved nothing.
 
+The same update gave the CSV export a last column, `timezone`, naming the
+clock each reading's date and time are written in. It goes last, so a
+spreadsheet that reads the first four columns reads them as before.
+
 ### Leaving the master key behind
 
 Installs made before the single-secret boot keep their encryption keys in

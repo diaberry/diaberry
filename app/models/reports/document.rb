@@ -54,6 +54,10 @@ module Reports
       ]
     end
 
+    # "7 of these days are in New York time." — nil for a period lived at
+    # home (SPEC §8.7).
+    def zone_note = Zones::Footnote.for(window.dates, zones: zones, home: @user.timezone)
+
     def period_sentence
       "#{format_date(window.start_date)} to #{format_date(window.end_date)} (#{window.length} days)"
     end

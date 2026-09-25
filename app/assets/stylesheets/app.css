@@ -3880,3 +3880,6 @@ a.tz-calendar__day:hover{background:var(--surface-hover)}
 .onboard-zone__line b{font-weight:var(--fw-semibold);color:var(--ink-800)}
 .onboard-zone__question{font-size:var(--fs-15);color:var(--ink-700);text-wrap:pretty}
 .onboard-zone__keep{align-self:flex-start;font-size:var(--fs-13)}
+
+/* A report's line about days on another clock (SPEC §8.7). */
+.report__zone-note{font-size:var(--fs-13);color:var(--ink-500)}

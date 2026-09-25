@@ -98,10 +98,11 @@ module Updater
     def when_phrase
       return "recently" if @checked_at.nil?
 
-      date = @checked_at.to_date
-      if date == Date.current
-        @checked_at.hour < 12 ? "this morning" : "today"
-      elsif date == Date.current - 1
+      local = @checked_at.in_time_zone(Current.zones.zone_at(@checked_at))
+      date = local.to_date
+      if date == Current.today
+        local.hour < 12 ? "this morning" : "today"
+      elsif date == Current.today - 1
         "last night"
       else
         "on #{date.strftime('%-d %B')}"

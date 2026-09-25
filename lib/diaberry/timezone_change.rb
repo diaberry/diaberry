@@ -1,13 +1,15 @@
 module Diaberry
-  # Moves the whole diary to a new home timezone (SPEC §3.4, §4.4): `day` is
-  # denormalized onto every reading and treatment at import time, so changing
-  # the zone means rewriting those columns and rebuilding every aggregate.
-  # Rare, deliberate, console-only; the rake task diaberry:timezone is the
-  # way in. Writing `users.timezone` moves the latest home with it (SPEC
-  # §3.23), and the days are filed by the timeline that leaves.
+  # "It was wrong from the start": the home zone was never right, so every day
+  # under it is filed again in the new one (SPEC §3.4, §3.23, D18). Rare,
+  # deliberate, console-only; `bin/rails 'diaberry:timezone[Europe/Oslo]'`
+  # is the way in. Trips and moves are what the Profile window is for.
+  #
+  # A home edit: the current home changes zone (`users.timezone` and the
+  # latest home row, one fact written twice), and `Zones::Refile` files the
+  # stretch that home covers — back to the very first reading for someone who
+  # never moved. Earlier homes, and trips, stay as they were. Only `day` and
+  # `day_stats` change; no reading's time is touched.
   class TimezoneChange
-    BATCH = 5_000
-
     def initialize(timezone, user: User.sole_user, out: $stdout)
       @zone = ActiveSupport::TimeZone[timezone.to_s]
       @timezone = timezone.to_s
@@ -20,12 +22,18 @@ module Diaberry
       raise ArgumentError, "There is no account yet." if @user.nil?
       return say("Already on #{@timezone}; nothing to do.") if @user.timezone == @timezone
 
+      home = ZonePeriod.homes.to_a.max_by { it.starts_at || Time.at(0) }
       @user.update!(timezone: @timezone)
-      @zones = Zones::Timeline.for(@user)
-      rebucket(GlucoseReading, :measured_at)
-      rebucket(Treatment, :occurred_at)
-      rebucket(OnBoardSample, :sampled_at)
-      rebuild_day_stats
+
+      first, last = stretch(home&.starts_at)
+      if first
+        refile = Zones::Refile.new(first, last, user: @user)
+        days = refile.run
+        Zones::Refile::TABLES.each_key do |model|
+          say "#{model.table_name}: #{refile.moved[model.table_name]} rows moved to a different day."
+        end
+        say "day_stats: #{days.length} days rebuilt."
+      end
       say "Done. The diary now lives in #{@timezone}."
       true
     end
@@ -34,37 +42,13 @@ module Diaberry
 
     def say(line) = @out.puts(line)
 
-    # One pass per table: read (id, time) in batches, compute the day the time
-    # falls on in the new zone, and update only the rows whose day moved —
-    # most rows keep their day unless the shift crosses midnight for them.
-    def rebucket(model, time_column)
-      moved = 0
-      model.in_batches(of: BATCH) do |batch|
-        by_new_day = batch.pluck(:id, time_column, :day)
-                          .filter_map { |id, at, old_day|
-                            new_day = @zones.day_of(at)
-                            [ new_day, id ] unless new_day == old_day
-                          }
-                          .group_by(&:first)
-        by_new_day.each do |new_day, pairs|
-          model.where(id: pairs.map(&:last)).update_all(day: new_day)
-          moved += pairs.length
-        end
-      end
-      say "#{model.table_name}: #{moved} rows moved to a different day."
-    end
+    # From the home's own start — nil for someone who never moved, so from
+    # the first thing stored — to the last thing stored, or now.
+    def stretch(from)
+      times = Zones::Refile::TABLES.flat_map { |model, column| [ model.minimum(column), model.maximum(column) ] }.compact
+      return [ nil, nil ] if times.empty?
 
-    # Every aggregate is stamped with the day boundaries it was computed over,
-    # so all of them are stale now. Rebuild from the data rather than patching:
-    # days can gain rows, lose rows, appear, or empty out entirely.
-    def rebuild_day_stats
-      DayStat.delete_all
-      days = (GlucoseReading.distinct.pluck(:day) | Treatment.distinct.pluck(:day)).sort
-      days.each_with_index do |day, index|
-        DayStat.recompute(day, user: @user, zones: @zones)
-        say "day_stats: #{index + 1} of #{days.length} rebuilt" if ((index + 1) % 200).zero?
-      end
-      say "day_stats: #{days.length} days rebuilt."
+      [ from || times.min, [ times.max, Time.current ].max ]
     end
   end
 end

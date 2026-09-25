@@ -20,10 +20,6 @@ class Current < ActiveSupport::CurrentAttributes
 
   def self.history = super || (self.history = History.current)
 
-  def self.timezone
-    user&.timezone.presence || "UTC"
-  end
-
   # Which clock the person was on, and when (SPEC §4.4): every moment's day
   # and hour. Read once per request — it is the whole of `zone_periods`, a
   # handful of rows — and dropped whenever one of them is saved.

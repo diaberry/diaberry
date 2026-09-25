@@ -408,9 +408,10 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_match(/attachment; filename=.*diaberry-14days/, response.headers["Content-Disposition"])
 
     lines = response.body.lines
-    assert_equal "date,time,glucose,unit\n", lines.first
+    # The zone each reading's clock was on, last (SPEC §8.8, D16).
+    assert_equal "date,time,glucose,unit,timezone\n", lines.first
     assert_equal 49, lines.length, "a header and 48 readings"
-    assert_match(/\A#{Current.today - 1},00:00,6\.7,mmol\/L\z/, lines.second.strip)
+    assert_match(/\A#{Current.today - 1},00:00,6\.7,mmol\/L,Etc\/UTC\z/, lines.second.strip)
   end
 
   test "the CSV follows the unit the user reads" do
@@ -418,7 +419,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
 
     post csv_export_path(span: "14"), params: { credential: passkey_proof }
 
-    assert_match(/,120,mg\/dL\z/, response.body.lines.second.strip)
+    assert_match(/,120,mg\/dL,Etc\/UTC\z/, response.body.lines.second.strip)
   end
 
   test "the CSV is chronological even though the backfill imported newest-first" do
@@ -524,7 +525,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_equal [], payload["on_board_samples"]
 
     post csv_export_path(span: "all"), params: { credential: passkey_proof }
-    assert_equal "date,time,glucose,unit\n", response.body
+    assert_equal "date,time,glucose,unit,timezone\n", response.body
   end
 
   # ---- danger zone -----------------------------------------------------

@@ -17,6 +17,10 @@ module ApplicationHelper
 
   def on_profile? = current_page?(profile_path)
 
+  # The date a moment happened on, as the person lived it (SPEC §4.4): its
+  # UTC date put anything just after local midnight on the day before.
+  def local_date(time) = Current.zones.day_of(time)
+
   # The one line above the card (SPEC §7.2). The newest reading is fetched only
   # on a green light, because that is the only case that can ask about it - so
   # every other page pays nothing, and a green one pays one index seek.

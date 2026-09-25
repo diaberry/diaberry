@@ -576,3 +576,11 @@ en:
       question: "Your phone says %{phone}, your Nightscout says %{nightscout}. Which is home?"
       phone: "Your phone"
       nightscout: "Your Nightscout"
+    # A report's line about days on another clock (SPEC §8.7, D17).
+    footnote:
+      one_place:
+        one: "%{count} of these days is in %{city} time."
+        other: "%{count} of these days are in %{city} time."
+      places:
+        one: "%{count} of these days is in another time zone."
+        other: "%{count} of these days are in another time zone."

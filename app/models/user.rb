@@ -40,7 +40,9 @@ class User < ApplicationRecord
   before_create :refuse_a_second_account
   # `timezone` is the current home, and `zone_periods` holds the chain of
   # homes it heads (SPEC §3.1, §3.23): whatever writes one writes the other.
-  after_save :follow_home, if: -> { saved_change_to_timezone? && timezone.present? }
+  # On create too: the column defaults to "UTC", so an account made in UTC
+  # has no change to see and would get no first home.
+  after_save :follow_home, if: -> { timezone.present? && (saved_change_to_timezone? || previously_new_record?) }
 
   def self.sole_user = first
 

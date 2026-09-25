@@ -98,6 +98,9 @@
         <% end %>
         <%= form.submit "Make report", class: "pill pill--primary pill--sm",
               disabled: @sections.values.none? %>
+        <% if (note = Zones::Footnote.for(@window.dates)) %>
+          <span class="meta"><%= note %></span>
+        <% end %>
       <% end %>
 
       <% if @made.any? %>
@@ -112,7 +115,7 @@
                       data: { turbo_frame: "_top" } do %>
                   <span class="archive-row__date"><%= report.title %></span>
                   <span class="archive-row__period">
-                    <%= report.window.label %> · made <%= l report.created_at.to_date, format: "%-d %b %Y" %>
+                    <%= report.window.label %> · made <%= l local_date(report.created_at), format: "%-d %b %Y" %>
                   </span>
                   <%# Empty until the ✕ is armed, as on a filed visit. %>
                   <span class="archive-row__ask" data-confirm-twice-target="label"></span>

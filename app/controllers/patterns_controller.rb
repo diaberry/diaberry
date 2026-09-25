@@ -36,7 +36,7 @@ class PatternsController < ApplicationController
                                  cache_stamp(Experiment.kept.maximum(:updated_at)),
                                  install_banner_state, Current.loop_light.etag,
                                  Experiment.unseen.count,
-                                 Current.user.patterns_seen_at&.to_date ],
+                                 seen_on ],
                           public: false)
 
     @dates = @window.to_a - @hidden_days
@@ -109,8 +109,15 @@ class PatternsController < ApplicationController
   def default_length = Window.nearest_length(days_since_last_look)
 
   def days_since_last_look
+    seen_on && (Current.today - seen_on).to_i
+  end
+
+  # The date Patterns was last opened, on the clock that was in force then
+  # (SPEC §4.4): a UTC date put a visit just after local midnight on the day
+  # before.
+  def seen_on
     seen = Current.user.patterns_seen_at
-    seen && (Current.today - seen.to_date).to_i
+    seen && Current.zones.day_of(seen)
   end
 
   # Once a day, and with `update_column`: its date is in the ETag key, so
@@ -118,7 +125,7 @@ class PatternsController < ApplicationController
   # `users.updated_at` is in the key too. Once a day is exactly as often as the
   # default period can change (SPEC §11.6).
   def mark_patterns_seen
-    return if Current.user.patterns_seen_at&.to_date == Current.today
+    return if seen_on == Current.today
     Current.user.update_column(:patterns_seen_at, Time.current)
   end
 

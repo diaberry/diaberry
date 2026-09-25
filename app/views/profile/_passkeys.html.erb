@@ -24,7 +24,7 @@
 
         <span class="spacer"></span>
         <span class="meta">
-          added <%= l passkey.created_at.to_date, format: "%-d %b %Y" %><%=
+          added <%= l local_date(passkey.created_at), format: "%-d %b %Y" %><%=
             ", last used #{time_ago_in_words(passkey.last_used_at)} ago" if passkey.last_used_at %>
         </span>
 

@@ -11,6 +11,13 @@ class ZonePeriodTest < ActiveSupport::TestCase
     assert_nil home.starts_at
   end
 
+  test "an account made in UTC, the column's own default, still gets its home" do
+    User.sole_user.destroy!
+    ZonePeriod.delete_all
+    create_user(timezone: "UTC")
+    assert_equal [ "UTC" ], ZonePeriod.homes.map(&:zone)
+  end
+
   test "users.timezone and the latest home are one fact written twice" do
     @user.update!(timezone: "America/New_York")
 

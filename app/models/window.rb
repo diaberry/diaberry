@@ -49,7 +49,7 @@ class Window
     nil
   end
 
-  def initialize(start_date: nil, end_date: nil, days: DEFAULT_LENGTH, today: Date.current)
+  def initialize(start_date: nil, end_date: nil, days: DEFAULT_LENGTH, today: Current.today)
     @days  = days.clamp(1, MAX_DAYS)
     @today = today
     if start_date

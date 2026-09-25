@@ -15,14 +15,17 @@ class ExportController < ApplicationController
   def csv
     # Resolved once, not once per row — a five-year export is half a million
     # rows. Each reading is written in the clock that was on the wall when it
-    # was measured (SPEC §4.4).
+    # was measured, and the last column names that clock (SPEC §4.4, §8.8):
+    # "07:30" in Tokyo and "07:30" in Oslo are not the same breakfast. Last,
+    # so a sheet that reads the first four columns reads them as before.
     zones = Current.zones
     stream("csv", "text/csv") do |out|
-      out << "date,time,glucose,unit\n"
+      out << "date,time,glucose,unit,timezone\n"
       each_reading do |reading|
-        local = reading.measured_at.in_time_zone(zones.zone_at(reading.measured_at))
+        zone = zones.zone_at(reading.measured_at)
+        local = reading.measured_at.in_time_zone(zone)
         out << "#{local.to_date.iso8601},#{local.strftime('%H:%M')}," \
-               "#{Glucose::Units.format(reading.value_mgdl, units: units)},#{unit_label}\n"
+               "#{Glucose::Units.format(reading.value_mgdl, units: units)},#{unit_label},#{zone.tzinfo.name}\n"
       end
     end
   end
@@ -34,6 +37,7 @@ class ExportController < ApplicationController
       out << %({"exported_at":#{Time.current.iso8601.to_json},)
       out << %("app":"Diaberry #{Diaberry::VERSION}",)
       out << %("profile":#{profile_json},)
+      out << %("time_zones":#{time_zones_json},)
       write_collection(out, "readings", scope: readings,
                                         cursor: [ :day, :measured_at, :id ]) { |reading| reading_json(reading) }
       out << ","
@@ -138,6 +142,15 @@ class ExportController < ApplicationController
       iob: row.iob, basal_iob: row.basal_iob, bolus_iob: row.bolus_iob,
       cob: row.cob, device: row.device
     }.to_json
+  end
+
+  # Which clock, when (SPEC §3.23): the homes and trips the days are filed by,
+  # so the `day` on every row above can be read back.
+  def time_zones_json
+    ZonePeriod.all.sort_by { it.starts_at || Time.at(0) }.map do |period|
+      { kind: period.kind, city: period.city, zone: period.zone,
+        starts_at: period.starts_at&.iso8601, ends_at: period.ends_at&.iso8601 }
+    end.to_json
   end
 
   def profile_json
