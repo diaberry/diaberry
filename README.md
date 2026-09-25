@@ -549,6 +549,21 @@ bin/rails diaberry:recompute_all
 It reads nothing over the network and changes no readings; it only
 rebuilds the daily summaries the diary and the reports are drawn from.
 
+**Travelling or moving.** Profile → *My time zone* → *Change time zone*
+tells Diaberry you are on another clock: a trip with an arrival and a
+return, or a move. The days in between are filed and drawn in that place's
+time; your readings themselves never change, so a trip can be edited or
+removed at any time and the days go back. A move dated long ago re-sorts
+its days in the background, and Profile says so while it does.
+
+The one thing the app deliberately does not do is change your *home* for
+all of history — the fix for an account that was set up with the wrong
+zone. That stays a command:
+
+```sh
+bin/rails 'diaberry:timezone[Europe/Oslo]'
+```
+
 Every reading is filed under a day by the clock you were on at the time.
 To check that every one of them is where that rule puts it, without
 writing anything:

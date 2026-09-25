@@ -1,0 +1,127 @@
+<%# My time zone (SPEC §8.8): home with its clock, the trips running now and
+    planned, and behind the clock-arrow the history of trips and moves.
+    A frame, like Sharing's: asking to remove a row, opening the history and
+    the window are this section's business, and a whole-page visit for one of
+    them threw the page to the top. The window is rendered in here for the
+    same reason. There is no Change on the home row: a wrong home is an
+    operator's fix (README), and the sign-up line is what prevents one. %>
+<%= turbo_frame_tag "time-zone" do %>
+<div class="stack stack-4 time-zone">
+  <%= render "shared/section_rule", label: t("zones.profile.section") %>
+
+  <div class="tz-home">
+    <span class="tz-home__clock" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+        <circle cx="10" cy="10" r="8.3" stroke="currentColor" stroke-width="1.6"/>
+        <line x1="10" y1="10" x2="10" y2="5.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+              transform="rotate(<%= section.hands.hour_deg %> 10 10)"/>
+        <line x1="10" y1="10" x2="10" y2="3.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"
+              transform="rotate(<%= section.hands.minute_deg %> 10 10)"/>
+      </svg>
+    </span>
+    <span class="tz-home__text">
+      <span class="tz-home__city"><%= section.home %></span>
+      <span class="tz-home__line"><%= section.home_line %></span>
+    </span>
+  </div>
+
+  <% if Zones::Change.refiling? %>
+    <p class="tz-refiling"><%= t("zones.profile.refiling") %></p>
+  <% end %>
+
+  <% trips = section.trips %>
+  <% if trips.any? %>
+    <div class="tz-trips">
+      <% trips.each do |trip| %>
+        <div class="tz-trip">
+          <% if trip.group %>
+            <div class="tz-group"><span><%= trip.group %></span><span aria-hidden="true"></span></div>
+          <% end %>
+          <div class="tz-trip__row">
+            <span class="tz-trip__text">
+              <span class="tz-trip__title"><span><%= trip.title %></span><span class="tz-chip"><%= trip.offset %></span></span>
+              <span class="tz-trip__detail"><%= trip.detail %></span>
+            </span>
+            <% if removing == trip.period.id.to_s %>
+              <span class="tz-confirm">
+                <span><%= t("zones.profile.remove_confirm", home: section.home) %></span>
+                <%= button_to t("zones.profile.remove"), zone_period_path(trip.period), method: :delete,
+                      class: "pill pill--sm pill--danger", form_class: "tz-confirm__form" %>
+                <%= link_to t("zones.profile.cancel"), profile_path(zone_history: (1 if history)), class: "pill pill--sm" %>
+              </span>
+            <% else %>
+              <span class="tz-actions">
+                <%= link_to t("zones.profile.change_dates"), profile_path(trip.edit_params), class: "pill pill--sm" %>
+                <%= link_to profile_path(remove_zone: trip.period.id, zone_history: (1 if history)),
+                      class: "tz-remove", title: t("zones.profile.remove_title"),
+                      aria: { label: t("zones.profile.remove_title") } do %><%= render "shared/cross", size: 11 %><% end %>
+              </span>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <div class="row row-wrap tz-buttons">
+    <%= link_to t("zones.profile.change"), profile_path(tz: { mode: "new" }, zone_history: (1 if history)),
+          class: "pill pill--primary pill--sm" %>
+    <% if section.history? %>
+      <%= link_to profile_path(zone_history: (1 unless history)),
+            class: class_names("tz-history-toggle", "tz-history-toggle--open" => history),
+            title: t("zones.profile.history_title"), aria: { label: t("zones.profile.history_title"),
+                                                             expanded: history.to_s } do %>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3.2 12a8.8 8.8 0 1 0 2.9-6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M3 3.6v3.9h3.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M12 7.6V12l3 1.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      <% end %>
+    <% end %>
+  </div>
+
+  <% if history && section.history? %>
+    <%# Newest first, a dot and a line joining them. The actions show on hover
+        where there is one, and always on a touch screen (D12). %>
+    <div class="tz-history">
+      <% moments = section.history %>
+      <% moments.each_with_index do |moment, index| %>
+        <div class="<%= class_names("tz-moment", "tz-moment--last" => index == moments.length - 1,
+                                    "tz-moment--move" => moment.kind == :move) %>">
+          <span class="tz-moment__when">
+            <span class="tz-moment__dot" aria-hidden="true"></span>
+            <span class="tz-moment__date"><%= moment.date %><% if moment.year %><span><%= moment.year %></span><% end %></span>
+          </span>
+          <span class="tz-moment__body">
+            <span class="tz-moment__text"><%= moment.text %></span>
+            <span class="tz-moment__out"><%= moment.out %></span>
+            <span class="spacer"></span>
+            <% if removing == moment.period.id.to_s %>
+              <span class="tz-confirm tz-confirm--small">
+                <span><%= moment.confirm_text %></span>
+                <%= button_to moment.confirm_label, zone_period_path(moment.period), method: :delete,
+                      class: "pill pill--xs pill--danger", form_class: "tz-confirm__form" %>
+                <%= link_to t("zones.profile.cancel"), profile_path(zone_history: 1), class: "pill pill--xs" %>
+              </span>
+            <% else %>
+              <span class="tz-moment__actions">
+                <% if moment.edit_params %>
+                  <%= link_to t("zones.profile.change_dates"), profile_path(moment.edit_params.merge(zone_history: 1)),
+                        class: "link-button tz-moment__edit" %>
+                <% end %>
+                <% if moment.removable %>
+                  <%= link_to profile_path(remove_zone: moment.period.id, zone_history: 1), class: "tz-remove",
+                        title: moment.remove_title, aria: { label: moment.remove_title } do %><%=
+                        render "shared/cross", size: 11 %><% end %>
+                <% end %>
+              </span>
+            <% end %>
+          </span>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%= render "profile/time_zone_window", draft: draft, history: history if draft %>
+</div>
+<% end %>

@@ -1,0 +1,109 @@
+require "test_helper"
+
+# Profile's "My time zone" and its window over HTTP (SPEC §8.8): the draft
+# rides in the query string, a save writes the row and files the days it
+# reaches, and every page's etag turns over.
+class TimeZoneTest < ActionDispatch::IntegrationTest
+  setup do
+    @user = create_user_with_passkey(timezone: "Europe/Oslo")
+    Current.user = @user
+    sign_in_with_passkey
+    travel_to Time.utc(2026, 8, 21, 12)
+    oslo = ActiveSupport::TimeZone["Europe/Oslo"]
+    GlucoseReading.import((0...(10 * 24)).map do |hour|
+      at = Time.utc(2026, 8, 10) + hour.hours
+      { measured_at: at, value_mgdl: 120, source_uid: "h#{hour}", day: at.in_time_zone(oslo).to_date }
+    end)
+    GlucoseReading.distinct.pluck(:day).each { DayStat.recompute(it, user: @user) }
+  end
+
+  teardown { travel_back }
+
+  test "the section shows home, and the window opens from its query string" do
+    get profile_path
+    assert_select ".tz-home__city", "Oslo"
+    assert_select ".tz-home__line", "Your time zone · 2:00 pm"
+    assert_select ".tz-window", count: 0
+
+    get profile_path(tz: { mode: "new" })
+    assert_select ".tz-window .dialog__head span", "Change time zone"
+    assert_select "[data-controller=place-search][data-place-search-url-value*='__ZONE__']"
+
+    get profile_path(tz: { zone: "Asia/Tokyo", city: "Tokyo", kind: "trip", a: "2026-08-12", b: "2026-08-16" })
+    assert_select ".tz-city__name", "Tokyo"
+    assert_select ".tz-kind--on .tz-kind__title", "I’m travelling"
+    assert_select ".tz-window__summary", /\AFrom 12 to 16 Aug, Diaberry will show/
+    assert_select ".tz-window__foot button:not([disabled])", "Save"
+  end
+
+  test "saving a trip files its days in Tokyo, and the day's etag turns over" do
+    get day_path(Date.new(2026, 8, 13))
+    etag = response.headers["ETag"]
+
+    post zone_periods_path, params: { tz: { zone: "Asia/Tokyo", city: "Tokyo", kind: "trip",
+                                            a: "2026-08-12", b: "2026-08-16" } }
+    assert_redirected_to profile_path
+
+    trip = ZonePeriod.trips.sole
+    assert_equal [ "Tokyo", "Asia/Tokyo" ], [ trip.city, trip.zone ]
+    assert_equal Date.new(2026, 8, 13), GlucoseReading.find_by!(measured_at: Time.utc(2026, 8, 12, 15)).day
+    assert Zones::Verify.new(user: @user).run.clean?
+
+    get day_path(Date.new(2026, 8, 13)), headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :success
+
+    # Over by the 21st, so it is history.
+    get profile_path(zone_history: 1)
+    assert_select ".tz-moment__text", "Tokyo"
+    assert_select ".tz-moment__out", "12–16 Aug · +7 h"
+  end
+
+  test "changing a trip's dates, and removing it with a confirm" do
+    post zone_periods_path, params: { tz: { zone: "Asia/Tokyo", kind: "trip", a: "2026-08-12", b: "2026-08-16" } }
+    trip = ZonePeriod.trips.sole
+
+    patch zone_period_path(trip), params: { tz: { mode: "edit", id: trip.id, a: "2026-08-13", b: "2026-08-16" } }
+    assert_equal Date.new(2026, 8, 13), trip.reload.starts_at.in_time_zone("Asia/Tokyo").to_date
+
+    get profile_path(remove_zone: trip.id, zone_history: 1)
+    assert_select ".tz-confirm", /\ARemove\? Those days go back to Oslo time\./
+
+    delete zone_period_path(trip)
+    assert_redirected_to profile_path
+    assert_empty ZonePeriod.trips
+    assert Zones::Verify.new(user: @user).run.clean?
+  end
+
+  test "a move, shown in the history, and undone" do
+    post zone_periods_path, params: { tz: { zone: "Europe/London", kind: "move", a: "2026-08-14" } }
+    assert_equal "Europe/London", @user.reload.timezone
+
+    get profile_path(zone_history: 1)
+    assert_select ".tz-home__city", "London"
+    assert_select ".tz-moment__text", "Moved to London"
+    assert_select ".tz-moment__out", "from Oslo"
+
+    # Encrypted, so found in Ruby, never by a WHERE on the value (SPEC §3.23).
+    delete zone_period_path(ZonePeriod.homes.to_a.find { it.zone == "Europe/London" })
+    assert_equal "Europe/Oslo", @user.reload.timezone
+    assert_equal 1, ZonePeriod.homes.count
+    assert Zones::Verify.new(user: @user).run.clean?
+  end
+
+  # Save is only offered when the draft is ready; one that went stale under
+  # it comes back with its problem rather than saving.
+  test "a stale draft is refused with the problem in the window" do
+    post zone_periods_path, params: { tz: { zone: "Asia/Tokyo", kind: "trip", a: "2026-08-12", b: "2026-08-16" } }
+    post zone_periods_path, params: { tz: { zone: "America/New_York", kind: "trip", a: "2026-08-14", b: "2026-08-18" } }
+
+    assert_response :unprocessable_entity
+    assert_select ".tz-window__problem", "This overlaps your Tokyo trip, 12–16 Aug. Change that one first."
+    assert_equal 1, ZonePeriod.trips.count
+  end
+
+  test "a place that is not a zone is not a place" do
+    get profile_path(tz: { zone: "Atlantis/Central", city: "Atlantis" })
+    assert_select ".tz-city", count: 0
+    assert_select ".tz-search"
+  end
+end

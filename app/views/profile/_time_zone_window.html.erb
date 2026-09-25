@@ -1,0 +1,156 @@
+<%# The "Change time zone" window (SPEC §8.8): one form that grows as it is
+    answered. Its state is the draft in the query string (`Zones::Draft`), so
+    every choice is a link that re-renders this frame, the period dialog's
+    way, and the logic is all in the draft. The search is the one thing done
+    in the browser: `place-search` filters the list rendered here and builds
+    links, and fetches nothing. %>
+<% close = profile_path(zone_history: (1 if history)) %>
+<dialog class="dialog dialog--zone" data-controller="dialog" open data-action="click->dialog#backdrop">
+  <div class="dialog__wrap">
+    <%= turbo_frame_tag "time-zone-window", class: "dialog__panel tz-window" do %>
+      <div class="dialog__head">
+        <span><%= draft.title %></span>
+        <%= link_to close, class: "dialog__close", title: t("zones.window.cancel"),
+              aria: { label: t("zones.window.cancel") }, data: { turbo_frame: "time-zone" } do %><%=
+              render "shared/cross", size: 12 %><% end %>
+      </div>
+
+      <div class="dialog__body tz-window__body">
+        <div class="tz-q">
+          <span class="tz-q__label"><%= t("zones.window.where") %></span>
+          <% if draft.city_chosen? %>
+            <div class="tz-city">
+              <span class="tz-city__text">
+                <span class="tz-city__name"><%= draft.city %></span>
+                <span class="tz-city__now"><%= draft.city_now %></span>
+              </span>
+              <% if draft.can_change_city? %>
+                <%= link_to t("zones.window.change_city"), profile_path(draft.params_with(zone: nil, city: nil)),
+                      class: "link-button tz-city__change" %>
+              <% end %>
+            </div>
+          <% else %>
+            <% home = draft.home_zone %>
+            <% now = Time.current %>
+            <% zones = Zones::Places.all.map(&:zone).uniq %>
+            <div class="tz-search" data-controller="place-search"
+                 data-place-search-places-value="<%= Zones::Places.all.map { [ it.name, it.sub, it.zone, it.city, it.kind ] }.to_json %>"
+                 data-place-search-offsets-value="<%= zones.index_with { now.in_time_zone(it).utc_offset / 60 }.to_json %>"
+                 data-place-search-deltas-value="<%= zones.index_with { Zones::Words.delta(it, home, at: now) }.to_json %>"
+                 data-place-search-url-value="<%= profile_path(draft.params_with(zone: "__ZONE__", city: "__CITY__")) %>"
+                 data-place-search-clock-value="<%= Current.clock %>">
+              <input type="text" inputmode="search" class="tz-search__input" placeholder="<%= t("zones.window.search") %>"
+                     autocomplete="off" autofocus aria-label="<%= t("zones.window.search") %>"
+                     data-place-search-target="input" data-action="input->place-search#filter">
+              <div class="tz-search__recent" data-place-search-target="recent">
+                <% recent = draft.recent %>
+                <% if recent.any? %>
+                  <span class="tz-search__label"><%= t("zones.window.recent") %></span>
+                  <div class="tz-places">
+                    <% recent.each do |place| %>
+                      <%= link_to profile_path(draft.params_with(zone: place.zone, city: place.city)), class: "tz-place" do %>
+                        <span class="tz-place__name"><span><%= place.name %></span><span class="tz-place__sub"><%= place.sub %></span></span>
+                        <span class="tz-place__time"><span><%= Zones::Words.now_in(place.zone, at: now) %></span><span class="tz-place__delta"><%= Zones::Words.delta(place.zone, home, at: now) %></span></span>
+                      <% end %>
+                    <% end %>
+                  </div>
+                <% end %>
+              </div>
+              <div class="tz-places" data-place-search-target="results" hidden></div>
+              <span class="tz-search__none" data-place-search-target="none" hidden><%= t("zones.window.nothing") %></span>
+            </div>
+          <% end %>
+        </div>
+
+        <% if draft.show_kind? %>
+          <div class="tz-q">
+            <span class="tz-q__label"><%= t("zones.window.kind_question") %></span>
+            <div class="tz-kinds">
+              <% draft.kinds.each do |kind| %>
+                <%= link_to profile_path(draft.params_with(kind: kind.id)),
+                      class: class_names("tz-kind", "tz-kind--on" => kind.on), aria: { pressed: kind.on.to_s } do %>
+                  <span class="tz-kind__title"><%= kind.title %></span>
+                  <span class="tz-kind__sub"><%= kind.sub %></span>
+                <% end %>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+
+        <% if draft.show_when? %>
+          <% draft.fields.each do |field| %>
+            <div class="tz-q">
+              <span class="tz-q__label"><%= field.question %></span>
+              <div class="row row-wrap tz-chips">
+                <% field.chips.each do |chip| %>
+                  <%= link_to chip.label, profile_path(chip.params),
+                        class: class_names("tz-chip-button", "tz-chip-button--on" => chip.on), aria: { pressed: chip.on.to_s } %>
+                <% end %>
+              </div>
+
+              <% if (calendar = field.calendar) %>
+                <div class="tz-calendar">
+                  <div class="tz-calendar__head">
+                    <span><%= calendar.label %></span>
+                    <%= link_to "‹", profile_path(calendar.previous), class: "month-step", aria: { label: t("zones.window.earlier_month") } %>
+                    <%= link_to "›", profile_path(calendar.following), class: "month-step", aria: { label: t("zones.window.later_month") } %>
+                  </div>
+                  <div class="tz-calendar__grid">
+                    <% MonthGrid::MINI_HEADINGS.each do |heading| %>
+                      <span class="tz-calendar__weekday"><%= heading %></span>
+                    <% end %>
+                    <% calendar.cells.each do |cell| %>
+                      <% if cell.nil? %>
+                        <span></span>
+                      <% elsif cell.off %>
+                        <span class="tz-calendar__day tz-calendar__day--off"><%= cell.label %></span>
+                      <% else %>
+                        <%= link_to cell.label, profile_path(cell.params),
+                              class: class_names("tz-calendar__day", "tz-calendar__day--on" => cell.on,
+                                                 "tz-calendar__day--today" => cell.today) %>
+                      <% end %>
+                    <% end %>
+                  </div>
+                </div>
+              <% end %>
+
+              <% if field.date && field.calendar.nil? %>
+                <%= form_with url: profile_path, method: :get, class: "row row-wrap tz-time",
+                      data: { controller: "auto-submit", turbo_frame: "time-zone-window" } do %>
+                  <% time_key = field.key == "a" ? "at" : "bt" %>
+                  <% draft.values.except(time_key).each do |key, value| %>
+                    <%= hidden_field_tag "tz[#{key}]", value, id: nil %>
+                  <% end %>
+                  <label class="tz-time__label" for="tz-<%= time_key %>"><%= t("zones.window.around") %></label>
+                  <%= select_tag "tz[#{time_key}]", options_for_select(field.times, field.time),
+                        id: "tz-#{time_key}", class: "tz-time__select",
+                        data: { action: "change->auto-submit#submit" } %>
+                <% end %>
+              <% end %>
+            </div>
+          <% end %>
+        <% end %>
+      </div>
+
+      <% if draft.show_foot? %>
+        <div class="dialog__foot tz-window__foot">
+          <% if draft.problem %>
+            <span class="tz-window__problem"><%= draft.problem %></span>
+          <% elsif draft.summary %>
+            <span class="tz-window__summary"><%= draft.summary %></span>
+          <% end %>
+          <div class="row tz-window__buttons">
+            <%= link_to t("zones.window.cancel"), close, class: "pill pill--sm", data: { turbo_frame: "time-zone" } %>
+            <%= form_with url: draft.edit? ? zone_period_path(draft.period) : zone_periods_path,
+                  method: draft.edit? ? :patch : :post, data: { turbo_frame: "time-zone" } do %>
+              <% draft.values.each do |key, value| %>
+                <%= hidden_field_tag "tz[#{key}]", value, id: nil %>
+              <% end %>
+              <button class="pill pill--primary pill--sm" <%= "disabled" unless draft.ready? %>><%= t("zones.window.save") %></button>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+</dialog>

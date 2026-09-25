@@ -37,6 +37,8 @@
             open: params[:manage].present? || @connection_error.present? %>
       <%= render "profile/units", user: Current.user %>
       <%= render "profile/clock" %>
+      <%= render "profile/time_zone", section: @zone_section, draft: @zone_draft,
+            removing: @zone_removing, history: @zone_history %>
       <%= render "profile/carbs", user: Current.user %>
       <%= render "profile/passkeys", passkeys: Current.user.passkeys.recent %>
       <%= render "profile/devices", devices: @devices %>

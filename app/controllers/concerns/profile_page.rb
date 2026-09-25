@@ -22,6 +22,7 @@ module ProfilePage
     @composing ||= params[:add].presence_in(Share::KINDS)
     load_share_panel
     @source = Beacon::SourceState.for(Current.user)
+    load_time_zone
     # The plaintext exists only in the response that minted or rotated it, and
     # this is where it is read (SPEC §6.6).
     @upload_password = flash[:upload_password]
@@ -67,5 +68,16 @@ module ProfilePage
       first: DayStat.minimum(:day),
       last: DayStat.maximum(:day)
     }
+  end
+
+  # "My time zone" and its window (SPEC §8.8). The window's draft is the
+  # query string, like the period dialog's; `remove_zone` asks the inline
+  # confirm under a row, and `zone_history` opens the history.
+  def load_time_zone
+    @zone_section = Zones::Section.new
+    draft = params[:tz]
+    @zone_draft ||= Zones::Draft.of(draft.permit(*Zones::Draft::KEYS)) if draft.respond_to?(:permit)
+    @zone_removing = params[:remove_zone].presence
+    @zone_history = params[:zone_history].present?
   end
 end

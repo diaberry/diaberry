@@ -108,6 +108,8 @@ Rails.application.routes.draw do
   resources :reports, only: [ :index, :new, :create, :show, :destroy ]
 
   resource :profile, only: [ :show, :update ], controller: "profile"
+  # Trips and moves, from Profile's time zone window (SPEC §8.8).
+  resources :zone_periods, only: [ :create, :update, :destroy ]
   resource :nightscout_connection, only: [ :update ], controller: "nightscout_connection" do
     post :refresh
     # "Last 3 months" / "Everything I have" in the Manage panel: a longer walk
