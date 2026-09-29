@@ -46,11 +46,14 @@
         <button type="button" class="pill pill--sm" data-action="copy#copy">
           <span data-copy-target="label">Copy</span>
         </button>
-        <% if credential.present? %>
-          <%= link_to "Set it up from another device", profile_path(manage: 1, self: "qr"),
-                class: "link-button source-field__selflink" %>
-        <% end %>
       </div>
+      <%# Under the address, not beside Copy: on the same line it took the
+          width the address needed and left it one letter wide, on a phone
+          and on a desktop both. %>
+      <% if credential.present? %>
+        <%= link_to "Set it up from another device", profile_path(manage: 1, self: "qr"),
+              class: "link-button source-field__selflink" %>
+      <% end %>
     </div>
 
     <div class="source-field" data-controller="reveal">
@@ -186,7 +189,7 @@
     <% end %>
 
     <% if connection.persisted? %>
-      <%= button_to "Refresh now", refresh_nightscout_connection_path, class: "pill",
+      <%= button_to "Refresh now", refresh_nightscout_connection_path, class: "pill pill--sm",
             params: { manage: 1 }, data: { turbo_submits_with: "Refreshing…" } %>
     <% end %>
 

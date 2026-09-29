@@ -1655,6 +1655,19 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .share-row__remove:hover{color:var(--coral-500)}
 .share-row__confirm{display:inline-flex;align-items:center;gap:var(--space-2);
   font-size:var(--fs-13);color:var(--ink-500)}
+/* A phone: the ✕ keeps the top right corner and the row's action drops under
+   the name, so "Since 18 Sep 2026" is not squeezed to one word a line beside
+   "Make a new invite". The action group dissolves into the grid for that, and
+   the question takes the second line when it is asked. */
+@media (max-width:559px){
+  .share-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px 12px}
+  .share-row > .spacer{display:none}
+  .share-row__actions{display:contents}
+  .share-row__actions > *{grid-row:2;grid-column:2;justify-self:start}
+  .share-row__actions > .share-row__remove,
+  .share-row__actions > :has(.share-row__remove){grid-row:1;grid-column:3}
+  .share-row__confirm{grid-row:2;grid-column:2/-1;flex-wrap:wrap}
+}
 
 /* The state dot. Grey for dormant on purpose: it is not a failure, it is a
    link that stopped being used. */
@@ -1750,11 +1763,26 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .source-field__label{font-size:var(--fs-13);color:var(--ink-400)}
 .source-field__actions{gap:var(--space-2);justify-self:end}
 .source-field__form{display:inline-flex}
-/* The warning sits under the value, indented past the label. */
+/* The warning sits under the value, indented past the label, and so does the
+   way to set it up from another device: beside Copy it took the width the
+   address needed and left it one letter wide, on a desktop as well. */
 .source-field__note{grid-column:2/-1}
-.source__value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+.source-field__selflink{grid-column:2/-1;justify-self:start}
+/* Wrapped rather than cut: an address or a password is copied by eye as often
+   as by button, and an ellipsis hides the part that differs. */
+.source__value{min-width:0;overflow-wrap:anywhere;
   font-size:var(--fs-15);color:var(--ink-700);background:var(--tint-cool);
   border-radius:var(--radius-sm);padding:6px 10px}
+/* A phone has no room for a label column: the label goes over its value, and
+   the value takes the width beside its buttons. While the password asks
+   "Replace it?" the question takes the line under it instead. */
+@media (max-width:559px){
+  .source-field{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}
+  .source-field__label,.source-field__note,.source-field__selflink{grid-column:1/-1}
+  .source-field:has(.source-field__confirm:not([hidden])) .source-field__actions{
+    grid-column:1/-1;justify-self:start;
+  }
+}
 
 /* The question a glyph cannot ask, in the shape a share row asks it: the ↻
    steps aside and the question takes its place, with the way out beside it
@@ -2668,6 +2696,32 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 
 .profile__identity{flex:1;min-width:0}
 .profile__name span{cursor:text}
+
+/* A phone: the name beside the circle, and the chips and Log out across the
+   whole card under both, instead of squeezed into the column right of it. */
+@media (max-width:559px){
+  .profile__who{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 16px}
+  .profile__identity{display:contents}
+  .profile__name{align-self:center}
+  .profile__identity > .row{grid-column:1/-1}
+}
+
+/* The range reads as two lines on a phone, "Above" and "and below" each with
+   its own value, rather than wrapping wherever a select happened not to fit. */
+@media (max-width:559px){
+  .range-picker{display:grid;grid-template-columns:max-content max-content;gap:10px 12px}
+}
+
+/* Export: the lengths are a set to choose from and the downloads are what you
+   press. On a phone the six lengths sit in an even three-by-two, and the two
+   downloads share the line below it half each. */
+.export__download svg{flex:none}
+@media (max-width:559px){
+  .export__spans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .export__spans .chip{text-align:center}
+  .export__downloads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .export__downloads .pill{width:100%;justify-content:center}
+}
 
 .chip-editor{position:relative;display:inline-flex}
 .chip--quiet{background:var(--tint-cool);border-color:transparent;color:var(--ink-500)}

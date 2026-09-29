@@ -4,7 +4,7 @@
      data-webauthn-pending-value="Waiting for your device…">
   <%= form_with url: passkeys_path, method: :post, data: { webauthn_target: "form" } do %>
     <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
-    <%= button_tag "Add a passkey", type: "button", class: "pill",
+    <%= button_tag "Add a passkey", type: "button", class: "pill pill--sm",
           data: { webauthn_target: "button", action: "webauthn#start" } %>
   <% end %>
   <p class="field-error" hidden data-webauthn-target="error" role="alert"></p>

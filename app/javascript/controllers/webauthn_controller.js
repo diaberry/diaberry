@@ -19,7 +19,9 @@ export default class extends Controller {
       return
     }
 
-    const label = this.hasButtonTarget ? this.buttonTarget.textContent : null
+    // Its nodes rather than its text, so a button that wears an icon gets the
+    // icon back too if the ceremony is cancelled.
+    const label = this.hasButtonTarget ? [ ...this.buttonTarget.childNodes ].map((node) => node.cloneNode(true)) : null
     this.busy(true)
 
     try {
@@ -55,7 +57,7 @@ export default class extends Controller {
     if (!this.hasButtonTarget) return
     this.buttonTarget.disabled = on
     if (on) this.buttonTarget.textContent = this.pendingValue
-    else if (label) this.buttonTarget.textContent = label
+    else if (label) this.buttonTarget.replaceChildren(...label)
   }
 
   fail(text) {

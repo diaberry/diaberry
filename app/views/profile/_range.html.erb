@@ -5,7 +5,7 @@
 
   <%= form_with model: user, url: profile_path, method: :patch, class: "stack stack-4",
         data: { controller: "auto-submit" } do |form| %>
-    <div class="row row-wrap">
+    <div class="row row-wrap range-picker">
       <span>Above</span>
       <%= select_tag "user[low_display]",
             options_for_select(range_options(:low, user), Glucose::Units.display(user.low_mgdl, units: user.units)),

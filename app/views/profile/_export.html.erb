@@ -12,14 +12,21 @@
 <div class="stack stack-4">
   <%= render "shared/section_rule", label: "Export my data" %>
 
-  <div class="row row-wrap">
+  <%# Two steps, and said as two: the lengths are chips you pick one of, the
+      downloads are buttons that do something, with the arrow that says so.
+      Drawn in the same outline they read as one row of eight choices, and on a
+      phone nobody could tell which of them fetched the file. %>
+  <div class="stack stack-2">
+    <span class="meta">How far back</span>
+    <div class="row row-wrap export__spans">
     <% ExportController::SPANS.each do |value, label| %>
       <%= link_to label, profile_path(span: value), class: "chip",
             aria: { pressed: export_span == value } %>
     <% end %>
+    </div>
   </div>
 
-  <div class="row row-wrap">
+  <div class="row row-wrap export__downloads">
     <% { "CSV" => csv_export_path(span: export_span),
          "JSON" => json_export_path(span: export_span) }.each do |label, path| %>
       <div data-controller="webauthn"
@@ -29,8 +36,14 @@
         <%= form_with url: path, method: :post,
               data: { webauthn_target: "form", turbo: false } do %>
           <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
-          <%= button_tag "Download #{label}", type: "button", class: "pill",
-                data: { webauthn_target: "button", action: "webauthn#start" } %>
+          <%= button_tag type: "button", class: "pill pill--sm export__download",
+                data: { webauthn_target: "button", action: "webauthn#start" } do %>
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+              <path d="M8 2.5v8M4.5 7l3.5 3.5L11.5 7M3 13.5h10" stroke="currentColor"
+                    stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Download <%= label %>
+          <% end %>
         <% end %>
         <p class="field-error" hidden data-webauthn-target="error" role="alert"></p>
       </div>
