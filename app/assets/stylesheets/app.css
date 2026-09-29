@@ -42,6 +42,12 @@ turbo-frame[aria-busy="true"]{opacity:.55}
    fold. It draws nothing, so it takes no room either. */
 turbo-stream{display:none}
 
+/* Safari on an iPhone turned sideways blows the text up on its own to "help"
+   the reader, so every size here came out a step or two too big and the
+   chips, percentages and tabs spilled out of boxes drawn for their real size.
+   The sizes are already the ones meant for a phone. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+
 body{
   /* dvh, not vh: on iOS a home-screen app measures 100vh against the whole
      display while the page itself starts below the status bar, so anything
@@ -332,7 +338,11 @@ body{
   gap:var(--space-6);align-items:stretch;margin-top:10px;
 }
 @media (max-width:1199px){.layout{grid-template-columns:minmax(0,1fr) 258px}}
-@media (max-width:859px){.layout{grid-template-columns:minmax(0,1fr)}}
+/* A phone on its side is as wide as a small laptop but half as tall, and the
+   rail beside the card squeezed the week into seven 70px columns — too narrow
+   for a tag and its +, too tall for their width. So it is read as the phone it
+   is: one column, the rail underneath. */
+@media (max-width:859px),(max-height:560px) and (max-width:1023px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:559px){.layout{gap:var(--space-3)}}
 .layout--full{grid-template-columns:minmax(0,1fr)}
 
@@ -354,7 +364,7 @@ body{
    so nothing jumps as you move between them. */
 .layout > .card{min-height:var(--page-fill)}
 .layout .rail{height:100%;max-height:var(--page-fill)}
-@media (max-width:859px){
+@media (max-width:859px),(max-height:560px) and (max-width:1023px){
   .rail{
     display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
     position:static;
@@ -2710,8 +2720,15 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
    size — which puts the glucose plot back on the first screen. Keyed to the
    height alone: a short desktop window has the same problem. */
 @media (max-height:560px){
-  .app-header{padding:8px 0 6px}
+  /* Two columns, as on a narrow phone: with the mark gone, a third column
+     left the avatar in the middle one. */
+  .app-header{padding:8px 0 6px;grid-template-columns:1fr auto}
   .app-header .app-header__mark{display:none}
+  /* The tabs lose half their height here, and the tag button kept its place
+     for the tall ones — so it sat on the underline instead of beside the words. */
+  .pen-button{top:0}
+  /* A week is a screenful sideways, not two. */
+  .day-cell{min-height:118px}
   .card{padding:16px 22px 22px}
   .card__body{padding-top:10px}
   .tabs a{padding:0 2px 6px;font-size:var(--fs-15)}
