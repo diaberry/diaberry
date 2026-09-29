@@ -48,6 +48,30 @@ turbo-stream{display:none}
    The sizes are already the ones meant for a phone. */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
+/* Safari on a phone lays a grey rectangle over whatever link or button is
+   pressed, square-cornered and outside the card's rounding, and holds it until
+   the answer comes back — a pattern's days, a Therapy section, a tab. It is
+   inherited, so it is off here for the whole app, and the press is drawn by
+   the app instead: things with a hover already light up under the finger,
+   the rail tile and the day circles give a little, and the rows below, which
+   have neither, get the one below. */
+html{-webkit-tap-highlight-color:transparent}
+
+/* The shared press for a row in a list: its own hover colour, spread a few
+   pixels past the text so it reads as the row and not as a highlighted
+   phrase, with rounded corners. A shadow rather than padding, so nothing
+   moves. A new tappable row joins by being named here. iOS only runs :active
+   where a touch is listened for, which `application.js` does. */
+:where(.pattern__row[href],.source-row,.experiment__row,.th-section__head){
+  transition:background-color .14s ease,box-shadow .14s ease;
+}
+:where(.pattern__row[href],.source-row,.experiment__row):active{
+  background:var(--surface-hover);box-shadow:0 0 0 8px var(--surface-hover);
+  border-radius:4px;
+}
+.th-section .th-section__head:active{background:var(--surface-hover)}
+.tabs a:active{color:var(--ink-900)}
+
 body{
   /* dvh, not vh: on iOS a home-screen app measures 100vh against the whole
      display while the page itself starts below the status bar, so anything
