@@ -2,8 +2,15 @@ import { Controller } from "@hotwired/stimulus"
 import { fold, unfold, reducedMotion, FOLD_MS, EASING } from "controllers/fold"
 
 // If the swap a collapse was started for never arrives, put the panel back
-// rather than leave one that says it is open showing nothing.
-const GIVE_UP_MS = 1500
+// rather than leave one that says it is open showing nothing. A failed visit
+// says so at once (`fail`, below); this is only for one that never answers.
+// It was 1.5s, and over mobile data an answer that slow is an ordinary one:
+// the panel unfolded again under the finger and then vanished when the swap
+// landed.
+const GIVE_UP_MS = 15000
+// How long a wait a panel already opened on the page hides before the frame
+// dims to say it is still waiting.
+const DIM_AFTER_MS = 1500
 // The chevron on the press that opened a panel. Every one of them already
 // declares `transition: transform` and none of them ever ran it: the frame
 // hands back a new caret already at its destination, and a transition needs
@@ -59,13 +66,18 @@ export default class extends Controller {
   connect() {
     this.intercept = (event) => this.take(event)
     this.watchPress = (event) => { this.mayClose(event); this.mayOpen(event) }
+    this.fail = () => { this.settled(); this.element.classList.remove(AHEAD) }
     this.element.addEventListener("turbo:before-frame-render", this.intercept)
     this.element.addEventListener("click", this.watchPress)
+    this.element.addEventListener("turbo:fetch-request-error", this.fail)
+    this.element.addEventListener("turbo:frame-missing", this.fail)
   }
 
   disconnect() {
     this.element.removeEventListener("turbo:before-frame-render", this.intercept)
     this.element.removeEventListener("click", this.watchPress)
+    this.element.removeEventListener("turbo:fetch-request-error", this.fail)
+    this.element.removeEventListener("turbo:frame-missing", this.fail)
     this.settled()
   }
 
@@ -128,7 +140,7 @@ export default class extends Controller {
     this.settled()
     panel.hidden = false
     this.element.classList.add(AHEAD)
-    this.giveUp = setTimeout(() => this.element.classList.remove(AHEAD), GIVE_UP_MS)
+    this.giveUp = setTimeout(() => this.element.classList.remove(AHEAD), DIM_AFTER_MS)
 
     const to = panel.getBoundingClientRect().height
     if (!to || !panel.animate || reducedMotion()) return

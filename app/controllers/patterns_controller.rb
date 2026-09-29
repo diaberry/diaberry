@@ -51,6 +51,7 @@ class PatternsController < ApplicationController
 
     @experiment_rows = experiment_rows
     @experiment_form = experiment_form
+    @spare_experiment_form = spare_experiment_form
     @experiment_history = Patterns::ExperimentHistory.new(
       Experiment.history.order(decided_on: :desc, id: :desc).to_a)
 
@@ -183,6 +184,14 @@ class PatternsController < ApplicationController
     return nil unless params[:experiment] == "new"
     Patterns::ExperimentForm.new(window: params[:window], days: params[:days],
                                  rule: params[:rule], running_count: open_experiments.length)
+  end
+
+  # The blank card, drawn hidden beside "Try an experiment" so the press opens
+  # it on the page (`create_card_controller.js`). Not while another card is
+  # open: an edit card is the same form, and two would share their field ids.
+  def spare_experiment_form
+    return nil if @experiment_form || params[:edit].present?
+    Patterns::ExperimentForm.new(running_count: open_experiments.length)
   end
 
   def build_context

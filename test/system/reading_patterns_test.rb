@@ -744,6 +744,33 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     grew_through_the_middle "the card vanished in one frame"
   end
 
+  # Both presses were visits: the card waited a round trip to open, and Cancel
+  # folded it onto an empty gap where the button had been until the answer
+  # brought the button back — seconds of nothing over mobile data. The blank
+  # card is in the page now, so neither asks the server anything.
+  test "the create card opens and cancels without a visit" do
+    Experiment.create!(text: "a running one", window: "all", days: 14, source: "manual",
+                       started_on: Current.today - 3, state: "running")
+    visit patterns_path
+    page.execute_script(<<~JS)
+      window.visits = 0
+      document.addEventListener("turbo:before-fetch-request", () => window.visits++)
+    JS
+
+    click_on "Try an experiment"
+    assert_selector ".exp-form"
+    assert_no_selector ".exp-slim"
+    fill_in "experiment[text]", with: "something half typed"
+
+    click_on "Cancel"
+    assert_selector ".exp-slim a", text: "Try an experiment"
+    assert_no_selector ".exp-form"
+    assert_equal 0, page.evaluate_script("window.visits")
+
+    click_on "Try an experiment"
+    assert_equal "", find_field("experiment[text]").value, "a second open is a fresh card"
+  end
+
   # And when it is *saved*. That press used to break out to `_top`, because
   # "Experiment started" is drawn above the card and a frame render would have
   # thrown the line away — so the card snapped shut and the page went to the

@@ -1,9 +1,10 @@
 <%# The thing you cannot do in any other diabetes app: make one deliberate
     change and get an honest answer about what it did (SPEC §8.4.3). %>
+<% start_data = local_assigns[:spare] ? { action: "create-card#open", turbo_prefetch: false } : {} %>
 <div class="stack stack-4" id="experiments">
   <%= render "shared/section_rule", label: t("patterns.experiments.section") %>
 
-  <div class="experiments">
+  <%= tag.div class: "experiments", data: { controller: ("create-card" if local_assigns[:spare]) } do %>
     <% rows.each_with_index do |row, index| %>
       <%= render "patterns/experiment_row", row: row, ruled: index.positive?, asked: asked %>
     <% end %>
@@ -20,23 +21,35 @@
           is: the empty state is an invitation, and an invitation you have
           already accepted is clutter. %>
       <% if rows.any? %>
-        <div class="exp-slim">
+        <div class="exp-slim" data-create-card-target="invite">
           <%= link_to t("patterns.experiments.start"),
-                patterns_path(patterns_params(experiment: "new")), class: "pill pill--primary" %>
+                patterns_path(patterns_params(experiment: "new")), class: "pill pill--primary",
+                data: start_data %>
           <%= render "patterns/history_toggle", history: history %>
         </div>
       <% else %>
-        <div class="exp-pitch">
+        <div class="exp-pitch" data-create-card-target="invite">
           <span class="exp-pitch__mark"><%= render "patterns/atom", size: 26 %></span>
           <div class="exp-pitch__say">
             <span class="exp-pitch__title"><%= t("patterns.experiments.empty_title") %></span>
             <span class="exp-pitch__body"><%= t("patterns.experiments.empty_body") %></span>
             <span class="exp-pitch__actions">
               <%= link_to t("patterns.experiments.start"),
-                    patterns_path(patterns_params(experiment: "new")), class: "pill pill--primary" %>
+                    patterns_path(patterns_params(experiment: "new")), class: "pill pill--primary",
+                    data: start_data %>
             </span>
           </div>
           <%= render "patterns/history_toggle", history: history %>
+        </div>
+      <% end %>
+
+      <%# The blank card, waiting beside the button so a press opens it at
+          once and Cancel puts the button straight back (SPEC §8.4.3). Start
+          still saves through the frame and shuts it the way it always has. %>
+      <% if local_assigns[:spare] %>
+        <div class="<%= class_names("exp-form__slot", "exp-form__slot--ruled" => rows.any?) %>"
+             hidden data-accordion-key="experiment-form" data-create-card-target="card">
+          <%= render "patterns/experiment_form", form: spare, on_page: true %>
         </div>
       <% end %>
     <% end %>
@@ -45,5 +58,5 @@
       <%= render "patterns/experiment_history", rows: history.rows,
                                                 removing: params[:remove].to_i %>
     <% end %>
-  </div>
+  <% end %>
 </div>

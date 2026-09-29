@@ -43,6 +43,7 @@
           starts one from Therapy and follows "See it in Patterns" has to find
           it there, whatever window happens to be selected (SPEC §8.4.3). %>
       <%= render "patterns/experiments", rows: @experiment_rows, form: @experiment_form,
+                                         spare: @spare_experiment_form,
                                          history: @experiment_history, asked: @asked %>
 
       <% if @context.aggregate.any? %>

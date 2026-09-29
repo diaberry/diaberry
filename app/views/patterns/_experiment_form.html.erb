@@ -101,6 +101,8 @@
             formaction: cancel_experiments_path, formnovalidate: true,
             class: "exp-form__cancel exp-form__cancel--button" %>
     <% else %>
+      <%# On Patterns' own blank card (`on_page`) Cancel is answered on the
+          page and never leaves it (`create_card_controller.js`). %>
       <%# Cancelling the create card shuts the panel it opened, so it says which
           one: `accordion` collapses that panel before the swap takes it away,
           the same way a claim's own row does (§8.4). Cancelling an *edit*
@@ -110,8 +112,9 @@
             (form.back == "appointment_desk" ? appointment_desk_path :
                patterns_path(patterns_params(experiment: (form.experiment&.id), edit: nil))),
             class: "exp-form__cancel",
-            data: { accordion_closes: ("experiment-form" if form.experiment.nil? &&
-                                                            form.back != "appointment_desk") } %>
+            data: (local_assigns[:on_page] ? { action: "create-card#cancel" } :
+                   { accordion_closes: ("experiment-form" if form.experiment.nil? &&
+                                                             form.back != "appointment_desk") }) %>
     <% end %>
   </div>
 
