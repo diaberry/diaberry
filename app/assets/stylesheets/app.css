@@ -34,6 +34,10 @@ turbo-frame{display:block;transition:opacity 120ms ease-out}
    below turns the fade off and leaves the dim, which is the part that says
    something is happening. */
 turbo-frame[aria-busy="true"]{opacity:.55}
+/* Except where the press has already been answered on the page — a run's
+   panel unfolds at once and the visit behind it confirms it (`accordion`).
+   Dimming then would say "wait" about something that has already happened. */
+turbo-frame.is-ahead[aria-busy="true"]{opacity:1}
 
 /* A `<turbo-stream>` that rides inside a frame (SPEC §8.4.3) is a child of
    whichever `stack` it lands in until it has done its work and removed itself

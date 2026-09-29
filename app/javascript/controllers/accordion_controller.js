@@ -12,6 +12,8 @@ const GIVE_UP_MS = 1500
 // is the exception — that element survives, so its CSS is enough.
 const CARET = "[data-caret]"
 const TURN = 180
+// On the frame while a panel it already opened waits for the visit behind it.
+const AHEAD = "is-ahead"
 
 // A turbo frame with things inside it that open and shut: the Therapy sheet's
 // sections (SPEC §8.11.2), the report builder's list (§8.7), and everything on
@@ -47,10 +49,16 @@ const TURN = 180
 // swap tells a panel that arrived from one that was already open: a Therapy
 // row opened inside the section already showing is the same key, and does not
 // grow again.
+//
+// `data-accordion-opens` is the other half, for a panel cheap enough to be in
+// the page while it is shut (a run's, §8.4.3): it is there `hidden`, the press
+// unfolds it at once, and the visit carries on behind it. By the time the
+// swap lands the panel is already open, so it is the same key and nothing
+// grows twice.
 export default class extends Controller {
   connect() {
     this.intercept = (event) => this.take(event)
-    this.watchPress = (event) => this.mayClose(event)
+    this.watchPress = (event) => { this.mayClose(event); this.mayOpen(event) }
     this.element.addEventListener("turbo:before-frame-render", this.intercept)
     this.element.addEventListener("click", this.watchPress)
   }
@@ -67,13 +75,17 @@ export default class extends Controller {
   // the swap and the animation after it, in one task, where nothing can be
   // painted between them.
   take(event) {
-    const before = this.keys()
-    const from = this.element.getBoundingClientRect().height
     const render = event.detail.render
 
     event.detail.render = async (currentFrame, newFrame) => {
-      // A panel on its way out finishes going before its replacement lands.
+      // A panel on its way out finishes going before its replacement lands,
+      // and one on its way in finishes arriving. Measured after, so the frame
+      // is the height it is about to be swapped from.
       await this.closing?.finished?.catch(() => {})
+      await this.opening?.finished?.catch(() => {})
+      this.element.classList.remove(AHEAD)
+      const before = this.keys()
+      const from = this.element.getBoundingClientRect().height
       await render(currentFrame, newFrame)
 
       // One panel arrived: that one grows. Its own children count as part of
@@ -101,6 +113,33 @@ export default class extends Controller {
     this.closing = this.animation = fold(panel, from, 0, { fill: "forwards" })
     this.turn(event.target.closest("[data-accordion-closes]"), TURN, 0, "forwards")
     this.giveUp = setTimeout(() => this.settled(), GIVE_UP_MS)
+  }
+
+  // The press half of an open, for a panel already in the page. Its caret is
+  // held turned until the swap hands back one the CSS draws turned; the frame
+  // is kept from dimming for a wait that is no longer on screen.
+  mayOpen(event) {
+    const press = event.target.closest?.("[data-accordion-opens]")
+    const key = press?.dataset?.accordionOpens
+    const panel = key && [ ...this.element.querySelectorAll("[data-accordion-key][hidden]") ]
+      .find((candidate) => candidate.dataset.accordionKey === key)
+    if (!panel) return
+
+    this.settled()
+    panel.hidden = false
+    this.element.classList.add(AHEAD)
+    this.giveUp = setTimeout(() => this.element.classList.remove(AHEAD), GIVE_UP_MS)
+
+    const to = panel.getBoundingClientRect().height
+    if (!to || !panel.animate || reducedMotion()) return
+
+    this.folding = panel
+    this.opening = this.animation = fold(panel, 0, to)
+    this.turn(press, 0, TURN, "forwards")
+    this.animation.finished.then(() => {
+      unfold(panel)
+      if (this.folding === panel) this.folding = null
+    }, () => {})
   }
 
   // Every panel that is open, by name and in the order they are drawn.
@@ -173,7 +212,7 @@ export default class extends Controller {
     clearTimeout(this.giveUp)
     this.animation?.cancel()
     this.turning?.cancel()
-    this.animation = this.closing = this.turning = null
+    this.animation = this.closing = this.opening = this.turning = null
     this.element.style.height = ""
     unfold(this.folding)
     this.folding = null

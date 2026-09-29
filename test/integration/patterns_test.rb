@@ -1031,10 +1031,14 @@ class PatternsTest < ActionDispatch::IntegrationTest
                              window: "evenings", days: 14, started_on: TODAY, source: "manual")
 
     get patterns_path
-    assert_select ".experiment__actions", false
+    assert_select "#experiment-#{run.id}:not(.is-open)"
+    assert_select ".experiment__open[hidden] .experiment__actions", 1,
+                  "shut, the panel is in the page so a press can unfold it at once"
+    assert_select "a.experiment__row[data-accordion-opens=?]", "experiment-#{run.id}"
 
     get patterns_path(experiment: run.id)
     assert_select "#experiment-#{run.id}.is-open"
+    assert_select ".experiment__open[hidden]", false
     assert_select ".experiment__note", text: "Why: my nurse suggested it"
     assert_select ".experiment__action", text: "Edit it"
     assert_select ".experiment__action", text: "Stop watching"
