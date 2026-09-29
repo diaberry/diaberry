@@ -61,6 +61,23 @@ body{
   -webkit-font-smoothing:antialiased;
 }
 
+/* iOS 26 draws a Liquid Glass blur over the top ~40pt of a home-screen app,
+   over the header's pill and avatar, and there is no switch for it. WebKit
+   leaves it off when a fixed box with a background covers the top edge (over
+   10px tall, 90% of the width) and uses that box's colour instead — so a
+   strip of the page's own paper, invisible against it. Only in the installed
+   app: a Safari tab does not blur, and print has no top edge to guard. A real
+   element rather than a pseudo one, because that is what WebKit is known to
+   look for. */
+.edge-guard{display:none}
+@media screen and (display-mode:standalone){
+  .edge-guard{
+    display:block;position:fixed;top:0;left:0;right:0;z-index:65;
+    height:max(12px, env(safe-area-inset-top));background:var(--paper);
+    pointer-events:none;
+  }
+}
+
 .shell{max-width:1460px;margin:0 auto;padding:0 40px 80px}
 @media (max-width:1199px){.shell{padding:0 20px 64px}}
 @media (max-width:639px){.shell{padding:0 16px 56px}}
