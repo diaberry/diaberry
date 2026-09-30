@@ -15,7 +15,7 @@ module Export
 
     def cells(row)
       date, time, timezone, utc = @moment.at(row.occurred_at)
-      [ date, time, row.carbs, row.kind, row.label, timezone, utc ]
+      [ date, time, row.carbs, row.kind, label(row), timezone, utc ]
     end
   end
 end

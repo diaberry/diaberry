@@ -165,7 +165,7 @@ class CsvExportTest < ActionDispatch::IntegrationTest
   test "free text cannot run as a formula, and commas, quotes and line breaks survive" do
     at = Time.utc(2026, 8, 20, 8)
     labels = [ %(=HYPERLINK("http://example.com","click")), "+1 hour", "-2 U", "@SUM(A1)",
-               "\tTabbed", "\rReturned", %(Pizza, "large"\nextra cheese), "🌙 Sleep, Ø" ]
+               "\tTabbed", "\rReturned", %(Pizza, "large"\nextra cheese), "Frühstück, Ø" ]
     labels.each_with_index do |label, i|
       treat("bolus", at + i.minutes, insulin: 1.0, carbs: 10.0, label: label, timeshift_min: -60.0)
     end
@@ -177,6 +177,21 @@ class CsvExportTest < ActionDispatch::IntegrationTest
 
     # A negative number is a number, not text: no apostrophe in front of it.
     assert_equal [ "-60" ], sheet("treatments.csv").map { it["timeshift_min"] }.uniq
+  end
+
+  # Loop's presets carry a picture in the name (SPEC §5.6). The escapes keep
+  # the picture out of this file too.
+  test "pictures are left out of labels in every file, and words and other alphabets are kept" do
+    at = Time.utc(2026, 8, 20, 8)
+    sent = [ "\u{1F319} Sleep", "Pre-meal \u{1F37D}\u{FE0F}", "\u{1F3C3}\u{200D}\u{2642}\u{FE0F} Run",
+             "\u{1F1F3}\u{1F1F4} Oslo", "Fr\u00FChst\u00FCck \u00D8", "\u65E5\u672C\u8A9E" ]
+    sent.each_with_index { |label, i| treat("bolus", at + i.minutes, insulin: 1.0, carbs: 10.0, label: label) }
+
+    expected = [ "Sleep", "Pre-meal", "Run", "Oslo", "Fr\u00FChst\u00FCck \u00D8", "\u65E5\u672C\u8A9E" ]
+    %w[ treatments.csv insulin.csv carbs.csv ].each do |name|
+      assert_equal expected, sheet(name).map { it["label"] }, name
+    end
+    assert_equal sent.first, Treatment.order(:occurred_at).first.label, "the app keeps the name it was sent"
   end
 
   test "the span holds in every file" do

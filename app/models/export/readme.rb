@@ -96,8 +96,10 @@ module Export
 
         Text and spreadsheets
         ---------------------
-        Labels can hold emoji and accents. The files are UTF-8 with no byte order
-        mark. If accents or emoji look wrong in Excel on Windows, import the file
+        Labels are plain text. Any picture in a name is left out, so a preset
+        that the phone shows with a moon in front of Sleep reads Sleep here.
+        Accents and other alphabets are kept. The files are UTF-8 with no byte
+        order mark. If accents look wrong in Excel on Windows, import the file
         instead of double-clicking it (Data, From Text/CSV) and choose UTF-8.
 
         A label that starts with = + - @ or a tab has an apostrophe put in front

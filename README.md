@@ -581,6 +581,17 @@ The same update gave the CSV export a last column, `timezone`, naming the
 clock each reading's date and time are written in. It goes last, so a
 spreadsheet that reads the first four columns reads them as before.
 
+The CSV download has since become a zip: a `README.txt` and four spreadsheets,
+`readings.csv`, `treatments.csv`, `insulin.csv` and `carbs.csv`, so doses and
+meals can leave in a spreadsheet as well. `readings.csv` still starts with the
+five columns it always had (`date,time,glucose,unit,timezone`), so a sheet
+built on the old file keeps working; a sixth column, `utc`, the exact instant,
+comes after them, and every other file ends the same way. A label that begins
+with `=`, `+`, `-` or `@` is written with an apostrophe in front so that a
+spreadsheet shows it and never runs it, and the pictures some AID presets carry
+in their names are left out of the export (the app keeps the name as sent). The
+`README.txt` inside the zip explains every column.
+
 ### Leaving the master key behind
 
 Installs made before the single-secret boot keep their encryption keys in

@@ -33,6 +33,9 @@ module Export
 
     def unit_label = @unit_label ||= Glucose::Units.label(@units)
 
+    # Plain text, without the picture a preset's name may carry (Export::Label).
+    def label(row) = Label.plain(row.label)
+
     # A glucose value, or an empty cell where there is none: `format` says "—"
     # for nil, which would be text in a column of numbers.
     def glucose(mgdl) = mgdl.nil? ? nil : Glucose::Units.format(mgdl, units: @units)

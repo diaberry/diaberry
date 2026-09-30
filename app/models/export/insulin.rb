@@ -23,7 +23,7 @@ module Export
       date, time, timezone, utc = @moment.at(row.occurred_at)
       dose = row.bolus?
       [ date, time, row.kind, (row.insulin if dose), (row.rate unless dose),
-        row.duration_min, row.automatic, row.label, timezone, utc ]
+        row.duration_min, row.automatic, label(row), timezone, utc ]
     end
   end
 end

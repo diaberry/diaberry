@@ -17,8 +17,8 @@ class Export::RowTest < ActiveSupport::TestCase
     assert_equal tricky, round_trip(*tricky)
   end
 
-  test "emoji and accents pass through untouched" do
-    assert_equal [ "🌙 Sleep", "Ø" ], round_trip("🌙 Sleep", "Ø")
+  test "accents and other alphabets pass through untouched" do
+    assert_equal [ "Frühstück", "Ø", "日本語" ], round_trip("Frühstück", "Ø", "日本語")
   end
 
   test "nothing is an empty cell and a boolean is its word" do
