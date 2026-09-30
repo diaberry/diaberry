@@ -2823,12 +2823,13 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 
 /* Export: the lengths are a set to choose from and the downloads are what you
    press. On a phone the six lengths sit in an even three-by-two, and the two
-   downloads share the line below it half each. */
+   downloads stack, each the width of the screen: "Download a full backup" does
+   not fit in half of a phone, and ran off its edge when they shared the line. */
 .export__download svg{flex:none}
 @media (max-width:559px){
   .export__spans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .export__spans .chip{text-align:center}
-  .export__downloads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .export__downloads{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
   .export__downloads .pill{width:100%;justify-content:center}
 }
 
