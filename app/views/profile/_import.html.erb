@@ -17,7 +17,7 @@
       <%= link_to "Open it", berry_import_path, class: "pill pill--sm" %>
     </div>
   <% else %>
-    <span class="meta">Replaces what you have written here with the backup's. Your readings stay.</span>
+    <span class="meta">Replaces what you have written here with the backup's.</span>
     <%= form_with url: berry_import_path, method: :post, html: { multipart: true },
           data: { controller: "auto-submit" } do %>
       <label class="pill pill--sm">
