@@ -1,6 +1,0 @@
-<%# Only when this download was refused: the passkey was not one of this
-    account's. Right under the button that was pressed, because the page was
-    sent back to this section, not to the top (SPEC §8.8.6). %>
-<% if flash[:export_error].present? && flash[:export_error_for] == download %>
-  <span class="field-error" role="alert"><%= flash[:export_error] %></span>
-<% end %>

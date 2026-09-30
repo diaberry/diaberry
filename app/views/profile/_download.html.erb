@@ -19,5 +19,10 @@
       Download <%= label %>
     <% end %>
   <% end %>
-  <p class="field-error" hidden data-webauthn-target="error" role="alert"></p>
+  <%# Where the browser's own "that was cancelled" goes. The delete dialog leaves it out
+      (error: false): it already has one error line, and a cancelled download is
+      answered by the button coming back. %>
+  <% if local_assigns.fetch(:error, true) %>
+    <p class="field-error" hidden data-webauthn-target="error" role="alert"></p>
+  <% end %>
 </div>

@@ -62,12 +62,19 @@ class ExportController < ApplicationController
 
   # The buttons are far down a long page, and a sentence at the top would be a
   # scroll away from the thing that was pressed. Back to the section, on the
-  # span that was picked, with the sentence under the button that was pressed:
-  # a section-scoped flash, the way the source panel speaks in its own place
-  # (SPEC §8.8). The flash names the download, since there are two.
+  # span that was picked, with the sentence under the buttons: a section-scoped
+  # flash, the way the source panel speaks in its own place (SPEC §8.8).
+  #
+  # The copy offered in the delete dialog says `from=danger`, and its refusal goes
+  # back to that dialog, open, with the sentence in its one error line
+  # (SPEC §8.8 item 9): sending someone out of a dialog they are leaving their
+  # data in would lose the dialog.
   def refuse_without_passkey
-    redirect_to profile_path(span: span, anchor: "export"),
-                flash: { export_error: passkey_refusal, export_error_for: action_name }
+    if params[:from] == "danger"
+      redirect_to profile_path(anchor: "danger"), flash: { danger_error: passkey_refusal }
+    else
+      redirect_to profile_path(span: span, anchor: "export"), flash: { export_error: passkey_refusal }
+    end
   end
 
   # The same streaming, for a zip: zip_kit hands the block a Streamer and sends

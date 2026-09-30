@@ -45,15 +45,14 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
     assert_match(/needs your passkey/, flash[:export_error])
   end
 
-  # Two downloads, so the sentence is under the one that was pressed.
-  test "a refused .berry is said under the .berry button, and the CSV files are left alone" do
+  # One sentence under the row both downloads sit in, whichever was pressed.
+  test "a refused full copy is said under the same buttons, on the chip that was picked" do
     post berry_export_path(span: "30"), params: { credential: stranger_assertion }
     assert_redirected_to profile_path(span: "30", anchor: "export")
     follow_redirect!
 
-    assert_select ".export__berry .export__downloads + .field-error[role=alert]",
+    assert_select ".export__downloads + .field-error[role=alert]",
                   text: "That passkey is not registered here. Use the one you signed in with."
-    assert_select "span.field-error[role=alert]", count: 1, message: "one refusal, not one under each button"
     assert_select ".chip[aria-pressed=true]", text: "1 month"
   end
 
@@ -99,6 +98,19 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
     get profile_path
     assert_select "#danger dialog[open]", count: 0
     assert_select "#danger dialog .field-error[hidden]", count: 1
+  end
+
+  # The copy offered inside the delete dialog must not throw the dialog away
+  # when it is refused: the person is part way through leaving.
+  test "a refused copy from the delete dialog comes back as the open dialog" do
+    post berry_export_path(from: "danger"), params: { credential: stranger_assertion }
+    assert_redirected_to profile_path(anchor: "danger")
+    follow_redirect!
+
+    assert_select "#danger dialog[open] .field-error[role=alert]:not([hidden])",
+                  text: "That passkey is not registered here. Use the one you signed in with."
+    assert_select ".export__downloads + .field-error", count: 0
+    assert User.exists?, "asking for a copy deletes nothing"
   end
 
   test "removing a passkey needs it" do

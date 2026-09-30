@@ -480,13 +480,14 @@ backups.
 
 Profile → **Export my data** has two downloads, and each asks for your passkey.
 
-- **CSV files** are a zip of spreadsheets for reading: readings, treatments,
-  insulin and carbs, for as far back as you pick.
-- **.berry** is everything you wrote, set or logged, in one file, always all of
-  it: your readings, treatments and the loop's own numbers, your tags,
-  questions, visits and reports, your Therapy sheets and their history, your
-  experiments, the patterns you ignored, your time zones, your details and your
-  photo. It is what a whole diary is made of, to bring to a new Diaberry.
+- **Download CSV files** is a zip of spreadsheets for reading: readings,
+  treatments, insulin and carbs, for as far back as you pick.
+- **Download a full copy** is everything you wrote, set or logged, in one file
+  called a `.berry`, always all of it: your readings, treatments and the loop's
+  own numbers, your tags, questions, visits and reports, your Therapy sheets and
+  their history, your experiments, the patterns you ignored, your time zones,
+  your details and your photo. It is what a whole diary is made of, to bring to
+  a new Diaberry.
 
 A `.berry` is plain text under a gzip. `gunzip -c diaberry-2026-09-30.berry |
 head` shows it, one JSON record a line, and SPEC §8.12 writes the format down.
@@ -511,7 +512,7 @@ you ignored, your time zones, everything the app cached or queued, and the
 database snapshots and backup archives kept in `storage/snapshots` and in
 `storage/backups` (or wherever `BACKUP_DIR` points). It asks for the word
 `DELETE` and your passkey, it cannot be undone, and nothing on the server is
-kept back to undo it with, so download what you want first (Profile → Export my data). The app stays
+kept back to undo it with, so download what you want first (Profile → Export my data; the dialog offers a full copy too, above the word you type). The app stays
 installed and takes this browser straight back to the sign-up. If a copy could
 not be removed, the screen after it says which.
 

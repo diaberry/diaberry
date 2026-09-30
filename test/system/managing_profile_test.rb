@@ -332,6 +332,33 @@ class ManagingProfileTest < ApplicationSystemTestCase
     end
   end
 
+  # The offer of a copy sits in the dialog of the screen someone is leaving by, so
+  # it must not close it, and must not delete a thing.
+  test "taking a copy from the delete dialog leaves the dialog open and usable" do
+    with_virtual_authenticator do
+      visit profile_path
+      click_on "Add a passkey"
+      assert_selector ".passkey-row", count: 2
+
+      click_on "Delete your account"
+      assert_selector "dialog[open] .dialog__head span", text: "Delete everything?"
+      assert_text "Want a copy first?"
+
+      button = "dialog[open] form[action*='/export/berry'] button"
+      find(button, text: "Download a full copy").click
+      assert_selector "#{button}:not([disabled])", text: "Download a full copy", wait: 8
+      assert_no_text "Waiting for your device"
+
+      assert_selector "dialog[open] .dialog__head span", text: "Delete everything?"
+      assert_on_top_of_the_page
+      assert_equal 1, User.count
+
+      # And the word can still be typed into it.
+      fill_in "confirm", with: "DEL"
+      assert_field "confirm", with: "DEL"
+    end
+  end
+
   # The passkey is asked for after the word is typed, so a wrong passkey with the
   # right word is the dialog's other refusal, and it is said in the same place.
   test "a wrong passkey in the delete dialog is said inside it, and nothing is deleted" do

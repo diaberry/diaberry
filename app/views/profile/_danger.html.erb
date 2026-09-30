@@ -20,41 +20,58 @@
             <button type="button" class="dialog__close" data-action="dialog#close"
                     aria-label="Close"><%= render "shared/cross", size: 12 %></button>
           </div>
-          <%# The word says you meant it; the passkey says it is you (SPEC §6.1). %>
-          <div data-controller="webauthn"
-               data-webauthn-options-url-value="<%= options_session_path %>"
-               data-webauthn-kind-value="get"
-               data-webauthn-pending-value="Waiting for your device…">
-            <%= form_with url: account_path, method: :delete, class: "stack stack-3 dialog__body",
-                  data: { webauthn_target: "form" } do %>
-              <%# What this says is what `Account.erase!` does (SPEC §6.5), and no more: when
-                  the erase learns to take something else with it, this is where it says so.
-                  What sits off the server is not ours to delete, and the last sentence says
-                  that too. %>
-              <span class="meta">
-                Your account, your readings and treatments, your tags, questions, visits and
-                reports, your Therapy sheet and everything you noted on it, your experiments,
-                the patterns you ignored, your time zones, and the backups this server made of
-                them. All of it, for good. A copy you took off this server is yours to
-                delete.
-              </span>
-              <%# The offer of a copy of everything before it goes (the .berry file, SPEC §8.8
-                  item 9) belongs here, above the word, once that file exists. %>
-              <span class="meta">Type DELETE to confirm, then your device will ask.</span>
-              <%= text_field_tag :confirm, nil, class: "input", placeholder: "DELETE",
-                    autocomplete: "off", aria: { label: "Type DELETE" } %>
-              <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
-              <div class="row">
-                <button type="button" class="pill" data-action="dialog#close">Cancel</button>
-                <span class="spacer"></span>
-                <%= button_tag "Delete everything", type: "button", class: "pill pill--danger",
-                      data: { webauthn_target: "button", action: "webauthn#start" } %>
+          <%# Two separate forms, so the copy cannot sit inside the delete form: HTML has
+              no form within a form. The body wraps both, and each has a passkey
+              controller of its own, the one above the word for a file and the one
+              below it for the delete (SPEC §8.8 item 9). %>
+          <div class="stack stack-3 dialog__body">
+            <%# What this says is what `Account.erase!` does (SPEC §6.5), and no more: when
+                the erase learns to take something else with it, this is where it says so.
+                What sits off the server is not ours to delete, and the last sentence says
+                that too. %>
+            <span class="meta">
+              Your account, your readings and treatments, your tags, questions, visits and
+              reports, your Therapy sheet and everything you noted on it, your experiments,
+              the patterns you ignored, your time zones, and the backups this server made of
+              them. All of it, for good. A copy you took off this server is yours to
+              delete.
+            </span>
+
+            <%# The offer of everything before it goes, on the one screen where someone is
+                leaving. It downloads without closing the dialog, and has no error line of
+                its own: a cancelled prompt just gives the button back, and a refusal from
+                the server comes back to this dialog through `from` (SPEC §8.8 item 9). %>
+            <div class="stack stack-2">
+              <span class="meta">Want a copy first?</span>
+              <div class="row row-wrap">
+                <%= render "profile/download", label: "a full copy",
+                      path: berry_export_path(from: "danger"), error: false %>
               </div>
-              <%# Inside the form so it has the dialog's padding, and under the buttons
-                  it answers. One slot for both voices: the server's, when the word or
-                  the passkey was refused, and the browser's own "that was cancelled". %>
-              <p class="field-error" data-webauthn-target="error" role="alert"<%= " hidden" if flash[:danger_error].blank? %>><%= flash[:danger_error] %></p>
-            <% end %>
+            </div>
+
+            <%# The word says you meant it; the passkey says it is you (SPEC §6.1). %>
+            <div data-controller="webauthn"
+                 data-webauthn-options-url-value="<%= options_session_path %>"
+                 data-webauthn-kind-value="get"
+                 data-webauthn-pending-value="Waiting for your device…">
+              <%= form_with url: account_path, method: :delete, class: "stack stack-3",
+                    data: { webauthn_target: "form" } do %>
+                <span class="meta">Type DELETE to confirm, then your device will ask.</span>
+                <%= text_field_tag :confirm, nil, class: "input", placeholder: "DELETE",
+                      autocomplete: "off", aria: { label: "Type DELETE" } %>
+                <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
+                <div class="row">
+                  <button type="button" class="pill" data-action="dialog#close">Cancel</button>
+                  <span class="spacer"></span>
+                  <%= button_tag "Delete everything", type: "button", class: "pill pill--danger",
+                        data: { webauthn_target: "button", action: "webauthn#start" } %>
+                </div>
+                <%# Inside the form, under the buttons it answers. One slot for both
+                    voices: the server's, when the word or the passkey was refused, and
+                    the browser's own "that was cancelled". %>
+                <p class="field-error" data-webauthn-target="error" role="alert"<%= " hidden" if flash[:danger_error].blank? %>><%= flash[:danger_error] %></p>
+              <% end %>
+            </div>
           </div>
         </div>
       </div>

@@ -617,6 +617,24 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_no_match(/[—–]/, words, "no dashes in copy")
   end
 
+  # The one screen where someone is leaving is where they are offered everything
+  # first (SPEC §8.8 item 9). It is a form of its own, above the word, because
+  # HTML has no form within a form.
+  test "the delete dialog offers a full copy first, above the word to type" do
+    get profile_path
+
+    assert_select "#danger dialog form[action=?]", berry_export_path(from: "danger"), count: 1
+    assert_select "#danger dialog button", text: /Download a full copy/
+    assert_select "#danger dialog form form", count: 0
+    assert_select "#danger dialog form[action=?] input[name=confirm]", account_path, count: 1
+
+    html = css_select("#danger dialog").to_s
+    assert_operator html.index("Want a copy first?"), :<, html.index("Type DELETE to confirm")
+    assert_operator html.index("Want a copy first?"), :>, html.index("All of it, for good.")
+    words = css_select("#danger").text.squish
+    assert_no_match(/berry|[—–]/i, words, "no jargon, no dashes in copy")
+  end
+
   test "deleting the account says everything is gone when it is" do
     delete account_path, params: { confirm: "DELETE", credential: passkey_proof }
     follow_redirect!

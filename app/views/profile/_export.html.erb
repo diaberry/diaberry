@@ -11,11 +11,15 @@
 <div class="stack stack-4">
   <%= render "shared/section_rule", label: "Export my data" %>
 
-  <%# The lengths are chips you pick one of, the downloads are buttons that do
-      something, with the arrow that says so. The chips belong to the CSV files
-      only: a .berry is always everything, because a report redraws from the
-      readings and a short span would bring it back hollow (SPEC §8.12), so it
-      stands apart from them. %>
+  <%# Two steps, and said as two: the lengths are chips you pick one of, the
+      downloads are buttons that do something, with the arrow that says so.
+      Drawn in the same outline they read as one row of eight choices, and on a
+      phone nobody could tell which of them fetched the file.
+
+      The chips are the CSV files' alone. The full copy is always everything,
+      because a report redraws from the readings and a short span would bring
+      it back hollow (SPEC §8.12); its path carries the span only so a refused
+      download comes back to the chip that was picked. %>
   <div class="stack stack-2">
     <span class="meta">How far back</span>
     <div class="row row-wrap export__spans">
@@ -27,24 +31,16 @@
   </div>
 
   <div class="row row-wrap export__downloads">
-    <%= render "profile/download", label: "CSV files", path: csv_export_path(span: export_span) %>
+    <% { "CSV files" => csv_export_path(span: export_span),
+         "a full copy" => berry_export_path(span: export_span) }.each do |label, path| %>
+      <%= render "profile/download", label: label, path: path %>
+    <% end %>
   </div>
-  <%= render "profile/export_refusal", download: "csv" %>
-
-  <%# The one sentence in this section that is not a refusal: nobody knows what
-      a .berry is until it is said, and what it leaves out is the part that
-      matters when moving. The span rides along only so a refused download comes
-      back to the chip that was picked; the file never reads it. %>
-  <div class="stack stack-2 export__berry">
-    <div class="row row-wrap export__downloads">
-      <%= render "profile/download", label: ".berry", path: berry_export_path(span: export_span) %>
-    </div>
-    <%= render "profile/export_refusal", download: "berry" %>
-    <span class="meta">
-      A .berry holds everything Diaberry has, to bring to a new Diaberry. It does not carry
-      your passkeys, follower links or app connection.
-    </span>
-  </div>
-
+  <%# The only sentence here, and only when a download was refused: the passkey
+      was not one of this account's. Right under the buttons because the page
+      was sent back to this section, not to the top (SPEC §8.8.6). %>
+  <% if flash[:export_error].present? %>
+    <span class="field-error" role="alert"><%= flash[:export_error] %></span>
+  <% end %>
 </div>
 <% end %>
