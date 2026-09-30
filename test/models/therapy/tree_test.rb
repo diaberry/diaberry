@@ -159,13 +159,13 @@ class Therapy::TreeTest < ActiveSupport::TestCase
 
     assert_equal 1, row.dec_for("mmol")
     assert_equal 0.1, row.step_for("mmol")
-    assert_equal 5.0, row.min_for("mmol")
-    assert_equal 15.0, row.max_for("mmol")
+    assert_equal 3.9, row.min_for("mmol")
+    assert_equal 11.1, row.max_for("mmol")
 
     assert_equal 0, row.dec_for("mgdl")
     assert_equal 1, row.step_for("mgdl")
-    assert_equal 90, row.min_for("mgdl")
-    assert_equal 270, row.max_for("mgdl")
+    assert_equal 70, row.min_for("mgdl")
+    assert_equal 200, row.max_for("mgdl")
   end
 
   test "a row that is not glucose keeps the places and step the tree gave it" do

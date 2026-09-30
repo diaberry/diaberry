@@ -113,7 +113,7 @@ class Therapy::TimelineTest < ActiveSupport::TestCase
 
     deltas = timeline.days.sole.entries.map(&:delta)
 
-    assert_includes deltas, "Trio's 1.2 → 1.4"
+    assert_includes deltas, "Trio's 120 → 140%"
     assert_includes deltas, "30 → 90 min"
   end
 

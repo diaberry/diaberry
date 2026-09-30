@@ -34,11 +34,16 @@ module Therapy
     # default of nil, false or zero — Trio's Max IOB ships at 0 on purpose.
     NO_DEFAULT = :__none__
 
-    attr_reader :id, :name, :type, :unit, :options, :section
+    attr_reader :id, :name, :type, :unit, :options, :section, :scale
 
+    # `scale: 100` is a ratio the phone stores as 1.2 and shows as 120 %. The
+    # tree writes its default, bounds and step the way the phone stores them,
+    # the database holds that number, and only the sheet's screen and the
+    # editor's field speak in per cent — so `dec` is the shown number's places
+    # and the stored one is worked out from it.
     def initialize(id:, name:, type:, section:, unit: "", dec: 0, step: 1,
                    min: nil, max: nil, options: nil, default: NO_DEFAULT,
-                   child: false, range: false)
+                   child: false, range: false, scale: 1)
       raise ArgumentError, "#{type} is not a row type" unless TYPES.include?(type.to_s)
 
       @id = id.to_s
@@ -54,6 +59,7 @@ module Therapy
       @default = default
       @child = child
       @range = range
+      @scale = scale
       freeze
     end
 
@@ -78,6 +84,15 @@ module Therapy
 
     def glucose? = unit.start_with?(GLUCOSE)
 
+    def scaled? = @scale != 1
+
+    # A stored number as the reader sees it, and what they typed as stored.
+    # Rounded to the places the pair of them can carry, so 0.35 does not come
+    # back as 0.35000000000000003.
+    def shown(stored) = scaled? ? (stored.to_f * @scale).round(STORED_PLACES) : stored
+
+    def stored(typed) = scaled? ? (typed.to_f / @scale).round(stored_places) : typed
+
     # `"mmol/L"`, `"mg/dL/U"`, `"U/h"`, `""`.
     def unit_label(units) = unit.sub(GLUCOSE, Glucose::Units.label(units))
 
@@ -90,7 +105,7 @@ module Therapy
 
     # What one press of the stepper moves, in the unit on screen.
     def step_for(units)
-      return @step unless glucose?
+      return scaled? ? whole(shown(@step)) : @step unless glucose?
       Glucose::Units.mgdl?(units) ? 1 : 0.1
     end
 
@@ -99,9 +114,17 @@ module Therapy
 
     private
 
+    # Places a shown number is worked out to before it is printed or compared.
+    STORED_PLACES = 6
+
+    def stored_places = Math.log10(@scale).round + @dec
+
     def bound(value, units)
-      return value if value.nil? || !glucose?
-      Glucose::Units.display(value, units: units)
+      return value if value.nil?
+      return Glucose::Units.display(value, units: units) if glucose?
+      scaled? ? whole(shown(value)) : value
     end
+
+    def whole(number) = number == number.to_i ? number.to_i : number
   end
 end

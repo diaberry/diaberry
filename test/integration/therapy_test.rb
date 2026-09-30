@@ -151,7 +151,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     get therapy_path
 
     counts = css_select(".th-section__count").map { it.text.strip }
-    assert_equal [ "3 to write down", "9 to write down", "38 to check",
+    assert_equal [ "3 to write down", "9 to write down", "39 to check",
                    "8 to check", "None yet" ], counts
     assert_select ".th-section__count--wanted", 2
     assert_select ".th-section__count--quiet", 3
@@ -240,7 +240,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     get therapy_path(section: "algo", fold: "algo/additionals")
 
     values = row_values
-    assert_equal "1.2", values["Autosens Max"]
+    assert_equal "120%", values["Autosens Max"]
     assert_equal "Off", values["Enable UAM"]
     assert_equal "30 min", values["Max SMB Basal Minutes"]
     assert_equal "20%", values["Max Allowed Glucose Rise for SMB"]
@@ -332,7 +332,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_select ".th-row.is-open", 1
     assert_select ".th-sheet-open", 1
     assert_select ".th-open__name", text: "Autosens Max"
-    assert_select ".th-open__was", text: "1.2"
+    assert_select ".th-open__was", text: "120%"
     assert_select ".th-open__hint", text: "Trio's default, not yours yet"
     # The row it replaced has no tap target any more, and no other row opened.
     assert_select ".th-row.is-open .th-row__tap", 0
@@ -343,7 +343,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     sign_in_running("trio")
 
     get therapy_path(section: "algo", open: "algo/asmax")
-    assert_select ".th-step__input[type=number][step='0.1'][min='1'][max='3']", 1
+    assert_select ".th-step__input[type=number][step='5'][min='50'][max='200']", 1
 
     get therapy_path(section: "devices", open: "devices/smooth")
     assert_select ".th-toggle", 1
@@ -353,7 +353,9 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_select ".th-open__chips .chip", 9
     assert_select ".th-open__other[placeholder=?]", "Type it as Trio calls it"
 
-    get therapy_path(section: "algo", open: "algo/wtdd")
+    add_preset(kind: "adjustment", name: "Sleep")
+    target = Therapy::Sheet.current.presets.sole.setting_key("target")
+    get therapy_path(section: "adjust", open: target)
     assert_select ".th-open__boolnum input[type=checkbox][name=on]", 1
     assert_select ".th-open__revealed .th-step__input", 1
 
@@ -375,12 +377,12 @@ class TherapyTest < ActionDispatch::IntegrationTest
     sign_in_running("trio")
 
     get therapy_path(section: "algo", open: "algo/hbet")
-    assert_select ".th-step__input[step='0.1'][min='5.0'][max='20.0']", 1
+    assert_select ".th-step__input[step='0.1'][min='5.8'][max='16.6']", 1
     assert_select ".th-step__unit", text: "mmol/L"
 
     @user.update!(units: "mgdl")
     get therapy_path(section: "algo", open: "algo/hbet")
-    assert_select ".th-step__input[step='1'][min='90'][max='360']", 1
+    assert_select ".th-step__input[step='1'][min='105'][max='300']", 1
     assert_select ".th-step__unit", text: "mg/dL"
   end
 
@@ -423,13 +425,13 @@ class TherapyTest < ActionDispatch::IntegrationTest
   test "a save logs an entry once tracking has started, and none before" do
     sign_in_running("trio")
 
-    patch therapy_setting_path(key: "algo/asmax"), params: { value: "1.4" }
+    patch therapy_setting_path(key: "algo/asmax"), params: { value: "140" }
     assert_equal 0, Therapy::Sheet.current.entries.count
     assert_equal 1.4, Therapy::Sheet.current.setting("algo/asmax").data
 
     Therapy::Sheet.current.update!(started_on: Current.today)
     patch therapy_setting_path(key: "algo/asmax"),
-          params: { value: "1.5", reason: "Letting it lean harder." }
+          params: { value: "150", reason: "Letting it lean harder." }
 
     entry = Therapy::Sheet.current.entries.sole
     assert_equal "change", entry.kind
@@ -460,7 +462,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     sign_in_running("trio")
     Therapy::Sheet.current.update!(started_on: Current.today)
 
-    patch therapy_setting_path(key: "algo/asmax"), params: { value: "1.2" }
+    patch therapy_setting_path(key: "algo/asmax"), params: { value: "120" }
 
     assert_redirected_to therapy_path(length: 14)
     assert_equal 0, Therapy::Sheet.current.entries.count
@@ -470,10 +472,57 @@ class TherapyTest < ActionDispatch::IntegrationTest
   test "a number outside the row's bounds is refused rather than clamped" do
     sign_in_running("trio")
 
-    patch therapy_setting_path(key: "algo/asmax"), params: { value: "9" }
+    patch therapy_setting_path(key: "algo/asmax"), params: { value: "900" }
 
     assert_equal 1.2, Therapy::Sheet.current.setting("algo/asmax").data
     assert_equal "default", Therapy::Sheet.current.setting("algo/asmax").state
+  end
+
+  # Trio's ratios read in per cent and move in the steps its pickers do; the
+  # database keeps the fraction the phone keeps.
+  test "a ratio is typed in per cent and stored as the phone's fraction" do
+    sign_in_running("trio")
+
+    patch therapy_setting_path(key: "algo/af"), params: { value: "85" }
+    assert_equal 0.85, Therapy::Sheet.current.setting("algo/af").data
+
+    patch therapy_setting_path(key: "algo/asmax"), params: { value: "125" }
+    assert_equal 1.25, Therapy::Sheet.current.setting("algo/asmax").data
+
+    get therapy_path(section: "algo")
+    assert_equal "85%", row_values["Adjustment Factor"]
+    assert_equal "125%", row_values["Autosens Max"]
+    assert_equal "50%", row_values["Sigmoid Adjustment Factor"]
+  end
+
+  test "Weighted Average of TDD is a plain per cent, with no switch" do
+    sign_in_running("trio")
+
+    get therapy_path(section: "algo", open: "algo/wtdd")
+    assert_select ".th-open__boolnum", 0
+    assert_select ".th-step__input[step='5'][min='5'][max='100']", 1
+    assert_select ".th-step__unit", text: "%"
+
+    patch therapy_setting_path(key: "algo/wtdd"), params: { value: "50" }
+    assert_equal 0.5, Therapy::Sheet.current.setting("algo/wtdd").data
+
+    get therapy_path(section: "algo")
+    assert_equal "50%", row_values["Weighted Average of TDD"]
+  end
+
+  test "the safety threshold takes half-mmol values across Trio's whole range" do
+    sign_in_running("trio")
+
+    get therapy_path(section: "therapy", open: "therapy/thresh")
+    assert_select ".th-step__input[step='0.1'][min='3.3'][max='6.7']", 1
+
+    { "3.5" => 63, "5.5" => 99, "6.5" => 117 }.each do |typed, stored|
+      patch therapy_setting_path(key: "therapy/thresh"), params: { value: typed }
+      assert_equal stored, Therapy::Sheet.current.setting("therapy/thresh").data, typed
+    end
+
+    patch therapy_setting_path(key: "therapy/thresh"), params: { value: "6.9" }
+    assert_equal 117, Therapy::Sheet.current.setting("therapy/thresh").data
   end
 
   test "a glucose value comes back as whole mg/dL, whichever unit it was typed in" do
@@ -527,13 +576,14 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
   test "a toggle turned off keeps the number it was holding" do
     sign_in_running("trio")
+    add_preset(kind: "adjustment", name: "Sleep")
+    key = Therapy::Sheet.current.presets.sole.setting_key("target")
 
-    patch therapy_setting_path(key: "algo/wtdd"), params: { value: "40", on: "1" }
-    assert_equal({ "on" => true, "val" => 40 }, Therapy::Sheet.current.setting("algo/wtdd").data)
+    patch therapy_setting_path(key: key), params: { value: "7.0", on: "1" }
+    assert_equal({ "on" => true, "val" => 126 }, Therapy::Sheet.current.setting(key).data)
 
-    patch therapy_setting_path(key: "algo/wtdd"), params: { value: "40" }
-    assert_equal({ "on" => false, "val" => 40 },
-                 Therapy::Sheet.current.setting("algo/wtdd").data)
+    patch therapy_setting_path(key: key), params: { value: "7.0" }
+    assert_equal({ "on" => false, "val" => 126 }, Therapy::Sheet.current.setting(key).data)
   end
 
   test "a setting nobody has heard of is not found" do
@@ -549,7 +599,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     Therapy::Sheet.current
     @user.update!(aid_app: nil, source_mode: "sidecar")
 
-    patch therapy_setting_path(key: "algo/asmax"), params: { value: "1.4" }
+    patch therapy_setting_path(key: "algo/asmax"), params: { value: "140" }
 
     assert_redirected_to diary_path(length: 14)
     assert_equal 1.2, Therapy::Sheet.find_by!(aid_app: "trio").setting("algo/asmax").data
@@ -595,11 +645,11 @@ class TherapyTest < ActionDispatch::IntegrationTest
     started_sheet
 
     assert_difference [ "Experiment.count", "Therapy::Change.count" ], 1 do
-      change!("algo/asmax", "1.4", monitor: true, reason: "the nurse suggested it")
+      change!("algo/asmax", "140", monitor: true, reason: "the nurse suggested it")
     end
 
     run = Experiment.sole
-    assert_equal "Autosens Max → 1.2 → 1.4", run.text
+    assert_equal "Autosens Max → 120 → 140%", run.text
     assert_equal "the nurse suggested it", run.note
     assert_equal "all", run.window
     assert_equal 14, run.days
@@ -616,7 +666,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     assert_difference "Therapy::Change.count", 1 do
       assert_no_difference "Experiment.count" do
-        change!("algo/asmax", "1.4")
+        change!("algo/asmax", "140")
       end
     end
 
@@ -643,20 +693,20 @@ class TherapyTest < ActionDispatch::IntegrationTest
     setting.update!(data: nil, state: "blank")
 
     patch therapy_setting_path(key: "algo/asmax"),
-          params: { value: "1.4", section: "algo", monitor: 1 }
+          params: { value: "140", section: "algo", monitor: 1 }
 
     assert_equal "written_down", Therapy::Change.last.kind
-    assert_equal "Autosens Max → 1.4", Experiment.sole.text
+    assert_equal "Autosens Max → 140%", Experiment.sole.text
     assert_not_includes Experiment.sole.text, "written down as"
   end
 
   test "a second change the same day joins the first rather than racing it" do
     started_sheet
-    change!("algo/asmax", "1.4", monitor: true)
+    change!("algo/asmax", "140", monitor: true)
     first = Experiment.sole
 
     assert_no_difference "Experiment.count" do
-      change!("algo/asmin", "0.8", monitor: true)
+      change!("algo/asmin", "80", monitor: true)
     end
 
     first.reload
@@ -667,7 +717,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
   test "the button says so before it happens" do
     started_sheet
-    change!("algo/asmax", "1.4", monitor: true)
+    change!("algo/asmax", "140", monitor: true)
 
     get therapy_path(section: "algo", open: "algo/asmin")
     bundles = JSON.parse(css_select("[data-therapy-editor-bundles-value]").first["data-therapy-editor-bundles-value"])
@@ -678,10 +728,10 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
   test "a change the next day is its own experiment" do
     started_sheet
-    change!("algo/asmax", "1.4", monitor: true, on: Current.today - 1)
+    change!("algo/asmax", "140", monitor: true, on: Current.today - 1)
 
     assert_difference "Experiment.count", 1 do
-      change!("algo/asmin", "0.8", monitor: true)
+      change!("algo/asmin", "80", monitor: true)
     end
 
     assert_equal [ Current.today - 1, Current.today ].sort,
@@ -696,7 +746,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     (0...14).each { |on| seed_day(backdated + on, 120) }
 
     perform_enqueued_jobs do
-      change!("algo/asmax", "1.4", monitor: true, on: backdated)
+      change!("algo/asmax", "140", monitor: true, on: backdated)
     end
 
     run = Experiment.sole
@@ -1383,7 +1433,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_equal [ "Walk" ], sheet.presets.reload.map(&:name)
     assert_equal 0, sheet.settings.where(therapy_preset_id: sleep_preset.id).count
     # And the tree's own rows are untouched.
-    assert_equal 59, sheet.settings.where(therapy_preset_id: nil).count
+    assert_equal 60, sheet.settings.where(therapy_preset_id: nil).count
     assert_equal 1.2, sheet.setting("algo/asmax").data
   end
 
@@ -1500,7 +1550,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     # The row counts include the six that AndroidAPS's three shipped temp
     # targets bring with them; the gate counts class-one rows and is untouched.
-    { "trio" => [ 12, 59 ], "loop" => [ 13, 17 ], "androidaps" => [ 13, 54 ] }
+    { "trio" => [ 12, 60 ], "loop" => [ 13, 17 ], "androidaps" => [ 13, 54 ] }
       .each do |app, (gate, rows)|
       @user.update!(aid_app: app)
       label = User::AID_LABELS.fetch(app)
@@ -1667,7 +1717,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     sheet.settings.where(state: "blank").update_all(state: "own")
 
     get therapy_path
-    assert_select ".th-section__count", text: "38 to check", count: 1
+    assert_select ".th-section__count", text: "39 to check", count: 1
 
     sheet.update!(started_on: Date.current)
 
@@ -1684,7 +1734,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     get therapy_path(section: "algo")
 
-    assert_select ".th-keep", text: "All 38 match"
+    assert_select ".th-keep", text: "All 39 match"
     # Devices has one defaulted row of four, and at one the link names the row:
     # "Keep Trio's defaults for these 1" is not English, and it left the reader
     # asking which one.
@@ -1710,7 +1760,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     # Every one of them is the user's own now, and none claims a date it does
     # not have: they confirmed these values, they did not change them.
     algo = sheet.settings.where(key: sheet.tree.section("algo").rows.map(&:key))
-    assert_equal 38, algo.own.count
+    assert_equal 39, algo.own.count
     assert_equal 0, algo.on_defaults.count
     assert algo.all? { it.changed_on.nil? }
     # And nothing outside the section moved.
@@ -1762,7 +1812,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     write_down_everything(sheet)
     post start_therapy_path
     sheet.entries.create!(kind: "kept_defaults", setting_key: "algo", setting_name: "Algorithm",
-                          count: 38, changed_on: Date.current)
+                          count: 39, changed_on: Date.current)
 
     get therapy_path(section: "therapy", open: "therapy/iob")
 
@@ -1788,7 +1838,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     post therapy_section_keep_defaults_path("algo")
     assert_equal 1, sheet.entries.count, "only the origin"
     assert_equal 0, sheet.entries.real_changes.count
-    assert_equal 38, sheet.settings.where(key: sheet.tree.section("algo").rows.map(&:key))
+    assert_equal 39, sheet.settings.where(key: sheet.tree.section("algo").rows.map(&:key))
                         .on_defaults.count
   end
 
@@ -1840,7 +1890,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_select ".th-open__why", 1
     assert_select ".th-date", 1
 
-    patch therapy_setting_path(key: "algo/asmax"), params: { value: "1.4" }
+    patch therapy_setting_path(key: "algo/asmax"), params: { value: "140" }
 
     entry = sheet.entries.first
     assert_equal "change", entry.kind

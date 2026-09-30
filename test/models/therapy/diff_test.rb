@@ -213,7 +213,7 @@ class Therapy::DiffTest < ActiveSupport::TestCase
 
     assert_equal "30 → 90 min", Therapy::Diff.delta(tree.row("algo/smbmin"), 30, 90,
                                                     units: "mmol")
-    assert_equal "1.2 → 1.3", Therapy::Diff.delta(tree.row("algo/asmax"), 1.2, 1.3,
+    assert_equal "120 → 130%", Therapy::Diff.delta(tree.row("algo/asmax"), 1.2, 1.3,
                                                   units: "mmol")
     assert_equal "8.9 → 7.8 mmol/L", Therapy::Diff.delta(tree.row("algo/hbet"), 160, 140,
                                                          units: "mmol")

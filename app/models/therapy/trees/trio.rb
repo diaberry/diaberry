@@ -6,6 +6,12 @@ module Therapy
     # shows them), the shipped defaults from `Models/TrioSettings.swift` and
     # `Models/Preferences.swift`. Written up in `docs/2.0/trio-settings-tree.md`.
     #
+    # Bounds and steps are Trio's own pickers (`Models/DecimalPickerSettings.swift`,
+    # read again on 2026-09-30), so a value the phone can hold is a value the
+    # sheet can hold. Trio stores its ratios as fractions and its pickers show
+    # them times a hundred: those rows say `scale: 100`, keep the phone's number
+    # in the database and speak in per cent on screen.
+    #
     # Five sections. Deliberately out of scope: Notifications, User Interface,
     # Services, watches, Shortcuts, Bolus Calculator, and the Glucose Units row
     # — none of them shape glucose outcomes, and the sheet is in the user's own
@@ -50,21 +56,22 @@ module Therapy
         # delivers no SMBs at all, so it forces a real decision rather than
         # standing as a default.
         group "Units and Limits" do
-          num :maxbasal, "Maximum Basal Rate", unit: "U/h", dec: 1, step: 0.1, min: 0, max: 10
-          num :bolus, "Maximum Bolus", unit: "U", dec: 0, step: 1, min: 0, max: 30
+          num :maxbasal, "Maximum Basal Rate", unit: "U/h", dec: 1, step: 0.5, min: 0.5, max: 30
+          num :bolus, "Maximum Bolus", unit: "U", dec: 1, step: 0.5, min: 0.5, max: 30
           num :iob, "Max IOB", unit: "U", dec: 0, step: 1, min: 0, max: 30
           num :cob, "Max COB", unit: "g", dec: 0, step: 5, min: 0, max: 300
-          num :thresh, "Minimum Safety Threshold", unit: "@g", min: 45, max: 108
+          num :thresh, "Minimum Safety Threshold", unit: "@g", min: 60, max: 120
         end
       end
 
       section :algo, "Algorithm" do
-        # Ratios stay ratios. Trio stores and shows `Autosens Max 1.2`, not
-        # 120% — the user is copying a number off a phone, so the sheet shows
-        # the phone's number.
+        # Trio stores `1.2` and its screen says `120 %`, and the user is copying
+        # what the screen says.
         group "Autosens" do
-          num :asmax, "Autosens Max", dec: 1, step: 0.1, min: 1, max: 3, default: 1.2
-          num :asmin, "Autosens Min", dec: 1, step: 0.1, min: 0.1, max: 1, default: 0.7
+          num :asmax, "Autosens Max", unit: "%", scale: 100, dec: 0, step: 0.05, min: 0.5,
+              max: 2, default: 1.2
+          num :asmin, "Autosens Min", unit: "%", scale: 100, dec: 0, step: 0.05, min: 0.5,
+              max: 1, default: 0.7
           bool :rewind, "Rewind Resets Autosens", default: true
         end
 
@@ -74,26 +81,33 @@ module Therapy
           bool :smbtt, "Enable SMB With Temptarget", default: false
           bool :smbcarbs, "Enable SMB After Carbs", default: false
           bool :smbhigh, "Enable SMB With High Glucose", default: false
-          num :smbhightgt, "High Glucose Target", unit: "@g", min: 90, max: 270,
+          num :smbhightgt, "High Glucose Target", unit: "@g", min: 70, max: 200,
               default: 110, child: true
           bool :smbhtt, "Allow SMB With High Temptarget", default: false
           bool :uam, "Enable UAM", default: false
-          num :smbmin, "Max SMB Basal Minutes", unit: "min", dec: 0, step: 5, min: 0,
+          num :smbmin, "Max SMB Basal Minutes", unit: "min", dec: 0, step: 5, min: 15,
               max: 180, default: 30
-          num :uammin, "Max UAM SMB Basal Minutes", unit: "min", dec: 0, step: 5, min: 0,
+          num :uammin, "Max UAM SMB Basal Minutes", unit: "min", dec: 0, step: 5, min: 15,
               max: 180, default: 30
           num :smbrise, "Max Allowed Glucose Rise for SMB", unit: "%", dec: 0, step: 5,
-              min: 0, max: 100, default: 20
+              min: 10, max: 40, default: 20
         end
 
         group "Dynamic Settings" do
           bool :disf, "Dynamic ISF", default: false
           enum :dcurve, "Sigmoid or Logarithmic", options: %w[Logarithmic Sigmoid],
                default: "Logarithmic", child: true
-          num :af, "Adjustment Factor", dec: 1, step: 0.1, min: 0.1, max: 2,
-              default: 0.8, child: true
-          boolnum :wtdd, "Weighted Average of TDD", unit: "%", dec: 0, step: 5, min: 0,
-                  max: 100, default: { "on" => false, "val" => 35 }
+          # Trio shows one of the two factors, whichever curve is picked; the
+          # sheet has no way to hide a row on another, so both are here, each
+          # named the way Trio names it.
+          num :af, "Adjustment Factor", unit: "%", scale: 100, dec: 0, step: 0.05, min: 0.3,
+              max: 3, default: 0.8, child: true
+          num :afsig, "Sigmoid Adjustment Factor", unit: "%", scale: 100, dec: 0,
+              step: 0.05, min: 0.1, max: 2, default: 0.5, child: true
+          # A plain per cent in Trio, with no switch: an earlier sheet gave it
+          # one that the phone does not have.
+          num :wtdd, "Weighted Average of TDD", unit: "%", scale: 100, dec: 0, step: 0.05,
+              min: 0.05, max: 1, default: 0.35
           bool :adjbasal, "Adjust Basal", default: false
         end
 
@@ -102,48 +116,48 @@ module Therapy
           bool :lttls, "Low Temp Target Lowers Sensitivity", default: false
           bool :srt, "Sensitivity Raises Target", default: false
           bool :rlt, "Resistance Lowers Target", default: false
-          num :hbet, "Half Basal Exercise Target", unit: "@g", min: 90, max: 360,
+          num :hbet, "Half Basal Exercise Target", unit: "@g", min: 105, max: 300,
               default: 160
         end
 
         group "Additionals", fold: true, note: "Most users do not need to adjust these." do
-          num :mdsm, "Max Daily Safety Multiplier", dec: 1, step: 0.5, min: 1, max: 10,
-              default: 3
-          num :cbsm, "Current Basal Safety Multiplier", dec: 1, step: 0.5, min: 1,
-              max: 10, default: 4
+          num :mdsm, "Max Daily Safety Multiplier", unit: "%", scale: 100, dec: 0, step: 0.1,
+              min: 1, max: 5, default: 3
+          num :cbsm, "Current Basal Safety Multiplier", unit: "%", scale: 100, dec: 0,
+              step: 0.1, min: 1, max: 5, default: 4
           enum :icurve, "Insulin curve", options: [ "Rapid-Acting", "Ultra-Rapid", "Bilinear" ],
                default: "Rapid-Acting"
           bool :peak, "Use Custom Peak Time", default: false
-          num :peakmin, "Insulin Peak Time", unit: "min", dec: 0, step: 5, min: 35,
+          num :peakmin, "Insulin Peak Time", unit: "min", dec: 0, step: 1, min: 35,
               max: 120, default: 75, child: true
-          num :dia, "Duration of Insulin Action", unit: "h", dec: 0, step: 1, min: 2,
-              max: 12, default: 10
+          num :dia, "Duration of Insulin Action", unit: "h", dec: 1, step: 0.5, min: 5,
+              max: 10, default: 10
           bool :skipneutral, "Skip Neutral Temps", default: false
           bool :unsuspend, "Unsuspend If No Temp", default: false
-          num :smbratio, "SMB Delivery Ratio", dec: 2, step: 0.05, min: 0, max: 1,
-              default: 0.5
-          num :smbint, "SMB Interval", unit: "min", dec: 0, step: 1, min: 1, max: 20,
+          num :smbratio, "SMB Delivery Ratio", unit: "%", scale: 100, dec: 0, step: 0.05,
+              min: 0.3, max: 0.7, default: 0.5
+          num :smbint, "SMB Interval", unit: "min", dec: 0, step: 1, min: 1, max: 10,
               default: 3
-          num :ci5, "Min 5m Carb Impact", unit: "@g", min: 0, max: 54, default: 8
+          num :ci5, "Min 5m Carb Impact", unit: "@g", min: 1, max: 20, default: 8
           num :remcarbpct, "Remaining Carbs Percentage", unit: "%", dec: 0, step: 5,
-              min: 0, max: 100, default: 100
+              min: 50, max: 100, default: 100
           num :remcarbcap, "Remaining Carbs Cap", unit: "g", dec: 0, step: 5, min: 0,
               max: 200, default: 90
-          num :noisy, "Noisy CGM Target Increase", dec: 1, step: 0.1, min: 1, max: 2,
-              default: 1.3
+          num :noisy, "Noisy CGM Target Increase", unit: "%", scale: 100, dec: 0, step: 0.05,
+              min: 1, max: 2, default: 1.3
         end
       end
 
       section :features, "Features" do
         group "Meal Settings" do
-          num :maxcarbs, "Max Carbs", unit: "g", dec: 0, step: 5, min: 0, max: 400,
+          num :maxcarbs, "Max Carbs", unit: "g", dec: 0, step: 5, min: 0, max: 300,
               default: 250
-          num :maxabs, "Max Meal Absorption Time", unit: "h", dec: 0, step: 1, min: 1,
-              max: 12, default: 6
+          num :maxabs, "Max Meal Absorption Time", unit: "h", dec: 0, step: 1, min: 4,
+              max: 10, default: 6
           bool :fpe, "Enable Fat and Protein Entries", default: false
-          num :maxfat, "Max Fat", unit: "g", dec: 0, step: 5, min: 0, max: 400,
+          num :maxfat, "Max Fat", unit: "g", dec: 0, step: 5, min: 0, max: 300,
               default: 250, child: true
-          num :maxprot, "Max Protein", unit: "g", dec: 0, step: 5, min: 0, max: 400,
+          num :maxprot, "Max Protein", unit: "g", dec: 0, step: 5, min: 0, max: 300,
               default: 250, child: true
           num :fpdelay, "Fat and Protein Delay", unit: "min", dec: 0, step: 5, min: 0,
               max: 180, default: 60, child: true
@@ -162,12 +176,12 @@ module Therapy
       # "Adjustment", not "Override": that is what Trio's own UI calls them.
       preset_template :adjustment, caption: "Adjustment", label: "Adjustment",
                                    placeholder: "Name it, like Sleep" do
-        num :pct, "Percentage of insulin needs", unit: "%", dec: 0, step: 5, min: 10,
-            max: 200, default: 100
+        num :pct, "Percentage of insulin needs", unit: "%", dec: 0, step: 5, min: 40,
+            max: 150, default: 100
         enum :dur, "Duration",
              options: [ "Indefinite", "30 min", "1 h", "2 h", "4 h", "8 h" ],
              default: "Indefinite"
-        boolnum :target, "Override target", unit: "@g", min: 54, max: 216,
+        boolnum :target, "Override target", unit: "@g", min: 72, max: 270,
                 default: { "on" => false, "val" => 108 }
         bool :isfcr, "Apply to ISF and CR", default: true
         bool :smb, "Disable SMBs", default: false

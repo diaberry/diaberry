@@ -155,7 +155,7 @@ module Therapy
       def number(row, value, units)
         return "" if value.nil?
         return Glucose::Units.format(value.to_f, units: units) if row.glucose?
-        "%.#{row.dec_for(units)}f" % value.to_f
+        "%.#{row.dec_for(units)}f" % row.shown(value).to_f
       end
 
       def pair(row, value, units)

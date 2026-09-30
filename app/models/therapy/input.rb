@@ -142,7 +142,8 @@ module Therapy
 
       def rounded(row, shown, units)
         places = row.dec_for(units)
-        places.zero? ? shown.round : shown.round(places)
+        typed = places.zero? ? shown.round : shown.round(places)
+        row.stored(typed)
       end
     end
   end

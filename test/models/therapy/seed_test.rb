@@ -35,7 +35,7 @@ class Therapy::SeedTest < ActiveSupport::TestCase
     assert_equal 1.2, sheet.setting("algo/asmax").data
     assert_equal false, sheet.setting("devices/smooth").data
     assert_equal "Rapid-Acting", sheet.setting("algo/icurve").data
-    assert_equal({ "on" => false, "val" => 35 }, sheet.setting("algo/wtdd").data)
+    assert_equal 0.35, sheet.setting("algo/wtdd").data
     # Glucose values are stored canonically, in mg/dL (SPEC §4.1).
     assert_equal 110, sheet.setting("algo/smbhightgt").data
     assert_equal 160, sheet.setting("algo/hbet").data
@@ -67,11 +67,11 @@ class Therapy::SeedTest < ActiveSupport::TestCase
   test "a row missing from an older sheet is added without disturbing the rest" do
     sheet = Therapy::Sheet.create_for("trio")
     sheet.setting("algo/noisy").destroy!
-    assert_equal 58, sheet.reload.settings.count
+    assert_equal 59, sheet.reload.settings.count
 
     assert_equal 1, Therapy::Seed.fill(sheet)
 
-    assert_equal 59, sheet.reload.settings.count
+    assert_equal 60, sheet.reload.settings.count
     assert_equal 1.3, sheet.setting("algo/noisy").data
   end
 
@@ -111,11 +111,11 @@ class Therapy::SeedTest < ActiveSupport::TestCase
     sheet = Therapy::Sheet.create_for("trio")
     preset = sheet.presets.create!(kind: "temp_target", name: "Gym")
     Therapy::Seed.fill_preset(preset)
-    assert_equal 61, sheet.reload.settings.count
+    assert_equal 62, sheet.reload.settings.count
 
     preset.destroy!
 
-    assert_equal 59, sheet.reload.settings.count
+    assert_equal 60, sheet.reload.settings.count
     assert_equal 1.2, sheet.setting("algo/asmax").data
   end
 

@@ -23,14 +23,27 @@ class Therapy::ValueTest < ActiveSupport::TestCase
     assert_equal "100%", format(row(unit: "%", dec: 0), 100)
   end
 
-  # Trio stores and shows `Autosens Max 1.2`. An earlier draft showed these as
-  # 120% / 50% / 130%, and that was wrong: the user is copying numbers off a
-  # phone, so the sheet shows the phone's numbers.
-  test "a ratio has no unit at all" do
+  # A row that names no unit prints a bare number. Trio's own ratios do name
+  # one: it stores 1.2 and its picker says 120 %, so those rows say `scale: 100`
+  # and are tested below.
+  test "a row with no unit prints a bare number" do
     assert_equal "1.2", format(row(dec: 1), 1.2)
     assert_equal "0.50", format(row(dec: 2), 0.5)
     assert_equal "1.3", format(row(dec: 1), 1.3)
     assert_equal "3.0", format(row(dec: 1), 3)
+  end
+
+  test "a scaled row stores the phone's ratio and shows it in per cent" do
+    ratio = row(unit: "%", scale: 100, dec: 0, step: 0.05, min: 0.5, max: 2)
+
+    assert_equal "120%", format(ratio, 1.2)
+    assert_equal "85%", format(ratio, 0.85)
+    assert_equal "35%", format(row(unit: "%", scale: 100, dec: 0), 0.35)
+    assert_equal "120", Therapy::Value.bare(ratio, 1.2, units: "mmol")
+    assert_equal "5", ratio.step_for("mmol").to_s
+    assert_equal "50", ratio.min_for("mmol").to_s
+    assert_equal "200", ratio.max_for("mmol").to_s
+    assert_equal "Between 50 and 200%, in steps of 5.", Therapy::Value.bounds(ratio, units: "mmol")
   end
 
   test "a number is shown to the places its row asks for" do
@@ -222,7 +235,7 @@ class Therapy::ValueTest < ActiveSupport::TestCase
     sheet = Therapy::Sheet.current
     tree = sheet.tree
 
-    assert_equal "1.2", Therapy::Value.format(tree.row("algo/asmax"),
+    assert_equal "120%", Therapy::Value.format(tree.row("algo/asmax"),
                                               sheet.setting("algo/asmax").data)
     assert_equal "6.1 mmol/L", Therapy::Value.format(tree.row("algo/smbhightgt"),
                                                      sheet.setting("algo/smbhightgt").data)

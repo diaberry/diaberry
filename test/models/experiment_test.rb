@@ -342,7 +342,7 @@ class ExperimentTest < ActiveSupport::TestCase
 
   test "monitoring a change watches the whole day for a fortnight" do
     sheet = sheet_with
-    entry = log_change(sheet, "algo/asmax", "1.4", reason: "the nurse suggested it")
+    entry = log_change(sheet, "algo/asmax", "140", reason: "the nurse suggested it")
 
     run = Experiment.monitor!(entry, sheet: sheet, units: "mmol")
 
@@ -357,10 +357,10 @@ class ExperimentTest < ActiveSupport::TestCase
 
   test "a second change the same day joins the first" do
     sheet = sheet_with
-    first = Experiment.monitor!(log_change(sheet, "algo/asmax", "1.4"), sheet: sheet)
+    first = Experiment.monitor!(log_change(sheet, "algo/asmax", "140"), sheet: sheet)
 
     assert_no_difference "Experiment.count" do
-      Experiment.monitor!(log_change(sheet, "algo/asmin", "0.8"), sheet: sheet)
+      Experiment.monitor!(log_change(sheet, "algo/asmin", "80"), sheet: sheet)
     end
 
     first.reload
@@ -371,8 +371,8 @@ class ExperimentTest < ActiveSupport::TestCase
 
   test "a third joins the same one, and the count keeps up" do
     sheet = sheet_with
-    first = Experiment.monitor!(log_change(sheet, "algo/asmax", "1.4"), sheet: sheet)
-    Experiment.monitor!(log_change(sheet, "algo/asmin", "0.8"), sheet: sheet)
+    first = Experiment.monitor!(log_change(sheet, "algo/asmax", "140"), sheet: sheet)
+    Experiment.monitor!(log_change(sheet, "algo/asmin", "80"), sheet: sheet)
     Experiment.monitor!(log_change(sheet, "algo/smbmin", "75"), sheet: sheet)
 
     assert_equal 1, Experiment.count
@@ -382,20 +382,20 @@ class ExperimentTest < ActiveSupport::TestCase
 
   test "a change on another day is its own experiment" do
     sheet = sheet_with
-    Experiment.monitor!(log_change(sheet, "algo/asmax", "1.4", on: TODAY - 1), sheet: sheet)
+    Experiment.monitor!(log_change(sheet, "algo/asmax", "140", on: TODAY - 1), sheet: sheet)
 
     assert_difference "Experiment.count", 1 do
-      Experiment.monitor!(log_change(sheet, "algo/asmin", "0.8"), sheet: sheet)
+      Experiment.monitor!(log_change(sheet, "algo/asmin", "80"), sheet: sheet)
     end
   end
 
   test "a run that was stopped does not collect today's changes" do
     sheet = sheet_with
-    first = Experiment.monitor!(log_change(sheet, "algo/asmax", "1.4"), sheet: sheet)
+    first = Experiment.monitor!(log_change(sheet, "algo/asmax", "140"), sheet: sheet)
     first.update!(state: "closed", outcome: "stopped")
 
     assert_difference "Experiment.count", 1 do
-      Experiment.monitor!(log_change(sheet, "algo/asmin", "0.8"), sheet: sheet)
+      Experiment.monitor!(log_change(sheet, "algo/asmin", "80"), sheet: sheet)
     end
   end
 
@@ -404,7 +404,7 @@ class ExperimentTest < ActiveSupport::TestCase
     experiment(text: "a walk after dinner", source: "manual", started_on: TODAY)
 
     assert_difference "Experiment.count", 1 do
-      Experiment.monitor!(log_change(sheet, "algo/asmax", "1.4"), sheet: sheet)
+      Experiment.monitor!(log_change(sheet, "algo/asmax", "140"), sheet: sheet)
     end
   end
 
@@ -412,7 +412,7 @@ class ExperimentTest < ActiveSupport::TestCase
     sheet = sheet_with
 
     assert_enqueued_with job: ExperimentVerdictJob do
-      Experiment.monitor!(log_change(sheet, "algo/asmax", "1.4", on: TODAY - 21), sheet: sheet)
+      Experiment.monitor!(log_change(sheet, "algo/asmax", "140", on: TODAY - 21), sheet: sheet)
     end
   end
 

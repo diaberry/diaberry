@@ -205,7 +205,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     assert_selector ".th-sheet-open"
     assert_selector ".th-open__name", text: "Autosens Max"
-    assert_selector ".th-open__was", text: "1.2"
+    assert_selector ".th-open__was", text: "120%"
     assert_selector ".th-open__hint", text: "Trio's default, not yours yet"
     # In place of the row, not over it: the tap target is gone.
     assert_no_selector ".th-row.is-open .th-row__tap"
@@ -250,28 +250,28 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     visit therapy_path(section: "algo", open: "algo/asmax")
 
     field = find(".th-step__input")
-    assert_equal "1.2", field.value
+    assert_equal "120", field.value
 
     find(".th-step__nudge", text: "＋").click
-    assert_equal "1.3", find(".th-step__input").value
+    assert_equal "125", find(".th-step__input").value
 
-    # Autosens Max tops out at 3, and no amount of pressing goes past it.
+    # Autosens Max tops out at 200 %, and no amount of pressing goes past it.
     25.times { find(".th-step__nudge", text: "＋").click }
-    assert_equal "3", find(".th-step__input").value
+    assert_equal "200", find(".th-step__input").value
 
     40.times { find(".th-step__nudge", text: "−").click }
-    assert_equal "1", find(".th-step__input").value, "and it stops at the bottom too"
+    assert_equal "50", find(".th-step__input").value, "and it stops at the bottom too"
   end
 
   test "a number outside the row's bounds cannot be saved" do
     visit therapy_path(section: "algo", open: "algo/asmax")
 
-    find(".th-step__input").set("9")
+    find(".th-step__input").set("900")
 
-    # 9 is past Autosens Max's ceiling of 3.
+    # 900 is past Autosens Max's ceiling of 200.
     assert_selector ".th-open__save--idle", visible: true
 
-    find(".th-step__input").set("1.5")
+    find(".th-step__input").set("150")
     assert_selector "[data-therapy-editor-target='save']", visible: true
   end
 
@@ -284,10 +284,10 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     assert_no_selector ".th-open__bounds", visible: true, wait: 1
 
-    find(".th-step__input").set("9")
-    assert_selector ".th-open__bounds", text: "Between 1.0 and 3.0."
+    find(".th-step__input").set("900")
+    assert_selector ".th-open__bounds", text: "Between 50 and 200%, in steps of 5."
 
-    find(".th-step__input").set("1.5")
+    find(".th-step__input").set("150")
     assert_no_selector ".th-open__bounds", visible: true
   end
 
@@ -298,7 +298,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     visit therapy_path(section: "therapy", open: "therapy/maxbasal")
 
     assert_selector ".th-open__was", text: "not written down"
-    assert_selector ".th-open__bounds", text: "Between 0.0 and 10.0 U/h."
+    assert_selector ".th-open__bounds", text: "Between 0.5 and 30.0 U/h, in steps of 0.5."
   end
 
   # You cannot pick what you already have: the current option is not among the
@@ -339,15 +339,52 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector "[data-therapy-editor-target='save']", visible: true
   end
 
+  def open_an_adjustments_target
+    preset = Therapy::Sheet.current.presets.create!(kind: "adjustment", name: "Sleep")
+    Therapy::Seed.fill_preset(preset)
+    visit therapy_path(section: "adjust", open: preset.setting_key("target"))
+    preset
+  end
+
   test "a toggle with a number under it shows the number only when it is on" do
-    visit therapy_path(section: "algo", open: "algo/wtdd")
+    open_an_adjustments_target
 
     assert_no_selector ".th-open__revealed", visible: true
 
     find(".th-toggle").click
 
     assert_selector ".th-open__revealed", visible: true
-    assert_equal "35", find(".th-open__revealed .th-step__input").value
+    assert_equal "6.0", find(".th-open__revealed .th-step__input").value
+  end
+
+  # An Override target that is turned on and saved has to land, with the number
+  # it was turned on at.
+  test "an Override target turned on saves, with its glucose" do
+    preset = open_an_adjustments_target
+
+    find(".th-toggle").click
+    find(".th-open__revealed .th-step__input").set("7.5")
+    find(".th-open__revealed .th-step__input").native.send_keys(:tab)
+    click_on "Save"
+
+    assert_selector ".th-row__value", text: "On · 7.5 mmol/L"
+    assert_equal({ "on" => true, "val" => 135 },
+                 Therapy::Sheet.current.setting(preset.setting_key("target")).data)
+  end
+
+  # Trio's Weighted Average of TDD is a per cent with no switch on it.
+  test "Weighted Average of TDD is a plain per cent that saves" do
+    visit therapy_path(section: "algo", open: "algo/wtdd")
+
+    assert_no_selector ".th-toggle"
+    assert_equal "35", find(".th-step__input").value
+    assert_selector ".th-step__unit", text: "%"
+
+    find(".th-step__nudge", text: "＋").click
+    click_on "Save"
+
+    assert_selector ".th-row__value", text: "40%"
+    assert_equal 0.4, Therapy::Sheet.current.setting("algo/wtdd").data
   end
 
   # The day is a circle: the two rows that share a boundary always agree, so
@@ -587,8 +624,8 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     find(".th-step__nudge", text: "＋").click
     click_on "Save"
 
-    assert_selector ".th-row__value", text: "1.3"
-    assert_equal 1.3, Therapy::Sheet.current.setting("algo/asmax").data
+    assert_selector ".th-row__value", text: "125%"
+    assert_equal 1.25, Therapy::Sheet.current.setting("algo/asmax").data
     assert_equal 0, Therapy::Sheet.current.entries.count
   end
 
@@ -710,7 +747,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     click_on "Save and monitor it anyway"
 
-    assert_selector ".th-row__value", text: "1.3"
+    assert_selector ".th-row__value", text: "125%"
     assert_equal 2, Therapy::Sheet.current.entries.count
   end
 
@@ -1200,7 +1237,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     visit therapy_path(section: "therapy")
     assert_selector ".th-row__value--blank", text: "—", count: 9
     visit therapy_path(section: "algo")
-    assert_selector ".th-row__value--default", text: "1.2"
+    assert_selector ".th-row__value--default", text: "120%"
   end
 
   # Filling a blank row is not a change: there is nothing to change from.
@@ -1224,15 +1261,15 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   test "keeping a section's defaults confirms them all in one tap" do
     visit therapy_path(section: "algo")
 
-    assert_selector ".th-section__count", text: "38 to check"
-    click_on "All 38 match"
+    assert_selector ".th-section__count", text: "39 to check"
+    click_on "All 39 match"
 
     assert_no_selector ".th-keep"
     # The rows are the user's own now, so they read at full strength — the
-    # twenty-four on screen, and the fourteen inside the closed fold too.
-    assert_selector ".th-row__value--own", count: 24
+    # twenty-five on screen, and the fourteen inside the closed fold too.
+    assert_selector ".th-row__value--own", count: 25
     assert_no_selector ".th-row__value--default"
-    assert_equal 38, Therapy::Sheet.current.settings
+    assert_equal 39, Therapy::Sheet.current.settings
                        .where(key: Therapy::Tree.for("trio").section("algo").rows.map(&:key))
                        .own.count
     # And nothing in the log: everything settled before the start is what the
@@ -1278,7 +1315,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   # confirmed on the way there (2026-09-10).
   test "a section confirmed before the start is part of the origin's one line" do
     visit therapy_path(section: "algo")
-    click_on "All 38 match"
+    click_on "All 39 match"
     assert_no_selector ".th-keep"
 
     sheet = Therapy::Sheet.current
@@ -1314,7 +1351,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     within(".th-log") do
       assert_selector ".th-entry__name", text: "Autosens Max"
-      assert_selector ".th-entry__delta", text: "1.2 → 1.3"
+      assert_selector ".th-entry__delta", text: "120 → 125%"
       assert_selector ".th-entry__why", text: "Letting it lean harder."
     end
   end
@@ -1351,7 +1388,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     visit therapy_path(section: "algo", open: "algo/asmax")
     find(".th-step__nudge", text: "＋").click
     click_on "Save and monitor it"
-    assert_selector ".th-entry__delta", text: "1.2 → 1.3"
+    assert_selector ".th-entry__delta", text: "120 → 125%"
 
     switch_to "Loop"
     assert_text "Your old Therapy sheet is kept."
@@ -1369,7 +1406,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     # And Trio's sheet is still whole underneath.
     trio = Therapy::Sheet.find_by!(aid_app: "trio")
     assert trio.started?
-    assert_equal 1.3, trio.setting("algo/asmax").data
+    assert_equal 1.25, trio.setting("algo/asmax").data
     assert_equal 2, trio.entries.count
   end
 
@@ -1438,7 +1475,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector ".th-open__plain--idle[disabled]", text: "Save without monitoring"
     assert_no_selector ".th-open__save:not(.th-open__save--idle)", visible: true
 
-    dirty_the_sheet("1.4")
+    dirty_the_sheet("140")
 
     assert_selector ".th-open__save:not([disabled])", text: "Save and monitor it"
     assert_selector ".th-open__plain:not([disabled])", text: "Save without monitoring"
@@ -1450,7 +1487,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     visit therapy_path(section: "algo", open: "algo/asmax")
     assert_selector ".th-sheet-open"
 
-    dirty_the_sheet("1.4")
+    dirty_the_sheet("140")
     fill_in "reason", with: "the nurse suggested it"
     find(".th-open__save", match: :first).click
 
@@ -1472,7 +1509,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     visit therapy_path(section: "algo", open: "algo/asmax")
     assert_selector ".th-sheet-open"
 
-    dirty_the_sheet("1.4")
+    dirty_the_sheet("140")
     find(".th-open__plain", match: :first).click
 
     assert_no_selector ".experiment-line"
@@ -1484,13 +1521,13 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     started_sheet
     visit therapy_path(section: "algo", open: "algo/asmax")
     assert_selector ".th-sheet-open"
-    dirty_the_sheet("1.4")
+    dirty_the_sheet("140")
     find(".th-open__save", match: :first).click
     assert_selector ".experiment-line"
 
     visit therapy_path(section: "algo", open: "algo/asmin")
     assert_selector ".th-sheet-open"
-    dirty_the_sheet("0.8")
+    dirty_the_sheet("80")
 
     assert_selector ".th-open__save", text: "Save and add to today's experiment"
     find(".th-open__save", match: :first).click
@@ -1532,11 +1569,11 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     before = page.evaluate_script("Math.round(window.scrollY)")
     assert_operator before, :>, 0, "the page never scrolled, so it cannot say it stayed"
 
-    dirty_the_sheet("1.4")
+    dirty_the_sheet("140")
     find(".th-open__plain", match: :first).click
 
     assert_no_selector ".th-sheet-open"
-    assert_selector ".th-row__value", text: "1.4"
+    assert_selector ".th-row__value", text: "140%"
     assert_selector ".th-section.is-open .th-row__name", text: "Autosens Max",
                     exact_text: true
     assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 2
@@ -1563,14 +1600,14 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     find(".th-row__tap", text: "Autosens Max").click
     assert_selector ".th-sheet-open"
     settle_motion
-    dirty_the_sheet("1.4")
+    dirty_the_sheet("140")
 
     watch_height(".th-sheet-open")
     find(".th-open__plain", match: :first).click
     assert_no_selector ".th-sheet-open"
     sleep 0.6
     grew_through_the_middle "the saved sheet vanished in one frame"
-    assert_selector ".th-row__value", text: "1.4"
+    assert_selector ".th-row__value", text: "140%"
   end
 
   # And it grows into place rather than arriving at full height, which is the
