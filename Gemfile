@@ -44,6 +44,11 @@ gem "webauthn", "~> 3.4"
 # which the CSP and the no-external-requests rule forbid outright (SPEC §2, §6.2)
 gem "rqrcode", "~> 3.1"
 
+# Streams the export zip out of Ruby one deflated entry at a time, so five years
+# of readings never sit in memory (SPEC §8.8 item 6, §11.3). A correct streaming
+# zip is a file format we should not own; no runtime dependencies, MIT.
+gem "zip_kit", "~> 6.3"
+
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
   gem "debug", platforms: %i[ mri windows ], require: "debug/prelude"
@@ -70,4 +75,9 @@ group :test do
   # Use system testing [https://guides.rubyonrails.org/testing.html#system-testing]
   gem "capybara"
   gem "selenium-webdriver"
+
+  # Reads the export zip back in the tests, as the oracle for what zip_kit wrote.
+  # Already in the bundle through selenium-webdriver; named here so a change
+  # there cannot take it away.
+  gem "rubyzip", require: false
 end

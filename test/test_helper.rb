@@ -3,6 +3,7 @@ require_relative "../config/environment"
 require "rails/test_help"
 require "webmock/minitest"
 require "webauthn/fake_client"
+require "zip"
 
 # Diaberry never talks to the outside world in tests. Nightscout is stubbed
 # per test; anything unstubbed is a bug worth failing on.
@@ -120,6 +121,26 @@ module ActionDispatch
     def passkey_proof
       post options_session_path
       fake_authenticator.get(challenge: response.parsed_body["challenge"]).to_json
+    end
+
+    # The CSV download is a zip of spreadsheets (SPEC §8.8.6). Posts it with a
+    # fresh passkey proof and returns the text of one file inside, so a test can
+    # keep asking about the file it cares about. The response is left in place
+    # for the assertions on its headers.
+    def csv_export(file = "readings.csv", span: "14")
+      post csv_export_path(span: span), params: { credential: passkey_proof }
+      zip_entries(response.body).fetch(file)
+    end
+
+    # Every file in a zip, by name and in the order the archive lists them,
+    # read from its central directory the way a person's unzip does. Nothing
+    # here knows zip_kit, so what it writes is judged by an independent reader.
+    def zip_entries(archive)
+      files = nil
+      Zip::File.open_buffer(StringIO.new(archive.b)) do |zip|
+        files = zip.entries.to_h { [ it.name, zip.read(it).force_encoding(Encoding::UTF_8) ] }
+      end
+      files
     end
 
     def sign_in_as(user)

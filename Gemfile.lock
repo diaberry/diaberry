@@ -407,6 +407,7 @@ GEM
     xpath (3.2.0)
       nokogiri (~> 1.8)
     zeitwerk (2.8.3)
+    zip_kit (6.3.4)
 
 PLATFORMS
   aarch64-linux
@@ -433,6 +434,7 @@ DEPENDENCIES
   rails (~> 8.1.3, >= 8.1.3.1)
   rqrcode (~> 3.1)
   rubocop-rails-omakase
+  rubyzip
   selenium-webdriver
   solid_cache
   solid_queue
@@ -444,6 +446,7 @@ DEPENDENCIES
   web-console
   webauthn (~> 3.4)
   webmock
+  zip_kit (~> 6.3)
 
 BUNDLED WITH
    2.6.9

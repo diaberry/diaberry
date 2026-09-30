@@ -31,11 +31,11 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
   end
 
   test "the archive downloads with a fresh assertion" do
-    post csv_export_path(span: "14"), params: { credential: passkey_proof }
+    readings = csv_export("readings.csv", span: "14")
 
     assert_response :success
     assert_match(/attachment/, response.headers["Content-Disposition"])
-    assert_match(/date,time,glucose,unit/, response.body)
+    assert_match(/date,time,glucose,unit/, readings)
   end
 
   test "erasing the account needs it too, typed word and all" do

@@ -106,8 +106,7 @@ class TimeZoneTest < ActionDispatch::IntegrationTest
   test "the export writes a trip's readings in its time and says whose" do
     post zone_periods_path, params: { tz: { zone: "Asia/Tokyo", kind: "trip", a: "2026-08-12", b: "2026-08-16" } }
 
-    post csv_export_path(span: "all"), params: { credential: passkey_proof }
-    rows = response.body.lines.map(&:strip)
+    rows = csv_export("readings.csv", span: "all").lines.map(&:strip)
     assert_equal "date,time,glucose,unit,timezone", rows.first
     # Arriving at the start of the 12th in Tokyo is 15:00 UTC on the 11th;
     # the hour before it is Oslo's 16:00, still at home. Back at the start

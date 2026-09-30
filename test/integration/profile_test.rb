@@ -401,25 +401,40 @@ class ProfileTest < ActionDispatch::IntegrationTest
   # ---- export ----------------------------------------------------------
 
   test "the CSV holds the readings in the reader's own unit" do
-    post csv_export_path(span: "14"), params: { credential: passkey_proof }
+    lines = csv_export("readings.csv", span: "14").lines
 
     assert_response :success
-    assert_equal "text/csv", response.media_type
+    assert_equal "application/zip", response.media_type
     assert_match(/attachment; filename=.*diaberry-14days/, response.headers["Content-Disposition"])
 
-    lines = response.body.lines
     # The zone each reading's clock was on, last (SPEC §8.8, D16).
     assert_equal "date,time,glucose,unit,timezone\n", lines.first
     assert_equal 49, lines.length, "a header and 48 readings"
     assert_match(/\A#{Current.today - 1},00:00,6\.7,mmol\/L,Etc\/UTC\z/, lines.second.strip)
   end
 
+  # A response that says only Content-Encoding: identity is still gzipped by
+  # Rack::Deflater; it is no-transform that stops it. And Rails would print
+  # "private" over a hand-set no-store, so this reads the header as sent.
+  test "the download is a zip that is never stored and never gzipped again" do
+    post csv_export_path(span: "14"), params: { credential: passkey_proof },
+                                      headers: { "Accept-Encoding" => "gzip" }
+
+    assert_response :success
+    assert response.body.b.start_with?("PK"), "a zip, not a gzip stream"
+    assert_not_equal "gzip", response.headers["Content-Encoding"]
+    assert_match(/attachment; filename=.*diaberry-14days-#{Current.today.iso8601}\.zip/,
+                 response.headers["Content-Disposition"])
+    assert_includes response.headers["Cache-Control"].split(/,\s*/), "no-store"
+    assert_includes response.headers["Cache-Control"].split(/,\s*/), "no-transform"
+    assert_equal "no", response.headers["X-Accel-Buffering"]
+    assert_equal %w[ readings.csv ], zip_entries(response.body).keys
+  end
+
   test "the CSV follows the unit the user reads" do
     @user.update!(units: "mgdl")
 
-    post csv_export_path(span: "14"), params: { credential: passkey_proof }
-
-    assert_match(/,120,mg\/dL,Etc\/UTC\z/, response.body.lines.second.strip)
+    assert_match(/,120,mg\/dL,Etc\/UTC\z/, csv_export("readings.csv", span: "14").lines.second.strip)
   end
 
   test "the CSV is chronological even though the backfill imported newest-first" do
@@ -428,20 +443,18 @@ class ProfileTest < ActionDispatch::IntegrationTest
     seed_a_day(Current.today - 3, value: 130)
     seed_a_day(Current.today - 5, value: 140)
 
-    post csv_export_path(span: "14"), params: { credential: passkey_proof }
+    lines = csv_export("readings.csv", span: "14").lines
 
-    dates_and_times = response.body.lines.drop(1).map { it.split(",").first(2).join(" ") }
+    dates_and_times = lines.drop(1).map { it.split(",").first(2).join(" ") }
     assert_equal dates_and_times.sort, dates_and_times
   end
 
   test "the span decides how far back the export reaches" do
     seed_a_day(Current.today - 200, value: 200)
 
-    post csv_export_path(span: "14"), params: { credential: passkey_proof }
-    assert_equal 49, response.body.lines.length
+    assert_equal 49, csv_export("readings.csv", span: "14").lines.length
 
-    post csv_export_path(span: "all"), params: { credential: passkey_proof }
-    assert_equal 97, response.body.lines.length
+    assert_equal 97, csv_export("readings.csv", span: "all").lines.length
     assert_match(/diaberry-everything/, response.headers["Content-Disposition"])
   end
 
@@ -524,8 +537,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_equal [], payload["readings"]
     assert_equal [], payload["on_board_samples"]
 
-    post csv_export_path(span: "all"), params: { credential: passkey_proof }
-    assert_equal "date,time,glucose,unit,timezone\n", response.body
+    assert_equal "date,time,glucose,unit,timezone\n", csv_export("readings.csv", span: "all")
   end
 
   # ---- danger zone -----------------------------------------------------

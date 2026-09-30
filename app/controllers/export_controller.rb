@@ -1,5 +1,5 @@
-# Taking your data with you. Both formats stream: memory stays flat whether the
-# export covers a fortnight or five years (SPEC §8.8.6, §11.3).
+# Taking your data with you. Both downloads stream: memory stays flat whether
+# the export covers a fortnight or five years (SPEC §8.8.6, §11.3).
 class ExportController < ApplicationController
   include FreshPasskey
 
@@ -12,6 +12,7 @@ class ExportController < ApplicationController
 
   BATCH = 5_000
 
+  # A zip of spreadsheets, each deflated as it is written (SPEC §8.8.6).
   def csv
     # Resolved once, not once per row — a five-year export is half a million
     # rows. Each reading is written in the clock that was on the wall when it
@@ -19,13 +20,15 @@ class ExportController < ApplicationController
     # "07:30" in Tokyo and "07:30" in Oslo are not the same breakfast. Last,
     # so a sheet that reads the first four columns reads them as before.
     zones = Current.zones
-    stream("csv", "text/csv") do |out|
-      out << "date,time,glucose,unit,timezone\n"
-      each_reading do |reading|
-        zone = zones.zone_at(reading.measured_at)
-        local = reading.measured_at.in_time_zone(zone)
-        out << "#{local.to_date.iso8601},#{local.strftime('%H:%M')}," \
-               "#{Glucose::Units.format(reading.value_mgdl, units: units)},#{unit_label},#{zone.tzinfo.name}\n"
+    zip_stream do |zip|
+      zip.write_deflated_file("readings.csv") do |sink|
+        sink << "date,time,glucose,unit,timezone\n"
+        each_reading do |reading|
+          zone = zones.zone_at(reading.measured_at)
+          local = reading.measured_at.in_time_zone(zone)
+          sink << "#{local.to_date.iso8601},#{local.strftime('%H:%M')}," \
+                  "#{Glucose::Units.format(reading.value_mgdl, units: units)},#{unit_label},#{zone.tzinfo.name}\n"
+        end
       end
     end
   end
@@ -69,6 +72,19 @@ class ExportController < ApplicationController
     response.headers["Cache-Control"] = "no-store"
 
     self.response_body = Enumerator.new { |out| yield(out) }
+  end
+
+  # The same streaming, for a zip: zip_kit hands the block a Streamer and sends
+  # each entry out as it is deflated, so memory is flat here too. It files the
+  # response under a public: false cache control, which Rails turns into
+  # "private" and, since never_store_health_data writes that hash as well,
+  # discards a hand-set no-store on the way out. Directives Rails does not model
+  # go in `extras`, which it prints as given. no-transform is the one
+  # Rack::Deflater (config/application.rb) honours: without it the zip would be
+  # gzipped a second time, for nothing.
+  def zip_stream(&block)
+    zip_kit_stream(filename: filename("zip"), type: "application/zip", &block)
+    response.cache_control.replace(extras: %w[no-store no-transform])
   end
 
   def units = @units ||= Current.user.units

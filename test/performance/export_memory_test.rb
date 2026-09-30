@@ -10,6 +10,10 @@ class ExportMemoryTest < ActionDispatch::IntegrationTest
   YEARS = 5
   DAYS = YEARS * 365
   PER_DAY = 288
+  SAMPLE_EVERY = 3 # chunks
+  # zip_kit writes its output in 64 KB blocks; a body that had been buffered
+  # into a string would come through as one chunk the size of the whole.
+  MAX_CHUNK = 128 * 1024
 
   setup do
     skip "set PERF=1 to run the export budgets" unless ENV["PERF"].present?
@@ -20,20 +24,40 @@ class ExportMemoryTest < ActionDispatch::IntegrationTest
     seed_five_years
   end
 
-  test "five years of readings stream out in chunks, not one string" do
+  # The CSV download is a zip that zip_kit deflates as it writes, so the chunks
+  # are its 64 KB blocks of compressed bytes, not one per row. Streaming shows as
+  # many blocks and none of them anywhere near the size of the whole; a body
+  # buffered into a string would arrive as one.
+  test "five years of readings stream out as a zip in chunks, not one string" do
     chunks = 0
-    lines = 0
     bytes = 0
+    largest = 0
+    elapsed = nil
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-    walk(csv_export_path(span: "all")) do |chunk|
-      chunks += 1
-      lines += chunk.count("\n")
-      bytes += chunk.bytesize
+    Tempfile.create([ "diaberry-export", ".zip" ], binmode: true) do |archive|
+      walk(csv_export_path(span: "all")) do |chunk|
+        chunks += 1
+        bytes += chunk.bytesize
+        largest = [ largest, chunk.bytesize ].max
+        archive.write(chunk)
+      end
+      archive.flush
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
+      lines = 0
+      Zip::File.open(archive.path) do |zip|
+        assert_equal %w[ readings.csv ], zip.entries.map(&:name)
+        zip.get_input_stream("readings.csv") { |io| io.each_line { lines += 1 } }
+      end
+
+      assert_equal GlucoseReading.count + 1, lines, "a header and every reading"
     end
 
-    assert_equal GlucoseReading.count + 1, lines, "a header and every reading"
-    assert_operator chunks, :>, 100_000, "one chunk at a time, not one huge string"
-    puts "  CSV: #{chunks} chunks, #{lines} lines, #{(bytes / 1_048_576.0).round(1)} MB"
+    assert_operator chunks, :>=, 10, "one block at a time, not one huge string"
+    assert_operator largest, :<=, MAX_CHUNK, "no chunk is a meaningful part of the whole"
+    puts "  CSV zip: #{chunks} chunks, largest #{(largest / 1024.0).round} KB, " \
+         "#{(bytes / 1_048_576.0).round(1)} MB deflated, #{elapsed.round(1)} s to stream"
   end
 
   # The real point: live objects must not grow with the rows still to come.
@@ -44,7 +68,7 @@ class ExportMemoryTest < ActionDispatch::IntegrationTest
     GC.start
     walk(csv_export_path(span: "all")) do |_chunk|
       seen += 1
-      next unless (seen % 100_000).zero?
+      next unless (seen % SAMPLE_EVERY).zero?
       GC.start
       samples << GC.stat(:heap_live_slots)
     end
