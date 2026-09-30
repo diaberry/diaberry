@@ -1,0 +1,10 @@
+<%# A whole hour of the day, in the reader's own clock: Trio's From and To for
+    a scheduled SMB pause are hour wheels, so this is a list of the twenty-four
+    hours and nothing finer. The option's value is the hour itself; only its
+    label follows the 12- or 24-hour clock (SPEC §4.9). %>
+<% current = line.setting&.data %>
+<div class="th-open__hour">
+  <select name="value" required class="th-sched__time" aria-label="<%= row.name %>">
+    <%= options_for_select((0...24).map { [ Clock.hour(it), it ] }, current) %>
+  </select>
+</div>

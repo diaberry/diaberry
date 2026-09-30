@@ -29,6 +29,7 @@ module Therapy
         when "num"     then number(row, value, units)
         when "range"   then range(row, value, extra[:high], units)
         when "boolnum" then boolnum(row, value, extra[:on], units)
+        when "hour"    then hour(value)
         when "sched"   then schedule(row, extra[:steps], units)
         else UNREADABLE
         end
@@ -46,7 +47,7 @@ module Therapy
       # An option the user typed under `Other…` counts, because a device list
       # trimmed to what a person might own will always be missing somebody's.
       def option(row, value, other)
-        return text(other) if value.to_s == OTHER
+        return (row.closed? ? UNREADABLE : text(other)) if value.to_s == OTHER
 
         chosen = value.to_s.strip
         return UNREADABLE if chosen.empty?
@@ -55,6 +56,12 @@ module Therapy
 
       def number(row, value, units)
         canonical(row, value, units)
+      end
+
+      # A whole hour of the day, 0 to 23, as Trio's From and To are.
+      def hour(value)
+        text = value.to_s.strip
+        text.match?(/\A([01]?\d|2[0-3])\z/) ? text.to_i : UNREADABLE
       end
 
       def range(row, low, high, units)

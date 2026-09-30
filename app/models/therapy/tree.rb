@@ -90,7 +90,7 @@ module Therapy
     # The DSL. Every method here exists so a tree file reads like the phone's
     # Settings screen rather than like a data structure.
     class Builder
-      ROW_TYPES = %w[num bool enum boolnum sched range text].freeze
+      ROW_TYPES = %w[num bool enum boolnum sched range text hour].freeze
 
       def initialize(aid_app, title)
         @aid_app = aid_app

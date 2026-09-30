@@ -46,6 +46,46 @@ class Therapy::ValueTest < ActiveSupport::TestCase
     assert_equal "Between 50 and 200%, in steps of 5.", Therapy::Value.bounds(ratio, units: "mmol")
   end
 
+  # Trio writes a length of time as `1 h 30 m`, and the stepper moves in minutes.
+  test "a duration reads as hours and minutes" do
+    length = row(unit: "min", hm: true, dec: 0, step: 5, min: 5, max: 1435)
+
+    assert_equal "45 m", format(length, 45)
+    assert_equal "2 h", format(length, 120)
+    assert_equal "1 h 30 m", format(length, 90)
+    assert_equal "Between 5 m and 23 h 55 m, in steps of 5 min.",
+                 Therapy::Value.bounds(length, units: "mmol")
+    assert_equal "60 → 1 h 30 m".sub("60", "1 h"),
+                 "#{Therapy::Value.bare(length, 60, units: "mmol")} → #{format(length, 90)}"
+  end
+
+  test "a duration goes into its field as minutes" do
+    length = row(unit: "min", hm: true, dec: 0)
+
+    assert_equal "90", Therapy::Value.field(length, 90, units: "mmol")
+    assert_equal "7", Therapy::Value.field(row(dec: 0), 7, units: "mmol")
+  end
+
+  # A Duration used to be six chips, "Indefinite" among them, and the log still
+  # holds what was written. It reads as written, not as zero minutes.
+  test "an old word in a number's history reads as the word" do
+    length = row(unit: "min", hm: true, dec: 0)
+
+    assert_equal "Indefinite", format(length, "Indefinite")
+    assert_equal "Indefinite → 2 h",
+                 Therapy::Diff.delta(length, "Indefinite", 120, units: "mmol")
+  end
+
+  test "an hour of the day reads in the reader's own clock" do
+    from = row(type: "hour")
+
+    Current.user = create_user(clock: "12h")
+    assert_equal "1 pm", format(from, 13)
+    assert_equal "12 am", format(from, 0)
+    Current.user.update!(clock: "24h")
+    assert_equal "13:00", format(from, 13)
+  end
+
   test "a number is shown to the places its row asks for" do
     assert_equal "0.85", format(row(dec: 2), 0.85)
     assert_equal "0.9", format(row(dec: 1), 0.85001)

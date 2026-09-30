@@ -40,7 +40,8 @@ module Therapy
         case row.type
         when "bool"          then value ? "On" : "Off"
         when "enum", "text"  then value.to_s
-        when "num"           then with_unit(number(row, value, units), row, units)
+        when "num"           then said?(value) ? value.to_s : with_unit(number(row, value, units), row, units)
+        when "hour"          then Clock.hour(value.to_i)
         when "boolnum"       then boolnum(row, value, units)
         when "range"         then with_unit(pair(row, value, units), row, units)
         when "sched"         then schedule(row, value, units)
@@ -55,10 +56,18 @@ module Therapy
         return EMPTY if nothing?(row, value)
 
         case row.type
-        when "num"   then number(row, value, units)
+        when "num"   then said?(value) ? value.to_s : number(row, value, units)
         when "range" then pair(row, value, units)
         else format(row, value, units: units)
         end
+      end
+
+      # The number as a field holds it: a length of time is minutes there,
+      # because a number box cannot hold `1 h 30 m`, and everything else is
+      # what `bare` says.
+      def field(row, value, units: nil)
+        return value.round.to_s if row.hm? && value.is_a?(Numeric)
+        bare(row, value, units: units)
       end
 
       # What the field will take, for the one moment the change sheet's Save is
@@ -131,19 +140,25 @@ module Therapy
       def steps_of(row, units)
         step = row.step_for(units)
         places = row.dec_for(units)
-        return "" if step.nil? || (step.to_f - 10.0**-places).abs < 1e-9
+        return "" if step.nil?
+        return ", in steps of #{step.to_i} min" if row.hm?
+        return "" if (step.to_f - 10.0**-places).abs < 1e-9
 
         ", in steps of #{("%.4f" % step).sub(/0+\z/, "").sub(/\.\z/, "")}"
       end
 
-      def figure(row, value, units) = "%.#{row.dec_for(units)}f" % value.to_f
+      def figure(row, value, units)
+        return hours_minutes(value) if row.hm?
+        "%.#{row.dec_for(units)}f" % value.to_f
+      end
       def amount(row, value, units) = with_unit(figure(row, value, units), row, units)
 
       # No space before a per-cent sign, one space before every other unit,
       # and nothing at all for a ratio — Trio's Autosens Max reads `1.2`.
       def with_unit(text, row, units)
         label = row.unit_label(units)
-        return text if text.blank? || label.blank?
+        # A duration already says `h` and `m`.
+        return text if text.blank? || label.blank? || row.hm?
         label == "%" ? "#{text}%" : "#{text} #{label}"
       end
 
@@ -155,8 +170,23 @@ module Therapy
       def number(row, value, units)
         return "" if value.nil?
         return Glucose::Units.format(value.to_f, units: units) if row.glucose?
+        return hours_minutes(value) if row.hm?
         "%.#{row.dec_for(units)}f" % row.shown(value).to_f
       end
+
+      # `1 h 30 m`, `45 m`, `2 h` — how Trio writes a length of time.
+      def hours_minutes(minutes)
+        hours, rest = minutes.to_f.round.divmod(60)
+        return "#{rest} m" if hours.zero?
+        return "#{hours} h" if rest.zero?
+        "#{hours} h #{rest} m"
+      end
+
+      # What an earlier version of a row stored as words — a Duration of
+      # "Indefinite" — is text, and reads as it was written rather than as
+      # zero of something. Only history can hold one: the standing value of a
+      # row is converted when the row's type changes.
+      def said?(value) = value.is_a?(String)
 
       def pair(row, value, units)
         low, high = Array(value)

@@ -1,1 +1,1 @@
-<%= render "therapy/stepper", row: row, page: page, name: "value", value: line.bare %>
+<%= render "therapy/stepper", row: row, page: page, name: "value", value: Therapy::Value.field(row, line.setting&.data, units: page.units) %>

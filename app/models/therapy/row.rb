@@ -22,7 +22,7 @@ module Therapy
   # is only how much a change to one tells you, and that is the timeline's
   # business rather than the sheet's.
   class Row
-    TYPES = %w[num bool enum boolnum sched range text].freeze
+    TYPES = %w[num bool enum boolnum sched range text hour].freeze
 
     # A unit written `@g` resolves to the user's glucose unit at format time,
     # and `@g/U` to that unit per unit of insulin. It is the marker that says
@@ -43,7 +43,7 @@ module Therapy
     # and the stored one is worked out from it.
     def initialize(id:, name:, type:, section:, unit: "", dec: 0, step: 1,
                    min: nil, max: nil, options: nil, default: NO_DEFAULT,
-                   child: false, range: false, scale: 1)
+                   child: false, range: false, scale: 1, hm: false, closed: false)
       raise ArgumentError, "#{type} is not a row type" unless TYPES.include?(type.to_s)
 
       @id = id.to_s
@@ -60,6 +60,8 @@ module Therapy
       @child = child
       @range = range
       @scale = scale
+      @hm = hm
+      @closed = closed
       freeze
     end
 
@@ -83,6 +85,14 @@ module Therapy
     def schedule? = type == "sched"
 
     def glucose? = unit.start_with?(GLUCOSE)
+
+    # A length of time held in minutes and read as Trio reads it: `1 h 30 m`,
+    # not `90 min`. The stepper still moves in minutes.
+    def hm? = @hm
+
+    # An enum whose choices are the app's own list, so there is no `Other…`:
+    # "Also Inversely Change" has four answers and nobody's fifth.
+    def closed? = @closed
 
     def scaled? = @scale != 1
 
