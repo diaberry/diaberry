@@ -119,6 +119,23 @@ class InstallPromptTest < ActionDispatch::IntegrationTest
     assert_select ".install-section", count: 0
   end
 
+  test "the devices list always offers the QR for the next phone" do
+    get profile_path
+    assert_select ".install-section"
+    assert_select "button", text: "Add another phone"
+    assert_select ".install-qr path[d]", count: 2
+    assert_select ".install-platform input[type=radio]", count: 4
+    assert_select "input#install-ios"
+    assert_select "input#devices-install-ios"
+
+    phone_signs_in!
+
+    get profile_path
+    assert_select ".install-section", count: 0
+    assert_select "button", text: "Add another phone"
+    assert_select ".install-qr path[d]", count: 1
+  end
+
   test "a phone beats a cookie that would have shown it" do
     get diary_path
     assert_select ".install-banner"

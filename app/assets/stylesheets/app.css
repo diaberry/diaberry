@@ -2934,12 +2934,12 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 }
 /* Which tab is lit, and which set of steps is on screen, both follow from the
    radio that is checked — no JS in either direction. */
-.install-platform:has(#install-ios:checked) label[for="install-ios"],
-.install-platform:has(#install-android:checked) label[for="install-android"]{
+.install-platform:has(input[id$="install-ios"]:checked) label[for$="install-ios"],
+.install-platform:has(input[id$="install-android"]:checked) label[for$="install-android"]{
   background:var(--white);color:var(--ink-800);
 }
-.install-platform:has(#install-ios:checked) [data-platform="android"],
-.install-platform:has(#install-android:checked) [data-platform="ios"]{display:none}
+.install-platform:has(input[id$="install-ios"]:checked) [data-platform="android"],
+.install-platform:has(input[id$="install-android"]:checked) [data-platform="ios"]{display:none}
 /* No focus ring around the pair. The switch is two `visually-hidden` radios,
    and a radio matches `:focus-visible` when it is *clicked* as well as tabbed
    to — the heuristic keeps the indicator for controls the arrow keys drive — so

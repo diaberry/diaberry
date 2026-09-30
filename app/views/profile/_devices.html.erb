@@ -26,9 +26,18 @@
     <% end %>
   </div>
 
-  <% if devices.length > 1 %>
-    <div class="row row-wrap">
-      <%= button_to "Sign out my other devices", devices_path, method: :delete, class: "pill pill--sm" %>
+  <%# The way to the QR for the next phone, whatever has signed in so far (SPEC
+      §7.5). Its dialog takes a scope so its radios do not share ids with the
+      install section's, which is still on this page until a phone has signed
+      in. Not under `.install-prompt`: that class hides the banner and the
+      section on a phone, and this list is shown there. %>
+  <div class="row row-wrap">
+    <div data-controller="dialog">
+      <button type="button" class="pill pill--sm" data-action="dialog#open">Add another phone</button>
+      <%= render "shared/install_dialog", scope: "devices-" %>
     </div>
-  <% end %>
+    <% if devices.length > 1 %>
+      <%= button_to "Sign out my other devices", devices_path, method: :delete, class: "pill pill--sm" %>
+    <% end %>
+  </div>
 </div>

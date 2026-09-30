@@ -1,10 +1,12 @@
 <%# The QR and the two sets of instructions (SPEC §7.5). Opened by "Show me how"
     from either the floating banner or the profile section — only ever one of
-    them on a page, which is what lets the platform radios use fixed ids.
+    them on a page — and the Devices list's copy, which passes a `scope` so its
+    radios get ids of their own.
 
     The platform switch is two radio buttons and a `:has()` rule, not a Stimulus
     controller: it is a choice with no consequences beyond which three lines are
     on screen, and the JS budget is for behaviour that earns it (SPEC §7.3). %>
+<% scope = local_assigns[:scope] %>
 <dialog class="dialog dialog--install" data-dialog-target="panel"
         data-action="click->dialog#backdrop">
   <div class="dialog__wrap">
@@ -13,14 +15,14 @@
         <span class="install-dialog__title">Add Diaberry to your phone</span>
 
         <div class="install-platform">
-          <input type="radio" name="install-platform" id="install-ios"
+          <input type="radio" name="<%= scope %>install-platform" id="<%= scope %>install-ios"
                  class="visually-hidden" checked>
-          <input type="radio" name="install-platform" id="install-android"
+          <input type="radio" name="<%= scope %>install-platform" id="<%= scope %>install-android"
                  class="visually-hidden">
 
           <div class="install-platform__tabs">
-            <label for="install-ios">iPhone</label>
-            <label for="install-android">Android</label>
+            <label for="<%= scope %>install-ios">iPhone</label>
+            <label for="<%= scope %>install-android">Android</label>
           </div>
 
           <% qr = install_qr %>
