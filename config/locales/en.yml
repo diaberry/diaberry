@@ -146,6 +146,11 @@ en:
       on_list: "On your appointment list"
       ignore: "Ignore"
 
+    # Hour by hour (SPEC §8.4.6). On a phone the readout has a band above the
+    # plot, and this is what the band says until a finger is on the chart.
+    hour_by_hour:
+      hint: "Drag across the chart to read a time."
+
     # What I'm trying (SPEC §8.4.3). One deliberate change, a window, a fixed
     # run length, and an answer that says what it can.
     experiments:

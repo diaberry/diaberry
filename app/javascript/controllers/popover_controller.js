@@ -26,7 +26,28 @@ export default class extends Controller {
 
   show() {
     this.panelTarget.hidden = false
+    this.keepOnScreen()
     this.trigger?.setAttribute("aria-expanded", "true")
+  }
+
+  // A panel anchored to a chip in the middle of a phone's row runs off the side
+  // of the screen. Slid back just far enough to sit inside it, with a margin.
+  // Its own width and centre are used rather than its box, which the opening
+  // animation is still scaling.
+  keepOnScreen() {
+    const panel = this.panelTarget
+    panel.style.marginLeft = ""
+
+    const box = panel.getBoundingClientRect()
+    const width = panel.offsetWidth
+    const left = (box.left + box.right) / 2 - width / 2
+    const edge = 12
+    const room = document.documentElement.clientWidth
+
+    let shift = 0
+    if (left + width > room - edge) shift = room - edge - (left + width)
+    if (left + shift < edge) shift = edge - left
+    if (shift) panel.style.marginLeft = `${Math.round(shift)}px`
   }
 
   hide() {

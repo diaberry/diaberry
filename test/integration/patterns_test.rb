@@ -48,6 +48,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".section-rule span", text: "What your tags explain"
     assert_select ".section-rule span", text: "Hour by hour"
     assert_select ".hour-chart .chart"
+    assert_select ".hour-chart .chart-hint", text: "Drag across the chart to read a time."
   end
 
   test "the four parts of the day are named with their hours" do
@@ -1314,7 +1315,8 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     get patterns_path(history: 1)
     assert_select ".exp-history__row", 1
-    assert_select ".exp-history__text", text: kept.text
+    assert_select ".exp-history__head > .exp-history__title > .exp-history__text", text: kept.text
+    assert_select ".exp-history__head > .exp-history__remove"
     assert_select ".exp-history__outcome", text: "It worked"
     assert_select ".exp-history__did",
                   text: "Time in range in your evenings went from 71% to 84% over two weeks."

@@ -1937,8 +1937,14 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
    it is its own property on purpose: put it in a `padding` shorthand beside a
    value that varies and a missing value collapses the whole thing, sliding the
    timeline left (Timeline.md §1). */
-.chart-hours{display:flex;justify-content:space-between;padding-top:6px;padding-left:46px}
+/* The plot starts 46 of the drawing's 1000 units in, which is 4.6% of whatever
+   width the chart is drawn at — a fixed 46px was right at exactly 1000px wide
+   and, on a phone, pushed every label 30px right of its gridline. */
+.chart-hours{display:flex;justify-content:space-between;padding-top:6px;padding-left:4.6%}
 .chart-hours span{font-size:12px;color:var(--ink-400);flex:1}
+@media (max-width:559px){
+  .chart-hours span{font-size:11px}
+}
 
 /* ---- the adjustments lane (SPEC §8.3.5) */
 
@@ -2126,6 +2132,15 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .day-charts .chart--basal{aspect-ratio:1000/242}    /* 110 x 2.2 */
   .day-charts .chart--onboard{aspect-ratio:1000/220}  /* 100 x 2.2 */
   .hour-chart .chart{aspect-ratio:1000/792}           /* 360 x 2.2 */
+  /* The plot is inset 46 of the drawing's 1000 units for axis numbers, and the
+     numbers are gone on a phone (below). Drawn 1/(1 - 0.046) wider and pulled
+     back by the inset, the plot itself runs edge to edge: M lines up with its
+     left border and Su with its right, and the readout bar above it (which
+     spans the container) with both. The height is held at what it was. */
+  .hour-chart .chart{aspect-ratio:1000/756;width:104.822%;max-width:none;margin-left:-4.822%}
+  .hour-chart + .chart-hours{padding-left:0}
+  .chart-days{flex:1 1 100%;justify-content:space-between;gap:4px}
+  .spacer:has(+ .chart-days){display:none}
 
   /* A stretched circle is an egg. Each dot is scaled back about its own centre,
      which leaves it where it was and round again — the trace gains the height,
@@ -2255,6 +2270,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 }
 
 .hour-chart{position:relative}
+.chart-hint{display:none}
 .hour-chart g{cursor:default}
 /* Over the top of the plot, like every other chart card — it used to sit above
    the whole block, on top of the weekday filter. */
@@ -2280,6 +2296,13 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .hour-chart .chart-tip__time{font-size:var(--fs-11)}
   .hour-chart .chart-tip__value{font-size:var(--fs-15)}
   .hour-chart .chart-tip__spread{font-size:var(--fs-11);margin-left:auto}
+  /* What the band says while nothing is being read; the readout takes its place. */
+  .hour-chart .chart-hint{
+    position:absolute;left:0;right:0;top:0;height:32px;padding:0 10px;
+    display:flex;align-items:center;font-size:var(--fs-13);color:var(--ink-400);
+    pointer-events:none;
+  }
+  .hour-chart .chart-tip--slot:not([hidden]) ~ .chart-hint{display:none}
 }
 
 /* A field with a button beside it: 16px in an 11x18 field, and a button padded
@@ -2797,6 +2820,11 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 }
 
 .chip-editor{position:relative;display:inline-flex}
+/* A phone: the chips are the height of the Log out pill beside them, not a
+   step smaller. */
+@media (max-width:559px){
+  .profile__identity > .row .chip{padding:7px 14px;font-size:14px}
+}
 .chip--quiet{background:var(--tint-cool);border-color:transparent;color:var(--ink-500)}
 .chip--quiet:hover{background:var(--surface-hover);color:var(--ink-700)}
 .popover--left{left:0;right:auto;transform:none;width:260px}
@@ -3822,7 +3850,11 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
 .exp-history__year{font-size:11.5px;letter-spacing:.04em;color:var(--ink-200)}
 .exp-history__say{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .exp-history__head{
-  display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:25px}
+  display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;min-height:25px}
+/* Name and verdict wrap together, with a floor to their width: the ✕ beside
+   them stays on the line unless the question that replaces it needs the room. */
+.exp-history__title{
+  flex:1 1 8em;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
 .exp-history__text{font-size:16px;font-weight:500;color:var(--ink-800)}
 .exp-history__outcome{font-size:15px;color:var(--ink-500);white-space:nowrap}
 .exp-history__did{font-size:14px;color:var(--ink-500);text-wrap:pretty}

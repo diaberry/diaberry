@@ -20,7 +20,7 @@
             aria: { pressed: chart.mode == value } %>
     <% end %>
     <span class="spacer"></span>
-    <div class="row">
+    <div class="row chart-days">
       <% Patterns::WeekBars::INITIALS.each_with_index do |initial, index| %>
         <% on = weekdays.include?(index) %>
         <% next_days = on ? weekdays - [ index ] : weekdays + [ index ] %>
@@ -79,6 +79,10 @@
         <span class="chart-tip__value" data-hour-tooltip-target="median"></span>
         <span class="chart-tip__spread" data-hour-tooltip-target="spread"></span>
       </div>
+      <%# Phones only (CSS): the band above the plot is kept clear for the
+          readout, and empty it read as a gap. It says how to use the chart
+          until there is something to read, then steps aside. %>
+      <span class="chart-hint"><%= t("patterns.hour_by_hour.hint") %></span>
     </div>
 
     <%= render "days/hour_labels" %>

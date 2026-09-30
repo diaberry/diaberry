@@ -268,6 +268,29 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_match(/\d/, tip.find(".chart-tip__value").text)
   end
 
+  # The plot is inset for axis numbers a phone does not draw, so it stopped
+  # short of the card on both sides. Its edges are Monday's and Sunday's.
+  test "on a phone the hour chart runs from Monday's edge to Sunday's" do
+    resize_to PHONE
+    visit patterns_path
+    assert_selector ".hour-chart"
+
+    edges = page.evaluate_script(<<~JS)
+      (() => {
+        const plot = document.querySelector(".hour-chart svg rect").getBoundingClientRect()
+        const days = [ ...document.querySelectorAll(".chart-days .chip--day") ]
+        return { plotLeft: plot.left, plotRight: plot.right,
+                 mon: days[0].getBoundingClientRect().left,
+                 sun: days.at(-1).getBoundingClientRect().right,
+                 label: document.querySelector(".hour-chart + .chart-hours span").getBoundingClientRect().left }
+      })()
+    JS
+
+    assert_in_delta edges["mon"], edges["plotLeft"], 1.5
+    assert_in_delta edges["sun"], edges["plotRight"], 1.5
+    assert_in_delta edges["label"], edges["plotLeft"], 1.5, "the first time label sits at the plot's edge"
+  end
+
   # These fields are sized for onboarding's page; inside a 260px popover the
   # three of them came to 298 and the year hung out of the side.
   test "the date of birth fits inside its popover" do
@@ -288,6 +311,34 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_operator fits["fieldRight"], :<=, fits["popRight"]
     assert_operator fits["fieldLeft"], :>=, fits["popLeft"]
   end
+  # The second chip on the row is well right of the card's left edge, and its
+  # panel used to open from there and run off the side of a phone.
+  test "on a phone the diagnosed panel opens inside the screen" do
+    Current.user.update!(date_of_birth: Date.new(1999, 3, 14))
+    resize_to PHONE
+    visit profile_path
+    # A browser window will not go narrower than about 500px, so the chip is
+    # moved along its row until its panel would run off the side.
+    page.execute_script(<<~JS)
+      const chips = document.querySelectorAll(".chip-editor")[1].parentElement
+      chips.style.paddingLeft = `${document.documentElement.clientWidth - 160}px`
+    JS
+
+    all(".chip-editor")[1].find(".chip").click
+    assert_selector ".chip-editor .popover", visible: true
+
+    box = page.evaluate_script(<<~JS)
+      (() => {
+        const pop = [ ...document.querySelectorAll(".chip-editor .popover") ].find((el) => !el.hidden)
+        const rect = pop.getBoundingClientRect()
+        return { left: rect.left, right: rect.right, room: document.documentElement.clientWidth }
+      })()
+    JS
+
+    assert_operator box["left"], :>=, 0
+    assert_operator box["right"], :<=, box["room"] - 8, "the panel sits clear of the screen edge: #{box}"
+  end
+
   # The same treatment the ask field got: a field and the button beside it are
   # one height, not 49px against 33.
   test "the tag field and its button match, in settings too" do

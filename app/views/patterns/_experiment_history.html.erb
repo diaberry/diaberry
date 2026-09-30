@@ -20,9 +20,12 @@
 
       <div class="exp-history__say">
         <span class="exp-history__head">
-          <span class="exp-history__text"><%= entry.text %></span>
-          <span class="exp-history__outcome"><%= entry.outcome %></span>
-          <span class="spacer"></span>
+          <%# One box for the name and the verdict, so the ✕ keeps the top right
+              corner and it is the pair that wraps, not the ✕ falling under it. %>
+          <span class="exp-history__title">
+            <span class="exp-history__text"><%= entry.text %></span>
+            <span class="exp-history__outcome"><%= entry.outcome %></span>
+          </span>
 
           <%# Affordance on hover, confirm in the same slot: the pattern a made
               report's row already uses (SPEC §8.7). %>
