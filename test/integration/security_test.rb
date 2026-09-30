@@ -305,7 +305,7 @@ class SecurityTest < ActionDispatch::IntegrationTest
     # for having no session, not asked to prove whose device this is.
     [ [ :post, questions_path ], [ :post, day_tags_path ], [ :post, tags_path ],
       [ :patch, profile_path ], [ :delete, account_path ],
-      [ :post, csv_export_path ], [ :post, json_export_path ] ].each do |verb, path|
+      [ :post, csv_export_path ], [ :post, berry_export_path ] ].each do |verb, path|
       send(verb, path)
       assert_redirected_to new_session_path, "#{verb.upcase} #{path} must not be reachable"
     end

@@ -132,9 +132,8 @@ class TimeZoneTest < ActionDispatch::IntegrationTest
     assert_includes csv_export("carbs.csv", span: "all"), "#{tokyo},40,bolus,Asia/Tokyo,2026-08-12T08:00:00Z\n"
     assert_includes csv_export("carbs.csv", span: "all"), "#{oslo},30,bolus,Europe/Oslo,2026-08-20T08:00:00Z\n"
 
-    post json_export_path(span: "all"), params: { credential: passkey_proof }
-    zones = JSON.parse(response.body)["time_zones"]
-    assert_equal [ [ "home", "Oslo", nil ], [ "trip", "Tokyo", "2026-08-11T15:00:00Z" ] ],
+    zones = berry_records("zone_period")
+    assert_equal [ [ "home", "Oslo", nil ], [ "trip", "Tokyo", "2026-08-11T15:00:00.000000Z" ] ],
                  zones.map { it.values_at("kind", "city", "starts_at") }
   end
 

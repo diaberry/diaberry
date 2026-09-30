@@ -2822,14 +2822,13 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 }
 
 /* Export: the lengths are a set to choose from and the downloads are what you
-   press. On a phone the six lengths sit in an even three-by-two, and the two
-   downloads share the line below it half each. */
+   press. On a phone the six lengths sit in an even three-by-two. Each download
+   has a line of its own, the CSV files under the lengths that shape them and
+   the .berry under its sentence, which the lengths do not touch. */
 .export__download svg{flex:none}
 @media (max-width:559px){
   .export__spans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .export__spans .chip{text-align:center}
-  .export__downloads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .export__downloads .pill{width:100%;justify-content:center}
 }
 
 .chip-editor{position:relative;display:inline-flex}

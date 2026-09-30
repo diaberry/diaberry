@@ -471,33 +471,34 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_match(/diaberry-everything/, response.headers["Content-Disposition"])
   end
 
-  test "the export carries the therapy settings, and not the ring buffer" do
+  test "the .berry carries the basal profile whole, and not the ring buffer" do
     BasalProfile.create!(starts_at: 2.days.ago, source_uid: "p1",
                          schedule: [ { "minutes" => 0, "rate" => 0.6 } ],
                          document: { "store" => { "default" => { "sens" => [ { "value" => 45 } ] } } })
     DeviceStatusDocument.create!(recorded_at: 1.minute.ago, source_uid: "ds-1",
                                  document: { "openaps" => { "iob" => { "iob" => 1.0 } } })
 
-    post json_export_path, params: { credential: passkey_proof }
-    payload = JSON.parse(response.body)
+    lines = berry_export
 
-    profile = payload["basal_profiles"].sole
+    profile = berry_records("basal_profile", lines).sole
     assert_equal [ { "minutes" => 0, "rate" => 0.6 } ], profile["schedule"]
     assert_equal 45, profile.dig("document", "store", "default", "sens", 0, "value")
-    assert_not payload.key?("device_status_documents"),
-               "a two-hour cache is not part of anybody's record"
+    assert_not_includes lines.map { it["t"] }, "device_status_document",
+                        "a two-hour cache is not part of anybody's record"
+    assert_not_includes lines.last["counts"].keys, "device_status_document"
   end
 
-  test "the export carries no shares: they are credentials, not the record" do
+  test "the .berry carries no shares: they are credentials, not the record" do
     Share.mint!(name: "Mum", kind: "person")
 
-    post json_export_path, params: { credential: passkey_proof }
+    post berry_export_path, params: { credential: passkey_proof }
+    text = berry_text(response.body)
 
-    assert_not_includes response.body, "shares"
-    assert_no_match(/Mum/, response.body)
+    assert_not_includes text, "shares"
+    assert_no_match(/Mum/, text)
   end
 
-  test "the JSON carries everything except the secrets" do
+  test "the .berry carries what a person wrote, as text, and none of the keys" do
     @user.create_nightscout_connection!(url: "https://mia-cgm.example.com",
                                         api_secret: "hunter2secret", status: "ok")
     DayTag.create!(tag: Tag.find_by!(name: "Sick"), day: Current.today - 1)
@@ -507,48 +508,54 @@ class ProfileTest < ActionDispatch::IntegrationTest
                         questions_text: "Ask about mornings", agreed_text: "Noted.")
     Report.create!(title: "Clinic visit summary", preset: "clinic",
                    sections: Report::PRESETS["clinic"], period_start: Current.today - 13,
-                   period_end: Current.today)
+                   period_end: Current.today, questions_snapshot: "[]")
     OnBoardSample.import([
       { sampled_at: Current.today.in_time_zone.change(hour: 3), day: Current.today,
         iob: -0.412, basal_iob: -0.688, bolus_iob: 0.276, cob: 0.0,
         device: "Trio", source_uid: "ds-1" }
     ])
 
-    post json_export_path(span: "all"), params: { credential: passkey_proof }
+    post berry_export_path, params: { credential: passkey_proof }
 
     assert_response :success
-    assert_equal "application/json", response.media_type
-    payload = JSON.parse(response.body)
+    assert_equal "application/octet-stream", response.media_type
+    text = berry_text(response.body)
+    lines = berry_lines(response.body)
 
-    assert_equal "Mia Molvik", payload.dig("profile", "name")
-    assert_equal "https://mia-cgm.example.com", payload.dig("profile", "nightscout_url")
-    assert_equal 48, payload["readings"].length
-    assert_equal 6.7, payload["readings"].first["value"]
-    assert_equal 120, payload["readings"].first["value_mgdl"]
-    assert_equal 1, payload["treatments"].length
+    assert_equal "Mia Molvik", berry_records("profile", lines).sole["name"]
+    readings = berry_records("reading", lines)
+    assert_equal 48, readings.length
+    assert_equal 120, readings.first["value_mgdl"], "mg/dL, whatever unit the person reads in"
+    assert_equal 1, berry_records("treatment", lines).length
     # What the loop said was on board leaves with the rest, negatives and all.
-    on_board = payload["on_board_samples"].sole
+    on_board = berry_records("on_board_sample", lines).sole
     assert_in_delta(-0.412, on_board["iob"], 0.0001)
     assert_in_delta(-0.688, on_board["basal_iob"], 0.0001)
     assert_equal "Trio", on_board["device"]
-    assert_equal [ (Current.today - 1).iso8601 ], payload["tags"].find { it["name"] == "Sick" }["days"]
-    assert_equal [ "Ask about mornings" ], payload["questions"].map { it["text"] }
-    assert_equal "Noted.", payload["appointments"].first["agreed"]
-    assert_equal "Clinic visit summary", payload["reports"].first["title"]
+    sick = berry_records("tag", lines).find { it["name"] == "Sick" }
+    assert_equal [ (Current.today - 1).iso8601 ], berry_records("day_tag", lines).select { it["tag_id"] == sick["id"] }.map { it["day"] }
+    assert_equal [ "Ask about mornings" ], berry_records("question", lines).map { it["text"] }
+    assert_equal "Noted.", berry_records("appointment", lines).sole["agreed_text"]
+    assert_equal "Clinic visit summary", berry_records("report", lines).sole["title"]
+    assert_equal "[]", berry_records("report", lines).sole["questions_snapshot"]
 
     # the things that are not yours to carry elsewhere
-    assert_no_match(/hunter2secret/, response.body)
-    assert_not payload.key?("passkeys")
+    assert_no_match(/hunter2secret|mia-cgm\.example\.com/, text)
+    assert_equal [], lines.map { it["t"] } & %w[ passkey device share reveal_link upload_credential nightscout_connection ]
+    assert_no_match(/"day":"\d{4}-\d\d-\d\d"[^}]*"source_uid"|"source_uid"[^}]*"day":/, text,
+                    "a reading is filed again on arrival; its day is never in the file")
   end
 
-  test "an export with nothing in it is still valid" do
+  test "a .berry with nothing in it is still a whole file" do
     GlucoseReading.delete_all
     Treatment.delete_all
 
-    post json_export_path(span: "all"), params: { credential: passkey_proof }
-    payload = JSON.parse(response.body)
-    assert_equal [], payload["readings"]
-    assert_equal [], payload["on_board_samples"]
+    lines = berry_export
+
+    assert_equal "berry", lines.first["t"]
+    assert_equal "end", lines.last["t"]
+    assert_equal 0, lines.last["counts"]["reading"]
+    assert_equal 0, lines.last["counts"]["on_board_sample"]
 
     assert_equal "date,time,glucose,unit,timezone,utc\n", csv_export("readings.csv", span: "all")
     zip_entries(response.body).except("README.txt", "readings.csv").each do |name, text|

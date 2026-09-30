@@ -204,6 +204,23 @@ module ActionDispatch
       files
     end
 
+    # The .berry download (SPEC §8.12). Posts it with a fresh passkey proof and
+    # returns its lines parsed, read with Zlib and JSON alone: a test judges
+    # the file the way `gunzip -c` would show it, not through the writer.
+    def berry_export
+      post berry_export_path, params: { credential: passkey_proof }
+      berry_lines(response.body)
+    end
+
+    # The records of one type, in the order the file has them.
+    def berry_records(type, lines = berry_export) = lines.select { it["t"] == type }
+
+    def berry_text(body)
+      Zlib::GzipReader.wrap(StringIO.new(body.b), external_encoding: Encoding::UTF_8, &:read)
+    end
+
+    def berry_lines(body) = berry_text(body).each_line.map { JSON.parse(it) }
+
     def sign_in_as(user)
       create_passkey_for(user) if user.passkeys.none?
       sign_in_with_passkey

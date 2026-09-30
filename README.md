@@ -476,6 +476,32 @@ is unreadable — your name, date of birth and Nightscout secret stay encrypted.
 Keep it, and the age private key, somewhere that is neither the server nor the
 backups.
 
+### Taking your data with you
+
+Profile → **Export my data** has two downloads, and each asks for your passkey.
+
+- **CSV files** are a zip of spreadsheets for reading: readings, treatments,
+  insulin and carbs, for as far back as you pick.
+- **.berry** is everything you wrote, set or logged, in one file, always all of
+  it: your readings, treatments and the loop's own numbers, your tags,
+  questions, visits and reports, your Therapy sheets and their history, your
+  experiments, the patterns you ignored, your time zones, your details and your
+  photo. It is what a whole diary is made of, to bring to a new Diaberry.
+
+A `.berry` is plain text under a gzip. `gunzip -c diaberry-2026-09-30.berry |
+head` shows it, one JSON record a line, and SPEC §8.12 writes the format down.
+It is not a backup: a backup is a copy of the disk that only opens with this
+server's secret key, and a `.berry` can be opened by anyone who has it, on any
+server. **Keep it as you would keep your data**, because that is what it is.
+
+It leaves out the keys on purpose: your passkeys, follower links (and what you
+named them), the upload password, which AID app you use, and the Nightscout
+address and secret. After moving to a new server you pick your app and connect
+again, point Trio, Loop or AndroidAPS and any follower apps at the new address,
+and make follower links again.
+
+Taking a `.berry` into a new Diaberry is not built yet.
+
 ### When you delete your account
 
 Profile → **Delete your account** puts the server back to a fresh install, and
@@ -485,7 +511,7 @@ you ignored, your time zones, everything the app cached or queued, and the
 database snapshots and backup archives kept in `storage/snapshots` and in
 `storage/backups` (or wherever `BACKUP_DIR` points). It asks for the word
 `DELETE` and your passkey, it cannot be undone, and nothing on the server is
-kept back to undo it with, so download what you want first. The app stays
+kept back to undo it with, so download what you want first (Profile → Export my data). The app stays
 installed and takes this browser straight back to the sign-up. If a copy could
 not be removed, the screen after it says which.
 
@@ -615,6 +641,10 @@ with `=`, `+`, `-` or `@` is written with an apostrophe in front so that a
 spreadsheet shows it and never runs it, and the pictures some AID presets carry
 in their names are left out of the export (the app keeps the name as sent). The
 `README.txt` inside the zip explains every column.
+
+The JSON download is gone. Its place is the `.berry` file (see *Taking your data
+with you*), which holds all of what the JSON did and everything it left out. The
+CSV files are the way to read your readings, doses and meals in a spreadsheet.
 
 ### Leaving the master key behind
 

@@ -1,0 +1,23 @@
+<%# One download: a POST carrying a fresh passkey assertion, because what it hands
+    over is everything Diaberry holds and a signed-in device someone else is
+    holding should not be able to walk off with it (SPEC §6.1). data-turbo="false"
+    so the browser takes the file rather than Turbo trying to render it. %>
+<div data-controller="webauthn"
+     data-webauthn-options-url-value="<%= options_session_path %>"
+     data-webauthn-kind-value="get"
+     data-webauthn-download-value="true"
+     data-webauthn-pending-value="Waiting for your device…">
+  <%= form_with url: path, method: :post,
+        data: { webauthn_target: "form", turbo: false } do %>
+    <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
+    <%= button_tag type: "button", class: "pill pill--sm export__download",
+          data: { webauthn_target: "button", action: "webauthn#start" } do %>
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+        <path d="M8 2.5v8M4.5 7l3.5 3.5L11.5 7M3 13.5h10" stroke="currentColor"
+              stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      Download <%= label %>
+    <% end %>
+  <% end %>
+  <p class="field-error" hidden data-webauthn-target="error" role="alert"></p>
+</div>

@@ -40,9 +40,21 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
     assert_match(/needs your passkey/, flash[:export_error])
     assert_nil flash[:alert], "not in the page's flash at the top"
 
-    post json_export_path(span: "all")
+    post berry_export_path(span: "all")
     assert_redirected_to profile_path(span: "all", anchor: "export")
     assert_match(/needs your passkey/, flash[:export_error])
+  end
+
+  # Two downloads, so the sentence is under the one that was pressed.
+  test "a refused .berry is said under the .berry button, and the CSV files are left alone" do
+    post berry_export_path(span: "30"), params: { credential: stranger_assertion }
+    assert_redirected_to profile_path(span: "30", anchor: "export")
+    follow_redirect!
+
+    assert_select ".export__berry .export__downloads + .field-error[role=alert]",
+                  text: "That passkey is not registered here. Use the one you signed in with."
+    assert_select "span.field-error[role=alert]", count: 1, message: "one refusal, not one under each button"
+    assert_select ".chip[aria-pressed=true]", text: "1 month"
   end
 
   test "the wrong passkey is told so, right under the download buttons" do

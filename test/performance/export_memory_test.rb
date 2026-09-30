@@ -86,17 +86,62 @@ class ExportMemoryTest < ActionDispatch::IntegrationTest
                     "live objects should not grow with the size of the export"
   end
 
-  test "a five-year JSON export is well formed at both ends" do
-    first = nil
-    last = nil
+  # The .berry is one gzip stream (SPEC §8.12), so the chunks are the gzip
+  # writer's own blocks. It carries on-board samples too, so the seed gets some
+  # (a budget only guards what its seed exercises).
+  test "five years stream out as a .berry in chunks, and every row is in it" do
+    seed_five_years_of_on_board_samples
+    chunks = 0
+    bytes = 0
+    largest = 0
+    elapsed = nil
+    counts = nil
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-    walk(json_export_path(span: "all")) do |chunk|
-      first ||= chunk
-      last = chunk
+    Tempfile.create([ "diaberry-export", ".berry" ], binmode: true) do |file|
+      walk(berry_export_path) do |chunk|
+        chunks += 1
+        bytes += chunk.bytesize
+        largest = [ largest, chunk.bytesize ].max
+        file.write(chunk)
+      end
+      file.flush
+      elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
+      inflated = 0
+      Zlib::GzipReader.open(file.path) do |gzip|
+        assert_equal "berry", JSON.parse(gzip.readline)["t"]
+        gzip.each_line { |line| inflated += line.bytesize; counts = JSON.parse(line)["counts"] if line.start_with?(%({"t":"end")) }
+      end
+      puts "  .berry: #{(bytes / 1_048_576.0).round(1)} MB gzipped, #{(inflated / 1_048_576.0).round} MB of text, " \
+           "#{chunks} chunks, largest #{(largest / 1024.0).round} KB, #{elapsed.round(1)} s to stream"
     end
 
-    assert first.start_with?(%({"exported_at":))
-    assert last.end_with?("}"), "the document closes"
+    assert_equal GlucoseReading.count, counts["reading"]
+    assert_equal Treatment.count, counts["treatment"]
+    assert_equal OnBoardSample.count, counts["on_board_sample"]
+    assert_operator chunks, :>=, 10, "one block at a time, not one huge string"
+    assert_operator largest, :<=, MAX_CHUNK, "no chunk is a meaningful part of the whole"
+  end
+
+  test "memory stays flat while a five-year .berry streams" do
+    seed_five_years_of_on_board_samples
+    samples = []
+    seen = 0
+
+    GC.start
+    walk(berry_export_path) do |_chunk|
+      seen += 1
+      next unless (seen % SAMPLE_EVERY).zero?
+      GC.start
+      samples << GC.stat(:heap_live_slots)
+    end
+
+    assert_operator samples.length, :>=, 4, "expected several samples across the walk"
+    growth = (samples.last - samples.first).to_f / samples.first
+    puts "  live objects (.berry): #{samples.first} at the start, #{samples.last} at the end " \
+         "(#{(growth * 100).round(1)}% growth across #{seen} chunks)"
+    assert_operator growth, :<, 0.5, "live objects should not grow with the size of the export"
   end
 
   private
@@ -172,6 +217,24 @@ class ExportMemoryTest < ActionDispatch::IntegrationTest
         add.("note", 12.hours, "Walk")
       end
       Treatment.insert_all(rows)
+    end
+  end
+
+  # What a loop uploads: a sample every five minutes of every day.
+  def seed_five_years_of_on_board_samples
+    today = Current.today
+
+    (0...DAYS).each_slice(90) do |slice|
+      rows = []
+      slice.each do |back|
+        date = today - back
+        midnight = date.in_time_zone("UTC").beginning_of_day
+        PER_DAY.times do |i|
+          rows << { sampled_at: midnight + (i * 5).minutes, day: date, iob: 1.5, basal_iob: 0.5,
+                    bolus_iob: 1.0, cob: 10.0, device: "Trio", source_uid: "s-#{date}-#{i}" }
+        end
+      end
+      OnBoardSample.insert_all(rows)
     end
   end
 

@@ -126,7 +126,7 @@ Rails.application.routes.draw do
   # signed link is not a thing a browser can be asked to produce (SPEC §6.1).
   resource :export, only: [], controller: "export" do
     post :csv
-    post :json
+    post :berry
   end
   resource :account, only: [ :destroy ], controller: "account"
   resources :tags, only: [ :create, :destroy ]
