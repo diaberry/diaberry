@@ -151,8 +151,8 @@ class TherapyTest < ActionDispatch::IntegrationTest
     get therapy_path
 
     counts = css_select(".th-section__count").map { it.text.strip }
-    assert_equal [ "3 to write down", "9 to write down", "38 to check",
-                   "15 to check", "None yet" ], counts
+    assert_equal [ "3 to write down", "9 to write down", "31 to check",
+                   "10 to check", "None yet" ], counts
     assert_select ".th-section__count--wanted", 2
     assert_select ".th-section__count--quiet", 3
   end
@@ -211,16 +211,93 @@ class TherapyTest < ActionDispatch::IntegrationTest
                  css_select(".th-group__fold.is-open").sole["href"]
   end
 
-  test "the two settings that only apply when a toggle is on are indented" do
+  test "the settings that only apply under a toggle are indented, and only there while it is on" do
     sign_in_running("trio")
+    Therapy::Sheet.current.setting("algo/disf").update!(data: true)
 
     get therapy_path(section: "algo")
 
     child = css_select(".th-row--child .th-row__name").map(&:text)
-    assert_includes child, "High Glucose Target"
     assert_includes child, "Sigmoid or Logarithmic"
     assert_includes child, "Adjustment Factor"
-    assert_not_includes child, "Enable SMB With High Glucose", "the toggle is not a child"
+    assert_not_includes child, "Dynamic ISF", "the toggle is not a child"
+  end
+
+  # Trio draws a row only while the choice above it says so: the four ways of
+  # enabling SMBs short of always are gone once Always is on, and Dynamic ISF's
+  # factors are gone until it is switched on — and then only the curve's own.
+  test "a row that the phone draws only under a choice is on the sheet only under it" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    names = lambda do
+      get therapy_path(section: "algo")
+      css_select(".th-row__name").map(&:text)
+    end
+
+    shown = names.call
+    assert_includes shown, "Enable SMB With COB"
+    assert_not_includes shown, "Adjustment Factor"
+    assert_not_includes shown, "Weighted Average of TDD"
+
+    sheet.setting("algo/smbalways").update!(data: true)
+    sheet.setting("algo/disf").update!(data: true)
+    shown = names.call
+    assert_not_includes shown, "Enable SMB With COB"
+    assert_not_includes shown, "Enable SMB With High Glucose"
+    assert_includes shown, "Adjustment Factor"
+    assert_not_includes shown, "Sigmoid Adjustment Factor", "the other curve's factor"
+    assert_includes shown, "Weighted Average of TDD"
+
+    sheet.setting("algo/dcurve").update!(data: "Sigmoid")
+    shown = names.call
+    assert_includes shown, "Sigmoid Adjustment Factor"
+    assert_not_includes shown, "Adjustment Factor"
+  end
+
+  test "a hidden row keeps what it holds, and counts for nothing while it is hidden" do
+    sign_in_running("trio")
+    sheet = Therapy::Sheet.current
+    sheet.setting("algo/afsig").update!(state: "own", data: 0.6)
+
+    get therapy_path(section: "algo")
+    before = css_select(".th-section__count").map { it.text.strip }
+
+    assert_not_includes css_select(".th-row__name").map(&:text), "Sigmoid Adjustment Factor"
+    assert_equal 0.6, sheet.reload.setting("algo/afsig").data
+    assert_includes before, "31 to check"
+  end
+
+  test "an adjustment shows its pause hours, SMB minutes and duration only under their choice" do
+    sign_in_running("trio")
+    add_preset(kind: "adjustment", name: "Sleep")
+    preset = Therapy::Sheet.current.presets.sole
+    set = ->(id, value) { Therapy::Sheet.current.setting(preset.setting_key(id)).update!(data: value) }
+    names = lambda do
+      get therapy_path(section: "adjust", fold: "preset-#{preset.id}")
+      css_select(".th-row__name").map(&:text)
+    end
+
+    shown = names.call
+    assert_equal [ "Basal Rate Adjustment", "Also Inversely Change", "Override Target",
+                   "Disable SMBs", "Override Max SMB Minutes", "Enable Indefinitely" ], shown
+
+    set.call("smb", "Disable on Schedule")
+    assert_includes names.call, "Disable SMBs From"
+    assert_includes names.call, "Disable SMBs To"
+
+    set.call("smbadv", true)
+    assert_includes names.call, "SMB Minutes"
+    assert_includes names.call, "UAM Minutes"
+
+    # Disabled outright, there are no SMBs to give minutes to.
+    set.call("smb", "Disable")
+    shown = names.call
+    assert_not_includes shown, "Override Max SMB Minutes"
+    assert_not_includes shown, "SMB Minutes"
+    assert_not_includes shown, "Disable SMBs From"
+
+    set.call("indef", false)
+    assert_includes names.call, "Duration"
   end
 
   test "a section's note explains a shape the user did not choose" do
@@ -245,7 +322,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_equal "30 min", values["Max SMB Basal Minutes"]
     assert_equal "20%", values["Max Allowed Glucose Rise for SMB"]
     assert_equal "8.9 mmol/L", values["Half Basal Exercise Target"]
-    assert_equal "Logarithmic", values["Sigmoid or Logarithmic"]
+    assert_equal "Off", values["Enable SMB With High Glucose"]
   end
 
   test "the same sheet in mg/dL reads in mg/dL" do
@@ -308,7 +385,8 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     # One open at a time, the way the sheet's sections are.
     get therapy_path(section: "adjust", fold: "preset-#{sheet.presets.first.id}")
-    assert_select ".th-section.is-open .th-row", 11
+    # Six of its eleven rows: the rest wait on a choice.
+    assert_select ".th-section.is-open .th-row", 6
     assert_equal "100%", row_values["Basal Rate Adjustment"]
   end
 
@@ -519,6 +597,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
   test "a ratio is typed in per cent and stored as the phone's fraction" do
     sign_in_running("trio")
 
+    Therapy::Sheet.current.setting("algo/disf").update!(data: true)
     patch therapy_setting_path(key: "algo/af"), params: { value: "85" }
     assert_equal 0.85, Therapy::Sheet.current.setting("algo/af").data
 
@@ -528,11 +607,15 @@ class TherapyTest < ActionDispatch::IntegrationTest
     get therapy_path(section: "algo")
     assert_equal "85%", row_values["Adjustment Factor"]
     assert_equal "125%", row_values["Autosens Max"]
+
+    Therapy::Sheet.current.setting("algo/dcurve").update!(data: "Sigmoid")
+    get therapy_path(section: "algo")
     assert_equal "50%", row_values["Sigmoid Adjustment Factor"]
   end
 
   test "Weighted Average of TDD is a plain per cent, with no switch" do
     sign_in_running("trio")
+    Therapy::Sheet.current.setting("algo/disf").update!(data: true)
 
     get therapy_path(section: "algo", open: "algo/wtdd")
     assert_select ".th-open__boolnum", 0
@@ -568,8 +651,8 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_equal 141, Therapy::Sheet.current.setting("algo/hbet").data
 
     @user.update!(units: "mgdl")
-    patch therapy_setting_path(key: "algo/smbhightgt"), params: { value: "120" }
-    assert_equal 120, Therapy::Sheet.current.setting("algo/smbhightgt").data
+    patch therapy_setting_path(key: "algo/smbhigh"), params: { value: "120", on: "1" }
+    assert_equal({ "on" => true, "val" => 120 }, Therapy::Sheet.current.setting("algo/smbhigh").data)
   end
 
   test "an option typed under Other… is what gets written down" do
@@ -1471,7 +1554,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_equal [ "Walk" ], sheet.presets.reload.map(&:name)
     assert_equal 0, sheet.settings.where(therapy_preset_id: sleep_preset.id).count
     # And the tree's own rows are untouched.
-    assert_equal 66, sheet.settings.where(therapy_preset_id: nil).count
+    assert_equal 64, sheet.settings.where(therapy_preset_id: nil).count
     assert_equal 1.2, sheet.setting("algo/asmax").data
   end
 
@@ -1511,6 +1594,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_select ".th-open__chips .chip", text: "Other…", count: 0
 
     # From and To of a scheduled SMB pause are whole hours, in the reader's clock.
+    Therapy::Sheet.current.setting(preset.setting_key("smb")).update!(data: "Disable on Schedule")
     get therapy_path(section: "adjust", open: preset.setting_key("smbfrom"))
     assert_select "select[name=value] option", 24
     assert_select "select[name=value] option[value='13']", text: "1 pm"
@@ -1638,7 +1722,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     # The row counts include the six that AndroidAPS's three shipped temp
     # targets bring with them; the gate counts class-one rows and is untouched.
-    { "trio" => [ 12, 66 ], "loop" => [ 13, 17 ], "androidaps" => [ 13, 54 ] }
+    { "trio" => [ 12, 64 ], "loop" => [ 13, 17 ], "androidaps" => [ 13, 54 ] }
       .each do |app, (gate, rows)|
       @user.update!(aid_app: app)
       label = User::AID_LABELS.fetch(app)
@@ -1805,7 +1889,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     sheet.settings.where(state: "blank").update_all(state: "own")
 
     get therapy_path
-    assert_select ".th-section__count", text: "38 to check", count: 1
+    assert_select ".th-section__count", text: "31 to check", count: 1
 
     sheet.update!(started_on: Date.current)
 
@@ -1822,7 +1906,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     get therapy_path(section: "algo")
 
-    assert_select ".th-keep", text: "All 38 match"
+    assert_select ".th-keep", text: "All 31 match"
     # Devices has one defaulted row of four, and at one the link names the row:
     # "Keep Trio's defaults for these 1" is not English, and it left the reader
     # asking which one.
@@ -1848,7 +1932,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     # Every one of them is the user's own now, and none claims a date it does
     # not have: they confirmed these values, they did not change them.
     algo = sheet.settings.where(key: sheet.tree.section("algo").rows.map(&:key))
-    assert_equal 38, algo.own.count
+    assert_equal 36, algo.own.count
     assert_equal 0, algo.on_defaults.count
     assert algo.all? { it.changed_on.nil? }
     # And nothing outside the section moved.
@@ -1865,7 +1949,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     assert_select ".th-keep", 0
     # Algorithm has nothing left to say; Features still stands on its own.
-    assert_equal [ "3 to write down", "9 to write down", "15 to check", "None yet" ],
+    assert_equal [ "3 to write down", "9 to write down", "10 to check", "None yet" ],
                  css_select(".th-section__count").map { it.text.strip }
   end
 
@@ -1926,7 +2010,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     post therapy_section_keep_defaults_path("algo")
     assert_equal 1, sheet.entries.count, "only the origin"
     assert_equal 0, sheet.entries.real_changes.count
-    assert_equal 38, sheet.settings.where(key: sheet.tree.section("algo").rows.map(&:key))
+    assert_equal 36, sheet.settings.where(key: sheet.tree.section("algo").rows.map(&:key))
                         .on_defaults.count
   end
 

@@ -124,9 +124,10 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_operator measured["valueLeft"], :>, measured["nameLeft"]
   end
 
-  # Six settings are "a toggle, and if on, these fields apply". The child is
+  # Some settings are "a toggle, and if on, these fields apply". The child is
   # indented 22px and a shade quieter, so the pair reads as one thing.
   test "a child row is indented and quieter than the toggle it belongs to" do
+    Therapy::Sheet.current.setting("algo/disf").update!(data: true)
     visit therapy_path(section: "algo")
 
     measured = page.evaluate_script(<<~JS)
@@ -135,8 +136,8 @@ class KeepingTherapyTest < ApplicationSystemTestCase
         const named = (text) => rows
           .find((r) => r.querySelector(".th-row__name").textContent.trim() === text)
           .querySelector(".th-row__name")
-        const parent = named("Enable SMB With High Glucose")
-        const child = named("High Glucose Target")
+        const parent = named("Dynamic ISF")
+        const child = named("Sigmoid or Logarithmic")
         return { parentPad: getComputedStyle(parent).paddingLeft,
                  childPad: getComputedStyle(child).paddingLeft,
                  parentColor: getComputedStyle(parent).color,
@@ -387,7 +388,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_no_selector ".th-row"
 
     find(".th-group__fold", text: /sleep/i).click
-    assert_selector ".th-row", count: 11
+    assert_selector ".th-row", count: 6
 
     # Opening another shuts the first: never both, or the page is long again.
     find(".th-group__fold", text: /walk/i).click
@@ -429,9 +430,13 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     visit therapy_path(section: "adjust", open: preset.setting_key("smb"))
     assert_selector ".chip", text: "Disable on Schedule"
     assert_no_selector ".chip", text: "Other…"
+    # The hours mean nothing until the schedule is picked, so they are not there.
+    assert_no_selector ".th-row__name", text: "Disable SMBs From"
     find(".chip", text: "Disable on Schedule").click
     click_on "Save"
     assert_selector ".th-row__value", text: "Disable on Schedule"
+    assert_selector ".th-row__name", text: "Disable SMBs From"
+    assert_selector ".th-row__name", text: "Disable SMBs To"
 
     visit therapy_path(section: "adjust", open: preset.setting_key("smbfrom"))
     find("select[name=value]").select("10 pm")
@@ -443,6 +448,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
   # Trio's Weighted Average of TDD is a per cent with no switch on it.
   test "Weighted Average of TDD is a plain per cent that saves" do
+    Therapy::Sheet.current.setting("algo/disf").update!(data: true)
     visit therapy_path(section: "algo", open: "algo/wtdd")
 
     assert_no_selector ".th-toggle"
@@ -1159,7 +1165,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector ".th-group__caption", text: /\AADJUSTMENT · SLEEP\z/
     assert_selector ".th-row__name", text: "Basal Rate Adjustment"
     assert_selector ".th-row__name", text: "Override Max SMB Minutes"
-    assert_selector ".th-row", count: 11
+    assert_selector ".th-row", count: 6
     assert_no_selector ".th-section__count", text: "None yet"
   end
 
@@ -1225,7 +1231,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   test "removing a preset asks first, and the rows below do not move" do
     visit therapy_path(section: "adjust")
     add_a_preset("Adjustment", "Sleep")
-    assert_selector ".th-row", count: 11
+    assert_selector ".th-row", count: 6
 
     # Measured from the group's own top, not the viewport's: clicking scrolls
     # the ✕ into view, and a viewport-relative reading then calls a few pixels
@@ -1330,15 +1336,15 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   test "keeping a section's defaults confirms them all in one tap" do
     visit therapy_path(section: "algo")
 
-    assert_selector ".th-section__count", text: "38 to check"
-    click_on "All 38 match"
+    assert_selector ".th-section__count", text: "31 to check"
+    click_on "All 31 match"
 
     assert_no_selector ".th-keep"
     # The rows are the user's own now, so they read at full strength — the
-    # twenty-five on screen, and the thirteen inside the closed fold too.
-    assert_selector ".th-row__value--own", count: 25
+    # nineteen on screen, and the twelve inside the closed fold too.
+    assert_selector ".th-row__value--own", count: 19
     assert_no_selector ".th-row__value--default"
-    assert_equal 38, Therapy::Sheet.current.settings
+    assert_equal 36, Therapy::Sheet.current.settings
                        .where(key: Therapy::Tree.for("trio").section("algo").rows.map(&:key))
                        .own.count
     # And nothing in the log: everything settled before the start is what the
@@ -1384,7 +1390,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   # confirmed on the way there (2026-09-10).
   test "a section confirmed before the start is part of the origin's one line" do
     visit therapy_path(section: "algo")
-    click_on "All 38 match"
+    click_on "All 31 match"
     assert_no_selector ".th-keep"
 
     sheet = Therapy::Sheet.current

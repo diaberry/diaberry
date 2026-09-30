@@ -155,7 +155,7 @@ class Therapy::TreeTest < ActiveSupport::TestCase
   end
 
   test "a glucose row's places and step follow the unit, not the tree" do
-    row = tree("trio").row("algo/smbhightgt")
+    row = tree("trio").row("algo/smbhigh")
 
     assert_equal 1, row.dec_for("mmol")
     assert_equal 0.1, row.step_for("mmol")
@@ -244,10 +244,9 @@ class Therapy::TreeTest < ActiveSupport::TestCase
   end
 
   test "child rows are the ones that only apply when their toggle is on" do
-    assert tree("trio").row("algo/smbhightgt").child?, "High Glucose Target"
-    assert tree("trio").row("algo/peakmin").child?, "Insulin Peak Time"
+    assert tree("trio").row("algo/af").child?, "Adjustment Factor"
     assert tree("trio").row("features/fpdelay").child?, "Fat and Protein Delay"
-    assert_not tree("trio").row("algo/smbhigh").child?, "the toggle itself is not a child"
+    assert_not tree("trio").row("algo/disf").child?, "the toggle itself is not a child"
 
     assert tree("androidaps").row("algo/dynaf").child?
   end
@@ -260,9 +259,10 @@ class Therapy::TreeTest < ActiveSupport::TestCase
     # The one that really does ship off.
     assert_equal false, tree("androidaps").row("algo/smbhightt").default
     # And Trio ships every one of its own off.
-    %w[smbalways smbcob smbtt smbcarbs smbhigh smbhtt uam].each do |id|
+    %w[smbalways smbcob smbtt smbcarbs smbhtt uam].each do |id|
       assert_equal false, tree("trio").row("algo/#{id}").default
     end
+    assert_equal({ "on" => false, "val" => 110 }, tree("trio").row("algo/smbhigh").default)
   end
 
   # ---- presets (Therapy.md §7, §9) -------------------------------------

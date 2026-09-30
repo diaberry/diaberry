@@ -277,8 +277,10 @@ class Therapy::ValueTest < ActiveSupport::TestCase
 
     assert_equal "120%", Therapy::Value.format(tree.row("algo/asmax"),
                                               sheet.setting("algo/asmax").data)
-    assert_equal "6.1 mmol/L", Therapy::Value.format(tree.row("algo/smbhightgt"),
-                                                     sheet.setting("algo/smbhightgt").data)
+    assert_equal "Off", Therapy::Value.format(tree.row("algo/smbhigh"),
+                                              sheet.setting("algo/smbhigh").data)
+    assert_equal "On · 6.1 mmol/L", Therapy::Value.format(tree.row("algo/smbhigh"),
+                                                          { "on" => true, "val" => 110 })
     assert_equal "Off", Therapy::Value.format(tree.row("devices/smooth"),
                                               sheet.setting("devices/smooth").data)
     assert_equal "—", Therapy::Value.format(tree.row("therapy/basal"),

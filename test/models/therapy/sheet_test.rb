@@ -10,7 +10,7 @@ class Therapy::SheetTest < ActiveSupport::TestCase
 
     assert_equal "trio", sheet.aid_app
     assert_equal "Trio", sheet.label
-    assert_equal 66, sheet.settings.count
+    assert_equal 64, sheet.settings.count
     assert_not sheet.started?
     assert_equal Therapy::Tree.for("trio").rows.map(&:key).sort, sheet.settings.pluck(:key).sort
   end
@@ -42,7 +42,7 @@ class Therapy::SheetTest < ActiveSupport::TestCase
 
     assert_equal 3, Therapy::Sheet.count
     # AndroidAPS's 48 rows plus the six of the three temp targets it ships.
-    assert_equal [ 66, 17, 54 ],
+    assert_equal [ 64, 17, 54 ],
                  User::AID_APPS.map { Therapy::Sheet.find_by!(aid_app: it).settings.count }
 
     duplicate = Therapy::Sheet.new(aid_app: "trio")
@@ -195,7 +195,7 @@ class Therapy::SheetTest < ActiveSupport::TestCase
     assert_nil Therapy::Sheet.switch!(from: "trio", to: nil)
 
     assert_equal 1, Therapy::Sheet.count
-    assert_equal 66, trio.reload.settings.count
+    assert_equal 64, trio.reload.settings.count
     assert trio.started?
   end
 
