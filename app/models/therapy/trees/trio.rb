@@ -12,10 +12,18 @@ module Therapy
     # them times a hundred: those rows say `scale: 100`, keep the phone's number
     # in the database and speak in per cent on screen.
     #
-    # Five sections. Deliberately out of scope: Notifications, User Interface,
-    # Services, watches, Shortcuts, Bolus Calculator, and the Glucose Units row
-    # — none of them shape glucose outcomes, and the sheet is in the user's own
-    # unit throughout, so a units row would only repeat a Profile setting.
+    # Five sections, in the order the phone's Settings screen draws them (its
+    # views, read 2026-09-30: `UnitsLimitsSettingsRootView`, `SMBSettingsRootView`,
+    # `AlgorithmAdvancedSettingsRootView`, `BolusCalculatorConfigRootView`,
+    # `MealSettingsRootView`, `AddOverrideForm`, `AddTempTargetForm`). Deliberately
+    # out of scope: Notifications, Services, watches, Quick-Pick Treatments,
+    # Remote Control, the look of the charts, and the Glucose Units row — none
+    # of them shape glucose outcomes, and the sheet is in the user's own unit
+    # throughout, so a units row would only repeat a Profile setting.
+    #
+    # Row ids are keys in the database, so a row that moved or changed type
+    # keeps its id; the migrations that go with a change say what became of the
+    # values already saved.
     #
     # Device lists are trimmed to what a person might actually own. Omnipod 5
     # has no driver in stock Trio as of the read, and is in the list anyway:
@@ -31,36 +39,38 @@ module Therapy
           enum :cgm, "CGM",
                options: [ "Dexcom G7 / ONE+", "Dexcom G6 / ONE / G5", "Libre 3 / 3+",
                           "Libre 1/2 via transmitter", "Eversense", "Medtronic Enlite" ]
-          # Trio asks during pod setup and the algorithm ignores it — dosing
-          # follows the insulin curve, the peak and the DIA under Additionals.
-          # The sheet records what is actually being injected.
-          enum :insulintype, "Insulin type",
-               options: %w[Novolog Humalog Apidra Fiasp Lyumjev]
+          # On the CGM's own screen, so it follows the CGM.
           bool :smooth, "Smooth Glucose Value", default: false
+          # Trio asks during pump setup and sets its insulin curve from the
+          # answer; dosing follows the curve, the peak and the DIA under
+          # Additionals. The sheet records what is actually being injected.
+          enum :insulintype, "Insulin Type",
+               options: %w[Novolog Humalog Apidra Fiasp Lyumjev]
         end
       end
 
       section :therapy, "Therapy" do
+        # Trio's own step, and every one of them class one: the delivery limits
+        # get their own onboarding step, and Max IOB ships at 0 — which
+        # delivers no SMBs at all, so it forces a real decision rather than
+        # standing as a default. Trio's order, which is not the alphabet's.
+        group "Units and Limits" do
+          num :iob, "Max IOB", unit: "U", dec: 0, step: 1, min: 0, max: 30
+          num :bolus, "Maximum Bolus", unit: "U", dec: 1, step: 0.5, min: 0.5, max: 30
+          num :maxbasal, "Maximum Basal Rate", unit: "U/hr", dec: 1, step: 0.5, min: 0.5,
+              max: 30
+          num :cob, "Max COB", unit: "g", dec: 0, step: 5, min: 0, max: 300
+          num :thresh, "Minimum Safety Threshold", unit: "@g", min: 60, max: 120
+        end
+
         # The four schedules. Only the *from* time is entered: a segment runs
         # until the next one starts, the first begins at 00:00 and the last
         # runs to midnight, so the day is always covered with no gaps.
         group do
           sched :targets, "Glucose Targets", unit: "@g", min: 54, max: 216
-          sched :basal, "Basal Rates", unit: "U/h", dec: 2, step: 0.05, min: 0, max: 5
+          sched :basal, "Basal Rates", unit: "U/hr", dec: 2, step: 0.05, min: 0, max: 5
           sched :cr, "Carb Ratios", unit: "g/U", dec: 0, step: 0.5, min: 1, max: 40
           sched :isf, "Insulin Sensitivities", unit: "@g/U", min: 9, max: 216
-        end
-
-        # Trio's own step, and every one of them class one: the delivery limits
-        # get their own onboarding step, and Max IOB ships at 0 — which
-        # delivers no SMBs at all, so it forces a real decision rather than
-        # standing as a default.
-        group "Units and Limits" do
-          num :maxbasal, "Maximum Basal Rate", unit: "U/h", dec: 1, step: 0.5, min: 0.5, max: 30
-          num :bolus, "Maximum Bolus", unit: "U", dec: 1, step: 0.5, min: 0.5, max: 30
-          num :iob, "Max IOB", unit: "U", dec: 0, step: 1, min: 0, max: 30
-          num :cob, "Max COB", unit: "g", dec: 0, step: 5, min: 0, max: 300
-          num :thresh, "Minimum Safety Threshold", unit: "@g", min: 60, max: 120
         end
       end
 
@@ -96,7 +106,7 @@ module Therapy
         group "Dynamic Settings" do
           bool :disf, "Dynamic ISF", default: false
           enum :dcurve, "Sigmoid or Logarithmic", options: %w[Logarithmic Sigmoid],
-               default: "Logarithmic", child: true
+               default: "Logarithmic", child: true, closed: true
           # Trio shows one of the two factors, whichever curve is picked; the
           # sheet has no way to hide a row on another, so both are here, each
           # named the way Trio names it.
@@ -120,18 +130,20 @@ module Therapy
               default: 160
         end
 
+        # Trio's order. The insulin curve is not here: the phone sets it from the
+        # insulin type picked during pump setup and never shows it (an earlier
+        # sheet had a row for it; the sheet still holds what was saved there,
+        # and no screen reads it).
         group "Additionals", fold: true, note: "Most users do not need to adjust these." do
           num :mdsm, "Max Daily Safety Multiplier", unit: "%", scale: 100, dec: 0, step: 0.1,
               min: 1, max: 5, default: 3
           num :cbsm, "Current Basal Safety Multiplier", unit: "%", scale: 100, dec: 0,
               step: 0.1, min: 1, max: 5, default: 4
-          enum :icurve, "Insulin curve", options: [ "Rapid-Acting", "Ultra-Rapid", "Bilinear" ],
-               default: "Rapid-Acting"
+          num :dia, "Duration of Insulin Action", unit: "hr", dec: 1, step: 0.5, min: 5,
+              max: 10, default: 10
           bool :peak, "Use Custom Peak Time", default: false
           num :peakmin, "Insulin Peak Time", unit: "min", dec: 0, step: 1, min: 35,
               max: 120, default: 75, child: true
-          num :dia, "Duration of Insulin Action", unit: "h", dec: 1, step: 0.5, min: 5,
-              max: 10, default: 10
           bool :skipneutral, "Skip Neutral Temps", default: false
           bool :unsuspend, "Unsuspend If No Temp", default: false
           num :smbratio, "SMB Delivery Ratio", unit: "%", scale: 100, dec: 0, step: 0.05,
@@ -148,23 +160,46 @@ module Therapy
         end
       end
 
+      # Under Features, Trio nests Bolus Calculator and Meal Settings inside
+      # Treatments; the sheet has one level of caption, so they sit side by side
+      # with Shortcuts and the one User Interface setting that shapes dosing.
       section :features, "Features" do
+        group "Bolus Calculator" do
+          bool :dispresets, "Display Meal Presets", default: true
+          num :recbolus, "Recommended Bolus Percentage", unit: "%", scale: 100, dec: 0,
+              step: 0.05, min: 0.05, max: 1.5, default: 0.8
+          boolnum :reduced, "Enable Reduced Bolus Option", unit: "%", scale: 100, dec: 0,
+                  step: 0.05, min: 0.05, max: 1, default: { "on" => false, "val" => 0.7 }
+          boolnum :superb, "Enable Super Bolus Option", unit: "%", scale: 100, dec: 0,
+                  step: 0.05, min: 0.05, max: 2, default: { "on" => false, "val" => 1 }
+          bool :vlgw, "Very Low Glucose Warning", default: false
+        end
+
         group "Meal Settings" do
           num :maxcarbs, "Max Carbs", unit: "g", dec: 0, step: 5, min: 0, max: 300,
               default: 250
-          num :maxabs, "Max Meal Absorption Time", unit: "h", dec: 0, step: 1, min: 4,
+          num :maxfat, "Max Fat", unit: "g", dec: 0, step: 5, min: 0, max: 300,
+              default: 250
+          num :maxprot, "Max Protein", unit: "g", dec: 0, step: 5, min: 0, max: 300,
+              default: 250
+          num :maxabs, "Max Meal Absorption Time", unit: "hr", dec: 0, step: 1, min: 4,
               max: 10, default: 6
           bool :fpe, "Enable Fat and Protein Entries", default: false
-          num :maxfat, "Max Fat", unit: "g", dec: 0, step: 5, min: 0, max: 300,
-              default: 250, child: true
-          num :maxprot, "Max Protein", unit: "g", dec: 0, step: 5, min: 0, max: 300,
-              default: 250, child: true
           num :fpdelay, "Fat and Protein Delay", unit: "min", dec: 0, step: 5, min: 0,
               max: 180, default: 60, child: true
           num :fpspread, "Spread Interval", unit: "min", dec: 0, step: 5, min: 5,
               max: 120, default: 30, child: true
           num :fppct, "Fat and Protein Percentage", unit: "%", dec: 0, step: 5, min: 0,
               max: 100, default: 50, child: true
+        end
+
+        group "Shortcuts" do
+          bool :bolusshort, "Allow Bolusing with Shortcuts", default: false
+        end
+
+        group "User Interface" do
+          boolnum :carbsbadge, "Show Carbs Required Badge", unit: "g", dec: 0, step: 1,
+                  min: 0, max: 100, default: { "on" => true, "val" => 10 }
         end
       end
 
@@ -174,25 +209,38 @@ module Therapy
       section :adjust, "Adjustments", presets: [ :adjustment, :temp_target ]
 
       # "Adjustment", not "Override": that is what Trio's own UI calls them.
+      # The rows follow the Add Adjustment form from the top; the name is the
+      # preset's own. What Trio hides on a choice (the SMB hours unless the
+      # schedule is picked, the duration when it runs indefinitely) is shown
+      # here all the time, because a sheet cannot hide a row on another.
       preset_template :adjustment, caption: "Adjustment", label: "Adjustment",
                                    placeholder: "Name it, like Sleep" do
-        num :pct, "Percentage of insulin needs", unit: "%", dec: 0, step: 5, min: 40,
+        num :pct, "Basal Rate Adjustment", unit: "%", dec: 0, step: 5, min: 40,
             max: 150, default: 100
-        enum :dur, "Duration",
-             options: [ "Indefinite", "30 min", "1 h", "2 h", "4 h", "8 h" ],
-             default: "Indefinite"
-        boolnum :target, "Override target", unit: "@g", min: 72, max: 270,
+        enum :isfcr, "Also Inversely Change", options: [ "ISF/CR", "ISF", "CR", "None" ],
+             default: "ISF/CR", closed: true
+        boolnum :target, "Override Target", unit: "@g", min: 72, max: 270,
                 default: { "on" => false, "val" => 108 }
-        bool :isfcr, "Apply to ISF and CR", default: true
-        bool :smb, "Disable SMBs", default: false
-        num :smbmin, "Custom Max SMB minutes", unit: "min", dec: 0, step: 5, min: 0,
-            max: 180, default: 30, child: true
+        enum :smb, "Disable SMBs",
+             options: [ "Don't Disable", "Disable", "Disable on Schedule" ],
+             default: "Don't Disable", closed: true
+        hour :smbfrom, "Disable SMBs From", default: 0, child: true
+        hour :smbto, "Disable SMBs To", default: 0, child: true
+        bool :smbadv, "Override Max SMB Minutes", default: false
+        num :smbmin, "SMB Minutes", unit: "min", dec: 0, step: 5, min: 15, max: 180,
+            default: 30, child: true
+        num :uammin, "UAM Minutes", unit: "min", dec: 0, step: 5, min: 15, max: 180,
+            default: 30, child: true
+        bool :indef, "Enable Indefinitely", default: true
+        num :dur, "Duration", unit: "min", hm: true, dec: 0, step: 5, min: 5, max: 1435,
+            default: 60, child: true
       end
 
       preset_template :temp_target, caption: "Temp Target", label: "Temporary Target",
                                     placeholder: "Name it, like Walk" do
-        num :tgt, "Target", unit: "@g", min: 72, max: 270, default: 144
-        num :dur, "Duration", unit: "min", dec: 0, step: 15, min: 15, max: 480, default: 60
+        num :tgt, "Target Glucose", unit: "@g", min: 80, max: 200, default: 144
+        num :dur, "Duration", unit: "min", hm: true, dec: 0, step: 5, min: 5, max: 1435,
+            default: 60
       end
     end
   end
