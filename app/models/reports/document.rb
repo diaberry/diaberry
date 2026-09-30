@@ -90,7 +90,7 @@ module Reports
           unit: Glucose::Units.label(units),
           goal: "Goal: under #{Glucose::Aggregate::GOOD_AVG_LABELS.fetch(units)}",
           met: aggregate.average_mgdl.present? && aggregate.average_mgdl < Glucose::Aggregate::GOOD_AVG_MGDL },
-        { label: "Glucose management indicator", value: number(aggregate.gmi, 1), unit: "%",
+        { label: "GMI", value: number(aggregate.gmi, 1), unit: "%",
           goal: "Goal: under 7%",
           met: aggregate.gmi.present? && aggregate.gmi < Glucose::Aggregate::GOOD_GMI },
         { label: "Variability", value: number(aggregate.cv, 0), unit: "%",

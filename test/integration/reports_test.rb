@@ -279,7 +279,7 @@ class ReportsTest < ActionDispatch::IntegrationTest
     get report_path(Report.sole)
 
     assert_select ".metric-tile__label", text: "Average glucose"
-    assert_select ".metric-tile__label", text: "Glucose management indicator"
+    assert_select ".metric-tile__label", text: "GMI"
     assert_select ".metric-tile__goal", text: /Goal: under 8\.6/
     assert_select ".metric-tile__value.report-good", minimum: 3
   end
