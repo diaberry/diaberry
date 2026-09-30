@@ -464,6 +464,8 @@ en:
       damaged: "This backup is damaged or incomplete. Download it again and try once more."
       too_large: "This file is too large to take in."
       invalid: "This backup has something Diaberry cannot use in it (%{record}, line %{line})."
+    restore:
+      failed: "Bringing your history across did not finish. It is safe to try again."
 
   # What the day view says about a day the clock changed on (SPEC §8.3),
   # verbatim from the time zone design. Built from these and nothing else.

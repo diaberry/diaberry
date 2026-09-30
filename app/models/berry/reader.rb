@@ -44,14 +44,21 @@ module Berry
 
     # Yields the line number (counting every line of the file, blank ones too,
     # so a number means the same in a text editor) and the parsed record.
-    def each_line
-      return enum_for(:each_line) unless block_given?
+    #
+    # `only` names the record types wanted, and a line of any other type is
+    # passed over without being parsed: a restore reads the few hundred lines a
+    # person wrote first and the million a machine wrote after, and parsing the
+    # million to ignore them would double the time. The header and the trailer
+    # are always read. A line whose type cannot be told from its first bytes is
+    # parsed, never skipped on a guess.
+    def each_line(only: nil)
+      return enum_for(:each_line, only: only) unless block_given?
 
       opened do |io|
         number = 0
         each_raw_line(unwrap(io)) do |raw|
           number += 1
-          next if BLANK.match?(raw)
+          next if BLANK.match?(raw) || unwanted?(raw, only)
 
           yield number, parse(raw, number)
         end
@@ -79,6 +86,16 @@ module Berry
     end
 
     def too_large! = raise(Refused.new(:too_large))
+
+    TYPE = /\A\{"t":"([a-z_]+)"/n
+    ALWAYS = %w[berry end].freeze
+
+    def unwanted?(raw, only)
+      return false unless only
+
+      type = TYPE.match(raw)&.[](1)
+      !type.nil? && !ALWAYS.include?(type) && !only.include?(type)
+    end
 
     # Peels the gzip layers off, however many there are up to the limit, and
     # meters what comes out of each against one budget.

@@ -504,11 +504,20 @@ address and secret. After moving to a new server you pick your app and connect
 again, point Trio, Loop or AndroidAPS and any follower apps at the new address,
 and make follower links again.
 
-Taking a `.berry` into a new Diaberry is not built yet. What is built is the
-check: `bin/rails berry:check FILE=diaberry-2026-09-30.berry` (prefix it with
-`docker exec diaberry` in a container) says what is in a file and whether Diaberry
-would take it, and changes nothing. It is how to tell that a file survived the
-download.
+**Taking a `.berry` into Diaberry** has no screen yet. What exists is for the
+operator, over SSH. `bin/rails berry:check FILE=diaberry-2026-09-30.berry` (prefix
+it with `docker exec diaberry` in a container) says what is in a file and whether
+Diaberry would take it, and changes nothing; it is how to tell that a file
+survived the download. `bin/rails berry:restore FILE=…` takes it into the account
+there is, which has to exist first (finish the setup, then restore; in production
+add `CONFIRM=1`, because it replaces what you wrote). Your details, photo, time
+zones, tags, questions, visits, reports, experiments, ignored patterns and Therapy
+sheets become the file's. **No reading, treatment or loop number is ever deleted:**
+the file's are added beside what is already there, and anything the server already
+had keeps its place, so data that arrived before the restore is neither lost nor
+doubled. It can be run again if it stops. Your app, how it connects, your passkeys
+and your follower links are not touched. Five years of data takes about a minute and
+a half.
 
 ### When you delete your account
 

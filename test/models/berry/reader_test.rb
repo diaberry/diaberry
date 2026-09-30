@@ -84,6 +84,31 @@ class Berry::ReaderTest < ActiveSupport::TestCase
     assert_equal :damaged, refusal(StringIO.new("#{JSON.generate(RECORD)}\n{\"a\":#{deep}}\n")).reason
   end
 
+  # ---- passing over what is not wanted ----------------------------------
+
+  test "lines of a type that was not asked for are passed over without being read" do
+    lines = [ '{"t":"berry","format":1}', '{"t":"reading","broken json', JSON.generate(RECORD.merge("t" => "tag")),
+              '{"t":"reading","more broken', '{"t":"end","counts":{}}' ]
+
+    read = Berry::Reader.new(berry_source(lines)).each_line(only: %w[ tag ]).to_a
+
+    assert_equal [ 1, 3, 5 ], read.map(&:first), "the numbers are the file's own"
+    assert_equal %w[ berry tag end ], read.map { it.last["t"] }, "the header and the trailer are always read"
+  end
+
+  test "a line whose type cannot be told from its start is read, never skipped on a guess" do
+    lines = [ '{"t":"berry","format":1}', '{"x":1,"t":"reading"}', '{"t":7}', "[1]" ]
+
+    error = assert_raises(Berry::Refused) { Berry::Reader.new(berry_source(lines)).each_line(only: %w[ tag ]).to_a }
+    assert_equal [ :damaged, 4 ], [ error.reason, error.line ], "the one that is not an object is still refused"
+  end
+
+  test "nothing asked for is nothing but the header and the trailer" do
+    lines = [ { "t" => "berry", "format" => 1 }, RECORD, RECORD, { "t" => "end", "counts" => {} } ]
+
+    assert_equal [ 1, 4 ], Berry::Reader.new(berry_source(lines)).each_line(only: []).to_a.map(&:first)
+  end
+
   # ---- size ------------------------------------------------------------
 
   test "a file over the upload cap is refused before anything is read" do
