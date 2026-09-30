@@ -5,6 +5,7 @@ module Export
   # is named here, so a column added later cannot go undescribed.
   module Readme
     def self.text(unit:)
+      smb_limit = "%g" % Nightscout::Mapper::MAX_AUTOMATED_BOLUS_UNITS
       <<~TEXT
         Your Diaberry export
         ====================
@@ -85,12 +86,19 @@ module Export
         This is events, not daily totals. Daily basal is worked out from your
         basal schedule and the temp basals, and is in Diaberry's Diary.
 
+        How smb and automatic are decided: where an app says so itself, Diaberry
+        believes it. Some apps, Trio among them, do not say which boluses the
+        loop gave on its own, so Diaberry works it out: a bolus with no carbs,
+        of #{smb_limit} units or less, sent by a loop app counts as an smb and as
+        automatic. A small correction you gave yourself through the loop can
+        therefore show up as an smb. A bolus that came with carbs is never
+        guessed to be one. Every temp basal from a loop app counts as automatic.
+
         carbs.csv
         ---------
         date, time     When it was eaten or entered (see Times).
         grams          Grams of carbohydrate.
         kind           carbs for a carb entry on its own, bolus for a meal bolus.
-        label          What the loop or a note called it. Free text.
         timezone       The clock that date and time are written in.
         utc            The exact moment.
 

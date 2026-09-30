@@ -129,8 +129,8 @@ class TimeZoneTest < ActionDispatch::IntegrationTest
     oslo = "2026-08-20,10:00"
     assert_includes csv_export("treatments.csv", span: "all"), "#{tokyo},bolus,Meal Bolus,5,40,,,false,,,,mmol/L,,false,Asia/Tokyo,2026-08-12T08:00:00Z\n"
     assert_includes csv_export("insulin.csv", span: "all"), "#{tokyo},bolus,5,,,false,Meal Bolus,Asia/Tokyo,2026-08-12T08:00:00Z\n"
-    assert_includes csv_export("carbs.csv", span: "all"), "#{tokyo},40,bolus,Meal Bolus,Asia/Tokyo,2026-08-12T08:00:00Z\n"
-    assert_includes csv_export("carbs.csv", span: "all"), "#{oslo},30,bolus,Meal Bolus,Europe/Oslo,2026-08-20T08:00:00Z\n"
+    assert_includes csv_export("carbs.csv", span: "all"), "#{tokyo},40,bolus,Asia/Tokyo,2026-08-12T08:00:00Z\n"
+    assert_includes csv_export("carbs.csv", span: "all"), "#{oslo},30,bolus,Europe/Oslo,2026-08-20T08:00:00Z\n"
 
     post json_export_path(span: "all"), params: { credential: passkey_proof }
     zones = JSON.parse(response.body)["time_zones"]
