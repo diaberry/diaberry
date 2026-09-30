@@ -942,4 +942,31 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     sleep 0.6
     grew_through_the_middle "the create card appeared at full height"
   end
+
+  # Shutting a run left the whole section dimmed to 55% for the round trip and
+  # then lifted it, which on a phone read as the screen blinking. The panel has
+  # shut at the press; the visit behind it is not a wait worth dimming for
+  # (`accordion` keeps the frame `is-ahead`, as it does when a run opens).
+  test "shutting a run does not dim the section while the visit behind it goes" do
+    Experiment.create!(text: "a running one", window: "all", days: 14, source: "manual",
+                       started_on: Current.today - 3, state: "running")
+    visit patterns_path(experiment: Experiment.sole.id)
+    assert_selector ".experiment.is-open .experiment__open"
+    settle_motion
+
+    page.execute_script(<<~JS)
+      window.dimmed = false
+      const frame = document.querySelector("[data-controller~='accordion']")
+      new MutationObserver(() => {
+        if (frame.getAttribute("aria-busy") === "true" && !frame.classList.contains("is-ahead")) window.dimmed = true
+      }).observe(frame, { attributes: true, attributeFilter: [ "aria-busy", "class" ] })
+    JS
+
+    find(".experiment.is-open .experiment__row").click
+    assert_no_selector ".experiment__open"
+    assert_no_selector ".experiment.is-open"
+    sleep 0.6
+
+    assert_equal false, page.evaluate_script("window.dimmed"), "the section dimmed while it waited"
+  end
 end

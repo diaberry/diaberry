@@ -125,6 +125,17 @@ export default class extends Controller {
     this.closing = this.animation = fold(panel, from, 0, { fill: "forwards" })
     this.turn(event.target.closest("[data-accordion-closes]"), TURN, 0, "forwards")
     this.giveUp = setTimeout(() => this.settled(), GIVE_UP_MS)
+    this.keepBright()
+  }
+
+  // The frame is not dimmed for a wait the press has already answered: a panel
+  // that shut at the press needs no "please wait" over everything around it,
+  // and the dim then lifting again read as the screen blinking (a phone, where
+  // the visit behind the press takes as long as the connection does). If the
+  // answer is slow enough that it is worth saying so, it dims after all.
+  keepBright() {
+    this.element.classList.add(AHEAD)
+    this.brightTimer = setTimeout(() => this.element.classList.remove(AHEAD), DIM_AFTER_MS)
   }
 
   // The press half of an open, for a panel already in the page. Its caret is
@@ -139,8 +150,7 @@ export default class extends Controller {
 
     this.settled()
     panel.hidden = false
-    this.element.classList.add(AHEAD)
-    this.giveUp = setTimeout(() => this.element.classList.remove(AHEAD), DIM_AFTER_MS)
+    this.keepBright()
 
     const to = panel.getBoundingClientRect().height
     if (!to || !panel.animate || reducedMotion()) return
@@ -222,6 +232,8 @@ export default class extends Controller {
   // animation that has finished.
   settled() {
     clearTimeout(this.giveUp)
+    clearTimeout(this.brightTimer)
+    this.element.classList.remove(AHEAD)
     this.animation?.cancel()
     this.turning?.cancel()
     this.animation = this.closing = this.opening = this.turning = null
