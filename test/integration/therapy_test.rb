@@ -277,7 +277,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     get therapy_path(section: "therapy")
 
-    assert_equal "0.70–0.90 U/h  |  6 segments", row_values["Basal Rates"]
+    assert_equal "6 segments", row_values["Basal Rates"]
     assert_select ".th-row__value--own", 1
   end
 

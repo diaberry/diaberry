@@ -34,7 +34,7 @@ module Therapy
       def confirming_remove? = !!removing
     end
 
-    Line = Struct.new(:key, :name, :value, :bare, :state, :child, :row, :setting, :open,
+    Line = Struct.new(:key, :name, :value, :brief, :bare, :state, :child, :row, :setting, :open,
                       keyword_init: true) do
       def child? = !!child
       def blank? = state == "blank"
@@ -289,6 +289,7 @@ module Therapy
       Line.new(key: key, name: row.name, row: row, setting: setting,
                state: state, child: row.child?, open: open_row == key,
                value: Value.format(row, setting&.data, units: units),
+               brief: Value.brief(row, setting&.data, units: units),
                # What an editor's field starts holding: the standing value in
                # the unit on screen and without its unit, or nothing at all on
                # a row nobody has written down.

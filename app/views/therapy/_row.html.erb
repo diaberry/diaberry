@@ -12,7 +12,7 @@
     <%= link_to therapy_path(window_params.merge(section: section.id, open: line.key)),
           class: "th-row__tap" do %>
       <span class="th-row__name"><%= line.name %></span>
-      <span class="th-row__value th-row__value--<%= line.state %>"><%= line.value %></span>
+      <span class="th-row__value th-row__value--<%= line.state %>"><%= line.brief %></span>
       <%# Where the number came from, for a row standing on a value the app
           shipped rather than one the user wrote (SPEC §8.11.2). The two used
           to differ by one shade of ink and nothing else, which is a signal

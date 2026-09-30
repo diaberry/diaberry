@@ -423,7 +423,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     all(".th-sched__step").first.find("[aria-label='Value']").set("0.75")
     click_on "Save and monitor it"
 
-    assert_selector ".th-row__value", text: "0.75–0.90 U/h"
+    assert_selector ".th-row__value", text: "2 segments"
     assert_equal [ { "t" => "00:00", "v" => 0.75 }, { "t" => "07:15", "v" => 0.9 } ],
                  Therapy::Sheet.current.setting("therapy/basal").data
   end
@@ -440,7 +440,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     retime(all(".th-sched__step")[1].find("[aria-label='From']"), "19:30")
     all(".th-sched__step")[1].find("[aria-label='Value']").set("0.8")
     click_on "Save"
-    assert_selector ".th-row__value", text: "0.70–0.80 U/h"
+    assert_selector ".th-row__value", text: "2 segments"
     assert_equal "19:30", Therapy::Sheet.current.setting("therapy/basal").data.last["t"]
 
     @user.update!(clock: "24h")
@@ -570,7 +570,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     all(".th-sched__step")[1].find("[aria-label='Value']").set("0.85")
     click_on "Save and monitor it"
 
-    assert_selector ".th-row__value", text: "0.70–0.85 U/h"
+    assert_selector ".th-row__value", text: "2 segments"
 
     setting = Therapy::Sheet.current.setting("therapy/basal")
     assert_equal [ { "t" => "00:00", "v" => 0.7 }, { "t" => "06:00", "v" => 0.85 } ],

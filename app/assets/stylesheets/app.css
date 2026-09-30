@@ -3052,11 +3052,16 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
   background:var(--warm-100);color:var(--ink-400);
   font-size:11.5px;line-height:1.5;white-space:nowrap;
 }
-.th-row__name{flex:1;min-width:0;font-size:15.5px;color:var(--ink-800)}
+/* When the name and the value do not fit on one line — "Insulin Sensitivities"
+   beside "2.6–5.6 mmol/L/U | 3 segments" on a phone — the value goes under the
+   name, still at the right. It used to squeeze the name instead, down past its
+   own longest word, and "Sensitivities" was drawn straight through the value. */
+.th-row__tap{flex-wrap:wrap;row-gap:4px}
+.th-row__name{flex:1 1 auto;min-width:0;font-size:15.5px;color:var(--ink-800)}
 /* Six settings are "a toggle, and if on, these fields apply". A child is
    indented and quieter, so the pair reads as one thing. */
 .th-row--child .th-row__name{padding-left:22px;color:var(--ink-600)}
-.th-row__value{font-size:var(--fs-15);text-align:right;color:var(--ink-700)}
+.th-row__value{margin-left:auto;font-size:var(--fs-15);text-align:right;color:var(--ink-700)}
 /* Nothing written down yet reads as absent; the app's own shipped value reads
    as standing in rather than chosen (Therapy.md §8). */
 .th-row__value--blank{color:var(--ink-200)}
@@ -3178,64 +3183,58 @@ input:checked ~ .th-open__revealed{display:flex}
 .th-open__other{display:none;margin-top:4px}
 [data-therapy-editor-target="other"]:checked ~ .th-open__other{display:block}
 
-/* The segment editor. */
+/* The segment editor. A step is two zones: a tinted strip for *when* (from,
+   to) and, under it, the *value* — larger and bolder — with its unit. The
+   times and the value used to be four identical white boxes, and nobody could
+   see which was the clock and which was the dose. Every field carries a small
+   caption; the × sits top right. One grid at every width: it fits a phone's
+   ~205px, and a wide screen simply has room to spare. */
 .th-sched{
   display:flex;flex-direction:column;background:var(--paper-band);
   border:var(--border-1) solid var(--warm-200);border-radius:var(--radius-md);
   overflow:hidden;
 }
 .th-sched__step{
-  display:flex;align-items:center;gap:10px;padding:8px 10px;
-  border-top:var(--border-1) solid var(--border-hairline);
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 8px;align-items:start;
+  padding:14px 10px;border-top:var(--border-1) solid var(--border-hairline);
 }
 .th-sched__step:first-child{border-top-color:transparent}
-.th-sched__label{font-size:12.5px;color:var(--ink-400);white-space:nowrap}
-.th-sched__label--quiet{color:var(--ink-300)}
-.th-sched__time,.th-sched__value{
-  font-family:var(--font-sans);font-size:var(--fs-15);color:var(--ink-800);
-  background:var(--white);border:var(--border-1) solid var(--warm-300);
-  border-radius:var(--radius-sm);padding:7px 8px;
+.th-sched__when{
+  display:flex;gap:8px;padding:8px;border-radius:var(--radius-sm);
+  background:var(--warm-100);
 }
-/* A half-hour list drawn as the same box as the value beside it, with no
-   caret — the profile's range pickers are the precedent. Wide enough for
-   "12:30 pm", the longest label either clock writes. */
-.th-sched__time{appearance:none;cursor:pointer;width:88px;text-align:center;text-align-last:center}
-.th-sched__value{width:76px;text-align:right}
+.th-sched__what{grid-column:1 / -1;display:flex;align-items:flex-end;gap:8px}
+.th-sched__field{display:flex;flex-direction:column;gap:3px;flex:1 1 0;min-width:0}
+.th-sched__what .th-sched__field{flex:0 1 110px}
+.th-sched__cap{
+  font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-400);
+}
+.th-sched__time,.th-sched__value{
+  width:100%;min-width:0;font-family:var(--font-sans);color:var(--ink-800);
+  background:var(--white);border:var(--border-1) solid var(--warm-300);
+  border-radius:var(--radius-sm);padding:7px 4px;
+}
+/* A half-hour list drawn as a plain box with no caret — the profile's range
+   pickers are the precedent. It has to hold "12:30 pm", the longest label
+   either clock writes, so it never goes under 4.8em. */
+.th-sched__time{
+  appearance:none;cursor:pointer;min-width:4.8em;font-size:var(--fs-15);
+  text-align:center;text-align-last:center;
+}
+.th-sched__value{
+  font-size:18px;font-weight:600;text-align:right;padding-inline:8px;min-width:3.4em;
+}
 .th-sched__value::-webkit-outer-spin-button,
 .th-sched__value::-webkit-inner-spin-button{appearance:none;margin:0}
 .th-sched__time:focus,.th-sched__value:focus{
   outline:none;border-color:var(--green-400);box-shadow:var(--shadow-focus);
 }
-.th-sched__unit{font-size:var(--fs-13);color:var(--ink-400);white-space:nowrap;min-width:56px}
+.th-sched__unit{font-size:var(--fs-13);color:var(--ink-400);white-space:nowrap;padding-bottom:9px}
 .th-sched__drop{
   appearance:none;cursor:pointer;background:none;border:none;padding:0;
-  width:20px;height:20px;font-size:var(--fs-15);color:var(--ink-300);
+  width:28px;height:28px;font-size:var(--fs-15);color:var(--ink-300);
 }
 .th-sched__drop:hover{color:var(--ink-600)}
-/* A row is from, to, one or two values, a unit and an × — about 470px, and
-   570 for a range. The box is nested three cards deep, so on a phone it has
-   about 205px of its own, and the row used to scroll sideways under its
-   clipping edge with the start time cut off. Asked of the box rather than of
-   the screen, like the question row's (§8.5): below 560px the times keep the
-   first line and the values take the second, the spacer that pushed them
-   right becoming the break. A flex row wraps before it shrinks anything, so
-   the fields start from nothing and share their line, up to the width they
-   have on a wide screen, but never under the widest thing they hold —
-   "12:30 pm", "10.0" — because a field that hides a digit reads as a
-   different number. Wrapping further is the lesser harm. The spacer's own
-   line would add a second gap, which its margin takes back, and "from" goes:
-   "[12:00 am] to [7:15 am]" says it, and the select still carries the label
-   for a screen reader. */
-.th-sched{container-type:inline-size;container-name:sched}
-@container sched (max-width:559px){
-  .th-sched__step{flex-wrap:wrap;gap:8px 6px}
-  .th-sched__step > .spacer{flex:0 0 100%;height:0;margin-top:-8px}
-  .th-sched__step > .th-sched__label:first-child{display:none}
-  .th-sched__time{flex:1 1 0;max-width:88px;min-width:4.8em;width:auto;padding-inline:4px}
-  .th-sched__value{flex:1 1 0;max-width:76px;min-width:3.2em;width:auto;padding-inline:6px}
-  .th-sched__unit{min-width:0}
-  .th-sched__drop{margin-left:auto}
-}
 .th-sched__add{
   appearance:none;cursor:pointer;background:none;border:none;text-align:left;
   border-top:var(--border-1) solid var(--border-hairline);padding:10px;

@@ -22,6 +22,16 @@ module Therapy
     RANGE_DASH = "–".freeze
 
     class << self
+      # The row on the sheet: a schedule of several segments is only its count,
+      # because the span beside it wrapped the value onto a second line on a
+      # phone. The change sheet and the timeline keep the full `format`.
+      def brief(row, value, units: nil)
+        list = row.type == "sched" ? steps(value) : []
+        return format(row, value, units: units) if list.length < 2
+
+        "#{list.length} segments"
+      end
+
       # The whole value as the user reads it.
       def format(row, value, units: nil)
         units ||= default_units
