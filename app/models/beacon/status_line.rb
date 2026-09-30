@@ -25,7 +25,7 @@ module Beacon
 
     class << self
       def for(user:, light:, latest_reading: nil, on_profile: false, unseen_answers: [])
-        return gone_quiet(user, light, on_profile) if light.red?
+        return gone_quiet(user, light) if light.red?
         return answer_waiting(unseen_answers) unless light.green?
 
         low_right_now(user, latest_reading, on_profile) || answer_waiting(unseen_answers)
@@ -33,7 +33,7 @@ module Beacon
 
       private
 
-      def gone_quiet(user, light, on_profile)
+      def gone_quiet(user, light)
         # The line names the source. In Default mode that is the app; in Sidecar
         # it is Nightscout, and the ban on that word covers Default-mode copy
         # only - here it is the plain truth about what stopped.
@@ -45,10 +45,9 @@ module Beacon
         source = user.default_mode? ? user.aid_name : "Nightscout"
         text = "#{source} hasn't sent any readings to Diaberry since #{light.clock}."
 
-        # On Profile the panel the CTA would open is already on the page.
-        Line.new(text: text, tone: :coral,
-                 cta_label: ("Check the connection" unless on_profile),
-                 cta_path: (Rails.application.routes.url_helpers.profile_path(manage: 1) unless on_profile))
+        # No link: "Check the connection" led to the same Profile page the
+        # avatar already opens, and told nobody anything the sentence did not.
+        Line.new(text: text, tone: :coral)
       end
 
       # An answer nobody has read. `unseen_answers` is the texts of the

@@ -113,10 +113,7 @@ class LoopLightTest < ActionDispatch::IntegrationTest
     get diary_path
 
     assert_select ".status-line", text: /Trio hasn't sent any readings to Diaberry since 14:05\./
-    assert_select ".status-line__cta", text: "Check the connection"
-    # The PORO builds the path itself, so the diary's window params do not ride
-    # along into a page that ignores them.
-    assert_select ".status-line__cta[href=?]", "/profile?manage=1"
+    assert_select ".status-line__cta", count: 0
 
     get profile_path
 

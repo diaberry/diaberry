@@ -14,8 +14,8 @@ class Beacon::StatusLineTest < ActiveSupport::TestCase
     line = line_for(light: light(:red, at: NOW - 25.minutes))
 
     assert_equal "Trio hasn't sent any readings to Diaberry since 14:05.", line.text
-    assert_equal "Check the connection", line.cta_label
-    assert_equal "/profile?manage=1", line.cta_path
+    assert_nil line.cta_label
+    assert_nil line.cta_path
     assert_equal :coral, line.tone
   end
 
