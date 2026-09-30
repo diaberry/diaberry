@@ -1,26 +1,20 @@
 module Diaberry
   # What `dev:reset` empties, in the order it has to empty it (SPEC §10.5).
   #
-  # A list rather than "every model", because the order is load-bearing:
-  # foreign keys are enforced, so children go before their parents and
-  # `delete_all` would refuse the other way round.
-  #
-  # A list is also a thing that drifts, and the drift is not cosmetic — the two
-  # tables this had missed were the two that made the wizard **crash** rather
-  # than merely look odd. A claimed `UploadCredential` outlives the account it
+  # The list is `Account::ERASED_IN_ORDER`, the one `Account.erase!` reads in
+  # production. There used to be two, and the drift was not cosmetic: a table a
+  # list forgets is a table the wizard trips over, or a diary that says it is
+  # empty and is not. A claimed `UploadCredential` outlives the account it
   # belonged to, and `mint!` then refuses on the connect step ("Diaberry holds
   # one upload password"), so a reset meant to make onboarding reachable left a
-  # database onboarding could not run in. `MODELS` lives here, out of the rake
-  # file, so a test can hold it against every model there is — which found two
-  # more the day it was written: `Share`, and `DeviceStatusDocument`.
+  # database onboarding could not run in. The coverage test holds the list
+  # against every model there is through this name — which found two more the
+  # day it was written: `Share`, and `DeviceStatusDocument`.
+  #
+  # Only the list is shared. `dev:reset` does not purge files, vacuum or
+  # delete the copies on the volume; that is what leaving does (SPEC §6.5).
   module DevReset
-    MODELS = [
-      DayTag, Tag, DayStat, GlucoseReading, Treatment, OnBoardSample,
-      DeviceStatusDocument, BasalProfile, Question, Appointment, Report,
-      Experiment, PatternMute, Therapy::Change, Therapy::Setting,
-      Therapy::Preset, Therapy::Sheet, Share, Device, Passkey,
-      NightscoutConnection, RevealLink, UploadCredential, ZonePeriod, User
-    ].freeze
+    MODELS = Account::ERASED_IN_ORDER
 
     def self.call
       ActiveRecord::Base.transaction { MODELS.each(&:delete_all) }

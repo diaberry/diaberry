@@ -49,6 +49,53 @@ module ActiveSupport
       user
     end
 
+    # One row of every model there is, so a test about erasing can ask whether
+    # anything was left, and a model added later without a row here fails the
+    # test that asks (`Account.erase!`, SPEC §6.5). Returns the user.
+    def seed_one_of_everything
+      user = create_user(aid_app: "trio", source_mode: "default")
+      Current.user = user
+      today = Current.today
+      midnight = today.in_time_zone(user.timezone)
+
+      tag = Tag.create!(name: "Sick")
+      DayTag.create!(tag: tag, day: today)
+      GlucoseReading.import([ { measured_at: midnight + 8.hours, value_mgdl: 120,
+                                source_uid: "erase-r1", day: today } ])
+      Treatment.import([ { occurred_at: midnight + 8.hours, day: today, kind: "bolus",
+                           insulin: 2.0, source_uid: "erase-t1" } ])
+      OnBoardSample.import([ { sampled_at: midnight + 8.hours, day: today, iob: 1.0,
+                               device: "Trio", source_uid: "erase-ds1" } ])
+      DayStat.recompute(today, user: user)
+      DeviceStatusDocument.create!(recorded_at: 1.minute.ago, source_uid: "erase-doc",
+                                   document: { "device" => "Trio" })
+      BasalProfile.create!(starts_at: midnight - 30.days, source_uid: "erase-p1",
+                           schedule: [ { "minutes" => 0, "rate" => 0.8 } ])
+
+      Question.create!(text: "Ask about the night lows")
+      appointment = Appointment.create!(visited_on: today, questions_text: "Asked", agreed_text: "Agreed")
+      Report.create!(title: "Clinic", preset: "clinic", sections: Report::PRESETS["clinic"],
+                     period_start: today - 13, period_end: today, questions_snapshot: "Asked")
+
+      Experiment.create!(text: "A walk after dinner", window: "evenings", days: 14,
+                         started_on: today, source: "manual", appointment_id: appointment.id)
+      PatternMute.ignore!("night_lows")
+      Diaberry::SyntheticTherapy.fill("trio")
+
+      passkey = user.passkeys.create!(external_id: "erase-passkey", public_key: "key",
+                                      nickname: "Test device")
+      Device.open!(user: user, passkey: passkey,
+                   request: ActionDispatch::Request.new("HTTP_USER_AGENT" => "Mozilla/5.0 (Macintosh)",
+                                                        "REMOTE_ADDR" => "127.0.0.1"))
+      user.create_nightscout_connection!(url: "https://erase.example.com", api_secret: "secret")
+
+      Share.mint!(name: "Mum", kind: "person")
+      device_share, = Share.mint!(name: "Kitchen display", kind: "device", icon: "display")
+      RevealLink.mint!(kind: "share_setup", share: device_share)
+      UploadCredential.mint!(claimed: true)
+      user
+    end
+
     # Freeze "today" so window labels and partial-day logic are testable.
     def travel_to_reference_day(&block)
       travel_to Time.utc(2026, 8, 19, 15, 30), &block
