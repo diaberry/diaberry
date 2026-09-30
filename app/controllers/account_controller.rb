@@ -10,10 +10,7 @@ class AccountController < ApplicationController
   CONFIRMATION = "DELETE".freeze
 
   def destroy
-    unless params[:confirm].to_s.strip == CONFIRMATION
-      redirect_to profile_path, alert: "Type DELETE to confirm."
-      return
-    end
+    return refuse("Type DELETE to confirm.") unless params[:confirm].to_s.strip == CONFIRMATION
 
     Account.erase!
     reset_session
@@ -21,5 +18,17 @@ class AccountController < ApplicationController
     # again — no SSH round trip to start over (SPEC §6.1).
     allow_setup!
     redirect_to onboarding_path, notice: "Everything is gone. Diaberry is empty again."
+  end
+
+  private
+
+  def refuse_without_passkey = refuse(passkey_refusal)
+
+  # Said in the dialog, which comes back open with the sentence in it: the button
+  # that was pressed is inside it, and a banner at the top of the page would be a
+  # long scroll from there. The anchor keeps the page under it at the danger
+  # zone, so closing the dialog leaves you where you were (SPEC §8.8 item 9).
+  def refuse(message)
+    redirect_to profile_path(anchor: "danger"), flash: { danger_error: message }
   end
 end

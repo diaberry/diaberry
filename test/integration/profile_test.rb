@@ -562,8 +562,9 @@ class ProfileTest < ActionDispatch::IntegrationTest
       delete account_path, params: { confirm: "delete", credential: passkey_proof }
     end
 
-    assert_redirected_to profile_path
-    assert_match(/Type DELETE/, flash[:alert])
+    assert_redirected_to profile_path(anchor: "danger")
+    assert_match(/Type DELETE/, flash[:danger_error])
+    assert_nil flash[:alert], "said in the dialog, not the banner at the top"
   end
 
   # The M10 acceptance criterion.

@@ -252,6 +252,14 @@ class ManagingProfileTest < ApplicationSystemTestCase
   # A file download does not navigate, so nothing replaced the page and nothing
   # cleared the button: it read "Waiting for your device..." for good, after the
   # device had answered and the file had arrived.
+  # A dialog the server sends back open has to be the modal on top of the page,
+  # not a box left in it below the fold: the page morphs in place, which patches
+  # `open` onto a dialog that was closed for the render and reconnects nothing.
+  def assert_on_top_of_the_page
+    assert page.evaluate_script("document.querySelector('#danger dialog').matches(':modal')"),
+           "the dialog is open but not modal"
+  end
+
   test "the download button comes back once the device has answered" do
     with_virtual_authenticator do
       visit profile_path
@@ -308,16 +316,72 @@ class ManagingProfileTest < ApplicationSystemTestCase
       assert_selector "dialog[open] .dialog__head span", text: "Delete everything?"
       click_on "Delete everything"
 
-      assert_text "Type DELETE to confirm."
+      # Said inside the dialog, which is still open, not in a banner behind it.
+      assert_selector "dialog[open] .field-error", text: "Type DELETE to confirm."
+      assert_on_top_of_the_page
+      assert_no_selector ".notice--alert"
       assert_equal 1, User.count
 
-      click_on "Delete your account"
       fill_in "confirm", with: "DELETE"
       click_on "Delete everything"
 
       assert_text "Type 1 Diabetes."
       assert_equal 0, User.count
       assert_equal 0, GlucoseReading.count
+    end
+  end
+
+  # The passkey is asked for after the word is typed, so a wrong passkey with the
+  # right word is the dialog's other refusal, and it is said in the same place.
+  test "a wrong passkey in the delete dialog is said inside it, and nothing is deleted" do
+    with_virtual_authenticator do
+      visit profile_path
+      click_on "Add a passkey"
+      assert_selector ".passkey-row", count: 2
+      Passkey.order(:id).last.destroy!
+
+      click_on "Delete your account"
+      fill_in "confirm", with: "DELETE"
+      click_on "Delete everything"
+
+      assert_selector "dialog[open] .field-error", text: "That passkey is not registered here. Use the one you signed in with."
+      assert_on_top_of_the_page
+      assert_no_selector ".notice--alert"
+      assert_equal 1, User.count
+    end
+  end
+
+  # A cross in a list of passkeys is far from the top of a long page, and the
+  # refusal used to be a banner up there.
+  test "a wrong passkey on a removal is said under the row, and the page stays put" do
+    @user.passkeys.sole.update!(nickname: "Old laptop")
+    credential = WebAuthn::Credential.from_create(
+      WebAuthn::FakeClient.new(WebAuthn.configuration.allowed_origins.first)
+        .create(challenge: WebAuthn::Credential.options_for_create(user: { id: "x", name: "x" }).challenge)
+    )
+    @user.passkeys.create!(external_id: credential.id, public_key: credential.public_key,
+                           sign_count: 0, nickname: "Second device")
+
+    with_virtual_authenticator do
+      visit profile_path
+      click_on "Add a passkey"
+      assert_selector ".passkey-row", count: 3
+      # The browser now holds a passkey this account no longer knows: the wrong one.
+      Passkey.order(:id).last.destroy!
+
+      scroll_to find(".passkey-row", text: "Second device")
+      within(".passkey-row", text: "Second device") { find(".archive-row__remove").click }
+
+      assert_selector ".passkey-row", count: 2
+      within(".passkey-row", text: "Second device") do
+        assert_selector ".field-error:not([hidden])",
+                        text: "That passkey is not registered here. Use the one you signed in with."
+      end
+      within(".passkey-row", text: "Old laptop") { assert_no_selector ".field-error:not([hidden])" }
+      assert_no_selector ".notice--alert"
+      assert_equal 2, Passkey.count
+      assert_operator page.evaluate_script("Math.round(window.scrollY)"), :>, 200,
+                      "not thrown back to the top of the page"
     end
   end
 

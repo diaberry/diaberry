@@ -1,4 +1,4 @@
-<div class="stack stack-4">
+<div class="stack stack-4" id="danger">
   <%= render "shared/section_rule", label: "Danger zone" %>
   <span class="meta">
     This removes your account and every day of data in it. It cannot be undone.
@@ -9,7 +9,9 @@
       Delete your account
     </button>
 
-    <dialog class="dialog" data-dialog-target="panel" data-action="click->dialog#backdrop">
+    <%# A refusal comes back with the dialog open and the sentence in it: the
+        typed word was wrong, or the passkey was not one of ours (SPEC §8.8 item 9). %>
+    <dialog class="dialog" data-dialog-target="panel" data-action="click->dialog#backdrop"<%= " open" if flash[:danger_error].present? %>>
       <div class="dialog__wrap">
         <div class="dialog__panel">
           <div class="dialog__head">
@@ -37,8 +39,11 @@
                 <%= button_tag "Delete everything", type: "button", class: "pill pill--danger",
                       data: { webauthn_target: "button", action: "webauthn#start" } %>
               </div>
+              <%# Inside the form so it has the dialog's padding, and under the buttons
+                  it answers. One slot for both voices: the server's, when the word or
+                  the passkey was refused, and the browser's own "that was cancelled". %>
+              <p class="field-error" data-webauthn-target="error" role="alert"<%= " hidden" if flash[:danger_error].blank? %>><%= flash[:danger_error] %></p>
             <% end %>
-            <p class="field-error" hidden data-webauthn-target="error" role="alert"></p>
           </div>
         </div>
       </div>

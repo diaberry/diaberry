@@ -2847,6 +2847,9 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
   border-bottom:var(--border-1) solid var(--border-hairline);
 }
 .passkey-row:last-child{border-bottom:none}
+/* A refusal is said on a line of its own under the row, above its rule. */
+.passkey-row:has(> .field-error:not([hidden])){flex-wrap:wrap}
+.passkey-row > .field-error{flex:0 0 100%}
 /* A phone: the last row's own bottom padding stacked on the section gap and put
    Add a passkey a finger's width from the list it adds to. */
 @media (max-width:559px){

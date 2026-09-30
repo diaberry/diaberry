@@ -1,4 +1,4 @@
-<div class="stack stack-4 passkeys">
+<div class="stack stack-4 passkeys" id="passkeys">
   <%= render "shared/section_rule", label: "My passkeys" %>
 
   <div class="stack stack-2">
@@ -37,6 +37,12 @@
                   aria: { label: "Remove #{passkey.display_nickname}" } do %><%= render "shared/cross", size: 11 %><% end %>
           <% end %>
         <% end %>
+
+        <%# On a line of its own under the row it belongs to: a refused removal
+            (the passkey was not one of ours, or it is the only one) or the
+            browser's own "that was cancelled" (SPEC §8.8 item 5). %>
+        <% refused = flash[:passkey_error].present? && flash[:passkey_error_for].to_i == passkey.id %>
+        <p class="field-error" data-webauthn-target="error" role="alert"<%= " hidden" unless refused %>><%= flash[:passkey_error] if refused %></p>
       </div>
     <% end %>
   </div>

@@ -25,6 +25,9 @@ export default class extends Controller {
     // icon back too if the ceremony is cancelled.
     const label = this.hasButtonTarget ? [ ...this.buttonTarget.childNodes ].map((node) => node.cloneNode(true)) : null
     this.busy(true)
+    // A new attempt starts clean: the last one's sentence, whether the browser's
+    // or one the server rendered, is not about this one.
+    if (this.hasErrorTarget) this.errorTarget.hidden = true
 
     try {
       const options = await this.fetchOptions()

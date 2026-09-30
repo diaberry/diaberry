@@ -52,9 +52,9 @@ class PasskeysController < ApplicationController
   # Never leave the account with no way in.
   def destroy
     if Current.user.passkeys.count <= 1
-      redirect_back_with("This is your only passkey. Add another one first.")
+      refuse_removal("This is your only passkey. Add another one first.")
     elsif !proved_by_passkey?
-      redirect_back_with("That needs your passkey. Try it again and confirm with your device.")
+      refuse_removal(passkey_refusal)
     else
       # Removing a passkey ends the sessions it opened — that is the association's
       # `dependent: :destroy` doing it, so it is exact rather than "everything
@@ -82,6 +82,14 @@ class PasskeysController < ApplicationController
     return if Current.user
     return if User.none? && onboarding_state.ready_to_create?
     head :forbidden
+  end
+
+  # Said under the row whose cross was pressed, not in a banner at the top of a
+  # page that has just reloaded: back to the section, with the sentence and the
+  # id of the row it belongs to (SPEC §8.8 item 5).
+  def refuse_removal(message)
+    redirect_to profile_path(anchor: "passkeys"),
+                flash: { passkey_error: message, passkey_error_for: passkey.id }
   end
 
   def redirect_back_with(message)

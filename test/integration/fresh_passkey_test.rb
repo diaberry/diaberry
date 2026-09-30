@@ -70,9 +70,23 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
   test "erasing the account needs it too, typed word and all" do
     delete account_path, params: { confirm: "DELETE" }
 
-    assert_redirected_to profile_path
-    assert_match(/needs your passkey/, flash[:alert])
+    assert_redirected_to profile_path(anchor: "danger")
+    assert_match(/needs your passkey/, flash[:danger_error])
     assert User.exists?, "the account should still be here"
+  end
+
+  # The dialog comes back open with the sentence in it, not a banner at the top.
+  test "a refused erase comes back as the open dialog with the sentence inside it" do
+    delete account_path, params: { confirm: "DELETE", credential: stranger_assertion }
+    follow_redirect!
+
+    assert_select "#danger dialog[open] .field-error[role=alert]:not([hidden])",
+                  text: "That passkey is not registered here. Use the one you signed in with."
+    assert_select ".notice--alert", count: 0
+
+    get profile_path
+    assert_select "#danger dialog[open]", count: 0
+    assert_select "#danger dialog .field-error[hidden]", count: 1
   end
 
   test "removing a passkey needs it" do
@@ -81,7 +95,28 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
     delete passkey_path(@user.passkeys.first)
 
     assert_equal 2, @user.passkeys.count
-    assert_match(/needs your passkey/, flash[:alert])
+    assert_redirected_to profile_path(anchor: "passkeys")
+    assert_match(/needs your passkey/, flash[:passkey_error])
+    assert_equal @user.passkeys.first.id, flash[:passkey_error_for]
+    assert_nil flash[:alert], "said under the row, not in the banner at the top"
+  end
+
+  # Under the row whose cross was pressed and no other, with the wrong passkey named.
+  test "a refused removal is said under its own row" do
+    second_passkey
+    first, other = @user.passkeys.order(:id).to_a
+
+    delete passkey_path(other), params: { credential: stranger_assertion }
+    follow_redirect!
+
+    assert_select ".passkey-row", 2
+    assert_select ".passkey-row .field-error:not([hidden])", 1
+    assert_select ".passkey-row:has(.passkey-row__name span)", text: /Other device/ do
+      assert_select ".field-error:not([hidden])", text: "That passkey is not registered here. Use the one you signed in with."
+    end
+    assert_select ".passkey-row .field-error[hidden]", 1, "the other row's slot stays empty and hidden"
+    assert_select ".notice--alert", count: 0
+    assert_equal first.id, @user.passkeys.order(:id).first.id
   end
 
   # The refusal that has nothing to do with identity comes first: being asked
@@ -90,7 +125,7 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
   test "the only passkey is refused before anything is asked of your device" do
     delete passkey_path(@user.passkeys.first)
 
-    assert_match(/only passkey/, flash[:alert])
+    assert_match(/only passkey/, flash[:passkey_error])
   end
 
   test "a proof cannot be replayed" do
@@ -110,13 +145,13 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
     assert_redirected_to profile_path(span: "14", anchor: "export")
   end
 
-  # The other two things this protects speak where they always did, in the flash
-  # at the top, but say the same true thing about a passkey that is not ours.
+  # The other two things this protects speak where they are pressed, each in its
+  # own place, and say the same true thing about a passkey that is not ours.
   test "erasing the account with someone else's passkey says it is not registered here" do
     delete account_path, params: { confirm: "DELETE", credential: stranger_assertion }
 
-    assert_redirected_to profile_path
-    assert_match(/not registered here/, flash[:alert])
+    assert_redirected_to profile_path(anchor: "danger")
+    assert_match(/not registered here/, flash[:danger_error])
     assert User.exists?
   end
 

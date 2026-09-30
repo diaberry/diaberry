@@ -151,7 +151,8 @@ class PasskeySessionTest < ActionDispatch::IntegrationTest
     delete passkey_path(Passkey.sole), params: { credential: passkey_proof }
 
     assert_equal 1, Passkey.count
-    assert_match(/only passkey/, flash[:alert])
+    assert_match(/only passkey/, flash[:passkey_error])
+    assert_equal Passkey.sole.id, flash[:passkey_error_for]
   end
 
   test "a passkey can be renamed" do

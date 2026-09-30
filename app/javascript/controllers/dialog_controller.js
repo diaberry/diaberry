@@ -28,19 +28,27 @@ export default class extends Controller {
     this.onRender = () => { if (this.dialog.open) this.dialog.close() }
     document.addEventListener("turbo:before-render", this.onRender)
 
-    // A dialog rendered with `open` is not modal until it is shown as one.
-    if (this.dialog.open && !this.dialog.dataset.modalShown) {
-      this.dialog.dataset.modalShown = "true"
-      if (typeof this.dialog.showModal === "function") {
-        this.dialog.close()
-        this.dialog.showModal()
-      }
-    }
+    // A dialog the server sent open is not modal until it is shown as one. And
+    // a morph does not reconnect this controller: the render above closed the
+    // dialog, the morph patched the server's `open` back onto it, and it sat in
+    // the page instead of on top of it. So after every render, however it
+    // patched, a dialog that is open but not modal is shown properly.
+    this.onRendered = () => this.showAsModal()
+    document.addEventListener("turbo:render", this.onRendered)
+    this.showAsModal()
+  }
+
+  showAsModal() {
+    const dialog = this.dialog
+    if (!dialog?.open || dialog.matches(":modal") || typeof dialog.showModal !== "function") return
+    dialog.close()
+    dialog.showModal()
   }
 
   disconnect() {
     this.dialog.removeEventListener("cancel", this.onCancel)
     document.removeEventListener("turbo:before-render", this.onRender)
+    document.removeEventListener("turbo:render", this.onRendered)
     // A frame render can take an open dialog out of the document — the share
     // panel is rendered inside its section's frame (SPEC §8.9) — and a modal
     // removed rather than closed is a top-layer entry the browser was never
