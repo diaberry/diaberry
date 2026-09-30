@@ -1684,6 +1684,11 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .sharing__empty{margin:0;color:var(--ink-500);font-size:var(--fs-15);text-wrap:pretty}
 /* The design's own breathing room under the list before the two Add buttons. */
 .sharing__add--after-rows{padding-top:var(--space-4)}
+/* A phone: the section's own gap is already 16px, and the extra 16 left the
+   two buttons floating away from the list they add to. */
+@media (max-width:559px){
+  .sharing__add--after-rows{padding-top:0}
+}
 
 /* A label over a hairline: the group below it has rows, or it is not drawn. */
 
@@ -1712,7 +1717,17 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .share-row__actions > *{grid-row:2;grid-column:2;justify-self:start}
   .share-row__actions > .share-row__remove,
   .share-row__actions > :has(.share-row__remove){grid-row:1;grid-column:3}
-  .share-row__confirm{grid-row:2;grid-column:2/-1;flex-wrap:wrap}
+  .share-row__confirm{grid-row:2;grid-column:2/-1;flex-wrap:wrap;font-size:14px;gap:var(--space-2) var(--space-3)}
+  /* Top-aligned, so the circle and the ✕ line up with the name and the dot with
+     the first line of what is said about it, however many lines that takes
+     ("Invite not opened yet · expires in 7 days" is two on a phone). */
+  .share-row{align-items:start}
+  .share-row__state{align-items:flex-start}
+  .share-row__state .dot{margin-top:6px}
+  .share-row__actions > :has(.share-row__remove){align-self:start;margin-top:-4px}
+  /* Rows that carry an action pill under the name are three lines tall; 8px
+     between them ran one into the next. */
+  .share-row + .share-row{margin-top:var(--space-2)}
 }
 
 /* The state dot. Grey for dormant on purpose: it is not a failure, it is a
@@ -1728,6 +1743,9 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
    the shares above (lines 1889-1941). The 560 cap belongs to the row, not to
    the whole block — the rule runs the width of the section. */
 .share-composer{padding:var(--space-4) 0;border-top:var(--border-1) solid var(--border-hairline)}
+/* Straight under the section's own rule (no shares yet) it would be a second
+   hairline a few pixels below the first. */
+.section-rule + .share-composer{border-top:none;padding-top:0}
 /* Cancel sits beside the title, not at the far end of the section: with a
    spacer between them it read as a control belonging to the page. */
 .share-composer__head{gap:var(--space-3)}
@@ -1740,8 +1758,11 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .share-composer__row .pill--primary{padding:10px 22px}
 .share-composer__icons{gap:6px;flex:none}
 @media (max-width:620px){
-  .share-composer__row{flex-direction:column;align-items:stretch}
-  .share-composer__icons{align-self:flex-start}
+  /* The circle beside its field, not on a line of its own above it; the device
+     tiles and the button take the full width. */
+  .share-composer__row{display:grid;grid-template-columns:34px minmax(0,1fr);align-items:center}
+  .share-composer__icons{grid-column:1/-1;justify-self:start}
+  .share-composer__icons ~ .input,.share-composer__row .pill--primary{grid-column:1/-1}
 }
 /* And the design's own field, which is not the app's big tint pill: 15px in a
    rounded rectangle, so it stands 41px beside a 34px circle instead of 50px. */
@@ -1823,7 +1844,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
    the value takes the width beside its buttons. While the password asks
    "Replace it?" the question takes the line under it instead. */
 @media (max-width:559px){
-  .source-field{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}
+  .source-field{grid-template-columns:minmax(0,1fr) minmax(68px,auto);row-gap:6px}
   .source-field__label,.source-field__note,.source-field__selflink{grid-column:1/-1}
   .source-field:has(.source-field__confirm:not([hidden])) .source-field__actions{
     grid-column:1/-1;justify-self:start;
@@ -2265,6 +2286,12 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
    to match. Left alone it is a 49px input against a 33px pill. */
 .field-row .input{font-size:var(--fs-16);padding:11px 18px;flex:1 1 auto;min-width:0}
 .field-row .pill{padding:11px 20px;font-size:var(--fs-15);flex:none}
+/* A phone: the tag field and its Add are the same size as the Address field and
+   the Copy / Manage pills on this page, not the 49px pair a lone field gets. */
+@media (max-width:559px){
+  .tag-form .input{padding:7px 16px;font-size:var(--fs-15)}
+  .tag-form .pill{padding:7px 16px;font-size:14px}
+}
 
 /* The design's quiet buttons: an outline pill that does not shout. */
 .pill--quiet{background:transparent;color:var(--ink-700)}
@@ -2779,6 +2806,11 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
   border-bottom:var(--border-1) solid var(--border-hairline);
 }
 .passkey-row:last-child{border-bottom:none}
+/* A phone: the last row's own bottom padding stacked on the section gap and put
+   Add a passkey a finger's width from the list it adds to. */
+@media (max-width:559px){
+  .passkeys .passkey-row:last-child{padding-bottom:0}
+}
 .passkey-row__name span{font-size:var(--fs-15);color:var(--ink-800);cursor:text}
 
 /* A signed-in device: what it is on the first line, what it was read with and
@@ -3973,6 +4005,15 @@ a.tz-calendar__day:hover{background:var(--surface-hover)}
 .tz-window__problem{font-size:var(--fs-13);color:var(--coral-500);line-height:1.55;text-wrap:pretty}
 .tz-window__buttons{justify-content:flex-end;gap:8px}
 .dialog--zone .dialog__wrap{align-items:flex-start}
+/* A phone: centred like every other window, by the share panel's own trick.
+   Centring the wrap itself would push a window taller than the screen up past
+   the top with no way to scroll to it; an auto margin centres it while there is
+   room and starts it at the top, scrollable, when there is not. The window
+   grows as it is answered, so it re-centres as it does. Wider screens keep it
+   at the top, where growing does not move the field being typed in. */
+@media (max-width:859px){
+  .dialog--zone .dialog__panel{margin:auto}
+}
 
 /* ---- the time zone card (SPEC §7.6) --------------------------------------
    The install banner's shell and corner, and on phones too. While it shows,

@@ -24,7 +24,7 @@ class Beacon::SourceStateTest < ActiveSupport::TestCase
     state = with_light(:red) { |light| Beacon::SourceState.for(default_mode, light: light) }
 
     assert_equal :none, state.state
-    assert_equal "No data for more than 10 minutes.", state.sub_line
+    assert_equal "No data for 10m+", state.sub_line
     assert_equal "Nothing arriving", state.icon_aria
 
     # No readings at all is the same answer on this line: nothing is arriving.
@@ -81,7 +81,7 @@ class Beacon::SourceStateTest < ActiveSupport::TestCase
 
     state = with_light(:red) { |light| Beacon::SourceState.for(@user, light: light) }
 
-    assert_equal "No data for more than 10 minutes.", state.sub_line
+    assert_equal "No data for 10m+", state.sub_line
     assert_no_match(/last synced/, state.sub_line)
   end
 
@@ -99,7 +99,7 @@ class Beacon::SourceStateTest < ActiveSupport::TestCase
 
     state = with_light(:red) { |light| Beacon::SourceState.for(user, light: light) }
 
-    assert_equal "No data for more than 10 minutes.", state.sub_line
+    assert_equal "No data for 10m+", state.sub_line
   end
 
   # This is the panel a worried person opens, so it says the cadence out loud —
@@ -113,7 +113,7 @@ class Beacon::SourceStateTest < ActiveSupport::TestCase
                  waiting.sub_line
 
     none = with_light(:red) { |light| Beacon::SourceState.for(@user, light: light) }
-    assert_equal "Nothing new for more than 25 minutes.", none.sub_line
+    assert_equal "Nothing new for 25m+", none.sub_line
     assert_equal Beacon::LoopLight::SIDECAR_RED_FROM, 25.minutes
   end
 end

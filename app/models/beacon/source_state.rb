@@ -15,7 +15,7 @@ module Beacon
     SUB_LINES = {
       ok: nil,
       waiting: "Nothing new for a few minutes. Give it up to 10.",
-      none: "No data for more than 10 minutes."
+      none: "No data for 10m+"
     }.freeze
 
     # Sidecar: nothing arrives between polls, so the waiting line says the
@@ -27,7 +27,7 @@ module Beacon
       ok: nil,
       waiting: "Nothing new since the last check. Diaberry checks every " \
                "#{(Nightscout::Sync::EVERY / 60).to_i} minutes.",
-      none: "Nothing new for more than #{(LoopLight::SIDECAR_RED_FROM / 60).to_i} minutes."
+      none: "Nothing new for #{(LoopLight::SIDECAR_RED_FROM / 60).to_i}m+"
     }.freeze
 
     ICON_ARIA = { ok: "Arriving", waiting: "Waiting", none: "Nothing arriving" }.freeze

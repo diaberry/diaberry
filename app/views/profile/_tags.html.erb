@@ -17,7 +17,7 @@
     <% end %>
   </div>
 
-  <%= form_with model: Tag.new, url: tags_path, class: "row field-row" do |form| %>
+  <%= form_with model: Tag.new, url: tags_path, class: "row field-row tag-form" do |form| %>
     <%= form.text_field :name, class: class_names("input", "input--error" => error.present?),
           placeholder: "Add a tag", maxlength: 40, aria: { label: "New tag" } %>
     <%= form.submit "Add", class: "pill" %>
