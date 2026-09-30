@@ -3,40 +3,31 @@
     folded away (SPEC §8.11.2). %>
 <div class="th-group">
   <% if group.fold? %>
-    <%= link_to therapy_path(window_params.merge(section: section.id,
-              fold: (group.key unless group.open?))),
-          class: class_names("th-group__fold", "is-open" => group.open?),
-          data: { accordion_closes: ("fold-#{group.key}" if group.open?) } do %>
-      <span class="th-group__caption"><%= group.caption %></span>
-      <%= render "therapy/caret" %>
-      <span class="spacer"></span>
-      <span class="th-group__note"><%= group.note %></span>
+    <%# A preset's fold shares its row with the ✕ that removes it, and a link
+        cannot hold a link, so the two sit side by side in one row. %>
+    <% fold = capture do %>
+      <%= link_to therapy_path(window_params.merge(section: section.id,
+                fold: (group.key unless group.open?))),
+            class: class_names("th-group__fold", "is-open" => group.open?),
+            data: { accordion_closes: ("fold-#{group.key}" if group.open?) } do %>
+        <span class="th-group__caption"><%= group.caption %></span>
+        <%= render "therapy/caret" %>
+        <span class="spacer"></span>
+        <span class="th-group__note"><%= group.note %></span>
+      <% end %>
+    <% end %>
+    <% if group.preset? %>
+      <div class="th-group__foldrow">
+        <%= fold %>
+        <%= render "therapy/group_remove", group: group, section: section, page: page %>
+      </div>
+    <% else %>
+      <%= fold %>
     <% end %>
   <% elsif group.captioned? %>
     <span class="th-group__head">
       <span class="th-group__caption"><%= group.caption %></span>
       <span class="spacer"></span>
-
-      <%# A preset is the user's own object, so it can go. Inline confirm, and
-          the caption row holds its height so nothing below it moves. %>
-      <% if group.preset? %>
-        <% if group.confirming_remove? %>
-          <span class="th-group__confirm">
-            <%# No question: the button says what it does, and the caption is the preset. %>
-            <%= button_to "Remove",
-                  therapy_preset_path(group.preset, section: section.id),
-                  method: :delete, class: "pill pill--xs pill--danger",
-                  form_class: "th-group__form", aria: { label: "Remove #{group.caption}" } %>
-            <%= link_to "Cancel", therapy_path(window_params.merge(section: section.id)),
-                  class: "link-button" %>
-          </span>
-        <% else %>
-          <%= link_to therapy_path(window_params.merge(section: section.id,
-                                                       edit: "preset-#{group.preset.id}")),
-                class: "th-group__drop x-button", title: "Remove this preset",
-                aria: { label: "Remove #{group.caption}" } do %><%= render "shared/cross", size: 11 %><% end %>
-        <% end %>
-      <% end %>
     </span>
   <% end %>
 

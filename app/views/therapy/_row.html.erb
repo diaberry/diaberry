@@ -9,7 +9,8 @@
   <% if line.open? %>
     <%= render "therapy/change_sheet", line: line, section: section, page: page %>
   <% else %>
-    <%= link_to therapy_path(window_params.merge(section: section.id, open: line.key)),
+    <%= link_to therapy_path(window_params.merge(section: section.id, open: line.key,
+                                     fold: page.fold_of(line.key))),
           class: "th-row__tap" do %>
       <span class="th-row__name"><%= line.name %></span>
       <span class="th-row__value th-row__value--<%= line.state %>"><%= line.brief %></span>

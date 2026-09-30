@@ -3459,6 +3459,12 @@ a.th-day__date:hover{
 .th-group__confirm{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
 .th-group__form{display:contents}
 
+/* A preset's fold and its ✕ share one row: the fold takes what is left, and the
+   ✕ keeps its own square instead of being stretched to the caption's height. */
+.th-group__foldrow{display:flex;align-items:center;gap:8px}
+.th-group__foldrow > .th-group__fold{flex:1;min-width:0}
+.th-group__foldrow > .x-button,.th-group__foldrow > .th-group__confirm{flex:none}
+
 .th-add{display:flex;flex-direction:column;gap:10px;padding:2px 2px 0}
 .th-add__row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .th-add__open{

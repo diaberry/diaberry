@@ -22,13 +22,13 @@ module Therapy
       # the field again.
       return redirect_to therapy_path(naming_again) if template.nil? || name.blank?
 
-      Therapy::Preset.transaction do
-        preset = @sheet.presets.create!(kind: template.kind, name: name,
-                                        position: next_position)
-        Therapy::Seed.fill_preset(preset)
+      preset = Therapy::Preset.transaction do
+        @sheet.presets.create!(kind: template.kind, name: name, position: next_position)
+                     .tap { Therapy::Seed.fill_preset(it) }
       end
 
-      redirect_to therapy_path(back_params)
+      # Arrives open: it has just been named, and filling it in is the next thing.
+      redirect_to therapy_path(back_params.merge(fold: "preset-#{preset.id}"))
     end
 
     # Its settings go with it: they belong to the object the user built, and

@@ -59,6 +59,9 @@ module Therapy
       }
     end
 
-    def back_params = @window.to_params.merge(section: params[:section].presence).compact
+    def back_params
+      @window.to_params.merge(section: params[:section].presence,
+                              fold: params[:fold].presence).compact
+    end
   end
 end

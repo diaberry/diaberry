@@ -36,6 +36,8 @@
                 action: "input->therapy-editor#refresh change->therapy-editor#refresh " \
                         "keydown->therapy-editor#key submit->therapy-editor#shut" } do %>
     <%= hidden_field_tag "section", section.id %>
+    <%# The group this row sits in, so it is still open when the page comes back. %>
+    <%= hidden_field_tag "fold", page.fold_of(line.key) if page.fold_of(line.key) %>
 
     <%# The old value stays visible for the whole edit: it is what the user is
         reasoning against. %>
@@ -121,7 +123,8 @@
       <%# Cancel shuts the sheet the same way Save does — it is the same
           departure, and only one of them writes anything down. Escape goes
           through this link rather than a second path to the same place. %>
-      <%= link_to "Cancel", therapy_path(window_params.merge(section: section.id)),
+      <%= link_to "Cancel", therapy_path(window_params.merge(section: section.id,
+                                                            fold: page.fold_of(line.key))),
             class: "th-open__cancel",
             data: { therapy_editor_target: "cancel", action: "therapy-editor#shut" } %>
 

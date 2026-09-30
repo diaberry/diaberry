@@ -69,6 +69,19 @@ module Therapy
 
     def open_fold = @params[:fold].presence
 
+    # The folded group a setting sits in, if it sits in one: what a row's tap,
+    # a Cancel and a Save carry so the group they came from is still open when
+    # the page comes back. A preset is its own group. Without it, opening a row
+    # inside a fold shut the fold and the editor vanished with it.
+    def fold_of(setting_key)
+      preset_id = setting_key[/\Apreset:(\d+)\//, 1]
+      return "preset-#{preset_id}" if preset_id
+
+      @fold_keys ||= tree.groups.select(&:fold?)
+                         .flat_map { |group| group.rows.map { [ it.key, group.key ] } }.to_h
+      @fold_keys[setting_key]
+    end
+
     # The row whose change sheet is open. Exactly one thing open at a time:
     # a timeline editor, a preset's remove confirm or the add flow all close it.
     def open_row
@@ -259,9 +272,10 @@ module Therapy
       return preset_groups(source) if source.presets?
 
       source.groups.map do |group|
+        rows = lines_for(group.rows)
         Group.new(key: group.captioned? ? group.key : nil, caption: group.caption,
                   note: group.note, fold: group.fold?,
-                  open: open_fold == group.key, rows: lines_for(group.rows))
+                  open: open_fold == group.key || holds_open_row?(rows), rows: rows)
       end
     end
 
@@ -271,10 +285,29 @@ module Therapy
       @presets.map do |preset|
         template = preset.template(tree)
         rows = Array(template&.rows).map { line_for(it, preset.setting_key(it.id)) }
-        Group.new(key: "preset-#{preset.id}", caption: preset.caption(tree),
-                  fold: false, rows: rows, preset: preset,
-                  removing: removing == preset.id.to_s)
+        key = "preset-#{preset.id}"
+        # Shut until asked for: a Trio sheet with a dozen presets is a dozen
+        # eleven-row cards, and the one wanted was a long scroll away.
+        Group.new(key: key, caption: preset.caption(tree), note: preset_summary(rows),
+                  fold: true, open: open_fold == key || holds_open_row?(rows),
+                  rows: rows, preset: preset, removing: removing == preset.id.to_s)
       end
+    end
+
+    def holds_open_row?(rows) = open_row.present? && rows.any? { it.key == open_row }
+
+    # What the shut group says for itself, so a list of presets can be read
+    # without opening any of them: how much, and for how long. An adjustment
+    # that runs indefinitely says so rather than naming a length it does not
+    # use; any other preset says its first two answers.
+    def preset_summary(rows)
+      by = rows.index_by { it.key.split("/").last }
+      if by["pct"] && by["indef"]
+        length = by["indef"].setting&.data == false ? by["dur"].brief : "Indefinite"
+        return [ by["pct"].brief, length ].join(" · ")
+      end
+
+      rows.first(2).map(&:brief).join(" · ")
     end
 
     def lines_in(source)
