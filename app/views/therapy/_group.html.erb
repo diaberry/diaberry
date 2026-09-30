@@ -22,20 +22,19 @@
       <% if group.preset? %>
         <% if group.confirming_remove? %>
           <span class="th-group__confirm">
-            <span class="th-group__ask">Remove this preset?</span>
+            <%# No question: the button says what it does, and the caption is the preset. %>
             <%= button_to "Remove",
                   therapy_preset_path(group.preset, section: section.id),
                   method: :delete, class: "pill pill--xs pill--danger",
-                  form_class: "th-group__form" %>
+                  form_class: "th-group__form", aria: { label: "Remove #{group.caption}" } %>
             <%= link_to "Cancel", therapy_path(window_params.merge(section: section.id)),
-                  class: "pill pill--xs" %>
+                  class: "link-button" %>
           </span>
         <% else %>
-          <%= link_to "✕",
-                therapy_path(window_params.merge(section: section.id,
-                                                 edit: "preset-#{group.preset.id}")),
-                class: "th-group__drop", title: "Remove this preset",
-                aria: { label: "Remove #{group.caption}" } %>
+          <%= link_to therapy_path(window_params.merge(section: section.id,
+                                                       edit: "preset-#{group.preset.id}")),
+                class: "th-group__drop x-button", title: "Remove this preset",
+                aria: { label: "Remove #{group.caption}" } do %><%= render "shared/cross", size: 11 %><% end %>
         <% end %>
       <% end %>
     </span>

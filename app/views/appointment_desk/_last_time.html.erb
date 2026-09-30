@@ -22,10 +22,10 @@
       <button type="button" class="link-button" data-action="disclosure#toggle"
               data-disclosure-target="toggle" aria-expanded="<%= open %>"
               aria-controls="last-time-panel"><%= open ? "Hide" : "See what I noted" %></button>
-      <%= button_to "✕", appointment_path(visit), method: :delete,
-            class: "last-time__remove", form_class: "ask-row__form",
+      <%= button_to appointment_path(visit), method: :delete,
+            class: "last-time__remove x-button", form_class: "ask-row__form",
             data: { confirm_twice_target: "button", action: "confirm-twice#guard" },
-            aria: { label: "Delete this visit" } %>
+            aria: { label: "Delete this visit" } do %><%= render "shared/cross", size: 11 %><% end %>
     </div>
 
     <div class="last-time__panel" id="last-time-panel" data-disclosure-target="panel"

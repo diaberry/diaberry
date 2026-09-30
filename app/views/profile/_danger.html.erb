@@ -15,7 +15,7 @@
           <div class="dialog__head">
             <span>Delete everything?</span>
             <button type="button" class="dialog__close" data-action="dialog#close"
-                    aria-label="Close">✕</button>
+                    aria-label="Close"><%= render "shared/cross", size: 12 %></button>
           </div>
           <%# The word says you meant it; the passkey says it is you (SPEC §6.1). %>
           <div data-controller="webauthn"

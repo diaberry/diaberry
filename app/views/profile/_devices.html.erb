@@ -17,7 +17,7 @@
         </div>
 
         <% unless here %>
-          <%= button_to "Revoke", device_path(device), method: :delete, class: "pill pill--sm",
+          <%= button_to "Sign out", device_path(device), method: :delete, class: "pill pill--sm",
                 form_class: "device-row__form",
                 data: { confirm_twice_target: "button label", action: "confirm-twice#guard" },
                 aria: { label: "Sign #{device.name} out" } %>

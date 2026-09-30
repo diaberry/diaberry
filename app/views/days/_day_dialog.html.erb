@@ -7,8 +7,9 @@
     <%= turbo_frame_tag "day-dialog", class: "dialog__panel" do %>
       <div class="dialog__head">
         <span><%= picker.title %></span>
-        <%= link_to "✕", day_path(picker.date, window_params), class: "dialog__close",
-              data: { turbo_frame: "_top" }, aria: { label: "Close" } %>
+        <%= link_to day_path(picker.date, window_params), class: "dialog__close",
+              data: { turbo_frame: "_top" }, aria: { label: "Close" } do %><%=
+              render "shared/cross", size: 12 %><% end %>
       </div>
 
       <div class="dialog__body">

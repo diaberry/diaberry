@@ -32,9 +32,9 @@
           <%= form_with url: passkey_path(passkey), method: :delete,
                 class: "ask-row__form", data: { webauthn_target: "form" } do %>
             <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
-            <%= button_tag "✕", type: "button", class: "archive-row__remove",
+            <%= button_tag type: "button", class: "archive-row__remove x-button",
                   data: { webauthn_target: "button", action: "webauthn#start" },
-                  aria: { label: "Remove #{passkey.display_nickname}" } %>
+                  aria: { label: "Remove #{passkey.display_nickname}" } do %><%= render "shared/cross", size: 11 %><% end %>
           <% end %>
         <% end %>
       </div>

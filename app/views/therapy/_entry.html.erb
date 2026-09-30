@@ -17,18 +17,18 @@
     <% unless entry.origin? %>
       <% if entry.confirming_delete? %>
         <span class="th-entry__confirm">
-          <span class="th-entry__ask-remove">Remove this change?</span>
+          <%# No question: the button says what it does, and the row is the change. %>
           <%= button_to "Remove", therapy_change_path(entry.id, section: section),
                 method: :delete, class: "pill pill--sm pill--danger",
-                form_class: "th-entry__form" %>
+                form_class: "th-entry__form", aria: { label: "Remove this change" } %>
           <%= link_to "Cancel", therapy_path(window_params.merge(section: section)),
-                class: "th-entry__cancel" %>
+                class: "link-button" %>
         </span>
       <% else %>
-        <%= link_to "✕", therapy_path(window_params.merge(section: section,
-                                                          edit: "delete-#{entry.id}")),
-              class: "th-entry__drop", title: "Remove this change",
-              aria: { label: "Remove this change" } %>
+        <%= link_to therapy_path(window_params.merge(section: section,
+                                                     edit: "delete-#{entry.id}")),
+              class: "th-entry__drop x-button x-reveal", title: "Remove this change",
+              aria: { label: "Remove this change" } do %><%= render "shared/cross", size: 11 %><% end %>
       <% end %>
     <% end %>
   </span>

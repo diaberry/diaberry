@@ -687,14 +687,42 @@ body{
 /* A square the width of its own text size, with the cross drawn in the middle
    of it — see `shared/_cross`: as a character it came from a fallback font and
    sat wherever that font put it. */
+/* The ✕ that takes something away, in every list that has one. Drawn
+   (`shared/cross`), one size, ink-400 at rest and coral for a delete. The box
+   is 20px; the tap area is 40px, made with a pseudo-element so a row is not
+   taller for it. `:active` is the press on a phone, where there is no hover to
+   colour it (the app has no tap highlight, so a control without one answers
+   only when the server does). Where a row hides it until the pointer is over
+   it, that is `.x-reveal`, and only for a mouse (below). */
+.x-button{
+  appearance:none;background:none;border:none;padding:0;margin:0;cursor:pointer;
+  position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;
+  width:20px;height:20px;border-radius:var(--radius-pill);
+  color:var(--ink-400);text-decoration:none;line-height:1;
+  transition:color var(--dur-fast) var(--ease-out),background var(--dur-fast) var(--ease-out);
+}
+.x-button::after{content:"";position:absolute;inset:-10px}
+.x-button svg{display:block}
+.x-button:hover{color:var(--coral-500)}
+.x-button:active{color:var(--coral-500);background:var(--surface-hover)}
+.x-button:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+/* Hidden until the row is pointed at, for a device that can point. A touch
+   screen, or an iPad whose main input is a finger, shows it always: there is no
+   hovering there to find it with (the Therapy history's had no fallback). */
+@media (hover:hover) and (pointer:fine){
+  .x-reveal{opacity:0}
+  .th-entry:hover .x-reveal,.exp-history__row:hover .x-reveal,.x-reveal:focus-visible{opacity:1}
+}
+
 .tag-chip__remove{
   appearance:none;background:none;border:none;padding:0;cursor:pointer;
   color:var(--ink-400);font-size:var(--fs-11);line-height:1;flex:none;
   display:inline-flex;align-items:center;justify-content:center;
-  width:1em;height:1em;
+  width:1em;height:1em;position:relative;
 }
 .tag-chip__remove svg{display:block}
-.tag-chip__remove:hover{color:var(--ink-700)}
+.tag-chip__remove::after{content:"";position:absolute;inset:-10px}
+.tag-chip__remove:hover,.tag-chip__remove:active{color:var(--ink-700)}
 
 /* 18x18, and the + is centred in it by the box rather than by a font's idea of
    where a plus sign goes. It was `padding:1px 5px` on a line box the flex row
@@ -709,13 +737,12 @@ body{
 .day-cell__tag-button svg{display:block}
 .day-cell__tag-button:hover{color:var(--ink-700);border-color:var(--ink-300)}
 
-.day-cell .tag-chip__remove,.day-cell .day-cell__tag-add{
-  opacity:0;transition:opacity var(--dur-fast) var(--ease-out);
-}
-.day-cell:hover .tag-chip__remove,.day-cell:hover .day-cell__tag-add,
-.day-cell:focus-within .tag-chip__remove,.day-cell:focus-within .day-cell__tag-add{opacity:1}
-@media (hover:none){
-  .day-cell .tag-chip__remove,.day-cell .day-cell__tag-add{opacity:1}
+@media (hover:hover) and (pointer:fine){
+  .day-cell .tag-chip__remove,.day-cell .day-cell__tag-add{
+    opacity:0;transition:opacity var(--dur-fast) var(--ease-out);
+  }
+  .day-cell:hover .tag-chip__remove,.day-cell:hover .day-cell__tag-add,
+  .day-cell:focus-within .tag-chip__remove,.day-cell:focus-within .day-cell__tag-add{opacity:1}
 }
 
 /* The picker hangs below its cell, and above everything around it. */
@@ -857,8 +884,9 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .dialog__head span{font:var(--type-page-title);font-size:22px;color:var(--ink-800)}
 .dialog__close{
   appearance:none;background:none;border:none;cursor:pointer;
-  font-size:17px;color:var(--ink-400);padding:4px 8px;
+  font-size:17px;color:var(--ink-400);padding:8px 10px;
   border-radius:var(--radius-pill);text-decoration:none;line-height:1.2;
+  display:inline-flex;align-items:center;justify-content:center;
 }
 .dialog__close:hover{background:var(--surface-hover);color:var(--ink-600)}
 .dialog__body{padding:0 24px 18px;display:flex;flex-direction:column;gap:var(--space-4)}
@@ -1699,11 +1727,6 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .share-row__form{display:inline-flex}
 /* The action and the ✕, as one group: the question replaces them both. */
 .share-row__actions{display:flex;align-items:center;gap:var(--space-2);flex:none}
-.share-row__remove{
-  appearance:none;background:none;border:none;padding:4px 8px;cursor:pointer;
-  color:var(--ink-400);font-size:var(--fs-15);line-height:1;
-}
-.share-row__remove:hover{color:var(--coral-500)}
 .share-row__confirm{display:inline-flex;align-items:center;gap:var(--space-2);
   font-size:var(--fs-13);color:var(--ink-500)}
 /* A phone: the ✕ keeps the top right corner and the row's action drops under
@@ -1724,7 +1747,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .share-row{align-items:start}
   .share-row__state{align-items:flex-start}
   .share-row__state .dot{margin-top:6px}
-  .share-row__actions > :has(.share-row__remove){align-self:start;margin-top:-4px}
+  .share-row__actions > :has(.share-row__remove){align-self:start;margin-top:0}
   /* Rows that carry an action pill under the name are three lines tall; 8px
      between them ran one into the next. */
   .share-row + .share-row{margin-top:var(--space-2)}
@@ -2410,11 +2433,11 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .ask-field__hint--long{display:none}
   .ask-field .input:placeholder-shown ~ .ask-field__hint--short{display:flex}
 }
-.ask-row__move,.ask-row__remove{
+.ask-row__move{
   appearance:none;background:none;border:none;padding:4px 6px;cursor:pointer;
   color:var(--ink-300);font-size:var(--fs-13);flex:none;
 }
-.ask-row__move:hover,.ask-row__remove:hover{color:var(--ink-700)}
+.ask-row__move:hover{color:var(--ink-700)}
 
 .ask-again{display:flex;align-items:baseline;gap:10px;font-size:var(--fs-15);color:var(--ink-600)}
 .ask-again__bullet{color:var(--ink-300);flex:none}
@@ -2446,11 +2469,6 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .archive-row.is-armed .archive-row__period,
 .archive-row.is-armed .archive-row__tir{display:none}
 .archive-row.is-armed .archive-row__remove{color:var(--coral-500)}
-.archive-row__remove{
-  appearance:none;background:none;border:none;padding:6px 8px;cursor:pointer;
-  color:var(--ink-300);font-size:var(--fs-13);flex:none;
-}
-.archive-row__remove:hover{color:var(--coral-500)}
 
 .asked-line{display:flex;align-items:flex-start;gap:10px;font-size:var(--fs-16);color:var(--ink-700)}
 .asked-line__box{
@@ -2517,11 +2535,6 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .last-time__ask:empty{display:none}
 .last-time.is-armed .last-time__head .link-button{display:none}
 .last-time.is-armed .last-time__remove{color:var(--coral-500)}
-.last-time__remove{
-  appearance:none;background:none;border:none;padding:4px 6px;cursor:pointer;
-  color:var(--ink-300);font-size:var(--fs-13);flex:none;
-}
-.last-time__remove:hover{color:var(--coral-500)}
 /* The hairline only exists once there is something under it. */
 .last-time__panel{
   display:flex;flex-direction:column;gap:var(--space-3);
@@ -3290,11 +3303,7 @@ input:checked ~ .th-open__revealed{display:flex}
   outline:none;border-color:var(--green-400);box-shadow:var(--shadow-focus);
 }
 .th-sched__unit{font-size:var(--fs-13);color:var(--ink-400);white-space:nowrap;padding-bottom:9px}
-.th-sched__drop{
-  appearance:none;cursor:pointer;background:none;border:none;padding:0;
-  width:28px;height:28px;font-size:var(--fs-15);color:var(--ink-300);
-}
-.th-sched__drop:hover{color:var(--ink-600)}
+.th-sched__drop{margin:4px}
 .th-sched__add{
   appearance:none;cursor:pointer;background:none;border:none;text-align:left;
   border-top:var(--border-1) solid var(--border-hairline);padding:10px;
@@ -3432,18 +3441,13 @@ a.th-day__date:hover{
 /* Removal follows the sharing-settings pattern: affordance on hover, an inline
    confirm, no dialog and no toast. The row is a fixed height either way, so
    nothing below it moves when the confirm appears. */
-.th-entry__drop{
-  flex:none;padding:0 2px;font-size:14px;color:var(--ink-300);text-decoration:none;
-  opacity:0;transition:opacity .14s ease,color var(--dur-fast) var(--ease-out);
-}
-.th-entry:hover .th-entry__drop,.th-entry__drop:focus-visible{opacity:1}
-.th-entry__drop:hover{color:var(--coral-500)}
-.th-entry__confirm{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
-.th-entry__ask-remove{font-size:var(--fs-13);color:var(--ink-400);white-space:nowrap}
+.th-entry__drop{transition:opacity .14s ease,color var(--dur-fast) var(--ease-out)}
+/* The row is the height of its name either way: the Remove pill is taller than
+   the ✕ it replaces, and letting it count made every press push the reason and
+   the entries below it down by 9px. Its box hangs over the line instead. */
+.th-entry__confirm{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap;margin-block:-8px}
 .th-entry__form{display:contents}
-.th-entry__cancel{
-  font-size:14px;color:var(--ink-400);text-decoration:none;white-space:nowrap;
-}
+
 
 .th-cal--entry{margin:2px 0 4px}
 .th-cal__cell{display:contents}
@@ -3452,13 +3456,7 @@ a.th-day__date:hover{
    the confirm's buttons are smaller than it, so nothing below moves when the
    question appears. */
 .pill--xs{padding:0 12px;height:22px;line-height:20px;font-size:12.5px}
-.th-group__drop{
-  flex:none;padding:0 2px;font-size:var(--fs-13);color:var(--ink-300);
-  text-decoration:none;transition:var(--transition-hover);
-}
-.th-group__drop:hover{color:var(--coral-500)}
 .th-group__confirm{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
-.th-group__ask{font-size:12.5px;color:var(--ink-400);white-space:nowrap}
 .th-group__form{display:contents}
 
 .th-add{display:flex;flex-direction:column;gap:10px;padding:2px 2px 0}
@@ -3862,15 +3860,8 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
 
 /* The affordance appears on hover and the confirm takes its slot, as a made
    report's row does (SPEC §8.7). Always there for a keyboard. */
-.exp-history__remove{
-  flex:none;padding:0 2px;font-size:14px;color:var(--ink-300);text-decoration:none;opacity:0}
-.exp-history__row:hover .exp-history__remove,
-.exp-history__remove:focus-visible{opacity:1}
-.exp-history__remove:hover{color:var(--coral-500)}
-@media (hover:none){.exp-history__remove{opacity:1}}
 .exp-history__confirm{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
 .exp-history__form{display:inline-flex}
-.pill--tiny{padding:3px 13px;font-size:12.5px}
 
 /* Door two: the change is logged either way, and the second button is the
    difference between logging it and finding out what it did (SPEC §8.11.3).
@@ -3928,8 +3919,6 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
 .tz-actions,.tz-confirm{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
 .tz-confirm > span{font-size:var(--fs-13);color:var(--ink-400)}
 .tz-confirm__form{display:contents}
-.tz-remove{display:inline-flex;padding:4px;color:var(--ink-400);text-decoration:none}
-.tz-remove:hover{color:var(--coral-500)}
 .tz-buttons{align-items:center;gap:10px;padding-top:2px}
 .tz-history-toggle{display:inline-flex;padding:0 0 0 4px;color:var(--ink-300)}
 .tz-history-toggle--open,.tz-history-toggle:hover{color:var(--green-700)}

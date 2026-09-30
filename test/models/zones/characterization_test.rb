@@ -34,7 +34,7 @@ class ZonesCharacterizationTest < ActiveSupport::TestCase
       slots: "533986106e3d2929",
       candidates: "49b78be6b252dfd3",
       patterns: "216b224ff1e8f2e6",
-      report: "ea1335ce9efee9e1"
+      report: "ad76d2125f97cf3a"
     },
     [ "Europe/Oslo", :fall ] => {
       today: "de0adc941979d4fc",
@@ -47,7 +47,7 @@ class ZonesCharacterizationTest < ActiveSupport::TestCase
       slots: "47dc922204b3bef4",
       candidates: "67e43f3df4948f31",
       patterns: "e1f97fd31a7f4420",
-      report: "885f1765a8892a2d"
+      report: "0c3291e3438d0e01"
     },
     [ "America/New_York", :fall ] => {
       today: "de0adc941979d4fc",
@@ -60,7 +60,7 @@ class ZonesCharacterizationTest < ActiveSupport::TestCase
       slots: "a97c8c11303e2da8",
       candidates: "2af4f0c1b2cca3e8",
       patterns: "ecd05ecb38875114",
-      report: "dcbf477d6658328d"
+      report: "53769e544935e5fa"
     },
     [ "America/New_York", :spring ] => {
       today: "43f55f901fde58f5",
@@ -73,7 +73,7 @@ class ZonesCharacterizationTest < ActiveSupport::TestCase
       slots: "34325ea8cc6ad01c",
       candidates: "bf0ce1447d89150e",
       patterns: "f5ee54f6e2c6502a",
-      report: "878a6eaae1e60143"
+      report: "8dbeda84f8f2ded6"
     }
   }.freeze
 

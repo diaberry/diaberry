@@ -8,8 +8,9 @@
     <%= turbo_frame_tag "period-dialog", class: "dialog__panel" do %>
       <div class="dialog__head">
         <span><%= period.title %></span>
-        <%= link_to "✕", url_for(window.to_params), class: "dialog__close",
-              data: { turbo_frame: "_top" }, aria: { label: "Close" } %>
+        <%= link_to url_for(window.to_params), class: "dialog__close",
+              data: { turbo_frame: "_top" }, aria: { label: "Close" } do %><%=
+              render "shared/cross", size: 12 %><% end %>
       </div>
 
       <div class="dialog__body">

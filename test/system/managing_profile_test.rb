@@ -158,7 +158,7 @@ class ManagingProfileTest < ApplicationSystemTestCase
   end
 
   # The list a person reads when a device goes missing: this one marked, the
-  # others revocable, and Revoke asking once before it does it (SPEC §6.1).
+  # others signed out from here, and Sign out asking once before it does it (SPEC §6.1).
   test "the devices list marks this browser and revokes another in two clicks" do
     other = Device.create!(user: @user, name: "Windows PC", browser: "Edge",
                            ip_address: "203.0.113.7",
@@ -169,7 +169,7 @@ class ManagingProfileTest < ApplicationSystemTestCase
     assert_selector ".device-row__here", text: "this device"
     within(".device-row", text: "Windows PC") do
       assert_text "Edge · 203.0.113.7 · Active 2 hours ago"
-      click_on "Revoke"
+      click_on "Sign out"
       assert_selector "button", text: "Really?"
       click_on "Really?"
     end
@@ -289,7 +289,7 @@ class ManagingProfileTest < ApplicationSystemTestCase
 
       # The one from setup, which exists in the database but not in this
       # browser's authenticator — proved with the credential just added.
-      within(".passkey-row", text: "Old laptop") { click_on "✕" }
+      within(".passkey-row", text: "Old laptop") { find(".archive-row__remove").click }
 
       assert_text "That passkey is gone"
       assert_selector ".passkey-row", count: 1

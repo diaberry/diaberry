@@ -17,10 +17,10 @@
               both this row and a report's. %>
           <span class="archive-row__ask" data-confirm-twice-target="label"></span>
         <% end %>
-        <%= button_to "✕", appointment_path(visit), method: :delete,
-              class: "archive-row__remove", form_class: "ask-row__form",
+        <%= button_to appointment_path(visit), method: :delete,
+              class: "archive-row__remove x-button", form_class: "ask-row__form",
               data: { confirm_twice_target: "button", action: "confirm-twice#guard" },
-              aria: { label: "Delete this visit" } %>
+              aria: { label: "Delete this visit" } do %><%= render "shared/cross", size: 11 %><% end %>
       </div>
     <% end %>
   </div>

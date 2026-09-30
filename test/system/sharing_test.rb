@@ -184,7 +184,7 @@ class SharingSystemTest < ApplicationSystemTestCase
     visit profile_path
 
     assert_no_selector ".share-row__confirm", visible: true
-    assert_equal "✕", find(".share-row__remove").text
+    assert_selector ".share-row__remove svg"
 
     find(".share-row__remove").click
 
@@ -197,7 +197,7 @@ class SharingSystemTest < ApplicationSystemTestCase
 
     assert_no_selector ".share-row__confirm", visible: true
     assert_selector ".share-row__actions", visible: true
-    assert_equal "✕", find(".share-row__remove").text, "the cross came back blank"
+    assert_selector ".share-row__remove svg" # the cross came back blank if not
     assert_equal 1, Share.count
   end
 

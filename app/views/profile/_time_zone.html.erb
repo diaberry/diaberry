@@ -47,13 +47,13 @@
                 <span><%= t("zones.profile.remove_confirm", home: section.home) %></span>
                 <%= button_to t("zones.profile.remove"), zone_period_path(trip.period), method: :delete,
                       class: "pill pill--sm pill--danger", form_class: "tz-confirm__form" %>
-                <%= link_to t("zones.profile.cancel"), profile_path(zone_history: (1 if history)), class: "pill pill--sm" %>
+                <%= link_to t("zones.profile.cancel"), profile_path(zone_history: (1 if history)), class: "link-button" %>
               </span>
             <% else %>
               <span class="tz-actions">
                 <%= link_to t("zones.profile.change_dates"), profile_path(trip.edit_params), class: "pill pill--sm" %>
                 <%= link_to profile_path(remove_zone: trip.period.id, zone_history: (1 if history)),
-                      class: "tz-remove", title: t("zones.profile.remove_title"),
+                      class: "tz-remove x-button", title: t("zones.profile.remove_title"),
                       aria: { label: t("zones.profile.remove_title") } do %><%= render "shared/cross", size: 11 %><% end %>
               </span>
             <% end %>
@@ -101,7 +101,7 @@
                 <span><%= moment.confirm_text %></span>
                 <%= button_to moment.confirm_label, zone_period_path(moment.period), method: :delete,
                       class: "pill pill--xs pill--danger", form_class: "tz-confirm__form" %>
-                <%= link_to t("zones.profile.cancel"), profile_path(zone_history: 1), class: "pill pill--xs" %>
+                <%= link_to t("zones.profile.cancel"), profile_path(zone_history: 1), class: "link-button" %>
               </span>
             <% else %>
               <span class="tz-moment__actions">
@@ -110,7 +110,7 @@
                         class: "link-button tz-moment__edit" %>
                 <% end %>
                 <% if moment.removable %>
-                  <%= link_to profile_path(remove_zone: moment.period.id, zone_history: 1), class: "tz-remove",
+                  <%= link_to profile_path(remove_zone: moment.period.id, zone_history: 1), class: "tz-remove x-button",
                         title: moment.remove_title, aria: { label: moment.remove_title } do %><%=
                         render "shared/cross", size: 11 %><% end %>
                 <% end %>

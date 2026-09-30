@@ -122,11 +122,11 @@
                 <% end %>
                 <%# Carrying the builder's state, so deleting an old report leaves
                     the one being built exactly as it was. %>
-                <%= button_to "✕", report_path(report), method: :delete,
+                <%= button_to report_path(report), method: :delete,
                       params: builder_params(sections: @sections),
-                      class: "archive-row__remove", form_class: "ask-row__form",
+                      class: "archive-row__remove x-button", form_class: "ask-row__form",
                       data: { confirm_twice_target: "button", action: "confirm-twice#guard" },
-                      aria: { label: "Delete #{report.title}" } %>
+                      aria: { label: "Delete #{report.title}" } do %><%= render "shared/cross", size: 11 %><% end %>
               </div>
             <% end %>
           </div>

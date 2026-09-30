@@ -195,7 +195,7 @@ class SharingTest < ActionDispatch::IntegrationTest
     get profile_path
 
     assert_select ".share-row__actions[data-disclosure-target=swap]" do
-      assert_select "button.share-row__remove[data-disclosure-target=toggle]", text: "✕"
+      assert_select "button.share-row__remove.x-button[data-disclosure-target=toggle] svg"
     end
     assert_select ".share-row__confirm[data-disclosure-target=panel][hidden]", 1
     assert_select ".share-row__actions[hidden]", 0

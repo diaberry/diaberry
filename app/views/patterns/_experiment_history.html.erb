@@ -34,17 +34,17 @@
               <span class="meta"><%= t("patterns.experiments.remove_confirm") %></span>
               <%= button_to t("patterns.experiments.remove"), experiment_path(entry.id),
                     method: :delete, params: patterns_params(history: 1, remove: nil),
-                    class: "pill pill--danger pill--tiny", form_class: "exp-history__form" %>
+                    class: "pill pill--danger pill--xs", form_class: "exp-history__form" %>
               <%= link_to t("patterns.experiments.cancel"),
                     patterns_path(patterns_params(history: 1, remove: nil)),
-                    class: "pill pill--tiny" %>
+                    class: "link-button" %>
             </span>
           <% else %>
             <%= link_to patterns_path(patterns_params(history: 1, remove: entry.id)),
-                  class: "exp-history__remove",
+                  class: "exp-history__remove x-button x-reveal",
                   title: t("patterns.experiments.remove_confirm"),
                   aria: { label: t("patterns.experiments.remove_confirm") } do %>
-              <span aria-hidden="true">✕</span>
+              <%= render "shared/cross", size: 11 %>
             <% end %>
           <% end %>
         </span>

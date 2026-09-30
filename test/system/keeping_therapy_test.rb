@@ -965,9 +965,15 @@ class KeepingTherapyTest < ApplicationSystemTestCase
       "getComputedStyle(document.querySelector('.th-entry__drop')).opacity"
     )
 
+    # The Remove pill is taller than the ✕ it replaces; the entry must not grow
+    # with it, or everything under it jumps at the press.
+    height = "document.querySelector('.th-entry').getBoundingClientRect().height"
+    before = page.evaluate_script(height)
     find(".th-entry__drop").click
 
-    assert_selector ".th-entry__ask-remove", text: "Remove this change?"
+    assert_selector ".th-entry__confirm", text: "Remove"
+    assert_in_delta before, page.evaluate_script(height), 1,
+                    "the entry changed height when it asked"
     click_on "Remove"
 
     assert_no_selector ".th-log"
@@ -982,11 +988,11 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     find(".th-entry", text: "Autosens Max").hover
     find(".th-entry", text: "Autosens Max").find(".th-entry__drop").click
-    assert_selector ".th-entry__ask-remove"
+    assert_selector ".th-entry__confirm"
 
     click_on "Cancel"
 
-    assert_no_selector ".th-entry__ask-remove"
+    assert_no_selector ".th-entry__confirm"
     assert_selector ".th-entry__name", text: "Autosens Max"
     assert_equal 4, Therapy::Sheet.current.entries.count
   end
@@ -1001,7 +1007,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     find(".th-entry", text: "Duration of Insulin Action").find(".th-entry__drop").click
 
     assert_no_selector ".th-sheet-open"
-    assert_selector ".th-entry__ask-remove"
+    assert_selector ".th-entry__confirm"
     assert_selector ".th-row__tap", text: "Autosens Max"
   end
 
@@ -1012,12 +1018,12 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     find(".th-entry", text: "Autosens Max").hover
     find(".th-entry", text: "Autosens Max").find(".th-entry__drop").click
-    assert_selector ".th-entry__ask-remove"
+    assert_selector ".th-entry__confirm"
 
     find("a.th-day__date", text: "12 Mar").click
 
     assert_selector ".th-cal--entry"
-    assert_no_selector ".th-entry__ask-remove"
+    assert_no_selector ".th-entry__confirm"
   ensure
     travel_back
   end
@@ -1130,7 +1136,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     find(".th-group__drop").click
 
-    assert_selector ".th-group__ask", text: "Remove this preset?"
+    assert_selector ".th-group__confirm", text: "Remove"
     after = page.evaluate_script(where_the_rows_start)
     assert_in_delta before, after, 1, "the rows below the caption should not move"
 
@@ -1146,7 +1152,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     add_a_preset("Adjustment", "Sleep")
 
     find(".th-group__drop").click
-    assert_selector ".th-group__ask"
+    assert_selector ".th-group__confirm"
     within(".th-group__confirm") { click_on "Cancel" }
 
     assert_selector ".th-group__caption", text: /\AADJUSTMENT · SLEEP\z/

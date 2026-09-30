@@ -49,9 +49,9 @@
                 aria: { label: "Move up" } %>
         <% end %>
 
-        <%= button_to "✕", question_path(question), method: :delete,
-              class: "ask-row__remove", form_class: "ask-row__form",
-              aria: { label: "Remove this question" } %>
+        <%= button_to question_path(question), method: :delete,
+              class: "ask-row__remove x-button", form_class: "ask-row__form",
+              aria: { label: "Remove this question" } do %><%= render "shared/cross", size: 11 %><% end %>
       </div>
       <% end %>
 

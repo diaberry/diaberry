@@ -33,14 +33,14 @@
     <% end %>
 
     <% if share.confirm_removal? %>
-      <button type="button" class="share-row__remove" data-disclosure-target="toggle"
+      <button type="button" class="share-row__remove x-button" data-disclosure-target="toggle"
               data-action="disclosure#toggle" aria-expanded="false"
-              aria-label="Turn off <%= share.name %>">✕</button>
+              aria-label="Turn off <%= share.name %>"><%= render "shared/cross", size: 11 %></button>
     <% else %>
       <%# Nothing still works, so there is nothing to confirm. %>
-      <%= button_to "✕", share_path(share), method: :delete, class: "share-row__remove",
+      <%= button_to share_path(share), method: :delete, class: "share-row__remove x-button",
             form_class: "share-row__form", title: share.remove_title,
-            aria: { label: share.remove_title } %>
+            aria: { label: share.remove_title } do %><%= render "shared/cross", size: 11 %><% end %>
     <% end %>
   </span>
 

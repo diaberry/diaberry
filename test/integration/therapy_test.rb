@@ -1165,7 +1165,8 @@ class TherapyTest < ActionDispatch::IntegrationTest
       .update!(state: "own", data: 90, changed_on: Current.today - 5)
 
     get therapy_path(edit: "delete-#{@entry.id}")
-    assert_select ".th-entry__ask-remove", text: "Remove this change?"
+    assert_select ".th-entry__confirm button", text: "Remove"
+    assert_select ".th-entry__confirm", text: /Remove.*Cancel/m
     # `button_to` carries the section through, so the form's action keeps it.
     assert_select ".th-entry__confirm form[action^=?]",
                   therapy_change_path(@entry.id), 1
@@ -1362,7 +1363,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     get therapy_path(section: "adjust", edit: "preset-#{preset.id}")
     assert_select ".th-group__drop", 0
-    assert_select ".th-group__ask", text: "Remove this preset?"
+    assert_select ".th-group__confirm button", text: "Remove"
     assert_select ".th-group__confirm form[action^=?]", therapy_preset_path(preset)
     # Its rows are still there while the question stands.
     assert_select ".th-row__name", text: "Percentage of insulin needs"
@@ -1482,7 +1483,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     get therapy_path(section: "adjust", open: key, edit: "preset-#{preset.id}")
     assert_select ".th-sheet-open", 0
-    assert_select ".th-group__ask", text: "Remove this preset?"
+    assert_select ".th-group__confirm button", text: "Remove"
   end
 
   # ---- the first run (SPEC §8.11.6) ------------------------------------

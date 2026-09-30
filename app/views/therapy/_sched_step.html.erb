@@ -28,8 +28,8 @@
       </select>
     </label>
   </div>
-  <button type="button" class="th-sched__drop" data-action="therapy-editor#dropStep"
-          aria-label="Remove this step" <%= "hidden" if count.to_i < 2 %>>×</button>
+  <button type="button" class="th-sched__drop x-button" data-action="therapy-editor#dropStep"
+          aria-label="Remove this step" <%= "hidden" if count.to_i < 2 %>><%= render "shared/cross", size: 11 %></button>
   <div class="th-sched__what">
     <% if row.range? %>
       <label class="th-sched__field">

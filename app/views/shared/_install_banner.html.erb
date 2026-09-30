@@ -18,7 +18,7 @@
     <%= button_to install_banner_path, method: :delete, class: "install-banner__close",
           form_class: "install-banner__close-form",
           title: "Close", aria: { label: "Hide this" } do %>
-      ✕
+      <%= render "shared/cross", size: 12 %>
     <% end %>
   </div>
 
