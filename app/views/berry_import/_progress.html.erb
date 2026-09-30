@@ -1,0 +1,43 @@
+<%# How a restore from the profile is going, and how it ended (SPEC §8.8 item 6b).
+    In a frame that asks again while it runs. The poller and the `src` ride on
+    `polling:`, which only the page passes: a reload's response whose frame
+    carries its own `src` is one Turbo refuses as referencing itself (the setup
+    screen found this). Words and bar come from `Berry::Beats`, so this and the
+    setup screen cannot disagree about the same restore. %>
+<turbo-frame id="berry-import" refresh="morph"
+             <% if local_assigns[:polling] %>
+               src="<%= progress_berry_import_path %>"
+               data-controller="poll" data-poll-interval-value="3000"
+               data-poll-url-value="<%= progress_berry_import_path %>"
+             <% end %>>
+  <div class="stack stack-4">
+    <% case view %>
+    <% when :progress %>
+      <% if Berry::Beats.quiet?(restore) %>
+        <%# No bar over a restore that has said nothing for a minute. %>
+        <span class="import__who">Your history is taking a while.</span>
+        <span class="meta">Years of readings take a few minutes to put back. You can leave this page; it carries on.</span>
+      <% else %>
+        <span class="import__who">Bringing your history across.</span>
+        <span class="meta"><%= Berry::Beats.sentence(restore) %></span>
+        <span class="bar bar--8"><%= render "shared/pill_bar", percent: Berry::Beats.percent(restore), height: 8, fill: "var(--green-500)" %></span>
+        <span class="meta">You can leave this page; it carries on.</span>
+      <% end %>
+    <% when :done %>
+      <span class="import__who" data-poll-stop>Your backup is in.</span>
+      <div class="row row-wrap">
+        <%= link_to "Open your diary", root_path, class: "pill pill--primary", data: { turbo_frame: "_top" } %>
+        <%= link_to "Back to profile", profile_path, class: "link-button", data: { turbo_frame: "_top" } %>
+      </div>
+    <% else %>
+      <span class="import__who" data-poll-stop>Your history did not come across.</span>
+      <span class="meta"><%= restore&.dig(:message).presence || I18n.t("berry.restore.failed") %></span>
+      <div class="row row-wrap">
+        <%= button_to "Try again", retry_berry_import_path, method: :post, class: "pill pill--primary",
+              form: { data: { turbo_frame: "_top" } } %>
+        <%= button_to "Cancel", berry_import_path, method: :delete, class: "link-button",
+              form: { data: { turbo_frame: "_top" } } %>
+      </div>
+    <% end %>
+  </div>
+</turbo-frame>

@@ -21,27 +21,35 @@ class OnboardingBackupFlowTest < ApplicationSystemTestCase
   test "a backup chosen on a fresh install brings the diary back, and the app is still asked" do
     with_virtual_authenticator do
       visit onboarding_path
-      click_on "I already have a backup file"
+      settle_motion
+      click_on "Import from backup"
 
       assert_selector "h1", text: "Choose your backup file."
       # The field is hidden behind its label, as the photo's is.
-      attach_file "onboarding[berry]", @path, make_visible: true
+      settle_motion
+      settle_motion
+    attach_file "onboarding[berry]", @path, make_visible: true
 
       assert_selector "h1", text: "Your backup is ready."
       assert_text "Mia Molvik"
       assert_text "2 readings, 1 treatment"
+      settle_motion
       click_on "Use this file"
 
       # Not asked again: the name, the photo, the dates, the units, the range.
       # Asked as always: what this server's doors are for.
       assert_selector "h1", text: "How do you take your insulin?"
+      settle_motion
       find(".choice", text: "A looping app runs my insulin").click
       assert_selector "h1", text: "Which AID app you use right now?"
+      settle_motion
       find(".choice", text: "Trio").click
       assert_selector "h1", text: "Connect Trio."
+      settle_motion
       click_on "Continue"
 
       assert_selector "h1", text: "One last thing: a way back in."
+      settle_motion
       click_on "Create account with a passkey"
 
       assert_text "Bringing your history across."
@@ -65,6 +73,7 @@ class OnboardingBackupFlowTest < ApplicationSystemTestCase
       notes.flush
 
       visit onboarding_path(step: "berry")
+      settle_motion
       attach_file "onboarding[berry]", notes.path, make_visible: true
 
       assert_text "That is not a Diaberry backup file."
@@ -78,10 +87,12 @@ class OnboardingBackupFlowTest < ApplicationSystemTestCase
     resize_to PHONE
     visit onboarding_path
 
-    assert_selector "a", text: "I already have a backup file"
+    assert_selector "a", text: "Import from backup"
     assert_no_horizontal_scroll
 
-    click_on "I already have a backup file"
+    settle_motion
+    click_on "Import from backup"
+    settle_motion
     attach_file "onboarding[berry]", @path, make_visible: true
     assert_selector "h1", text: "Your backup is ready."
     assert_no_horizontal_scroll

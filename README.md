@@ -505,13 +505,17 @@ again, point Trio, Loop or AndroidAPS and any follower apps at the new address,
 and make follower links again.
 
 **Taking a `.berry` into a new Diaberry** is a link on the first screen of the
-sign-up, *I already have a backup file*. Choose the file and it is read before
+sign-up, *Import from backup*. Choose the file and it is read before
 anything is kept; if it is whole, the sign-up shows what is in it, leaves out the
 questions the file already answers (your name, dates, units, range and time zone)
 and the history, and still asks the two that belong to the new server: which app
 you use and how it connects. Then it puts everything back while it shows you how
-far it has got. Doing the same to a Diaberry you already use, from the profile, is
-not built yet. For the operator, over SSH:
+far it has got. A Diaberry you already use can take one too: **Profile → Import from
+backup**. It replaces your details, photo, tags, questions, visits, reports,
+experiments, ignored patterns, time zones and Therapy sheets with the backup's, and
+keeps every reading already there. Because that is a lot to replace, it reads the
+file first, tells you what is in it, and asks you to type `REPLACE` and confirm with
+your device before it does anything. For the operator, over SSH:
 `bin/rails berry:check FILE=diaberry-2026-09-30.berry` (prefix
 it with `docker exec diaberry` in a container) says what is in a file and whether
 Diaberry would take it, and changes nothing; it is how to tell that a file

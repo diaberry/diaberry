@@ -127,7 +127,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_equal [ "Diaberry on your phone", "Who's looking out for me", "My target range", "My tags",
                    "Where my data comes from", "The units I use", "The clock I use", "My time zone",
                    "Carbohydrates", "My passkeys", "Devices signed in", "Export my data",
-                   "Danger zone", "About this app" ],
+                   "Import from backup", "Danger zone", "About this app" ],
                  headings
   end
 

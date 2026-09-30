@@ -1,0 +1,37 @@
+<%# Bringing a backup in (SPEC §8.8 item 6b). The counterpart of the export above
+    it, and as quiet: one sentence, because what it does to what you wrote is
+    worth knowing before the file is even chosen, and one control. The file is
+    read when it is chosen, and the word and the passkey come on the page it leads
+    to, so a file that cannot be used costs nothing. %>
+<div class="stack stack-4" id="import">
+  <%= render "shared/section_rule", label: "Import from backup" %>
+
+  <% if Berry::Restore.running? %>
+    <span class="meta">A backup is being put back.</span>
+    <div class="row row-wrap">
+      <%= link_to "See how it is going", berry_import_path, class: "pill pill--sm" %>
+    </div>
+  <% elsif session[BerryImportController::STAGED].present? %>
+    <span class="meta">You chose a backup and have not used it yet.</span>
+    <div class="row row-wrap">
+      <%= link_to "Open it", berry_import_path, class: "pill pill--sm" %>
+    </div>
+  <% else %>
+    <span class="meta">Replaces what you have written here with the backup's. Your readings stay.</span>
+    <%= form_with url: berry_import_path, method: :post, html: { multipart: true },
+          data: { controller: "auto-submit" } do %>
+      <label class="pill pill--sm">
+        Choose a backup file
+        <%# No `accept`: an extension with no registered type can grey the file out
+            on an iPhone, and the check refuses a wrong file in words. %>
+        <%= file_field_tag "berry_import[file]", class: "visually-hidden",
+              data: { action: "change->auto-submit#submit" } %>
+      </label>
+    <% end %>
+  <% end %>
+
+  <%# Only when the file was refused, right under the control it came from. %>
+  <% if flash[:import_error].present? %>
+    <span class="field-error" role="alert"><%= flash[:import_error] %></span>
+  <% end %>
+</div>

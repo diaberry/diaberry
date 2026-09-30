@@ -1,0 +1,21 @@
+<% content_for :title, "Import from backup" %>
+<% content_for :header_left do %>
+  <%= link_to profile_path(anchor: "import"), class: "pill" do %>
+    <span class="pill__chevron" aria-hidden="true">‹</span>Back to profile
+  <% end %>
+<% end %>
+
+<div class="layout layout--full">
+  <div class="card">
+    <div class="view-rise stack stack-6">
+      <%= render "shared/section_rule", label: "Import from backup" %>
+      <% if @view == :confirm %>
+        <%= render "berry_import/confirm", summary: staged_summary %>
+      <% else %>
+        <%# Polling only while it runs: a page that is already over has nothing
+            to ask again (SPEC §8.8 item 6b). %>
+        <%= render "berry_import/progress", restore: @restore, view: @view, polling: @view == :progress %>
+      <% end %>
+    </div>
+  </div>
+</div>

@@ -46,22 +46,6 @@ module Onboarding
     FIRST_READING = 52
     HISTORY = 86
 
-    # Bringing a backup across (SPEC §8.12.5): what each phase of the restore
-    # says, and where on the bar it sits. The long one, the readings, carries
-    # most of the bar and moves with the rows actually written; the rest are
-    # short, and sit where they are until they are done.
-    RESTORE_SAYS = {
-      "checking" => "Reading your backup.",
-      "writing" => "Putting back what you wrote.",
-      "filing" => "Bringing your readings across.",
-      "refiling" => "Sorting your days by your time zones.",
-      "totals" => "Adding up your days.",
-      "finishing" => "Nearly there."
-    }.freeze
-    RESTORE_FROM = { "checking" => 4, "writing" => 10, "filing" => 12, "refiling" => 84,
-                     "totals" => 86, "finishing" => 98 }.freeze
-    RESTORE_SPAN = { "filing" => 70, "totals" => 12 }.freeze
-
     Outcome = Struct.new(:outcome, :percent, :title, :sub, :note, :actions,
                          :bar_visible, :desaturate, :enter, keyword_init: true) do
       def enter? = enter
@@ -109,16 +93,12 @@ module Onboarding
       # they are; when nothing has been heard for a minute it is taken away
       # rather than left running over a restore that has stopped.
       def restoring(restore, now)
-        phase = restore[:phase].to_s
-        return restore_slow if now.to_f - restore[:at] > SLOW_FOR
-
-        share = restore[:total].to_i.positive? ? [ restore[:done].to_f / restore[:total], 1.0 ].min : 0.0
-        percent = (RESTORE_FROM.fetch(phase, 4) + RESTORE_SPAN.fetch(phase, 0) * share).round
+        return restore_slow if Berry::Beats.quiet?(restore, now)
 
         Outcome.new(
-          outcome: "restoring", percent: percent, bar_visible: true, desaturate: false,
+          outcome: "restoring", percent: Berry::Beats.percent(restore), bar_visible: true, desaturate: false,
           title: "Bringing your history across.",
-          sub: RESTORE_SAYS.fetch(phase, RESTORE_SAYS["checking"]),
+          sub: Berry::Beats.sentence(restore),
           note: nil, actions: [], enter: false
         )
       end

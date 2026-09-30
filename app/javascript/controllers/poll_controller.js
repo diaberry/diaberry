@@ -24,6 +24,10 @@ export default class extends Controller {
   }
 
   again() {
+    // What a frame answered with can say it is over, and then there is nothing
+    // left to ask: a restore that has finished is finished.
+    if (this.element.querySelector("[data-poll-stop]")) return clearInterval(this.timer)
+
     if (this.element.tagName === "TURBO-FRAME") return this.element.reload()
 
     const target = this.urlValue || window.location.href

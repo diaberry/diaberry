@@ -1087,6 +1087,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .onboard__intro > span > span{max-width:26ch}
 .onboard__photo{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
 .onboard__photo-note{font-size:var(--fs-15);color:var(--ink-500);max-width:30ch;text-wrap:pretty}
+.import__who{font-size:var(--fs-20);color:var(--ink-800);font-weight:500}
 .onboard__backup-who{font-size:var(--fs-20);color:var(--ink-800);font-weight:500}
 /* The welcome screen's big button, with the quiet way in for a backup under it. */
 .onboard__welcome-actions{display:flex;flex-direction:column;align-items:center;gap:var(--space-4)}

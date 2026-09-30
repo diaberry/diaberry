@@ -71,7 +71,7 @@ class OnboardingBackupTest < ActionDispatch::IntegrationTest
     get onboarding_path
 
     assert_select "form.button_to button", text: "Set up Diaberry"
-    assert_select "a.link-button[href=?]", onboarding_path(step: "berry"), text: "I already have a backup file"
+    assert_select "a.link-button[href=?]", onboarding_path(step: "berry"), text: "Import from backup"
     assert_select "a[href=?]", new_session_path, 0
   end
 

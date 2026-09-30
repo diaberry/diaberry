@@ -1,0 +1,104 @@
+require "application_system_test_case"
+
+# Import from backup, from the profile, in a browser (SPEC §8.8 item 6b): a real
+# file chosen with a real file field, the receipt, the word and the device, and
+# the page that watches it go.
+class ImportingABackupTest < ApplicationSystemTestCase
+  include ActiveJob::TestHelper
+
+  MADE = Time.utc(2026, 9, 30, 12)
+
+  setup do
+    build_a_small_diary
+    @path = Rails.root.join("tmp", "system-import-#{SecureRandom.hex(4)}.berry").to_s
+    File.binwrite(@path, berry_source(written_berry_lines(now: MADE)).string)
+    erase_everything
+
+    @user = create_user(name: "Newcomer Nilsen", units: "mgdl", timezone: "UTC")
+    Current.user = @user
+    Tag.seed_library!
+    register_a_passkey
+    sign_in_through_recovery
+  end
+
+  teardown { FileUtils.rm_f(@path) }
+
+  # The recovery link signs in without registering anything, so the passkey list
+  # needs one of its own.
+  def register_a_passkey
+    client = WebAuthn::FakeClient.new(WebAuthn.configuration.allowed_origins.first)
+    raw = client.create(challenge: WebAuthn::Credential.options_for_create(
+      user: { id: @user.webauthn_id, name: @user.name }
+    ).challenge)
+    credential = WebAuthn::Credential.from_create(raw)
+    @user.passkeys.create!(external_id: credential.id, public_key: credential.public_key,
+                           sign_count: 0, nickname: "Mac")
+  end
+
+  test "a backup chosen in the profile replaces what was written, after the word and the device" do
+    with_virtual_authenticator do
+      visit profile_path
+      # A credential this browser can actually sign with.
+      settle_motion
+      click_on "Add a passkey"
+      assert_selector ".passkey-row", count: 2
+
+      scroll_to find("#import")
+      settle_motion
+      attach_file "berry_import[file]", @path, make_visible: true
+
+      assert_selector ".import__who", text: "Mia Molvik"
+      assert_text "It keeps every reading, treatment and loop number you already have here."
+      assert_equal "Newcomer Nilsen", @user.reload.name, "choosing is not agreeing"
+
+      # The device asks first and the word is checked after, as the delete dialog
+      # does: the sentence is said where the button is.
+      click_on "Replace with this backup"
+      assert_selector ".field-error", text: "Type REPLACE to confirm."
+      assert_equal "Newcomer Nilsen", @user.reload.name
+
+      fill_in "confirm", with: "REPLACE"
+      click_on "Replace with this backup"
+
+      assert_text "Bringing your history across."
+      perform_enqueued_jobs(only: BerryRestoreJob)
+
+      assert_text "Your backup is in.", wait: 10
+      click_on "Open your diary"
+
+      assert_current_path root_path
+      assert_equal "Mia Molvik", @user.reload.name
+      assert_equal [ "Sick" ], Tag.pluck(:name)
+      assert_equal 2, GlucoseReading.count
+      assert_equal 2, @user.passkeys.count, "the account's own keys are where they were"
+    end
+  end
+
+  test "a file that cannot be used is refused in the profile, with no device prompt" do
+    Tempfile.create([ "notes", ".txt" ]) do |notes|
+      notes.write("date,time,glucose\n2026-09-01,07:30,6.7\n")
+      notes.flush
+
+      visit profile_path
+      scroll_to find("#import")
+      settle_motion
+      attach_file "berry_import[file]", notes.path, make_visible: true
+
+      assert_selector "#import .field-error", text: "That is not a Diaberry backup file."
+      assert_no_button "Replace with this backup"
+      assert_equal 0, ActiveStorage::Blob.count
+    end
+  end
+
+  test "on a phone the receipt fits and the replacing button is reachable" do
+    resize_to PHONE
+    visit profile_path
+    scroll_to find("#import")
+    settle_motion
+    attach_file "berry_import[file]", @path, make_visible: true
+
+    assert_selector ".import__who", text: "Mia Molvik"
+    assert_button "Replace with this backup"
+    assert_not page.evaluate_script("document.documentElement.scrollWidth > window.innerWidth"), "the page scrolls sideways"
+  end
+end

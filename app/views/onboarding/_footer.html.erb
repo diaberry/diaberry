@@ -6,7 +6,7 @@
               class: "pill pill--primary" %>
         <%# Quiet, under the big button: most people have no file, and the ones
             who do are the ones moving house (SPEC §8.12.5). %>
-        <%= link_to "I already have a backup file", onboarding_path(step: "berry"), class: "link-button" %>
+        <%= link_to "Import from backup", onboarding_path(step: "berry"), class: "link-button" %>
       </div>
     <% else %>
       <%= link_to "Skip", onboarding_path(step: state.next_step("intro")), class: "link-button" %>

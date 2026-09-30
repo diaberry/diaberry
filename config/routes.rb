@@ -130,6 +130,12 @@ Rails.application.routes.draw do
     post :berry
   end
   resource :account, only: [ :destroy ], controller: "account"
+  # Importing from a backup, from the profile (SPEC §8.8 item 6b): choose, agree
+  # with a word and a passkey, and watch it go. One address with four states.
+  resource :berry_import, only: [ :show, :create, :update, :destroy ], controller: "berry_import" do
+    get :progress
+    post :retry
+  end
   resources :tags, only: [ :create, :destroy ]
   resources :shares, only: [ :create, :destroy ] do
     member do
