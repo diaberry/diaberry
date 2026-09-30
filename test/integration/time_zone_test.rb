@@ -107,14 +107,30 @@ class TimeZoneTest < ActionDispatch::IntegrationTest
     post zone_periods_path, params: { tz: { zone: "Asia/Tokyo", kind: "trip", a: "2026-08-12", b: "2026-08-16" } }
 
     rows = csv_export("readings.csv", span: "all").lines.map(&:strip)
-    assert_equal "date,time,glucose,unit,timezone", rows.first
+    assert_equal "date,time,glucose,unit,timezone,utc", rows.first
     # Arriving at the start of the 12th in Tokyo is 15:00 UTC on the 11th;
     # the hour before it is Oslo's 16:00, still at home. Back at the start
-    # of the 16th in Oslo, Tokyo's 07:00: the times go back, as they did.
-    assert_includes rows, "2026-08-12,00:00,6.7,mmol/L,Asia/Tokyo"
-    assert_includes rows, "2026-08-11,16:00,6.7,mmol/L,Europe/Oslo"
-    assert_equal [ "2026-08-16,06:00,6.7,mmol/L,Asia/Tokyo", "2026-08-16,00:00,6.7,mmol/L,Europe/Oslo" ],
-                 rows.each_cons(2).find { |a, b| a.end_with?("Tokyo") && b.end_with?("Oslo") }
+    # of the 16th in Oslo, Tokyo's 07:00: the times go back, as they did. The
+    # last column is the instant itself, which no clock changes.
+    assert_includes rows, "2026-08-12,00:00,6.7,mmol/L,Asia/Tokyo,2026-08-11T15:00:00Z"
+    assert_includes rows, "2026-08-11,16:00,6.7,mmol/L,Europe/Oslo,2026-08-11T14:00:00Z"
+    assert_equal [ "2026-08-16,06:00,6.7,mmol/L,Asia/Tokyo,2026-08-15T21:00:00Z",
+                   "2026-08-16,00:00,6.7,mmol/L,Europe/Oslo,2026-08-15T22:00:00Z" ],
+                 rows.each_cons(2).find { |a, b| a.include?(",Asia/Tokyo,") && b.include?(",Europe/Oslo,") }
+
+    # The other files keep the same clock: one meal bolus in Tokyo, one at home.
+    Treatment.import([
+      { occurred_at: Time.utc(2026, 8, 12, 8), day: Date.new(2026, 8, 12), kind: "bolus",
+        insulin: 5.0, carbs: 40.0, label: "Meal Bolus", source_uid: "trip-meal" },
+      { occurred_at: Time.utc(2026, 8, 20, 8), day: Date.new(2026, 8, 20), kind: "bolus",
+        insulin: 4.0, carbs: 30.0, label: "Meal Bolus", source_uid: "home-meal" }
+    ])
+    tokyo = "2026-08-12,17:00"
+    oslo = "2026-08-20,10:00"
+    assert_includes csv_export("treatments.csv", span: "all"), "#{tokyo},bolus,Meal Bolus,5,40,,,false,,,,mmol/L,,false,Asia/Tokyo,2026-08-12T08:00:00Z\n"
+    assert_includes csv_export("insulin.csv", span: "all"), "#{tokyo},bolus,5,,,false,Meal Bolus,Asia/Tokyo,2026-08-12T08:00:00Z\n"
+    assert_includes csv_export("carbs.csv", span: "all"), "#{tokyo},40,bolus,Meal Bolus,Asia/Tokyo,2026-08-12T08:00:00Z\n"
+    assert_includes csv_export("carbs.csv", span: "all"), "#{oslo},30,bolus,Meal Bolus,Europe/Oslo,2026-08-20T08:00:00Z\n"
 
     post json_export_path(span: "all"), params: { credential: passkey_proof }
     zones = JSON.parse(response.body)["time_zones"]

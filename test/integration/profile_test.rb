@@ -407,10 +407,20 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_equal "application/zip", response.media_type
     assert_match(/attachment; filename=.*diaberry-14days/, response.headers["Content-Disposition"])
 
-    # The zone each reading's clock was on, last (SPEC §8.8, D16).
-    assert_equal "date,time,glucose,unit,timezone\n", lines.first
+    # The zone each reading's clock was on, then the exact instant (SPEC §8.8, D16).
+    assert_equal "date,time,glucose,unit,timezone,utc\n", lines.first
     assert_equal 49, lines.length, "a header and 48 readings"
-    assert_match(/\A#{Current.today - 1},00:00,6\.7,mmol\/L,Etc\/UTC\z/, lines.second.strip)
+    assert_equal "#{Current.today - 1},00:00,6.7,mmol/L,Etc/UTC,#{Current.today - 1}T00:00:00Z",
+                 lines.second.strip
+  end
+
+  # The file a sheet was built on: the five columns it always had come first,
+  # unchanged, and `utc` is only ever added after them.
+  test "readings.csv still starts with the five columns it always had" do
+    rows = csv_export("readings.csv", span: "14").lines.map { it.chomp.split(",").first(5).join(",") }
+
+    assert_equal "date,time,glucose,unit,timezone", rows.first
+    assert_equal "#{Current.today - 1},00:00,6.7,mmol/L,Etc/UTC", rows.second
   end
 
   # A response that says only Content-Encoding: identity is still gzipped by
@@ -428,13 +438,15 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_includes response.headers["Cache-Control"].split(/,\s*/), "no-store"
     assert_includes response.headers["Cache-Control"].split(/,\s*/), "no-transform"
     assert_equal "no", response.headers["X-Accel-Buffering"]
-    assert_equal %w[ readings.csv ], zip_entries(response.body).keys
+    assert_equal %w[ README.txt readings.csv treatments.csv insulin.csv carbs.csv ],
+                 zip_entries(response.body).keys
   end
 
   test "the CSV follows the unit the user reads" do
     @user.update!(units: "mgdl")
 
-    assert_match(/,120,mg\/dL,Etc\/UTC\z/, csv_export("readings.csv", span: "14").lines.second.strip)
+    assert_match(/,120,mg\/dL,Etc\/UTC,\d{4}-\d\d-\d\dT00:00:00Z\z/,
+                 csv_export("readings.csv", span: "14").lines.second.strip)
   end
 
   test "the CSV is chronological even though the backfill imported newest-first" do
@@ -537,7 +549,10 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_equal [], payload["readings"]
     assert_equal [], payload["on_board_samples"]
 
-    assert_equal "date,time,glucose,unit,timezone\n", csv_export("readings.csv", span: "all")
+    assert_equal "date,time,glucose,unit,timezone,utc\n", csv_export("readings.csv", span: "all")
+    zip_entries(response.body).except("README.txt", "readings.csv").each do |name, text|
+      assert_equal 1, text.lines.length, "#{name} is just its header"
+    end
   end
 
   # ---- danger zone -----------------------------------------------------

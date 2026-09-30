@@ -80,4 +80,8 @@ group :test do
   # Already in the bundle through selenium-webdriver; named here so a change
   # there cannot take it away.
   gem "rubyzip", require: false
+
+  # A real CSV parser to judge the export's hand-written quoting; Ruby 3.4 no
+  # longer ships one. The app itself does not use it (Export::Row).
+  gem "csv", require: false
 end

@@ -10,24 +10,24 @@ class ExportController < ApplicationController
   SPANS = { "14" => "2 weeks", "30" => "1 month", "90" => "3 months",
             "180" => "6 months", "365" => "12 months", "all" => "Everything" }.freeze
 
-  BATCH = 5_000
+  BATCH = Export::Sheet::BATCH
 
-  # A zip of spreadsheets, each deflated as it is written (SPEC §8.8.6).
+  SHEETS = [ Export::Readings, Export::Treatments, Export::Insulin, Export::Carbs ].freeze
+
+  # A zip of spreadsheets, each deflated as it is written: a README that says
+  # what they are, then readings, treatments, insulin and carbs (SPEC §8.8.6).
   def csv
-    # Resolved once, not once per row — a five-year export is half a million
-    # rows. Each reading is written in the clock that was on the wall when it
-    # was measured, and the last column names that clock (SPEC §4.4, §8.8):
-    # "07:30" in Tokyo and "07:30" in Oslo are not the same breakfast. Last,
-    # so a sheet that reads the first four columns reads them as before.
+    # Resolved once, not once per row: a five-year export is half a million
+    # rows. Every file writes its times on the clock that was on the wall then,
+    # and names that clock (SPEC §4.4, §8.8): "07:30" in Tokyo and "07:30" in
+    # Oslo are not the same breakfast.
     zones = Current.zones
+    since = from
     zip_stream do |zip|
-      zip.write_deflated_file("readings.csv") do |sink|
-        sink << "date,time,glucose,unit,timezone\n"
-        each_reading do |reading|
-          zone = zones.zone_at(reading.measured_at)
-          local = reading.measured_at.in_time_zone(zone)
-          sink << "#{local.to_date.iso8601},#{local.strftime('%H:%M')}," \
-                  "#{Glucose::Units.format(reading.value_mgdl, units: units)},#{unit_label},#{zone.tzinfo.name}\n"
+      zip.write_deflated_file("README.txt") { |sink| sink << Export::Readme.text(unit: unit_label) }
+      SHEETS.each do |sheet|
+        zip.write_deflated_file(sheet::NAME) do |sink|
+          sheet.new(from: since, zones: zones, units: units).write_to(sink)
         end
       end
     end
@@ -112,10 +112,6 @@ class ExportController < ApplicationController
 
   def on_board_samples
     from ? OnBoardSample.where(day: from..) : OnBoardSample.all
-  end
-
-  def each_reading(&block)
-    readings.find_each(batch_size: BATCH, cursor: [ :day, :measured_at, :id ], order: :asc, &block)
   end
 
   # Written a batch at a time so the response never holds the whole set.
