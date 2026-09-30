@@ -613,7 +613,9 @@ class ProfileTest < ActionDispatch::IntegrationTest
       "Type DELETE to confirm, then your device will ask." ].each do |phrase|
       assert_includes words, phrase
     end
-    assert_includes words, "and the backup copies kept on this server"
+    # The line under the heading is short; the dialog is where what goes is listed.
+    assert_includes words, "This removes your account and everything in it. It cannot be undone."
+    assert_not_includes words, "backup copies kept on this server"
     assert_no_match(/[—–]/, words, "no dashes in copy")
   end
 
