@@ -43,6 +43,8 @@ module Nightscout
       any_data = false
 
       while covered < @target_days
+        return stand_down if Account.gone?(@user)
+
         window_end = finish - covered.days
         window_start = window_end - WINDOW_DAYS.days
 
@@ -71,6 +73,8 @@ module Nightscout
         break if any_data && empty_windows >= EMPTY_WINDOW_TOLERANCE
       end
 
+      return stand_down if Account.gone?(@user)
+
       @importer.recompute_touched_days
       finalize(any_data)
       publish(state: "done", days: @target_days)
@@ -85,6 +89,14 @@ module Nightscout
     end
 
     private
+
+    # The account was erased while the walk was under way (SPEC §6.5). There is
+    # no diary to import into and no connection to record on, and the progress
+    # the erase just cleared must not come back as a walk that is still running.
+    def stand_down
+      self.class.clear_progress
+      false
+    end
 
     def finalize(any_data)
       oldest = [ @importer.oldest_seen, GlucoseReading.minimum(:measured_at) ].compact.min

@@ -58,4 +58,22 @@ class Zones::RefileTest < ActiveSupport::TestCase
     assert_equal before, GlucoseReading.order(:source_uid).pluck(:source_uid, :day)
     assert Zones::Verify.new(user: user).run.clean?
   end
+
+  # A re-file that outlives an erase has nothing to file (SPEC §6.5). The
+  # readings here are ones a writer landed after the account was gone, and the
+  # test is that the stretch does not touch them or rebuild a day for them.
+  test "a stretch whose account was erased under it moves nothing and rebuilds nothing" do
+    user = with_user(timezone: "Europe/Oslo")
+    zones = Zones::Timeline.for(user)
+    Account.erase!
+    at = Time.utc(2026, 8, 12, 23, 30)
+    GlucoseReading.import([ { measured_at: at, value_mgdl: 120, source_uid: "late", day: at.to_date } ])
+    assert_not_equal zones.day_of(at), at.to_date, "the row has to need moving for this to prove anything"
+
+    days = Zones::Refile.new(at - 1.hour, at + 1.hour, user: user, zones: zones).run
+
+    assert_empty days
+    assert_equal at.to_date, GlucoseReading.find_by!(source_uid: "late").day
+    assert_equal 0, DayStat.count
+  end
 end

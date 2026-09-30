@@ -20,7 +20,7 @@ module Diaberry
       ActiveRecord::Base.transaction { MODELS.each(&:delete_all) }
       ActiveStorage::Attachment.delete_all
       ActiveStorage::Blob.delete_all
-      Rails.cache.delete(Nightscout::Backfill::PROGRESS_KEY)
+      Rails.cache.clear
     end
   end
 end

@@ -37,8 +37,24 @@ module Account
 
     def claimed? = Passkey.exists?
 
-    # Removes the account and every day of data in it, then reclaims the space
-    # so the file on disk no longer holds what was deleted (SPEC §6.5).
+    # Whether the account `user` belonged to has been erased. A walk over the
+    # wire is minutes of waiting on Nightscout, and an erase can land in any of
+    # them: what is running has to stand down rather than write its window into
+    # a diary that was just emptied (SPEC §6.5). The id alone would not say,
+    # because ids start from one again, so the account's own random id is
+    # checked too — a new account made a moment later is not the one that
+    # walk was for.
+    def gone?(user)
+      user.present? && !User.exists?(id: user.id, webauthn_id: user.webauthn_id)
+    end
+
+    # Removes the account and every day of data in it, and the copies of it
+    # this server can see: the cache, the queued jobs, the snapshots and the
+    # backup archives on the volume. Then reclaims the space, so the files on
+    # disk no longer hold what was deleted (SPEC §6.5).
+    #
+    # Returns the copies it could not remove, as labels, and an empty list when
+    # nothing was left. What sits off the server is out of its reach.
     def erase!
       ActiveRecord::Base.transaction do
         ActiveStorage::Attachment.find_each(&:purge)
@@ -47,18 +63,63 @@ module Account
         restart_ids
       end
 
-      Rails.cache.delete(Nightscout::Backfill::PROGRESS_KEY)
+      Rails.cache.clear
+      clear_queue
       vacuum!
-      true
+      Copies.new.remove
     end
 
+    # Once per database file, so the diary, the cache and the queue are three
+    # passes in production, where they are three files (`config/database.yml`),
+    # and one everywhere else. `VACUUM` rewrites the file without the pages
+    # that held what was deleted, and in WAL mode those pages can still sit in
+    # the `-wal` beside it until it is checkpointed, so the checkpoint is the
+    # half that matters.
     def vacuum!
-      ActiveRecord::Base.connection.execute("VACUUM")
-    rescue ActiveRecord::StatementInvalid => e
-      Rails.logger.warn("VACUUM skipped: #{e.message}")
+      databases.each { tidy(it) }
     end
 
     private
+
+    def databases
+      [ ActiveRecord::Base, SolidCache::Record, SolidQueue::Record ]
+        .uniq { it.connection_pool.db_config.database }
+    end
+
+    # Neither statement can run inside a transaction, which is every test, so
+    # each says which database it skipped rather than failing an erase whose
+    # rows are already gone.
+    def tidy(record)
+      name = record.connection_pool.db_config.name
+      record.with_connection do |connection|
+        attempt(name, "VACUUM") { connection.execute("VACUUM") }
+        attempt(name, "WAL checkpoint") do
+          busy = connection.select_value("PRAGMA wal_checkpoint(TRUNCATE)")
+          Rails.logger.warn("WAL checkpoint incomplete on #{name}: a reader held it open") if busy.to_i == 1
+        end
+      end
+    end
+
+    def attempt(name, what)
+      yield
+    rescue ActiveRecord::StatementInvalid => e
+      Rails.logger.warn("#{what} skipped on #{name}: #{e.message}")
+    end
+
+    # What has not started yet, and what already finished, and nothing else.
+    # A claimed execution is a job that is running right now and the supervisor
+    # is the one that knows it, and the recurring tasks are the schedule
+    # (`config/recurring.yml`), which has to survive: the next sync tick finds
+    # no account and returns. Development and test have no queue to clear.
+    def clear_queue
+      return unless ActiveJob::Base.queue_adapter_name == "solid_queue"
+
+      [ SolidQueue::ReadyExecution, SolidQueue::ScheduledExecution,
+        SolidQueue::BlockedExecution, SolidQueue::FailedExecution ].each(&:discard_all_in_batches)
+      SolidQueue::Job.clear_finished_in_batches(finished_before: Time.current)
+    rescue StandardError => e
+      Rails.logger.warn("Queue not cleared: #{e.class}")
+    end
 
     # SQLite remembers the highest id each table ever handed out, so without
     # this the first tag of a fresh diary would be number 4,000 and say how much

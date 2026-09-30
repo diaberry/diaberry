@@ -34,6 +34,13 @@ Rails.application.configure do
   # need a real one — just not a shared one.
   config.cache_store = :memory_store
 
+  # `Account.erase!` deletes the database snapshots and the backup archives on
+  # the volume (SPEC §6.5). The test database sits in the same `storage/` as a
+  # developer's own backups, so every test that erases the account is pointed
+  # here instead, where there is nothing to lose.
+  config.x.copies.snapshots_dir = Rails.root.join("tmp/copies/snapshots")
+  config.x.copies.backups_dir = Rails.root.join("tmp/copies/backups")
+
   # Render exception templates for rescuable exceptions and raise for other exceptions.
   config.action_dispatch.show_exceptions = :rescuable
 

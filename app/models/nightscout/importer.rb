@@ -91,6 +91,8 @@ module Nightscout
         end
 
       rows = documents.filter_map { Mapper.reading(it, zones: @zones) }
+      return 0 if account_gone?
+
       record(rows)
       @readings_imported += GlucoseReading.import(rows)
       documents.length
@@ -105,6 +107,8 @@ module Nightscout
         end
 
       rows = documents.filter_map { Mapper.treatment(it, zones: @zones) }
+      return 0 if account_gone?
+
       rows.each { @touched_days << it[:day] }
       @treatments_imported += Treatment.import(rows)
       documents.length
@@ -144,6 +148,8 @@ module Nightscout
       # to ask.
       rows = inside.filter_map { Mapper.on_board_sample(it, zones: @zones) }
                    .uniq { it[:source_uid] }
+      return 0 if account_gone?
+
       @samples_imported += OnBoardSample.import(rows)
 
       # The ring buffer is fed from both doors, so a Sidecar install can serve
@@ -166,6 +172,7 @@ module Nightscout
       Array(@client.profiles).each do |document|
         attributes = Mapper.basal_profile(document)
         next if attributes.nil?
+        return nil if account_gone?
 
         # The whole document beside the schedule: a follower app wants the
         # ratios and the targets, which no basal schedule can be read back into.
@@ -184,6 +191,11 @@ module Nightscout
     def auth_kind = @client.auth_kind
 
     private
+
+    # Asked between the fetch and the write, because the fetch is the part that
+    # takes the time: an erase that lands while a window is on the wire must
+    # not have that window written into the diary it emptied (SPEC §6.5).
+    def account_gone? = Account.gone?(@user)
 
     # The newest documents of a collection this server will not window, kept
     # for as long as this importer lives and re-fetched larger only when a

@@ -1,0 +1,69 @@
+module Account
+  # The copies of the database that sit on the same volume, and that an erase
+  # has to take with it (SPEC §6.5, §13.3): a delete that leaves a full copy of
+  # every reading behind is not one.
+  #
+  # - `docker/hooks/pre-backup` writes `storage/snapshots/<name>.sqlite3` for
+  #   every database, so a host that copies the volume gets a file that opens.
+  # - `bin/backup` writes `diaberry-YYYY-MM-DD.tar.age` (and `.tar`, when
+  #   plaintext was asked for) into `BACKUP_DIR`, or `storage/backups`.
+  #
+  # Found by name in those two directories and nowhere else: regular files
+  # only, no recursion, and nothing reached through a symlink. What a person
+  # copied off the server is theirs to delete, and the README says so.
+  class Copies
+    SNAPSHOTS = %w[*.sqlite3].freeze
+    ARCHIVES = %w[diaberry-*.tar.age diaberry-*.tar].freeze
+
+    class << self
+      # These two are where the paths come from, so a test can point them at a
+      # temporary directory. The test environment does it for every test
+      # (`config/environments/test.rb`): its databases live in the same
+      # `storage/` as a developer's own backups, and a suite that erased the
+      # account would otherwise delete them.
+      def snapshots_dir
+        Rails.configuration.x.copies.snapshots_dir || Rails.root.join("storage", "snapshots")
+      end
+
+      def backups_dir
+        Rails.configuration.x.copies.backups_dir ||
+          Rails.root.join(ENV["BACKUP_DIR"].presence || "storage/backups")
+      end
+    end
+
+    def initialize(snapshots: self.class.snapshots_dir, backups: self.class.backups_dir)
+      @places = { snapshots: [ Pathname(snapshots), SNAPSHOTS ], backups: [ Pathname(backups), ARCHIVES ] }
+    end
+
+    # Deletes what it finds and returns what it could not, as short labels
+    # ("backups/diaberry-2026-09-30.tar.age") for the notice to say. A copy that
+    # will not go is reported and never raised: the rest of the erase is done
+    # and the person has to be told, not shown an error page over a half-empty
+    # diary.
+    def remove
+      @places.flat_map do |name, (directory, patterns)|
+        next [ "#{name}/" ] if File.symlink?(directory)
+
+        files(directory, patterns).filter_map { "#{name}/#{it.basename}" unless delete(it) }
+      end
+    end
+
+    private
+
+    def files(directory, patterns)
+      return [] unless directory.directory?
+
+      patterns.flat_map { directory.glob(it) }.uniq.select { !File.symlink?(it) && File.file?(it) }
+    end
+
+    # The file's name and the kind of failure, never anything about what was in
+    # it (SPEC §6.4).
+    def delete(file)
+      File.delete(file)
+      true
+    rescue SystemCallError => e
+      Rails.logger.warn("Copy not removed: #{file.basename} (#{e.class})")
+      false
+    end
+  end
+end

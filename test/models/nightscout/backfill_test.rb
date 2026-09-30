@@ -299,6 +299,46 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
     assert_equal "unauthorized", @connection.reload.status
   end
 
+  # A walk is minutes of waiting on Nightscout, so an erase can land in the
+  # middle of any window. What that window fetched must not be written into the
+  # diary the erase just emptied, and the progress it cleared must stay
+  # cleared (SPEC §6.5).
+  test "an erase that lands while a window is on the wire writes nothing afterwards" do
+    on_the_wire = 0
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return do
+      on_the_wire += 1
+      Account.erase! if on_the_wire == 1
+      { body: [ entry(Time.current - 2.days, 120, "late") ].to_json, headers: json }
+    end
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(
+      body: [ bolus(Time.current - 2.days, 3.0, "late-b") ].to_json, headers: json
+    )
+
+    assert_equal false, Nightscout::Backfill.new(@connection, capabilities: standard, target_days: 90).run
+
+    assert_equal [ 0, 0, 0, 0 ], [ GlucoseReading, Treatment, OnBoardSample, DayStat ].map(&:count)
+    assert_nil Nightscout::Backfill.progress, "a walk that is no longer running must not say it is"
+    assert_equal 0, NightscoutConnection.count
+  end
+
+  test "an erase between two windows stops the walk before it asks for the next" do
+    stub_entries_for_every_window
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    on_board_asked = 0
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return do
+      on_board_asked += 1
+      Account.erase! if on_board_asked == 1
+      { body: "[]", headers: json }
+    end
+
+    assert_equal false, Nightscout::Backfill.new(@connection, capabilities: standard, target_days: 90).run
+
+    assert_equal 1, on_board_asked, "the second window was asked for after the account was gone"
+    assert_equal 1, @entry_requests.size
+    assert_equal 0, GlucoseReading.count
+    assert_nil Nightscout::Backfill.progress
+  end
+
   private
 
   # A well-behaved instance: the general entries endpoint, working filters.

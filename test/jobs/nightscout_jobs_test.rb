@@ -21,6 +21,29 @@ class NightscoutJobsTest < ActiveJob::TestCase
     assert_nothing_raised { BackfillJob.perform_now }
   end
 
+  # The schedule outlives an erase (`config/recurring.yml`), so the next tick of
+  # every job arrives at a diary with no account in it, and none of them may
+  # find something to do there or ask Nightscout for it (SPEC §6.5).
+  test "every scheduled job that arrives after an erase does nothing" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "secret", status: "ok")
+    Account.erase!
+
+    assert_no_enqueued_jobs do
+      SyncNightscoutJob.perform_now("fast")
+      SyncNightscoutJob.perform_now("deep")
+      SyncNightscoutJob.perform_now("chase")
+      BackfillJob.perform_now
+      RecomputeDayStatsJob.perform_now
+      RefileDaysJob.perform_now("2026-08-01T00:00:00Z", "2026-08-02T00:00:00Z")
+      ExperimentVerdictJob.perform_now
+      CleanupJob.perform_now
+    end
+
+    Rails.application.eager_load!
+    assert_equal 0, ApplicationRecord.descendants.reject(&:abstract_class?).sum(&:count)
+    assert_nil Nightscout::Backfill.progress
+  end
+
   test "the backfill job imports through the connection" do
     @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok")
     stub_all(entries: [ { "_id" => "a", "date" => (Time.utc(2026, 8, 18, 12).to_f * 1000).round, "sgv" => 120 } ])

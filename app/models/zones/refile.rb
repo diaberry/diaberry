@@ -46,10 +46,13 @@ module Zones
       @moved = Hash.new(0)
     end
 
-    # Returns the days whose aggregate was rebuilt.
+    # Returns the days whose aggregate was rebuilt. An account erased under it
+    # is a stretch with nothing to file (SPEC §6.5): it stands down between
+    # batches and rebuilds nothing.
     def run
       touched = Set.new
       TABLES.each { |model, column| touched.merge(refile(model, column)) }
+      return Set.new if Account.gone?(@user)
 
       # Every day the stretch reaches, not only those that gained or lost a
       # row: its length and its hour buckets may have changed regardless.
@@ -66,6 +69,8 @@ module Zones
     def refile(model, column)
       days = Set.new
       model.where(column => @from..@to).in_batches(of: BATCH) do |batch|
+        break if Account.gone?(@user)
+
         batch.pluck(:id, column, :day)
              .filter_map { |id, at, day| (wanted = @zones.day_of(at)) == day ? nil : [ id, day, wanted ] }
              .group_by(&:last)

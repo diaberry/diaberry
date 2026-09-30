@@ -1,4 +1,5 @@
 require "test_helper"
+require "tmpdir"
 
 # The one irreversible thing that can be done to the account (SPEC §6.5). What
 # it promises on screen is that Diaberry is empty again, so what is asked here
@@ -40,5 +41,73 @@ class AccountTest < ActiveSupport::TestCase
 
     assert_equal 1, Tag.create!(name: "First").id
     assert_equal 1, User.create!(name: "Someone new", timezone: "UTC").id
+  end
+
+  # The backfill's progress used to be the one thing deleted. The cache also
+  # holds the chase marker, the refiling flag and the upload-failure counts.
+  test "the whole cache goes, not one key of it" do
+    seed_one_of_everything
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY, { state: "running" })
+    Rails.cache.write("something:else", "left over")
+
+    Account.erase!
+
+    assert_nil Rails.cache.read(Nightscout::Backfill::PROGRESS_KEY)
+    assert_nil Rails.cache.read("something:else")
+  end
+
+  # Full copies of the diary are not a delete (SPEC §6.5, §13.3). Both
+  # directories are temporary ones: this deletes files, and the real `storage/`
+  # is not to be pointed at by a test.
+  test "the snapshots and the backup archives on the server go with the account" do
+    seed_one_of_everything
+    Dir.mktmpdir("diaberry-erase") do |root|
+      snapshots = Pathname(root).join("snapshots").tap(&:mkpath)
+      backups = Pathname(root).join("backups").tap(&:mkpath)
+      copies = [ snapshots.join("production.sqlite3"), snapshots.join("production_queue.sqlite3"),
+                 backups.join("diaberry-2026-09-01.tar.age"), backups.join("diaberry-2026-09-02.tar") ]
+      unrelated = [ snapshots.join("README.txt"), backups.join("kept.tar.age"), Pathname(root).join("production.sqlite3") ]
+      (copies + unrelated).each { it.write("x") }
+
+      left = with_copies_in(snapshots: snapshots, backups: backups) { Account.erase! }
+
+      assert_empty left
+      assert_empty copies.select(&:exist?)
+      assert_equal unrelated, unrelated.select(&:exist?), "an unrelated file was taken"
+    end
+  end
+
+  test "a copy that could not be removed is what erase! hands back" do
+    skip "root can delete anything, so nothing here would stay" if Process.uid.zero?
+
+    seed_one_of_everything
+    Dir.mktmpdir("diaberry-erase") do |root|
+      backups = Pathname(root).join("backups").tap(&:mkpath)
+      backups.join("diaberry-2026-09-01.tar.age").write("x")
+      backups.chmod(0o555)
+
+      left = with_copies_in(snapshots: Pathname(root).join("none"), backups: backups) { Account.erase! }
+
+      assert_equal [ "backups/diaberry-2026-09-01.tar.age" ], left
+      assert_equal 0, User.count, "the rows are gone whatever happened to the files"
+    ensure
+      backups.chmod(0o755)
+    end
+  end
+
+  # What a running job asks. Ids start from one again, so the id says nothing:
+  # the account made a moment after an erase has the same one.
+  test "an account made after the erase is not the one a running job was for" do
+    old = create_user
+    assert_not Account.gone?(old)
+
+    Account.erase!
+    assert Account.gone?(old)
+
+    fresh = create_user
+    assert_equal old.id, fresh.id
+    assert Account.gone?(old), "the new account is not the one that job began under"
+    assert_not Account.gone?(fresh)
+    assert_not Account.gone?(nil), "no account was ever asked about, so none is gone"
   end
 end

@@ -101,6 +101,20 @@ module ActiveSupport
       travel_to Time.utc(2026, 8, 19, 15, 30), &block
     end
 
+    # Where `Account.erase!` looks for the snapshots and archives it deletes
+    # (SPEC §6.5). The test environment already points them away from
+    # `storage/`; a test that wants files to delete points them at a directory
+    # of its own, and never at the real one.
+    def with_copies_in(snapshots:, backups:)
+      copies = Rails.configuration.x.copies
+      was = [ copies.snapshots_dir, copies.backups_dir ]
+      copies.snapshots_dir = snapshots
+      copies.backups_dir = backups
+      yield
+    ensure
+      copies.snapshots_dir, copies.backups_dir = was
+    end
+
     # Rake tasks read ENV; tests must put back whatever was there before.
     def with_env(values)
       previous = values.keys.index_with { ENV[it] }
