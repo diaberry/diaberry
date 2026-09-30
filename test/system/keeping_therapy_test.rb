@@ -1072,6 +1072,10 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_equal "0", page.evaluate_script(
       "getComputedStyle(document.querySelector('.th-entry__drop')).opacity"
     )
+    # The sheet is still moving for a moment after a save (it grows and the
+    # page scrolls), and a hover that lands on the old spot does not follow the
+    # entry, so let it stop before pointing at it.
+    settle_motion
     find(".th-entry", text: "Max SMB Basal Minutes").hover
     assert_equal "1", page.evaluate_script(
       "getComputedStyle(document.querySelector('.th-entry__drop')).opacity"
