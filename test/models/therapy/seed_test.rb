@@ -34,7 +34,7 @@ class Therapy::SeedTest < ActiveSupport::TestCase
 
     assert_equal 1.2, sheet.setting("algo/asmax").data
     assert_equal false, sheet.setting("devices/smooth").data
-    assert_equal "Rapid-Acting", sheet.setting("algo/icurve").data
+    assert_equal "Logarithmic", sheet.setting("algo/dcurve").data
     assert_equal 0.35, sheet.setting("algo/wtdd").data
     # Glucose values are stored canonically, in mg/dL (SPEC §4.1).
     assert_equal 110, sheet.setting("algo/smbhightgt").data
@@ -64,14 +64,35 @@ class Therapy::SeedTest < ActiveSupport::TestCase
     assert_equal "own", sheet.setting("algo/asmax").state
   end
 
+  # A release can add a row to a tree. The sheet the user already has must get
+  # it the next time they open Therapy, or it would read "—" and open onto a 404.
+  test "opening the sheet again gives an older sheet the rows it lacks, presets included" do
+    Current.user = create_user(aid_app: "trio")
+    sheet = Therapy::Sheet.current
+    sheet.setting("algo/afsig").destroy!
+    preset = sheet.presets.create!(kind: "adjustment", name: "Sleep")
+    Therapy::Seed.fill_preset(preset)
+    preset.settings.where("key LIKE ?", "%/indef").destroy_all
+    preset.settings.where("key LIKE ?", "%/pct").first.update!(data: 80)
+
+    again = Therapy::Sheet.current
+
+    assert_equal 0.5, again.setting("algo/afsig").data
+    assert_equal "default", again.setting("algo/afsig").state
+    assert_equal true, preset.settings.find_by!("key LIKE ?", "%/indef").data
+    assert preset.settings.find_by!("key LIKE ?", "%/indef").own?
+    assert_equal 80, preset.settings.find_by!("key LIKE ?", "%/pct").data, "what was saved stays"
+    assert_equal 11, preset.settings.count
+  end
+
   test "a row missing from an older sheet is added without disturbing the rest" do
     sheet = Therapy::Sheet.create_for("trio")
     sheet.setting("algo/noisy").destroy!
-    assert_equal 59, sheet.reload.settings.count
+    assert_equal 65, sheet.reload.settings.count
 
     assert_equal 1, Therapy::Seed.fill(sheet)
 
-    assert_equal 60, sheet.reload.settings.count
+    assert_equal 66, sheet.reload.settings.count
     assert_equal 1.3, sheet.setting("algo/noisy").data
   end
 
@@ -81,13 +102,12 @@ class Therapy::SeedTest < ActiveSupport::TestCase
     sheet = Therapy::Sheet.create_for("trio")
     preset = sheet.presets.create!(kind: "adjustment", name: "Sleep")
 
-    assert_equal 6, Therapy::Seed.fill_preset(preset)
+    assert_equal 11, Therapy::Seed.fill_preset(preset)
 
-    assert_equal 6, preset.settings.count
+    assert_equal 11, preset.settings.count
     assert preset.settings.all?(&:own?)
-    assert_equal [ "preset:#{preset.id}/pct", "preset:#{preset.id}/dur",
-                   "preset:#{preset.id}/target", "preset:#{preset.id}/isfcr",
-                   "preset:#{preset.id}/smb", "preset:#{preset.id}/smbmin" ],
+    assert_equal %w[pct isfcr target smb smbfrom smbto smbadv smbmin uammin indef dur]
+                   .map { "preset:#{preset.id}/#{it}" },
                  preset.settings.map(&:key)
     assert_equal 100, preset.settings.first.data
     assert_equal({ "on" => false, "val" => 108 },
@@ -111,11 +131,11 @@ class Therapy::SeedTest < ActiveSupport::TestCase
     sheet = Therapy::Sheet.create_for("trio")
     preset = sheet.presets.create!(kind: "temp_target", name: "Gym")
     Therapy::Seed.fill_preset(preset)
-    assert_equal 62, sheet.reload.settings.count
+    assert_equal 68, sheet.reload.settings.count
 
     preset.destroy!
 
-    assert_equal 60, sheet.reload.settings.count
+    assert_equal 66, sheet.reload.settings.count
     assert_equal 1.2, sheet.setting("algo/asmax").data
   end
 

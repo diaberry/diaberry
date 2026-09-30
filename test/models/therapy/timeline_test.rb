@@ -140,7 +140,7 @@ class Therapy::TimelineTest < ActiveSupport::TestCase
     entry = timeline.days.sole.entries.sole
 
     assert_equal "2 segments changed", entry.delta
-    assert_equal [ "06:00 · 0.90 → 0.85 U/h", "23:00 · 0.80 → 0.75 U/h" ], entry.lines
+    assert_equal [ "06:00 · 0.90 → 0.85 U/hr", "23:00 · 0.80 → 0.75 U/hr" ], entry.lines
   end
 
   test "a schedule that moved in one place says it in the delta and nothing beneath" do

@@ -101,7 +101,7 @@ class Therapy::SettingTest < ActiveSupport::TestCase
 
     row = preset.settings.find { it.key.end_with?("/pct") }.row
 
-    assert_equal "Percentage of insulin needs", row.name
+    assert_equal "Basal Rate Adjustment", row.name
     assert_equal "%", row.unit
   end
 

@@ -70,8 +70,8 @@ class Therapy::TreeTest < ActiveSupport::TestCase
 
   test "Trio's twelve are its devices, its four schedules and its five limits" do
     assert_equal %w[devices/pump devices/cgm devices/insulintype
-                    therapy/targets therapy/basal therapy/cr therapy/isf
-                    therapy/maxbasal therapy/bolus therapy/iob therapy/cob therapy/thresh],
+                    therapy/iob therapy/bolus therapy/maxbasal therapy/cob therapy/thresh
+                    therapy/targets therapy/basal therapy/cr therapy/isf],
                  tree("trio").class_one_rows.map(&:key)
   end
 
@@ -246,7 +246,7 @@ class Therapy::TreeTest < ActiveSupport::TestCase
   test "child rows are the ones that only apply when their toggle is on" do
     assert tree("trio").row("algo/smbhightgt").child?, "High Glucose Target"
     assert tree("trio").row("algo/peakmin").child?, "Insulin Peak Time"
-    assert tree("trio").row("features/maxfat").child?
+    assert tree("trio").row("features/fpdelay").child?, "Fat and Protein Delay"
     assert_not tree("trio").row("algo/smbhigh").child?, "the toggle itself is not a child"
 
     assert tree("androidaps").row("algo/dynaf").child?
@@ -281,19 +281,21 @@ class Therapy::TreeTest < ActiveSupport::TestCase
     end
   end
 
-  test "a Trio adjustment is built with six rows and a temp target with two" do
+  test "a Trio adjustment is built as Trio's form asks it, and a temp target with two" do
     adjustment = tree("trio").preset_template("adjustment")
 
     assert_equal "Adjustment", adjustment.caption
     assert_equal "Adjustment", adjustment.label, "Adjustment, not Override: Trio's own word"
-    assert_equal [ "Percentage of insulin needs", "Duration", "Override target",
-                   "Apply to ISF and CR", "Disable SMBs", "Custom Max SMB minutes" ],
+    assert_equal [ "Basal Rate Adjustment", "Also Inversely Change", "Override Target",
+                   "Disable SMBs", "Disable SMBs From", "Disable SMBs To",
+                   "Override Max SMB Minutes", "SMB Minutes", "UAM Minutes",
+                   "Enable Indefinitely", "Duration" ],
                  adjustment.rows.map(&:name)
 
     temp_target = tree("trio").preset_template("temp_target")
     assert_equal "Temp Target", temp_target.caption
     assert_equal "Temporary Target", temp_target.label
-    assert_equal [ "Target", "Duration" ], temp_target.rows.map(&:name)
+    assert_equal [ "Target Glucose", "Duration" ], temp_target.rows.map(&:name)
   end
 
   test "a Loop preset is built with its three fields" do
@@ -311,14 +313,20 @@ class Therapy::TreeTest < ActiveSupport::TestCase
   end
 
   test "a preset's duration is an enum where the app has an indefinite option" do
-    %w[trio loop].each do |app|
-      kind = app == "trio" ? "adjustment" : "preset"
-      duration = tree(app).preset_template(kind).rows.find { it.id == "dur" }
+    duration = tree("loop").preset_template("preset").rows.find { it.id == "dur" }
 
-      assert_equal "enum", duration.type
-      assert_equal "Indefinite", duration.options.first
-      assert_equal "Indefinite", duration.default
-    end
+    assert_equal "enum", duration.type
+    assert_equal "Indefinite", duration.options.first
+    assert_equal "Indefinite", duration.default
+
+    # Trio asks it as a switch and a length: Enable Indefinitely, and when that
+    # is off, hours and minutes.
+    adjustment = tree("trio").preset_template("adjustment")
+    assert_equal "bool", adjustment.rows.find { it.id == "indef" }.type
+    assert adjustment.rows.find { it.id == "indef" }.default
+    length = adjustment.rows.find { it.id == "dur" }
+    assert_equal "num", length.type
+    assert length.hm?, "read as 1 h 30 m"
 
     # A temp target always ends, so its duration is a number of minutes.
     %w[trio androidaps].each do |app|
