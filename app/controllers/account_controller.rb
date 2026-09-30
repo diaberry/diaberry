@@ -12,15 +12,29 @@ class AccountController < ApplicationController
   def destroy
     return refuse("Type DELETE to confirm.") unless params[:confirm].to_s.strip == CONFIRMATION
 
-    Account.erase!
+    left = Account.erase!
     reset_session
     # You were signed in a moment ago, which is proof enough to walk the wizard
     # again — no SSH round trip to start over (SPEC §6.1).
     allow_setup!
-    redirect_to onboarding_path, notice: "Everything is gone. Diaberry is empty again."
+    redirect_to onboarding_path, **outcome(left)
   end
 
   private
+
+  # "Everything is gone" is said only when nothing is left (SPEC §8.8 item 9).
+  # A copy on the server that would not go is the person's to know about and
+  # to delete, so it is named, as an alert, in place of the claim. Three names
+  # at most: thirty nightly archives would not fit in a flash.
+  def outcome(left)
+    return { notice: "Everything is gone. Diaberry is empty again." } if left.empty?
+
+    names = left.first(3).join(", ")
+    names += " and #{left.size - 3} more" if left.size > 3
+    one = left.size == 1
+    { alert: "Your data is gone, but #{left.size} #{'copy'.pluralize(left.size)} on this server " \
+             "could not be removed (#{names}), so #{one ? 'it is' : 'they are'} yours to delete." }
+  end
 
   def refuse_without_passkey = refuse(passkey_refusal)
 

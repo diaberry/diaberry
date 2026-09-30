@@ -476,6 +476,30 @@ is unreadable — your name, date of birth and Nightscout secret stay encrypted.
 Keep it, and the age private key, somewhere that is neither the server nor the
 backups.
 
+### When you delete your account
+
+Profile → **Delete your account** puts the server back to a fresh install, and
+the copies of your data that sit in its volume go with it: every reading and
+treatment, your Therapy sheet and its history, your experiments, the patterns
+you ignored, your time zones, everything the app cached or queued, and the
+database snapshots and backup archives kept in `storage/snapshots` and in
+`storage/backups` (or wherever `BACKUP_DIR` points). It asks for the word
+`DELETE` and your passkey, it cannot be undone, and nothing on the server is
+kept back to undo it with, so download what you want first. The app stays
+installed and takes this browser straight back to the sign-up. If a copy could
+not be removed, the screen after it says which.
+
+What it cannot reach is yours to delete:
+
+- **Backups you copied off the server.** Whatever `docker cp`, rclone, scp or
+  restic put somewhere else is outside the container. They are encrypted, and
+  they are still your whole history.
+- **The host's own disk.** A snapshot of the machine or of its volume, taken by
+  your provider or your backup software, is not something Diaberry can see.
+- **Logs.** `docker logs diaberry` is kept by Docker on the host, not in the
+  volume. It lists each request with its date and address; what you typed is
+  filtered out, but the lines are not erased.
+
 ---
 
 ## Updating

@@ -1,7 +1,8 @@
 <div class="stack stack-4" id="danger">
   <%= render "shared/section_rule", label: "Danger zone" %>
   <span class="meta">
-    This removes your account and every day of data in it. It cannot be undone.
+    This removes your account and everything in it, and the backup copies kept on this
+    server. It cannot be undone.
   </span>
 
   <div data-controller="dialog">
@@ -26,10 +27,20 @@
                data-webauthn-pending-value="Waiting for your device…">
             <%= form_with url: account_path, method: :delete, class: "stack stack-3 dialog__body",
                   data: { webauthn_target: "form" } do %>
+              <%# What this says is what `Account.erase!` does (SPEC §6.5), and no more: when
+                  the erase learns to take something else with it, this is where it says so.
+                  What sits off the server is not ours to delete, and the last sentence says
+                  that too. %>
               <span class="meta">
-                Your account, your readings, your tags, your questions, your visits and your
-                reports. All of it, for good. Type DELETE to confirm, then your device will ask.
+                Your account, your readings and treatments, your tags, questions, visits and
+                reports, your Therapy sheet and everything you noted on it, your experiments,
+                the patterns you ignored, your time zones, and the backups this server made of
+                them. All of it, for good. A copy you took off this server is yours to
+                delete.
               </span>
+              <%# The offer of a copy of everything before it goes (the .berry file, SPEC §8.8
+                  item 9) belongs here, above the word, once that file exists. %>
+              <span class="meta">Type DELETE to confirm, then your device will ask.</span>
               <%= text_field_tag :confirm, nil, class: "input", placeholder: "DELETE",
                     autocomplete: "off", aria: { label: "Type DELETE" } %>
               <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>

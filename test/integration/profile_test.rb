@@ -1,4 +1,5 @@
 require "test_helper"
+require "tmpdir"
 
 class ProfileTest < ActionDispatch::IntegrationTest
   setup do
@@ -590,6 +591,72 @@ class ProfileTest < ActionDispatch::IntegrationTest
       assert_equal 0, model.count, "#{model.name} should be empty"
     end
     assert_equal 0, ActiveStorage::Blob.count
+  end
+
+  # The dialog is the only place the person is told what goes, so it has to say
+  # what `Account.erase!` does (SPEC §6.5, §8.8 item 9): the things the erase
+  # used to leave behind, and the copies on the server, and the one thing that
+  # is out of its reach.
+  test "the danger zone says what the erase takes, the backups included, and what it cannot" do
+    get profile_path
+
+    words = css_select("#danger").text.squish
+    [ "readings and treatments", "Therapy sheet", "experiments", "patterns you ignored",
+      "time zones", "backups this server made", "for good", "took off this server is yours to delete",
+      "Type DELETE to confirm, then your device will ask." ].each do |phrase|
+      assert_includes words, phrase
+    end
+    assert_includes words, "and the backup copies kept on this server"
+    assert_no_match(/[—–]/, words, "no dashes in copy")
+  end
+
+  test "deleting the account says everything is gone when it is" do
+    delete account_path, params: { confirm: "DELETE", credential: passkey_proof }
+    follow_redirect!
+
+    assert_select ".notice", text: "Everything is gone. Diaberry is empty again."
+    assert_select ".notice--alert", count: 0
+  end
+
+  # A backups directory that is a link is not entered (SPEC §13.3), so what is
+  # in it is left, and the notice must not claim otherwise.
+  test "deleting the account names a copy it could not remove instead of claiming everything is gone" do
+    Dir.mktmpdir("diaberry-notice") do |root|
+      real = Pathname(root).join("real").tap(&:mkpath)
+      linked = Pathname(root).join("backups")
+      linked.make_symlink(real)
+      real.join("diaberry-2026-09-01.tar.age").write("x")
+
+      with_copies_in(snapshots: Pathname(root).join("none"), backups: linked) do
+        delete account_path, params: { confirm: "DELETE", credential: passkey_proof }
+      end
+      follow_redirect!
+
+      assert_equal 0, User.count, "the account is gone whatever happened to the copies"
+      assert_select ".notice--alert", text: "Your data is gone, but 1 copy on this server could not be removed " \
+                                            "(backups/), so it is yours to delete."
+      assert_select ".notice:not(.notice--alert)", count: 0
+      assert real.join("diaberry-2026-09-01.tar.age").exist?
+    end
+  end
+
+  test "the notice names three copies at most, and counts the rest" do
+    skip "root can delete anything, so nothing here would stay" if Process.uid.zero?
+
+    Dir.mktmpdir("diaberry-notice") do |root|
+      backups = Pathname(root).join("backups").tap(&:mkpath)
+      %w[01 02 03 04 05].each { backups.join("diaberry-2026-09-#{it}.tar.age").write("x") }
+      backups.chmod(0o555)
+
+      with_copies_in(snapshots: Pathname(root).join("none"), backups: backups) do
+        delete account_path, params: { confirm: "DELETE", credential: passkey_proof }
+      end
+      follow_redirect!
+
+      assert_select ".notice--alert", text: /5 copies on this server could not be removed \(backups\/diaberry-2026-09-01\.tar\.age, .*02.*, .*03.*and 2 more\), so they are yours to delete\./
+    ensure
+      backups.chmod(0o755)
+    end
   end
 
   test "after deleting, the app is back to onboarding" do

@@ -326,6 +326,7 @@ class ManagingProfileTest < ApplicationSystemTestCase
       click_on "Delete everything"
 
       assert_text "Type 1 Diabetes."
+      assert_text "Everything is gone. Diaberry is empty again."
       assert_equal 0, User.count
       assert_equal 0, GlucoseReading.count
     end
