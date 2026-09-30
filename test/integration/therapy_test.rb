@@ -151,8 +151,8 @@ class TherapyTest < ActionDispatch::IntegrationTest
     get therapy_path
 
     counts = css_select(".th-section__count").map { it.text.strip }
-    assert_equal [ "3 to write down", "9 to write down", "39 to check",
-                   "8 to check", "None yet" ], counts
+    assert_equal [ "3 to write down", "9 to write down", "38 to check",
+                   "15 to check", "None yet" ], counts
     assert_select ".th-section__count--wanted", 2
     assert_select ".th-section__count--quiet", 3
   end
@@ -245,7 +245,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_equal "30 min", values["Max SMB Basal Minutes"]
     assert_equal "20%", values["Max Allowed Glucose Rise for SMB"]
     assert_equal "8.9 mmol/L", values["Half Basal Exercise Target"]
-    assert_equal "Rapid-Acting", values["Insulin curve"]
+    assert_equal "Logarithmic", values["Sigmoid or Logarithmic"]
   end
 
   test "the same sheet in mg/dL reads in mg/dL" do
@@ -295,9 +295,45 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     assert_equal [ "Adjustment · Sleep", "Temp Target · Walk" ],
                  css_select(".th-group__caption").map(&:text)
-    assert_select ".th-section.is-open .th-row", 8
-    assert_equal "100%", row_values["Percentage of insulin needs"]
     assert_select ".th-section__count", text: /None yet/, count: 0
+
+    # Shut until asked for, each saying in a few words what is inside it — so a
+    # list of presets reads without opening one.
+    assert_select ".th-section.is-open .th-row", 0
+    assert_equal [ "100% · Indefinite", "8.0 mmol/L · 1 h" ],
+                 css_select(".th-group__note").map(&:text)
+    # And the ✕ that removes one sits beside its fold, not inside it.
+    assert_select ".th-group__foldrow > a.th-group__fold", 2
+    assert_select ".th-group__foldrow > a.th-group__drop", 2
+
+    # One open at a time, the way the sheet's sections are.
+    get therapy_path(section: "adjust", fold: "preset-#{sheet.presets.first.id}")
+    assert_select ".th-section.is-open .th-row", 11
+    assert_equal "100%", row_values["Basal Rate Adjustment"]
+  end
+
+  # A fold used to shut the moment a row inside it was tapped, because the tap
+  # did not say which fold it came from — and the editor went with it.
+  test "a row inside a fold keeps its fold open through a tap, a cancel and a save" do
+    sign_in_running("trio")
+
+    get therapy_path(section: "algo", fold: "algo/additionals")
+    tap = css_select(".th-row__tap").map { it["href"] }.find { it.include?("mdsm") }
+    assert_includes tap, "fold=algo%2Fadditionals"
+
+    get tap
+    assert_select ".th-open__name", text: "Max Daily Safety Multiplier"
+    assert_select "input[type=hidden][name=fold][value=?]", "algo/additionals"
+    assert_select "a.th-open__cancel[href*='fold=algo%2Fadditionals']", 1
+
+    # And a link that names only the row still opens the group it is in.
+    get therapy_path(section: "algo", open: "algo/mdsm")
+    assert_select ".th-open__name", text: "Max Daily Safety Multiplier"
+
+    patch therapy_setting_path(key: "algo/mdsm"),
+          params: { value: "350", section: "algo", fold: "algo/additionals" }
+    assert_redirected_to therapy_path(length: 14, section: "algo", fold: "algo/additionals")
+    assert_equal 3.5, Therapy::Sheet.current.setting("algo/mdsm").data
   end
 
   # ---- the shell --------------------------------------------------------
@@ -1005,12 +1041,12 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     assert_select ".th-entry__name", text: "Basal Rates"
     assert_select ".th-entry__delta", text: "2 segments changed"
-    assert_equal [ "06:00 · 0.90 → 0.85 U/h", "23:00 · 0.80 → 0.75 U/h" ],
+    assert_equal [ "06:00 · 0.90 → 0.85 U/hr", "23:00 · 0.80 → 0.75 U/hr" ],
                  css_select(".th-entry__line").map(&:text)
 
     @user.update!(clock: "12h")
     get therapy_path
-    assert_equal [ "6:00 am · 0.90 → 0.85 U/h", "11:00 pm · 0.80 → 0.75 U/h" ],
+    assert_equal [ "6:00 am · 0.90 → 0.85 U/hr", "11:00 pm · 0.80 → 0.75 U/hr" ],
                  css_select(".th-entry__line").map(&:text)
     # Nothing stored says any of that.
     assert_nil Therapy::Change.column_names.find { it.include?("delta") }
@@ -1350,17 +1386,18 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     add_preset(kind: "adjustment", name: "Sleep")
 
-    assert_redirected_to therapy_path(length: 14, section: "adjust")
     preset = Therapy::Sheet.current.presets.sole
+    # It has just been named, so it arrives open.
+    assert_redirected_to therapy_path(length: 14, section: "adjust", fold: "preset-#{preset.id}")
     assert_equal "Sleep", preset.name
     assert_equal "adjustment", preset.kind
-    assert_equal 6, preset.settings.count
+    assert_equal 11, preset.settings.count
     assert preset.settings.all?(&:own?), "the user made this object, so it is all theirs"
     assert_equal 100, preset.settings.first.data
 
     follow_redirect!
     assert_select ".th-group__caption", text: "Adjustment · Sleep"
-    assert_select ".th-row__name", text: "Percentage of insulin needs"
+    assert_select ".th-row__name", text: "Basal Rate Adjustment"
     assert_select ".th-row__value", text: "100%"
   end
 
@@ -1411,12 +1448,13 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_select ".th-group__drop", 1
     assert_select ".th-group__confirm", 0
 
-    get therapy_path(section: "adjust", edit: "preset-#{preset.id}")
+    get therapy_path(section: "adjust", fold: "preset-#{preset.id}", edit: "preset-#{preset.id}")
     assert_select ".th-group__drop", 0
     assert_select ".th-group__confirm button", text: "Remove"
+    assert_select ".th-group__confirm a[href*=?]", "fold=preset-#{preset.id}", text: "Cancel"
     assert_select ".th-group__confirm form[action^=?]", therapy_preset_path(preset)
     # Its rows are still there while the question stands.
-    assert_select ".th-row__name", text: "Percentage of insulin needs"
+    assert_select ".th-row__name", text: "Basal Rate Adjustment"
   end
 
   test "removing a preset takes its rows and leaves the rest of the sheet" do
@@ -1433,7 +1471,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_equal [ "Walk" ], sheet.presets.reload.map(&:name)
     assert_equal 0, sheet.settings.where(therapy_preset_id: sleep_preset.id).count
     # And the tree's own rows are untouched.
-    assert_equal 60, sheet.settings.where(therapy_preset_id: nil).count
+    assert_equal 66, sheet.settings.where(therapy_preset_id: nil).count
     assert_equal 1.2, sheet.setting("algo/asmax").data
   end
 
@@ -1445,10 +1483,12 @@ class TherapyTest < ActionDispatch::IntegrationTest
     key = preset.setting_key("pct")
 
     get therapy_path(section: "adjust", open: key)
-    assert_select ".th-open__name", text: "Percentage of insulin needs"
+    assert_select ".th-open__name", text: "Basal Rate Adjustment"
     assert_select ".th-step__input[value=?]", "100"
+    assert_select "input[type=hidden][name=fold][value=?]", "preset-#{preset.id}"
 
-    patch therapy_setting_path(key: key), params: { value: "80", section: "adjust" }
+    patch therapy_setting_path(key: key),
+          params: { value: "80", section: "adjust", fold: "preset-#{preset.id}" }
 
     assert_equal 80, Therapy::Sheet.current.setting(key).data
     follow_redirect!
@@ -1463,9 +1503,57 @@ class TherapyTest < ActionDispatch::IntegrationTest
     get therapy_path(section: "adjust", open: preset.setting_key("target"))
     assert_select ".th-open__boolnum", 1
 
-    get therapy_path(section: "adjust", open: preset.setting_key("dur"))
-    assert_select ".th-open__chips .chip", 6
-    assert_select ".th-open__chips .chip", text: "30 min"
+    # Trio's own four answers, less the one it already has, and no `Other…`
+    # for a list that is the app's to give.
+    get therapy_path(section: "adjust", open: preset.setting_key("isfcr"))
+    assert_select ".th-open__chips .chip", 3
+    assert_select ".th-open__chips .chip", text: "ISF"
+    assert_select ".th-open__chips .chip", text: "Other…", count: 0
+
+    # From and To of a scheduled SMB pause are whole hours, in the reader's clock.
+    get therapy_path(section: "adjust", open: preset.setting_key("smbfrom"))
+    assert_select "select[name=value] option", 24
+    assert_select "select[name=value] option[value='13']", text: "1 pm"
+    @user.update!(clock: "24h")
+    get therapy_path(section: "adjust", open: preset.setting_key("smbfrom"))
+    assert_select "select[name=value] option[value='13']", text: "13:00"
+  end
+
+  test "an adjustment's duration and pause hours save and read the way Trio writes them" do
+    sign_in_running("trio")
+    add_preset(kind: "adjustment", name: "Sleep")
+    preset = Therapy::Sheet.current.presets.sole
+    values = ->(id) { Therapy::Sheet.current.setting(preset.setting_key(id)).data }
+
+    patch therapy_setting_path(key: preset.setting_key("dur")), params: { value: "90", section: "adjust" }
+    patch therapy_setting_path(key: preset.setting_key("smb")),
+          params: { value: "Disable on Schedule", section: "adjust" }
+    patch therapy_setting_path(key: preset.setting_key("smbfrom")), params: { value: "22", section: "adjust" }
+    patch therapy_setting_path(key: preset.setting_key("indef")), params: { value: "", section: "adjust" }
+
+    assert_equal [ 90, "Disable on Schedule", 22 ], [ values.("dur"), values.("smb"), values.("smbfrom") ]
+
+    get therapy_path(section: "adjust", fold: "preset-#{preset.id}", open: preset.setting_key("dur"))
+    assert_select ".th-step__input[value=?][step='5'][min='5'][max='1435']", "90"
+
+    get therapy_path(section: "adjust", fold: "preset-#{preset.id}")
+    assert_equal "1 h 30 m", row_values["Duration"]
+    assert_equal "10 pm", row_values["Disable SMBs From"]
+    assert_equal "Disable on Schedule", row_values["Disable SMBs"]
+    assert_equal "Off", row_values["Enable Indefinitely"]
+  end
+
+  test "a closed list refuses a typed answer, and a bad hour is not saved" do
+    sign_in_running("trio")
+    add_preset(kind: "adjustment", name: "Sleep")
+    preset = Therapy::Sheet.current.presets.sole
+
+    patch therapy_setting_path(key: preset.setting_key("isfcr")),
+          params: { value: "__other__", other: "Everything", section: "adjust" }
+    patch therapy_setting_path(key: preset.setting_key("smbto")), params: { value: "24", section: "adjust" }
+
+    assert_equal "ISF/CR", Therapy::Sheet.current.setting(preset.setting_key("isfcr")).data
+    assert_equal 0, Therapy::Sheet.current.setting(preset.setting_key("smbto")).data
   end
 
   test "the section says None yet until there is one, and then says nothing" do
@@ -1550,7 +1638,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     # The row counts include the six that AndroidAPS's three shipped temp
     # targets bring with them; the gate counts class-one rows and is untouched.
-    { "trio" => [ 12, 60 ], "loop" => [ 13, 17 ], "androidaps" => [ 13, 54 ] }
+    { "trio" => [ 12, 66 ], "loop" => [ 13, 17 ], "androidaps" => [ 13, 54 ] }
       .each do |app, (gate, rows)|
       @user.update!(aid_app: app)
       label = User::AID_LABELS.fetch(app)
@@ -1717,7 +1805,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     sheet.settings.where(state: "blank").update_all(state: "own")
 
     get therapy_path
-    assert_select ".th-section__count", text: "39 to check", count: 1
+    assert_select ".th-section__count", text: "38 to check", count: 1
 
     sheet.update!(started_on: Date.current)
 
@@ -1734,7 +1822,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     get therapy_path(section: "algo")
 
-    assert_select ".th-keep", text: "All 39 match"
+    assert_select ".th-keep", text: "All 38 match"
     # Devices has one defaulted row of four, and at one the link names the row:
     # "Keep Trio's defaults for these 1" is not English, and it left the reader
     # asking which one.
@@ -1760,7 +1848,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     # Every one of them is the user's own now, and none claims a date it does
     # not have: they confirmed these values, they did not change them.
     algo = sheet.settings.where(key: sheet.tree.section("algo").rows.map(&:key))
-    assert_equal 39, algo.own.count
+    assert_equal 38, algo.own.count
     assert_equal 0, algo.on_defaults.count
     assert algo.all? { it.changed_on.nil? }
     # And nothing outside the section moved.
@@ -1777,7 +1865,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     assert_select ".th-keep", 0
     # Algorithm has nothing left to say; Features still stands on its own.
-    assert_equal [ "3 to write down", "9 to write down", "8 to check", "None yet" ],
+    assert_equal [ "3 to write down", "9 to write down", "15 to check", "None yet" ],
                  css_select(".th-section__count").map { it.text.strip }
   end
 
@@ -1812,7 +1900,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     write_down_everything(sheet)
     post start_therapy_path
     sheet.entries.create!(kind: "kept_defaults", setting_key: "algo", setting_name: "Algorithm",
-                          count: 39, changed_on: Date.current)
+                          count: 38, changed_on: Date.current)
 
     get therapy_path(section: "therapy", open: "therapy/iob")
 
@@ -1838,7 +1926,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     post therapy_section_keep_defaults_path("algo")
     assert_equal 1, sheet.entries.count, "only the origin"
     assert_equal 0, sheet.entries.real_changes.count
-    assert_equal 39, sheet.settings.where(key: sheet.tree.section("algo").rows.map(&:key))
+    assert_equal 38, sheet.settings.where(key: sheet.tree.section("algo").rows.map(&:key))
                         .on_defaults.count
   end
 

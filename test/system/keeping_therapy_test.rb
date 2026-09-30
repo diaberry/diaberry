@@ -298,7 +298,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     visit therapy_path(section: "therapy", open: "therapy/maxbasal")
 
     assert_selector ".th-open__was", text: "not written down"
-    assert_selector ".th-open__bounds", text: "Between 0.5 and 30.0 U/h, in steps of 0.5."
+    assert_selector ".th-open__bounds", text: "Between 0.5 and 30.0 U/hr, in steps of 0.5."
   end
 
   # You cannot pick what you already have: the current option is not among the
@@ -370,6 +370,75 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector ".th-row__value", text: "On · 7.5 mmol/L"
     assert_equal({ "on" => true, "val" => 135 },
                  Therapy::Sheet.current.setting(preset.setting_key("target")).data)
+  end
+
+  # Eleven rows a preset and a dozen presets was a page to scroll for the one
+  # wanted. Each is a fold now, shut until asked for, one open at a time.
+  test "presets are shut until asked for, and a row inside one edits and saves in place" do
+    sheet = Therapy::Sheet.current
+    sheet.presets.create!(kind: "adjustment", name: "Sleep", position: 0)
+         .tap { Therapy::Seed.fill_preset(it) }
+    sheet.presets.create!(kind: "temp_target", name: "Walk", position: 1)
+         .tap { Therapy::Seed.fill_preset(it) }
+
+    visit therapy_path(section: "adjust")
+    assert_selector ".th-group__caption", count: 2
+    assert_selector ".th-group__note", text: "100% · Indefinite"
+    assert_no_selector ".th-row"
+
+    find(".th-group__fold", text: /sleep/i).click
+    assert_selector ".th-row", count: 11
+
+    # Opening another shuts the first: never both, or the page is long again.
+    find(".th-group__fold", text: /walk/i).click
+    assert_selector ".th-row", count: 2
+    assert_selector ".th-row__name", text: "Target Glucose"
+
+    find(".th-row__tap", text: "Duration").click
+    find(".th-step__nudge", text: "＋").click
+    click_on "Save"
+
+    assert_selector ".th-row__value", text: "1 h 5 m"
+    assert_selector ".th-row", count: 2, wait: 3
+    assert_selector ".th-group__note", text: "8.0 mmol/L · 1 h 5 m"
+  end
+
+  # A fold used to shut the moment a row inside it was tapped, and took the
+  # editor with it — so nothing under Additionals could be changed.
+  test "a setting inside Additionals opens, saves, and leaves Additionals open" do
+    visit therapy_path(section: "algo")
+    find(".th-group__fold", text: /additionals/i).click
+    find(".th-row__tap", text: "Max Daily Safety Multiplier").click
+
+    assert_selector ".th-open__name", text: "Max Daily Safety Multiplier"
+    find(".th-step__nudge", text: "＋").click
+    click_on "Save"
+
+    assert_selector ".th-row__value", text: "310%"
+    assert_selector ".th-row__name", text: "Current Basal Safety Multiplier"
+    assert_equal 3.1, Therapy::Sheet.current.setting("algo/mdsm").data
+  end
+
+  # The Add Adjustment form's own answers: a list that is Trio's to give, and
+  # the hours of a scheduled pause.
+  test "an adjustment's choice and its pause hours save from the sheet" do
+    preset = Therapy::Sheet.current.presets.create!(kind: "adjustment", name: "Sleep")
+    Therapy::Seed.fill_preset(preset)
+    value = ->(id) { Therapy::Sheet.current.setting(preset.setting_key(id)).data }
+
+    visit therapy_path(section: "adjust", open: preset.setting_key("smb"))
+    assert_selector ".chip", text: "Disable on Schedule"
+    assert_no_selector ".chip", text: "Other…"
+    find(".chip", text: "Disable on Schedule").click
+    click_on "Save"
+    assert_selector ".th-row__value", text: "Disable on Schedule"
+
+    visit therapy_path(section: "adjust", open: preset.setting_key("smbfrom"))
+    find("select[name=value]").select("10 pm")
+    click_on "Save"
+    assert_selector ".th-row__value", text: "10 pm"
+
+    assert_equal [ "Disable on Schedule", 22 ], [ value.("smb"), value.("smbfrom") ]
   end
 
   # Trio's Weighted Average of TDD is a per cent with no switch on it.
@@ -1088,9 +1157,9 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     add_a_preset("Adjustment", "Sleep")
 
     assert_selector ".th-group__caption", text: /\AADJUSTMENT · SLEEP\z/
-    assert_selector ".th-row__name", text: "Percentage of insulin needs"
-    assert_selector ".th-row__name", text: "Custom Max SMB minutes"
-    assert_selector ".th-row", count: 6
+    assert_selector ".th-row__name", text: "Basal Rate Adjustment"
+    assert_selector ".th-row__name", text: "Override Max SMB Minutes"
+    assert_selector ".th-row", count: 11
     assert_no_selector ".th-section__count", text: "None yet"
   end
 
@@ -1109,7 +1178,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector ".th-group__caption", text: /\ATEMP TARGET · WALK\z/
     assert_selector ".th-row", count: 2
     assert_selector ".th-row__value", text: "8.0 mmol/L"
-    assert_selector ".th-row__value", text: "60 min"
+    assert_selector ".th-row__value", text: "1 h"
   end
 
   test "cancelling the add flow leaves nothing behind" do
@@ -1156,7 +1225,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   test "removing a preset asks first, and the rows below do not move" do
     visit therapy_path(section: "adjust")
     add_a_preset("Adjustment", "Sleep")
-    assert_selector ".th-row", count: 6
+    assert_selector ".th-row", count: 11
 
     # Measured from the group's own top, not the viewport's: clicking scrolls
     # the ✕ into view, and a viewport-relative reading then calls a few pixels
@@ -1202,16 +1271,16 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     visit therapy_path(section: "adjust")
     add_a_preset("Adjustment", "Sleep")
 
-    find(".th-row__tap", text: "Percentage of insulin needs").click
+    find(".th-row__tap", text: "Basal Rate Adjustment").click
 
-    assert_selector ".th-open__name", text: "Percentage of insulin needs"
+    assert_selector ".th-open__name", text: "Basal Rate Adjustment"
     assert_selector ".th-open__was", text: "100%"
     find(".th-step__input").set("80")
     click_on "Save and monitor it"
 
     assert_selector ".th-row__value", text: "80%"
     within(".th-log") do
-      assert_selector ".th-entry__name", text: "Percentage of insulin needs"
+      assert_selector ".th-entry__name", text: "Basal Rate Adjustment"
       assert_selector ".th-entry__delta", text: "100 → 80%"
     end
   end
@@ -1261,15 +1330,15 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   test "keeping a section's defaults confirms them all in one tap" do
     visit therapy_path(section: "algo")
 
-    assert_selector ".th-section__count", text: "39 to check"
-    click_on "All 39 match"
+    assert_selector ".th-section__count", text: "38 to check"
+    click_on "All 38 match"
 
     assert_no_selector ".th-keep"
     # The rows are the user's own now, so they read at full strength — the
-    # twenty-five on screen, and the fourteen inside the closed fold too.
+    # twenty-five on screen, and the thirteen inside the closed fold too.
     assert_selector ".th-row__value--own", count: 25
     assert_no_selector ".th-row__value--default"
-    assert_equal 39, Therapy::Sheet.current.settings
+    assert_equal 38, Therapy::Sheet.current.settings
                        .where(key: Therapy::Tree.for("trio").section("algo").rows.map(&:key))
                        .own.count
     # And nothing in the log: everything settled before the start is what the
@@ -1315,7 +1384,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   # confirmed on the way there (2026-09-10).
   test "a section confirmed before the start is part of the origin's one line" do
     visit therapy_path(section: "algo")
-    click_on "All 39 match"
+    click_on "All 38 match"
     assert_no_selector ".th-keep"
 
     sheet = Therapy::Sheet.current
