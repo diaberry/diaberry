@@ -6,9 +6,12 @@ module Export
   # `units` is blank on a temp basal and `rate_u_per_h` on a dose, so summing
   # `units` is the bolus total and nothing else. `profile_basal` is a kind
   # nothing writes (SPEC §3.5), so it is not here; treatments.csv lists it.
+  #
+  # No `label`: from a loop it is the event type ("Correction Bolus", "Temp
+  # Basal"), which `type` already says, and the complete log keeps it.
   class Insulin < Sheet
     NAME = "insulin.csv".freeze
-    COLUMNS = %w[ date time type units rate_u_per_h duration_min automatic label
+    COLUMNS = %w[ date time type units rate_u_per_h duration_min automatic
                   timezone utc ].freeze
     CURSOR = [ :day, :occurred_at, :id ].freeze
 
@@ -23,7 +26,7 @@ module Export
       date, time, timezone, utc = @moment.at(row.occurred_at)
       dose = row.bolus?
       [ date, time, row.kind, (row.insulin if dose), (row.rate unless dose),
-        row.duration_min, row.automatic, label(row), timezone, utc ]
+        row.duration_min, row.automatic, timezone, utc ]
     end
   end
 end

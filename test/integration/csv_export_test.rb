@@ -10,7 +10,7 @@ class CsvExportTest < ActionDispatch::IntegrationTest
     "readings.csv" => "date,time,glucose,unit,timezone,utc",
     "treatments.csv" => "date,time,kind,label,insulin,carbs,rate,duration_min,automatic," \
                         "percentage,target_low,target_high,unit,timeshift_min,indefinite,timezone,utc",
-    "insulin.csv" => "date,time,type,units,rate_u_per_h,duration_min,automatic,label,timezone,utc",
+    "insulin.csv" => "date,time,type,units,rate_u_per_h,duration_min,automatic,timezone,utc",
     "carbs.csv" => "date,time,grams,kind,timezone,utc"
   }.freeze
 
@@ -90,7 +90,7 @@ class CsvExportTest < ActionDispatch::IntegrationTest
 
     # Doses and temp basals: a Meal Bolus once, with its units and not its grams.
     assert_equal %w[ bolus bolus smb temp_basal ], insulin.map { it["type"] }
-    assert_equal [ "Meal Bolus", "Correction Bolus", "SMB", "Temp Basal" ], insulin.map { it["label"] }
+    assert_equal %w[ 07:30 12:00 12:05 13:00 ], insulin.map { it["time"] }
     assert_equal [ "6", "1.5", "0.3", nil ], insulin.map { it["units"] }
     assert_equal [ nil, nil, nil, "1.2" ], insulin.map { it["rate_u_per_h"] }
     assert_equal [ nil, nil, nil, "30" ], insulin.map { it["duration_min"] }
@@ -127,13 +127,17 @@ class CsvExportTest < ActionDispatch::IntegrationTest
     assert_in_delta DayStat.sum(:carbs_g), grams, 0.0001
   end
 
-  # A carb entry has no name of its own: the label kept is the app's event type,
-  # the same words on every row, so it is left out of the file (treatments.csv keeps it).
-  test "carbs.csv carries no label, because a carb entry has none of its own" do
+  # The label kept is the app's event type: "Carb Correction" on every carb entry
+  # from Trio, "Correction Bolus" or "Temp Basal" on its doses. `kind` and `type`
+  # already say that, so the two slices leave it out and the complete log keeps it.
+  test "only the complete log carries a label" do
     treat("carbs", Time.utc(2026, 8, 20, 10), carbs: 15.0, label: "Carb Correction")
+    treat("bolus", Time.utc(2026, 8, 20, 11), insulin: 2.0, label: "Correction Bolus")
 
     assert_equal %w[ date time grams kind timezone utc ], sheet("carbs.csv").first.keys
-    assert_equal "Carb Correction", sheet("treatments.csv").first["label"], "the complete log still has it"
+    assert_equal %w[ date time type units rate_u_per_h duration_min automatic timezone utc ],
+                 sheet("insulin.csv").first.keys
+    assert_equal [ "Carb Correction", "Correction Bolus" ], sheet("treatments.csv").map { it["label"] }
   end
 
   test "the README says how smb and automatic are decided, with the limit the code uses" do
@@ -188,9 +192,7 @@ class CsvExportTest < ActionDispatch::IntegrationTest
     end
 
     expected = labels.map { |label| label.match?(/\A[=+\-@\t\r]/) ? "'#{label}" : label }
-    %w[ treatments.csv insulin.csv ].each do |name|
-      assert_equal expected, sheet(name).map { it["label"] }, name
-    end
+    assert_equal expected, sheet("treatments.csv").map { it["label"] }
 
     # A negative number is a number, not text: no apostrophe in front of it.
     assert_equal [ "-60" ], sheet("treatments.csv").map { it["timeshift_min"] }.uniq
@@ -205,9 +207,7 @@ class CsvExportTest < ActionDispatch::IntegrationTest
     sent.each_with_index { |label, i| treat("bolus", at + i.minutes, insulin: 1.0, carbs: 10.0, label: label) }
 
     expected = [ "Sleep", "Pre-meal", "Run", "Oslo", "Fr\u00FChst\u00FCck \u00D8", "\u65E5\u672C\u8A9E" ]
-    %w[ treatments.csv insulin.csv ].each do |name|
-      assert_equal expected, sheet(name).map { it["label"] }, name
-    end
+    assert_equal expected, sheet("treatments.csv").map { it["label"] }
     assert_equal sent.first, Treatment.order(:occurred_at).first.label, "the app keeps the name it was sent"
   end
 
@@ -217,10 +217,10 @@ class CsvExportTest < ActionDispatch::IntegrationTest
     treat("bolus", Time.utc(2026, 8, 20, 8), insulin: 2.0, carbs: 20.0, label: "Recent")
     treat("bolus", Time.utc(2026, 2, 1, 8), insulin: 3.0, carbs: 30.0, label: "Old")
 
-    %w[ treatments.csv insulin.csv ].each do |name|
-      assert_equal [ "Recent" ], sheet(name, span: "14").map { it["label"] }, "#{name}, 14 days"
-      assert_equal %w[ Old Recent ], sheet(name, span: "all").map { it["label"] }, "#{name}, everything"
-    end
+    assert_equal [ "Recent" ], sheet("treatments.csv", span: "14").map { it["label"] }, "treatments.csv, 14 days"
+    assert_equal %w[ Old Recent ], sheet("treatments.csv", span: "all").map { it["label"] }, "treatments.csv, everything"
+    assert_equal %w[ 2 ], sheet("insulin.csv", span: "14").map { it["units"] }, "insulin.csv, 14 days"
+    assert_equal %w[ 3 2 ], sheet("insulin.csv", span: "all").map { it["units"] }, "insulin.csv, everything"
     assert_equal %w[ 20 ], sheet("carbs.csv", span: "14").map { it["grams"] }, "carbs.csv, 14 days"
     assert_equal %w[ 30 20 ], sheet("carbs.csv", span: "all").map { it["grams"] }, "carbs.csv, everything"
     assert_equal 24, sheet("readings.csv", span: "14").length
@@ -250,7 +250,7 @@ class CsvExportRepeatedHourTest < ActionDispatch::IntegrationTest
                            source_uid: "t#{i}" } ])
     end
 
-    { "readings.csv" => 5, "treatments.csv" => 16, "insulin.csv" => 9, "carbs.csv" => 5 }.each do |name, utc_at|
+    { "readings.csv" => 5, "treatments.csv" => 16, "insulin.csv" => 8, "carbs.csv" => 5 }.each do |name, utc_at|
       rows = CSV.parse(csv_export(name, span: "all"), headers: false, row_sep: "\n").drop(1)
 
       assert_equal [ [ "2026-10-25", "01:30" ] ] * 2, rows.map { it.first(2) }, name

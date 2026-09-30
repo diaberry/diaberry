@@ -80,7 +80,6 @@ module Export
         rate_u_per_h   A temp basal's rate, in U/h. Empty on a dose.
         duration_min   How long it ran, in minutes, when that is known.
         automatic      true when the loop did it, false when a person did.
-        label          What the loop or a note called it. Free text.
         timezone       The clock that date and time are written in.
         utc            The exact moment.
         This is events, not daily totals. Daily basal is worked out from your
@@ -104,7 +103,7 @@ module Export
 
         Text and spreadsheets
         ---------------------
-        Labels are plain text. Any picture in a name is left out, so a preset
+        Only treatments.csv has a label column. Labels are plain text. Any picture in a name is left out, so a preset
         that the phone shows with a moon in front of Sleep reads Sleep here.
         Accents and other alphabets are kept. The files are UTF-8 with no byte
         order mark. If accents look wrong in Excel on Windows, import the file
