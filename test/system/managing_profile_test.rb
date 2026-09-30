@@ -345,8 +345,8 @@ class ManagingProfileTest < ApplicationSystemTestCase
       assert_text "Want a copy first?"
 
       button = "dialog[open] form[action*='/export/berry'] button"
-      find(button, text: "Download a full copy").click
-      assert_selector "#{button}:not([disabled])", text: "Download a full copy", wait: 8
+      find(button, text: "Download a full backup").click
+      assert_selector "#{button}:not([disabled])", text: "Download a full backup", wait: 8
       assert_no_text "Waiting for your device"
 
       assert_selector "dialog[open] .dialog__head span", text: "Delete everything?"

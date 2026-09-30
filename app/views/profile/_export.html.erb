@@ -16,7 +16,7 @@
       Drawn in the same outline they read as one row of eight choices, and on a
       phone nobody could tell which of them fetched the file.
 
-      The chips are the CSV files' alone. The full copy is always everything,
+      The chips are the CSV files' alone. The full backup is always everything,
       because a report redraws from the readings and a short span would bring
       it back hollow (SPEC §8.12); its path carries the span only so a refused
       download comes back to the chip that was picked. %>
@@ -32,7 +32,7 @@
 
   <div class="row row-wrap export__downloads">
     <% { "CSV files" => csv_export_path(span: export_span),
-         "a full copy" => berry_export_path(span: export_span) }.each do |label, path| %>
+         "a full backup" => berry_export_path(span: export_span) }.each do |label, path| %>
       <%= render "profile/download", label: label, path: path %>
     <% end %>
   </div>

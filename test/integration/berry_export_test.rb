@@ -79,13 +79,13 @@ class BerryExportTest < ActionDispatch::IntegrationTest
   # Nobody knows what a .berry is, so the button does not say it: it is a full
   # copy, beside the CSV files where the JSON download used to be, with no
   # sentence to explain it.
-  test "the profile offers a full copy beside the CSV files, and no JSON" do
+  test "the profile offers a full backup beside the CSV files, and no JSON" do
     get profile_path
 
     assert_select ".export__downloads form[action=?]", csv_export_path(span: "90"), count: 1
     assert_select ".export__downloads form[action=?]", berry_export_path(span: "90"), count: 1
     assert_select ".export__downloads button", text: /Download CSV files/
-    assert_select ".export__downloads button", text: /Download a full copy/
+    assert_select ".export__downloads button", text: /Download a full backup/
     words = css_select("turbo-frame#export").map(&:text).join(" ")
     assert_no_match(/berry|JSON/i, words, "people have no idea what a .berry is, and the JSON is gone")
   end

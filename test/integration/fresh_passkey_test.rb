@@ -46,7 +46,7 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
   end
 
   # One sentence under the row both downloads sit in, whichever was pressed.
-  test "a refused full copy is said under the same buttons, on the chip that was picked" do
+  test "a refused full backup is said under the same buttons, on the chip that was picked" do
     post berry_export_path(span: "30"), params: { credential: stranger_assertion }
     assert_redirected_to profile_path(span: "30", anchor: "export")
     follow_redirect!

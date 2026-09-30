@@ -620,11 +620,11 @@ class ProfileTest < ActionDispatch::IntegrationTest
   # The one screen where someone is leaving is where they are offered everything
   # first (SPEC §8.8 item 9). It is a form of its own, above the word, because
   # HTML has no form within a form.
-  test "the delete dialog offers a full copy first, above the word to type" do
+  test "the delete dialog offers a full backup first, above the word to type" do
     get profile_path
 
     assert_select "#danger dialog form[action=?]", berry_export_path(from: "danger"), count: 1
-    assert_select "#danger dialog button", text: /Download a full copy/
+    assert_select "#danger dialog button", text: /Download a full backup/
     assert_select "#danger dialog form form", count: 0
     assert_select "#danger dialog form[action=?] input[name=confirm]", account_path, count: 1
 
