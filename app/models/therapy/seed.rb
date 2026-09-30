@@ -20,6 +20,33 @@ module Therapy
 
         Setting.insert_all!(rows.map { attributes_for(sheet, it) })
         rows.length
+      rescue ActiveRecord::RecordNotUnique
+        0
+      end
+
+      # `fill`, and the same for every preset the user has made: a row added to
+      # a preset template (Trio's Adjustment grew from six rows to eleven) has
+      # to reach the presets already saved, or their sheet would show a row
+      # with nothing behind it. Run on every visit to the sheet, because a tree
+      # can gain a row in any release and no migration should be needed for
+      # that to be safe.
+      def top_up(sheet)
+        fill(sheet) + sheet.presets.sum { top_up_preset(it) }
+      end
+
+      def top_up_preset(preset)
+        template = preset.template
+        return 0 if template.nil?
+
+        existing = preset.settings.pluck(:key).to_set
+        rows = template.rows.reject { existing.include?(preset.setting_key(it.id)) }
+        return 0 if rows.empty?
+
+        Setting.insert_all!(rows.map { own_attributes_for(preset, it) })
+        rows.length
+      rescue ActiveRecord::RecordNotUnique
+        # Two requests arriving together; the unique index has settled it.
+        0
       end
 
       # The presets the app itself ships, created **once**, with the sheet

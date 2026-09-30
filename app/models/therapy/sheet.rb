@@ -26,7 +26,13 @@ module Therapy
       app = user&.aid_app
       return nil if app.blank?
 
-      find_by(aid_app: app) || create_for(app)
+      sheet = find_by(aid_app: app)
+      return create_for(app) if sheet.nil?
+
+      # A release can add a row to the tree; the sheet the user already has must
+      # get it, or the row would read "—" and open onto a 404 (§8.11.1).
+      Seed.top_up(sheet)
+      sheet
     end
 
     def self.create_for(app)
