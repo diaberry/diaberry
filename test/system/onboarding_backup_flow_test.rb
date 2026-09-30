@@ -1,0 +1,95 @@
+require "application_system_test_case"
+
+# Moving house in a browser (SPEC §8.1, §8.12.5): the link on the welcome screen,
+# a real file chosen with a real file field, the receipt, the two questions that
+# are still asked, the passkey, and the setup screen that watches the history
+# come across.
+class OnboardingBackupFlowTest < ApplicationSystemTestCase
+  include ActiveJob::TestHelper
+
+  MADE = Time.utc(2026, 9, 30, 12)
+
+  setup do
+    build_a_small_diary
+    @path = Rails.root.join("tmp", "system-backup-#{SecureRandom.hex(4)}.berry").to_s
+    File.binwrite(@path, berry_source(written_berry_lines(now: MADE)).string)
+    erase_everything
+  end
+
+  teardown { FileUtils.rm_f(@path) }
+
+  test "a backup chosen on a fresh install brings the diary back, and the app is still asked" do
+    with_virtual_authenticator do
+      visit onboarding_path
+      click_on "I already have a backup file"
+
+      assert_selector "h1", text: "Choose your backup file."
+      # The field is hidden behind its label, as the photo's is.
+      attach_file "onboarding[berry]", @path, make_visible: true
+
+      assert_selector "h1", text: "Your backup is ready."
+      assert_text "Mia Molvik"
+      assert_text "2 readings, 1 treatment"
+      click_on "Use this file"
+
+      # Not asked again: the name, the photo, the dates, the units, the range.
+      # Asked as always: what this server's doors are for.
+      assert_selector "h1", text: "How do you take your insulin?"
+      find(".choice", text: "A looping app runs my insulin").click
+      assert_selector "h1", text: "Which AID app you use right now?"
+      find(".choice", text: "Trio").click
+      assert_selector "h1", text: "Connect Trio."
+      click_on "Continue"
+
+      assert_selector "h1", text: "One last thing: a way back in."
+      click_on "Create account with a passkey"
+
+      assert_text "Bringing your history across."
+      perform_enqueued_jobs(only: BerryRestoreJob)
+
+      assert_text "Still waiting on Trio.", wait: 10
+      click_on "Enter Diaberry"
+
+      assert_current_path root_path
+      user = User.sole_user
+      assert_equal "Mia Molvik", user.name
+      assert_equal "trio", user.aid_app
+      assert_equal 2, GlucoseReading.count
+      assert_equal [ "Sick" ], Tag.pluck(:name)
+    end
+  end
+
+  test "something that is not a backup is refused where it was chosen, in words" do
+    Tempfile.create([ "notes", ".txt" ]) do |notes|
+      notes.write("date,time,glucose\n2026-09-01,07:30,6.7\n")
+      notes.flush
+
+      visit onboarding_path(step: "berry")
+      attach_file "onboarding[berry]", notes.path, make_visible: true
+
+      assert_text "That is not a Diaberry backup file."
+      assert_selector "h1", text: "Choose your backup file."
+      assert_no_selector "input[type=submit][value='Use this file']"
+      assert_equal 0, ActiveStorage::Blob.count
+    end
+  end
+
+  test "on a phone the way in is where a thumb finds it, and nothing runs off the screen" do
+    resize_to PHONE
+    visit onboarding_path
+
+    assert_selector "a", text: "I already have a backup file"
+    assert_no_horizontal_scroll
+
+    click_on "I already have a backup file"
+    attach_file "onboarding[berry]", @path, make_visible: true
+    assert_selector "h1", text: "Your backup is ready."
+    assert_no_horizontal_scroll
+  end
+
+  private
+
+  def assert_no_horizontal_scroll
+    assert_not page.evaluate_script("document.documentElement.scrollWidth > window.innerWidth"), "the page scrolls sideways"
+  end
+end

@@ -9,6 +9,7 @@ Rails.application.routes.draw do
     post :enter
     post :recheck
     post :new_password
+    post :restore_again
   end
 
   resource :session, only: [ :new, :create, :destroy ] do

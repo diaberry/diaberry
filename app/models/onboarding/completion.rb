@@ -12,6 +12,10 @@ module Onboarding
     WRONG_ADDRESS = "Diaberry was set up for a different address than the one in your browser, " \
                     "so a passkey cannot be made here. Open it at the address it was set up for."
 
+    # The staged file is unattached until the restore has used it, and the nightly
+    # sweep removes such files after a day; a wizard left open that long finds it gone.
+    BACKUP_GONE = "The backup file is no longer here. Go back and choose it again."
+
     def initialize(state, credential:, challenge:, user_agent: nil)
       @state = state
       @credential = credential
@@ -22,6 +26,9 @@ module Onboarding
     def run
       return Result.new(error: "Diaberry already has an account.") if User.exists?
       return Result.new(error: "That did not complete. Try again.") if @credential.nil? || @challenge.blank?
+
+      backup = @state.berry_blob
+      return Result.new(error: BACKUP_GONE) if @state.berry_staged? && backup.nil?
 
       @credential.verify(@challenge)
 
@@ -37,7 +44,15 @@ module Onboarding
         Tag.seed_library!
       end
 
-      start_the_import(user)
+      # With a backup the history is the file, and the restore asks for the
+      # Nightscout walk itself when it has finished, reaching as far back as
+      # the file's last reading: two walks would race, and the wizard's depth
+      # is a guess the file knows better than (T12).
+      if backup
+        Berry::Restore.enqueue(backup)
+      else
+        start_the_import(user)
+      end
       Result.new(user: user, passkey: passkey)
     # The origin failing is not the person's doing and trying again cannot
     # mend it: the browser is on an address other than the one Diaberry was

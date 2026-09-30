@@ -504,8 +504,15 @@ address and secret. After moving to a new server you pick your app and connect
 again, point Trio, Loop or AndroidAPS and any follower apps at the new address,
 and make follower links again.
 
-**Taking a `.berry` into Diaberry** has no screen yet. What exists is for the
-operator, over SSH. `bin/rails berry:check FILE=diaberry-2026-09-30.berry` (prefix
+**Taking a `.berry` into a new Diaberry** is a link on the first screen of the
+sign-up, *I already have a backup file*. Choose the file and it is read before
+anything is kept; if it is whole, the sign-up shows what is in it, leaves out the
+questions the file already answers (your name, dates, units, range and time zone)
+and the history, and still asks the two that belong to the new server: which app
+you use and how it connects. Then it puts everything back while it shows you how
+far it has got. Doing the same to a Diaberry you already use, from the profile, is
+not built yet. For the operator, over SSH:
+`bin/rails berry:check FILE=diaberry-2026-09-30.berry` (prefix
 it with `docker exec diaberry` in a container) says what is in a file and whether
 Diaberry would take it, and changes nothing; it is how to tell that a file
 survived the download. `bin/rails berry:restore FILE=…` takes it into the account

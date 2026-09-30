@@ -19,6 +19,12 @@ class OnboardingController < ApplicationController
              if: -> { params.dig(:onboarding, :photo).present? },
              with: -> { head :too_many_requests }
 
+  # A backup is read end to end before it is kept, so it is the dearer upload,
+  # and it has a bucket of its own: choosing a photo must not use up its tries.
+  rate_limit to: 6, within: 1.minute, name: "backup",
+             if: -> { params.dig(:onboarding, :berry).present? },
+             with: -> { head :too_many_requests }
+
   def show
     @step = requested_step
     # Where the ring travels from, and nothing to travel when the step has not
@@ -29,7 +35,7 @@ class OnboardingController < ApplicationController
     @arrived_from = session[:onboarding_drawn]
     session[:onboarding_drawn] = @step
     mint_upload_credential if @step == "connect" && @state.default_mode?
-    @outcome = Onboarding::SetupOutcome.for(Current.user, started_at: setup_started_at) if @step == "setup"
+    @outcome = Onboarding::SetupOutcome.for(Current.user, started_at: setup_started_at, can_retry: restore_blob.present?) if @step == "setup"
   end
 
   # The frame on the connect step. Says the same thing until an upload lands,
@@ -41,7 +47,7 @@ class OnboardingController < ApplicationController
 
   # The frame on the setup screen, polled every three seconds.
   def setup_progress
-    outcome = Onboarding::SetupOutcome.for(Current.user, started_at: setup_started_at)
+    outcome = Onboarding::SetupOutcome.for(Current.user, started_at: setup_started_at, can_retry: restore_blob.present?)
     finish_setup! if outcome.enter?
 
     render partial: "onboarding/setup_progress", locals: { outcome: outcome }
@@ -58,6 +64,15 @@ class OnboardingController < ApplicationController
   # gives the phone another fair go rather than staying stuck on its verdict.
   def recheck
     session[:setup_restarted_at] = Time.current.iso8601
+    redirect_to onboarding_path(step: "setup")
+  end
+
+  # "Try again", from a setup screen whose restore did not finish. The staged
+  # file is still where it was left, and what the restore wrote is replaced and
+  # what it added is skipped where it is there, so running it again is safe.
+  def restore_again
+    blob = restore_blob
+    Berry::Restore.enqueue(blob) if blob
     redirect_to onboarding_path(step: "setup")
   end
 
@@ -79,6 +94,12 @@ class OnboardingController < ApplicationController
     # minted and everything it let in. Before an account exists nothing else
     # could have written those rows (SPEC §3.13).
     Beacon::PendingCredential.discard! if @step == "welcome"
+    # Nor does it keep a backup chosen earlier: the big button is the path
+    # without one, and the link beside it is the way back to the path with.
+    # Asked of the address and not of `@step`, which falls back to the welcome
+    # for any step it does not know, and the Create button posts to one
+    # (`step=done`): it is not starting over.
+    @state.forget_berry! if params[:step] == "welcome" && @state.berry_staged?
 
     case params[:action_name]
     when "back"     then redirect_to_step(@state.previous_step(@step))
@@ -125,6 +146,7 @@ class OnboardingController < ApplicationController
   end
 
   MISSING = {
+    "berry" => "Choose your backup file first.",
     "name" => "A name, so your reports have one on them.",
     "connect" => "Paste the address of your Nightscout site.",
     "treatment" => "Pick the one that describes you.",
@@ -197,6 +219,7 @@ class OnboardingController < ApplicationController
   def apply_step
     ok =
       case @step
+      when "berry"      then attach_berry
       when "name"       then apply_name
       when "photo"      then attach_photo
       when "treatment"  then apply_choice(:treatment, %w[aid mdi])
@@ -366,6 +389,29 @@ class OnboardingController < ApplicationController
     false
   end
 
+  # A backup chosen on the welcome screen's link (SPEC §8.12.5). It is read end
+  # to end *before* it is kept, so a file that is refused never lands on the
+  # disk as a blob, and what is kept is known to be whole. The reasons are the
+  # check's own sentences, which name a kind of record and a line and never
+  # anything the file said. A second choice replaces the first; a refused one
+  # leaves the first where it was.
+  def attach_berry
+    file = field(:berry)
+    return true if file.blank?
+    return refuse_photo(Berry::Refused.new(:not_a_berry).message) unless file.respond_to?(:tempfile)
+
+    summary = Berry::Check.call(file.tempfile)
+    @state.berry_blob&.purge_later
+    file.tempfile.rewind
+    blob = ActiveStorage::Blob.create_and_upload!(io: file.tempfile, filename: "diaberry.berry",
+                                                  content_type: "application/octet-stream", identify: false)
+    @state.stage_berry(blob, summary)
+    true
+  rescue Berry::Refused => refused
+    Rails.logger.info("Backup refused at the wizard: #{refused.where}")
+    refuse_photo(refused.message)
+  end
+
   def apply_dob
     return true unless params[:onboarding]&.key?(:dob_day)
 
@@ -513,11 +559,16 @@ class OnboardingController < ApplicationController
                                                 user_agent: request.user_agent).run
 
     if result.ok?
+      restore = @state.berry_signed_id if @state.berry_staged?
       Onboarding::State.clear(session)
       # The plaintext existed only here, and its job is done: the account owns
       # the credential now (SPEC §3.13).
       session.delete(:upload_password)
       sign_in(result.user, passkey: result.passkey)
+      # After the sign-in, which starts the session afresh: the setup screen
+      # may have to try the restore again, and by then the wizard's state is
+      # gone. This is all it needs to find the file.
+      session[:berry_restore] = restore if restore
       redirect_to onboarding_path(step: "setup")
     else
       flash.now[:alert] = result.error
@@ -530,6 +581,20 @@ class OnboardingController < ApplicationController
 
   def load_state
     @state = Onboarding::State.load(session)
+    return unless @state.berry_staged? && @state.berry_blob.nil?
+
+    # The file is gone (the nightly sweep takes unattached ones after a day), so
+    # the wizard is what it would be had none been chosen.
+    @state.forget_berry!
+    @state.save(session)
+  end
+
+  # The staged file the setup screen may have to restore again.
+  def restore_blob
+    return nil if session[:berry_restore].blank?
+    ActiveStorage::Blob.find_signed(session[:berry_restore])
+  rescue ActiveSupport::MessageVerifier::InvalidSignature
+    nil
   end
 
   # Onboarding is unreachable the moment an account exists (SPEC §6.1) — except
@@ -563,7 +628,7 @@ class OnboardingController < ApplicationController
   SETUP_SURFACES = %w[setup import].freeze
 
   def setup_surface?
-    return true if %w[setup_progress enter recheck new_password first_reading].include?(action_name)
+    return true if %w[setup_progress enter recheck new_password first_reading restore_again].include?(action_name)
 
     SETUP_SURFACES.include?(params[:step].to_s)
   end

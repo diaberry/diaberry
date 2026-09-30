@@ -113,6 +113,15 @@ module ActiveSupport
       user
     end
 
+    # The account and everything in it gone, as `Account.erase!` leaves it, with
+    # the copies it would remove on the volume sandboxed so that a test never
+    # touches the real ones.
+    def erase_everything
+      Dir.mktmpdir do |dir|
+        with_copies_in(snapshots: Pathname(dir).join("snapshots"), backups: Pathname(dir).join("backups")) { Account.erase! }
+      end
+    end
+
     # What the writer makes of the current diary, as the lines it writes.
     def written_berry_lines(user = User.sole_user, now: Time.current)
       io = StringIO.new

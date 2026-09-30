@@ -84,6 +84,10 @@ module Onboarding
       title: "What is your range?",
       blurb: "The numbers your nurse told you to stay between. You can change them later."
     },
+    "berry" => {
+      title: "Choose your backup file.",
+      blurb: "It is the file you saved with Download a full backup. Everything you wrote in Diaberry comes back with it."
+    },
     "account" => {
       title: "One last thing: a way back in.",
       blurb: "A passkey is how you open Diaberry again, on this device and on the next one."
@@ -113,8 +117,18 @@ module Onboarding
     blurb: "We will not touch a thing in there. Diaberry will just read your Nightscout as follower. And you can directly connect your AID app later."
   }.freeze
 
-  # The connect step is the one whose words depend on the path taken.
+  # With a backup chosen the step is no longer a question but a receipt, and
+  # says what is still to be answered: the app and the connection belong to this
+  # Diaberry and not to the file (SPEC §8.12.4).
+  BACKUP_CHOSEN = {
+    title: "Your backup is ready.",
+    blurb: "This is what is in it. You will still choose your app and connect it, because that belongs to this Diaberry and not to the file."
+  }.freeze
+
+  # The connect step is the one whose words depend on the path taken, and the
+  # backup step the other.
   def self.copy_for(step, state)
+    return (state.berry_staged? ? BACKUP_CHOSEN : COPY.fetch("berry")) if step == "berry"
     return COPY.fetch(step, { title: "", blurb: "" }) unless step == "connect"
     return SIDECAR_CONNECT unless state.default_mode?
 

@@ -6,9 +6,21 @@ module Berry
   #
   # `counts` has every type of the format, zeros included, in file order, and
   # `skipped` is how many records the file had that this Diaberry does not know.
-  Summary = Data.define(:format, :app, :made_at, :schema, :counts, :skipped,
-                        :first_reading_at, :last_reading_at, :profile, :home) do
+  class Summary < Data.define(:format, :app, :made_at, :schema, :counts, :skipped,
+                              :first_reading_at, :last_reading_at, :profile, :home)
+    # The things a person would recognise in it, and what each is called.
+    HIGHLIGHTS = { "reading" => "reading", "treatment" => "treatment", "appointment" => "visit",
+                   "report" => "report", "experiment" => "experiment", "therapy_change" => "Therapy change" }.freeze
+
     def readings = counts.fetch("reading", 0)
+
+    # "612,000 readings", "41 Therapy changes": only what there is any of.
+    def highlights
+      HIGHLIGHTS.filter_map do |type, noun|
+        count = counts.fetch(type, 0)
+        "#{ActiveSupport::NumberHelper.number_to_delimited(count)} #{noun.pluralize(count)}" if count.positive?
+      end
+    end
 
     def records = counts.values.sum
 

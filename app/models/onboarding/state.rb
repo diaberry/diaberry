@@ -4,10 +4,19 @@ module Onboarding
   class State
     SESSION_KEY = "onboarding".freeze
 
-    # Sixteen steps; a person sees eleven to fifteen of them, depending on the
-    # path they take (SPEC §8.1).
-    STEPS = %w[welcome intro treatment mdi aid connect nsq import
+    # Seventeen steps; a person sees eleven to fifteen of them, depending on the
+    # path they take (SPEC §8.1). `berry` is the one that is not on anybody's
+    # path until they ask for it from the welcome screen: it is where a backup
+    # file is chosen, and with one staged it stands in for the eight steps that
+    # ask what the file already says.
+    STEPS = %w[welcome berry intro treatment mdi aid connect nsq import
                name photo dob diagnosed units target account setup].freeze
+
+    # What a staged file answers for the person, and so what is not asked again:
+    # the history import too, because the file is the history (SPEC §8.1).
+    # Never the treatment, the app or the connection: those describe this
+    # server's doors and not the diary, and a file never fills them in (B7).
+    ANSWERED_BY_A_BACKUP = %w[intro nsq import name photo dob diagnosed units target].freeze
 
     # The steps that carry a question; the progress ring counts these.
     FIRST_QUESTION = "treatment".freeze
@@ -23,7 +32,7 @@ module Onboarding
       name photo_signed_id dob_day dob_month dob_year dx_day dx_month dx_year
       units clock low_mgdl high_mgdl nightscout_url nightscout_secret nightscout_auth_kind
       nightscout_status nightscout_empty nightscout_timezone timezone webauthn_id
-      home_zone home_city
+      home_zone home_city berry_signed_id berry_summary
     ].freeze
 
     attr_accessor(*ATTRIBUTES)
@@ -145,6 +154,58 @@ module Onboarding
       nil
     end
 
+    # ---- a backup file, chosen on the welcome screen's link (SPEC §8.12.5) -----
+    #
+    # Held as a signed id and a small summary, never the file or a list of
+    # anything: this is a cookie (T10). The summary is what `Berry::Check` made.
+
+    def berry_staged? = berry_signed_id.present? && berry_summary.is_a?(Hash)
+
+    def berry_blob
+      return nil if berry_signed_id.blank?
+      ActiveStorage::Blob.find_signed(berry_signed_id)
+    rescue ActiveSupport::MessageVerifier::InvalidSignature
+      nil
+    end
+
+    def berry = (Berry::Summary.from_h(berry_summary) if berry_staged?)
+
+    # The file's answers become this wizard's, so `Completion` makes the account
+    # from them unchanged and nothing in the file is asked a second time. Not
+    # the app, the mode or the connection (B7).
+    def stage_berry(blob, summary)
+      self.berry_signed_id = blob.signed_id
+      self.berry_summary = summary.to_h
+      profile = summary.profile
+
+      self.name = profile["name"]
+      self.dob_year, self.dob_month, self.dob_day = date_parts(profile["date_of_birth"])
+      self.dx_year, self.dx_month, self.dx_day = date_parts(profile["diagnosed_on"])
+      self.units = profile["units"]
+      self.clock = profile["clock"]
+      self.low_mgdl = profile["low_mgdl"]
+      self.high_mgdl = profile["high_mgdl"]
+
+      # The home wins over the browser's zone, as the units screen's answer does.
+      self.home_zone = profile["timezone"]
+      named = summary.home if summary.home && summary.home["zone"] == profile["timezone"]
+      self.home_city = Zones::Places.city_for(profile["timezone"], named&.fetch("city"))
+    end
+
+    # Nothing of the file is kept, the answers it gave included: what the wizard
+    # is left with is what a person who never chose one would have.
+    def forget_berry!
+      berry_blob&.purge_later
+      self.berry_signed_id = self.berry_summary = nil
+      self.name = self.dob_year = self.dob_month = self.dob_day = nil
+      self.dx_year = self.dx_month = self.dx_day = nil
+      self.clock = self.home_zone = self.home_city = nil
+      self.units = Glucose::Units::MMOL
+      self.low_mgdl = 70.0
+      self.high_mgdl = 180.0
+      @visible_steps = nil
+    end
+
     # ---- step machinery ----------------------------------------------------
 
     def step_index(step) = STEPS.index(step) || 0
@@ -190,6 +251,7 @@ module Onboarding
       when "nsq" then ns_used.present?
       when "import" then import_range == "none" ||
                           (import_range.present? && nightscout_credentials?)
+      when "berry" then berry_staged?
       when "name" then name.present?
       # The two dates are asked for, not demanded: a report prints "Not given"
       # where one is missing, and the profile takes it later. A required field
@@ -207,6 +269,10 @@ module Onboarding
       # Pens ends the wizard: everything past its own step is unreachable.
       return true if pens? && STEPS.index(step) > STEPS.index("mdi")
       return true if !pens? && step == "mdi"
+
+      # A backup answers most of the questions, and is the history.
+      return true if berry_staged? && ANSWERED_BY_A_BACKUP.include?(step)
+      return !berry_staged? if step == "berry"
 
       case step
       when "nsq" then !default_mode?
@@ -232,5 +298,11 @@ module Onboarding
     end
 
     def real_zone(zone) = (zone if zone.present? && ActiveSupport::TimeZone[zone.to_s] && zone.to_s.include?("/"))
+
+    private
+
+    # Year, month and day as the wizard keeps a date: the strings of its three
+    # fields, none when there is no date.
+    def date_parts(date) = date ? [ date.year.to_s, date.month.to_s, date.day.to_s ] : [ nil, nil, nil ]
   end
 end

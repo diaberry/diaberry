@@ -1,8 +1,13 @@
 <div class="onboard__foot">
   <% if %w[welcome intro].include?(step) %>
     <% if step == "welcome" %>
-      <%= button_to "Set up Diaberry", onboarding_path(step: "welcome"), method: :patch,
-            class: "pill pill--primary" %>
+      <div class="onboard__welcome-actions">
+        <%= button_to "Set up Diaberry", onboarding_path(step: "welcome"), method: :patch,
+              class: "pill pill--primary" %>
+        <%# Quiet, under the big button: most people have no file, and the ones
+            who do are the ones moving house (SPEC §8.12.5). %>
+        <%= link_to "I already have a backup file", onboarding_path(step: "berry"), class: "link-button" %>
+      </div>
     <% else %>
       <%= link_to "Skip", onboarding_path(step: state.next_step("intro")), class: "link-button" %>
     <% end %>
@@ -30,6 +35,12 @@
 
       <% if step == "account" %>
         <%= render "onboarding/create_button", state: state %>
+      <%# Nothing to continue with until a file is chosen: choosing is the
+          step, and the file's own receipt is what Continue then confirms. %>
+      <% elsif step == "berry" && !state.berry_staged? %>
+      <% elsif step == "berry" %>
+        <%= submit_tag "Use this file", form: "onboarding-step", class: "pill pill--primary",
+              data: { disable_with: "Use this file" } %>
       <%# The choice steps advance on the pick itself, and the setup screen
           hands over on its own. %>
       <% elsif !%w[treatment mdi aid setup].include?(step) %>

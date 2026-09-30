@@ -46,6 +46,22 @@ module Onboarding
     FIRST_READING = 52
     HISTORY = 86
 
+    # Bringing a backup across (SPEC §8.12.5): what each phase of the restore
+    # says, and where on the bar it sits. The long one, the readings, carries
+    # most of the bar and moves with the rows actually written; the rest are
+    # short, and sit where they are until they are done.
+    RESTORE_SAYS = {
+      "checking" => "Reading your backup.",
+      "writing" => "Putting back what you wrote.",
+      "filing" => "Bringing your readings across.",
+      "refiling" => "Sorting your days by your time zones.",
+      "totals" => "Adding up your days.",
+      "finishing" => "Nearly there."
+    }.freeze
+    RESTORE_FROM = { "checking" => 4, "writing" => 10, "filing" => 12, "refiling" => 84,
+                     "totals" => 86, "finishing" => 98 }.freeze
+    RESTORE_SPAN = { "filing" => 70, "totals" => 12 }.freeze
+
     Outcome = Struct.new(:outcome, :percent, :title, :sub, :note, :actions,
                          :bar_visible, :desaturate, :enter, keyword_init: true) do
       def enter? = enter
@@ -54,7 +70,18 @@ module Onboarding
     Action = Struct.new(:label, :path, :method, :primary, keyword_init: true)
 
     class << self
-      def for(user, started_at: user.created_at, now: Time.current)
+      # `can_retry` is whether the staged file is still there to try again with.
+      def for(user, started_at: user.created_at, now: Time.current, can_retry: true)
+        restore = Berry::Restore.progress
+        return restoring(restore, now) if Berry::Restore.running?
+        return restore_failed(restore, can_retry) if restore && restore[:state] == "failed"
+
+        # The clocks below count from when the account was made. After a restore
+        # that was minutes ago, and everything is quiet only because the
+        # Nightscout walk it asked for has not written its first line: counting
+        # from the moment the restore finished gives that line its fair minute.
+        started_at = [ started_at, Time.zone.at(restore[:at]) ].max if restore && restore[:state] == "done"
+
         backfill = Nightscout::Backfill.progress
         importing = import_wanted?(user, backfill)
         heard = heard_something?(user, backfill)
@@ -76,6 +103,55 @@ module Onboarding
       end
 
       private
+
+      # Real progress, from a restore that is actually moving. The bar is the
+      # rows written while they are being written, and the days added up while
+      # they are; when nothing has been heard for a minute it is taken away
+      # rather than left running over a restore that has stopped.
+      def restoring(restore, now)
+        phase = restore[:phase].to_s
+        return restore_slow if now.to_f - restore[:at] > SLOW_FOR
+
+        share = restore[:total].to_i.positive? ? [ restore[:done].to_f / restore[:total], 1.0 ].min : 0.0
+        percent = (RESTORE_FROM.fetch(phase, 4) + RESTORE_SPAN.fetch(phase, 0) * share).round
+
+        Outcome.new(
+          outcome: "restoring", percent: percent, bar_visible: true, desaturate: false,
+          title: "Bringing your history across.",
+          sub: RESTORE_SAYS.fetch(phase, RESTORE_SAYS["checking"]),
+          note: nil, actions: [], enter: false
+        )
+      end
+
+      # The restore carries on behind whoever goes in, and the days appear as
+      # they land, so this is the same offer `import-slow` makes.
+      def restore_slow
+        Outcome.new(
+          outcome: "restore-slow", percent: 34, bar_visible: false, desaturate: true,
+          title: "Your history is taking a while.",
+          sub: "Years of readings take a few minutes to put back.",
+          note: "Nothing is lost by going in. It carries on behind you, and the days appear as they land.",
+          actions: [ Action.new(label: "Enter Diaberry", path: "/onboarding/enter",
+                                method: :post, primary: true) ]
+        )
+      end
+
+      # What went wrong is in the restore's own words (no value from the file,
+      # ever). Running it again is safe because what it wrote is replaced and
+      # what it added is skipped where it is there.
+      def restore_failed(restore, can_retry)
+        actions = []
+        actions << Action.new(label: "Try again", path: "/onboarding/restore_again", method: :post, primary: true) if can_retry
+        actions << Action.new(label: "Go in without history", path: "/onboarding/enter", method: :post)
+
+        Outcome.new(
+          outcome: "restore-failed", percent: 34, bar_visible: false, desaturate: true,
+          title: "Your history did not come across.",
+          sub: restore[:message].presence || I18n.t("berry.restore.failed"),
+          note: "Nothing you had is lost. Try again, or go in now.",
+          actions: actions
+        )
+      end
 
       # "Something has actually arrived", which is a different event on each
       # path: in Default an upload landing, in Sidecar the walk finding a day.

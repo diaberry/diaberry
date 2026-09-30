@@ -1,0 +1,47 @@
+<%# A backup chosen on the welcome screen's link (SPEC §8.12.5). Two states of
+    one step: the file to choose, and what was found in the one that was.
+    Choosing is the upload, as the photo's is, and there is no `accept` on the
+    field: an extension with no registered type can grey the file out on an
+    iPhone, so the check is what refuses a wrong file, in words. %>
+<% summary = state.berry %>
+<div class="stack stack-4">
+  <% if summary %>
+    <div class="stack stack-2">
+      <%# Whose it is, so that the wrong person's file is seen before it is used. %>
+      <span class="onboard__backup-who"><%= summary.profile["name"] %></span>
+      <span class="onboard__photo-note">
+        <% if summary.span %>
+          Readings from <%= I18n.l(summary.span.first, format: "%-d %b %Y") %> to <%= I18n.l(summary.span.last, format: "%-d %b %Y") %>.
+        <% else %>
+          No readings in it.
+        <% end %>
+      </span>
+      <% if summary.highlights.any? %>
+        <span class="onboard__photo-note"><%= summary.highlights.to_sentence(last_word_connector: " and ").upcase_first %>.</span>
+      <% end %>
+      <% if summary.made_at %>
+        <span class="meta">Made on <%= I18n.l(summary.made_at.to_date, format: "%-d %b %Y") %>.</span>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%# multipart: file_field_tag is not the builder's own field, so the form
+      does not work out for itself that it is carrying a file. %>
+  <%= form_with url: onboarding_path(step: "berry", action_name: "stay"), method: :patch,
+        html: { multipart: true }, data: { controller: "auto-submit" } do %>
+    <%# The one thing to do here until a file is chosen, and a second thought after. %>
+    <label class="<%= summary ? "pill" : "pill pill--primary" %>">
+      <%= summary ? "Choose another" : "Choose the file" %>
+      <%= file_field_tag "onboarding[berry]", class: "visually-hidden",
+            data: { action: "change->auto-submit#submit" } %>
+    </label>
+  <% end %>
+  <% unless summary %>
+    <span class="meta">A large file takes a moment to check.</span>
+  <% end %>
+</div>
+
+<%# Continue posts this one, through the form attribute on the button. With a
+    block so it closes (see the photo step). %>
+<%= form_with url: onboarding_path(step: "berry"), method: :patch,
+      id: "onboarding-step", class: "onboard__empty-form" do %><% end %>

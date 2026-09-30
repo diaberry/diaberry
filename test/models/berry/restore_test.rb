@@ -8,12 +8,6 @@ class Berry::RestoreTest < ActiveSupport::TestCase
 
   MADE = Time.utc(2026, 9, 30, 12)
 
-  def erase_everything
-    Dir.mktmpdir do |dir|
-      with_copies_in(snapshots: Pathname(dir).join("snapshots"), backups: Pathname(dir).join("backups")) { Account.erase! }
-    end
-  end
-
   # A new Diaberry, made the way onboarding makes one, that is nothing like the
   # one the file came from: another name, unit, range, zone and app.
   def a_new_account(**overrides)

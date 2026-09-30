@@ -61,6 +61,17 @@ module Berry
 
       def clear_progress = Rails.cache.delete(PROGRESS_KEY)
 
+      # Asks for a restore of a staged file. The progress says it is running
+      # *now*, before any worker has picked the job up: a screen that looked in
+      # the seconds between would find nothing to report and describe something
+      # else (SPEC §8.1). If no worker ever does, it stops being running after
+      # `STALLED_AFTER` like any other restore that has gone quiet.
+      def enqueue(blob)
+        Rails.cache.write(PROGRESS_KEY, { state: "running", phase: "checking", done: 0, total: 0, at: Time.current.to_f },
+                          expires_in: PROGRESS_TTL)
+        BerryRestoreJob.perform_later(blob)
+      end
+
       # Says why, in a sentence for a person. `error` is a `Refused`, or nothing
       # for a restore that stopped for a reason of its own.
       def fail!(error = nil)
