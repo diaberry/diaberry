@@ -49,11 +49,17 @@
       </div>
     <% end %>
   </div>
-  <span class="meta">
-    The CSV download is a zip of spreadsheets: your readings, treatments, carbs
-    and insulin, in <%= unit_label %>. The JSON is everything else too
-    (treatments, tags, questions, visits and reports). Neither one carries your
-    passkeys.
-  </span>
+  <%# One line a sentence: run together they were a single long paragraph. %>
+  <div class="stack stack-2">
+    <span class="meta">
+      The CSV download is a zip of spreadsheets: your readings, treatments, carbs
+      and insulin, in <%= unit_label %>.
+    </span>
+    <span class="meta">
+      The JSON is everything else too (treatments, tags, questions, visits and
+      reports).
+    </span>
+    <span class="meta">Neither one carries your passkeys.</span>
+  </div>
 </div>
 <% end %>
