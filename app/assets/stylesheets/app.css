@@ -2963,7 +2963,7 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 }
 .install-banner__row{display:flex;align-items:flex-start;gap:var(--space-3)}
 .install-banner__copy{flex:1;display:flex;flex-direction:column;gap:2px;padding-top:2px}
-.install-banner__title{font-size:var(--fs-15);font-weight:var(--fw-semibold);color:var(--ink-800)}
+.install-banner__title{font-size:var(--fs-15);font-weight:var(--fw-regular);color:var(--ink-800)}
 .install-banner__note{font-size:var(--fs-13);color:var(--ink-500);text-wrap:pretty}
 .install-banner__close-form{display:contents}
 /* A square box, not padding around a glyph: `\2715` is wider than it is tall,
@@ -2984,7 +2984,7 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
   background:var(--tint-cool);border-radius:var(--radius-card);padding:20px 22px;
 }
 .install-section__row{display:flex;align-items:center;gap:var(--space-4)}
-.install-section__title{font-size:var(--fs-16);font-weight:var(--fw-semibold);color:var(--ink-800)}
+.install-section__title{font-size:var(--fs-16);font-weight:var(--fw-regular);color:var(--ink-800)}
 .install-section .install-prompt__cta{align-self:auto;padding:10px 20px}
 
 /* ---- the dialog both of them open ---- */
@@ -2993,7 +2993,7 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 .install-dialog__head{
   display:flex;flex-direction:column;align-items:center;gap:18px;padding:32px 32px 8px;
 }
-.install-dialog__title{font-size:var(--fs-20);font-weight:var(--fw-semibold);color:var(--ink-800)}
+.install-dialog__title{font-size:var(--fs-20);font-weight:var(--fw-regular);color:var(--ink-800)}
 .install-platform{display:flex;flex-direction:column;align-items:center;gap:18px;width:100%}
 .install-platform__tabs{
   display:flex;background:var(--tint-cool);border-radius:var(--radius-pill);
