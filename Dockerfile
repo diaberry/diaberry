@@ -30,6 +30,15 @@ ENV RAILS_ENV="production" \
     BUNDLE_WITHOUT="development" \
     LD_PRELOAD="/usr/local/lib/libjemalloc.so"
 
+# Thruster fronts Puma, and by default gives a client 30 seconds to send a request
+# and 30 to be answered. A backup is read whole inside one request (SPEC §8.12.5),
+# and a 70 MB one sent at 12 Mbit/s was cut off at exactly 30 seconds with a 502.
+# Ten minutes covers a slow line. Nothing else holds a connection that long: this
+# instance has one person, and the wizard's gate and the passkey stand in front of
+# every other way to send it a body.
+ENV HTTP_READ_TIMEOUT="600" \
+    HTTP_WRITE_TIMEOUT="600"
+
 # Throw-away build stage to reduce size of final image
 FROM base AS build
 

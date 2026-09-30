@@ -161,8 +161,12 @@ bundle install
 export SECRET_KEY_BASE=$(openssl rand -hex 64)   # keep a copy off this machine
 RAILS_ENV=production bin/rails db:prepare assets:precompile
 RAILS_ENV=production SOLID_QUEUE_IN_PUMA=true APP_ORIGIN=https://your.domain \
-  bin/thrust bin/rails server
+  HTTP_READ_TIMEOUT=600 HTTP_WRITE_TIMEOUT=600 bin/thrust bin/rails server
 ```
+
+The two timeouts are for backups. A backup is read whole inside one request, and
+Thruster's default of 30 seconds to send it and 30 to be answered cut off a 70 MB
+file sent at 12 Mbit/s. The Docker image already sets them.
 
 The wizard is gated here too, so print the link before you open the app:
 
@@ -185,6 +189,8 @@ WorkingDirectory=/srv/diaberry
 Environment=RAILS_ENV=production
 Environment=SOLID_QUEUE_IN_PUMA=true
 Environment=APP_ORIGIN=https://diaberry.example.com
+Environment=HTTP_READ_TIMEOUT=600
+Environment=HTTP_WRITE_TIMEOUT=600
 EnvironmentFile=/srv/diaberry/.env      # SECRET_KEY_BASE lives here, mode 0600
 ExecStart=/srv/diaberry/bin/thrust /srv/diaberry/bin/rails server
 Restart=on-failure
@@ -199,10 +205,15 @@ location / {
   proxy_set_header Host $host;
   proxy_set_header X-Forwarded-Proto https;
   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  client_max_body_size 600m;
+  proxy_read_timeout 600s;
+  proxy_send_timeout 600s;
 }
 ```
 
-`config.assume_ssl` is on, so the proxy must set `X-Forwarded-Proto`.
+`config.assume_ssl` is on, so the proxy must set `X-Forwarded-Proto`. The last
+three lines are for photos and backups: nginx refuses any upload over 1 MB unless
+told otherwise, and gives up on a slow one after a minute.
 
 ---
 
@@ -504,31 +515,51 @@ address and secret. After moving to a new server you pick your app and connect
 again, point Trio, Loop or AndroidAPS and any follower apps at the new address,
 and make follower links again.
 
-**Taking a `.berry` into a new Diaberry** is a link on the first screen of the
-sign-up, *Import from backup*. Choose the file and it is read before
-anything is kept; if it is whole, the sign-up shows what is in it, leaves out the
-questions the file already answers (your name, dates, units, range and time zone)
-and the history, and still asks the two that belong to the new server: which app
-you use and how it connects. Then it puts everything back while it shows you how
-far it has got. A Diaberry you already use can take one too: **Profile → Import from
+### Moving house
+
+To move a diary to a new server, or from your own Diaberry to a hosted one (or
+back):
+
+1. On the old Diaberry, Profile → Export my data → **Download a full backup**.
+   Keep the file somewhere safe: anyone who holds it can read your diary.
+2. Set up the new Diaberry and open its sign-up link. On the first screen choose
+   **Import from backup** and pick the file. It is read before anything is kept,
+   and you are shown what is in it: whose it is, the days its readings cover, and
+   how many readings, visits, reports and experiments.
+3. The sign-up leaves out what the file already answers (your name, dates,
+   units, range and time zone) and the history. It still asks which app you use
+   and how it connects, because those belong to the new server and not to the
+   file, and it makes a new passkey.
+4. The last screen shows the history coming across. Five years of data takes
+   about a minute and a half.
+5. Point Trio, Loop or AndroidAPS at the new address, and make follower links
+   again. Neither is in the file.
+
+A Diaberry you already use can take a backup too: **Profile → Import from
 backup**. It replaces your details, photo, tags, questions, visits, reports,
-experiments, ignored patterns, time zones and Therapy sheets with the backup's, and
-keeps every reading already there. Because that is a lot to replace, it reads the
-file first, tells you what is in it, and asks you to type `REPLACE` and confirm with
-your device before it does anything. For the operator, over SSH:
-`bin/rails berry:check FILE=diaberry-2026-09-30.berry` (prefix
-it with `docker exec diaberry` in a container) says what is in a file and whether
-Diaberry would take it, and changes nothing; it is how to tell that a file
-survived the download. `bin/rails berry:restore FILE=…` takes it into the account
-there is, which has to exist first (finish the setup, then restore; in production
-add `CONFIRM=1`, because it replaces what you wrote). Your details, photo, time
-zones, tags, questions, visits, reports, experiments, ignored patterns and Therapy
-sheets become the file's. **No reading, treatment or loop number is ever deleted:**
-the file's are added beside what is already there, and anything the server already
-had keeps its place, so data that arrived before the restore is neither lost nor
-doubled. It can be run again if it stops. Your app, how it connects, your passkeys
-and your follower links are not touched. Five years of data takes about a minute and
-a half.
+experiments, ignored patterns, time zones and Therapy sheets with the backup's.
+Because that is a lot to replace, it reads the file first, tells you what is in
+it, and asks you to type `REPLACE` and confirm with your device before it does
+anything.
+
+**No reading, treatment or loop number is ever deleted by an import.** The
+backup's are added beside what is already there, and anything the server already
+had keeps its place, so data that arrived before the import is neither lost nor
+doubled. If an import stops halfway, it can be run again and finishes.
+
+**A large backup needs room to travel.** A five-year backup is about 30 MB, and
+it is read whole, so the connection has to stay open while it is sent and
+checked. The Docker image allows ten minutes for that. Behind your own proxy or
+without Docker, see the timeouts in *Without Docker* above.
+
+For the operator, over SSH (prefix with `docker exec diaberry` in a container):
+
+- `bin/rails berry:check FILE=diaberry-2026-09-30.berry` says what is in a file
+  and whether Diaberry would take it, and changes nothing. It is how to tell that
+  a file survived the download.
+- `bin/rails berry:restore FILE=…` takes a file into the account there is, which
+  has to exist first (finish the setup, then restore; in production add
+  `CONFIRM=1`, because it replaces what you wrote).
 
 ### When you delete your account
 

@@ -78,3 +78,25 @@ Nothing else in this release needs anything from you. The Patterns tab rebuilds
 itself from data you already have: the card, the days behind each pattern and
 the eight new rules all read what is on disk, and experiments start empty
 because an experiment is a change you decide to make.
+
+## Installs updating to the full backup
+
+**There is nothing to run.** No migration, no new table, nothing to back-fill.
+
+**The JSON download is gone.** Profile → Export my data now has *Download CSV
+files* and *Download a full backup*. The backup holds everything the JSON held
+and all it left out (Therapy, experiments, the loop's own numbers with their
+IDs, the ignored patterns, the reports' questions), as one file that a new
+Diaberry can take in: on the first sign-up screen (*Import from backup*), or
+from Profile → *Import from backup* on one you already use. Anything you wrote
+to read the old JSON needs to read the CSV files instead, or the backup's
+lines (README, *Taking your data with you*).
+
+**The image now waits ten minutes for a large upload.** A backup is read whole
+inside one request, and Thruster's default of 30 seconds cut off a 70 MB file
+sent over an ordinary home line. The updater pulls the new image, which sets
+`HTTP_READ_TIMEOUT` and `HTTP_WRITE_TIMEOUT` itself. **If you run without Docker,
+or behind your own proxy, set them too:** the unit file or command line for
+Thruster, and for nginx `client_max_body_size 600m;` with 600 s timeouts
+(README, *Without Docker*). nginx refuses anything over 1 MB by default, photos
+included.
