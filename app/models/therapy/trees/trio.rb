@@ -87,12 +87,19 @@ module Therapy
 
         group "Super Micro Bolus (SMB)" do
           bool :smbalways, "Enable SMB Always", default: false
-          bool :smbcob, "Enable SMB With COB", default: false
-          bool :smbtt, "Enable SMB With Temptarget", default: false
-          bool :smbcarbs, "Enable SMB After Carbs", default: false
-          bool :smbhigh, "Enable SMB With High Glucose", default: false
-          num :smbhightgt, "High Glucose Target", unit: "@g", min: 70, max: 200,
-              default: 110, child: true
+          # The four ways of enabling SMBs short of always are on Trio's screen
+          # only while Always is off.
+          bool :smbcob, "Enable SMB With COB", default: false,
+               shown_when: { smbalways: false }
+          bool :smbtt, "Enable SMB With Temptarget", default: false,
+               shown_when: { smbalways: false }
+          bool :smbcarbs, "Enable SMB After Carbs", default: false,
+               shown_when: { smbalways: false }
+          # One row with the number inside it, as Trio draws it: a switch and
+          # the glucose it waits for.
+          boolnum :smbhigh, "Enable SMB With High Glucose", unit: "@g", min: 70, max: 200,
+                  default: { "on" => false, "val" => 110 },
+                  shown_when: { smbalways: false }
           bool :smbhtt, "Allow SMB With High Temptarget", default: false
           bool :uam, "Enable UAM", default: false
           num :smbmin, "Max SMB Basal Minutes", unit: "min", dec: 0, step: 5, min: 15,
@@ -106,19 +113,21 @@ module Therapy
         group "Dynamic Settings" do
           bool :disf, "Dynamic ISF", default: false
           enum :dcurve, "Sigmoid or Logarithmic", options: %w[Logarithmic Sigmoid],
-               default: "Logarithmic", child: true, closed: true
-          # Trio shows one of the two factors, whichever curve is picked; the
-          # sheet has no way to hide a row on another, so both are here, each
-          # named the way Trio names it.
+               default: "Logarithmic", child: true, closed: true,
+               shown_when: { disf: true }
+          # Trio shows one of the two factors, whichever curve is picked, and
+          # neither while Dynamic ISF is off. Each is named the way Trio names it.
           num :af, "Adjustment Factor", unit: "%", scale: 100, dec: 0, step: 0.05, min: 0.3,
-              max: 3, default: 0.8, child: true
+              max: 3, default: 0.8, child: true,
+              shown_when: { disf: true, dcurve: "Logarithmic" }
           num :afsig, "Sigmoid Adjustment Factor", unit: "%", scale: 100, dec: 0,
-              step: 0.05, min: 0.1, max: 2, default: 0.5, child: true
+              step: 0.05, min: 0.1, max: 2, default: 0.5, child: true,
+              shown_when: { disf: true, dcurve: "Sigmoid" }
           # A plain per cent in Trio, with no switch: an earlier sheet gave it
           # one that the phone does not have.
           num :wtdd, "Weighted Average of TDD", unit: "%", scale: 100, dec: 0, step: 0.05,
-              min: 0.05, max: 1, default: 0.35
-          bool :adjbasal, "Adjust Basal", default: false
+              min: 0.05, max: 1, default: 0.35, shown_when: { disf: true }
+          bool :adjbasal, "Adjust Basal", default: false, shown_when: { disf: true }
         end
 
         group "Target Behavior" do
@@ -141,9 +150,9 @@ module Therapy
               step: 0.1, min: 1, max: 5, default: 4
           num :dia, "Duration of Insulin Action", unit: "hr", dec: 1, step: 0.5, min: 5,
               max: 10, default: 10
-          bool :peak, "Use Custom Peak Time", default: false
-          num :peakmin, "Insulin Peak Time", unit: "min", dec: 0, step: 1, min: 35,
-              max: 120, default: 75, child: true
+          # A switch and the minutes it holds, in one row, as Trio draws it.
+          boolnum :peak, "Use Custom Peak Time", unit: "min", dec: 0, step: 1, min: 35,
+                  max: 120, default: { "on" => false, "val" => 75 }
           bool :skipneutral, "Skip Neutral Temps", default: false
           bool :unsuspend, "Unsuspend If No Temp", default: false
           num :smbratio, "SMB Delivery Ratio", unit: "%", scale: 100, dec: 0, step: 0.05,
@@ -179,18 +188,18 @@ module Therapy
           num :maxcarbs, "Max Carbs", unit: "g", dec: 0, step: 5, min: 0, max: 300,
               default: 250
           num :maxfat, "Max Fat", unit: "g", dec: 0, step: 5, min: 0, max: 300,
-              default: 250
+              default: 250, shown_when: { fpe: true }
           num :maxprot, "Max Protein", unit: "g", dec: 0, step: 5, min: 0, max: 300,
-              default: 250
+              default: 250, shown_when: { fpe: true }
           num :maxabs, "Max Meal Absorption Time", unit: "hr", dec: 0, step: 1, min: 4,
               max: 10, default: 6
           bool :fpe, "Enable Fat and Protein Entries", default: false
           num :fpdelay, "Fat and Protein Delay", unit: "min", dec: 0, step: 5, min: 0,
-              max: 180, default: 60, child: true
+              max: 180, default: 60, child: true, shown_when: { fpe: true }
           num :fpspread, "Spread Interval", unit: "min", dec: 0, step: 5, min: 5,
-              max: 120, default: 30, child: true
+              max: 120, default: 30, child: true, shown_when: { fpe: true }
           num :fppct, "Fat and Protein Percentage", unit: "%", dec: 0, step: 5, min: 0,
-              max: 100, default: 50, child: true
+              max: 100, default: 50, child: true, shown_when: { fpe: true }
         end
 
         group "Shortcuts" do
@@ -210,9 +219,10 @@ module Therapy
 
       # "Adjustment", not "Override": that is what Trio's own UI calls them.
       # The rows follow the Add Adjustment form from the top; the name is the
-      # preset's own. What Trio hides on a choice (the SMB hours unless the
-      # schedule is picked, the duration when it runs indefinitely) is shown
-      # here all the time, because a sheet cannot hide a row on another.
+      # preset's own. What Trio hides on a choice — the SMB hours unless the
+      # schedule is picked, the SMB minutes when SMBs are off or the override
+      # is, the duration when it runs indefinitely — is hidden here on the same
+      # choice, and keeps whatever it holds.
       preset_template :adjustment, caption: "Adjustment", label: "Adjustment",
                                    placeholder: "Name it, like Sleep" do
         num :pct, "Basal Rate Adjustment", unit: "%", dec: 0, step: 5, min: 40,
@@ -224,16 +234,19 @@ module Therapy
         enum :smb, "Disable SMBs",
              options: [ "Don't Disable", "Disable", "Disable on Schedule" ],
              default: "Don't Disable", closed: true
-        hour :smbfrom, "Disable SMBs From", default: 0, child: true
-        hour :smbto, "Disable SMBs To", default: 0, child: true
-        bool :smbadv, "Override Max SMB Minutes", default: false
+        hour :smbfrom, "Disable SMBs From", default: 0, child: true,
+             shown_when: { smb: "Disable on Schedule" }
+        hour :smbto, "Disable SMBs To", default: 0, child: true,
+             shown_when: { smb: "Disable on Schedule" }
+        bool :smbadv, "Override Max SMB Minutes", default: false,
+             shown_when: { smb: { not: "Disable" } }
         num :smbmin, "SMB Minutes", unit: "min", dec: 0, step: 5, min: 15, max: 180,
-            default: 30, child: true
+            default: 30, child: true, shown_when: { smb: { not: "Disable" }, smbadv: true }
         num :uammin, "UAM Minutes", unit: "min", dec: 0, step: 5, min: 15, max: 180,
-            default: 30, child: true
+            default: 30, child: true, shown_when: { smb: { not: "Disable" }, smbadv: true }
         bool :indef, "Enable Indefinitely", default: true
         num :dur, "Duration", unit: "min", hm: true, dec: 0, step: 5, min: 5, max: 1435,
-            default: 60, child: true
+            default: 60, child: true, shown_when: { indef: false }
       end
 
       preset_template :temp_target, caption: "Temp Target", label: "Temporary Target",
