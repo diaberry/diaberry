@@ -43,7 +43,7 @@ module Therapy
     # and the stored one is worked out from it.
     def initialize(id:, name:, type:, section:, unit: "", dec: 0, step: 1,
                    min: nil, max: nil, options: nil, default: NO_DEFAULT,
-                   child: false, range: false, scale: 1, hm: false, closed: false)
+                   child: false, range: false, scale: 1, hm: false, closed: false, shown_when: {})
       raise ArgumentError, "#{type} is not a row type" unless TYPES.include?(type.to_s)
 
       @id = id.to_s
@@ -62,6 +62,7 @@ module Therapy
       @scale = scale
       @hm = hm
       @closed = closed
+      @shown_when = shown_when.to_h { |id, wanted| [ id.to_s, wanted ] }.freeze
       freeze
     end
 
@@ -89,6 +90,16 @@ module Therapy
     # A length of time held in minutes and read as Trio reads it: `1 h 30 m`,
     # not `90 min`. The stepper still moves in minutes.
     def hm? = @hm
+
+    # `shown_when: { smb: "Disable on Schedule" }` — the row is on the sheet only
+    # while its sibling rows say so, because the phone draws it only then: the
+    # From and To of a scheduled pause mean nothing under Don't Disable. The
+    # sibling is named by row id and compared with what is saved there (or, for
+    # a row nobody has written down, with its default). `{ not: "Disable" }` is
+    # "anything but". Every entry has to hold. A hidden row keeps its value.
+    attr_reader :shown_when
+
+    def conditional? = shown_when.any?
 
     # An enum whose choices are the app's own list, so there is no `Other…`:
     # "Also Inversely Change" has four answers and nobody's fifth.

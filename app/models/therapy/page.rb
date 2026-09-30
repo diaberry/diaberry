@@ -272,7 +272,7 @@ module Therapy
       return preset_groups(source) if source.presets?
 
       source.groups.map do |group|
-        rows = lines_for(group.rows)
+        rows = lines_for(group.rows, source)
         Group.new(key: group.captioned? ? group.key : nil, caption: group.caption,
                   note: group.note, fold: group.fold?,
                   open: open_fold == group.key || holds_open_row?(rows), rows: rows)
@@ -284,7 +284,8 @@ module Therapy
 
       @presets.map do |preset|
         template = preset.template(tree)
-        rows = Array(template&.rows).map { line_for(it, preset.setting_key(it.id)) }
+        rows = lines_for(Array(template&.rows), preset, ->(id) { preset.setting_key(id) },
+                         Array(template&.rows))
         key = "preset-#{preset.id}"
         # Shut until asked for: a Trio sheet with a dozen presets is a dozen
         # eleven-row cards, and the one wanted was a long scroll away.
@@ -311,10 +312,32 @@ module Therapy
     end
 
     def lines_in(source)
-      source.presets? ? preset_groups(source).flat_map(&:rows) : lines_for(source.rows)
+      source.presets? ? preset_groups(source).flat_map(&:rows) : lines_for(source.rows, source)
     end
 
-    def lines_for(rows) = rows.map { line_for(it, it.key) }
+    # The rows that are on the sheet right now: those whose conditions hold.
+    # `scope` is every row a condition can name — the section's, or a preset's
+    # template — and `key_for` turns a row id in it into the key it is saved
+    # under.
+    def lines_for(rows, source, key_for = ->(id) { "#{source.id}/#{id}" }, scope = source.rows)
+      by_id = scope.index_by(&:id)
+      rows.select { shown?(it, by_id, key_for) }.map { line_for(it, key_for.call(it.id)) }
+    end
+
+    def shown?(row, by_id, key_for)
+      row.shown_when.all? { |id, wanted| meets?(standing(id, by_id, key_for), wanted) }
+    end
+
+    # What a sibling holds: the saved value, or the app's own where nothing has
+    # been written down.
+    def standing(id, by_id, key_for)
+      setting = @settings[key_for.call(id)]
+      return setting.data unless setting.nil? || setting.blank?
+
+      by_id[id]&.default
+    end
+
+    def meets?(value, wanted) = wanted.is_a?(Hash) ? value != wanted[:not] : value == wanted
 
     def line_for(row, key)
       setting = @settings[key]
