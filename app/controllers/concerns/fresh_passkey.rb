@@ -21,8 +21,22 @@ module FreshPasskey
   def require_fresh_passkey
     return if proved_by_passkey?
 
-    redirect_to profile_path,
-                alert: "That needs your passkey. Try it again and confirm with your device."
+    refuse_without_passkey
+  end
+
+  # Said in the page's flash, at the top. A caller whose control sits far down
+  # the page overrides this to say it beside the control (the export does).
+  def refuse_without_passkey
+    redirect_to profile_path, alert: passkey_refusal
+  end
+
+  # A passkey this account never registered is the one mistake a person can
+  # mend on the spot: they picked the wrong one from the list their browser
+  # offers. Anything else (no proof, a spent challenge) is just "again".
+  def passkey_refusal
+    return "That passkey is not registered here. Use the one you signed in with." if @unknown_passkey
+
+    "That needs your passkey. Try it again and confirm with your device."
   end
 
   # Any of the account's credentials will do — after a recovery sign-in the only
@@ -35,7 +49,10 @@ module FreshPasskey
     return false if assertion.nil? || challenge.blank?
 
     passkey = Current.user.passkeys.find_by(external_id: assertion.id)
-    return false if passkey.nil?
+    if passkey.nil?
+      @unknown_passkey = true
+      return false
+    end
 
     assertion.verify(challenge, public_key: passkey.public_key, sign_count: passkey.sign_count)
     passkey.update!(sign_count: assertion.sign_count, last_used_at: Time.current)

@@ -50,7 +50,11 @@
       </div>
     <% end %>
   </div>
-  <%# No sentence under the buttons: the buttons say what they are, and the
-      README.txt inside the zip explains the files (SPEC §8.8.6). %>
+  <%# The only sentence here, and only when a download was refused: the passkey
+      was not one of this account's. Right under the buttons because the page
+      was sent back to this section, not to the top (SPEC §8.8.6). %>
+  <% if flash[:export_error].present? %>
+    <span class="field-error" role="alert"><%= flash[:export_error] %></span>
+  <% end %>
 </div>
 <% end %>

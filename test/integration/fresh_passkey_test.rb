@@ -21,13 +21,42 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
                            sign_count: 0, nickname: "Other device")
   end
 
-  test "the archive needs the device in your hand" do
+  # An assertion from a passkey this account never registered: what someone
+  # gets by picking the wrong one from the list their browser offers.
+  def stranger_assertion
+    stranger = WebAuthn::FakeClient.new(WebAuthn.configuration.allowed_origins.first)
+    post options_session_path
+    challenge = response.parsed_body["challenge"]
+    stranger.create(challenge: WebAuthn::Credential.options_for_create(user: { id: "x", name: "x" }).challenge)
+    stranger.get(challenge: challenge).to_json
+  end
+
+  # The buttons are far down a long page, so the refusal is said under them and
+  # not in the flash at the top (SPEC 8.8 item 6): back to the section, on the
+  # span that was picked.
+  test "the archive needs the device in your hand, and says so under the buttons" do
     post csv_export_path(span: "14")
-    assert_redirected_to profile_path
-    assert_match(/needs your passkey/, flash[:alert])
+    assert_redirected_to profile_path(span: "14", anchor: "export")
+    assert_match(/needs your passkey/, flash[:export_error])
+    assert_nil flash[:alert], "not in the page's flash at the top"
 
     post json_export_path(span: "all")
-    assert_redirected_to profile_path
+    assert_redirected_to profile_path(span: "all", anchor: "export")
+    assert_match(/needs your passkey/, flash[:export_error])
+  end
+
+  test "the wrong passkey is told so, right under the download buttons" do
+    post csv_export_path(span: "14"), params: { credential: stranger_assertion }
+    assert_redirected_to profile_path(span: "14", anchor: "export")
+    follow_redirect!
+
+    assert_select ".export__downloads + .field-error[role=alert]",
+                  text: "That passkey is not registered here. Use the one you signed in with."
+    assert_select ".notice--alert", count: 0
+    assert_select ".chip[aria-pressed=true]", text: "2 weeks"
+
+    get profile_path(span: "14")
+    assert_select ".field-error[role=alert]", text: /not registered here/, count: 0
   end
 
   test "the archive downloads with a fresh assertion" do
@@ -71,19 +100,24 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     post csv_export_path(span: "14"), params: { credential: proof }
-    assert_redirected_to profile_path, "the challenge is spent, so the second one must fail"
+    assert_redirected_to profile_path(span: "14", anchor: "export"),
+                         "the challenge is spent, so the second one must fail"
   end
 
   test "a credential that is not registered here proves nothing" do
-    stranger = WebAuthn::FakeClient.new(WebAuthn.configuration.allowed_origins.first)
-    post options_session_path
-    challenge = response.parsed_body["challenge"]
-    stranger.create(challenge: WebAuthn::Credential.options_for_create(user: { id: "x", name: "x" }).challenge)
+    post csv_export_path(span: "14"), params: { credential: stranger_assertion }
 
-    post csv_export_path(span: "14"),
-         params: { credential: stranger.get(challenge: challenge).to_json }
+    assert_redirected_to profile_path(span: "14", anchor: "export")
+  end
+
+  # The other two things this protects speak where they always did, in the flash
+  # at the top, but say the same true thing about a passkey that is not ours.
+  test "erasing the account with someone else's passkey says it is not registered here" do
+    delete account_path, params: { confirm: "DELETE", credential: stranger_assertion }
 
     assert_redirected_to profile_path
+    assert_match(/not registered here/, flash[:alert])
+    assert User.exists?
   end
 
   # Every one of these is a session away from a stranger: the routing gate

@@ -60,6 +60,14 @@ class ExportController < ApplicationController
 
   private
 
+  # The buttons are far down a long page, and a sentence at the top would be a
+  # scroll away from the thing that was pressed. Back to the section, on the
+  # span that was picked, with the sentence under the buttons: a section-scoped
+  # flash, the way the source panel speaks in its own place (SPEC §8.8).
+  def refuse_without_passkey
+    redirect_to profile_path(span: span, anchor: "export"), flash: { export_error: passkey_refusal }
+  end
+
   # An Enumerator body: Rack pulls one chunk at a time, so memory stays flat
   # whether this is a fortnight or five years. ActionController::Live would run
   # the action in its own thread, which this does not need.

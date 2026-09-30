@@ -267,6 +267,32 @@ class ManagingProfileTest < ApplicationSystemTestCase
     end
   end
 
+  # The buttons are far down a long page. A refusal used to arrive as a banner at
+  # the very top, a long scroll from the button that was pressed.
+  test "a wrong passkey is said under the download buttons, and the page stays down there" do
+    with_virtual_authenticator do
+      visit profile_path
+      click_on "Add a passkey"
+      assert_selector ".passkey-row", count: 2
+      # The browser now holds a passkey this account no longer knows: the wrong one.
+      Passkey.order(:id).last.destroy!
+
+      button = "form[action*='/export/csv'] button"
+      scroll_to find(button, text: "Download CSV files")
+      find(button, text: "Download CSV files").click
+
+      message = ".export__downloads + .field-error[role=alert]"
+      assert_selector message, text: "That passkey is not registered here. Use the one you signed in with."
+      assert_no_selector ".notice--alert"
+      assert_operator page.evaluate_script("Math.round(window.scrollY)"), :>, 200,
+                      "not thrown back to the top of the page"
+      assert page.evaluate_script(<<~JS), "the message is on screen, not below the fold"
+        (function () { var r = document.querySelector(".export__downloads + .field-error").getBoundingClientRect();
+                       return r.top >= 0 && r.bottom <= window.innerHeight })()
+      JS
+    end
+  end
+
   # The word says you meant it, the passkey says it is you, and the order of the
   # two refusals matters: the ceremony runs first, then the server checks the
   # word (SPEC §6.1).
