@@ -65,11 +65,13 @@ module Berry
     ),
     Record.new(
       type: "tag", model: Tag, mode: :replace, order: :id,
-      columns: { id: :integer, name: :string, position: :integer }.merge(TIMESTAMPS)
+      columns: { id: :integer, name: :string, position: :integer }.merge(TIMESTAMPS),
+      unique: [ [ :name ] ]
     ),
     Record.new(
       type: "day_tag", model: DayTag, mode: :replace, order: :id,
-      columns: { id: :integer, tag_id: :integer, day: :date }.merge(TIMESTAMPS)
+      columns: { id: :integer, tag_id: :integer, day: :date }.merge(TIMESTAMPS),
+      unique: [ [ :tag_id, :day ] ], references: { tag_id: "tag" }
     ),
     Record.new(
       type: "question", model: Question, mode: :replace, order: :id,
@@ -102,20 +104,23 @@ module Berry
     ),
     Record.new(
       type: "pattern_mute", model: PatternMute, mode: :replace, order: :id,
-      columns: { id: :integer, rule: :string, subject: :string, muted_until: :date }.merge(TIMESTAMPS)
+      columns: { id: :integer, rule: :string, subject: :string, muted_until: :date }.merge(TIMESTAMPS),
+      unique: [ [ :rule, :subject ] ]
     ),
     Record.new(
       type: "therapy_sheet", model: Therapy::Sheet, mode: :replace, order: :id,
       columns: {
         id: :integer, aid_app: [ :string, User::AID_APPS ], started_on: :date
-      }.merge(TIMESTAMPS)
+      }.merge(TIMESTAMPS),
+      unique: [ [ :aid_app ] ]
     ),
     Record.new(
       type: "therapy_preset", model: Therapy::Preset, mode: :replace, order: :id,
       columns: {
         id: :integer, therapy_sheet_id: :integer, kind: [ :string, Therapy::Preset::KINDS ],
         name: :string, position: :integer
-      }.merge(TIMESTAMPS)
+      }.merge(TIMESTAMPS),
+      references: { therapy_sheet_id: "therapy_sheet" }
     ),
     # `value`, `old_value` and `new_value` are text that holds JSON. They travel
     # as the exact string: read and written again, the keys would come back in
@@ -125,7 +130,9 @@ module Berry
       columns: {
         id: :integer, therapy_sheet_id: :integer, therapy_preset_id: :integer, key: :string,
         value: :string, state: [ :string, Therapy::Setting::STATES ], changed_on: :date
-      }.merge(TIMESTAMPS)
+      }.merge(TIMESTAMPS),
+      unique: [ [ :therapy_sheet_id, :key ] ],
+      references: { therapy_sheet_id: "therapy_sheet", therapy_preset_id: "therapy_preset" }
     ),
     Record.new(
       type: "therapy_change", model: Therapy::Change, mode: :replace, order: :id,
@@ -134,7 +141,8 @@ module Berry
         kind: [ :string, Therapy::Change::KINDS ], changed_on: :date,
         old_value: :string, new_value: :string, reason: :string,
         from_default: :boolean, count: :integer
-      }.merge(TIMESTAMPS)
+      }.merge(TIMESTAMPS),
+      references: { therapy_sheet_id: "therapy_sheet" }
     ),
     Record.new(
       type: "basal_profile", model: BasalProfile, mode: :add, cursor: %i[starts_at id],

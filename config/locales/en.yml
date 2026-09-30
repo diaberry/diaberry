@@ -453,6 +453,18 @@ en:
           one: "%{m} day was fully covered."
           other: "%{m} days were fully covered."
 
+  # Why a backup file cannot be taken in (SPEC §8.12.5). Plain sentences for a
+  # person who is holding a file and does not know what is wrong with it: what
+  # is wrong, and what to do. Never a value from the file, only which kind of
+  # record and which line.
+  berry:
+    refusals:
+      not_a_berry: "That is not a Diaberry backup file."
+      newer: "This backup was made by a newer Diaberry. Update Diaberry first, then try again."
+      damaged: "This backup is damaged or incomplete. Download it again and try once more."
+      too_large: "This file is too large to take in."
+      invalid: "This backup has something Diaberry cannot use in it (%{record}, line %{line})."
+
   # What the day view says about a day the clock changed on (SPEC §8.3),
   # verbatim from the time zone design. Built from these and nothing else.
   zones:

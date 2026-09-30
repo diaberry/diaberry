@@ -504,7 +504,11 @@ address and secret. After moving to a new server you pick your app and connect
 again, point Trio, Loop or AndroidAPS and any follower apps at the new address,
 and make follower links again.
 
-Taking a `.berry` into a new Diaberry is not built yet.
+Taking a `.berry` into a new Diaberry is not built yet. What is built is the
+check: `bin/rails berry:check FILE=diaberry-2026-09-30.berry` (prefix it with
+`docker exec diaberry` in a container) says what is in a file and whether Diaberry
+would take it, and changes nothing. It is how to tell that a file survived the
+download.
 
 ### When you delete your account
 

@@ -98,6 +98,29 @@ class BerryRecordsTest < ActiveSupport::TestCase
     end
   end
 
+  # A table that is written again whole is refused before anything is written
+  # when two rows would share a key the database insists be unique.
+  test "a record's unique keys are the unique indexes of its table" do
+    Berry::RECORDS.select(&:authored?).each do |record|
+      indexes = ActiveRecord::Base.connection.indexes(record.table).select(&:unique).map do |index|
+        index.columns.is_a?(String) ? [ index.columns[/LOWER\((\w+)\)/i, 1] ] : index.columns
+      end
+
+      assert_equal indexes.sort, record.unique.map { |columns| columns.map(&:to_s) }.sort, record.type
+    end
+  end
+
+  test "a record's references are the foreign keys of its table, and nothing else" do
+    tables = Berry::RECORDS.index_by(&:table)
+
+    Berry::RECORDS.select(&:authored?).each do |record|
+      keys = ActiveRecord::Base.connection.foreign_keys(record.table)
+      declared = keys.to_h { |key| [ key.column.to_sym, tables.fetch(key.to_table).type ] }
+
+      assert_equal declared, record.references, record.type
+    end
+  end
+
   # T20: the erase list and this one are two answers to "what is a diary", and
   # they must not disagree.
   test "the erase list and the file agree on what a diary is" do
