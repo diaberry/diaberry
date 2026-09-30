@@ -9,7 +9,9 @@ export default class extends Controller {
   static values = {
     optionsUrl: String,
     kind: { type: String, default: "create" },
-    pending: { type: String, default: "One moment…" }
+    pending: { type: String, default: "One moment…" },
+    // A form whose answer is a file, not a page (the export). See finishDownload.
+    download: { type: Boolean, default: false }
   }
 
   async start(event) {
@@ -34,6 +36,7 @@ export default class extends Controller {
 
       this.credentialTarget.value = JSON.stringify(this.encode(credential))
       this.formTarget.requestSubmit()
+      if (this.downloadValue) this.finishDownload(label)
     } catch (error) {
       this.busy(false, label)
       this.fail(this.message(error))
@@ -51,6 +54,19 @@ export default class extends Controller {
     })
     if (!response.ok) throw new Error("options")
     return await response.json()
+  }
+
+  // Every other form here ends in a new page, which is what clears the waiting
+  // state. A file does not navigate: the page stays and the browser takes the
+  // file, so the button would read "Waiting for your device" for good. The
+  // device has answered once the form is on its way, so the button gets its
+  // label back, and stays off for a moment so a second press does not start a
+  // second download.
+  finishDownload(label) {
+    if (!this.hasButtonTarget || !label) return
+    const button = this.buttonTarget
+    button.replaceChildren(...label)
+    setTimeout(() => { button.disabled = false }, 2000)
   }
 
   busy(on, label) {

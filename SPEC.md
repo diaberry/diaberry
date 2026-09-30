@@ -1077,7 +1077,7 @@ Two gates, one duration, and both are needed:
 
 | Action | Route | How the proof arrives |
 |---|---|---|
-| Download CSV files / JSON | `POST /export/csv`, `POST /export/json` | Each button is a form wrapped in the `webauthn` controller (`kind: get`), `data-turbo="false"` so the browser takes the file. POST rather than GET, because a signed link is not something a browser can be asked to produce. |
+| Download CSV files / JSON | `POST /export/csv`, `POST /export/json` | Each button is a form wrapped in the `webauthn` controller (`kind: get`, `download: true`), `data-turbo="false"` so the browser takes the file. `download` is why the button gets its label back once the device has answered: every other passkey form ends in a new page, which clears the waiting state, but a file never replaces the page, and the button used to read "Waiting for your device" for good. It stays off for two seconds so a second press does not start a second download. POST rather than GET, because a signed link is not something a browser can be asked to produce. |
 | Remove a passkey | `DELETE /passkeys/:id` | The ✕ runs the ceremony and then submits. The ceremony *is* the confirmation here — a stronger "are you sure" than clicking twice, so this is the one destructive row in the app without confirm-twice. |
 | Delete the account | `DELETE /account` | The dialog keeps the typed DELETE and adds the ceremony to the same submit. |
 

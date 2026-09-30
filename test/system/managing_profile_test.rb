@@ -249,6 +249,24 @@ class ManagingProfileTest < ApplicationSystemTestCase
     assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
   end
 
+  # A file download does not navigate, so nothing replaced the page and nothing
+  # cleared the button: it read "Waiting for your device..." for good, after the
+  # device had answered and the file had arrived.
+  test "the download button comes back once the device has answered" do
+    with_virtual_authenticator do
+      visit profile_path
+      click_on "Add a passkey"
+      assert_selector ".passkey-row", count: 2
+
+      button = "form[action*='/export/csv'] button"
+      scroll_to find(button, text: "Download CSV files")
+      find(button, text: "Download CSV files").click
+
+      assert_selector "#{button}:not([disabled])", text: "Download CSV files", wait: 8
+      assert_no_text "Waiting for your device"
+    end
+  end
+
   # The word says you meant it, the passkey says it is you, and the order of the
   # two refusals matters: the ceremony runs first, then the server checks the
   # word (SPEC §6.1).
