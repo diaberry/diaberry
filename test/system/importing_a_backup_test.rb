@@ -90,6 +90,30 @@ class ImportingABackupTest < ApplicationSystemTestCase
     end
   end
 
+  # The profile is reached from the diary by a link, and that link used to carry
+  # the diary's window (`?length=14`). A refusal redirects to plain /profile, so
+  # Turbo saw another address, took it for a new page and scrolled to the top on
+  # the first refused file. Arrived at by the avatar, as a person does.
+  test "the first refused file leaves the page where it was, reached from the diary" do
+    Tempfile.create([ "notes", ".txt" ]) do |notes|
+      notes.write("not a backup")
+      notes.flush
+
+      visit root_path
+      find(".avatar-button").click
+      assert_selector "#import"
+      assert_equal "/profile", URI(current_url).request_uri
+      settle_motion
+      page.execute_script("window.scrollTo(0, 1500)")
+      assert_equal 1500, page.evaluate_script("Math.round(window.scrollY)")
+
+      attach_file "berry_import[file]", notes.path, make_visible: true
+
+      assert_selector "#import .field-error", text: "That is not a Diaberry backup file."
+      assert_equal 1500, page.evaluate_script("Math.round(window.scrollY)")
+    end
+  end
+
   test "on a phone the receipt fits and the replacing button is reachable" do
     resize_to PHONE
     visit profile_path

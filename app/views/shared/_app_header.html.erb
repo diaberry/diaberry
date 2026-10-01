@@ -23,7 +23,11 @@
           never the only way to know. No title: the dwell tooltip is the hover
           answer, and two would fight. %>
       <% light = Current.loop_light %>
-      <%= link_to profile_path,
+      <%# Plain /profile, shedding the diary's window like the mark does: the profile
+          ignores it, and an address with a query on it is not the address a
+          refusal redirects back to, so Turbo took that for a new page and the
+          first refused file jumped it to the top. %>
+      <%= link_to profile_path(length: nil, start: nil),
             class: class_names("avatar-button", "avatar-button--ring" => !light.none?),
             title: light.none? ? (current_page?(profile_path) ? "Back to your data" : "Your profile") : nil,
             data: { loop: (light.state unless light.none?),

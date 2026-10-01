@@ -57,7 +57,7 @@
       <% if Current.user.sidecar? && Current.user.nightscout_connection.present? %>
         <%= button_to "Check again", refresh_nightscout_connection_path, class: "pill" %>
       <% end %>
-      <%= link_to "Open your profile", profile_path, class: "link-button" %>
+      <%= link_to "Open your profile", profile_path(length: nil, start: nil), class: "link-button" %>
     </div>
   <% end %>
 </div>
