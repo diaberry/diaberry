@@ -1068,7 +1068,11 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     click_on "Save and monitor it"
     assert_selector ".th-row__value", text: "90 min"
 
-    # The affordance appears on hover and nowhere else.
+    # The affordance appears on hover and nowhere else. The pointer is still
+    # where Save was pressed and the saved entry can land under it, so take it
+    # to a corner and let the fade finish before looking.
+    page.driver.browser.action.move_to_location(0, 0).perform
+    settle_motion
     assert_equal "0", page.evaluate_script(
       "getComputedStyle(document.querySelector('.th-entry__drop')).opacity"
     )

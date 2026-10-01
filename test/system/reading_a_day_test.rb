@@ -872,7 +872,9 @@ class ReadingADayTest < ApplicationSystemTestCase
 
     find(".phone-pill[aria-label*='Charging']").click
     assert_selector "dialog.dialog--detail[open]"
-    find("dialog.dialog--detail .dialog__wrap").click(x: -235, y: -300)
+    # Straight up from the middle: the phone is 390 wide on Linux and 500 on a
+    # Mac, and a sideways offset that fits one is off the page in the other.
+    find("dialog.dialog--detail .dialog__wrap").click(x: 0, y: -300)
     assert_no_selector "dialog.dialog--detail[open]"
     # And it is a popup in the middle of the page, not a sheet at the bottom of it.
     find(".phone-pill[aria-label*='Charging']").click

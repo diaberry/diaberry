@@ -11,6 +11,9 @@ class ChangingTimeZoneTest < ApplicationSystemTestCase
   end
 
   test "a trip: search, travelling, dates, a time, save, change the dates, remove it" do
+    # The back-home calendar greys the days before the arrival, and opens on
+    # this month: on the 1st or 2nd there is nothing before "yesterday" to grey.
+    travel_to Time.utc(2026, 9, 16, 12)
     visit profile_path
     within(".time-zone") { assert_text "Your time zone" }
     click_on "Change time zone"
@@ -73,6 +76,8 @@ class ChangingTimeZoneTest < ApplicationSystemTestCase
     end
     within(".time-zone") { assert_no_text "Active" }
     assert_empty ZonePeriod.trips
+  ensure
+    travel_back
   end
 
   test "nothing by that name" do

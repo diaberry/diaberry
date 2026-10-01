@@ -248,7 +248,7 @@ class DiaryCalendarTest < ApplicationSystemTestCase
   # The design tints the days a pick would cover, so you can see what "1 July"
   # would mean before committing to it.
   test "hovering a day in the dialog previews the window it would pick" do
-    visit diary_path(period: 1)
+    visit diary_path(period: 1, cal: last_month)
     assert_selector ".mini-calendar a"
 
     preview_from(4, 14)
@@ -258,10 +258,16 @@ class DiaryCalendarTest < ApplicationSystemTestCase
   end
 
   test "a longer window previews more days" do
-    visit diary_path(length: 30, period: 1)
+    visit diary_path(length: 30, period: 1, cal: last_month)
     assert_selector ".mini-calendar a"
 
     preview_from(2, 30)
+  end
+
+  # Days after today cannot start a window and preview nothing, so the month on
+  # show is last month: early in this one there are no days to point at.
+  def last_month
+    (Current.today.beginning_of_month - 1).strftime("%Y-%m")
   end
 
   # The tint stops at the edge of the month on show, as the design's does:
