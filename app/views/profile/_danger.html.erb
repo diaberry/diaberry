@@ -19,29 +19,19 @@
             <button type="button" class="dialog__close" data-action="dialog#close"
                     aria-label="Close"><%= render "shared/cross", size: 12 %></button>
           </div>
-          <%# Two separate forms, so the copy cannot sit inside the delete form: HTML has
+          <%# Two separate forms, so the backup cannot sit inside the delete form: HTML has
               no form within a form. The body wraps both, and each has a passkey
               controller of its own, the one above the word for a file and the one
-              below it for the delete (SPEC §8.8 item 9). %>
+              below it for the delete (SPEC §8.8 item 9). The dialog lists nothing that
+              goes: the line under the heading says it, and what `Account.erase!` takes
+              is SPEC §6.5's and the README's to say. %>
           <div class="stack stack-3 dialog__body">
-            <%# What this says is what `Account.erase!` does (SPEC §6.5), and no more: when
-                the erase learns to take something else with it, this is where it says so.
-                What sits off the server is not ours to delete, and the last sentence says
-                that too. %>
-            <span class="meta">
-              Your account, your readings and treatments, your tags, questions, visits and
-              reports, your Therapy sheet and everything you noted on it, your experiments,
-              the patterns you ignored, your time zones, and the backups this server made of
-              them. All of it, for good. A copy you took off this server is yours to
-              delete.
-            </span>
-
             <%# The offer of everything before it goes, on the one screen where someone is
                 leaving. It downloads without closing the dialog, and has no error line of
                 its own: a cancelled prompt just gives the button back, and a refusal from
                 the server comes back to this dialog through `from` (SPEC §8.8 item 9). %>
             <div class="stack stack-2">
-              <span class="meta">Want a copy first?</span>
+              <span class="meta">Want a backup of your Diaberry data (just in case)?</span>
               <div class="row row-wrap">
                 <%= render "profile/download", label: "a full backup",
                       path: berry_export_path(from: "danger"), error: false %>

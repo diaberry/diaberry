@@ -12,7 +12,7 @@
 <% end %>
 <% content_for :header_left do %>
   <%= link_to root_path, class: "pill" do %>
-    <span class="pill__chevron" aria-hidden="true">‹</span>Back to your data
+    <%= render "days/chevron_glyph", direction: :prev, css: "pill__chevron" %>Back to your data
   <% end %>
 <% end %>
 

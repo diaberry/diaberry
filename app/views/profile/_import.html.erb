@@ -1,8 +1,8 @@
 <%# Bringing a backup in (SPEC §8.8 item 6b). The counterpart of the export above
-    it, and as quiet: one sentence, because what it does to what you wrote is
-    worth knowing before the file is even chosen, and one control. The file is
-    read when it is chosen, and the word and the passkey come on the page it leads
-    to, so a file that cannot be used costs nothing. %>
+    it, and as quiet: one control and no sentence. What it does to what you wrote
+    is said on the page the file leads to, before anything is replaced. The file is
+    read when it is chosen, and the word and the passkey come on that page, so a
+    file that cannot be used costs nothing. %>
 <div class="stack stack-4" id="import">
   <%= render "shared/section_rule", label: "Import from backup" %>
 
@@ -17,7 +17,6 @@
       <%= link_to "Open it", berry_import_path, class: "pill pill--sm" %>
     </div>
   <% else %>
-    <span class="meta">Replaces what you have written here with the backup's.</span>
     <%= form_with url: berry_import_path, method: :post, html: { multipart: true },
           data: { controller: "auto-submit" } do %>
       <label class="pill pill--sm">

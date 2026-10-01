@@ -342,7 +342,7 @@ class ManagingProfileTest < ApplicationSystemTestCase
 
       click_on "Delete your account"
       assert_selector "dialog[open] .dialog__head span", text: "Delete everything?"
-      assert_text "Want a copy first?"
+      assert_text "Want a backup of your Diaberry data (just in case)?"
 
       button = "dialog[open] form[action*='/export/berry'] button"
       find(button, text: "Download a full backup").click

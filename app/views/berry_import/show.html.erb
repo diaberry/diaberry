@@ -1,7 +1,7 @@
 <% content_for :title, "Import from backup" %>
 <% content_for :header_left do %>
   <%= link_to profile_path(anchor: "import"), class: "pill" do %>
-    <span class="pill__chevron" aria-hidden="true">‹</span>Back to profile
+    <%= render "days/chevron_glyph", direction: :prev, css: "pill__chevron" %>Back to profile
   <% end %>
 <% end %>
 

@@ -66,12 +66,12 @@ class BerryImportTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the profile offers it after the export, in one sentence and one control" do
+  test "the profile offers it after the export, as one control and no sentence" do
     get profile_path
 
     headings = css_select(".section-rule span:first-child").map(&:text)
     assert_operator headings.index("Import from backup"), :>, headings.index("Export my data")
-    assert_select "#import .meta", text: "Replaces what you have written here with the backup's."
+    assert_select "#import .meta", 0
     assert_select "#import input[type=file][name=?]", "berry_import[file]"
     assert_select "#import input[type=file][accept]", 0, "an extension with no registered type can grey the file out on an iPhone"
     assert_select "#import label.pill", text: /Choose a backup file/

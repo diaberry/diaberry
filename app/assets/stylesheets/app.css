@@ -869,7 +869,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .dialog__head span{font:var(--type-page-title);font-size:22px;color:var(--ink-800)}
 .dialog__close{
   appearance:none;background:none;border:none;cursor:pointer;
-  font-size:17px;color:var(--ink-400);padding:8px 10px;
+  font-size:17px;color:var(--ink-400);padding:8px;aspect-ratio:1;
   border-radius:var(--radius-pill);text-decoration:none;line-height:1.2;
   display:inline-flex;align-items:center;justify-content:center;
 }
@@ -1238,7 +1238,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   padding:28px 26px;text-align:left;
 }
 
-.pill__chevron{color:var(--ink-400);font-size:var(--fs-13);line-height:1}
+.pill__chevron{color:var(--ink-400);flex:none}
 
 /* ---------------------------------------------------- rail tile colours */
 

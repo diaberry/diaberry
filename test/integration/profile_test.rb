@@ -600,22 +600,19 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_equal 0, ActiveStorage::Blob.count
   end
 
-  # The dialog is the only place the person is told what goes, so it has to say
-  # what `Account.erase!` does (SPEC §6.5, §8.8 item 9): the things the erase
-  # used to leave behind, and the copies on the server, and the one thing that
-  # is out of its reach.
-  test "the danger zone says what the erase takes, the backups included, and what it cannot" do
+  # The dialog lists nothing: a paragraph of what goes was too long to read at
+  # the moment of leaving. The line under the heading and the word to type are
+  # all it says (SPEC §8.8 item 9); what the erase takes is SPEC §6.5's.
+  test "the danger zone is one short line and the word to type, with no list of what goes" do
     get profile_path
 
     words = css_select("#danger").text.squish
-    [ "readings and treatments", "Therapy sheet", "experiments", "patterns you ignored",
-      "time zones", "backups this server made", "for good", "took off this server is yours to delete",
-      "Type DELETE to confirm, then your device will ask." ].each do |phrase|
-      assert_includes words, phrase
-    end
-    # The line under the heading is short; the dialog is where what goes is listed.
     assert_includes words, "This removes your account and everything in it. It cannot be undone."
-    assert_not_includes words, "backup copies kept on this server"
+    assert_includes words, "Type DELETE to confirm, then your device will ask."
+    [ "readings and treatments", "Therapy sheet", "patterns you ignored", "time zones",
+      "backups this server made", "for good", "yours to delete", "backup copies kept on this server" ].each do |phrase|
+      assert_not_includes words, phrase
+    end
     assert_no_match(/[—–]/, words, "no dashes in copy")
   end
 
@@ -631,10 +628,12 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_select "#danger dialog form[action=?] input[name=confirm]", account_path, count: 1
 
     html = css_select("#danger dialog").to_s
-    assert_operator html.index("Want a copy first?"), :<, html.index("Type DELETE to confirm")
-    assert_operator html.index("Want a copy first?"), :>, html.index("All of it, for good.")
+    offer = html.index("Want a backup of your Diaberry data (just in case)?")
+    assert_not_nil offer
+    assert_operator offer, :<, html.index("Type DELETE to confirm")
+    assert_operator offer, :>, html.index("Delete everything?")
     words = css_select("#danger").text.squish
-    assert_no_match(/berry|[—–]/i, words, "no jargon, no dashes in copy")
+    assert_no_match(/\bberry\b|[—–]/i, words, "no jargon, no dashes in copy")
   end
 
   test "deleting the account says everything is gone when it is" do
