@@ -25,6 +25,12 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   driven_by :selenium, using: :headless_chrome, screen_size: DESKTOP do |options|
     options.add_argument("--force-device-scale-factor=1")
     options.add_argument("--hide-scrollbars")
+    # Headless Chrome on a CI box has no mouse to report, so it answers
+    # `(hover: hover) and (pointer: fine)` with no, and every control the
+    # stylesheet hides until it is pointed at is shown all the time, as it is
+    # on a touch screen. A Mac reports a mouse. Say so here: 4 is a fine
+    # pointer, 2 can hover.
+    options.add_argument("--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2")
   end
 
   setup do
