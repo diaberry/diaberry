@@ -1,8 +1,6 @@
 <% content_for :title, "Import from backup" %>
 <% content_for :header_left do %>
-  <%= link_to profile_path(anchor: "import"), class: "pill" do %>
-    <%= render "days/chevron_glyph", direction: :prev, css: "pill__chevron" %>Back to profile
-  <% end %>
+  <%= render "shared/back_pill", path: profile_path(anchor: "import"), label: "Back to profile" %>
 <% end %>
 
 <div class="layout layout--full">

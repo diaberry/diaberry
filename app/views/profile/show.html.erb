@@ -11,9 +11,7 @@
   <meta name="turbo-refresh-scroll" content="preserve">
 <% end %>
 <% content_for :header_left do %>
-  <%= link_to root_path, class: "pill" do %>
-    <%= render "days/chevron_glyph", direction: :prev, css: "pill__chevron" %>Back to your data
-  <% end %>
+  <%= render "shared/back_pill", path: root_path, label: "Back to your data" %>
 <% end %>
 
 <div class="layout layout--full">

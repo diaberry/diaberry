@@ -1,0 +1,9 @@
+<%# The way back from the profile and from the import page, built from the same
+    parts as the diary's period pill (shared/_period_control): the drawn ‹ in its
+    26px circle at the pill's left edge, then the label. So the arrow stands where
+    the period pill's arrow stands, and the two pills are the same height. Each is
+    as wide as its own words (SPEC §7.2). %>
+<%= link_to path, class: "period__pill period__pill--back" do %>
+  <span class="period__step" aria-hidden="true"><%= render "days/chevron_glyph", direction: :prev %></span>
+  <span class="period__label"><%= label %></span>
+<% end %>

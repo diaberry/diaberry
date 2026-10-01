@@ -186,6 +186,10 @@ body{
 }
 .period__label{text-decoration:none}
 .period__label:hover{background:var(--surface-hover);color:var(--text-body)}
+/* The Back pill is one link, so the pill lights up as a whole, not its label. */
+.period__pill--back{text-decoration:none;color:var(--text-body)}
+.period__pill--back:hover{background:var(--surface-hover)}
+.period__pill--back .period__label:hover{background:none}
 
 .avatar-button{
   appearance:none;background:none;border:none;padding:2px;margin-left:4px;
@@ -1238,7 +1242,6 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   padding:28px 26px;text-align:left;
 }
 
-.pill__chevron{color:var(--ink-400);flex:none}
 
 /* ---------------------------------------------------- rail tile colours */
 
