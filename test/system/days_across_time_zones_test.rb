@@ -178,7 +178,86 @@ class DaysAcrossTimeZonesTest < ApplicationSystemTestCase
 
     assert_selector ".day-bar__chip", text: /\AMar 29/, visible: true
     assert_selector ".day__title--short", text: "Sunday", visible: true
-    assert_selector ".day-jump[aria-label='Summer time starts, 2:00 am became 3:00 am']"
+    assert_selector ".phone-jump[aria-label='Summer time starts, 2:00 am became 3:00 am']", visible: :all
+    assert_nothing_overflows
+  end
+
+  # ---- the phone's drawing on days the clock did something (SPEC §8.3.7) ------
+
+  # Every position is an elapsed minute on the day's real length, today or not.
+  test "on a phone the clocks going forward is a 23-hour day, whole, with its badge and its ticks" do
+    spring = Date.new(2026, 3, 29)
+    flat_day(spring)
+    resize_to PHONE
+
+    visit day_path(spring)
+
+    assert_equal "1380", find(".day-phone", visible: :all)["data-day-phone-window-value"]
+    assert_selector ".phone-jump[aria-label='Summer time starts, 2:00 am became 3:00 am']", visible: :all
+    assert_selector ".phone-axis__label", count: 8
+    assert_selector ".phone-axis__label", text: "4 am"
+    assert_no_selector ".phone-axis__sup"
+
+    # Halfway through 23 hours is 11:30 elapsed, and the wall clock, an hour
+    # ahead after 02:00, says half past noon.
+    hover_phone_at(690)
+    assert_selector "[data-day-phone-target=when]", text: /\A12:[23]\d pm\z/
+    assert_nothing_overflows
+  end
+
+  test "on a phone the clocks going back is a 25-hour day" do
+    autumn = Date.new(2026, 10, 25)
+    flat_day(autumn)
+    resize_to PHONE
+
+    visit day_path(autumn)
+
+    assert_equal "1500", find(".day-phone", visible: :all)["data-day-phone-window-value"]
+    assert_selector ".phone-jump[aria-label='Summer time ends, 3:00 am became 2:00 am']", visible: :all
+    assert_selector ".phone-axis__label", count: Current.zones.day(autumn).ticks.length
+    hover_phone_at(750)
+    assert_selector "[data-day-phone-target=when]", text: /\A\d+:\d\d (am|pm)\z/
+    assert_nothing_overflows
+  end
+
+  test "on a phone a flight west is a 30-hour day with a minus-one tick, and the finger says which date" do
+    @landed = Current.today - 6
+    zone = ActiveSupport::TimeZone["America/New_York"]
+    trip!("America/New_York", from: zone.parse("#{@landed} 20:00"),
+                              to: ActiveSupport::TimeZone["Europe/Oslo"].parse("#{Current.today - 2} 00:00"))
+    day = @landed + 1
+    resize_to PHONE
+
+    visit day_path(day)
+
+    assert_equal "1800", find(".day-phone", visible: :all)["data-day-phone-window-value"]
+    assert_selector ".phone-axis__sup", text: "−1"
+    assert_selector ".phone-jump", visible: :all
+    # Past the marker the clock was on the date before, and the readout says so.
+    hover_phone_at(180)
+    assert_selector "[data-day-phone-target=when]", text: "· #{@landed.day} #{@landed.strftime('%b')}"
+    assert_nothing_overflows
+  end
+
+  # One offset from end to end is an ordinary day, so a whole day on a trip's
+  # clock is drawn "so far", and its now is the trip city's.
+  test "on a phone today on a trip's clock is drawn so far in that city's time" do
+    tokyo = ActiveSupport::TimeZone["Asia/Tokyo"]
+    trip!("Asia/Tokyo", from: tokyo.parse("#{Current.today - 1} 00:00"),
+                        to: ActiveSupport::TimeZone["Europe/Oslo"].parse("#{Current.today + 2} 00:00"))
+    resize_to PHONE
+
+    visit day_path(Current.today)
+
+    cut = find(".day-phone", visible: :all)["data-day-phone-cut-value"].to_i
+    window = find(".day-phone", visible: :all)["data-day-phone-window-value"].to_i
+    now = Time.current.in_time_zone(tokyo)
+    assert_in_delta now.hour * 60 + now.min, cut, 2, "now is Tokyo's now"
+    assert_equal [ 1440, [ 360, (cut / 180 + 1) * 180 ].max ].min, window
+    assert_selector ".day-pill", text: "Tokyo time"
+    assert_no_selector ".phone-jump", visible: :all
+    assert_selector ".phone-axis__label", text: "12 am"
+    assert_selector ".phone-cursor__line:not([hidden])", visible: :all
     assert_nothing_overflows
   end
 

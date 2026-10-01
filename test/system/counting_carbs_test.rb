@@ -135,8 +135,10 @@ class CountingCarbsTest < ApplicationSystemTestCase
     refute_equal middle, earlier
   end
 
+  # A tablet keeps the bar; below 700px the phone's headings carry the numbers
+  # (SPEC §8.3.7).
   test "under 860px the sticky bar carries the on-board numbers" do
-    resize_to PHONE
+    resize_to TABLET
     visit day_path(@date)
 
     find(".chart--glucose").hover
@@ -149,9 +151,9 @@ class CountingCarbsTest < ApplicationSystemTestCase
     end
   end
 
-  test "with carbs off the phone bar drops COB and keeps IOB" do
+  test "with carbs off the sticky bar drops COB and keeps IOB" do
     @user.update!(count_carbs: false)
-    resize_to PHONE
+    resize_to TABLET
     visit day_path(@date)
 
     find(".chart--glucose").hover
@@ -160,5 +162,25 @@ class CountingCarbsTest < ApplicationSystemTestCase
       assert_text "IOB"
       assert_no_text "COB"
     end
+  end
+
+  test "on a phone the headings carry IOB and COB while a finger is down, and COB goes with carbs off" do
+    resize_to PHONE
+    visit day_path(@date)
+
+    assert_selector "[data-day-phone-target=iob]", text: "IOB"
+    assert_selector "[data-day-phone-target=cob]", text: "COB"
+    hover_phone_at(12 * 60)
+    assert_selector "[data-day-phone-target=iob]", text: /\A−?\d+\.\d\d U\z/
+    assert_selector "[data-day-phone-target=cob]", text: /\A\d+ g\z/
+
+    @user.update!(count_carbs: false)
+    visit day_path(@date)
+
+    assert_selector ".phone-title", text: "Insulin on board"
+    assert_selector "[data-day-phone-target=iob]", text: "IOB"
+    assert_no_selector "[data-day-phone-target=cob]", visible: :all
+    hover_phone_at(12 * 60)
+    assert_selector "[data-day-phone-target=iob]", text: /U\z/
   end
 end

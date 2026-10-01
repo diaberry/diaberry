@@ -58,8 +58,10 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_no_selector ".chart-tip", visible: true
   end
 
+  # A tablet is wider than a phone and narrower than a desktop: it keeps the
+  # sticky bar it has. Below 700px the phone has its own reading block.
   test "under 860px the readout is a sticky bar instead" do
-    resize_to PHONE
+    resize_to TABLET
     visit day_path(@date)
 
     assert_text "Drag across the charts to read your day."
@@ -84,10 +86,15 @@ class ReadingADayTest < ApplicationSystemTestCase
     hover_at(".chart--glucose", at_705)
     assert_equal "7:05 am", find(".chart-tip__time", visible: true).text
 
-    resize_to PHONE
+    resize_to TABLET
     visit day_path(@date - 1)
     hover_at(".chart--glucose", at_705)
     within(".scrub-bar") { assert_equal "7:05 am", find(".scrub-bar__time").text }
+
+    resize_to PHONE
+    visit day_path(@date - 1)
+    hover_phone_at(425)
+    assert_equal "7:05 am", find("[data-day-phone-target=when]").text
   end
 
   test "on the 24-hour clock the scrub bar and the card write it padded" do
@@ -99,10 +106,18 @@ class ReadingADayTest < ApplicationSystemTestCase
     hover_at(".chart--glucose", at_705)
     assert_equal "07:05", find(".chart-tip__time", visible: true).text
 
-    resize_to PHONE
+    resize_to TABLET
     visit day_path(@date - 1)
     hover_at(".chart--glucose", at_705)
     within(".scrub-bar") { assert_equal "07:05", find(".scrub-bar__time").text }
+
+    resize_to PHONE
+    visit day_path(@date - 1)
+    assert_equal "Day average", find("[data-day-phone-target=when]").text
+    hover_phone_at(425)
+    assert_equal "07:05", find("[data-day-phone-target=when]").text
+    # The axis is the clock's too.
+    assert_selector ".phone-axis__label", text: "06:00"
   end
 
   # One reading on each hour and one at `minute`, so a pointer within half an
@@ -118,23 +133,26 @@ class ReadingADayTest < ApplicationSystemTestCase
   end
 
   # A chart that keeps its proportions is 71px tall on a phone: a day squeezed
-  # into a ribbon, with no room to put a finger. It is stretched below 700px,
-  # and the dots are scaled back so the trace gains the height, not the dots.
-  test "on a phone the charts are tall enough to read and to drag on" do
+  # into a ribbon, with no room to put a finger. The phone's plots are drawn at
+  # a height of their own, and their dots are circles because nothing stretches
+  # them (SPEC §8.3.7).
+  test "on a phone the plots are tall enough to read and to drag on, and the dots are round" do
     resize_to PHONE
     visit day_path(@date)
 
     shape = page.evaluate_script(<<~JS)
       (() => {
-        const plot = document.querySelector('.chart--glucose').getBoundingClientRect()
-        const dot = document.querySelector('.chart--glucose circle').getBoundingClientRect()
-        return { ratio: plot.height / plot.width, dot: dot.width / dot.height }
+        const height = (selector) => Math.round(document.querySelector(selector).getBoundingClientRect().height)
+        const dot = document.querySelector('.phone-plot--glucose circle:not(.phone-ring)').getBoundingClientRect()
+        return { glucose: height('.phone-plot--glucose'), basal: height('.phone-plot--basal'),
+                 bolus: height('.phone-plot--bolus'), dot: dot.width / dot.height,
+                 wide: getComputedStyle(document.querySelector('.day-charts--wide')).display }
       })()
     JS
 
-    assert_operator shape["ratio"], :>=, 0.4,
-                    "the phone's glucose chart should be tall, not a ribbon"
-    assert_in_delta 1.0, shape["dot"], 0.15, "a stretched dot should still be round"
+    assert_equal [ 170, 48, 52 ], shape.values_at("glucose", "basal", "bolus")
+    assert_in_delta 1.0, shape["dot"], 0.05, "a dot should be round"
+    assert_equal "none", shape["wide"], "the desktop's charts are out of the way"
   end
 
   # On a phone the rail is under the card, not beside it, so the card stretching
@@ -225,25 +243,27 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_no_selector ".app-header .period", visible: true
   end
 
-  # Below 700px the plots are stretched 2.2x tall, and a <text> inside one is
-  # squeezed to a third of its width: the now pill was a smear nobody could
-  # read. The same words sit in the chart's heading as a chip instead.
-  test "on a phone the now pill leaves the plot for the chart's heading" do
+  # Below 700px today is read from the big number: the newest reading, the line
+  # for now through the plots, and the ring on the trace. The pill that used to
+  # be squeezed into the chart's heading is not drawn.
+  test "on a phone today is the big number, the line for now and the ring" do
     seed_today
     visit day_path(Current.today)
 
     assert_selector "[data-chart='glucose'] .now-pill", visible: true
-    assert_no_selector "[data-chart='glucose'] .now-chip", visible: true
+    assert_no_selector ".day-phone", visible: true
 
     resize_to PHONE
     visit day_path(Current.today)
 
     assert_no_selector "[data-chart='glucose'] .now-pill", visible: true
-    assert_selector "[data-chart='glucose'] .now-chip", visible: true, text: /\d/
-    assert_selector "[data-chart='basal'] .now-chip", visible: true, text: /U\/hr/
-    # The chip takes the legend's place: the heading has room for one of them.
-    assert_no_selector "[data-chart='glucose'] .chart-legend", visible: true
-    assert_selector "[data-chart='glucose'] .now-marker", visible: :all
+    assert_no_selector ".now-chip", visible: true
+    assert_selector ".phone-readout__value", text: /\A\d+\.\d\z/, visible: true
+    assert_selector "[data-day-phone-target=when]", text: /\A(Now|\d+ min ago)\z/
+    # An SVG line has no box, so Capybara never calls it visible.
+    assert_selector ".phone-cursor__line:not([hidden])", visible: :all
+    assert_selector ".phone-ring:not([hidden])", visible: :all
+    assert_selector "[data-day-phone-target=basalRate]", text: /U\/hr/, visible: true
   end
 
   test "the header walks from day to day and back to the diary" do
@@ -655,33 +675,203 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_selector "[data-chart='glucose'] .chart-tip:not(.chart-tip--adjust)", visible: true
   end
 
-  # No room for a card on a phone, so the scrub bar carries the name instead —
-  # and only on a day that has one, the same rule the IOB slot follows.
-  test "on a phone the scrub bar names the adjustment running at that minute" do
+  # No room for a card on a phone, so the line under the number carries the name
+  # of whatever was running at the finger.
+  test "on a phone the line under the number names the adjustment running at that minute" do
     seed_adjustments
     resize_to PHONE
     visit day_path(@date)
 
-    # 11:30 am, inside Charging and inside Walk, where the later one wins.
-    hover_at(".chart--glucose", (46 + (690 / 1440.0) * 954) / 1000.0)
+    assert_selector ".phone-chip", visible: :all
+    assert_no_selector ".phone-chip", visible: true
 
-    assert_selector ".scrub-bar", visible: true
-    within(".scrub-bar__stat--adjust") { assert_text "Walk" }
+    # 11:30 am, inside Charging and inside Walk, where the later one wins.
+    hover_phone_at(690)
+    within(".phone-chip") { assert_text "Walk" }
 
     # And an hour later, when only Charging is still running.
-    hover_at(".chart--glucose", (46 + (780 / 1440.0) * 954) / 1000.0)
-    within(".scrub-bar__stat--adjust") { assert_text "Charging" }
+    hover_phone_at(780)
+    within(".phone-chip") { assert_text "Charging" }
+
+    find(".day__title--short").hover
+    assert_no_selector ".phone-chip", visible: true
   end
 
-  test "a day with no adjustments has no lane and no slot for one" do
+  test "a day with no adjustments has no chip to show, however it is read" do
     resize_to PHONE
     visit day_path(@date)
 
     assert_no_selector ".adjust-lane", visible: :all
-    assert_no_selector ".scrub-bar__stat--adjust", visible: :all
+    hover_phone_at(690)
+    assert_selector "[data-day-phone-target=when]", text: /\d:\d\d (am|pm)/
+    assert_no_selector ".phone-chip", visible: true
+  end
 
-    hover_at(".chart--glucose", 0.5)
-    assert_selector ".scrub-bar", visible: true
+  # ---- reading a day with a finger (SPEC §8.3.7) ----------------------------
+
+  test "on a phone a drag fills the number and the headings, and lifting puts them back" do
+    resize_to PHONE
+    visit day_path(@date)
+
+    idle = page.evaluate_script(<<~JS)
+      (() => {
+        const text = (target) => document.querySelector(`[data-day-phone-target=${target}]`).textContent.trim()
+        return { value: text('value'), when: text('when'), bolus: text('bolusTotal'), basal: text('basalTotal') }
+      })()
+    JS
+    assert_equal "Day average", idle["when"]
+    assert_match(/\A[\d.]+ U\z/, idle["bolus"])
+    assert_match(/U delivered\z/, idle["basal"])
+    assert_selector "[data-day-phone-target=basalRate][hidden]", visible: :all
+    assert_selector ".phone-cursor__line[hidden]", visible: :all
+    assert_selector ".phone-ring[hidden]", visible: :all
+
+    hover_phone_at(12 * 60)
+
+    assert_selector "[data-day-phone-target=when]", text: /\A\d+:\d\d (am|pm)\z/
+    assert_selector "[data-day-phone-target=basalRate]", text: /\A\d\.\d\d U\/hr\z/, visible: true
+    assert_selector "[data-day-phone-target=basalTotal]", text: /U so far\z/
+    assert_selector "[data-day-phone-target=bolusTotal]", text: /U so far\z/
+    assert_selector ".phone-cursor__line:not([hidden])", visible: :all
+    assert_selector ".phone-ring:not([hidden])", visible: :all
+    assert_selector ".day-phone[data-scrubbing]"
+
+    # A glucose number in a range colour, from the reading at the finger.
+    assert_selector "[data-day-phone-target=value][data-tone]", text: /\A\d+\.\d\z/
+    assert_not_equal "gap", find("[data-day-phone-target=value]")["data-tone"]
+
+    find(".day__title--short").hover
+
+    assert_no_selector ".day-phone[data-scrubbing]"
+    assert_equal idle["when"], find("[data-day-phone-target=when]").text
+    assert_equal idle["value"], find("[data-day-phone-target=value]").text
+    assert_equal idle["bolus"], find("[data-day-phone-target=bolusTotal]").text
+    assert_equal idle["basal"], find("[data-day-phone-target=basalTotal]").text
+    assert_selector "[data-day-phone-target=basalRate][hidden]", visible: :all
+    assert_selector ".phone-cursor__line[hidden]", visible: :all
+    assert_selector ".phone-ring[hidden]", visible: :all
+  end
+
+  # A mouse reads by hovering; a finger presses, drags and lifts. Chrome can send
+  # real touches, which arrive as pointer events of type touch: the path a phone
+  # takes, with the browser keeping vertical drags for itself.
+  test "on a phone a touch reads the day while it is down and puts it back when it lifts" do
+    resize_to PHONE
+    visit day_path(@date)
+    cdp = ->(type, **args) { page.driver.browser.execute_cdp("Input.dispatchTouchEvent", type: type, **args) }
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 1)
+
+    box = page.evaluate_script(<<~JS)
+      (() => {
+        const rect = document.querySelector('.phone-plot--glucose').getBoundingClientRect()
+        return { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+      })()
+    JS
+    y = box["top"] + box["height"] / 2
+    at = ->(share) { { x: box["left"] + box["width"] * share, y: y } }
+
+    cdp.call("touchStart", touchPoints: [ at.call(0.40) ])
+    assert_selector ".day-phone[data-scrubbing]"
+    cdp.call("touchMove", touchPoints: [ at.call(0.50) ])
+    assert_selector "[data-day-phone-target=when]", text: /\A12:\d\d pm\z/
+    cdp.call("touchEnd", touchPoints: [])
+
+    assert_no_selector ".day-phone[data-scrubbing]"
+    assert_selector "[data-day-phone-target=when]", text: "Day average"
+  ensure
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: false)
+  end
+
+  test "on a phone the loop's own numbers follow the finger, with a minus where it was holding back" do
+    midnight = @date.in_time_zone("UTC").beginning_of_day
+    OnBoardSample.import((0...288).map { |i|
+      { sampled_at: midnight + (i * 5).minutes, day: @date, iob: i < 100 ? -0.5 : 2.5, cob: 14.0,
+        device: "Trio", source_uid: "ds#{i}" }
+    })
+    @user.update!(count_carbs: true)
+    resize_to PHONE
+    visit day_path(@date)
+
+    assert_selector "[data-day-phone-target=iob]", text: "IOB"
+    assert_selector "[data-day-phone-target=cob]", text: "COB"
+
+    hover_phone_at(120)
+    assert_selector "[data-day-phone-target=iob]", text: "−0.50 U"
+    assert_selector "[data-day-phone-target=cob]", text: "14 g"
+
+    hover_phone_at(900)
+    assert_selector "[data-day-phone-target=iob]", text: "2.50 U"
+
+    find(".day__title--short").hover
+    assert_selector "[data-day-phone-target=iob]", text: "IOB"
+  end
+
+  test "on a phone a stretch with no sensor data says so instead of the nearest reading" do
+    day = @date - 1
+    midnight = day.in_time_zone("UTC").beginning_of_day
+    minutes = (0..60).step(5).to_a + (300..600).step(5).to_a
+    GlucoseReading.import(minutes.map { |m|
+      { measured_at: midnight + m.minutes, value_mgdl: 126, source_uid: "gap-#{m}", day: day }
+    })
+    DayStat.recompute(day, user: @user)
+    resize_to PHONE
+    visit day_path(day)
+
+    hover_phone_at(180)
+
+    assert_selector "[data-day-phone-target=value]", text: "—"
+    assert_equal "gap", find("[data-day-phone-target=value]")["data-tone"]
+    assert_selector "[data-day-phone-target=when]", text: /\A3:0\d am · no sensor data\z/
+    assert_selector ".phone-ring[hidden]", visible: :all
+
+    # And within fifteen minutes of a reading, that reading answers.
+    hover_phone_at(70)
+    assert_selector "[data-day-phone-target=value]", text: "7.0"
+    assert_selector "[data-day-phone-target=when]", text: "1:00 am"
+  end
+
+  test "on a phone the finger reads nothing past the line for now" do
+    travel_to Time.utc(2026, 8, 21, 12, 0)
+    seed_today
+    resize_to PHONE
+    visit day_path(Current.today)
+
+    # Midday: a window to 3 pm, the line at 80% of it.
+    assert_equal "900", find(".day-phone", visible: :all)["data-day-phone-window-value"]
+    hover_phone_at(450)
+    assert_selector "[data-day-phone-target=when]", text: "7:30 am"
+
+    hover_phone_at(850)
+    assert_selector "[data-day-phone-target=when]", text: "Now"
+    assert_no_selector ".day-phone[data-scrubbing]"
+    assert_selector ".phone-cursor__line:not([hidden])", visible: :all
+  ensure
+    travel_back
+  end
+
+  # A finger down is a morph waiting to happen: the page refreshes itself every
+  # minute, and a patch in the middle of a read would put the number back
+  # (SPEC §8.2, §8.3).
+  test "the live refresh waits while a finger is down on the charts" do
+    resize_to PHONE
+    visit day_path(@date)
+    page.execute_script(<<~JS)
+      window.__refreshes = 0
+      document.addEventListener("turbo:visit", () => { window.__refreshes += 1 })
+      window.__tick = () => {
+        const element = document.querySelector("[data-controller~=live-refresh]")
+        window.Stimulus.getControllerForElementAndIdentifier(element, "live-refresh").refresh()
+      }
+    JS
+
+    plot = find(".phone-plot--glucose")
+    page.driver.browser.action.move_to(plot.native, 0, 0).click_and_hold.perform
+    page.execute_script("window.__tick()")
+    assert_equal 0, page.evaluate_script("window.__refreshes"), "no refresh with a finger down"
+
+    page.driver.browser.action.release.perform
+    page.execute_script("window.__tick()")
+    assert_equal 1, page.evaluate_script("window.__refreshes")
   end
 
   private

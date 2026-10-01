@@ -9,10 +9,29 @@
     and the rest on the other tree, and `days/_tags` is drawn once. %>
 <%# `data-stale` greys whatever claims to be now while nobody is scrubbing: the
     loop has gone quiet, or the newest reading has gone old (SPEC §8.3). %>
-<div class="day-phone" <%= "data-stale" if phone.grey? %>>
+<div class="day-phone" <%= "data-stale" if phone.grey? %>
+     data-controller="day-phone"
+     data-day-phone-readings-value="<%= phone.readings.to_json %>"
+     data-day-phone-boluses-value="<%= phone.bolus.samples.to_json %>"
+     data-day-phone-basals-value="<%= phone.basal.samples.to_json %>"
+     data-day-phone-onboard-value="<%= (phone.onboard? ? phone.onboard.samples : []).to_json %>"
+     data-day-phone-adjustments-value="<%= phone.adjust.samples.to_json %>"
+     data-day-phone-carbs-value="<%= phone.onboard.carbs?.to_s %>"
+     data-day-phone-mmol-value="<%= (!Glucose::Units.mgdl?(phone.trace.units)).to_s %>"
+     data-day-phone-low-value="<%= phone.trace.low %>"
+     data-day-phone-high-value="<%= phone.trace.high %>"
+     data-day-phone-cut-value="<%= phone.cut || phone.day.length %>"
+     data-day-phone-window-value="<%= phone.window %>"
+     data-day-phone-day-value="<%= phone.day.scrub.to_json %>"
+     data-day-phone-clock-value="<%= Current.clock %>"
+     data-day-phone-fills-value="<%= Glucose::Buckets::FILL.to_json %>">
   <%= render "days/phone/readout", phone: phone %>
 
-  <div class="day-phone__stack">
+  <%# Pointer events, with the browser keeping vertical drags for scrolling
+      (touch-action: pan-y): a finger lifting or the browser taking the gesture
+      puts the day back as it was. A mouse reads it by hovering. %>
+  <div class="day-phone__stack" data-day-phone-target="stack"
+       data-action="pointerdown->day-phone#down pointermove->day-phone#move pointerup->day-phone#up pointercancel->day-phone#up pointerleave->day-phone#leave">
     <%= render "days/phone/glucose", phone: phone %>
     <%# No samples, no plot: never an empty loop chart in front of someone on
         injections, or on a day before Diaberry was installed (SPEC §8.3.4). %>

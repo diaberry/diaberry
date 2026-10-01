@@ -203,6 +203,17 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     page.driver.browser.action.move_to(element.native, x, y).perform
   end
 
+  # A pointer at a minute of the day on the phone's glucose plot (SPEC §8.3.7).
+  # The plot is as many minutes wide as the window the page says it drew, and a
+  # mouse reads the day by hovering, so this is what a finger over it does.
+  def hover_phone_at(minute)
+    window = find(".day-phone", visible: :all)["data-day-phone-window-value"].to_i
+    plot = find(".phone-plot--glucose")
+    width = plot.native.rect.width
+    x = [ (minute.to_f / window * width).round, width.floor - 1 ].min
+    page.driver.browser.action.move_to(plot.native, x - width / 2, 0).perform
+  end
+
   def forget_this_browser
     page.driver.browser.manage.delete_all_cookies
   end

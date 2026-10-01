@@ -30,6 +30,28 @@ export function nearestReading(readings, minute) {
   return best
 }
 
+// The sample nearest a minute, but only if it is within `reach` minutes of it.
+// What a finger on the phone's chart reads: past the reach there is nothing, and
+// "nothing" is a sensor gap, not the nearest thing there was.
+export function nearestWithin(samples, minute, reach) {
+  const best = nearestReading(samples, minute)
+  return best && Math.abs(best[0] - minute) <= reach ? best : null
+}
+
+// Units given up to and including a minute: "6.1 U so far".
+export function bolusUnitsUntil(boluses, minute) {
+  return boluses
+    .filter((sample) => sample[0] <= minute)
+    .reduce((total, sample) => total + sample[1], 0)
+}
+
+// Units of basal delivered up to a minute, across the segments that cover it.
+export function basalUnitsUntil(basals, minute) {
+  return basals.reduce((total, [start, length, rate]) => {
+    return total + (rate * Math.max(0, Math.min(minute, start + length) - start)) / 60
+  }, 0)
+}
+
 // Units given within `window` minutes either side of one.
 export function bolusUnitsNear(boluses, minute, window) {
   return boluses

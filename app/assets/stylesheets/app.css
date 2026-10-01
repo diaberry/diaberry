@@ -2296,7 +2296,14 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .day-phone{display:none;flex-direction:column;gap:var(--space-5)}
 .day-phone__stack{
   position:relative;display:flex;flex-direction:column;gap:var(--space-4);
-  touch-action:pan-y;user-select:none;-webkit-user-select:none;
+  touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+/* Below 700px the phone's drawing is the day, and the desktop's is out of the
+   way, so only one of them ever receives a finger. A tablet and a phone held
+   sideways are wider than this and keep the drawing they have. */
+@media (max-width:699px){
+  .day-charts--wide{display:none}
+  .day-phone{display:flex}
 }
 /* The reading block above the plots: the big number at --fs-42, the line that
    says what it is, and the hint. Its colour is the range the value fell in, by
