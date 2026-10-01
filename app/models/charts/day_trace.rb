@@ -126,15 +126,24 @@ module Charts
 
     # Dashed guides at the range edges and at the very-high threshold.
     def guide_lines
-      [ @low, @high, Glucose::Buckets::VERY_HIGH_MGDL ].map do |value|
+      guide_values.map do |value|
         { y: y(value), label: Glucose::Units.format(value, units: @units) }
       end
     end
+
+    # Where the guides sit, for a drawing that places them on its own scale
+    # (the phone's, SPEC §8.3.7).
+    def guide_values = [ @low, @high, Glucose::Buckets::VERY_HIGH_MGDL ]
 
     def legend_dots = Glucose::Buckets::KEYS.map { Glucose::Buckets.fill(it) }
 
     # What the scrub reads: minute and value per sample, nothing else.
     def samples = points.map { [ it.minute, it.value_mgdl ] }
+
+    # Every reading, off the scale or not. The desktop scrub reads `samples`,
+    # which leaves out a reading drawn as a caret; the phone's big number has
+    # to say what the sensor said, 24.0 included.
+    def all_samples = minute_values
 
     def y(value_mgdl)
       clamped = value_mgdl.clamp(V_MIN_MGDL, V_MAX_MGDL)
