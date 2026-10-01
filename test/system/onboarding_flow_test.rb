@@ -46,7 +46,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
       forget_this_browser
       visit diary_path
       # Turbo can paint a cached preview first, so wait for the real page.
-      assert_text "Welcome back."
+      assert_text "Welcome back to Diaberry."
       assert_current_path new_session_path
 
       click_on "Sign in with your passkey"

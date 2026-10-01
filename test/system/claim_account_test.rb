@@ -36,7 +36,7 @@ class ClaimAccountTest < ApplicationSystemTestCase
       # and it is a real passkey: it signs you back in afterwards
       forget_this_browser
       visit root_path
-      assert_text "Welcome back."
+      assert_text "Welcome back to Diaberry."
 
       click_on "Sign in with your passkey"
 
@@ -54,7 +54,7 @@ class ClaimAccountTest < ApplicationSystemTestCase
       forget_this_browser
       visit root_path
 
-      assert_text "Welcome back."
+      assert_text "Welcome back to Diaberry."
       assert_no_text "One thing left."
     end
   end

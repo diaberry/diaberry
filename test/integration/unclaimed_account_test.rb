@@ -55,7 +55,7 @@ class UnclaimedAccountTest < ActionDispatch::IntegrationTest
 
     get new_session_path
 
-    assert_select "span", text: "Welcome back."
+    assert_select "span", text: "Welcome back to Diaberry."
     assert_select "button", text: "Sign in with your passkey"
     assert_select "button", text: "Set up a passkey", count: 0
   end
