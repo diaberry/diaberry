@@ -77,12 +77,11 @@ module Onboarding
       blurb: "We will put it on your clinic reports too. A rough date is fine."
     },
     "units" => {
-      title: "How do you read your sugar?",
-      blurb: "Pick the one your meter shows."
+      title: "How do you read your sugar?"
     },
     "target" => {
       title: "What is your range?",
-      blurb: "The numbers your nurse told you to stay between. You can change them later."
+      blurb: "The numbers your nurse told you to stay between."
     },
     "berry" => {
       title: "Choose your backup file.",
