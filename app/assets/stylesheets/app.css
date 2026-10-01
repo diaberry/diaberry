@@ -3036,11 +3036,10 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 }
 
 .chip-editor{position:relative;display:inline-flex}
-/* A phone: the chips are the height of the Log out pill beside them, not a
-   step smaller. */
-@media (max-width:559px){
-  .profile__identity > .row .chip{padding:7px 14px;font-size:14px}
-}
+/* The chips are the height of the Log out pill beside them, not a step smaller,
+   on a phone and on a desktop alike. The loop's chip is a span, which takes the
+   page's line height where the two button chips take their own, so it says so. */
+.profile__identity > .row .chip{padding:7px 14px;font-size:14px;line-height:normal}
 .chip--quiet{background:var(--tint-cool);border-color:transparent;color:var(--ink-500)}
 .chip--quiet:hover{background:var(--surface-hover);color:var(--ink-700)}
 .popover--left{left:0;right:auto;transform:none;width:260px}
