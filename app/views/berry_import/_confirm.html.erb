@@ -16,7 +16,7 @@
         <%= summary.highlights.to_sentence(last_word_connector: " and ").upcase_first %>.
       <% end %>
       <% if summary.made_at %>
-        Made on <%= I18n.l(summary.made_at.to_date, format: "%-d %b %Y") %>.
+        Made on <b class="receipt__date"><%= I18n.l(summary.made_at.to_date, format: "%-d %b %Y") %></b>.
       <% end %>
     </span>
   </div>

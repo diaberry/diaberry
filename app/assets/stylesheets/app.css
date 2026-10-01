@@ -1079,6 +1079,9 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .onboard__photo-note{font-size:var(--fs-15);color:var(--ink-500);max-width:30ch;text-wrap:pretty}
 .import__who{font-size:var(--fs-20);color:var(--ink-800);font-weight:500}
 .onboard__backup-who{font-size:var(--fs-20);color:var(--ink-800);font-weight:500}
+/* When the backup was made: the one line of the receipt about the file and not
+   the diary, so its date is set in the name's weight and stands out from the counts. */
+.receipt__date{font-weight:var(--fw-medium);color:var(--ink-600)}
 /* The welcome screen's big button, with the quiet way in for a backup under it. */
 .onboard__welcome-actions{display:flex;flex-direction:column;align-items:center;gap:var(--space-4)}
 .onboard__signin{font-size:14px;color:var(--ink-400)}

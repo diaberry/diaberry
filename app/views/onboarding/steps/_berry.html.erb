@@ -20,7 +20,7 @@
         <span class="onboard__photo-note"><%= summary.highlights.to_sentence(last_word_connector: " and ").upcase_first %>.</span>
       <% end %>
       <% if summary.made_at %>
-        <span class="meta">Made on <%= I18n.l(summary.made_at.to_date, format: "%-d %b %Y") %>.</span>
+        <span class="meta">Made on <b class="receipt__date"><%= I18n.l(summary.made_at.to_date, format: "%-d %b %Y") %></b>.</span>
       <% end %>
     </div>
   <% end %>
@@ -35,9 +35,6 @@
       <%= file_field_tag "onboarding[berry]", class: "visually-hidden",
             data: { action: "change->auto-submit#submit" } %>
     </label>
-  <% end %>
-  <% unless summary %>
-    <span class="meta">A large file takes a moment to check.</span>
   <% end %>
 </div>
 
