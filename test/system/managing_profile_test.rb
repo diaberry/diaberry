@@ -332,6 +332,30 @@ class ManagingProfileTest < ApplicationSystemTestCase
     end
   end
 
+  # The avatar on the profile is a link to the page it is on. Pressed again and
+  # again it used to replace the whole page each time: the scroll thrown to the
+  # top, and the entrance played twice over, the cached preview's and the page's.
+  # Now it is a refresh that morphs, so the same nodes stay on the page.
+  test "pressing the avatar on the profile refreshes it in place" do
+    visit profile_path
+    settle_motion
+    page.execute_script(<<~JS)
+      window.__page = document.querySelector(".view-rise")
+      window.__loads = 0
+      document.addEventListener("turbo:load", () => { window.__loads += 1 })
+    JS
+
+    2.times do |i|
+      find(".avatar-button").click
+      page.document.synchronize(5) do
+        raise Capybara::ExpectationNotMet, "the page has not refreshed yet" unless page.evaluate_script("window.__loads") > i
+      end
+    end
+
+    assert page.evaluate_script("window.__page === document.querySelector('.view-rise')"),
+           "the page was replaced, not refreshed in place"
+  end
+
   # The offer of a copy sits in the dialog of the screen someone is leaving by, so
   # it must not close it, and must not delete a thing.
   test "taking a copy from the delete dialog leaves the dialog open and usable" do

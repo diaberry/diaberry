@@ -600,6 +600,19 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_equal 0, ActiveStorage::Blob.count
   end
 
+  # The avatar is a link to the profile on every page, and on the profile itself a
+  # link to the page it is on. Pressed there, Turbo visited it as a new page, which
+  # threw the scroll to the top and played the entrance twice; `replace` makes it a
+  # refresh of the same address that morphs in place.
+  test "the avatar refreshes the profile in place, and visits it from everywhere else" do
+    get profile_path
+    assert_select "a.avatar-button[href='/profile'][data-turbo-action=replace]", 1
+
+    get root_path
+    assert_select "a.avatar-button[href='/profile']", 1
+    assert_select "a.avatar-button[data-turbo-action]", 0
+  end
+
   # The dialog lists nothing: a paragraph of what goes was too long to read at
   # the moment of leaving. The line under the heading and the word to type are
   # all it says (SPEC §8.8 item 9); what the erase takes is SPEC §6.5's.

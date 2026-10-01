@@ -26,11 +26,17 @@
       <%# Plain /profile, shedding the diary's window like the mark does: the profile
           ignores it, and an address with a query on it is not the address a
           refusal redirects back to, so Turbo took that for a new page and the
-          first refused file jumped it to the top. %>
+          first refused file jumped it to the top.
+
+          On the profile it is a link to the page it is on, and Turbo took each press
+          for a new visit: the page replaced, the scroll thrown to the top and the
+          entrance played twice, the cached preview's and the page's. `replace` is a
+          refresh of the same address, which morphs in place and keeps the scroll. %>
       <%= link_to profile_path(length: nil, start: nil),
             class: class_names("avatar-button", "avatar-button--ring" => !light.none?),
             title: light.none? ? (current_page?(profile_path) ? "Back to your data" : "Your profile") : nil,
-            data: { loop: (light.state unless light.none?),
+            data: { turbo_action: ("replace" if current_page?(profile_path)),
+                    loop: (light.state unless light.none?),
                     controller: ("dwell" unless light.none?),
                     dwell_text_value: light.tooltip_text,
                     action: ("mouseenter->dwell#enter mouseleave->dwell#leave click->dwell#leave" unless light.none?) },
