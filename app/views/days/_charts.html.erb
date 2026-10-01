@@ -3,7 +3,7 @@
     on its own, the way the design does; on a phone a drag across all of them
     fills the sticky bar. The controller reads the samples off this element and
     never fetches anything. %>
-<div class="day-charts" data-controller="chart-scrub"
+<div class="day-charts day-charts--wide" data-controller="chart-scrub"
      data-chart-scrub-readings-value="<%= trace.samples.to_json %>"
      data-chart-scrub-boluses-value="<%= bolus.samples.to_json %>"
      data-chart-scrub-basals-value="<%= basal.samples.to_json %>"

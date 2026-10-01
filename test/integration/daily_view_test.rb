@@ -658,6 +658,130 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_equal %w[glucose onboard basal bolus], stack
   end
 
+  # Below 700px the page shows a second drawing of the same day (SPEC §8.3.7).
+  # Rack-test has no CSS, so what is held here is that the two trees sit side by
+  # side without borrowing each other's names: tests count `.chart` and the rest
+  # on the desktop's, and `days/_tags` is drawn once.
+  test "the phone's drawing sits beside the desktop's and shares none of its names" do
+    @user.update!(count_carbs: true)
+    seed_day(treatments: [ bolus(455, 6.0) ])
+    seed_loop_samples
+
+    get day_path(@date)
+
+    assert_select ".day-charts.day-charts--wide .chart", 4
+    assert_select ".day-phone"
+    assert_select ".day-phone .chart, .day-phone .chart-block, .day-phone .now-marker, .day-phone .chart-hours", 0
+    assert_select ".day-phone [id]", 0
+    assert_select ".day-phone .phone-plot", 4
+    assert_select ".day-phone .phone-title", text: "Glucose"
+    assert_select ".day-phone .phone-title", text: "On board"
+    assert_select ".day-phone .phone-title", text: "Basal"
+    assert_select ".day-phone .phone-title", text: "Bolus"
+    assert_select ".day-tags, .day__tags", 1
+  end
+
+  test "no loop samples, no on-board plot and no heading on the phone either" do
+    seed_day
+
+    get day_path(@date)
+
+    assert_select ".day-phone .phone-plot", 3
+    assert_select ".day-phone .phone-plot--onboard", 0
+    assert_select ".day-phone .phone-title", text: /on board/i, count: 0
+  end
+
+  test "with carbs off the on-board heading says insulin, with one value" do
+    @user.update!(count_carbs: false)
+    seed_day
+    seed_loop_samples
+
+    get day_path(@date)
+
+    assert_select ".day-phone .phone-title", text: "Insulin on board"
+    assert_select ".day-phone .phone-value--cob", 0
+    assert_select ".day-phone .phone-value--iob", text: "IOB"
+    assert_select ".day-phone .phone-cob, .day-phone .phone-cob-area", 0
+  end
+
+  test "a finished day is drawn whole with a six-hourly axis, and keeps its cursor to itself" do
+    seed_day
+
+    get day_path(@date)
+
+    assert_select ".day-phone .phone-axis__label", text: "12 am"
+    assert_select ".day-phone .phone-axis__label", 4
+    assert_select ".day-phone .phone-axis__label", text: "6 pm"
+    assert_select ".day-phone .phone-cursor__line[hidden]", 1
+    assert_select ".day-phone .phone-ring", 0
+  end
+
+  test "one dot per reading is thinned where three pixels would hold two" do
+    seed_day
+
+    get day_path(@date)
+
+    assert_select ".day-phone .phone-plot--glucose circle", 96
+    assert_select ".day-phone .phone-plot--glucose .phone-guide", 3
+    assert_select ".day-phone .phone-axis-num", text: "10.0"
+  end
+
+  test "a reading off the scale is a caret on the phone too, and the axis says so" do
+    seed_day(readings: [ [ 100, 126 ], [ 200, 500 ], [ 300, 30 ] ])
+
+    get day_path(@date)
+
+    assert_select ".day-phone .phone-plot--glucose circle", 1
+    assert_select ".day-phone .phone-caret", 2
+    assert_select ".day-phone .phone-axis-num", text: "18+"
+  end
+
+  test "today is drawn so far, with the line for now and the ring on the newest reading" do
+    travel_to Time.utc(2026, 8, 21, 10, 7)
+    seed_today
+
+    get day_path(Current.today)
+
+    # 10:07 is minute 607: the next three-hour mark is 12:00, a 720-minute window.
+    assert_select ".day-phone .phone-axis__label", text: "12 am"
+    assert_select ".day-phone .phone-axis__label", text: "9 am"
+    assert_select ".day-phone .phone-axis__label", text: "12 pm", count: 0
+    assert_select ".day-phone .phone-cursor__line:not([hidden])", 1
+    assert_select ".day-phone .phone-cursor__line[x1=?]", "#{(607 / 720.0 * 100).round(2)}%"
+    assert_select ".day-phone .phone-ring", 1
+    assert_select ".day-phone .phone-ring[stroke=?]", Glucose::Buckets.fill(:target)
+  end
+
+  test "a quiet loop greys the ring" do
+    travel_to Time.utc(2026, 8, 21, 10, 7)
+    seed_today(minutes_ago: 40)
+
+    get day_path(Current.today)
+
+    assert_select ".day-phone .phone-ring[stroke=?]", "var(--ink-300)"
+  end
+
+  test "the bolus plot draws a line per dose, as wide as its bar" do
+    seed_day(treatments: [ bolus(455, 6.0), bolus(760, 1.0, kind: "smb").merge(automatic: true) ])
+
+    get day_path(@date)
+
+    assert_select ".day-phone .phone-dose", 2
+    assert_select ".day-phone .phone-dose[stroke-width=?]", "5", 1
+    assert_select ".day-phone .phone-dose[stroke-width=?]", "3", 1
+  end
+
+  test "the on-board and basal paths stretch and their strokes do not" do
+    seed_day
+    seed_loop_samples
+
+    get day_path(@date)
+
+    assert_select ".day-phone svg[preserveAspectRatio=none]", 2
+    assert_select ".day-phone svg[preserveAspectRatio=none] path[vector-effect=non-scaling-stroke]", minimum: 2
+    assert_select ".day-phone .phone-svg:not([viewBox]) circle, .day-phone .phone-svg:not([viewBox]) text", minimum: 1
+  end
+
   private
 
   # A day that is still happening, with the loop still talking.

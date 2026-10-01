@@ -1,0 +1,26 @@
+<section class="phone-block">
+  <div class="phone-head">
+    <span class="phone-title">Bolus</span>
+    <span class="phone-values">
+      <span class="phone-key">
+        <i class="phone-dot phone-dot--bolus"></i>
+        <b class="phone-value"><%= phone.bolus_idle %></b>
+      </span>
+    </span>
+  </div>
+
+  <div class="phone-plot phone-plot--bolus">
+    <%# Each dose is a vertical line whose stroke width is the bar's width in
+        pixels, so it is the same bar at any width of phone. Height is a share of
+        the day's largest dose, automated ones included (SPEC §8.3.2). %>
+    <svg class="phone-svg" role="img" aria-label="<%= phone.bolus.note %>">
+      <% phone.grid.each do |x| %>
+        <line class="phone-grid" x1="<%= x %>%" x2="<%= x %>%" y1="0" y2="100%"/>
+      <% end %>
+      <% phone.bolus_lines.each do |dose| %>
+        <line class="phone-dose" x1="<%= dose.x %>%" x2="<%= dose.x %>%" y1="100%" y2="<%= (100 - dose.height).round(1) %>%"
+              stroke="<%= dose.fill %>" stroke-width="<%= dose.width %>"/>
+      <% end %>
+    </svg>
+  </div>
+</section>

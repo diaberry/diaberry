@@ -1,0 +1,39 @@
+<%# Insulin and carbs still working, across the day (SPEC §8.3.4): the loop's own
+    figures, never a local reconstruction. The paths stretch to the plot, and
+    their strokes do not. %>
+<% idle = phone.onboard_idle %>
+<% paths = phone.onboard_paths %>
+<section class="phone-block">
+  <div class="phone-head">
+    <span class="phone-title"><%= phone.onboard_title %></span>
+    <span class="phone-values">
+      <span class="phone-key" <%= "hidden" if idle[:iob].blank? %>>
+        <i class="phone-dot phone-dot--iob"></i><span class="phone-value phone-value--iob"><%= idle[:iob] %></span>
+      </span>
+      <% if phone.onboard.carbs? %>
+        <span class="phone-key" <%= "hidden" if idle[:cob].blank? %>>
+          <i class="phone-dot phone-dot--cob"></i><span class="phone-value phone-value--cob"><%= idle[:cob] %></span>
+        </span>
+      <% end %>
+    </span>
+  </div>
+
+  <div class="phone-plot phone-plot--onboard">
+    <svg class="phone-svg phone-svg--stretch" viewBox="0 0 <%= Charts::PhoneDay::BOX %> 100"
+         preserveAspectRatio="none" role="img" aria-label="<%= phone.onboard_title %>">
+      <% phone.grid.each do |x| %>
+        <line class="phone-grid" x1="<%= x * 10 %>" x2="<%= x * 10 %>" y1="0" y2="100"
+              vector-effect="non-scaling-stroke"/>
+      <% end %>
+      <%# Zero, not the floor: the loop's net IOB goes below it on a day it held
+          delivery back, and both series are measured from this line. %>
+      <line class="phone-zero" x1="0" x2="<%= Charts::PhoneDay::BOX %>" y1="<%= paths[:zero] %>" y2="<%= paths[:zero] %>"
+            vector-effect="non-scaling-stroke"/>
+      <% if phone.onboard.carbs? %>
+        <path class="phone-cob-area" d="<%= paths[:cob_fill] %>"/>
+        <path class="phone-cob" d="<%= paths[:cob] %>" vector-effect="non-scaling-stroke"/>
+      <% end %>
+      <path class="phone-iob" d="<%= paths[:iob] %>" vector-effect="non-scaling-stroke"/>
+    </svg>
+  </div>
+</section>

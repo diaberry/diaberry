@@ -1,0 +1,42 @@
+<section class="phone-block">
+  <div class="phone-head"><span class="phone-title">Glucose</span></div>
+
+  <div class="phone-plot phone-plot--glucose">
+    <svg class="phone-svg" role="img" aria-label="Glucose through the day">
+      <%# One rectangle, the person's own range, whatever the loop was told to aim
+          at (SPEC §8.3.5). %>
+      <rect class="phone-band" x="0" y="<%= phone.band_top %>%" width="100%" height="<%= phone.band_height %>%"/>
+
+      <% phone.grid.each do |x| %>
+        <line class="phone-grid" x1="<%= x %>%" x2="<%= x %>%" y1="0" y2="100%"/>
+      <% end %>
+
+      <% phone.guides.each do |guide| %>
+        <line class="phone-guide" x1="0" x2="100%" y1="<%= guide.y %>%" y2="<%= guide.y %>%"/>
+        <text class="phone-axis-num" x="100%" y="<%= guide.y %>%" dx="-6" dy="-4"><%= guide.label %></text>
+      <% end %>
+
+      <%# Labelled only on a day something went past it, so the axis never claims a
+          reading was 18.0 when the sensor said 24 (SPEC §8.3). %>
+      <% if phone.axis_top_label %>
+        <text class="phone-axis-num" x="100%" y="4%" dx="-6" dy="10"><%= phone.axis_top_label %></text>
+      <% end %>
+
+      <% phone.carets.each do |caret| %>
+        <text class="phone-caret" x="<%= caret.x %>%" y="<%= caret.edge == :top ? "5%" : "97%" %>"
+              fill="<%= caret.fill %>"><%= caret.edge == :top ? "^" : "v" %></text>
+      <% end %>
+
+      <% phone.dots.each do |dot| %>
+        <circle cx="<%= dot.x %>%" cy="<%= dot.y %>%" r="2" fill="<%= dot.fill %>"/>
+      <% end %>
+
+      <%# Where the day is up to (SPEC §8.3). %>
+      <% if (ring = phone.end_ring) %>
+        <circle class="phone-ring" cx="<%= ring.x %>%" cy="<%= ring.y %>%" r="5.5" stroke="<%= ring.fill %>"/>
+      <% end %>
+
+      <%= render "days/phone/jump", phone: phone if phone.jump %>
+    </svg>
+  </div>
+</section>

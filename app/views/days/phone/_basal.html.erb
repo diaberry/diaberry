@@ -1,0 +1,26 @@
+<% idle = phone.basal_idle %>
+<% paths = phone.basal_paths %>
+<section class="phone-block">
+  <div class="phone-head">
+    <span class="phone-title">Basal</span>
+    <span class="phone-values">
+      <span class="phone-key">
+        <i class="phone-dot phone-dot--basal"></i>
+        <% if idle[:rate] %><b class="phone-value"><%= idle[:rate] %></b><% end %>
+        <span class="phone-note"><%= idle[:total] %></span>
+      </span>
+    </span>
+  </div>
+
+  <div class="phone-plot phone-plot--basal">
+    <svg class="phone-svg phone-svg--stretch" viewBox="0 0 <%= Charts::PhoneDay::BOX %> 100"
+         preserveAspectRatio="none" role="img" aria-label="<%= phone.basal.note %>">
+      <% phone.grid.each do |x| %>
+        <line class="phone-grid" x1="<%= x * 10 %>" x2="<%= x * 10 %>" y1="0" y2="100"
+              vector-effect="non-scaling-stroke"/>
+      <% end %>
+      <path class="phone-basal-area" d="<%= paths[:area] %>"/>
+      <path class="phone-basal-line" d="<%= paths[:step] %>" vector-effect="non-scaling-stroke"/>
+    </svg>
+  </div>
+</section>

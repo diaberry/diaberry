@@ -37,6 +37,12 @@ class DaysController < ApplicationController
     @rail = Rail.new(Glucose::Aggregate.new([ @stat ].compact, days: 1), units: units,
                      insulin_label: "Insulin", carbs_label: "Carbs",
                      low: Current.user.low_mgdl, high: Current.user.high_mgdl)
+    # The second drawing of the same numbers, for a phone (SPEC §8.3.7). The page
+    # carries both and CSS shows one, so nothing here is a second query.
+    @phone = Charts::PhoneDay.new(day: @day, marker: @marker, trace: @trace, onboard: @onboard,
+                                  basal: @basal, bolus: @bolus, adjust: @adjust,
+                                  average_mgdl: @rail.aggregate.average_mgdl,
+                                  stale: Current.loop_light.stale?)
     @tags = DayTag.names_by_day(@date..@date)[@date] || []
     @library = Tag.ordered.to_a
     @picker = Days::DayPicker.new(@date, params: params, today: Current.today)

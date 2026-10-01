@@ -2286,6 +2286,76 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .dialog__today:hover{background:var(--surface-hover);color:var(--ink-800)}
 }
 
+/* ---- the day on a phone: the drawing (SPEC §8.3.7) -----------------------
+
+   The second tree the day page carries, `days/phone/_charts`. Round things and
+   text are SVG with no viewBox, positioned in percent, so a dot stays a circle
+   and a number keeps its size at any width; the on-board and basal paths are the
+   only things in a viewBox, and their strokes do not scale. Plot heights are
+   pixels, the same on every phone: 170, 84, 48 and 52. */
+.day-phone{display:none}
+.day-phone__stack{
+  position:relative;display:flex;flex-direction:column;gap:var(--space-4);
+  touch-action:pan-y;user-select:none;-webkit-user-select:none;
+}
+.phone-block{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
+/* The headings sit over the cursor's dashed line and mask it, so the line runs
+   through the plots and never through a number. */
+.phone-head{
+  position:relative;z-index:1;background:var(--surface-card);
+  display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);min-height:20px;
+}
+.phone-title{font-size:var(--fs-13);font-weight:var(--fw-semibold);color:var(--ink-700);white-space:nowrap}
+.phone-values{display:inline-flex;align-items:baseline;gap:10px;font-size:var(--fs-13);white-space:nowrap;min-width:0}
+.phone-key{display:inline-flex;align-items:center;gap:6px}
+.phone-dot{width:8px;height:8px;flex:none;display:inline-block;border-radius:var(--radius-pill)}
+.phone-dot--iob{background:var(--blue-500)}
+.phone-dot--cob{background:var(--butter-bar)}
+.phone-dot--basal{width:11px;border-radius:2.5px;background:var(--blue-400)}
+.phone-dot--bolus{border-radius:1px;transform:rotate(45deg);background:var(--blue-500)}
+.phone-value{font-weight:var(--fw-semibold);color:var(--ink-700)}
+.phone-value--iob{color:var(--blue-500)}
+.phone-value--cob{color:var(--carb-orange)}
+.phone-note{color:var(--ink-400)}
+.phone-value + .phone-note::before{content:"\00b7\00a0"}
+
+.phone-plot{position:relative;background:var(--tint-cool);border-radius:6px}
+.phone-plot--glucose{height:170px}
+.phone-plot--onboard{height:84px;overflow:hidden}
+.phone-plot--basal{height:48px;overflow:hidden}
+.phone-plot--bolus{height:52px;overflow:hidden}
+.phone-svg{display:block;width:100%;height:100%;overflow:visible}
+.phone-band{fill:var(--white)}
+.phone-grid{stroke:var(--border-hairline);stroke-width:1}
+.phone-guide{stroke:var(--green-200);stroke-width:1;stroke-dasharray:2 4}
+.phone-axis-num{font-size:12px;fill:var(--ink-400);text-anchor:end}
+.phone-caret{font-size:12px;font-weight:var(--fw-bold);text-anchor:middle}
+.phone-ring{fill:var(--surface-card);stroke-width:2}
+.phone-iob{fill:none;stroke:var(--blue-500);stroke-width:2;stroke-linejoin:round}
+.phone-cob{fill:none;stroke:var(--butter-bar);stroke-width:1.5}
+.phone-cob-area{fill:var(--blob-butter);fill-opacity:.6}
+.phone-zero{stroke:var(--warm-300);stroke-width:1}
+.phone-basal-area{fill:var(--tint-cool-blue)}
+.phone-basal-line{fill:none;stroke:var(--blue-400);stroke-width:1.6}
+.phone-dose{stroke-linecap:butt}
+.phone-jump{color:var(--ink-700);pointer-events:none}
+.phone-jump__disc{
+  fill:var(--white);stroke:var(--border-subtle);stroke-width:1;
+  filter:drop-shadow(0 2px 6px rgba(60,50,40,.08));
+}
+
+/* One axis under the bottom plot. The stack's gap is 16px; the axis pulls up
+   to 6px under the plot, and the cursor stops 22px short of the stack's end:
+   the axis and that 6px. */
+.phone-axis{display:block;width:100%;height:16px;margin-top:-10px;overflow:visible}
+.phone-axis__label{font-size:12px;fill:var(--ink-400)}
+.phone-axis__sup{font-size:9.5px;font-weight:600;fill:var(--ink-600)}
+.phone-cursor{
+  position:absolute;left:0;top:0;width:100%;height:calc(100% - 22px);
+  overflow:visible;pointer-events:none;z-index:0;
+}
+.phone-cursor__line{stroke:var(--ink-400);stroke-width:1.5;stroke-dasharray:4 4}
+
 /* ------------------------------------------------------- 13 patterns */
 
 /* The report's insights: rows with a dot, a claim and its detail on one line,

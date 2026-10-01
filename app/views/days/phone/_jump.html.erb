@@ -1,0 +1,11 @@
+<%# Where the clock changed (SPEC §8.3.6), placed in the phone's percentages. The
+    same round badge and the same glyph as the desktop's; there is no hover here,
+    so it is not yet something a finger can open. %>
+<svg class="phone-jump" x="<%= phone.jump_percent %>%" y="18" overflow="visible" role="img"
+     aria-label="<%= phone.jump.title %>, <%= phone.jump.when_text %>">
+  <circle class="phone-jump__disc" r="14"/>
+  <svg x="-7.5" y="-7.5" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <%= render "days/jump_icon", kind: phone.jump.kind %>
+  </svg>
+</svg>

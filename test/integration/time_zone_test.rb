@@ -148,6 +148,46 @@ class TimeZoneTest < ActionDispatch::IntegrationTest
     assert_select ".report__zone-note", "4 of these days are in Tokyo time."
   end
 
+  # The phone's drawing is placed by elapsed minute on the same Zones::Day, so a
+  # day the clock changed on is drawn whole, with the same ticks and the same
+  # badge as the desktop's (SPEC §8.3.7).
+  test "the phone's drawing follows a trip: the flight day whole, a day away on its city's clock" do
+    post zone_periods_path, params: { tz: { zone: "Asia/Tokyo", city: "Tokyo", kind: "trip",
+                                            a: "2026-08-12", b: "2026-08-16" } }
+    flight = Date.new(2026, 8, 12)
+    away = Date.new(2026, 8, 14)
+
+    get day_path(flight)
+    assert_select ".day-phone .phone-jump", 1
+    ticks = Current.zones.day(flight).ticks
+    assert_select ".day-phone .phone-axis__label", ticks.length
+    assert_select ".day-phone .phone-axis__label", text: ticks.last.label
+
+    get day_path(away)
+    assert_select ".day-phone .phone-jump", 0
+    assert_select ".day-pill", text: /Tokyo time/
+    assert_select ".day-phone .phone-axis__label", text: "12 am"
+    assert_select ".day-phone .phone-axis__label", 4
+  end
+
+  test "the phone's drawing is whole on the day the clocks go forward" do
+    spring = Date.new(2026, 3, 29)
+    first, last = Current.zones.bounds(spring)
+    GlucoseReading.import((first.to_i...last.to_i).step(3600).map do |epoch|
+      { measured_at: Time.at(epoch).utc, value_mgdl: 110, source_uid: "spring-#{epoch}", day: spring }
+    end)
+    DayStat.recompute(spring, user: @user)
+
+    get day_path(spring)
+
+    assert_select ".day-phone .phone-jump", 1
+    # 23 hours: every three, the way Zones::Day#ticks has it, and the 4 am the
+    # skipped hour moves the clock to.
+    assert_select ".day-phone .phone-axis__label", 8
+    assert_select ".day-phone .phone-axis__label", text: "4 am"
+    assert_select ".day-phone .phone-axis__sup", 0
+  end
+
   test "a place that is not a zone is not a place" do
     get profile_path(tz: { zone: "Atlantis/Central", city: "Atlantis" })
     assert_select ".tz-city", count: 0

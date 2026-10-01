@@ -1,0 +1,21 @@
+<%# The day, drawn for a phone (SPEC §8.3.7): shown below 700px, where the
+    desktop's four charts (days/_charts) are hidden. Round things and text sit in
+    SVG with no viewBox, positioned in percent, so they stay round and keep their
+    size at any width; only the paths that want stretching live in a viewBox,
+    with a stroke that does not scale. Every number was worked out by
+    Charts::PhoneDay.
+
+    No ids here and no desktop class names: tests count `.chart`, `.now-marker`
+    and the rest on the other tree, and `days/_tags` is drawn once. %>
+<div class="day-phone">
+  <div class="day-phone__stack">
+    <%= render "days/phone/glucose", phone: phone %>
+    <%# No samples, no plot: never an empty loop chart in front of someone on
+        injections, or on a day before Diaberry was installed (SPEC §8.3.4). %>
+    <%= render "days/phone/onboard", phone: phone if phone.onboard? %>
+    <%= render "days/phone/basal", phone: phone %>
+    <%= render "days/phone/bolus", phone: phone %>
+    <%= render "days/phone/axis", phone: phone %>
+    <%= render "days/phone/cursor", phone: phone %>
+  </div>
+</div>

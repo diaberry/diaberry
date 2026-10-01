@@ -49,6 +49,9 @@
       <% elsif @trace.any? %>
         <%= render "days/charts", trace: @trace, bolus: @bolus, basal: @basal, adjust: @adjust,
               onboard: @onboard, marker: @marker, day: @day, stale: Current.loop_light.stale? %>
+        <%# The same day drawn for a phone; CSS shows this one below 700px and the
+            charts above it (SPEC §8.3.7). %>
+        <%= render "days/phone/charts", phone: @phone %>
       <% else %>
         <div class="empty-panel">
           <span class="meta">No readings landed on this day.</span>

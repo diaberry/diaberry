@@ -1,0 +1,9 @@
+<%# One time axis for the whole stack, under the bottom plot (SPEC §8.3.7). SVG with
+    no viewBox and percentage positions, like days/_day_ticks, so the labels keep
+    their size and need no inline style; the +1 / -1 is the one the desktop's
+    ticks carry on a day the clock changed on (SPEC §8.3.6). %>
+<svg class="phone-axis" aria-hidden="true">
+  <% phone.ticks.each do |tick| %>
+    <text class="phone-axis__label" x="<%= tick.percent %>%" y="13" text-anchor="<%= tick.anchor %>"><%= tick.label %><% if tick.sup %><tspan class="phone-axis__sup" dx="2" dy="-4"><%= tick.sup %></tspan><title><%= tick.sup_title %></title><% end %></text>
+  <% end %>
+</svg>
