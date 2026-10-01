@@ -239,6 +239,58 @@ class DaysAcrossTimeZonesTest < ApplicationSystemTestCase
     assert_nothing_overflows
   end
 
+  # There is no hover on a phone, so the badge is something a finger taps, and
+  # what opens says what the desktop's card says on hover.
+  test "on a phone tapping the badge on a flight day explains the jump" do
+    @landed = Current.today - 6
+    zone = ActiveSupport::TimeZone["America/New_York"]
+    trip!("America/New_York", from: zone.parse("#{@landed} 20:00"),
+                              to: ActiveSupport::TimeZone["Europe/Oslo"].parse("#{Current.today - 2} 00:00"))
+    day = @landed + 1
+
+    visit day_path(day)
+    card = page.evaluate_script(<<~JS)
+      (() => {
+        const tip = document.querySelector("[data-day-jump-tip]")
+        return { eyebrow: tip.querySelector(".chart-tip__eyebrow").textContent,
+                 headline: tip.querySelector(".chart-tip__headline").textContent,
+                 caption: tip.querySelector(".chart-tip__caption").textContent,
+                 rows: [...tip.querySelectorAll(".chart-tip__metric")].map((row) => [...row.children].map((el) => el.textContent)) }
+      })()
+    JS
+
+    resize_to PHONE
+    visit day_path(day)
+    find(".phone-jump").click
+
+    assert_selector "dialog.dialog--detail[open]"
+    within("dialog.dialog--detail") do
+      assert_selector ".detail__eyebrow", text: /travel/i
+      assert_selector ".detail__name", text: "New York time from here"
+      assert_selector ".detail__name", text: card["headline"]
+      assert_selector ".detail__when", text: card["caption"]
+      assert_equal card["rows"], all(".detail__row").map { |row| row.all("span").map(&:text) }
+      assert_selector ".detail__row", text: /This day\s*30 hours/
+    end
+  end
+
+  test "on a phone tapping the badge on the day the clocks go forward says what happened" do
+    spring = Date.new(2026, 3, 29)
+    flat_day(spring)
+    resize_to PHONE
+
+    visit day_path(spring)
+    find(".phone-jump").click
+
+    within("dialog.dialog--detail") do
+      assert_selector ".detail__eyebrow", text: /summer time/i
+      assert_selector ".detail__name", text: "Summer time starts"
+      assert_selector ".detail__when", text: "2:00 am became 3:00 am"
+      assert_selector ".detail__row", text: /Clocks\s*forward 1 h/
+      assert_selector ".detail__row", text: /This day\s*23 hours/
+    end
+  end
+
   # One offset from end to end is an ordinary day, so a whole day on a trip's
   # clock is drawn "so far", and its now is the trip city's.
   test "on a phone today on a trip's clock is drawn so far in that city's time" do

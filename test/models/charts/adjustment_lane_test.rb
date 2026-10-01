@@ -318,6 +318,81 @@ class Charts::AdjustmentLaneTest < ActiveSupport::TestCase
     assert_not Charts::AdjustmentLane.new(DAY, zones: "UTC", units: "mmol").any?
   end
 
+  # ---- the phone's placement (SPEC §8.3.7) -----------------------------------
+
+  test "on the phone a pill is a share of the window it is drawn in" do
+    place = lane(adjustment(minute: 90, duration: 180)).pills_in(window: 360).sole
+
+    assert_in_delta 25.0, place.x, 0.01
+    assert_in_delta 50.0, place.width, 0.01
+    assert_equal 0, place.row
+    assert_equal "Charging", place.pill.name, "the words are the desktop's, untouched"
+  end
+
+  test "a run from yesterday starts at the left edge, whatever the window" do
+    place = lane(adjustment(minute: -90, duration: 450, label: "Sleep", day: DAY - 1))
+            .pills_in(window: 540).sole
+
+    assert_equal 0.0, place.x
+    assert_in_delta 360 / 540.0 * 100, place.width, 0.01
+  end
+
+  # The window is "so far" on today. A run with no end time runs to the right
+  # edge of what is drawn, since stopping it at the line for now would say it
+  # had stopped (SPEC §8.3.5, §8.3.7).
+  test "a run with no end time runs to the right edge of the window" do
+    place = lane(adjustment(minute: 300, duration: nil, indefinite: true, label: "Cruise"))
+            .pills_in(window: 540).sole
+
+    assert_in_delta 300 / 540.0 * 100, place.x, 0.01
+    assert_in_delta 100.0, place.x + place.width, 0.02
+    assert place.pill.ends_row?
+  end
+
+  test "a run is cut off where the window ends, and one that begins after it is not drawn" do
+    cut = lane(adjustment(minute: 300, duration: 240, label: "Walk")).pills_in(window: 360).sole
+    assert_in_delta 100.0, cut.x + cut.width, 0.02
+
+    later = lane(adjustment(minute: 400, duration: 60, label: "Later"))
+    assert_empty later.pills_in(window: 360)
+    assert_equal 1, later.pills.length, "the day still has it"
+  end
+
+  test "on the phone the rows are packed again over what the window leaves" do
+    rows = [ adjustment(minute: 100, duration: 60, label: "A"),
+             adjustment(minute: 130, duration: 60, label: "B"),
+             adjustment(minute: 400, duration: 60, label: "C"),
+             adjustment(minute: 410, duration: 60, label: "D") ]
+    placed = lane(rows).pills_in(window: 1440).index_by { it.pill.name }
+
+    assert_equal [ 0, 1, 0, 1 ], %w[A B C D].map { placed[it].row }
+
+    narrow = lane(rows).pills_in(window: 360).index_by { it.pill.name }
+    assert_equal %w[A B], narrow.keys, "C and D begin after the window"
+    assert_equal [ 0, 1 ], narrow.values.map(&:row)
+  end
+
+  test "runs that merely touch share a row on the phone as on the desktop" do
+    placed = lane(adjustment(minute: 100, duration: 60, label: "A"),
+                  adjustment(minute: 160, duration: 60, label: "B")).pills_in(window: 360)
+
+    assert_equal [ 0, 0 ], placed.map(&:row)
+  end
+
+  test "a cancelled run of no length is not drawn on the phone either" do
+    assert_empty lane(adjustment(minute: 100, duration: 0)).pills_in(window: 360)
+  end
+
+  test "the newest run to have started is the one in force at a minute" do
+    subject = lane(adjustment(minute: 600, duration: 240, label: "Charging"),
+                   adjustment(minute: 660, duration: 60, label: "Walk", kind: "temp_target"))
+
+    assert_equal "Walk", subject.pill_at(690).name
+    assert_equal "Charging", subject.pill_at(780).name
+    assert_nil subject.pill_at(300)
+    assert_equal "Walk", subject.label_at(690)
+  end
+
   private
 
   def rows_for(treatment, units: "mmol")

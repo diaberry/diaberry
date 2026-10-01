@@ -170,6 +170,33 @@ class TimeZoneTest < ActionDispatch::IntegrationTest
     assert_select ".day-phone .phone-axis__label", 4
   end
 
+  # The badge is tappable on a phone, with the words the desktop's hover card
+  # is made of, and a run is placed by elapsed minute on the day's real length.
+  test "on the day the clocks go forward the badge tells the story and a pill sits by elapsed minute" do
+    spring = Date.new(2026, 3, 29)
+    first, last = Current.zones.bounds(spring)
+    GlucoseReading.import((first.to_i...last.to_i).step(3600).map do |epoch|
+      { measured_at: Time.at(epoch).utc, value_mgdl: 110, source_uid: "spring2-#{epoch}", day: spring }
+    end)
+    Treatment.import([ { occurred_at: first + 10.hours, day: spring, kind: "override", label: "Walk",
+                         duration_min: 60.0, source_uid: "spring-walk" } ])
+    DayStat.recompute(spring, user: @user)
+
+    get day_path(spring)
+
+    badge = css_select(".day-phone .phone-jump").first
+    assert_equal "Summer time", badge["data-detail-family"]
+    assert_equal "Summer time starts", badge["data-detail-name"]
+    assert_equal "2:00 am became 3:00 am", badge["data-detail-when"]
+    assert_includes JSON.parse(badge["data-detail-rows"]), [ "This day", "23 hours" ]
+    assert_equal css_select(".chart-tip--jump .chart-tip__headline").first.text, badge["data-detail-name"]
+    assert_equal css_select(".chart-tip--jump .chart-tip__caption").first.text, badge["data-detail-when"]
+
+    # Ten hours into a 23-hour day: elapsed, so 600 / 1380, not 600 / 1440.
+    assert_select ".day-phone .phone-pill[x=?]", "#{(600 / 1380.0 * 100).round(2)}%"
+    assert_select ".day-phone .phone-pill[width=?]", "#{(60 / 1380.0 * 100).round(2)}%"
+  end
+
   test "the phone's drawing is whole on the day the clocks go forward" do
     spring = Date.new(2026, 3, 29)
     first, last = Current.zones.bounds(spring)

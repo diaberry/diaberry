@@ -14,6 +14,12 @@ import * as daySeries from "controllers/day_series"
 // three-hour mark and the page is patched in place every minute, so the window,
 // the cut and the idle strings are read off the page each time they are used.
 //
+// A tap is a different thing from a read. A pill in the adjustments lane, the
+// clock change's badge and the chip naming what is running each carry what their
+// popup says (`data-detail-*`, the strings the desktop's hover card is built
+// from); a tap puts them in one dialog as text nodes. The popup is the dialog the
+// app already has, and while it is open the live refresh waits.
+//
 // The pointer is a pointer, not a touch: the stack is `touch-action: pan-y`,
 // so a horizontal drag is ours and a vertical one is the browser's, which
 // ends it with a pointercancel. A mouse reads the day by hovering, so Safari's
@@ -27,7 +33,8 @@ const LABEL_EDGE_PCT = 80
 export default class extends Controller {
   static targets = [
     "stack", "plot", "value", "when", "chip", "chipName", "iob", "cob", "basalRate", "basalTotal",
-    "bolusTotal", "dose", "doseLabel", "cursor", "ring"
+    "bolusTotal", "dose", "doseLabel", "cursor", "ring",
+    "detail", "detailEyebrow", "detailName", "detailWhen", "detailRows"
   ]
   static values = {
     // [minute, mgdl, percent down the plot] for every reading.
@@ -58,6 +65,8 @@ export default class extends Controller {
 
   down(event) {
     if (event.pointerType === "mouse" && event.button !== 0) return
+    // A press on a pill or the badge is a tap, not the start of a read.
+    if (event.target.closest("[data-detail-name]")) return
     this.pressed = true
     // Keeps the drag ours when the finger leaves the stack's edge.
     if (event.pointerType !== "mouse") this.stackTarget.setPointerCapture?.(event.pointerId)
@@ -92,6 +101,41 @@ export default class extends Controller {
     const share = Math.min(1, Math.max(0, (clientX - box.left) / box.width))
     const minute = Math.round(share * this.windowValue)
     return minute > this.cutValue ? null : minute
+  }
+
+  // ---- the detail popup ----------------------------------------------------
+
+  openDetail(event) {
+    const data = event.currentTarget.dataset
+    if (!data.detailName) return
+    event.preventDefault()
+
+    this.detailEyebrowTarget.textContent = data.detailFamily ?? ""
+    this.detailNameTarget.textContent = data.detailName
+    this.detailWhenTarget.textContent = data.detailWhen ?? ""
+    this.fillRows(this.detailRowsTarget, data.detailRows)
+    this.detailTarget.showModal()
+  }
+
+  // Text nodes only; the server wrote every word.
+  fillRows(container, json) {
+    container.replaceChildren()
+    let rows = []
+    try {
+      rows = JSON.parse(json ?? "[]")
+    } catch {
+      rows = []
+    }
+    for (const [label, value] of rows) {
+      const row = document.createElement("span")
+      row.className = "detail__row"
+      const name = document.createElement("span")
+      name.textContent = label
+      const number = document.createElement("span")
+      number.textContent = value
+      row.append(name, number)
+      container.append(row)
+    }
   }
 
   // ---- reading a minute ---------------------------------------------------

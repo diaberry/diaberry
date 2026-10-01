@@ -108,9 +108,38 @@ module Charts
     # What was running at this minute, for the scrub bar's adjustment slot. The
     # latest one to have started wins: presets are activated one on top of
     # another, and the newest is the one in force.
-    def label_at(minute)
-      pills.select { minute >= it.start_min && minute < it.end_min }
-           .max_by(&:start_min)&.name
+    def pill_at(minute)
+      pills.select { minute >= it.start_min && minute < it.end_min }.max_by(&:start_min)
+    end
+
+    def label_at(minute) = pill_at(minute)&.name
+
+    # A pill as the phone places it (SPEC §8.3.7): where it starts and how wide
+    # it is, as shares of the window the phone draws, and the row it sits in.
+    Placement = Data.define(:pill, :x, :width, :row)
+
+    # The same runs, drawn over the part of the day the phone shows. A run is
+    # clipped to the window the way the desktop clips it to the day (SPEC
+    # §8.3.5): one from yesterday starts at 0, one with no end time runs to the
+    # right edge of what is drawn - on today too, since stopping it at the line
+    # for now would say it had stopped - and one that begins after the window
+    # draws nothing. The rows are packed again over what is left, so a run the
+    # window cuts off does not leave an empty row behind.
+    def pills_in(window:)
+      return [] if window.zero?
+
+      ends = []
+      pills.filter_map do |pill|
+        from = pill.start_min
+        to = [ pill.end_min, window ].min
+        next if from >= window || to <= from
+
+        row = ends.index { |last| last <= from + TOUCH_TOLERANCE_MIN } || ends.length
+        ends[row] = to
+        Placement.new(pill: pill, row: row,
+                      x: (from.to_f / window * 100).round(2),
+                      width: ((to - from).to_f / window * 100).round(2))
+      end
     end
 
     # The name of what is running at the cut, for the now pill that sits under

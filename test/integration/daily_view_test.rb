@@ -907,6 +907,120 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select ".phone-ring[stroke=?]", "var(--ink-300)"
   end
 
+  # ---- the phone's lane and its popup (SPEC §8.3.5, §8.3.7) ------------------
+
+  def seed_runs
+    seed_day(treatments: [
+      adjustment(minute: -90, duration: 450, label: "Sleep", day: @date - 1),
+      adjustment(minute: 600, duration: 240, label: "Charging", percentage: 130.0,
+                 target_low: 90.0, target_high: 108.0),
+      adjustment(minute: 660, duration: 60, kind: "temp_target", label: "Walk",
+                 target_low: 144.0, target_high: 144.0),
+      adjustment(minute: 1260, duration: nil, indefinite: true, label: "Cruise")
+    ])
+  end
+
+  test "a day with no adjustments draws no lane on the phone, and no empty strip" do
+    seed_day
+
+    get day_path(@date)
+
+    assert_select ".day-phone .phone-lane", 0
+    assert_select ".day-phone .phone-pill", 0
+  end
+
+  test "each pill is placed in percent of the window and stacks as the desktop's do" do
+    seed_runs
+
+    get day_path(@date)
+
+    # Two rows of 30px: Walk sits inside Charging.
+    assert_select ".day-phone .phone-lane[height=?]", "60"
+    assert_select ".day-phone .phone-pill", 4
+    assert_select ".day-phone .phone-pill[aria-label*=Charging][x=?][y=?]", "#{(600 / 1440.0 * 100).round(2)}%", "0"
+    assert_select ".day-phone .phone-pill[aria-label*=Walk][y=?]", "30"
+    # A run in from yesterday starts at the left edge.
+    assert_select ".day-phone .phone-pill[aria-label*=Sleep][x=?]", "0.0%"
+    # Cruise has no end time: it runs to the right edge.
+    cruise = css_select(".day-phone .phone-pill[aria-label*=Cruise]").first
+    assert_in_delta 100.0, cruise["x"].to_f + cruise["width"].to_f, 0.05
+  end
+
+  test "a pill is hittable by a thumb: a thirty-pixel row, and 32px wide at the least" do
+    seed_runs
+
+    get day_path(@date)
+
+    assert_select ".day-phone .phone-pill[height=?]", "30", 4
+    assert_select ".day-phone .phone-pill .phone-pill__shape[height=?][rx=?]", "14", "7", 4
+    assert_select ".day-phone .phone-pill .phone-pill__hit[width=?]", "32", 4
+    assert_select ".day-phone .phone-pill[role=button][tabindex=?]", "0", 4
+  end
+
+  # The point of carrying them is that the card and the popup cannot disagree.
+  test "the popup says what the desktop card says, word for word" do
+    seed_runs
+
+    get day_path(@date)
+
+    desktop = css_select(".adjust-lane__pill").to_h do |pill|
+      [ pill["data-adj-name"], pill.attributes.slice("data-adj-family", "data-adj-when", "data-adj-rows").transform_values(&:value) ]
+    end
+    phone = css_select(".day-phone .phone-pill").to_h do |pill|
+      [ pill["data-detail-name"], pill.attributes.slice("data-detail-family", "data-detail-when", "data-detail-rows").transform_values(&:value) ]
+    end
+
+    assert_equal 4, desktop.length
+    assert_equal desktop.keys.sort, phone.keys.sort
+    desktop.each do |name, strings|
+      assert_equal strings["data-adj-family"], phone[name]["data-detail-family"], name
+      assert_equal strings["data-adj-when"], phone[name]["data-detail-when"], name
+      assert_equal strings["data-adj-rows"], phone[name]["data-detail-rows"], name
+    end
+    assert_equal "Cruise", phone.keys.find { it == "Cruise" }
+    assert_includes JSON.parse(phone["Cruise"]["data-detail-rows"]), [ "Ends", "no end time set" ]
+  end
+
+  test "there is one popup, empty until a tap fills it, in the dialog family" do
+    seed_runs
+
+    get day_path(@date)
+
+    assert_select "dialog.dialog.dialog--detail", 1
+    assert_select "dialog.dialog--detail[data-controller=dialog]"
+    assert_select "dialog.dialog--detail .dialog__close[aria-label=Close]", 1
+    assert_select "dialog.dialog--detail [data-day-phone-target=detailName]", text: ""
+    assert_select "dialog.dialog--detail[open]", 0
+  end
+
+  test "on today the chip naming what is running carries its popup" do
+    seed_today(minutes_ago: 3)
+    Treatment.import([ { occurred_at: Time.current - 30.minutes, day: Current.today, kind: "override",
+                         label: "Exercise", duration_min: 90.0, percentage: 80.0, source_uid: "run-now" } ])
+
+    get day_path(Current.today)
+
+    chip = css_select("button.phone-chip").first
+    assert_equal "Exercise", chip["data-detail-name"]
+    assert_equal "Adjustment", chip["data-detail-family"]
+    assert_includes JSON.parse(chip["data-detail-rows"]), [ "Insulin", "80% of usual" ]
+    assert_match(/click->day-phone#openDetail/, chip["data-action"])
+
+    pill = css_select(".day-phone .phone-pill").first
+    assert_equal chip["data-detail-when"], pill["data-detail-when"], "the chip and the pill are one adjustment"
+  end
+
+  test "a day with nothing running has a chip that cannot be tapped" do
+    seed_today(minutes_ago: 3)
+
+    get day_path(Current.today)
+
+    chip = css_select("button.phone-chip").first
+    assert chip["hidden"]
+    assert_nil chip["data-detail-name"]
+    assert_nil chip["data-action"]
+  end
+
   private
 
   # A day that is still happening, with the loop still talking.

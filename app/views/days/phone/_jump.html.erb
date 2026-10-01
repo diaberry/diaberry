@@ -1,11 +1,17 @@
 <%# Where the clock changed (SPEC §8.3.6), placed in the phone's percentages. The
-    same round badge and the same glyph as the desktop's; there is no hover here,
-    so it is not yet something a finger can open. %>
-<svg class="phone-jump" x="<%= phone.jump_percent %>%" y="18" overflow="visible" role="img"
-     aria-label="<%= phone.jump.title %>, <%= phone.jump.when_text %>">
+    same round badge and the same glyph as the desktop's. A phone has no hover,
+    so a tap opens the card the desktop shows on hover, as the detail popup
+    (SPEC §8.3.7). The disc is 28px and the hit area 44. %>
+<% jump = phone.jump %>
+<svg class="phone-jump" x="<%= phone.jump_percent %>%" y="18" overflow="visible"
+     role="button" tabindex="0" aria-label="<%= jump.title %>, <%= jump.when_text %>"
+     <%= tag.attributes(phone_detail(family: jump.kind_label, name: jump.title,
+                                     when_text: jump.when_text, rows: jump.rows)) %>
+     data-action="<%= DaysHelper::PHONE_DETAIL_ACTION %>">
+  <circle class="phone-jump__hit" r="22"/>
   <circle class="phone-jump__disc" r="14"/>
   <svg x="-7.5" y="-7.5" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <%= render "days/jump_icon", kind: phone.jump.kind %>
+    <%= render "days/jump_icon", kind: jump.kind %>
   </svg>
 </svg>

@@ -25,9 +25,16 @@
     <%# The adjustment running at the moment: a dashed mini pill and its name, the
         same dashed look as the lane's, because it is the same thing (SPEC
         §8.3.5). Hidden when nothing is running; the usual settings have no name. %>
-    <span class="phone-chip" data-day-phone-target="chip" data-idle="<%= running %>" <%= "hidden" if running.blank? %>>
+    <%# A tap on it, on today, opens what is running; while a finger reads the day
+        it is a label (SPEC §8.3.7). %>
+    <% pill = phone.running_pill %>
+    <button type="button" class="phone-chip" data-day-phone-target="chip" data-idle="<%= running %>"
+            <%= "hidden" if running.blank? %>
+            <% if pill %><%= tag.attributes(phone_detail(family: pill.family_label, name: pill.name,
+                                                         when_text: pill.when_text, rows: pill.rows)) %>
+            data-action="click->day-phone#openDetail"<% end %>>
       <i class="phone-chip__swatch"></i><span data-day-phone-target="chipName"><%= running %></span>
-    </span>
+    </button>
   </div>
 
   <p class="phone-hint">Drag across the charts to read your day.</p>

@@ -2327,7 +2327,14 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .phone-readout__when{display:flex;align-items:center;gap:var(--space-2);min-height:20px;font-size:var(--fs-13);color:var(--ink-600);min-width:0}
 /* The same dashed look as a lane pill, small: an instruction to the loop, not a
    measurement (SPEC §8.3.5). */
-.phone-chip{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.phone-chip{
+  display:inline-flex;align-items:center;gap:6px;min-width:0;
+  appearance:none;background:none;border:none;padding:0;margin:0;
+  font:inherit;color:inherit;text-align:left;
+}
+/* A tap opens what is running; while a finger reads the day it is a label. */
+button.phone-chip{cursor:pointer}
+.day-phone[data-scrubbing] .phone-chip{pointer-events:none}
 .phone-chip__swatch{
   width:14px;height:9px;flex:none;box-sizing:border-box;
   border:1px dashed var(--green-500);border-radius:var(--radius-pill);background:var(--tint-cool);
@@ -2380,11 +2387,42 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .phone-dose{stroke-linecap:butt}
 .phone-dose.is-near{stroke:var(--ink-800)}
 .phone-dose-label{font-size:11px;font-weight:var(--fw-semibold);fill:var(--ink-800)}
-.phone-jump{color:var(--ink-700);pointer-events:none}
+.phone-jump{color:var(--ink-700);cursor:pointer}
+.phone-jump svg{pointer-events:none}
+.phone-jump__hit,.phone-pill__hit{fill:transparent}
 .phone-jump__disc{
   fill:var(--white);stroke:var(--border-subtle);stroke-width:1;
   filter:drop-shadow(0 2px 6px rgba(60,50,40,.08));
 }
+
+/* The adjustments lane (SPEC §8.3.5, §8.3.7). The same single look as the
+   desktop's pills: dashed, because these are instructions to the loop and not
+   measured data. A press is the hover, a step warmer, never darker. */
+.phone-lane{display:block;width:100%;overflow:visible}
+.phone-pill{cursor:pointer}
+.phone-pill:focus{outline:none}
+.phone-pill:focus-visible .phone-pill__shape{stroke:var(--green-500)}
+.phone-pill__shape{fill:var(--tint-cool);stroke:var(--green-200);stroke-width:1;stroke-dasharray:2 4}
+.phone-pill:active .phone-pill__shape{fill:var(--surface-hover);stroke:var(--green-500)}
+
+/* The popup a tap opens: the dialog the app already uses, centred, with the
+   desktop card's words - the kind as a quiet eyebrow, the name as the headline,
+   the time as a caption, and the numbers under a rule. */
+.detail{padding:22px 24px 12px;display:flex;flex-direction:column;gap:var(--space-4)}
+.detail__head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-3)}
+.detail__titles{display:flex;flex-direction:column;gap:4px;min-width:0}
+.detail__eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-400)}
+.detail__name{font:var(--type-question);font-size:22px;color:var(--ink-800);overflow-wrap:anywhere}
+.detail__when{font-size:var(--fs-15);color:var(--ink-500)}
+.detail__close{width:44px;height:44px;flex:none;margin:-8px -10px 0 0;padding:0}
+.detail__rows{display:flex;flex-direction:column;border-top:var(--border-1) solid var(--border-hairline)}
+.detail__row{
+  display:flex;justify-content:space-between;align-items:center;gap:var(--space-4);
+  min-height:48px;border-bottom:var(--border-1) solid var(--border-hairline);font-size:var(--fs-15);
+}
+.detail__row:last-child{border-bottom:none}
+.detail__row span:first-child{color:var(--ink-500)}
+.detail__row span:last-child{color:var(--ink-800);text-align:right}
 
 /* One axis under the bottom plot. The stack's gap is 16px; the axis pulls up
    to 6px under the plot, and the cursor stops 22px short of the stack's end:

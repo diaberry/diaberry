@@ -702,9 +702,192 @@ class ReadingADayTest < ApplicationSystemTestCase
     visit day_path(@date)
 
     assert_no_selector ".adjust-lane", visible: :all
+    assert_no_selector ".phone-lane", visible: :all
     hover_phone_at(690)
     assert_selector "[data-day-phone-target=when]", text: /\d:\d\d (am|pm)/
     assert_no_selector ".phone-chip", visible: true
+  end
+
+  # ---- the lane and its popup on a phone (SPEC §8.3.5, §8.3.7) ---------------
+
+  test "on a phone the lane is drawn under the glucose plot, with pills a thumb can hit" do
+    seed_adjustments
+    resize_to PHONE
+    visit day_path(@date)
+
+    shape = page.evaluate_script(<<~JS)
+      (() => {
+        const rect = (el) => el.getBoundingClientRect()
+        const plot = rect(document.querySelector('.phone-plot--glucose'))
+        const lane = rect(document.querySelector('.phone-lane'))
+        const pills = [...document.querySelectorAll('.phone-pill')]
+        return { gap: lane.top - plot.bottom, laneHeight: lane.height, pills: pills.length,
+                 hit: pills.map((pill) => Math.round(rect(pill).height)),
+                 shape: Math.round(rect(document.querySelector('.phone-pill__shape')).height),
+                 overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }
+      })()
+    JS
+
+    assert_equal 4, shape["pills"]
+    assert_equal [ 30 ] * 4, shape["hit"], "the whole row is the target"
+    assert_equal 14, shape["shape"]
+    assert_equal 60, shape["laneHeight"], "two rows"
+    assert_operator shape["gap"], :<=, 12, "it belongs to the plot above it"
+    assert_operator shape["overflow"], :<=, 0
+  end
+
+  # What the popup says is what the desktop's card says, because both are read
+  # off the same strings.
+  test "tapping a pill opens its popup with the words the desktop card has" do
+    seed_adjustments
+    resize_to PHONE
+    visit day_path(@date)
+    card = page.evaluate_script(<<~JS)
+      (() => {
+        const d = document.querySelector(".adjust-lane__pill[data-adj-name='Walk']").dataset
+        return { family: d.adjFamily, name: d.adjName, when: d.adjWhen, rows: JSON.parse(d.adjRows) }
+      })()
+    JS
+
+    assert_no_selector "dialog.dialog--detail[open]"
+    find(".phone-pill[aria-label*='Walk']").click
+
+    assert_selector "dialog.dialog--detail[open]"
+    within("dialog.dialog--detail") do
+      assert_selector ".detail__eyebrow", text: /\A#{Regexp.escape(card["family"])}\z/i
+      assert_selector ".detail__name", text: card["name"]
+      assert_selector ".detail__when", text: card["when"]
+      assert_equal card["rows"], all(".detail__row").map { |row| row.all("span").map(&:text) }
+    end
+    assert card["rows"].any?, "a temp target says its duration and target"
+  end
+
+  test "a run with no end time says so in its popup" do
+    seed_adjustments
+    resize_to PHONE
+    visit day_path(@date)
+
+    find(".phone-pill[aria-label*='Cruise']").click
+
+    within("dialog.dialog--detail") do
+      assert_selector ".detail__name", text: "Cruise"
+      assert_selector ".detail__row", text: /Ends\s*no end time set/
+    end
+  end
+
+  test "the popup closes by its button, by Escape and by a tap outside it" do
+    seed_adjustments
+    resize_to PHONE
+    visit day_path(@date)
+
+    find(".phone-pill[aria-label*='Charging']").click
+    assert_selector "dialog.dialog--detail[open]"
+    find(".detail__close").click
+    assert_no_selector "dialog.dialog--detail[open]"
+
+    find(".phone-pill[aria-label*='Charging']").click
+    assert_selector "dialog.dialog--detail[open]"
+    page.driver.browser.action.send_keys(:escape).perform
+    assert_no_selector "dialog.dialog--detail[open]"
+
+    find(".phone-pill[aria-label*='Charging']").click
+    assert_selector "dialog.dialog--detail[open]"
+    find("dialog.dialog--detail .dialog__wrap").click(x: -235, y: -300)
+    assert_no_selector "dialog.dialog--detail[open]"
+    # And it is a popup in the middle of the page, not a sheet at the bottom of it.
+    find(".phone-pill[aria-label*='Charging']").click
+    panel = page.evaluate_script("document.querySelector('.detail').getBoundingClientRect().toJSON()")
+    viewport = page.evaluate_script("window.innerHeight")
+    assert_operator panel["bottom"], :<, viewport - 40
+  end
+
+  # A tap is not the start of a read: a finger landing on a pill opens it and the
+  # number under the cursor stays where it was. Real touches, as a phone sends.
+  test "a touch on a pill opens it without starting a read" do
+    seed_adjustments
+    resize_to PHONE
+    visit day_path(@date)
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 1)
+    centre = page.evaluate_script(<<~JS)
+      (() => {
+        const box = document.querySelector(".phone-pill[aria-label*='Walk'] .phone-pill__shape").getBoundingClientRect()
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+      })()
+    JS
+
+    page.driver.browser.execute_cdp("Input.dispatchTouchEvent", type: "touchStart", touchPoints: [ centre ])
+    assert_no_selector ".day-phone[data-scrubbing]"
+    page.driver.browser.execute_cdp("Input.dispatchTouchEvent", type: "touchEnd", touchPoints: [])
+
+    assert_selector "dialog.dialog--detail[open]"
+    assert_selector ".detail__name", text: "Walk"
+    assert_no_selector ".day-phone[data-scrubbing]"
+  ensure
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: false)
+  end
+
+  test "on today the chip naming what is running opens the same popup" do
+    travel_to Time.utc(2026, 8, 21, 12, 0)
+    seed_today
+    Treatment.import([ { occurred_at: Time.current - 30.minutes, day: Current.today, kind: "override",
+                         label: "Exercise", duration_min: 90.0, percentage: 80.0, source_uid: "run-now" } ])
+    resize_to PHONE
+    visit day_path(Current.today)
+
+    find("button.phone-chip").click
+
+    within("dialog.dialog--detail") do
+      assert_selector ".detail__name", text: "Exercise"
+      assert_selector ".detail__eyebrow", text: /adjustment/i
+      assert_selector ".detail__row", text: /Insulin\s*80% of usual/
+    end
+  ensure
+    travel_back
+  end
+
+  # The page refreshes itself every minute; a patch while someone is reading a
+  # popup would close it under them (SPEC §8.2).
+  test "the live refresh waits while a popup is open" do
+    seed_adjustments
+    resize_to PHONE
+    visit day_path(@date)
+    page.execute_script(<<~JS)
+      window.__refreshes = 0
+      document.addEventListener("turbo:visit", () => { window.__refreshes += 1 })
+      window.__tick = () => {
+        const element = document.querySelector("[data-controller~=live-refresh]")
+        window.Stimulus.getControllerForElementAndIdentifier(element, "live-refresh").refresh()
+      }
+    JS
+
+    find(".phone-pill[aria-label*='Walk']").click
+    assert_selector "dialog.dialog--detail[open]"
+    page.execute_script("window.__tick()")
+    assert_equal 0, page.evaluate_script("window.__refreshes"), "no refresh under an open popup"
+    assert_selector "dialog.dialog--detail[open]"
+
+    find(".detail__close").click
+    page.execute_script("window.__tick()")
+    assert_equal 1, page.evaluate_script("window.__refreshes")
+  end
+
+  test "the popup goes with the page it was opened on" do
+    seed_adjustments
+    resize_to PHONE
+    visit day_path(@date)
+
+    find(".phone-pill[aria-label*='Walk']").click
+    assert_selector "dialog.dialog--detail[open]"
+    # Away without closing it, as a Turbo visit does when the page moves on.
+    href = find(".day__pager a[aria-label='The day before']", visible: :all)[:href]
+    page.execute_script("window.Turbo.visit(#{href.to_json})")
+
+    assert_current_path day_path(@date - 1), ignore_query: true
+    assert_no_selector "dialog.dialog--detail[open]"
+    # Nothing is left in the browser's top layer holding the page inert.
+    assert_not page.evaluate_script("!!document.querySelector('dialog:modal')")
+    find(".day__pager a[aria-label='The day before']").click
+    assert_current_path day_path(@date - 2), ignore_query: true
   end
 
   # ---- reading a day with a finger (SPEC §8.3.7) ----------------------------

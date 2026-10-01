@@ -397,6 +397,57 @@ class Charts::PhoneDayTest < ActiveSupport::TestCase
     assert_equal "no boluses", phone.bolus_idle
   end
 
+  # ---- the adjustments lane ---------------------------------------------------
+
+  def lane_phone(rows, **options)
+    day = Zones::Timeline.single("UTC").day(DAY)
+    options = { now: at(300) }.merge(options)
+    base = phone(**options)
+    marker = base.marker
+    adjust = Charts::AdjustmentLane.new(DAY, zones: Zones::Timeline.single("UTC"), units: "mmol",
+                                             marker: marker,
+                                             rows: rows.map { |minute, duration, label| adjustment(day, minute, duration, label) })
+    Charts::PhoneDay.new(day: day, marker: marker, trace: base.trace, onboard: base.onboard,
+                         basal: base.basal, bolus: base.bolus, adjust: adjust)
+  end
+
+  def adjustment(day, minute, duration, label)
+    Treatment.new(occurred_at: day.first + minute.minutes, day: DAY, kind: "override", label: label,
+                  duration_min: duration&.to_f, indefinite: duration.nil?, source_uid: "a-#{minute}",
+                  updated_at: day.first)
+  end
+
+  test "a day with no adjustments has no lane at all" do
+    assert_not phone.lane?
+    assert_empty phone.lane
+  end
+
+  test "the lane is over the window, one thirty-pixel row for each stack" do
+    subject = lane_phone([ [ 60, 120, "Sleep" ], [ 90, 60, "Walk" ], [ 200, 30, "Short" ] ])
+
+    assert subject.lane?
+    assert_equal 360, subject.window
+    assert_equal [ 0, 1, 0 ], subject.lane.map(&:row)
+    assert_equal 60, subject.lane_height
+    assert_in_delta 16.67, subject.lane.first.x, 0.01
+    assert_in_delta 8.33, subject.lane.last.width, 0.01, "a short run is a narrow pill; the view widens it to 12px"
+  end
+
+  test "a run with no end time reaches the right edge of a day drawn so far" do
+    subject = lane_phone([ [ 100, nil, "Cruise" ] ], now: at(400))
+
+    assert_equal 540, subject.window
+    assert_in_delta 100.0, subject.lane.sole.x + subject.lane.sole.width, 0.02
+  end
+
+  test "what is running is the newest pill covering the line for now, on today only" do
+    subject = lane_phone([ [ 100, 400, "Sleep" ], [ 250, 100, "Walk" ] ], now: at(300))
+
+    assert_equal "Walk", subject.running_adjustment
+    assert_equal "Walk", subject.running_pill.name
+    assert_nil lane_phone([ [ 100, 400, "Sleep" ] ], now: nil).running_pill
+  end
+
   test "the running adjustment is asked about on today and nobody else" do
     assert_nil phone.running_adjustment
     assert_nil phone(now: at(300)).running_adjustment, "nothing is running"

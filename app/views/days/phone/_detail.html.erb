@@ -1,0 +1,23 @@
+<%# One popup for whatever a finger taps in the phone's drawing: an adjustment's
+    pill, the clock change's badge, the chip naming what is running (SPEC
+    §8.3.7). The dialog the app already uses, not a bottom sheet. Empty until
+    `day_phone#openDetail` fills it from the tapped thing's data-detail-*
+    attributes, as text nodes. The page's live refresh skips a tick while a
+    dialog is open, so nothing is yanked out from under a reader. %>
+<dialog class="dialog dialog--detail" data-day-phone-target="detail" data-controller="dialog"
+        data-action="click->dialog#backdrop">
+  <div class="dialog__wrap">
+    <div class="dialog__panel detail">
+      <div class="detail__head">
+        <div class="detail__titles">
+          <span class="detail__eyebrow" data-day-phone-target="detailEyebrow"></span>
+          <span class="detail__name" data-day-phone-target="detailName"></span>
+          <span class="detail__when" data-day-phone-target="detailWhen"></span>
+        </div>
+        <button type="button" class="dialog__close detail__close" data-action="dialog#close"
+                aria-label="Close"><%= render "shared/cross", size: 12 %></button>
+      </div>
+      <div class="detail__rows" data-day-phone-target="detailRows"></div>
+    </div>
+  </div>
+</dialog>

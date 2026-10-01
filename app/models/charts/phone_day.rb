@@ -44,6 +44,14 @@ module Charts
     MANUAL_PX = 5
     AUTOMATIC_PX = 3
 
+    # An adjustment is a dashed pill 14px tall in a row 30px high, which is the
+    # least a finger can be asked to hit. A run narrower than 12px on the
+    # narrowest phone is drawn 12px wide (and still tappable at 32), left-aligned
+    # where it began.
+    LANE_ROW = 30
+    LANE_PILL = 14
+    LANE_NARROW_PCT = 4.1
+
     Tick = Data.define(:minute, :percent, :label, :sup, :sup_title, :anchor)
     Guide = Data.define(:y, :label)
     Dot = Data.define(:x, :y, :fill)
@@ -180,7 +188,19 @@ module Charts
 
     # The adjustment running at the cut, for the chip under the number. Nobody
     # asks what was running at the end of a finished day.
-    def running_adjustment = today? ? adjust.running_now(marker) : nil
+    def running_pill = today? ? adjust.pill_at(cut) : nil
+
+    def running_adjustment = running_pill&.name
+
+    # ---- the adjustments lane ----------------------------------------------------
+
+    # Under the glucose plot, and not drawn at all on a day without any: absence
+    # of pills is the message (SPEC §8.3.5).
+    def lane = @lane ||= adjust.pills_in(window: window)
+
+    def lane? = lane.any?
+
+    def lane_height = (lane.map(&:row).max.to_i + 1) * LANE_ROW
 
     # Greyed because the loop has gone quiet or the newest reading is old:
     # either way, "now" is no longer a word we can stand behind.

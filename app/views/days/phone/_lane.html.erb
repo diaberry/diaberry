@@ -1,0 +1,29 @@
+<%# The adjustments lane (SPEC §8.3.5, §8.3.7): when the loop was told to behave
+    differently, as dashed pills under the glucose plot. Instructions to the
+    loop rather than measured data, and the dash says so against the solid trace
+    above. Only drawn on a day that has some.
+
+    No viewBox: a pill is placed in percent of the window and is 14px tall in a
+    row 30px high, so the round ends stay round. A finger taps a pill, and the
+    hit area is the whole row and at least 32px wide: two transparent rects, the
+    pill's own width and a 32px one centred on it. Each carries what its popup
+    says. %>
+<svg class="phone-lane" height="<%= phone.lane_height %>" role="group" aria-label="Adjustments through the day">
+  <% phone.lane.each do |place| %>
+    <% pill = place.pill %>
+    <% narrow = place.width < Charts::PhoneDay::LANE_NARROW_PCT %>
+    <svg class="phone-pill" x="<%= place.x %>%" y="<%= place.row * Charts::PhoneDay::LANE_ROW %>"
+         width="<%= place.width %>%" height="<%= Charts::PhoneDay::LANE_ROW %>" overflow="visible"
+         role="button" tabindex="0" aria-label="<%= pill.family_label %>: <%= pill.name %>, <%= pill.when_text %>"
+         <%= tag.attributes(phone_detail(family: pill.family_label, name: pill.name,
+                                         when_text: pill.when_text, rows: pill.rows)) %>
+         data-action="<%= DaysHelper::PHONE_DETAIL_ACTION %>">
+      <rect class="phone-pill__shape" x="0" y="<%= (Charts::PhoneDay::LANE_ROW - Charts::PhoneDay::LANE_PILL) / 2 %>"
+            width="<%= narrow ? 12 : "100%" %>" height="<%= Charts::PhoneDay::LANE_PILL %>"
+            rx="<%= Charts::PhoneDay::LANE_PILL / 2 %>"/>
+      <rect class="phone-pill__hit" x="0" y="0" width="100%" height="<%= Charts::PhoneDay::LANE_ROW %>"/>
+      <rect class="phone-pill__hit" x="<%= narrow ? 6 : "50%" %>" y="0" width="32"
+            height="<%= Charts::PhoneDay::LANE_ROW %>" transform="translate(-16 0)"/>
+    </svg>
+  <% end %>
+</svg>

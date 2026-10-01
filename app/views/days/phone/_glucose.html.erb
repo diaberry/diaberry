@@ -42,4 +42,7 @@
       <%= render "days/phone/jump", phone: phone if phone.jump %>
     </svg>
   </div>
+
+  <%# Absence of pills is the message: no empty strip on a day without any. %>
+  <%= render "days/phone/lane", phone: phone if phone.lane? %>
 </section>
