@@ -4,7 +4,10 @@
     <span class="phone-values">
       <span class="phone-key">
         <i class="phone-dot phone-dot--bolus"></i>
-        <b class="phone-value" data-day-phone-target="bolusTotal" data-idle="<%= phone.bolus_idle %>"><%= phone.bolus_idle %></b>
+        <%# Basal's idiom: the dose under a finger is the value, hidden at rest, and
+            the day's total is the note beside it. %>
+        <b class="phone-value" data-day-phone-target="bolusDose" hidden></b>
+        <span class="phone-note" data-day-phone-target="bolusTotal" data-idle="<%= phone.bolus_idle %>"><%= phone.bolus_idle %></span>
       </span>
     </span>
   </div>
@@ -24,8 +27,6 @@
               stroke="<%= dose.fill %>" stroke-width="<%= dose.width %>" data-day-phone-target="dose"
               data-minute="<%= dose.minute %>" data-units="<%= dose.units %>" data-fill="<%= dose.fill %>"/>
       <% end %>
-      <%# The dose under a finger is named, in units, where it stands. %>
-      <text class="phone-dose-label" data-day-phone-target="doseLabel" y="11" hidden></text>
     </svg>
   </div>
 </section>

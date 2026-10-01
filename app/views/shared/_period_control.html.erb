@@ -7,18 +7,18 @@
         grids (2026-09-12). It stays live *across* a hole, because the
         days on the far side of one are still days (SPEC §8.2). %>
     <% if Current.history.anything_before?(window) %>
-      <%= link_to "‹", url_for(window.previous_page.to_params), class: "period__step",
-            title: "Earlier #{window.length_name}", rel: "prev" %>
+      <%= link_to url_for(window.previous_page.to_params), class: "period__step",
+            title: "Earlier #{window.length_name}", rel: "prev" do %><%= render "days/chevron_glyph", direction: :prev %><% end %>
     <% else %>
       <span class="period__step" aria-disabled="true"
-            title="Nothing earlier than this">‹</span>
+            title="Nothing earlier than this"><%= render "days/chevron_glyph", direction: :prev %></span>
     <% end %>
     <%# A plain visit, so the whole page comes back with the dialog open; every
         link inside the dialog then updates only its frame. %>
     <%= link_to window.label, url_for(window.to_params.merge(period: 1)), class: "period__label" %>
     <% unless window.current? %>
-      <%= link_to "›", url_for(window.next_page.to_params), class: "period__step",
-            title: "Later #{window.length_name}", rel: "next" %>
+      <%= link_to url_for(window.next_page.to_params), class: "period__step",
+            title: "Later #{window.length_name}", rel: "next" do %><%= render "days/chevron_glyph", direction: :next %><% end %>
     <% end %>
   </div>
   <% unless window.current? %>

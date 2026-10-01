@@ -921,6 +921,8 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select "[data-day-phone-target=iob]", text: "IOB"
     assert_select "[data-day-phone-target=cob]", text: "COB"
     assert_select "[data-day-phone-target=bolusTotal]", text: "6.0 U"
+    assert_select "[data-day-phone-target=bolusDose][hidden]", 1, "a dose is named in the heading, once a finger is on it"
+    assert_select ".phone-plot--bolus text", 0, "the plot carries no number of its own"
     assert_select "[data-day-phone-target=basalTotal]", text: /U delivered\z/
     assert_select "[data-day-phone-target=basalRate][hidden]", 1
   end

@@ -243,6 +243,37 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_no_selector ".app-header .period", visible: true
   end
 
+  # The day's header is the diary's header with other things in it, so a phone
+  # moving between the two must not see it shift: the pills are as tall as the
+  # diary's period pill, and the header ends on the same line (SPEC §8.3.7).
+  test "on a phone the day's header is as tall as the diary's and its pills are the diary pill's height" do
+    resize_to PHONE
+    measure = <<~JS
+      (() => {
+        const box = (selector) => document.querySelector(selector).getBoundingClientRect()
+        const pills = [...document.querySelectorAll('.day-bar__pill, .period__pill')]
+          .filter((el) => el.offsetParent).map((el) => el.getBoundingClientRect())
+        const header = box('.app-header')
+        return { pills: pills.map((r) => [ r.top, r.height ]), headerTop: header.top, headerBottom: header.bottom,
+                 avatarTop: box('.avatar-button').top }
+      })()
+    JS
+
+    visit diary_path
+    diary = page.evaluate_script(measure)
+    visit day_path(@date)
+    day = page.evaluate_script(measure)
+
+    assert_equal 1, diary["pills"].length
+    assert_equal 2, day["pills"].length
+    day["pills"].each do |top, height|
+      assert_in_delta diary["pills"].first[1], height, 0.5, "a pill on the day is not the diary pill's height"
+      assert_in_delta diary["pills"].first[0], top, 0.5, "a pill on the day is not on the diary pill's line"
+    end
+    assert_in_delta diary["headerBottom"], day["headerBottom"], 0.5, "the day's header ends lower than the diary's"
+    assert_in_delta diary["avatarTop"], day["avatarTop"], 0.5, "the avatar moved between the diary and the day"
+  end
+
   # Below 700px today is read from the big number: the newest reading, the line
   # for now through the plots, and the ring on the trace. The pill that used to
   # be squeezed into the chart's heading is not drawn.
@@ -331,6 +362,16 @@ class ReadingADayTest < ApplicationSystemTestCase
     find(".day-bar__chip").click
     assert_selector "dialog[open] .dialog__head", text: "Pick a day"
     assert_selector "dialog[open] .dialog__today", text: "Today", visible: true
+    # The picked day's green, with white writing.
+    colours = page.evaluate_script(<<~JS)
+      (() => {
+        const paint = (selector) => getComputedStyle(document.querySelector(selector))
+        return { today: paint('.dialog__today').backgroundColor, picked: paint('.mini-calendar .is-edge').backgroundColor,
+                 ink: paint('.dialog__today').color }
+      })()
+    JS
+    assert_equal colours["picked"], colours["today"]
+    assert_equal "rgb(255, 255, 255)", colours["ink"]
     find(".dialog__close").click
     assert_no_selector "dialog[open]"
 
@@ -355,8 +396,9 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_no_selector ".dialog__today", visible: true
   end
 
-  # A phone's controls are a thumb's: the pills, the pager and the pen are each
-  # 44px, and the tags element the stream replaces is in the page once.
+  # A phone's controls are a thumb's: the pager and the pen are each 44px, the
+  # pills are the diary's height with a 44px target drawn round them, and the
+  # tags element the stream replaces is in the page once.
   test "on a phone the controls on the head are thumb-sized and the tags are drawn once" do
     resize_to PHONE
     visit day_path(@date)
@@ -365,14 +407,17 @@ class ReadingADayTest < ApplicationSystemTestCase
       (() => {
         const height = (selector) => Math.round(document.querySelector(selector).getBoundingClientRect().height)
         const width = (selector) => Math.round(document.querySelector(selector).getBoundingClientRect().width)
-        return { diary: height('.day-bar__pill'), chip: height('.day-bar__chip'),
+        // The pills are drawn the diary pill's height; the finger's 44px is the
+        // ::after round each, which a bounding box does not include.
+        const target = (selector) => parseFloat(getComputedStyle(document.querySelector(selector), '::after').height)
+        return { diary: target('.day-bar__pill'), chip: target('.day-bar__chip'),
                  step: [width('.day__step'), height('.day__step')],
                  title: height('.day__title--short'), pen: [width('.day__tag-button'), height('.day__tag-button')] }
       })()
     JS
 
-    assert_equal 44, sizes["diary"]
-    assert_equal 44, sizes["chip"]
+    assert_operator sizes["diary"], :>=, 44
+    assert_operator sizes["chip"], :>=, 44
     assert_equal [ 44, 44 ], sizes["step"]
     assert_operator sizes["title"], :>=, 44
     assert_equal [ 44, 44 ], sizes["pen"]
@@ -947,9 +992,11 @@ class ReadingADayTest < ApplicationSystemTestCase
   end
 
   # The dashed line runs unbroken through the plots, the lane, the headings and
-  # the gaps between them, and only a value cuts it: the data is over the line,
-  # the plots' ground is under it, and a heading row is blank but for its words.
-  test "on a phone the cursor's line is under the data and over everything else" do
+  # the gaps between them, and only a value cuts it: the glucose plot's values
+  # are over the line, the basal, bolus and on-board paths and bars are under it
+  # so that it is seen crossing them, and a heading row is blank but for its
+  # words.
+  test "on a phone the cursor's line is over the insulin plots, under the glucose values and the headings" do
     seed_adjustments
     resize_to PHONE
     visit day_path(@date)
@@ -972,8 +1019,10 @@ class ReadingADayTest < ApplicationSystemTestCase
     JS
 
     assert_equal "1", layers["cursor"]
-    # Three plots: this day has no loop samples, so no on-board plot.
-    assert_equal [ "2" ] * 3, layers["over"], "dots, lines, bars and numbers are over the line"
+    # Three plots: this day has no loop samples, so no on-board plot. Glucose
+    # first, as on the page.
+    assert_equal [ "2", "auto", "auto" ], layers["over"],
+                 "glucose's dots and numbers cut the line; basal's and bolus's paths and bars are crossed by it"
     assert_equal [ "auto" ] * 3, layers["under"], "the range, hairlines and guides are under it"
     assert_equal "2", layers["lane"]
     assert_equal "rgba(0, 0, 0, 0)", layers["head"], "a heading row is blank but for its words"
@@ -1025,6 +1074,54 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_selector "[data-day-phone-target=basalRate][hidden]", visible: :all
     assert_selector ".phone-cursor__line[hidden]", visible: :all
     assert_selector ".phone-ring[hidden]", visible: :all
+  end
+
+  # The dose under the finger is named in the Bolus heading, as the basal rate is
+  # in Basal's, and the plot carries no number of its own.
+  test "on a phone the dose under the finger is named in the bolus heading, not on the plot" do
+    resize_to PHONE
+    # The seeded day has a small automatic dose every hour or so, which leaves no
+    # spot a finger could be far from a dose; the meals are what is left.
+    Treatment.on(@date).where(kind: "smb").delete_all
+    visit day_path(@date)
+    minutes = Charts::BolusBars.new(Treatment.on(@date).chronological.to_a).bars.map(&:minute)
+
+    assert_selector "[data-day-phone-target=bolusDose][hidden]", visible: :all
+    # Bolus's key is Basal's shape, in the bolus blue: a diamond was a third
+    # shape beside a block and a dot.
+    keys = page.evaluate_script(<<~JS)
+      (() => {
+        const key = (kind) => {
+          const dot = document.querySelector(`.phone-dot--${kind}`).getBoundingClientRect()
+          return [ dot.width, dot.height, getComputedStyle(document.querySelector(`.phone-dot--${kind}`)).transform ]
+        }
+        return { basal: key('basal'), bolus: key('bolus') }
+      })()
+    JS
+    assert_equal keys["basal"], keys["bolus"]
+    assert_equal "none", keys["bolus"].last
+
+    hover_phone_at(minutes.first)
+
+    assert_selector "[data-day-phone-target=bolusDose]", text: /\A\d+\.\d U\z/, visible: true
+    assert_selector "[data-day-phone-target=bolusTotal]", text: /U so far\z/
+    assert_selector ".phone-dose.is-near", count: 1, visible: :all
+    assert_no_selector ".phone-plot--bolus text", visible: :all
+
+    # A finger names a dose within 14px: about 70 minutes either side on a plot
+    # 300px wide, so a minute 150 from every dose is out of reach.
+    quiet = (0..1439).find { |minute| minutes.none? { |dose| (dose - minute).abs < 150 } }
+    assert quiet, "the meals leave no quiet spot: #{minutes}"
+    hover_phone_at(quiet)
+
+    assert_selector "[data-day-phone-target=bolusDose][hidden]", visible: :all
+    assert_no_selector ".phone-dose.is-near", visible: :all
+
+    hover_phone_at(minutes.first)
+    assert_selector "[data-day-phone-target=bolusDose]", visible: true
+    find(".day__title--short").hover
+
+    assert_selector "[data-day-phone-target=bolusDose][hidden]", visible: :all
   end
 
   # A mouse reads by hovering; a finger presses, drags and lifts. Chrome can send

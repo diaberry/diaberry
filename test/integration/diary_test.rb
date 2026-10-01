@@ -381,7 +381,7 @@ class DiaryTest < ActionDispatch::IntegrationTest
     get diary_path(length: 14)
 
     assert_select "a[rel=prev]", 0
-    assert_select ".period__step[aria-disabled=true]", text: "‹"
+    assert_select ".period__step[aria-disabled=true] svg path[d^=?]", "M10 3.2", 1, "a drawn chevron pointing back"
   end
 
   # A day older than the window, even by one, and it is live again.

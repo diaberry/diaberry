@@ -28,12 +28,11 @@ const GAP_MIN = 15
 const SENSOR_CEILING_MGDL = 400
 // A dose is named when the finger is this close to it.
 const DOSE_REACH_PX = 14
-const LABEL_EDGE_PCT = 80
 
 export default class extends Controller {
   static targets = [
     "stack", "plot", "value", "when", "chip", "chipName", "iob", "cob", "basalRate", "basalTotal",
-    "bolusTotal", "dose", "doseLabel", "cursor", "ring",
+    "bolusTotal", "bolusDose", "dose", "cursor", "ring",
     "detail", "detailEyebrow", "detailName", "detailWhen", "detailRows"
   ]
   static values = {
@@ -194,8 +193,9 @@ export default class extends Controller {
     this.basalTotalTarget.textContent = `${daySeries.basalUnitsUntil(this.basalsValue, minute).toFixed(1)} U so far`
   }
 
-  // The doses so far, and the dose under the finger, named where it stands. A
-  // day with none keeps saying so.
+  // The doses so far, and the dose under the finger, named in the heading the way
+  // basal names its rate: the plot carries no number of its own. A day with none
+  // keeps saying so.
   showBolus(minute) {
     if (this.bolusesValue.length) {
       const total = daySeries.bolusUnitsUntil(this.bolusesValue, minute)
@@ -209,17 +209,8 @@ export default class extends Controller {
     for (const line of this.doseTargets) {
       line.classList.toggle("is-near", !!near && Number(line.dataset.minute) === near[0] && Number(line.dataset.units) === near[1])
     }
-    if (near) {
-      const share = this.share(near[0])
-      const label = this.doseLabelTarget
-      label.textContent = `${near[1].toFixed(1)} U`
-      label.setAttribute("x", `${share}%`)
-      label.setAttribute("dx", share > LABEL_EDGE_PCT ? -6 : 6)
-      label.setAttribute("text-anchor", share > LABEL_EDGE_PCT ? "end" : "start")
-      label.removeAttribute("hidden")
-    } else {
-      this.doseLabelTarget.setAttribute("hidden", "")
-    }
+    this.bolusDoseTarget.hidden = !near
+    if (near) this.bolusDoseTarget.textContent = `${near[1].toFixed(1)} U`
   }
 
   // An SVG element does not implement the hidden property: the attribute is the
@@ -259,7 +250,7 @@ export default class extends Controller {
     this.basalRateTarget.hidden = !this.basalRateTarget.dataset.idle
 
     for (const line of this.doseTargets) line.classList.remove("is-near")
-    this.doseLabelTarget.setAttribute("hidden", "")
+    this.bolusDoseTarget.hidden = true
 
     const at = this.cursorTarget.dataset.idleX
     if (at) {

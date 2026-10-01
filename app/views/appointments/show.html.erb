@@ -9,7 +9,7 @@
       <%# The same circular ‹ the daily view uses: one way of saying "you are a
           level down". The title is the date and nothing else. %>
       <div class="visit__head">
-        <%= link_to appointment_desk_path, class: "day__back", title: "Back to appointments" do %>‹<% end %>
+        <%= link_to appointment_desk_path, class: "day__back", title: "Back to appointments" do %><%= render "days/chevron_glyph", direction: :prev %><% end %>
         <span class="day__title"><%= l @appointment.visited_on, format: "%-d %b %Y" %></span>
         <span class="spacer"></span>
         <%# Real dates, captured when the visit was kept. "Last 2 weeks" was

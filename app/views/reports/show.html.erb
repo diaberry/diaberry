@@ -6,7 +6,7 @@
 <div class="layout layout--full">
   <div class="card report" data-print="page">
     <div class="report__head" data-print="hide">
-      <%= link_to reports_path, class: "day__back", title: "Back to reports" do %>‹<% end %>
+      <%= link_to reports_path, class: "day__back", title: "Back to reports" do %><%= render "days/chevron_glyph", direction: :prev %><% end %>
       <div class="stack">
         <span class="page-title"><%= @report.title %></span>
         <span class="meta">

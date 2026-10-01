@@ -1,15 +1,16 @@
-<%# ‹ day › — the same control as the diary's, stepping one day at a time. %>
+<%# ‹ day › — the same control as the diary's, stepping one day at a time, with
+    the same drawn chevrons as the phone's day pager. %>
 <div class="period">
   <div class="period__pill">
-    <%= link_to "‹", day_path(previous_day, window_params), class: "period__step",
-          title: "The day before", rel: "prev" %>
+    <%= link_to day_path(previous_day, window_params), class: "period__step",
+          title: "The day before", rel: "prev" do %><%= render "days/chevron_glyph", direction: :prev %><% end %>
     <%# A plain visit, so the whole page comes back with the dialog open — the
         same shape as the diary's period control. %>
     <%= link_to day_label(date), day_path(date, window_params.merge(pick: 1)),
           class: "period__label" %>
     <% if next_day %>
-      <%= link_to "›", day_path(next_day, window_params), class: "period__step",
-            title: "The day after", rel: "next" %>
+      <%= link_to day_path(next_day, window_params), class: "period__step",
+            title: "The day after", rel: "next" do %><%= render "days/chevron_glyph", direction: :next %><% end %>
     <% end %>
   </div>
   <% unless date == Current.today %>

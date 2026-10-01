@@ -18,7 +18,7 @@
         slide (SPEC §8.3, `day_rise_controller.js`). %>
     <div class="card__body stack stack-6 day">
       <div class="day__head">
-        <%= link_to diary_path(window_params), class: "day__back", title: "Back to your diary" do %>‹<% end %>
+        <%= link_to diary_path(window_params), class: "day__back", title: "Back to your diary" do %><%= render "days/chevron_glyph", direction: :prev %><% end %>
         <%# The date and its "today" together. %>
         <div class="day__heading">
           <%# "Thursday, August 6" — the design's long date form. %>
