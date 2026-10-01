@@ -1,0 +1,34 @@
+<%# The reading block (SPEC §8.3.7): the big number, what it is, and the loop's
+    instruction running at that moment. At rest it says today's newest reading
+    ("Now", or how long ago), or a finished day's average. A finger on the charts
+    replaces all of it with the minute under it, and lifting restores it from the
+    `data-idle` attributes the server wrote here. Nothing is fetched. %>
+<% readout = phone.readout %>
+<% tone = readout.look %>
+<% running = phone.running_adjustment %>
+<div class="phone-readout">
+  <div class="phone-readout__row">
+    <span class="phone-readout__value" data-day-phone-target="value" data-tone="<%= tone %>"
+          data-idle="<%= readout.value %>" data-idle-tone="<%= tone %>"><%= readout.value %></span>
+    <span class="phone-readout__unit"><%= Glucose::Units.label(phone.trace.units) %></span>
+    <span class="phone-readout__legend" aria-hidden="true">
+      <span>low</span>
+      <% phone.trace.legend_dots.each do |fill| %>
+        <svg width="7" height="7" viewBox="0 0 7 7"><circle cx="3.5" cy="3.5" r="3.5" fill="<%= fill %>"/></svg>
+      <% end %>
+      <span>high</span>
+    </span>
+  </div>
+
+  <div class="phone-readout__when">
+    <span data-day-phone-target="when" data-idle="<%= readout.when_text %>"><%= readout.when_text %></span>
+    <%# The adjustment running at the moment: a dashed mini pill and its name, the
+        same dashed look as the lane's, because it is the same thing (SPEC
+        §8.3.5). Hidden when nothing is running; the usual settings have no name. %>
+    <span class="phone-chip" data-day-phone-target="chip" data-idle="<%= running %>" <%= "hidden" if running.blank? %>>
+      <i class="phone-chip__swatch"></i><span data-day-phone-target="chipName"><%= running %></span>
+    </span>
+  </div>
+
+  <p class="phone-hint">Drag across the charts to read your day.</p>
+</div>

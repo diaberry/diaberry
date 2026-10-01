@@ -2293,11 +2293,41 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
    and a number keeps its size at any width; the on-board and basal paths are the
    only things in a viewBox, and their strokes do not scale. Plot heights are
    pixels, the same on every phone: 170, 84, 48 and 52. */
-.day-phone{display:none}
+.day-phone{display:none;flex-direction:column;gap:var(--space-5)}
 .day-phone__stack{
   position:relative;display:flex;flex-direction:column;gap:var(--space-4);
   touch-action:pan-y;user-select:none;-webkit-user-select:none;
 }
+/* The reading block above the plots: the big number at --fs-42, the line that
+   says what it is, and the hint. Its colour is the range the value fell in, by
+   data-tone, since the CSP allows no inline style; stale and gap are greys. */
+.phone-readout{display:flex;flex-direction:column;gap:6px}
+.phone-readout__row{display:flex;align-items:baseline;gap:6px;min-height:46px}
+.phone-readout__value{font-size:var(--fs-42);font-weight:var(--fw-semibold);line-height:1;color:var(--ink-300)}
+.phone-readout__value[data-tone="vlow"]{color:color-mix(in oklab, var(--coral-500) 82%, #3B2A22)}
+.phone-readout__value[data-tone="low"]{color:var(--coral-500)}
+.phone-readout__value[data-tone="target"]{color:var(--green-700)}
+.phone-readout__value[data-tone="high"]{color:var(--violet-400)}
+.phone-readout__value[data-tone="vhigh"]{color:var(--violet-600)}
+.phone-readout__value[data-tone="stale"]{color:var(--ink-400)}
+.phone-readout__value[data-tone="gap"]{color:var(--ink-300)}
+.phone-readout__unit{font-size:var(--fs-15);color:var(--ink-400)}
+.phone-readout__legend{
+  margin-left:auto;align-self:flex-start;padding-top:4px;flex:none;
+  display:flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-400);
+}
+.phone-readout__legend svg{display:block}
+.phone-readout__when{display:flex;align-items:center;gap:var(--space-2);min-height:20px;font-size:var(--fs-13);color:var(--ink-600);min-width:0}
+/* The same dashed look as a lane pill, small: an instruction to the loop, not a
+   measurement (SPEC §8.3.5). */
+.phone-chip{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.phone-chip__swatch{
+  width:14px;height:9px;flex:none;box-sizing:border-box;
+  border:1px dashed var(--green-500);border-radius:var(--radius-pill);background:var(--tint-cool);
+}
+.phone-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phone-hint{margin:0;font-size:var(--fs-13);color:var(--ink-400)}
+
 .phone-block{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
 /* The headings sit over the cursor's dashed line and mask it, so the line runs
    through the plots and never through a number. */
@@ -2317,7 +2347,10 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .phone-value--iob{color:var(--blue-500)}
 .phone-value--cob{color:var(--carb-orange)}
 .phone-note{color:var(--ink-400)}
-.phone-value + .phone-note::before{content:"\00b7\00a0"}
+/* What claims to be now greys with the loop, or with a reading gone old, and
+   only while nobody is reading the day with a finger. */
+.day-phone[data-stale]:not([data-scrubbing]) .phone-value{color:var(--ink-400)}
+.phone-value:not([hidden]) + .phone-note::before{content:"\00b7\00a0"}
 
 .phone-plot{position:relative;background:var(--tint-cool);border-radius:6px}
 .phone-plot--glucose{height:170px}
@@ -2338,6 +2371,8 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .phone-basal-area{fill:var(--tint-cool-blue)}
 .phone-basal-line{fill:none;stroke:var(--blue-400);stroke-width:1.6}
 .phone-dose{stroke-linecap:butt}
+.phone-dose.is-near{stroke:var(--ink-800)}
+.phone-dose-label{font-size:11px;font-weight:var(--fw-semibold);fill:var(--ink-800)}
 .phone-jump{color:var(--ink-700);pointer-events:none}
 .phone-jump__disc{
   fill:var(--white);stroke:var(--border-subtle);stroke-width:1;

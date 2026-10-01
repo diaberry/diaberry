@@ -31,10 +31,13 @@
         <circle cx="<%= dot.x %>%" cy="<%= dot.y %>%" r="2" fill="<%= dot.fill %>"/>
       <% end %>
 
-      <%# Where the day is up to (SPEC §8.3). %>
-      <% if (ring = phone.end_ring) %>
-        <circle class="phone-ring" cx="<%= ring.x %>%" cy="<%= ring.y %>%" r="5.5" stroke="<%= ring.fill %>"/>
-      <% end %>
+      <%# Where the day is up to on today (SPEC §8.3), and under a finger on any
+          day. It is always in the page, hidden when there is nothing to point at,
+          so the scrub has one ring to move. %>
+      <% ring = phone.end_ring %>
+      <circle class="phone-ring" data-day-phone-target="ring" r="5.5"
+              <% if ring %>cx="<%= ring.x %>%" cy="<%= ring.y %>%" stroke="<%= ring.fill %>"
+              data-idle-cx="<%= ring.x %>%" data-idle-cy="<%= ring.y %>%" data-idle-stroke="<%= ring.fill %>"<% else %>hidden<% end %>/>
 
       <%= render "days/phone/jump", phone: phone if phone.jump %>
     </svg>

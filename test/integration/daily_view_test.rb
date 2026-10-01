@@ -713,7 +713,7 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select ".day-phone .phone-axis__label", 4
     assert_select ".day-phone .phone-axis__label", text: "6 pm"
     assert_select ".day-phone .phone-cursor__line[hidden]", 1
-    assert_select ".day-phone .phone-ring", 0
+    assert_select ".day-phone .phone-ring:not([hidden])", 0
   end
 
   test "one dot per reading is thinned where three pixels would hold two" do
@@ -721,7 +721,7 @@ class DailyViewTest < ActionDispatch::IntegrationTest
 
     get day_path(@date)
 
-    assert_select ".day-phone .phone-plot--glucose circle", 96
+    assert_select ".day-phone .phone-plot--glucose circle:not(.phone-ring)", 96
     assert_select ".day-phone .phone-plot--glucose .phone-guide", 3
     assert_select ".day-phone .phone-axis-num", text: "10.0"
   end
@@ -731,7 +731,7 @@ class DailyViewTest < ActionDispatch::IntegrationTest
 
     get day_path(@date)
 
-    assert_select ".day-phone .phone-plot--glucose circle", 1
+    assert_select ".day-phone .phone-plot--glucose circle:not(.phone-ring)", 1
     assert_select ".day-phone .phone-caret", 2
     assert_select ".day-phone .phone-axis-num", text: "18+"
   end
@@ -748,7 +748,7 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select ".day-phone .phone-axis__label", text: "12 pm", count: 0
     assert_select ".day-phone .phone-cursor__line:not([hidden])", 1
     assert_select ".day-phone .phone-cursor__line[x1=?]", "#{(607 / 720.0 * 100).round(2)}%"
-    assert_select ".day-phone .phone-ring", 1
+    assert_select ".day-phone .phone-ring:not([hidden])", 1
     assert_select ".day-phone .phone-ring[stroke=?]", Glucose::Buckets.fill(:target)
   end
 
@@ -780,6 +780,131 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select ".day-phone svg[preserveAspectRatio=none]", 2
     assert_select ".day-phone svg[preserveAspectRatio=none] path[vector-effect=non-scaling-stroke]", minimum: 2
     assert_select ".day-phone .phone-svg:not([viewBox]) circle, .day-phone .phone-svg:not([viewBox]) text", minimum: 1
+  end
+
+  # ---- the phone's reading block (SPEC §8.3.7) ---------------------------------
+
+  test "today's big number is the newest reading, in its range colour, saying Now" do
+    seed_today(minutes_ago: 3)
+
+    get day_path(Current.today)
+
+    assert_select ".day-phone .phone-readout__value[data-tone=target]", text: "7.0"
+    assert_select ".day-phone .phone-readout__unit", text: "mmol/L"
+    assert_select ".day-phone .phone-readout__when [data-day-phone-target=when]", text: "Now"
+    assert_select ".day-phone .phone-hint", text: "Drag across the charts to read your day."
+    assert_select ".day-phone[data-stale]", 0
+    assert_select ".day-phone .phone-readout__legend svg", 5
+  end
+
+  test "from six minutes the age is said, and from fifteen the number greys" do
+    seed_today(minutes_ago: 9)
+    get day_path(Current.today)
+    assert_select ".phone-readout__when [data-day-phone-target=when]", text: /\A\d+ min ago\z/
+    assert_select ".phone-readout__value[data-tone=target]"
+    assert_select ".day-phone[data-stale]", 0
+
+    travel 12.minutes
+    get day_path(Current.today)
+    assert_select ".phone-readout__when [data-day-phone-target=when]", text: /\A\d\d min ago\z/
+    assert_select ".phone-readout__value[data-tone=stale]", text: "7.0"
+    assert_select ".day-phone[data-stale]", 1
+  end
+
+  test "a reading at the sensor's ceiling says HIGH on the phone too" do
+    seed_today
+    GlucoseReading.where(day: Current.today).order(:measured_at).last.update!(value_mgdl: 420)
+
+    get day_path(Current.today)
+
+    assert_select ".phone-readout__value[data-tone=vhigh]", text: "HIGH"
+    assert_select ".phone-readout__when [data-day-phone-target=when]", text: "Now · above 22.2 mmol/L"
+  end
+
+  test "a finished day's big number is its average, and says so" do
+    seed_day
+
+    get day_path(@date)
+
+    stat = DayStat.find_by!(day: @date)
+    assert_select ".phone-readout__value", text: Glucose::Units.format(stat.avg_mgdl, units: "mmol")
+    assert_select ".phone-readout__when [data-day-phone-target=when]", text: "Day average"
+    assert_select ".phone-readout__when .phone-chip[hidden]", 1, "no running adjustment on a finished day"
+  end
+
+  test "the number is in the reader's unit" do
+    @user.update!(units: "mgdl")
+    seed_today
+
+    get day_path(Current.today)
+
+    assert_select ".phone-readout__value", text: "126"
+    assert_select ".phone-readout__unit", text: "mg/dL"
+    assert_select ".phone-axis-num", text: "180"
+  end
+
+  test "today names the adjustment running now beside the number" do
+    seed_today(minutes_ago: 3)
+    Treatment.import([ { occurred_at: Time.current - 30.minutes, day: Current.today, kind: "override",
+                         label: "Exercise", duration_min: 90.0, source_uid: "run-now" } ])
+
+    get day_path(Current.today)
+
+    assert_select ".phone-chip:not([hidden]) [data-day-phone-target=chipName]", text: "Exercise"
+    assert_select ".phone-chip[data-idle=?]", "Exercise"
+
+    travel 2.hours
+    get day_path(Current.today)
+    assert_select ".phone-chip[hidden]", 1, "nothing runs once it has ended"
+  end
+
+  # The scrub puts the idle strings back from these, so each live piece has to
+  # carry exactly what it shows.
+  test "every live piece carries its idle text, and says the same thing" do
+    seed_today
+    OnBoardSample.import([ { sampled_at: Time.current - 2.minutes, day: Current.today, iob: 1.5, cob: 20.0,
+                             source_uid: "tds-2" } ])
+    @user.update!(count_carbs: true)
+
+    get day_path(Current.today)
+
+    targets = css_select(".day-phone [data-day-phone-target][data-idle]")
+    assert_operator targets.length, :>=, 8
+    targets.each do |node|
+      assert_equal node["data-idle"], node.text.strip, "#{node['data-day-phone-target']} should say its idle text"
+    end
+    assert_select ".phone-value--iob[data-idle=?]", "1.5 U"
+    assert_select ".phone-value--cob[data-idle=?]", "20 g"
+    assert_select "[data-day-phone-target=basalTotal][data-idle*=?]", "U so far"
+  end
+
+  test "a finished day's headings are the keys and the totals" do
+    seed_day(treatments: [ bolus(455, 6.0) ])
+    seed_loop_samples
+    @user.update!(count_carbs: true)
+
+    get day_path(@date)
+
+    assert_select "[data-day-phone-target=iob]", text: "IOB"
+    assert_select "[data-day-phone-target=cob]", text: "COB"
+    assert_select "[data-day-phone-target=bolusTotal]", text: "6.0 U"
+    assert_select "[data-day-phone-target=basalTotal]", text: /U delivered\z/
+    assert_select "[data-day-phone-target=basalRate][hidden]", 1
+  end
+
+  test "a quiet loop greys the phone's values and its ring, as it greys the desktop's pills" do
+    Current.user.update!(source_mode: "default", aid_app: "trio")
+    seed_today(minutes_ago: 3)
+
+    get day_path(Current.today)
+    assert_select ".day-phone[data-stale]", 0
+
+    travel 20.minutes
+    get day_path(Current.today)
+
+    assert_select ".day-phone[data-stale]", 1
+    assert_select ".phone-readout__value[data-tone=stale]"
+    assert_select ".phone-ring[stroke=?]", "var(--ink-300)"
   end
 
   private

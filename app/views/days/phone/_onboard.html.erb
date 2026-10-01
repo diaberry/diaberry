@@ -8,11 +8,13 @@
     <span class="phone-title"><%= phone.onboard_title %></span>
     <span class="phone-values">
       <span class="phone-key" <%= "hidden" if idle[:iob].blank? %>>
-        <i class="phone-dot phone-dot--iob"></i><span class="phone-value phone-value--iob"><%= idle[:iob] %></span>
+        <i class="phone-dot phone-dot--iob"></i><span class="phone-value phone-value--iob"
+              data-day-phone-target="iob" data-idle="<%= idle[:iob] %>"><%= idle[:iob] %></span>
       </span>
       <% if phone.onboard.carbs? %>
         <span class="phone-key" <%= "hidden" if idle[:cob].blank? %>>
-          <i class="phone-dot phone-dot--cob"></i><span class="phone-value phone-value--cob"><%= idle[:cob] %></span>
+          <i class="phone-dot phone-dot--cob"></i><span class="phone-value phone-value--cob"
+                data-day-phone-target="cob" data-idle="<%= idle[:cob] %>"><%= idle[:cob] %></span>
         </span>
       <% end %>
     </span>

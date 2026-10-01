@@ -276,6 +276,14 @@ class Charts::PhoneDayTest < ActiveSupport::TestCase
     assert readout.grey
   end
 
+  test "the number is coloured by its range, or by one of two greys" do
+    assert_equal "target", phone(now: at(300), readings: [ [ 298, 126 ] ]).readout.look
+    assert_equal "vhigh", phone(now: at(300), readings: [ [ 298, 300 ] ]).readout.look
+    assert_equal "stale", phone(now: at(300), readings: [ [ 280, 126 ] ]).readout.look, "old"
+    assert_equal "stale", phone(now: at(300), readings: [ [ 298, 126 ] ], stale: true).readout.look, "quiet loop"
+    assert_equal "gap", phone(readings: [ [ 100, 126 ] ]).readout.look, "nothing to say"
+  end
+
   # ---- on board -------------------------------------------------------------------
 
   test "no samples, no on-board plot, as on the desktop" do

@@ -7,7 +7,11 @@
 
     No ids here and no desktop class names: tests count `.chart`, `.now-marker`
     and the rest on the other tree, and `days/_tags` is drawn once. %>
-<div class="day-phone">
+<%# `data-stale` greys whatever claims to be now while nobody is scrubbing: the
+    loop has gone quiet, or the newest reading has gone old (SPEC §8.3). %>
+<div class="day-phone" <%= "data-stale" if phone.grey? %>>
+  <%= render "days/phone/readout", phone: phone %>
+
   <div class="day-phone__stack">
     <%= render "days/phone/glucose", phone: phone %>
     <%# No samples, no plot: never an empty loop chart in front of someone on

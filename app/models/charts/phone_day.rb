@@ -52,7 +52,12 @@ module Charts
     Line = Data.define(:x, :height, :width, :fill, :minute, :units, :automatic)
 
     # What the big number says when nobody has a finger on the chart.
-    Readout = Data.define(:value, :when_text, :tone, :grey)
+    Readout = Data.define(:value, :when_text, :tone, :grey) do
+      # What the stylesheet colours the number by (it takes no inline style): the
+      # range it fell in, or a grey. A number with nothing behind it is the
+      # lighter grey, one that is merely old the darker.
+      def look = grey ? (value == "—" ? "gap" : "stale") : tone.to_s
+    end
 
     attr_reader :day, :marker, :trace, :onboard, :basal, :bolus, :adjust
 

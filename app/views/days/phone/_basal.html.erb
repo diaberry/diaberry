@@ -6,8 +6,9 @@
     <span class="phone-values">
       <span class="phone-key">
         <i class="phone-dot phone-dot--basal"></i>
-        <% if idle[:rate] %><b class="phone-value"><%= idle[:rate] %></b><% end %>
-        <span class="phone-note"><%= idle[:total] %></span>
+        <b class="phone-value" data-day-phone-target="basalRate" data-idle="<%= idle[:rate] %>"
+           <%= "hidden" if idle[:rate].blank? %>><%= idle[:rate] %></b>
+        <span class="phone-note" data-day-phone-target="basalTotal" data-idle="<%= idle[:total] %>"><%= idle[:total] %></span>
       </span>
     </span>
   </div>

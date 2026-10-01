@@ -1,6 +1,7 @@
 <%# One dashed line through every plot: the line for now on today, a finger while
     one is down (SPEC §8.3.7). A finished day has none until a finger touches it. %>
 <svg class="phone-cursor" aria-hidden="true">
-  <line class="phone-cursor__line" x1="<%= phone.today? ? phone.percent(phone.cut) : 0 %>%"
-        x2="<%= phone.today? ? phone.percent(phone.cut) : 0 %>%" y1="0" y2="100%" <%= "hidden" unless phone.today? %>/>
+  <% x = phone.today? ? "#{phone.percent(phone.cut)}%" : "0" %>
+  <line class="phone-cursor__line" data-day-phone-target="cursor" x1="<%= x %>" x2="<%= x %>" y1="0" y2="100%"
+        data-idle-x="<%= phone.today? ? x : "" %>" <%= "hidden" unless phone.today? %>/>
 </svg>
