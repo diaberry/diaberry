@@ -1,0 +1,14 @@
+<%# ‹ › on the title row, phone only (SPEC §8.3.7). The header no longer has the
+    stepper, and losing it would make yesterday a trip through the calendar.
+    › goes dead on today, as the diary's does when there is nothing earlier. %>
+<div class="day__pager" data-print="hide">
+  <%= link_to day_path(previous_day, window_params), class: "day__step",
+        aria: { label: "The day before" } do %><%= render "days/chevron_glyph", direction: :prev %><% end %>
+  <% if next_day %>
+    <%= link_to day_path(next_day, window_params), class: "day__step",
+          aria: { label: "The day after" } do %><%= render "days/chevron_glyph", direction: :next %><% end %>
+  <% else %>
+    <span class="day__step day__step--off" aria-disabled="true"
+          title="Nothing later than today"><%= render "days/chevron_glyph", direction: :next %></span>
+  <% end %>
+</div>

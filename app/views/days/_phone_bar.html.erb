@@ -1,0 +1,15 @@
+<%# The phone's header (SPEC §8.3.7): the way up and the date, in place of the
+    ‹ label › stepper, which is hidden below 700px as this is hidden above it.
+    The chevron is gone from the Diary pill on purpose — this page had two ‹, and
+    a person could not tell the way back from the day before. %>
+<div class="day-bar" data-print="hide">
+  <%= link_to diary_path(window_params), class: "day-bar__pill", aria: { label: "Back to your diary" } do %>
+    <%= render "days/diary_glyph" %><span>Diary</span>
+  <% end %>
+  <%# The same plain visit the stepper's label makes, so the picker, its frame
+      and the page's etag need nothing new. %>
+  <%= link_to day_path(date, window_params.merge(pick: 1)), class: "day-bar__pill day-bar__chip",
+        aria: { label: "Pick a day" } do %>
+    <%= render "days/calendar_glyph" %><span><%= day_chip_label(date) %></span>
+  <% end %>
+</div>

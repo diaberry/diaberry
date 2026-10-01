@@ -64,6 +64,13 @@
             <% end %>
           <% end %>
         </div>
+
+        <%# The phone's header has no Today pill (the desktop stepper does), so the
+            way back to now is at the foot of the calendar (SPEC §8.3.7). %>
+        <% unless picker.date == picker.today %>
+          <%= link_to "Today", day_path(picker.today, window_params), class: "dialog__today",
+                data: { turbo_frame: "_top" } %>
+        <% end %>
       </div>
     <% end %>
   </div>

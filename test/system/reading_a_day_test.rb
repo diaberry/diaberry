@@ -177,47 +177,52 @@ class ReadingADayTest < ApplicationSystemTestCase
   end
 
   # The line is too short for all of it on a phone, and wrapping put the pen
-  # alone on a line under the date. The pen keeps the top right corner, the
-  # word "today" drops under the date, and the chips take the line below.
-  test "on a phone the pen holds the corner and the chips take the line below" do
+  # alone on a line under the date. The title, the day pager and the pen share
+  # the first line, the pen keeps the top right corner, and the chips take the
+  # line below, reading from the left (SPEC §8.3.7).
+  test "on a phone the pager and the pen share the title's line and the chips take the line below" do
     DayTag.create!(tag: Tag.find_by!(name: "Travel"), day: @date)
     resize_to PHONE
     visit day_path(@date)
 
     box = page.evaluate_script(<<~JS)
       (() => {
-        const head = document.querySelector('.day__head').getBoundingClientRect()
-        const title = document.querySelector('.day__title').getBoundingClientRect()
-        const chips = document.querySelector('.day__chips').getBoundingClientRect()
-        const pen = document.querySelector('.day__tag-button').getBoundingClientRect()
-        return { headRight: head.right, headLeft: head.left, titleTop: title.top,
-                 titleBottom: title.bottom, chipsTop: chips.top, chipsLeft: chips.left,
-                 penTop: pen.top, penBottom: pen.bottom, penRight: pen.right }
+        const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
+        const head = rect('.day__head'), title = rect('.day__title--short')
+        const pager = rect('.day__pager'), pen = rect('.day__tag-button'), chips = rect('.day__chips')
+        return { headRight: head.right, headLeft: head.left,
+                 titleTop: title.top, titleBottom: title.bottom, titleRight: title.right,
+                 pagerLeft: pager.left, pagerRight: pager.right, pagerTop: pager.top,
+                 penLeft: pen.left, penTop: pen.top, penBottom: pen.bottom, penRight: pen.right,
+                 penWidth: pen.width, chipsTop: chips.top, chipsLeft: chips.left }
       })()
     JS
 
     assert_in_delta box["headRight"], box["penRight"], 2, "the pen should sit at the right edge"
-    assert_operator box["penTop"], :>=, box["titleTop"] - 2
-    assert_operator box["penBottom"], :<=, box["titleBottom"] + 2, "the pen should be level with the date"
-    assert_operator box["chipsTop"], :>=, box["titleBottom"], "the chips should sit below the date"
+    assert_in_delta box["titleTop"], box["penTop"], 2, "the pen should be level with the title"
+    assert_in_delta box["titleTop"], box["pagerTop"], 2, "and so should the pager"
+    assert_operator box["titleRight"], :<=, box["pagerLeft"] + 1, "the pager should not sit on the title"
+    assert_operator box["pagerRight"], :<=, box["penLeft"] + 1, "and the pen should not sit on the pager"
+    assert_operator box["penWidth"], :>=, 44, "a finger needs 44px to hit the pen"
+    assert_operator box["chipsTop"], :>=, box["titleBottom"], "the chips should sit below the title"
     assert_in_delta box["headLeft"], box["chipsLeft"], 1, "the chips should read from the left"
   end
 
-  test "on a phone the word today sits under the date, not beside it" do
+  # The title says the day's name and the chip beside the Diary pill says its
+  # date, so the word "today" under a date has nothing left to do, and neither
+  # has the round back button the Diary pill replaced.
+  test "on a phone today is the title and the date is in the chip" do
     seed_today
     resize_to PHONE
     visit day_path(Current.today)
 
-    box = page.evaluate_script(<<~JS)
-      (() => {
-        const title = document.querySelector('.day__title').getBoundingClientRect()
-        const today = document.querySelector('.day__today').getBoundingClientRect()
-        return { titleBottom: title.bottom, titleLeft: title.left, todayTop: today.top, todayLeft: today.left }
-      })()
-    JS
-
-    assert_operator box["todayTop"], :>=, box["titleBottom"] - 2
-    assert_in_delta box["titleLeft"], box["todayLeft"], 1
+    assert_selector ".day__title--short", text: "Today", visible: true
+    assert_selector ".day-bar__chip", text: Current.today.strftime("%b %-d"), visible: true
+    assert_no_selector ".day__title--long", visible: true
+    assert_no_selector ".day__today", visible: true
+    assert_no_selector ".day__back", visible: true
+    # The desktop's stepper and its Today pill are the other header's.
+    assert_no_selector ".app-header .period", visible: true
   end
 
   # Below 700px the plots are stretched 2.2x tall, and a <text> inside one is
@@ -266,6 +271,107 @@ class ReadingADayTest < ApplicationSystemTestCase
     find(".day__head a.day__back").click
 
     assert_selector ".period__label", text: "Last month"
+  end
+
+  # Below 700px the header is the Diary pill and the date chip (SPEC §8.3.7), and
+  # the tabs go: a day is not a section, and the pill is the way up.
+  test "on a phone the Diary pill goes up and keeps the window" do
+    resize_to PHONE
+    visit day_path(@date, length: 30)
+
+    assert_no_selector ".tabs", visible: true
+    find(".day-bar__pill", text: "Diary").click
+
+    assert_current_path diary_path(length: 30)
+    assert_selector ".period__label", text: "Last month"
+  end
+
+  test "on a phone the pager steps a day, and its later day is dead on today" do
+    seed_today
+    resize_to PHONE
+    visit day_path(Current.today)
+
+    assert_selector ".day__step--off[aria-disabled=true]", visible: true
+    assert_no_selector ".day__pager a[aria-label='The day after']"
+
+    find(".day__pager a[aria-label='The day before']").click
+    assert_current_path day_path(Current.today - 1), ignore_query: true
+    assert_selector ".day__title--short", text: "Yesterday"
+
+    find(".day__pager a[aria-label='The day after']").click
+    assert_current_path day_path(Current.today), ignore_query: true
+    assert_selector ".day__title--short", text: "Today"
+  end
+
+  test "on a phone the date chip and the title open the picker, which has a Today button" do
+    seed_today
+    resize_to PHONE
+    visit day_path(@date)
+
+    find(".day-bar__chip").click
+    assert_selector "dialog[open] .dialog__head", text: "Pick a day"
+    assert_selector "dialog[open] .dialog__today", text: "Today", visible: true
+    find(".dialog__close").click
+    assert_no_selector "dialog[open]"
+
+    find(".day__title--short").click
+    assert_selector "dialog[open] .dialog__head", text: "Pick a day"
+
+    find(".dialog__today").click
+    assert_current_path day_path(Current.today), ignore_query: true
+    assert_no_selector "dialog[open]"
+  end
+
+  test "the picker has no Today button on today, and none to see above a phone" do
+    seed_today
+    resize_to PHONE
+    visit day_path(Current.today, pick: 1)
+    assert_selector "dialog[open]"
+    assert_no_selector ".dialog__today", visible: :all
+
+    resize_to DESKTOP
+    visit day_path(@date, pick: 1)
+    assert_selector "dialog[open]"
+    assert_no_selector ".dialog__today", visible: true
+  end
+
+  # A phone's controls are a thumb's: the pills, the pager and the pen are each
+  # 44px, and the tags element the stream replaces is in the page once.
+  test "on a phone the controls on the head are thumb-sized and the tags are drawn once" do
+    resize_to PHONE
+    visit day_path(@date)
+
+    sizes = page.evaluate_script(<<~JS)
+      (() => {
+        const height = (selector) => Math.round(document.querySelector(selector).getBoundingClientRect().height)
+        const width = (selector) => Math.round(document.querySelector(selector).getBoundingClientRect().width)
+        return { diary: height('.day-bar__pill'), chip: height('.day-bar__chip'),
+                 step: [width('.day__step'), height('.day__step')],
+                 title: height('.day__title--short'), pen: [width('.day__tag-button'), height('.day__tag-button')] }
+      })()
+    JS
+
+    assert_equal 44, sizes["diary"]
+    assert_equal 44, sizes["chip"]
+    assert_equal [ 44, 44 ], sizes["step"]
+    assert_operator sizes["title"], :>=, 44
+    assert_equal [ 44, 44 ], sizes["pen"]
+    assert_selector ".day__tags", count: 1, visible: :all
+  end
+
+  # A tablet is wider than a phone and keeps the header, tabs and long date it
+  # has, as does anything else from 700px up.
+  test "a tablet keeps the desktop header, the tabs and the long date" do
+    resize_to TABLET
+    visit day_path(@date)
+
+    assert_selector ".app-header .period__label", visible: true
+    assert_selector ".tabs", visible: true
+    assert_selector ".day__title--long", visible: true
+    assert_selector ".day__back", visible: true
+    assert_no_selector ".day-bar", visible: true
+    assert_no_selector ".day__pager", visible: true
+    assert_no_selector ".day__title--short", visible: true
   end
   # The design gives each chart its own crosshair and its own card, rather
   # than one readout for all three.

@@ -116,7 +116,80 @@ class DaysAcrossTimeZonesTest < ApplicationSystemTestCase
     within(".chart-tip--jump") { assert_text "back 1 h" and assert_text "25 hours" }
   end
 
+  # The phone's frame on days the clock did something (SPEC §8.3.7): the chip and
+  # the title name the day's own date, the trip pill sits under the title rather
+  # than beside it, and nothing runs off the card.
+  test "on a phone a whole day away keeps its pill under the title" do
+    arrived = Current.today - 9
+    trip!("Asia/Tokyo", from: ActiveSupport::TimeZone["Asia/Tokyo"].parse("#{arrived} 00:00"),
+                        to: ActiveSupport::TimeZone["Europe/Oslo"].parse("#{Current.today - 3} 00:00"))
+    day = arrived + 2
+    resize_to PHONE
+
+    visit day_path(day)
+
+    assert_selector ".day-bar__chip", text: day.strftime("%b %-d"), visible: true
+    assert_selector ".day__title--short", text: day.strftime("%A"), visible: true
+    assert_selector ".day-pill", text: "Tokyo time", visible: true
+    box = page.evaluate_script(<<~JS)
+      (() => {
+        const title = document.querySelector('.day__title--short').getBoundingClientRect()
+        const pill = document.querySelector('.day-pill').getBoundingClientRect()
+        return { titleBottom: title.bottom, titleLeft: title.left, pillTop: pill.top, pillLeft: pill.left }
+      })()
+    JS
+    assert_operator box["pillTop"], :>=, box["titleBottom"] - 1, "the pill should sit under the title"
+    assert_in_delta box["titleLeft"], box["pillLeft"], 1, "and read from the left with it"
+    assert_nothing_overflows
+  end
+
+  # No readings and no charts, but the same frame: the pager steps to the dates
+  # either side, and the two buttons in the body are a thumb tall.
+  test "on a phone the skipped date keeps the frame, and its steps are thumb-sized" do
+    skipped = Current.today - 5
+    trip!("Pacific/Pago_Pago", from: ActiveSupport::TimeZone["Pacific/Pago_Pago"].parse("#{skipped - 4} 15:00"),
+                               to: ActiveSupport::TimeZone["Pacific/Apia"].parse("#{skipped + 1} 00:00"))
+    trip!("Pacific/Apia", from: ActiveSupport::TimeZone["Pacific/Apia"].parse("#{skipped + 1} 00:00"),
+                          to: ActiveSupport::TimeZone["Europe/Oslo"].parse("#{Current.today - 1} 00:00"))
+    resize_to PHONE
+
+    visit day_path(skipped)
+
+    assert_text "You skipped #{skipped.day} #{skipped.strftime('%b')}"
+    assert_selector ".day-bar__chip", text: skipped.strftime("%b %-d"), visible: true
+    assert_selector ".day__title--short", text: skipped.strftime("%A"), visible: true
+    heights = page.evaluate_script(
+      "Array.from(document.querySelectorAll('.zero-day__step')).map((el) => Math.round(el.getBoundingClientRect().height))"
+    )
+    assert_equal 2, heights.length
+    assert heights.all? { it >= 44 }, "the steps should be thumb-sized, got #{heights}"
+    assert_nothing_overflows
+
+    find(".day__pager a[aria-label='The day after']").click
+    assert_current_path day_path(skipped + 1), ignore_query: true
+  end
+
+  test "on a phone a day with 23 hours has the same frame" do
+    spring = Date.new(2026, 3, 29)
+    flat_day(spring)
+    resize_to PHONE
+
+    visit day_path(spring)
+
+    assert_selector ".day-bar__chip", text: /\AMar 29/, visible: true
+    assert_selector ".day__title--short", text: "Sunday", visible: true
+    assert_selector ".day-jump[aria-label='Summer time starts, 2:00 am became 3:00 am']"
+    assert_nothing_overflows
+  end
+
   private
+
+  def assert_nothing_overflows
+    wide = page.evaluate_script(
+      "[document.documentElement, document.querySelector('.layout > .card')].map((el) => el.scrollWidth - el.clientWidth)"
+    )
+    assert wide.all? { it <= 0 }, "nothing should run past the card, overflow was #{wide}"
+  end
 
   # A reading every five minutes from the date's first moment to its last,
   # all in range: enough to draw, nothing to distract.

@@ -1911,32 +1911,38 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .day__title{font:var(--type-question);font-size:22px;color:var(--ink-800)}
 .day__tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:flex-end;flex:1}
 .day__chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:flex-end}
-/* On a phone the line is too short for all of it, and letting it wrap put the
-   pen alone on a line of its own under the date, pushed there by "today"
-   (a user report). A grid instead: the pen holds the top right corner, the
-   word drops under the date, and the chips — when there are any — take the
-   line below, reading from the left. `display:contents` lets the pen and the
-   chip row sit in the grid as two cells while staying inside the one element
-   the tag stream replaces. */
+/* On a phone the head is a grid (SPEC §8.3.7): the title, the day pager and the
+   pen share the first row, and the chips — when there are any — take a row of
+   their own under it, reading from the left. Letting the row wrap put the pen
+   alone on a line under the date. The rows are numbered rather than named: a
+   template of two named areas keeps its second row, and the gap before it,
+   even when it holds nothing. `display:contents` lets the pen and the chip row
+   sit in the grid as two cells while staying inside the one element the tag
+   stream replaces. The back circle and the word "today" are gone here: the
+   Diary pill is in the header, and the title says it. */
+.day__pager,.day__title--short{display:none}
 @media (max-width:699px){
   .day__head{
-    display:grid;grid-template-columns:auto minmax(0,1fr) auto;
-    grid-template-areas:"back heading pen" "chips chips chips";
-    align-items:start;column-gap:var(--space-3);row-gap:var(--space-2);
+    display:grid;grid-template-columns:minmax(0,1fr) auto auto;
+    align-items:start;column-gap:var(--space-2);row-gap:var(--space-2);
   }
-  .day__back{grid-area:back}
-  .day__heading{grid-area:heading;flex-direction:column;align-items:flex-start;gap:0}
-  /* The 30px circle and the pen centre on the 22px date line, not on the
-     two-line block the date has become. */
-  .day__back,.day__tag-pen{height:30px;align-self:start}
+  .day__head > .day__back,.day__title--long,.day__today{display:none}
+  .day__title--short{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+  .day__title--short:hover{color:var(--ink-800)}
+  .day__heading{grid-row:1;grid-column:1;flex-direction:column;align-items:flex-start;gap:0}
+  /* The trip pill is centred by the rule that suits it beside a date. Under
+     one it belongs on the left, with the title. */
+  .day__heading .day-pill{align-self:flex-start}
+  .day__pager{grid-row:1;grid-column:2;display:flex;gap:var(--space-1)}
   .day__tags{display:contents}
-  .day__tag-pen{grid-area:pen}
-  .day__chips{grid-area:chips;justify-content:flex-start}
+  .day__tag-pen{grid-row:1;grid-column:3}
+  .day__chips{grid-row:2;grid-column:1 / -1;justify-content:flex-start}
 }
 
-/* The design's month stepper inside a calendar dialog, and the back button
-   on a day, are bordered circles — not the bare glyphs of the header pill. */
-.month-step,.day__back{
+/* The design's month stepper inside a calendar dialog, the back button on a
+   day, and the phone's day pager are bordered circles — not the bare glyphs of
+   the header pill. */
+.month-step,.day__back,.day__step{
   appearance:none;background:none;cursor:pointer;
   border:var(--border-1) solid var(--border-subtle);border-radius:var(--radius-pill);
   color:var(--ink-600);line-height:1;flex:none;text-decoration:none;
@@ -1944,7 +1950,10 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 }
 .month-step{width:28px;height:28px;font-size:var(--fs-13)}
 .day__back{width:30px;height:30px;font-size:14px}
-.month-step:hover,.day__back:hover{background:var(--surface-hover);color:var(--ink-600)}
+.day__step{width:44px;height:44px}
+.month-step:hover,.day__back:hover,.day__step:hover{background:var(--surface-hover);color:var(--ink-600)}
+/* Nothing later than today: the diary's dead ‹ in the same ink. */
+.day__step--off,.day__step--off:hover{color:var(--ink-200);background:none;cursor:default}
 
 
 .day-charts{display:flex;flex-direction:column;gap:var(--space-4)}
@@ -2227,6 +2236,55 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
    of the card on a wide screen and in the top right corner on a phone, and
    the 236px picker opens back into the page from either. */
 .day__tag-pen .popover{left:auto;right:0;transform:none;z-index:60}
+
+/* ---- the day on a phone (SPEC §8.3.7) ------------------------------------
+
+   Below 700px only: the same page, with the pieces around the charts drawn for
+   a thumb. 700px is the line the app already calls a phone, so a tablet and a
+   phone held sideways keep the header they have. */
+.day-bar,.dialog__today{display:none}
+@media (max-width:699px){
+  /* The tabs are the way between sections and a day is not one; the Diary
+     pill is the way up. */
+  .shell--day .tabs-wrap{display:none}
+  .shell--day .layout > .card{padding:18px 16px 16px}
+  .shell--day .card__body{padding-top:0}
+
+  /* The stepper is the desktop's; the bar below is this screen's. */
+  .shell--day .app-header__left > .period{display:none}
+  .day-bar{display:flex;align-items:center;gap:var(--space-2);min-width:0}
+  .day-bar__pill{
+    height:44px;display:inline-flex;align-items:center;gap:var(--space-2);
+    padding:0 16px 0 14px;background:var(--white);
+    border:var(--border-1) solid var(--border-subtle);border-radius:var(--radius-pill);
+    font-size:var(--fs-15);color:var(--ink-600);text-decoration:none;white-space:nowrap;
+  }
+  .day-bar__pill:hover{background:var(--surface-hover);color:var(--ink-600)}
+  .day-bar__glyph{flex:none}
+  /* "Aug 19, 2025" on a 320px phone is the one chip that can run out of room. */
+  .day-bar__chip{min-width:0}
+  .day-bar__chip span{overflow:hidden;text-overflow:ellipsis}
+
+  /* The skipped date's two buttons, to the dates either side. */
+  .zero-day__step{display:inline-flex;align-items:center;min-height:44px}
+
+  /* The tag button is a 15px glyph; the finger gets 44px around it. */
+  .day__tag-pen{align-self:start}
+  .day__tag-button{width:44px;height:44px;justify-content:center}
+
+  /* The avatar is 32px with its padding, and it is the way to the profile from
+     every screen. An invisible 44px square around it, on every page. */
+  .avatar-button{position:relative}
+  .avatar-button::after{content:"";position:absolute;inset:-6px}
+
+  .dialog__today{
+    display:flex;align-items:center;justify-content:center;height:48px;
+    background:var(--warm-100);border:var(--border-1) solid var(--border-subtle);
+    border-radius:var(--radius-pill);color:var(--ink-800);font-size:var(--fs-16);
+    text-decoration:none;
+  }
+  .dialog__today:hover{background:var(--surface-hover);color:var(--ink-800)}
+}
 
 /* ------------------------------------------------------- 13 patterns */
 

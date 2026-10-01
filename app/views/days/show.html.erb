@@ -1,6 +1,11 @@
 <% content_for :title, l(@date, format: "%A, %-d %B") %>
+<%# The hook the phone's rules hang from (SPEC §8.3.7). %>
+<% content_for :shell_class, "shell--day" %>
 <% content_for :header_left do %>
+  <%# Both are in the page and CSS shows one: the stepper from 700px, the phone's
+      bar below it (SPEC §8.3.7). %>
   <%= render "days/day_stepper", date: @date %>
+  <%= render "days/phone_bar", date: @date %>
 <% end %>
 <%= render "shared/live_refresh" %>
 
@@ -14,12 +19,16 @@
     <div class="card__body stack stack-6 day">
       <div class="day__head">
         <%= link_to diary_path(window_params), class: "day__back", title: "Back to your diary" do %>‹<% end %>
-        <%# The date and its "today" together, so that on a phone the word can
-            drop under the date instead of pushing the pen off the line. %>
+        <%# The date and its "today" together. %>
         <div class="day__heading">
           <%# "Thursday, August 6" — the design's long date form. %>
-          <span class="day__title"><%= l @date, format: "%A, %B %-d" %></span>
-          <%# A day that is still happening says so, quietly (SPEC §8.3). %>
+          <span class="day__title day__title--long"><%= l @date, format: "%A, %B %-d" %></span>
+          <%# The phone's title: "Today", "Yesterday" or the weekday, and the
+              way into the same picker the date chip opens (SPEC §8.3.7). %>
+          <%= link_to day_short_label(@date), day_path(@date, window_params.merge(pick: 1)),
+                class: "day__title day__title--short" %>
+          <%# A day that is still happening says so, quietly (SPEC §8.3). On a
+              phone the title says it already. %>
           <% if @marker.today? %><span class="day__today meta">today</span><% end %>
           <%# A whole day away: every time on it is that city's (SPEC §8.3).
               Not on the day of the flight, whose marker says it instead. %>
@@ -29,6 +38,9 @@
             </span>
           <% end %>
         </div>
+        <%= render "days/pager" %>
+        <%# Once. It carries the id the tag stream replaces, so the phone's
+            layout restyles this one element instead of drawing a second. %>
         <%= render "days/tags", date: @date, tags: @tags, library: @library %>
       </div>
 

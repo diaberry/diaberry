@@ -164,6 +164,91 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select ".period__label", text: "Tue, 18 Aug"
   end
 
+  # Below 700px the header is the Diary pill and the date chip, and the stepper
+  # is the desktop's (SPEC §8.3.7). Both are in the page and CSS shows one, so
+  # what rack-test can say is that the desktop's is as it was and the phone's
+  # is beside it.
+  test "the header carries the phone's bar beside the desktop stepper" do
+    seed_day
+
+    get day_path(@date, length: 90, start: "2026-06-01")
+
+    assert_select ".shell.shell--day"
+    assert_select ".app-header .period .period__label", text: "Tue, 18 Aug"
+    assert_select ".day__title--long", text: "Tuesday, August 18"
+    assert_select "a.day__back", 1
+    assert_select ".tabs-wrap .tabs"
+    assert_select ".app-header .day-bar" do
+      assert_select "a.day-bar__pill[href=?]", diary_path(length: 90, start: "2026-06-01"),
+                    text: "Diary"
+      assert_select "a.day-bar__chip[href*=?]", "pick=1", text: "Aug 18"
+      assert_select "a.day-bar__chip[href*=?]", "start=2026-06-01"
+      assert_select "a.day-bar__chip[href*=?]", "length=90"
+    end
+  end
+
+  test "the chip adds the year only when the day is not this year's" do
+    get day_path(Date.new(2025, 8, 19))
+
+    assert_select "a.day-bar__chip", text: "Aug 19, 2025"
+  end
+
+  test "the title says today, yesterday or the weekday, and opens the picker" do
+    seed_day
+
+    get day_path(Current.today)
+    assert_select "a.day__title--short[href*=?]", "pick=1", text: "Today"
+
+    get day_path(Current.today - 1)
+    assert_select "a.day__title--short", text: "Yesterday"
+
+    get day_path(@date, length: 14)
+    assert_select "a.day__title--short[href*=?]", "pick=1", text: "Tuesday"
+    assert_select "a.day__title--short[href*=?]", "length=14"
+  end
+
+  test "the title row steps a day, and the later day is dead on today" do
+    seed_day
+
+    get day_path(@date, length: 14)
+    assert_select ".day__pager a.day__step[aria-label=?][href*=?]", "The day before", (@date - 1).iso8601
+    assert_select ".day__pager a.day__step[aria-label=?][href*=?]", "The day after", (@date + 1).iso8601
+    assert_select ".day__pager a.day__step[href*=?]", "length=14", 2
+    assert_select ".day__step--off", 0
+
+    get day_path(Current.today)
+    assert_select ".day__pager a.day__step", 1
+    assert_select ".day__pager span.day__step--off[aria-disabled=true]", 1
+  end
+
+  # It carries the id the tag stream replaces, so a second copy would be a
+  # second target for a stream that can only fill one.
+  test "the tags are in the page once, with the one id the stream aims at" do
+    seed_day
+    DayTag.create!(tag: Tag.create!(name: "Travel"), day: @date)
+
+    get day_path(@date)
+
+    assert_select ".day__tags", 1
+    assert_select "[id=?]", "day-tags-#{@date.iso8601}", 1
+    assert_select ".day__chips .tag-chip", 1
+  end
+
+  # The phone's header has no Today pill, so the picker carries one, on another
+  # day only. CSS shows it below 700px; the desktop has the pill in its stepper.
+  test "the picker offers Today at its foot on any day but today" do
+    seed_day
+
+    get day_path(@date, pick: 1, length: 14)
+    assert_select "dialog[open] .dialog__body a.dialog__today[href*=?][data-turbo-frame=?]",
+                  Current.today.iso8601, "_top", text: "Today"
+    assert_select "a.dialog__today[href*=?]", "length=14"
+
+    get day_path(Current.today, pick: 1)
+    assert_select "dialog[open]"
+    assert_select "a.dialog__today", 0
+  end
+
   # The design opens the same calendar dialog from a day's label, without the
   # period parts: no length chips, no Save, and tapping a day goes there.
   test "the day label opens a picker that jumps to another day" do
