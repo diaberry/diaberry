@@ -26,7 +26,7 @@
         <div class="row">
           <div class="menu" data-controller="popover">
             <button type="button" class="menu__button" data-action="popover#toggle"
-                    aria-expanded="false"><%= period.month_label %><i aria-hidden="true">▾</i></button>
+                    aria-expanded="false"><%= period.month_label %><i aria-hidden="true"><%= render "days/chevron_glyph", direction: :down %></i></button>
             <div class="menu__list" data-popover-target="panel" hidden>
               <% period.months.each do |month| %>
                 <%= link_to url_for(dialog_params(period, cal: month[:month].strftime("%Y-%m"))),
@@ -39,7 +39,7 @@
 
           <div class="menu" data-controller="popover">
             <button type="button" class="menu__button" data-action="popover#toggle"
-                    aria-expanded="false"><%= period.year_label %><i aria-hidden="true">▾</i></button>
+                    aria-expanded="false"><%= period.year_label %><i aria-hidden="true"><%= render "days/chevron_glyph", direction: :down %></i></button>
             <div class="menu__list" data-popover-target="panel" hidden>
               <% period.years.each do |year| %>
                 <%= link_to url_for(dialog_params(period, cal: year[:month].strftime("%Y-%m"))),
@@ -51,10 +51,10 @@
           </div>
 
           <span class="spacer"></span>
-          <%= link_to "‹", url_for(dialog_params(period, cal: period.previous_month.strftime("%Y-%m"))),
-                class: "month-step", aria: { label: "Earlier month" } %>
-          <%= link_to "›", url_for(dialog_params(period, cal: period.next_month.strftime("%Y-%m"))),
-                class: "month-step", aria: { label: "Later month" } %>
+          <%= link_to url_for(dialog_params(period, cal: period.previous_month.strftime("%Y-%m"))),
+                class: "month-step", aria: { label: "Earlier month" } do %><%= render "days/chevron_glyph", direction: :prev %><% end %>
+          <%= link_to url_for(dialog_params(period, cal: period.next_month.strftime("%Y-%m"))),
+                class: "month-step", aria: { label: "Later month" } do %><%= render "days/chevron_glyph", direction: :next %><% end %>
         </div>
 
         <%# Hovering a day previews the window it would pick. %>

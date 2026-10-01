@@ -889,7 +889,8 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   display:inline-flex;align-items:center;gap:var(--space-2);
 }
 .menu__button:hover{background:var(--surface-hover)}
-.menu__button i{font-size:var(--fs-11);color:var(--ink-400);font-style:normal}
+.menu__button i{display:inline-flex;font-size:var(--fs-11);color:var(--ink-400);font-style:normal}
+.menu__button i svg{width:12px;height:12px;display:block}
 .menu__list{
   position:absolute;top:calc(100% + 4px);left:0;z-index:60;background:var(--white);
   border:var(--border-1) solid var(--border-subtle);border-radius:var(--radius-md);
@@ -1941,6 +1942,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   display:inline-flex;align-items:center;justify-content:center;
 }
 .month-step{width:28px;height:28px;font-size:var(--fs-13)}
+.month-step svg{width:14px;height:14px;display:block}
 .day__back{width:30px;height:30px;font-size:14px}
 .day__back svg{width:16px;height:16px;display:block}
 .day__step{width:44px;height:44px}

@@ -292,6 +292,11 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select ".menu__button", text: /June/
     assert_select ".month-step[href*=?]", "cal=2026-05"
     assert_select ".month-step[href*=?]", "cal=2026-07"
+    # Drawn, like every other arrow: no typed glyph in the steps or the menus.
+    assert_select ".month-step svg", 2
+    assert_select ".menu__button i svg", 2
+    assert_select ".month-step", text: /[‹›]/, count: 0
+    assert_select ".menu__button", text: /▾/, count: 0
   end
 
   test "back to the diary keeps the window you came from" do

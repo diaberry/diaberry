@@ -9,15 +9,15 @@
   <div class="th-cal__head">
     <span class="th-cal__month"><%= picker.month_label %> <%= picker.year_label %></span>
     <span class="spacer"></span>
-    <%= link_to "‹", therapy_calendar_path(cal: picker.previous_month.strftime("%Y-%m"),
+    <%= link_to therapy_calendar_path(cal: picker.previous_month.strftime("%Y-%m"),
                                            on: picker.chosen&.iso8601),
-          class: "month-step", aria: { label: "Earlier month" } %>
+          class: "month-step", aria: { label: "Earlier month" } do %><%= render "days/chevron_glyph", direction: :prev %><% end %>
     <% if picker.next_month <= Date.new(picker.today.year, picker.today.month, 1) %>
-      <%= link_to "›", therapy_calendar_path(cal: picker.next_month.strftime("%Y-%m"),
+      <%= link_to therapy_calendar_path(cal: picker.next_month.strftime("%Y-%m"),
                                              on: picker.chosen&.iso8601),
-            class: "month-step", aria: { label: "Later month" } %>
+            class: "month-step", aria: { label: "Later month" } do %><%= render "days/chevron_glyph", direction: :next %><% end %>
     <% else %>
-      <span class="month-step month-step--spent" aria-hidden="true">›</span>
+      <span class="month-step month-step--spent" aria-hidden="true"><%= render "days/chevron_glyph", direction: :next %></span>
     <% end %>
   </div>
 

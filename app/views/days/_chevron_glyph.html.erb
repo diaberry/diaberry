@@ -1,6 +1,7 @@
 <%# A chevron, drawn: the day pager's ‹ › and the Diary pill's ‹ (SPEC §8.3.7), and
     the ‹ › of the period pill and the day stepper, and the round back button of the
-    day, an appointment and a report.
+    day, an appointment and a report, the month steps of every calendar and the
+    caret of its month and year menus.
     Typed ‹ › are glyphs from whichever font the device falls back to, sitting
     where that font put them (SPEC §8.2). %>
-<svg <%= tag.attributes(class: local_assigns[:css]) %> width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="<%= direction == :prev ? "M10 3.2 5.2 8l4.8 4.8" : "M6 3.2 10.8 8 6 12.8" %>" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg <%= tag.attributes(class: local_assigns[:css]) %> width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="<%= { prev: "M10 3.2 5.2 8l4.8 4.8", next: "M6 3.2 10.8 8 6 12.8", down: "M3.2 6 8 10.8 12.8 6" }.fetch(direction) %>" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>

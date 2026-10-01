@@ -66,8 +66,8 @@
                 <div class="tz-calendar">
                   <div class="tz-calendar__head">
                     <span><%= calendar.label %></span>
-                    <%= link_to "‹", profile_path(calendar.previous), class: "month-step", aria: { label: t("zones.window.earlier_month") } %>
-                    <%= link_to "›", profile_path(calendar.following), class: "month-step", aria: { label: t("zones.window.later_month") } %>
+                    <%= link_to profile_path(calendar.previous), class: "month-step", aria: { label: t("zones.window.earlier_month") } do %><%= render "days/chevron_glyph", direction: :prev %><% end %>
+                    <%= link_to profile_path(calendar.following), class: "month-step", aria: { label: t("zones.window.later_month") } do %><%= render "days/chevron_glyph", direction: :next %><% end %>
                   </div>
                   <div class="tz-calendar__grid">
                     <% MonthGrid::MINI_HEADINGS.each do |heading| %>

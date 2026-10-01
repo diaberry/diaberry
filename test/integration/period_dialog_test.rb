@@ -62,6 +62,8 @@ class PeriodDialogTest < ActionDispatch::IntegrationTest
     get diary_path(period: 1)
 
     assert_select ".menu__button", text: /September/
+    assert_select ".month-step svg", 2
+    assert_select ".menu__button i svg", 2
     # …and today is on the sheet, as the band's own edge.
     assert_select ".mini-calendar a.is-edge", text: "3"
   ensure

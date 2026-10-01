@@ -34,7 +34,7 @@ class ChangingTimeZoneTest < ApplicationSystemTestCase
       within(".tz-calendar") { assert_selector ".tz-calendar__day--off" }
       tomorrow = Current.today + 1
       within(".tz-calendar") do
-        click_on "›" if tomorrow.month != Current.today.month
+        find("a.month-step[aria-label='Later month']").click if tomorrow.month != Current.today.month
         assert_text tomorrow.strftime("%B %Y")
         click_on tomorrow.day.to_s, exact: true
       end
