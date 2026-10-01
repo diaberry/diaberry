@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { clock } from "controllers/clock"
+import * as daySeries from "controllers/day_series"
 
 // Reading a day. On a wide screen each chart answers the pointer on its own —
 // a crosshair inside its own plot and a card above it, which is what the
@@ -22,8 +23,6 @@ const BAR_LAYOUT_MAX = 860
 const BOLUS_WINDOW_MIN = 15
 // The design gives up on a dose more than 26 viewBox units from the pointer.
 const BOLUS_REACH = 26
-const VERY_LOW_MGDL = 54
-const VERY_HIGH_MGDL = 250
 // Past this much of the way across the plot the adjustment card would run off
 // the right edge, so it opens leftwards instead.
 const ADJUST_TIP_FLIP_PCT = 72
@@ -120,9 +119,7 @@ export default class extends Controller {
   // Value first, then the stretch it covers — the design reads the rate as
   // the headline and the span as the detail.
   basalReadout(minute) {
-    const segment = this.basalsValue.find(
-      (sample) => minute >= sample[0] && minute < sample[0] + sample[1]
-    )
+    const segment = daySeries.basalSegment(this.basalsValue, minute)
     if (!segment) return null
     const [start, length, rate] = segment
     const span = `${clock(this.wall(start), this.clockValue)} to ${clock(this.wall(start + length), this.clockValue)}`
@@ -144,39 +141,8 @@ export default class extends Controller {
     return readout
   }
 
-  // A grid point the loop was silent at holds a null, so the two neighbours
-  // are not always both there. With one of them missing the other still
-  // answers, but only while the pointer is within half a step of it — past
-  // that the honest answer is nothing, and the card hides.
   onBoardAt(minute) {
-    const series = this.onboardValue
-    if (!series.length) return null
-    if (series.length === 1) return series[0][1] === null ? null : this.point(series[0])
-
-    const step = series[1][0] - series[0][0]
-    const first = series[0][0]
-    const last = series[series.length - 1][0]
-    const at = Math.min(last, Math.max(first, minute))
-    const index = Math.min(series.length - 2, Math.max(0, Math.floor((at - first) / step)))
-
-    const [t0, iob0, cob0] = series[index]
-    const [t1, iob1, cob1] = series[index + 1]
-
-    if (iob0 === null && iob1 === null) return null
-    if (iob0 === null) return at >= t1 - step / 2 ? this.point(series[index + 1]) : null
-    if (iob1 === null) return at <= t0 + step / 2 ? this.point(series[index]) : null
-
-    const span = t1 - t0
-    const fraction = span > 0 ? (at - t0) / span : 0
-    // COB can be missing where IOB is not — a loop that reports insulin and
-    // says nothing about carbs. Interpolating from a null would read as zero.
-    const cob = cob0 === null || cob1 === null ? null : cob0 + (cob1 - cob0) * fraction
-
-    return { iob: iob0 + (iob1 - iob0) * fraction, cob: cob }
-  }
-
-  point(sample) {
-    return { iob: sample[1], cob: sample[2] ?? null }
+    return daySeries.onBoardAt(this.onboardValue, minute)
   }
 
   draw(block, readout) {
@@ -246,26 +212,14 @@ export default class extends Controller {
     return Math.min(last, Math.max(0, Math.round(((x - GUTTER) / PLOT) * this.length)))
   }
 
-  // Minutes from this date's own midnight on the wall at an elapsed minute:
-  // negative while the clock still read the day before, past 1440 once it
-  // read the next.
+  // What the clock on the wall said at an elapsed minute, and how it is written
+  // (`day_series.js`).
   wall(minute) {
-    const segments = this.dayValue.segments ?? [[0, 0]]
-    let segment = segments[0]
-    for (const candidate of segments) {
-      if (candidate[0] <= minute) segment = candidate
-      else break
-    }
-    return segment[1] + (minute - segment[0])
+    return daySeries.wall(this.dayValue, minute)
   }
 
-  // "9:00 pm · 1 Jan" where the clock was on another date (the design's dclk).
   time(minute) {
-    const wall = this.wall(minute)
-    const text = clock(((wall % MINUTES) + MINUTES) % MINUTES, this.clockValue)
-    const offset = Math.floor(wall / MINUTES)
-    const date = offset === 0 ? null : this.dayValue.dates?.[offset]
-    return date ? `${text} · ${date}` : text
+    return daySeries.time(this.dayValue, minute, this.clockValue)
   }
 
   // ---- the jump marker --------------------------------------------------
@@ -432,16 +386,8 @@ export default class extends Controller {
     }
   }
 
-  // The last adjustment to have started wins, the way the lane itself reads it:
-  // presets are activated one on top of another, and the newest is in force.
   adjustmentAt(minute) {
-    let best = null
-    for (const [from, to, name] of this.adjustmentsValue) {
-      if (minute >= from && minute < to && (best === null || from >= best[0])) {
-        best = [from, name]
-      }
-    }
-    return best?.[1] ?? null
+    return daySeries.adjustmentAt(this.adjustmentsValue, minute)
   }
 
   get compact() {
@@ -451,50 +397,30 @@ export default class extends Controller {
   // ---- lookups ----------------------------------------------------------
 
   nearestReading(minute) {
-    let best = null
-    let distance = Infinity
-    for (const sample of this.readingsValue) {
-      const gap = Math.abs(sample[0] - minute)
-      if (gap < distance) {
-        distance = gap
-        best = sample
-      }
-    }
-    return best
+    return daySeries.nearestReading(this.readingsValue, minute)
   }
 
   bolusNear(minute) {
-    const units = this.bolusesValue
-      .filter((sample) => Math.abs(sample[0] - minute) <= BOLUS_WINDOW_MIN)
-      .reduce((total, sample) => total + sample[1], 0)
+    const units = daySeries.bolusUnitsNear(this.bolusesValue, minute, BOLUS_WINDOW_MIN)
     return units > 0 ? `${units.toFixed(2)} U` : "—"
   }
 
   basalAt(minute) {
-    const segment = this.basalsValue.find(
-      (sample) => minute >= sample[0] && minute < sample[0] + sample[1]
-    )
+    const segment = daySeries.basalSegment(this.basalsValue, minute)
     return segment ? `${segment[2].toFixed(2)} U/hr` : "—"
   }
 
   // ---- formatting -------------------------------------------------------
 
   tone(mgdl) {
-    if (mgdl < VERY_LOW_MGDL) return "vlow"
-    if (mgdl < this.lowValue) return "low"
-    if (mgdl <= this.highValue) return "target"
-    if (mgdl <= VERY_HIGH_MGDL) return "high"
-    return "vhigh"
+    return daySeries.tone(mgdl, this.lowValue, this.highValue)
   }
 
   format(mgdl) {
-    if (!this.mmolValue) return String(Math.round(mgdl))
-    return (mgdl / 18.0182).toFixed(1)
+    return daySeries.formatGlucose(mgdl, this.mmolValue)
   }
 
-  // The loop's net insulin on board goes below zero, so this one renders a
-  // minus sign — the typographic one, not the hyphen toFixed hands back.
   units(value) {
-    return value.toFixed(2).replace("-", "−")
+    return daySeries.units(value)
   }
 }
