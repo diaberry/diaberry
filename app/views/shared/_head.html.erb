@@ -9,7 +9,10 @@
 <meta name="application-name" content="Diaberry">
 <meta name="robots" content="noindex, nofollow">
 
-<title><%= content_for(:title) ? "#{content_for(:title)} — Diaberry" : "Diaberry" %></title>
+<%# The name closes every title, unless the page already says it ("Set up Diaberry").
+    content_for has escaped the page's part, so it is joined, not escaped again. %>
+<% named = content_for(:title) %>
+<title><%= safe_join([ named, ("Diaberry" unless named.to_s.include?("Diaberry")) ].compact_blank, " | ") %></title>
 
 <%= csrf_meta_tags %>
 <%= csp_meta_tag %>
