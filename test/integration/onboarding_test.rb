@@ -597,7 +597,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
   # The Nightscout step's way out asks the question again rather than
   # switching mode where it stands (user report: "its fine to generically push the
-  # user to Which AID app you use right now?"). What was typed for Nightscout
+  # user to Which AID app do you use right now?"). What was typed for Nightscout
   # goes with it — `Completion` builds a connection from a URL alone, so an
   # abandoned address would otherwise follow someone into an account they
   # meant to point their AID at.
@@ -619,7 +619,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_nil state.import_range, "how far back was an answer about that Nightscout"
 
     follow_redirect!
-    assert_select "h1", text: "Which AID app you use right now?"
+    assert_select "h1", text: "Which AID app do you use right now?"
   end
 
   test "connect has one way out, in the footer where Back would be" do

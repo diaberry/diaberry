@@ -260,7 +260,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_selector "h1", text: "How do you take your insulin?"
     find(".choice", text: "A looping app runs my insulin").click
 
-    assert_selector "h1", text: "Which AID app you use right now?"
+    assert_selector "h1", text: "Which AID app do you use right now?"
     if nightscout
       click_on "Give Diaberry a test drive first, via Nightscout"
       assert_selector "h1", text: "Where is your Nightscout?"

@@ -35,7 +35,7 @@ class SignupTimeZoneTest < ApplicationSystemTestCase
     # Wait for the next screen before pressing on it: the two choice screens put
     # their cards in the same place, and a press that arrives while the first is
     # still being swapped out lands on the first again (see `settle_motion`).
-    assert_selector "h1", text: "Which AID app you use right now?"
+    assert_selector "h1", text: "Which AID app do you use right now?"
     settle_motion
     find(".choice", text: "Trio").click
     assert_selector "h1", text: "Connect Trio."

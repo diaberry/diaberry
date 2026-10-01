@@ -41,7 +41,7 @@ class OnboardingBackupFlowTest < ApplicationSystemTestCase
       assert_selector "h1", text: "How do you take your insulin?"
       settle_motion
       find(".choice", text: "A looping app runs my insulin").click
-      assert_selector "h1", text: "Which AID app you use right now?"
+      assert_selector "h1", text: "Which AID app do you use right now?"
       settle_motion
       find(".choice", text: "Trio").click
       assert_selector "h1", text: "Connect Trio."

@@ -296,7 +296,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
   test "a Nightscout user picks how much history on the connect step, and the chip lights" do
     visit onboarding_path(step: "treatment")
     click_on "A looping app runs my insulin"
-    assert_selector "h1", text: "Which AID app you use right now?"
+    assert_selector "h1", text: "Which AID app do you use right now?"
     settle_motion
     click_on "Give Diaberry a test drive first, via Nightscout"
 
@@ -378,7 +378,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
   test "the progress ring only ever goes forwards" do
     visit onboarding_path(step: "treatment")
     click_on "A looping app runs my insulin"
-    assert_selector "h1", text: "Which AID app you use right now?"
+    assert_selector "h1", text: "Which AID app do you use right now?"
 
     watch_the_ring
     click_on "Trio"
@@ -417,7 +417,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
   # navigation, a screenshot of the same step (`settle_motion`). Several tests
   # in this file failed that way on a busy machine, so the wait lives here.
   def pick_trio
-    assert_selector "h1", text: "Which AID app you use right now?"
+    assert_selector "h1", text: "Which AID app do you use right now?"
     settle_motion
     find(".choice", text: "Trio").click
     assert_selector "h1", text: "Connect Trio."

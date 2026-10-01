@@ -49,7 +49,7 @@ module Onboarding
       blurb: "Diaberry reads from Automated Insulin Delivery apps (Trio, Loop, AndroidAPS) today only. Pens might come in the future. Leave your email and we will tell you the day it happens."
     },
     "aid" => {
-      title: "Which AID app you use right now?",
+      title: "Which AID app do you use right now?",
       blurb: ""
     },
     "nsq" => {

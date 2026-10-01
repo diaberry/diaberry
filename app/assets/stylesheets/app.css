@@ -979,7 +979,6 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   padding:16px 18px;display:flex;flex-direction:column;gap:4px;font-family:var(--font-sans);
   transition:var(--transition-hover);
 }
-.choice:hover{border-color:var(--green-200)}
 .choice span:first-child{font-size:17px;color:var(--ink-800)}
 .choice span+span{font-size:var(--fs-13);color:var(--ink-400)}
 .choice[aria-pressed="true"]{background:var(--green-100);border-color:var(--green-500)}

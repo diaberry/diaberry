@@ -116,7 +116,7 @@ class OnboardingController < ApplicationController
   # "Connect AID straight to Diaberry instead", on the Nightscout step. It asks
   # the question again rather than switching mode where it stands: one screen
   # to follow instead of a mode that changed under you (user report: "its fine to
-  # generically push the user to Which AID app you use right now? ... the
+  # generically push the user to Which AID app do you use right now? ... the
   # remembering cookie thing is just mess and hit and miss").
   #
   # The Nightscout answers go with it. They belong to a path no longer being
