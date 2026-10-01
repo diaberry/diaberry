@@ -187,6 +187,21 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The design's Diary pill is "‹ Diary": a chevron, then the word. It was a grid
+  # icon for a while.
+  test "the Diary pill wears a back chevron before the word" do
+    seed_day
+
+    get day_path(@date)
+
+    assert_select "a.day-bar__pill[aria-label=?]", "Back to your diary" do
+      assert_select "svg.day-bar__glyph path[d^=?]", "M10 3.2", 1, "a chevron pointing back"
+      assert_select "svg rect", 0
+      assert_select "span", text: "Diary"
+    end
+    assert_select "a.day-bar__chip svg rect", minimum: 1, message: "the calendar chip keeps its own icon"
+  end
+
   test "the chip adds the year only when the day is not this year's" do
     get day_path(Date.new(2025, 8, 19))
 

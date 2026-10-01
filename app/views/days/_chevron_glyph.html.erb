@@ -1,4 +1,4 @@
-<%# A day earlier or later, drawn. On this page a chevron means a day and nothing
-    else (SPEC §8.3.7); typed ‹ › are glyphs from whichever font the device
-    falls back to, sitting where that font put them (SPEC §8.2). %>
-<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="<%= direction == :prev ? "M10 3.2 5.2 8l4.8 4.8" : "M6 3.2 10.8 8 6 12.8" %>" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<%# A chevron, drawn: the day pager's ‹ › and the Diary pill's ‹ (SPEC §8.3.7).
+    Typed ‹ › are glyphs from whichever font the device falls back to, sitting
+    where that font put them (SPEC §8.2). %>
+<svg <%= tag.attributes(class: local_assigns[:css]) %> width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="<%= direction == :prev ? "M10 3.2 5.2 8l4.8 4.8" : "M6 3.2 10.8 8 6 12.8" %>" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
