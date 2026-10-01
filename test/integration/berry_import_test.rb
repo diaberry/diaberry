@@ -88,11 +88,11 @@ class BerryImportTest < ActionDispatch::IntegrationTest
     follow_redirect!
 
     assert_select ".import__who", text: "Mia Molvik"
-    assert_select ".meta", text: /Readings from 28 Sep 2026 to 29 Sep 2026\./
-    assert_select ".meta", text: /2 readings, 1 treatment, 1 visit, 1 report, 1 experiment and 1 Therapy change\./
-    assert_select ".meta", text: /It replaces your details and photo, your tags, questions, visits and reports/
-    assert_select ".meta", text: /It keeps every reading, treatment and loop number you already have here\./
-    assert_select ".meta", text: /It does not touch your app, how it connects, your passkeys or your follower links\./
+    assert_select ".import__line", text: /Readings from 28 Sep 2026 to 29 Sep 2026\./
+    assert_select ".import__line", text: /2 readings, 1 treatment, 1 visit, 1 report, 1 experiment and 1 Therapy change\./
+    assert_select ".import__effect", text: /It replaces your details and photo, your tags, questions, visits and reports/
+    assert_select ".import__effect", text: /It keeps every reading, treatment and loop number you already have here\./
+    assert_select ".import__effect", text: /It does not touch your app, how it connects, your passkeys or your follower links\./
     assert_select "input[name=confirm][placeholder=REPLACE]"
     assert_select "[data-controller=webauthn] button", text: "Replace with this backup"
     assert_select "label", text: /Choose another/

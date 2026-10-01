@@ -1077,6 +1077,18 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .onboard__photo{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
 .onboard__photo-note{font-size:var(--fs-15);color:var(--ink-500);max-width:30ch;text-wrap:pretty}
 .import__who{font-size:var(--fs-20);color:var(--ink-800);font-weight:500}
+/* A backup's receipt and what taking it in does (SPEC §8.8 item 6b): one column,
+   at the size the sign-up's receipt is read at, the verbs in the heavier weight. */
+.import-confirm{max-width:34rem}
+.import__line{font-size:var(--fs-15);color:var(--ink-600);line-height:var(--lh-relaxed)}
+/* The word is eight letters: a box the width of the column was a field for a sentence. */
+.import__word{width:min(15rem,100%)}
+.import__effects{
+  background:var(--tint-cool);border-radius:var(--radius-card);
+  padding:16px 18px;display:flex;flex-direction:column;gap:12px;
+}
+.import__effect{margin:0;font-size:var(--fs-15);color:var(--ink-600);line-height:var(--lh-relaxed);text-wrap:pretty}
+.import__effect b{font-weight:var(--fw-medium);color:var(--ink-800)}
 .onboard__backup-who{font-size:var(--fs-20);color:var(--ink-800);font-weight:500}
 /* When the backup was made: the one line of the receipt about the file and not
    the diary, so its date is set in the name's weight and stands out from the counts. */

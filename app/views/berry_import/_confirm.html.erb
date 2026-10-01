@@ -1,65 +1,71 @@
 <%# The receipt and the two proofs. Reached only with a file that has already
     been read and found whole, so the passkey is never asked for one that would
     be refused (SPEC §8.8 item 6b). Nothing here names the format: nobody knows
-    what a .berry is. %>
-<div class="stack stack-4">
+    what a .berry is.
+
+    One column about as wide as the sign-up's: the page itself is the full width
+    of the card, and sentences that ran a thousand pixels were hard to follow and
+    left the button a long way from the word it confirms. The receipt is a line
+    to a fact like the sign-up's, and what happens is one panel of three
+    sentences, each led by its verb. %>
+<div class="import-confirm stack stack-6">
   <div class="stack stack-2">
     <%# Whose it is, so that the wrong person's file is seen before it is used. %>
     <span class="import__who"><%= summary.profile["name"] %></span>
-    <span class="meta">
+    <span class="import__line">
       <% if summary.span %>
         Readings from <%= I18n.l(summary.span.first, format: "%-d %b %Y") %> to <%= I18n.l(summary.span.last, format: "%-d %b %Y") %>.
       <% else %>
         No readings in it.
       <% end %>
-      <% if summary.highlights.any? %>
-        <%= summary.highlights.to_sentence(last_word_connector: " and ").upcase_first %>.
-      <% end %>
-      <% if summary.made_at %>
-        Made on <b class="receipt__date"><%= I18n.l(summary.made_at.to_date, format: "%-d %b %Y") %></b>.
-      <% end %>
     </span>
+    <% if summary.highlights.any? %>
+      <span class="import__line"><%= summary.highlights.to_sentence(last_word_connector: " and ").upcase_first %>.</span>
+    <% end %>
+    <% if summary.made_at %>
+      <span class="meta">Made on <b class="receipt__date"><%= I18n.l(summary.made_at.to_date, format: "%-d %b %Y") %></b>.</span>
+    <% end %>
   </div>
 
   <%# What happens, in three sentences that add up to everything. %>
-  <div class="stack stack-2">
-    <span class="meta">It replaces your details and photo, your tags, questions, visits and reports, your experiments and the patterns you ignored, your time zones and your Therapy sheets with the backup's.</span>
-    <span class="meta">It keeps every reading, treatment and loop number you already have here. The backup's are added beside them.</span>
-    <span class="meta">It does not touch your app, how it connects, your passkeys or your follower links.</span>
+  <div class="import__effects">
+    <p class="import__effect">It <b>replaces</b> your details and photo, your tags, questions, visits and reports, your experiments and the patterns you ignored, your time zones and your Therapy sheets with the backup's.</p>
+    <p class="import__effect">It <b>keeps</b> every reading, treatment and loop number you already have here. The backup's are added beside them.</p>
+    <p class="import__effect">It does <b>not touch</b> your app, how it connects, your passkeys or your follower links.</p>
   </div>
 
   <%# The word says you meant it; the passkey says it is you (SPEC §6.1). %>
-  <div data-controller="webauthn"
+  <%# The controller's targets need only be inside it, not inside the form, so the
+      button can stand in one row with the two ways out. Those are forms of their
+      own, because forms do not nest. %>
+  <div data-controller="webauthn" class="stack stack-3"
        data-webauthn-options-url-value="<%= options_session_path %>"
        data-webauthn-kind-value="get"
        data-webauthn-pending-value="Waiting for your device…">
     <%= form_with url: berry_import_path, method: :patch, class: "stack stack-3",
           data: { webauthn_target: "form" } do %>
-      <span class="meta">Type <%= BerryImportController::CONFIRMATION %> to confirm, then your device will ask.</span>
-      <%= text_field_tag :confirm, nil, class: "input", placeholder: BerryImportController::CONFIRMATION,
+      <span class="import__line">Type <%= BerryImportController::CONFIRMATION %> to confirm, then your device will ask.</span>
+      <%= text_field_tag :confirm, nil, class: "input import__word", placeholder: BerryImportController::CONFIRMATION,
             autocomplete: "off", aria: { label: "Type #{BerryImportController::CONFIRMATION}" } %>
       <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
-      <div class="row">
-        <span class="spacer"></span>
-        <%= button_tag "Replace with this backup", type: "button", class: "pill pill--danger",
-              data: { webauthn_target: "button", action: "webauthn#start" } %>
-      </div>
-      <%# One slot for both voices, as the delete dialog has: the server's, when the
-          word or the passkey was refused, and the browser's own "that was cancelled". %>
-      <p class="field-error" data-webauthn-target="error" role="alert"<%= " hidden" if flash[:import_error].blank? %>><%= flash[:import_error] %></p>
     <% end %>
-  </div>
 
-  <%# Changing one's mind, in forms of their own because forms do not nest. %>
-  <div class="row row-wrap">
-    <%= form_with url: berry_import_path, method: :post, html: { multipart: true },
-          data: { controller: "auto-submit" } do %>
-      <label class="link-button">
-        Choose another
-        <%= file_field_tag "berry_import[file]", class: "visually-hidden",
-              data: { action: "change->auto-submit#submit" } %>
-      </label>
-    <% end %>
-    <%= button_to "Cancel", berry_import_path, method: :delete, class: "link-button" %>
+    <div class="row row-wrap">
+      <%= button_tag "Replace with this backup", type: "button", class: "pill pill--danger",
+            data: { webauthn_target: "button", action: "webauthn#start" } %>
+      <%= form_with url: berry_import_path, method: :post, html: { multipart: true },
+            data: { controller: "auto-submit" } do %>
+        <label class="link-button">
+          Choose another
+          <%= file_field_tag "berry_import[file]", class: "visually-hidden",
+                data: { action: "change->auto-submit#submit" } %>
+        </label>
+      <% end %>
+      <%= button_to "Cancel", berry_import_path, method: :delete, class: "link-button" %>
+    </div>
+
+    <%# One slot for both voices, as the delete dialog has: the server's, when the
+        word or the passkey was refused, and the browser's own "that was cancelled". %>
+    <p class="field-error" data-webauthn-target="error" role="alert"<%= " hidden" if flash[:import_error].blank? %>><%= flash[:import_error] %></p>
   </div>
 </div>
