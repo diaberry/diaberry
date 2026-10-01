@@ -133,12 +133,25 @@ class Charts::PhoneDayTest < ActiveSupport::TestCase
     assert_equal [ 25.0, 50.0, 75.0 ], subject.grid, "no hairline on the left edge"
   end
 
-  test "today's labels are every three hours while the window is under 21 hours" do
+  test "today's labels are every three hours until they would touch" do
     assert_equal [ "12 am", "3 am", "6 am" ], phone(now: at(400)).ticks.map(&:label)
     assert_equal [ "12 am", "3 am" ], phone(now: at(100)).ticks.map(&:label)
-    assert_equal [ "12 am", "3 am", "6 am", "9 am", "12 pm", "3 pm", "6 pm" ],
-                 phone(now: at(1100)).ticks.map(&:label)
+    assert_equal [ "12 am", "3 am", "6 am", "9 am", "12 pm" ], phone(now: at(800)).ticks.map(&:label)
+    # A window of 21 hours is 42px between labels 31px wide, the first of them
+    # flush with the edge: they would touch, so every second one goes.
+    assert_equal [ "12 am", "6 am", "12 pm", "6 pm" ], phone(now: at(1100)).ticks.map(&:label)
     assert_equal [ "12 am", "6 am", "12 pm", "6 pm" ], phone(now: at(1300)).ticks.map(&:label)
+  end
+
+  # "00:00" and "03:00" are 34px wide each, and a window of 21 hours puts 42px
+  # between them on the narrowest phone.
+  test "wider labels need more room, and the ones that stay are evenly spaced" do
+    @user.update!(clock: "24h")
+    subject = phone(now: at(1100))
+
+    assert_equal [ "00:00", "06:00", "12:00", "18:00" ], subject.ticks.map(&:label)
+    gaps = subject.ticks.each_cons(2).map { |a, b| b.minute - a.minute }
+    assert_equal 1, gaps.uniq.length, "evenly spaced"
   end
 
   test "the labels follow the account's clock" do
@@ -155,14 +168,17 @@ class Charts::PhoneDayTest < ActiveSupport::TestCase
     oslo = Zones::Timeline.single(OSLO)
     spring = phone(date: Date.new(2026, 3, 29), timeline: oslo)
 
-    assert_equal spring.day.ticks.map(&:label), spring.ticks.map(&:label)
-    assert_equal spring.day.ticks.map { spring.percent(it.elapsed) }, spring.ticks.map(&:percent)
+    # Eight labels on a day 23 hours long are 38px apart: every second one stays.
+    kept = spring.day.ticks.each_slice(2).map(&:first)
+    assert_equal kept.map(&:label), spring.ticks.map(&:label)
+    assert_equal kept.map { spring.percent(it.elapsed) }, spring.ticks.map(&:percent)
     assert spring.ticks.all? { it.sup.nil? }, "summer time moves no date"
 
     west = timeline_with_trip("America/New_York", "2026-01-01 21:00", "2026-01-08 00:00", at_home: "Europe/London")
     flight = phone(date: Date.new(2026, 1, 2), timeline: west)
     assert_includes flight.ticks.map(&:sup), "−1"
     assert flight.ticks.any?(&:sup_title)
+    assert_operator flight.ticks.length, :<, flight.day.ticks.length
   end
 
   # ---- glucose ------------------------------------------------------------------

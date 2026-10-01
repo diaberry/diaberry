@@ -160,8 +160,12 @@ class TimeZoneTest < ActionDispatch::IntegrationTest
     get day_path(flight)
     assert_select ".day-phone .phone-jump", 1
     ticks = Current.zones.day(flight).ticks
-    assert_select ".day-phone .phone-axis__label", ticks.length
-    assert_select ".day-phone .phone-axis__label", text: ticks.last.label
+    # The desktop labels every tick; the phone drops the ones that would touch
+    # on the narrowest phone, and what it keeps is among the day's own.
+    labels = css_select(".day-phone .phone-axis__label").map { it.text.strip }
+    assert_operator labels.length, :<, ticks.length
+    assert_empty labels - ticks.map(&:label)
+    assert_equal ticks.first.label, labels.first
 
     get day_path(away)
     assert_select ".day-phone .phone-jump", 0
@@ -208,10 +212,12 @@ class TimeZoneTest < ActionDispatch::IntegrationTest
     get day_path(spring)
 
     assert_select ".day-phone .phone-jump", 1
-    # 23 hours: every three, the way Zones::Day#ticks has it, and the 4 am the
-    # skipped hour moves the clock to.
-    assert_select ".day-phone .phone-axis__label", 8
-    assert_select ".day-phone .phone-axis__label", text: "4 am"
+    # 23 hours: the day's own ticks, the way Zones::Day#ticks has them (every
+    # three hours, and so the 4 am the skipped hour moves the clock to), with
+    # every second one dropped because eight would touch.
+    ticks = Current.zones.day(spring).ticks
+    assert_equal ticks.each_slice(2).map { it.first.label },
+                 css_select(".day-phone .phone-axis__label").map { it.text.strip }
     assert_select ".day-phone .phone-axis__sup", 0
   end
 

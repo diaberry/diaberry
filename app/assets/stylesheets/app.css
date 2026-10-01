@@ -212,28 +212,6 @@ body{
 .now-pill--adjust .now-pill__text{fill:var(--ink-800)}
 .now-pill--adjust.now-pill--stale .now-pill__text{fill:var(--ink-400)}
 .now-pill--adjust.now-pill--stale .now-pill__outline{stroke:var(--ink-300)}
-/* The same pill as HTML, in the chart's heading, for the phone: the SVG one is
-   drawn inside a plot that is stretched 2.2x tall below 700px and came out as
-   a smear a third of its width (a user report). Hidden above 700px, where
-   the pill in the plot is the one that reads; shown below it, in the range
-   colour of the value, and grey whole when the loop has gone quiet. */
-.now-chip{
-  display:none;align-items:center;flex:none;height:24px;padding:0 10px;
-  border:var(--border-1) solid var(--border-hairline);border-radius:var(--radius-pill);
-  background:var(--surface-card);font-size:var(--fs-13);font-weight:var(--fw-medium);
-  color:var(--ink-800);white-space:nowrap;
-}
-.now-chip[data-tone="vlow"]{color:color-mix(in oklab, var(--coral-500) 82%, #3B2A22)}
-.now-chip[data-tone="low"]{color:var(--coral-500)}
-.now-chip[data-tone="target"]{color:var(--green-700)}
-.now-chip[data-tone="high"]{color:var(--violet-400)}
-.now-chip[data-tone="vhigh"]{color:var(--violet-600)}
-.now-chip--stale,.now-chip--stale[data-tone]{color:var(--ink-400)}
-.now-chip--adjust{
-  border:var(--border-1) dashed var(--green-500);
-  max-width:100%;overflow:hidden;text-overflow:ellipsis;
-}
-.now-chip--adjust.now-chip--stale{border-color:var(--ink-300)}
 
 .status-line{
   display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;
@@ -1137,6 +1115,13 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   [data-print="only"]{display:flex !important}
   [data-print="break"]{break-inside:avoid;page-break-inside:avoid}
   svg{max-width:100% !important}
+  /* A page area can come out under 700px (A4 less its margins is about 688), and
+     the phone's drawing is for a screen: the day prints as the desktop's, with
+     its long date (SPEC §8.3.7). */
+  .day-phone{display:none !important}
+  .day-charts--wide{display:flex !important}
+  .day__title--long{display:inline !important}
+  .day__title--short{display:none !important}
 }
 
 /* ------------------------------------------------ initials avatar sizes */
@@ -2127,7 +2112,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .chart-tip--onboard{transform:translate(-50%,calc(-100% + 8px))}
 .chart-tip--onboard .chart-tip__value{font-size:var(--fs-15)}
 
-/* the phone readout */
+/* the tablet readout: 700 to 859px (below 700px the phone has its own) */
 .scrub-bar{
   display:flex;align-items:center;gap:14px;background:var(--tint-cool);
   border-radius:var(--radius-card);padding:12px 16px;position:sticky;top:8px;
@@ -2150,23 +2135,16 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .scrub-bar{display:none !important}
 }
 
-/* ------------------------------------------------ the phone's charts */
+/* ------------------------------------------------ Patterns' hour chart, on a phone */
 
-/* An SVG that keeps its proportions gets as tall as it is wide, and a phone
-   gives these plots about 320px of width: the day's glucose was 71px high and
-   its basal 35px, a day squeezed into a ribbon with nowhere to put a finger.
-   Below 700px each plot is stretched to 2.2x its drawn height — every other
-   rule in this block follows from that one number.
-   aspect-ratio does the stretching rather than a fixed height, so the factor is
-   the same on a 320px phone and a 690px tablet and the counter-scale below is
-   exact at both. It needs preserveAspectRatio="none" on the element to have any
-   effect; with the height left to the viewBox, as it is above 700px, the
-   attribute changes nothing. */
+/* The day view has its own drawing below 700px and none of the stretching that
+   used to live here (SPEC §8.3.7). What is left is Patterns' hour-by-hour chart:
+   an SVG that keeps its proportions is only as tall as the screen is wide, so
+   below 700px it is stretched to 2.2x its drawn height, and its axis numbers
+   are dropped, because 12 units of type inside a 320px-wide viewBox is under
+   4px tall whatever the stretch. The report's charts keep theirs: it is a
+   document. */
 @media (max-width:699px){
-  .day-charts .chart--glucose{aspect-ratio:1000/484}  /* 220 x 2.2 */
-  .day-charts .chart--bolus{aspect-ratio:1000/264}    /* 120 x 2.2 */
-  .day-charts .chart--basal{aspect-ratio:1000/242}    /* 110 x 2.2 */
-  .day-charts .chart--onboard{aspect-ratio:1000/220}  /* 100 x 2.2 */
   .hour-chart .chart{aspect-ratio:1000/792}           /* 360 x 2.2 */
   /* The plot is inset 46 of the drawing's 1000 units for axis numbers, and the
      numbers are gone on a phone (below). Drawn 1/(1 - 0.046) wider and pulled
@@ -2177,49 +2155,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .hour-chart + .chart-hours{padding-left:0}
   .chart-days{flex:1 1 100%;justify-content:space-between;gap:4px}
   .spacer:has(+ .chart-days){display:none}
-
-  /* A stretched circle is an egg. Each dot is scaled back about its own centre,
-     which leaves it where it was and round again — the trace gains the height,
-     not the dots. */
-  .day-charts .chart--glucose circle{
-    transform:scaleY(calc(1 / 2.2));
-    transform-box:fill-box;transform-origin:center;
-  }
-  /* The basal step is the one stroked path here, and a non-uniform scale makes
-     its horizontal runs three times the weight of its risers. A stroke that
-     does not scale is one width all the way round. */
-  .day-charts .chart--basal path[stroke]{vector-effect:non-scaling-stroke;stroke-width:1.2}
-  /* Same reasoning for the on-board curves: stretched vertically, a sloping
-     line would be heavier where it climbs than where it runs flat. */
-  .day-charts .chart--onboard path[stroke]{vector-effect:non-scaling-stroke;stroke-width:1.4}
-
-  /* 12 units of type inside a 320px-wide viewBox is under 4px tall, which no
-     stretch was ever going to rescue. The numbers leave the phone charts and
-     the scrub bar answers instead — which is how you read a value on a phone
-     anyway (SPEC §8.3). The report's charts keep theirs: it is a document. */
-  .day-charts .chart__axis,.hour-chart .chart__axis{display:none}
-  /* The now pill is type too, and squeezed to a third of its width it was the
-     one number on today nobody could read. It leaves the plot and the same
-     words sit in the chart's heading as a chip (.now-chip, days/_now_chip),
-     where the legend or the total was: on a 390px phone the heading has room
-     for the title and one of them, and on today what is true now is the one
-     to keep. The cut line stays, so the eye still finds where the day is. */
-  .day-charts .now-pill{display:none}
-  .day-charts .now-chip{display:inline-flex;margin-left:auto}
-  /* The adjustment's chip follows the value's, and takes a line of its own
-     when the two do not fit beside the title. */
-  .day-charts .chart-block__head:has(.now-chip--adjust){flex-wrap:wrap;row-gap:var(--space-2)}
-  .day-charts .now-chip + .now-chip--adjust{margin-left:0}
-  /* A block, not a flex box, so a long name can end in an ellipsis. */
-  .day-charts .now-chip--adjust{display:inline-block;line-height:22px}
-  .day-charts .chart-block__head:has(.now-chip) > .chart-legend,
-  .day-charts .chart-block__head:has(.now-chip) > b{display:none}
-  /* An off-scale caret is a glyph, and a stretched glyph is a smear; scaled
-     back about its own centre, like the dots. */
-  .day-charts .chart__caret{
-    transform:scaleY(calc(1 / 2.2));
-    transform-box:fill-box;transform-origin:center;
-  }
+  .hour-chart .chart__axis{display:none}
 }
 
 .tag-chip.is-armed{background:var(--coral-500);border-color:var(--coral-500);color:var(--white)}
@@ -2284,6 +2220,16 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
     text-decoration:none;
   }
   .dialog__today:hover{background:var(--surface-hover);color:var(--ink-800)}
+
+  /* The summary cards under the charts are the rail's own tiles (SPEC §8.3.7),
+     with the conditions they always had - carbs only when counting, automated
+     only for a loop - in one column and a thumb's height each. Time in range
+     is the one big number among them, and its tap to open the breakdown is
+     unchanged. */
+  .shell--day .layout{gap:var(--space-3)}
+  .shell--day .rail{grid-template-columns:minmax(0,1fr);gap:var(--space-3)}
+  .shell--day .rail-tile{min-height:60px}
+  .shell--day .rail-tile__big b{font-size:var(--fs-42)}
 }
 
 /* ---- the day on a phone: the drawing (SPEC §8.3.7) -----------------------

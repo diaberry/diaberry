@@ -371,16 +371,15 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select ".now-pill", minimum: 1
     assert_select ".now-pill--stale", count: 0
     assert_select ".end-circle--stale", count: 0
-    # The phone's chip says the same thing, and greys with the pill.
-    assert_select ".now-chip", minimum: 1
-    assert_select ".now-chip--stale", count: 0
+    # The phone's number says the same thing, and greys with the pill.
+    assert_select ".day-phone[data-stale]", count: 0
 
     travel 20.minutes
     get day_path(Current.today)
 
     assert_select ".now-pill--stale", minimum: 1
     assert_select ".end-circle--stale", count: 1
-    assert_select ".now-chip--stale", minimum: 1
+    assert_select ".day-phone[data-stale]", count: 1
   end
 
   # The slide the day arrives on is the diary's to give (SPEC §8.3): a class in
@@ -585,15 +584,29 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     get day_path(Current.today)
 
     assert_select "[data-chart='glucose'] .now-pill--adjust .now-pill__text", text: "Exercise"
-    assert_select "[data-chart='glucose'] .now-chip--adjust", text: "Exercise"
+    assert_select ".phone-chip:not([hidden]) [data-day-phone-target=chipName]", text: "Exercise"
     assert_select ".now-pill--adjust", 1, "only the glucose chart carries it"
 
     travel 2.hours
     get day_path(Current.today)
 
     assert_select ".now-pill--adjust", 0, "nothing runs once it has ended"
-    assert_select ".now-chip--adjust", 0
+    assert_select ".phone-chip[hidden]", 1
     assert_select ".adjust-lane__pill", 1, "the lane still shows where it ran"
+  end
+
+  # The HTML copy of the pill that took its place in a chart's heading on a
+  # phone is not drawn any more: the phone has its own drawing (SPEC §8.3.7).
+  test "the desktop's chart headings carry no second copy of the pills" do
+    seed_today(minutes_ago: 3)
+    OnBoardSample.import([ { sampled_at: Time.current - 2.minutes, day: Current.today, iob: 1.5, cob: 20.0,
+                             source_uid: "tds-chip" } ])
+
+    get day_path(Current.today)
+
+    assert_select ".day-charts--wide .chart-block__head .now-chip", 0
+    assert_select ".day-charts--wide .chart-block__head .chart-legend", minimum: 2
+    assert_select ".now-pill", minimum: 1
   end
 
   test "a past day names no running adjustment" do
@@ -603,7 +616,7 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     get day_path(@date)
 
     assert_select ".now-pill--adjust", 0
-    assert_select ".now-chip--adjust", 0
+    assert_select ".phone-chip[hidden]", 1
   end
 
   test "the scrub bar gains an adjustment slot only on a day that has one" do

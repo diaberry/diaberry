@@ -10,8 +10,8 @@ module Charts
   # coincidence.
   #
   # Geometry and copy, in one place. Everything the hover card says is built
-  # here rather than in the view, because the phone's scrub bar and the card
-  # have to agree about what an adjustment is called.
+  # here rather than in the view, because the scrub bar, the phone's popup and
+  # the card have to agree about what an adjustment is called.
   class AdjustmentLane
     PILL_HEIGHT = 10
     # Each row is its own pill height plus the gap under it, which is also what
@@ -99,7 +99,7 @@ module Charts
     # adjustment moves it, which nothing else in the day's key would notice.
     def etag = [ @rows.length, @rows.map(&:updated_at).max ]
 
-    # `[start_minute, end_minute, label]` for the phone's scrub bar, clipped to
+    # `[start_minute, end_minute, label]` for the scrub bars, clipped to
     # the day the way the pills are.
     def samples
       pills.map { [ it.start_min, it.end_min, it.name ] }

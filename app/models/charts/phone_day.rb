@@ -30,6 +30,14 @@ module Charts
     DOT_GAP_PX = 3
     REFERENCE_WIDTH_PX = 320
 
+    # The axis is thinned for the narrowest phone, a plot about 296px wide (a
+    # 360px screen less the page and the card), at 12px type of about 6.6px a
+    # character, with a gap of at least 8px between two labels.
+    AXIS_WIDTH_PX = 296
+    LABEL_CHAR_PX = 6.6
+    SUP_PX = 9
+    LABEL_GAP_PX = 8
+
     # The stretched plots' boxes, 1000 wide by 100 high.
     BOX = 1000
     OB_TOP = 8.0
@@ -118,9 +126,12 @@ module Charts
 
     # One row of labels under the bottom plot. An ordinary day is labelled from
     # `Clock` every three hours (six past 21 hours of window); any other day
-    # takes `Zones::Day#ticks` as they are, each with its +1 or -1.
+    # takes `Zones::Day#ticks`, each with its +1 or -1. Either way, every second
+    # label (or third, or fourth) is dropped when the labels would touch on the
+    # narrowest phone: "00:00" and "03:00" on a 24-hour clock are 33px wide each,
+    # and a 30-hour day has a label every 30px.
     def ticks
-      @ticks ||= day.ordinary? ? hourly_ticks : day.ticks.map { tick(it.elapsed, it.label, it.sup, it.sup_title) }
+      @ticks ||= spaced(day.ordinary? ? hourly_ticks : day.ticks.map { tick(it.elapsed, it.label, it.sup, it.sup_title) })
     end
 
     # The hairlines through every plot: the labels' minutes, but not the left edge.
@@ -310,6 +321,42 @@ module Charts
       share = percent(minute)
       anchor = share < 4 ? "start" : (share > 94 ? "end" : "middle")
       Tick.new(minute: minute, percent: share, label: label, sup: sup, sup_title: sup_title, anchor: anchor)
+    end
+
+    # The labels to draw: all of them if they fit, else every second, third or
+    # fourth, so the ones that stay are evenly spaced. How far each label reaches
+    # either side of its tick depends on how it is anchored.
+    #
+    # A label that carries a +1 or -1 is the one saying which date the clock was
+    # on, so of the ways to drop every second one, the one that keeps the most of
+    # those wins (the first label, flush with the edge, is the tie-break).
+    def spaced(candidates)
+      every = (1..candidates.length).find { |n| fits?(candidates.each_slice(n).map(&:first)) } || 1
+      return candidates if every == 1
+
+      start = (0...every).max_by { |offset| [ every_nth(candidates, every, offset).count(&:sup), -offset ] }
+      every_nth(candidates, every, start)
+    end
+
+    def every_nth(candidates, every, offset)
+      candidates.each_with_index.select { |_, index| index >= offset && (index - offset) % every == 0 }.map(&:first)
+    end
+
+    def fits?(labels)
+      labels.each_cons(2).all? do |left, right|
+        gap = (right.minute - left.minute) * AXIS_WIDTH_PX.to_f / window
+        gap >= reach(left, :right) + reach(right, :left) + LABEL_GAP_PX
+      end
+    end
+
+    # How far a label's text runs to one side of its tick.
+    def reach(tick, side)
+      width = tick.label.length * LABEL_CHAR_PX + (tick.sup ? SUP_PX : 0)
+      case tick.anchor
+      when "start" then side == :right ? width : 0
+      when "end" then side == :left ? width : 0
+      else width / 2
+      end
     end
 
     # [minute, mgdl, :dot | :top | :bottom], each kind thinned on its own.

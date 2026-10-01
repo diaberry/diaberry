@@ -194,9 +194,10 @@ class DaysAcrossTimeZonesTest < ApplicationSystemTestCase
 
     assert_equal "1380", find(".day-phone", visible: :all)["data-day-phone-window-value"]
     assert_selector ".phone-jump[aria-label='Summer time starts, 2:00 am became 3:00 am']", visible: :all
-    assert_selector ".phone-axis__label", count: 8
-    assert_selector ".phone-axis__label", text: "4 am"
+    ticks = Current.zones.day(spring).ticks
+    assert_equal ticks.each_slice(2).map { it.first.label }, all(".phone-axis__label").map(&:text)
     assert_no_selector ".phone-axis__sup"
+    assert_axis_labels_apart
 
     # Halfway through 23 hours is 11:30 elapsed, and the wall clock, an hour
     # ahead after 02:00, says half past noon.
@@ -214,7 +215,10 @@ class DaysAcrossTimeZonesTest < ApplicationSystemTestCase
 
     assert_equal "1500", find(".day-phone", visible: :all)["data-day-phone-window-value"]
     assert_selector ".phone-jump[aria-label='Summer time ends, 3:00 am became 2:00 am']", visible: :all
-    assert_selector ".phone-axis__label", count: Current.zones.day(autumn).ticks.length
+    ticks = Current.zones.day(autumn).ticks
+    assert_operator all(".phone-axis__label").length, :<=, ticks.length
+    assert_empty all(".phone-axis__label").map(&:text) - ticks.map(&:label)
+    assert_axis_labels_apart
     hover_phone_at(750)
     assert_selector "[data-day-phone-target=when]", text: /\A\d+:\d\d (am|pm)\z/
     assert_nothing_overflows
@@ -232,6 +236,7 @@ class DaysAcrossTimeZonesTest < ApplicationSystemTestCase
 
     assert_equal "1800", find(".day-phone", visible: :all)["data-day-phone-window-value"]
     assert_selector ".phone-axis__sup", text: "−1"
+    assert_axis_labels_apart
     assert_selector ".phone-jump", visible: :all
     # Past the marker the clock was on the date before, and the readout says so.
     hover_phone_at(180)

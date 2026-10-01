@@ -214,6 +214,20 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     page.driver.browser.action.move_to(plot.native, x - width / 2, 0).perform
   end
 
+  # No two labels on the phone's time axis may touch (SPEC §8.3.7): on a 24-hour
+  # clock "00:00" and "03:00" are 34px each, and a day 30 hours long puts a
+  # label every 30px.
+  def assert_axis_labels_apart
+    boxes = page.evaluate_script(<<~JS)
+      [...document.querySelectorAll(".phone-axis__label")].map((el) => {
+        const box = el.getBoundingClientRect()
+        return [ box.left, box.right ]
+      })
+    JS
+    assert_operator boxes.length, :>=, 2
+    boxes.each_cons(2) { |left, right| assert_operator left[1], :<, right[0], "axis labels touch: #{boxes}" }
+  end
+
   def forget_this_browser
     page.driver.browser.manage.delete_all_cookies
   end

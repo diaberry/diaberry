@@ -28,7 +28,7 @@ module Charts
     Point = Struct.new(:x, :y, :fill, :minute, :value_mgdl, keyword_init: true)
 
     # The readout that sits against the now-marker on today. `tone` is the
-    # range bucket the value fell in, for the phone's HTML chip, which cannot
+    # range bucket the value fell in, for the phone's big number, which cannot
     # take a colour inline under the CSP and picks it up from `data-tone`.
     NowPill = Struct.new(:value, :qualifier, :fill, :age_leads, :tone, keyword_init: true)
 

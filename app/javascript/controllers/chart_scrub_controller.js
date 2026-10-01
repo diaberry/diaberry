@@ -4,8 +4,9 @@ import * as daySeries from "controllers/day_series"
 
 // Reading a day. On a wide screen each chart answers the pointer on its own —
 // a crosshair inside its own plot and a card above it, which is what the
-// design does. Under 860px a drag across all four fills the sticky bar
-// instead, the one real behaviour switch on this screen (SPEC §8.3).
+// design does. From 700 to 859px a drag across all four fills the sticky bar
+// instead, the one real behaviour switch on this screen (SPEC §8.3). Below
+// 700px this tree is hidden: the phone has its own, read by `day_phone`.
 //
 // Every number shown was rendered into the page by the server. This never
 // fetches anything.
@@ -47,7 +48,7 @@ export default class extends Controller {
     mmol: { type: Boolean, default: true },
     low: Number,
     high: Number,
-    // [start minute, end minute, name] per adjustment, for the phone's slot.
+    // [start minute, end minute, name] per adjustment, for the bar's slot.
     adjustments: { type: Array, default: [] },
     // Where today stops. The plot is a whole day wide, so on today the right of
     // it is a future with nothing in it to read (SPEC §8.3).
@@ -323,7 +324,7 @@ export default class extends Controller {
     }
   }
 
-  // ---- the phone's scrub bar --------------------------------------------
+  // ---- the tablet's scrub bar -------------------------------------------
 
   // Bound to the whole stack, and the charts are inside it, so this and hover()
   // both see every move. Exactly one of them acts.
@@ -378,7 +379,7 @@ export default class extends Controller {
       const cob = board?.cob
       this.cobReadoutTarget.textContent = cob === null || cob === undefined ? "—" : `${Math.round(cob)} g`
     }
-    // On a phone there is no room for the hover card, so the name of whatever
+    // On a tablet there is no room for the hover card, so the name of whatever
     // was running is the whole of it — and the name is the half that answers
     // the question (SPEC §8.3.5).
     if (this.hasAdjustReadoutTarget) {

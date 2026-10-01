@@ -10,8 +10,6 @@
      data-action="pointermove->chart-scrub#hover pointerleave->chart-scrub#leave">
   <div class="chart-block__head">
     <span><%= onboard.title %></span>
-    <%# The heading already says "on board", so the chip under it does not. %>
-    <%= render "days/now_chip", text: (halves.join(" · ") if halves.any?), stale: stale %>
     <div class="chart-legend">
       <span class="legend-key"><i class="legend--iob"></i>IOB</span>
       <% if onboard.carbs? %>

@@ -257,7 +257,7 @@ class ReadingADayTest < ApplicationSystemTestCase
     visit day_path(Current.today)
 
     assert_no_selector "[data-chart='glucose'] .now-pill", visible: true
-    assert_no_selector ".now-chip", visible: true
+    assert_no_selector ".now-chip", visible: :all
     assert_selector ".phone-readout__value", text: /\A\d+\.\d\z/, visible: true
     assert_selector "[data-day-phone-target=when]", text: /\A(Now|\d+ min ago)\z/
     # An SVG line has no box, so Capybara never calls it visible.
@@ -708,6 +708,41 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_no_selector ".phone-chip", visible: true
   end
 
+  # ---- the summary cards on a phone (SPEC §8.3.7) ---------------------------
+
+  test "on a phone the summary cards are one column, a thumb tall, and time in range still opens" do
+    resize_to PHONE
+    visit day_path(@date)
+
+    shape = page.evaluate_script(<<~JS)
+      (() => {
+        const tiles = [...document.querySelectorAll('.rail-tile')].map((tile) => tile.getBoundingClientRect())
+        const card = document.querySelector('.layout > .card').getBoundingClientRect()
+        return { count: tiles.length, lefts: [...new Set(tiles.map((box) => Math.round(box.left)))],
+                 shortest: Math.min(...tiles.map((box) => box.height)),
+                 gap: tiles[0].top - card.bottom,
+                 big: getComputedStyle(document.querySelector('.rail-tile__big b')).fontSize }
+      })()
+    JS
+
+    assert_operator shape["count"], :>=, 5
+    assert_equal 1, shape["lefts"].length, "one column"
+    assert_operator shape["shortest"], :>=, 60
+    assert_equal "42px", shape["big"]
+    assert_operator shape["gap"], :<=, 16, "close under the charts' card"
+
+    assert_no_selector ".tir-row", visible: true
+    find(".rail-tile--tir").click
+    assert_selector ".tir-row", minimum: 5, visible: true
+  end
+
+  test "the summary cards keep the size they have on a tablet" do
+    resize_to TABLET
+    visit day_path(@date)
+
+    assert_equal "38px", page.evaluate_script("getComputedStyle(document.querySelector('.rail-tile__big b')).fontSize")
+  end
+
   # ---- the lane and its popup on a phone (SPEC §8.3.5, §8.3.7) ---------------
 
   test "on a phone the lane is drawn under the glucose plot, with pills a thumb can hit" do
@@ -891,6 +926,25 @@ class ReadingADayTest < ApplicationSystemTestCase
   end
 
   # ---- reading a day with a finger (SPEC §8.3.7) ----------------------------
+
+  test "on a phone the time axis never lets two labels touch, on either clock" do
+    # 19:00 is a window of 21 hours: seven labels, 42px apart on the narrowest phone.
+    travel_to Time.utc(2026, 8, 21, 19, 0)
+    seed_today
+    resize_to PHONE
+
+    visit day_path(Current.today)
+    assert_equal "1260", find(".day-phone", visible: :all)["data-day-phone-window-value"]
+    assert_axis_labels_apart
+    assert_equal [ "12 am", "6 am", "12 pm", "6 pm" ], all(".phone-axis__label").map(&:text)
+
+    @user.update!(clock: "24h")
+    visit day_path(Current.today)
+    assert_axis_labels_apart
+    assert_equal [ "00:00", "06:00", "12:00", "18:00" ], all(".phone-axis__label").map(&:text)
+  ensure
+    travel_back
+  end
 
   test "on a phone a drag fills the number and the headings, and lifting puts them back" do
     resize_to PHONE

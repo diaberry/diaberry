@@ -9,8 +9,6 @@
      data-action="pointermove->chart-scrub#hover pointerleave->chart-scrub#leave">
   <div class="chart-block__head">
     <span>Glucose <b><%= Glucose::Units.label(trace.units) %></b></span>
-    <%= render "days/now_chip", text: pill_text, stale: stale, tone: pill&.tone %>
-    <%= render "days/now_chip", text: running, stale: stale, adjust: true %>
     <div class="chart-legend">
       <span>low</span>
       <% trace.legend_dots.each do |fill| %>
