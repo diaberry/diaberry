@@ -2243,6 +2243,9 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .day-phone__stack{
   position:relative;display:flex;flex-direction:column;gap:var(--space-4);
   touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  /* Its own stacking context: the cursor's line sits between the plots' ground
+     (z auto) and their data (z 2), and none of that leaks out of the stack. */
+  isolation:isolate;
 }
 /* Below 700px the phone's drawing is the day, and the desktop's is out of the
    way, so only one of them ever receives a finger. A tablet and a phone held
@@ -2286,15 +2289,14 @@ button.phone-chip{cursor:pointer}
   border:1px dashed var(--green-500);border-radius:var(--radius-pill);background:var(--tint-cool);
 }
 .phone-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.phone-hint{margin:0;font-size:var(--fs-13);color:var(--ink-400)}
 
 .phone-block{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
-/* The headings sit over the cursor's dashed line and mask it, so the line runs
-   through the plots and never through a number. */
-.phone-head{
-  position:relative;z-index:1;background:var(--surface-card);
-  display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);min-height:20px;
-}
+/* The cursor's dashed line runs the whole height of the stack, headings and gaps
+   included, and only a number or a title cuts it: each is lifted over the line
+   on a ground of its own, a few pixels wider than the text. Blank space in a
+   heading row does not. */
+.phone-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);min-height:20px}
+.phone-title,.phone-key{position:relative;z-index:2;background:var(--surface-card);padding:0 3px;margin:0 -3px}
 .phone-title{font-size:var(--fs-13);font-weight:var(--fw-semibold);color:var(--ink-700);white-space:nowrap}
 .phone-values{display:inline-flex;align-items:baseline;gap:10px;font-size:var(--fs-13);white-space:nowrap;min-width:0}
 .phone-key{display:inline-flex;align-items:center;gap:6px}
@@ -2317,7 +2319,11 @@ button.phone-chip{cursor:pointer}
 .phone-plot--onboard{height:84px;overflow:hidden}
 .phone-plot--basal{height:48px;overflow:hidden}
 .phone-plot--bolus{height:52px;overflow:hidden}
-.phone-svg{display:block;width:100%;height:100%;overflow:visible}
+/* Each plot is two layers on the same box: what the cursor's line is seen across
+   (the range, the hairlines, the guides) and what cuts through it (the dots, the
+   lines, the bars, the numbers). The line is between them (z 1, see below). */
+.phone-svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}
+.phone-svg--over{z-index:2}
 .phone-band{fill:var(--white)}
 .phone-grid{stroke:var(--border-hairline);stroke-width:1}
 .phone-guide{stroke:var(--green-200);stroke-width:1;stroke-dasharray:2 4}
@@ -2332,7 +2338,10 @@ button.phone-chip{cursor:pointer}
 .phone-basal-line{fill:none;stroke:var(--blue-400);stroke-width:1.6}
 .phone-dose{stroke-linecap:butt}
 .phone-dose.is-near{stroke:var(--ink-800)}
-.phone-dose-label{font-size:11px;font-weight:var(--fw-semibold);fill:var(--ink-800)}
+.phone-dose-label{
+  font-size:11px;font-weight:var(--fw-semibold);fill:var(--ink-800);
+  paint-order:stroke;stroke:var(--tint-cool);stroke-width:3px;stroke-linejoin:round;
+}
 .phone-jump{color:var(--ink-700);cursor:pointer}
 .phone-jump svg{pointer-events:none}
 .phone-jump__hit,.phone-pill__hit{fill:transparent}
@@ -2344,7 +2353,7 @@ button.phone-chip{cursor:pointer}
 /* The adjustments lane (SPEC §8.3.5, §8.3.7). The same single look as the
    desktop's pills: dashed, because these are instructions to the loop and not
    measured data. A press is the hover, a step warmer, never darker. */
-.phone-lane{display:block;width:100%;overflow:visible}
+.phone-lane{position:relative;z-index:2;display:block;width:100%;overflow:visible}
 .phone-pill{cursor:pointer}
 .phone-pill:focus{outline:none}
 .phone-pill:focus-visible .phone-pill__shape{stroke:var(--green-500)}
@@ -2378,7 +2387,7 @@ button.phone-chip{cursor:pointer}
 .phone-axis__sup{font-size:9.5px;font-weight:600;fill:var(--ink-600)}
 .phone-cursor{
   position:absolute;left:0;top:0;width:100%;height:calc(100% - 22px);
-  overflow:visible;pointer-events:none;z-index:0;
+  overflow:visible;pointer-events:none;z-index:1;
 }
 .phone-cursor__line{stroke:var(--ink-400);stroke-width:1.5;stroke-dasharray:4 4}
 

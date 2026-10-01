@@ -946,6 +946,44 @@ class ReadingADayTest < ApplicationSystemTestCase
     travel_back
   end
 
+  # The dashed line runs unbroken through the plots, the lane, the headings and
+  # the gaps between them, and only a value cuts it: the data is over the line,
+  # the plots' ground is under it, and a heading row is blank but for its words.
+  test "on a phone the cursor's line is under the data and over everything else" do
+    seed_adjustments
+    resize_to PHONE
+    visit day_path(@date)
+    hover_phone_at(12 * 60)
+
+    layers = page.evaluate_script(<<~JS)
+      (() => {
+        const z = (el) => getComputedStyle(el).zIndex
+        const style = (selector) => getComputedStyle(document.querySelector(selector))
+        return { cursor: z(document.querySelector('.phone-cursor')),
+                 over: [...document.querySelectorAll('.phone-svg--over')].map(z),
+                 under: [...document.querySelectorAll('.phone-svg--under')].map(z),
+                 lane: z(document.querySelector('.phone-lane')),
+                 head: style('.phone-head').backgroundColor,
+                 title: z(document.querySelector('.phone-title')),
+                 titleGround: style('.phone-title').backgroundColor,
+                 value: z(document.querySelector('.phone-key')),
+                 stack: style('.day-phone__stack').isolation }
+      })()
+    JS
+
+    assert_equal "1", layers["cursor"]
+    # Three plots: this day has no loop samples, so no on-board plot.
+    assert_equal [ "2" ] * 3, layers["over"], "dots, lines, bars and numbers are over the line"
+    assert_equal [ "auto" ] * 3, layers["under"], "the range, hairlines and guides are under it"
+    assert_equal "2", layers["lane"]
+    assert_equal "rgba(0, 0, 0, 0)", layers["head"], "a heading row is blank but for its words"
+    assert_equal "2", layers["title"]
+    assert_equal "2", layers["value"]
+    assert_not_equal "rgba(0, 0, 0, 0)", layers["titleGround"], "and its words are on a ground of their own"
+    assert_equal "isolate", layers["stack"]
+    assert_selector ".phone-cursor__line:not([hidden])", visible: :all
+  end
+
   test "on a phone a drag fills the number and the headings, and lifting puts them back" do
     resize_to PHONE
     visit day_path(@date)

@@ -805,7 +805,11 @@ class DailyViewTest < ActionDispatch::IntegrationTest
 
     get day_path(@date)
 
-    assert_select ".day-phone svg[preserveAspectRatio=none]", 2
+    # Each of the two stretched plots is two layers: what the cursor's line is
+    # seen across, and the data that cuts through it.
+    assert_select ".day-phone svg[preserveAspectRatio=none]", 4
+    assert_select ".day-phone svg.phone-svg--under", 4
+    assert_select ".day-phone svg.phone-svg--over", 4
     assert_select ".day-phone svg[preserveAspectRatio=none] path[vector-effect=non-scaling-stroke]", minimum: 2
     assert_select ".day-phone .phone-svg:not([viewBox]) circle, .day-phone .phone-svg:not([viewBox]) text", minimum: 1
   end
@@ -820,7 +824,8 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select ".day-phone .phone-readout__value[data-tone=target]", text: "7.0"
     assert_select ".day-phone .phone-readout__unit", text: "mmol/L"
     assert_select ".day-phone .phone-readout__when [data-day-phone-target=when]", text: "Now"
-    assert_select ".day-phone .phone-hint", text: "Drag across the charts to read your day."
+    # The hint is gone from the phone: the first drag teaches itself.
+    assert_select ".day-phone", text: /Drag across/, count: 0
     assert_select ".day-phone[data-stale]", 0
     assert_select ".day-phone .phone-readout__legend svg", 5
   end

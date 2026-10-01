@@ -14,12 +14,15 @@
   </div>
 
   <div class="phone-plot phone-plot--basal">
-    <svg class="phone-svg phone-svg--stretch" viewBox="0 0 <%= Charts::PhoneDay::BOX %> 100"
-         preserveAspectRatio="none" role="img" aria-label="<%= phone.basal.note %>">
+    <svg class="phone-svg phone-svg--under phone-svg--stretch" viewBox="0 0 <%= Charts::PhoneDay::BOX %> 100"
+         preserveAspectRatio="none" aria-hidden="true">
       <% phone.grid.each do |x| %>
         <line class="phone-grid" x1="<%= x * 10 %>" x2="<%= x * 10 %>" y1="0" y2="100"
               vector-effect="non-scaling-stroke"/>
       <% end %>
+    </svg>
+    <svg class="phone-svg phone-svg--over phone-svg--stretch" viewBox="0 0 <%= Charts::PhoneDay::BOX %> 100"
+         preserveAspectRatio="none" role="img" aria-label="<%= phone.basal.note %>">
       <path class="phone-basal-area" d="<%= paths[:area] %>"/>
       <path class="phone-basal-line" d="<%= paths[:step] %>" vector-effect="non-scaling-stroke"/>
     </svg>

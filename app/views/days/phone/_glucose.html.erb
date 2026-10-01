@@ -1,8 +1,12 @@
 <section class="phone-block">
   <div class="phone-head"><span class="phone-title">Glucose</span></div>
 
+  <%# Two layers, with the cursor's dashed line between them (SPEC §8.3.7): the
+      band, the hairlines and the guides are under it, so the line is seen across
+      them; the numbers, the dots, the ring and the badge are over it, so they
+      cut through it and it never runs across a value. %>
   <div class="phone-plot phone-plot--glucose" data-day-phone-target="plot">
-    <svg class="phone-svg" role="img" aria-label="Glucose through the day">
+    <svg class="phone-svg phone-svg--under" aria-hidden="true">
       <%# One rectangle, the person's own range, whatever the loop was told to aim
           at (SPEC §8.3.5). %>
       <rect class="phone-band" x="0" y="<%= phone.band_top %>%" width="100%" height="<%= phone.band_height %>%"/>
@@ -13,6 +17,11 @@
 
       <% phone.guides.each do |guide| %>
         <line class="phone-guide" x1="0" x2="100%" y1="<%= guide.y %>%" y2="<%= guide.y %>%"/>
+      <% end %>
+    </svg>
+
+    <svg class="phone-svg phone-svg--over" role="img" aria-label="Glucose through the day">
+      <% phone.guides.each do |guide| %>
         <text class="phone-axis-num" x="100%" y="<%= guide.y %>%" dx="-6" dy="-4"><%= guide.label %></text>
       <% end %>
 

@@ -21,8 +21,8 @@
   </div>
 
   <div class="phone-plot phone-plot--onboard">
-    <svg class="phone-svg phone-svg--stretch" viewBox="0 0 <%= Charts::PhoneDay::BOX %> 100"
-         preserveAspectRatio="none" role="img" aria-label="<%= phone.onboard_title %>">
+    <svg class="phone-svg phone-svg--under phone-svg--stretch" viewBox="0 0 <%= Charts::PhoneDay::BOX %> 100"
+         preserveAspectRatio="none" aria-hidden="true">
       <% phone.grid.each do |x| %>
         <line class="phone-grid" x1="<%= x * 10 %>" x2="<%= x * 10 %>" y1="0" y2="100"
               vector-effect="non-scaling-stroke"/>
@@ -31,6 +31,9 @@
           delivery back, and both series are measured from this line. %>
       <line class="phone-zero" x1="0" x2="<%= Charts::PhoneDay::BOX %>" y1="<%= paths[:zero] %>" y2="<%= paths[:zero] %>"
             vector-effect="non-scaling-stroke"/>
+    </svg>
+    <svg class="phone-svg phone-svg--over phone-svg--stretch" viewBox="0 0 <%= Charts::PhoneDay::BOX %> 100"
+         preserveAspectRatio="none" role="img" aria-label="<%= phone.onboard_title %>">
       <% if phone.onboard.carbs? %>
         <path class="phone-cob-area" d="<%= paths[:cob_fill] %>"/>
         <path class="phone-cob" d="<%= paths[:cob] %>" vector-effect="non-scaling-stroke"/>
