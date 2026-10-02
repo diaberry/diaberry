@@ -80,6 +80,29 @@ class ChangingTimeZoneTest < ApplicationSystemTestCase
     travel_back
   end
 
+  # "Start of the day" used to be midnight, which nobody lands at. It says nine in
+  # the morning, and a return offers Today and Tomorrow, never a day that cannot be.
+  test "a trip: the start of the day says its hour, and the return offers only days after the arrival" do
+    open_the_arrival_question
+    within ".tz-window" do
+      first(".tz-q", text: "When did you arrive?").click_on "Today"
+      assert_selector "#tz-at option[selected]", text: "Start of the day (9:00 am)"
+
+      back = find(".tz-q", text: "When are you back home?")
+      assert_equal [ "Tomorrow", "Pick a date" ], back.all(".tz-chip-button").map(&:text)
+
+      back.click_on "Tomorrow"
+      assert_selector "#tz-bt option[selected]", text: "Start of the day (9:00 am)"
+      assert_selector ".tz-window__summary", text: "Diaberry will show your glucose, insulin and carbs in Tokyo time"
+      click_on "Save"
+    end
+
+    assert_no_selector ".tz-window"
+    trip = ZonePeriod.trips.sole
+    assert_equal [ 540, 540 ], [ trip.start_minute, trip.end_minute ]
+    assert_equal ActiveSupport::TimeZone["Asia/Tokyo"].parse("#{Current.today.iso8601} 09:00"), trip.starts_at
+  end
+
   # A chip under the pointer fills like every other chip, and its text stays the
   # ink it was: the page's `a:hover` turns a link's text green, and the chip
   # showed beige with green text, unlike any button around it.

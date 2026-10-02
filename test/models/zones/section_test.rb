@@ -29,8 +29,9 @@ class Zones::SectionTest < ActiveSupport::TestCase
     assert_equal [ [ "Planned", "Lisbon · 2 Dec", "Part of a day in Lisbon time" ],
                    [ nil, "New York · 2–9 Oct", "7 days in New York time" ] ],
                  planned.map { [ it.group, it.title, it.detail ] }
-    assert_equal({ tz: { "mode" => "edit", "id" => active.period.id.to_s, "a" => "2026-08-12", "b" => "2026-08-26" } },
-                 active.edit_params)
+    # Saved with no minutes, before the start of the day was nine: it reopens at midnight, as it was resolved.
+    assert_equal({ tz: { "mode" => "edit", "id" => active.period.id.to_s, "a" => "2026-08-12", "at" => "0",
+                         "b" => "2026-08-26", "bt" => "0" } }, active.edit_params)
   end
 
   test "the history: past trips and moves, newest first, and only the latest move undoes" do

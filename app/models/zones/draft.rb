@@ -10,6 +10,12 @@ module Zones
   class Draft
     KEYS = %w[mode id zone city kind a at b bt cal_a cal_b].freeze
 
+    # What "Start of the day" is: the hour an arrival, a return or a move counts
+    # from when no time is chosen. Midnight read as "start of the day" meant
+    # nothing to anyone who landed in the afternoon; nine in the morning is when
+    # a day starts for most people, and the option says so in brackets.
+    START_OF_DAY = 9 * 60
+
     Kind = Data.define(:id, :title, :sub, :on)
     Chip = Data.define(:label, :on, :params)
     Cell = Data.define(:label, :date, :on, :today, :off, :params)
@@ -143,7 +149,11 @@ module Zones
     def home_row = homes.last
 
     def date(key) = (Date.iso8601(@values[key]) rescue nil)
-    def minute(key) = @values[key]&.to_i&.clamp(0, Clock::DAY - Clock::GRID)
+    def minute(key)
+      return START_OF_DAY if @values[key].blank?
+
+      @values[key].to_i.clamp(0, Clock::DAY - Clock::GRID)
+    end
 
     def local(zone, day, minute) = zone.parse(day.iso8601) + (minute || 0).minutes
 
@@ -206,24 +216,46 @@ module Zones
       [ nil, text ]
     end
 
-    # One date question: Today, Yesterday, Pick a date, the month when it is
+    # One date question: the quick days, Pick a date, the month when it is
     # open, and "Around what time?" once there is a date.
     def field(key, question, min: nil)
       day = date(key)
       calendar_key = "cal_#{key}"
       open = @values[calendar_key].present?
-      picked = day && ![ @today, @today - 1 ].include?(day)
-      chips = [
-        Chip.new(label: t("today"), on: day == @today && !open, params: params_with(key => @today.iso8601, calendar_key => nil)),
-        Chip.new(label: t("yesterday"), on: day == @today - 1 && !open,
-                 params: params_with(key => (@today - 1).iso8601, calendar_key => nil)),
-        Chip.new(label: picked ? Words.date(day, today: @today) : t("pick"), on: open || picked,
-                 params: params_with(calendar_key => open ? nil : (day || @today).strftime("%Y-%m")))
-      ]
-      times = [ [ t("start_of_day"), "" ] ] + (0...Clock::DAY).step(Clock::GRID).map { [ Clock.time(it), it.to_s ] }
+      quick = quick_days(key, min)
+      picked = day && quick.none? { |_, quick_day| quick_day == day }
+      chips = quick.map do |name, quick_day|
+        Chip.new(label: t(name), on: day == quick_day && !open,
+                 params: params_with(key => quick_day.iso8601, calendar_key => nil))
+      end
+      chips << Chip.new(label: picked ? Words.date(day, today: @today) : t("pick"), on: open || picked,
+                        params: params_with(calendar_key => open ? nil : (day || @today).strftime("%Y-%m")))
       Field.new(key: key, question: question, date: day, chips: chips,
                 calendar: open ? calendar(key, month(calendar_key), min) : nil,
-                time: @values[key == "a" ? "at" : "bt"].to_s, times: times)
+                time: chosen_time(key), times: times)
+    end
+
+    # The days a chip can say. An arrival or a move is today or yesterday; a
+    # return is today or tomorrow, and only a day after the arrival, so that no
+    # chip leads to "The day you're back is before the day you arrived". The
+    # calendar still takes any day the arrival allows.
+    def quick_days(key, min)
+      days = key == "b" ? [ [ "today", @today ], [ "tomorrow", @today + 1 ] ] : [ [ "today", @today ], [ "yesterday", @today - 1 ] ]
+      min ? days.select { |_, day| day > min } : days
+    end
+
+    # The half-hour list, with the start of the day in its place in it under its
+    # own name. It is the empty value, so choosing it and choosing nothing are
+    # one answer, and the box says it in either case.
+    def times
+      (0...Clock::DAY).step(Clock::GRID).map do |at|
+        at == START_OF_DAY ? [ t("start_of_day", time: Clock.time(at)), "" ] : [ Clock.time(at), at.to_s ]
+      end
+    end
+
+    def chosen_time(key)
+      value = @values[key == "a" ? "at" : "bt"]
+      value.present? && value.to_i != START_OF_DAY ? value.to_s : ""
     end
 
     def month(key) = (Date.strptime(@values[key], "%Y-%m") rescue @today.beginning_of_month)

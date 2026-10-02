@@ -67,8 +67,32 @@ class Zones::DraftTest < ActiveSupport::TestCase
     assert_equal Time.utc(2026, 8, 12, 19), subject.attributes[:starts_at]
     assert_equal Time.utc(2026, 8, 20, 2), subject.attributes[:ends_at]
     assert_equal [ 900, 240 ], subject.attributes.values_at(:start_minute, :end_minute)
-    assert_equal Time.utc(2026, 8, 12, 4), draft(zone: "America/New_York", kind: "trip", a: "2026-08-12",
-                                                 b: "2026-08-20").attributes[:starts_at], "empty is the start of the day"
+  end
+
+  # "Start of the day" is nine in the morning, in the zone it is read in.
+  test "with no time chosen an arrival, a return and a move count from nine in the morning" do
+    subject = draft(zone: "America/New_York", kind: "trip", a: "2026-08-12", b: "2026-08-20")
+
+    assert_equal Time.utc(2026, 8, 12, 13), subject.attributes[:starts_at], "09:00 in New York"
+    assert_equal Time.utc(2026, 8, 20, 7), subject.attributes[:ends_at], "09:00 in Oslo"
+    assert_equal [ 540, 540 ], subject.attributes.values_at(:start_minute, :end_minute)
+  end
+
+  test "the time list names the start of the day with its hour, in the account's clock" do
+    at_nine = -> { draft(zone: "Asia/Tokyo", kind: "trip", a: TODAY.iso8601).fields.first.times.find { it.last == "" }.first }
+
+    assert_equal "Start of the day (9:00 am)", at_nine.call
+    @user.update!(clock: Clock::H24)
+    assert_equal "Start of the day (09:00)", at_nine.call
+  end
+
+  test "nine in the morning chosen from the list is the same answer as none" do
+    chosen = draft(zone: "Asia/Tokyo", kind: "trip", a: TODAY.iso8601, at: "540").fields.first
+    none = draft(zone: "Asia/Tokyo", kind: "trip", a: TODAY.iso8601).fields.first
+
+    assert_equal "", chosen.time
+    assert_equal none.time, chosen.time
+    assert_equal "180", draft(zone: "Asia/Tokyo", kind: "trip", a: TODAY.iso8601, at: "180").fields.first.time
   end
 
   test "an overlapping trip is refused, and back to back is fine" do
@@ -86,8 +110,8 @@ class Zones::DraftTest < ActiveSupport::TestCase
     subject = draft(zone: "Europe/London", city: "London", kind: "move", a: "2026-08-15")
     assert_equal "From 15 Aug, Diaberry will show your glucose, insulin and carbs in London time. " \
                  "Earlier days stay in Oslo time. Your Tokyo trip ends that day.", subject.summary
-    assert_equal({ zone: "Europe/London", city: "London", starts_at: Time.utc(2026, 8, 14, 23),
-                   start_minute: nil, kind: "home" }, subject.attributes)
+    assert_equal({ zone: "Europe/London", city: "London", starts_at: Time.utc(2026, 8, 15, 8),
+                   start_minute: 540, kind: "home" }, subject.attributes)
   end
 
   test "a move cannot come before the last one" do
@@ -119,10 +143,32 @@ class Zones::DraftTest < ActiveSupport::TestCase
     cells = back.calendar.cells.compact
     assert cells.find { it.date == TODAY - 1 }.off
     assert_not cells.find { it.date == TODAY }.off
-    assert_equal [ "Start of the day", "" ], arrive.times.first
-    assert_equal 49, arrive.times.length
-    assert_equal [ "12:00 am", "0" ], arrive.times.second
+    assert_equal 48, arrive.times.length
+    assert_equal [ "12:00 am", "0" ], arrive.times.first
+    assert_equal [ "Start of the day (9:00 am)", "" ], arrive.times[18]
     assert_equal [ "11:30 pm", "1410" ], arrive.times.last
+  end
+
+  # The same two chips as an arrival would be traps for a return: Yesterday is
+  # before the arrival, and with the arrival today, so is Today in half the zones.
+  test "a return offers today and tomorrow, and only the days after the arrival" do
+    labels = ->(**values) { draft(zone: "Asia/Tokyo", kind: "trip", **values).fields.last.chips.map(&:label) }
+
+    assert_equal [ "Today", "Tomorrow", "Pick a date" ], labels.call
+    assert_equal [ "Today", "Tomorrow", "Pick a date" ], labels.call(a: (TODAY - 1).iso8601)
+    assert_equal [ "Tomorrow", "Pick a date" ], labels.call(a: TODAY.iso8601)
+    assert_equal [ "Pick a date" ], labels.call(a: (TODAY + 1).iso8601)
+    assert_equal [ "Today", "Yesterday", "Pick a date" ],
+                 draft(zone: "Asia/Tokyo", kind: "trip", a: TODAY.iso8601).fields.first.chips.map(&:label)
+  end
+
+  test "a return of tomorrow lights its chip, and a day beyond names itself" do
+    back = draft(zone: "Asia/Tokyo", kind: "trip", a: TODAY.iso8601, b: (TODAY + 1).iso8601).fields.last
+    assert_equal [ true, false ], back.chips.map(&:on)
+
+    far = draft(zone: "Asia/Tokyo", kind: "trip", a: TODAY.iso8601, b: "2026-08-30").fields.last
+    assert_equal [ "Tomorrow", "30 Aug" ], far.chips.map(&:label)
+    assert_equal [ false, true ], far.chips.map(&:on)
   end
 
   test "a date picked from the month names itself on its chip" do

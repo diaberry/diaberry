@@ -104,8 +104,10 @@ module Zones
 
     def edit_params(trip)
       from, to = dates_of(trip)
-      { tz: { "mode" => "edit", "id" => trip.id.to_s, "a" => from.iso8601, "at" => trip.start_minute&.to_s,
-              "b" => to.iso8601, "bt" => trip.end_minute&.to_s }.compact_blank }
+      # A trip saved before the start of the day was nine in the morning has no
+      # minute, and was resolved at midnight: it reopens as it was.
+      { tz: { "mode" => "edit", "id" => trip.id.to_s, "a" => from.iso8601, "at" => (trip.start_minute || 0).to_s,
+              "b" => to.iso8601, "bt" => (trip.end_minute || 0).to_s }.compact_blank }
     end
 
     def past_trip(date, trip)

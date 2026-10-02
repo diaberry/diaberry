@@ -104,7 +104,7 @@ class TimeZoneTest < ActionDispatch::IntegrationTest
   # D16: each reading in the clock that was on the wall, with that clock
   # named; and the periods themselves in the JSON, so `day` can be read back.
   test "the export writes a trip's readings in its time and says whose" do
-    post zone_periods_path, params: { tz: { zone: "Asia/Tokyo", kind: "trip", a: "2026-08-12", b: "2026-08-16" } }
+    post zone_periods_path, params: { tz: { zone: "Asia/Tokyo", kind: "trip", a: "2026-08-12", at: "0", b: "2026-08-16", bt: "0" } }
 
     rows = csv_export("readings.csv", span: "all").lines.map(&:strip)
     assert_equal "date,time,glucose,unit,timezone,utc", rows.first
@@ -138,7 +138,7 @@ class TimeZoneTest < ActionDispatch::IntegrationTest
   end
 
   test "a report, and the builder, say how many days were on another clock" do
-    post zone_periods_path, params: { tz: { zone: "Asia/Tokyo", kind: "trip", a: "2026-08-12", b: "2026-08-16" } }
+    post zone_periods_path, params: { tz: { zone: "Asia/Tokyo", kind: "trip", a: "2026-08-12", at: "0", b: "2026-08-16", bt: "0" } }
 
     get reports_path(length: 14)
     assert_select ".meta", "4 of these days are in Tokyo time."
