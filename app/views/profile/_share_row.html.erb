@@ -21,15 +21,20 @@
       same question. %>
   <span class="share-row__actions" data-disclosure-target="swap">
     <% if share.action_label %>
-      <%# Both of these answer with the panel dialog, which is rendered inside
-          the frame this row sits in — so neither leaves it. %>
-      <% if share.reinvite? %>
-        <%= button_to share.action_label, invite_share_path(share), class: "pill pill--sm",
-              form_class: "share-row__form" %>
-      <% else %>
-        <%= link_to share.action_label, profile_path(panel: share.id),
-              class: "pill pill--sm" %>
-      <% end %>
+      <%# A wider screen draws the action as a pill on the row. A phone has no
+          room for it beside the name and under it it made every row three lines
+          tall, so it is the one item in a ⋯ menu beside the ✕ (SPEC §8.9). Both
+          are in the page and the stylesheet shows one. %>
+      <%= render "profile/share_action", share: share %>
+
+      <div class="menu share-row__more" data-controller="popover">
+        <button type="button" class="more-button" data-action="popover#toggle"
+                aria-expanded="false" aria-haspopup="menu"
+                aria-label="More for <%= share.name %>"><%= render "shared/dots" %></button>
+        <div class="menu__list" role="menu" data-popover-target="panel" hidden>
+          <%= render "profile/share_action", share: share, menu: true %>
+        </div>
+      </div>
     <% end %>
 
     <% if share.confirm_removal? %>

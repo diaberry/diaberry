@@ -1773,17 +1773,35 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .share-row__actions{display:flex;align-items:center;gap:var(--space-2);flex:none}
 .share-row__confirm{display:inline-flex;align-items:center;gap:var(--space-2);
   font-size:var(--fs-13);color:var(--ink-500)}
-/* A phone: the ✕ keeps the top right corner and the row's action drops under
-   the name, so "Since 18 Sep 2026" is not squeezed to one word a line beside
-   "Make a new invite". The action group dissolves into the grid for that, and
-   the question takes the second line when it is asked. */
+/* The row's action is a pill on a wider screen and an item in a ⋯ menu on a
+   phone; the other of the two is not drawn. */
+.share-row__more{display:none}
+.more-button{
+  appearance:none;background:none;border:none;padding:0;margin:0;cursor:pointer;
+  position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;
+  width:20px;height:20px;border-radius:var(--radius-pill);color:var(--ink-400);line-height:1;
+  transition:color var(--dur-fast) var(--ease-out),background var(--dur-fast) var(--ease-out);
+}
+.more-button::after{content:"";position:absolute;inset:-10px}
+.more-button svg{display:block}
+/* Pressed, and held while its menu is open: this control is only drawn on a
+   phone, where there is no hover to colour it. */
+.more-button:active,.more-button[aria-expanded="true"]{color:var(--ink-700);background:var(--surface-hover)}
+/* A phone: the ✕ keeps the top right corner with the ⋯ beside it, where the row's
+   action used to drop under the name, so "Since 18 Sep 2026" is not squeezed to
+   one word a line beside "Make a new invite" and a row is two lines, not three.
+   The action group dissolves into the grid for that, and the question takes the
+   second line when it is asked. */
 @media (max-width:559px){
-  .share-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px 12px}
+  .share-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;gap:8px 12px}
   .share-row > .spacer{display:none}
   .share-row__actions{display:contents}
-  .share-row__actions > *{grid-row:2;grid-column:2;justify-self:start}
+  .share-row__wide{display:none}
+  .share-row__actions > .share-row__more{display:block;grid-row:1;grid-column:3;margin-right:8px}
+  .share-row__more .menu__list{left:auto;right:-8px;min-width:200px}
+  .share-row__more .menu__list a,.share-row__more .menu__list button{padding:12px 14px;font-size:15px}
   .share-row__actions > .share-row__remove,
-  .share-row__actions > :has(.share-row__remove){grid-row:1;grid-column:3}
+  .share-row__actions > :has(.share-row__remove){grid-row:1;grid-column:4}
   .share-row__confirm{grid-row:2;grid-column:2/-1;flex-wrap:wrap;font-size:14px;gap:var(--space-2) var(--space-3)}
   /* Top-aligned, so the circle and the ✕ line up with the name and the dot with
      the first line of what is said about it, however many lines that takes
@@ -1792,8 +1810,6 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .share-row__state{align-items:flex-start}
   .share-row__state .dot{margin-top:6px}
   .share-row__actions > :has(.share-row__remove){align-self:start;margin-top:0}
-  /* Rows that carry an action pill under the name are three lines tall; 8px
-     between them ran one into the next. */
   .share-row + .share-row{margin-top:var(--space-2)}
 }
 

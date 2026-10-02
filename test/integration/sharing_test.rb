@@ -98,6 +98,24 @@ class SharingTest < ActionDispatch::IntegrationTest
     assert_select ".share-row .dot--waiting", count: 2
   end
 
+  # The pill is for a wider screen and the ⋯ menu for a phone; both are in the
+  # page and the stylesheet shows one (SPEC §8.9). A row with nothing to offer
+  # has neither, and keeps its ✕.
+  test "a row's action is a pill and the one item of a menu, and a live row has neither" do
+    person, = Share.mint!(name: "Mum", kind: "person")
+    live, = Share.mint!(name: "Dad", kind: "person")
+    live.fetched!
+
+    get profile_path
+
+    assert_select ".share-row__more", 1
+    assert_select ".share-row__more button.more-button[aria-haspopup=menu][aria-label=?] svg", "More for Mum"
+    assert_select ".share-row__more .menu__list[hidden][role=menu] a[role=menuitem][href=?]",
+                  profile_path(panel: person.id), text: "Send the invite again"
+    assert_select "a.pill.share-row__wide[href=?]", profile_path(panel: person.id), text: "Send the invite again"
+    assert_select ".share-row .share-row__remove", 2, "every row keeps its cross"
+  end
+
   test "an opened invite offers a new one instead of the panel with the spent link" do
     share, = Share.mint!(name: "Mum", kind: "person")
     share.invite.update!(revealed_at: NOW)

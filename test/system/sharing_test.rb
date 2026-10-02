@@ -405,4 +405,53 @@ class SharingSystemTest < ApplicationSystemTestCase
     assert_selector ".share-panel__title", text: "Set up Kitchen tablet"
     assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), 4
   end
+
+  # A phone has no room for a pill beside the name, and under it every row was
+  # three lines tall. The action is the one item of a ⋯ menu, left of the ✕.
+  test "on a phone the row's action is in a menu beside the cross, and a wider screen keeps its pill" do
+    Share.mint!(name: "Mum", kind: "person")
+    Share.mint!(name: "Kitchen tablet", kind: "device", icon: "tablet").first.fetched!
+
+    resize_to PHONE
+    visit profile_path
+
+    assert_no_selector ".share-row .pill", visible: true
+    # Only the row that has an action has a menu.
+    assert_selector ".share-row__more", count: 1, visible: true
+    row = find(".share-row", text: "Mum")
+    dots = row.find(".more-button").rect
+    cross = row.find(".share-row__remove").rect
+    assert_in_delta dots.y, cross.y, 3, "the dots and the cross are on one line"
+    assert_operator dots.x + dots.width, :<=, cross.x, "the dots are left of the cross"
+    assert_in_delta cross.x + cross.width, find(".share-row", text: "Kitchen tablet").find(".share-row__remove").rect.then { it.x + it.width }, 1,
+                    "the cross is at the same place on every row"
+
+    row.find(".more-button").click
+    assert_selector ".share-row .menu__list [role=menuitem]", text: "Send the invite again"
+    assert_equal "true", row.find(".more-button")["aria-expanded"]
+
+    find(".menu__list [role=menuitem]", text: "Send the invite again").click
+    assert_selector ".share-panel__title", text: "Send Mum an invite"
+
+    resize_to DESKTOP
+    visit profile_path
+    assert_selector ".share-row a.pill", text: "Send the invite again"
+    assert_no_selector ".share-row__more", visible: true
+  end
+
+  test "a menu closes on a tap anywhere else and keeps the row's height" do
+    Share.mint!(name: "Mum", kind: "person")
+
+    resize_to PHONE
+    visit profile_path
+    row = find(".share-row", text: "Mum")
+    height = row.rect.height
+
+    row.find(".more-button").click
+    assert_selector ".menu__list", visible: true
+    assert_in_delta height, row.rect.height, 1, "opening the menu moved the rows below it"
+
+    find(".share-row__name", text: "Mum").click
+    assert_no_selector ".menu__list", visible: true
+  end
 end
