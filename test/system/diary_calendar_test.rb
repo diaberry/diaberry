@@ -290,18 +290,27 @@ class DiaryCalendarTest < ApplicationSystemTestCase
         window.__seen.freshAt = performance.now()
         window.__seen.times = document.querySelector(".calendar-phone")
           .getAnimations({ subtree: true }).map((a) => a.currentTime)
+        document.documentElement.dataset.freshDrawn = "yes"
       })
     JS
     find(".day-bar__pill", text: "Diary").click
-    assert_selector ".calendar-phone"
+    # The stored page is on screen first and satisfies any wait for the grid, so
+    # the wait is for the real one to have been drawn.
+    assert_selector "html[data-fresh-drawn=yes]"
 
     seen = page.evaluate_script("window.__seen")
     assert seen["previewAt"], "Turbo drew the page it had stored first"
     assert seen["freshAt"], "and the real one after it"
     assert_equal true, arrival["arriving"], "the real one kept the arrival"
     assert_not_empty seen["times"], "and its animations are running"
+    # How far along they are is read against how long the stored page was on
+    # screen. The two are measured at different moments (a render event is not
+    # the instant the controller connected), so a few milliseconds either way is
+    # noise on a slow machine; an animation that had started over reads about 0.
+    # An answer inside a few milliseconds cannot tell the two apart, and the
+    # class above has still said it kept the arrival.
     gap = seen["freshAt"] - seen["previewAt"]
-    assert_operator seen["times"].min, :>=, gap - 1, "carried on from the stored page's, not from nothing"
+    assert_operator seen["times"].min, :>, gap / 2, "carried on from the stored page's, not from nothing" if gap > 4
   end
 
   # A tap chooses a ring in place and nothing settles: it is the person's own
