@@ -351,4 +351,123 @@ class BuildingReportsTest < ApplicationSystemTestCase
     sleep 0.6
     grew_through_the_middle "the list vanished in one frame"
   end
+
+  # On a phone the answer to a press takes as long as the connection does, and
+  # until it landed the whole builder sat dimmed with nothing changed: half a
+  # second of looking frozen. A preset is the whole state its link leads to, so
+  # the card lights at the press and the answer only confirms it. These hold the
+  # answer back for two and a half seconds and look at the screen while it is
+  # still on its way.
+  teardown { slow_connection(latency: 0) }
+
+  test "a preset lights at the press, and the builder is not dimmed while it waits" do
+    visit reports_path
+    slow_connection
+
+    click_on "For me"
+    seen = builder_now
+
+    assert_equal [ "For me" ], seen["lit"]
+    assert_equal "true", seen["busy"], "the answer had already come back, so this proved nothing"
+    assert_equal "1", seen["opacity"], "the builder was dimmed for a press the screen had answered"
+    assert_selector ".preset--on .preset__title", text: "For me", wait: 8
+    assert_no_selector "turbo-frame[aria-busy]", wait: 8
+    assert_selector ".preset--on .preset__title", text: "For me"
+  end
+
+  # Each preset is the whole state it leads to, so presses that overlap cannot
+  # lose one another: the last is the one that stays. The page starts on the
+  # clinic card, so ending on "For me" is not where it began.
+  test "the last of several quick presses is the one that stays" do
+    visit reports_path
+    slow_connection
+
+    click_on "For me"
+    click_on "For my clinic"
+    click_on "For me"
+
+    assert_equal [ "For me" ], builder_now["lit"]
+    assert_no_selector "turbo-frame[data-awaiting]", wait: 12
+    assert_selector ".preset--on .preset__title", text: "For me"
+  end
+
+  # Make report sends what the page last had from the server. Pressed in the gap
+  # after a preset, it would make the report from a moment ago while the screen
+  # shows the one after, so it steps back for the wait.
+  test "Make report does not answer while a preset waits for the server" do
+    visit reports_path
+    slow_connection
+
+    click_on "For me"
+    during = make_report_pointer_events
+
+    assert_equal "none", during
+    assert_no_selector "turbo-frame[data-awaiting]", wait: 10
+    assert_equal "auto", make_report_pointer_events
+  end
+
+  test "a preset and Make report pressed together make the report on screen" do
+    visit reports_path
+    slow_connection(latency: 1200)
+
+    click_on "For me"
+    # Held back until the screen has caught up, so this is the "For me" report
+    # rather than the clinic one the page was still holding.
+    using_wait_time(10) { click_on "Make report" }
+
+    assert_text "My full record", wait: 10
+    assert_no_text "Date of birth"
+  end
+
+  test "a press whose answer never comes is put back" do
+    visit reports_path
+    # What the cards looked like when the request went out: after the press drew
+    # its answer, before the connection failed.
+    page.execute_script(<<~JS)
+      window.__lit = null
+      document.addEventListener("turbo:before-fetch-request", () => {
+        window.__lit = [...document.querySelectorAll(".preset--on .preset__title")].map((n) => n.textContent.trim())
+      }, { capture: true, once: true })
+    JS
+    slow_connection(offline: true)
+
+    click_on "For me"
+
+    assert_selector ".preset--on .preset__title", text: "For my clinic", wait: 8
+    assert_equal [ "For me" ], page.evaluate_script("window.__lit"), "the press never drew its answer"
+    assert_no_selector "turbo-frame[aria-busy]", wait: 8
+    assert_no_selector "turbo-frame[data-awaiting]"
+    assert_equal "auto", make_report_pointer_events
+  end
+
+  # Chrome's own network throttle, so a request takes as long as it would on a
+  # phone without the test sleeping to pretend. Put back after every test: the
+  # browser is shared.
+  def slow_connection(latency: 2500, offline: false)
+    page.driver.browser.execute_cdp("Network.enable")
+    page.driver.browser.execute_cdp("Network.emulateNetworkConditions",
+                                    offline: offline, latency: latency,
+                                    downloadThroughput: -1, uploadThroughput: -1)
+  end
+
+  # How the builder looks right now: which cards are lit, whether its frame is
+  # waiting on the network, and how dim it is.
+  def builder_now
+    page.evaluate_script(<<~JS)
+      (() => {
+        const frame = document.getElementById("report_builder")
+        return {
+          lit: [...document.querySelectorAll(".preset--on .preset__title")].map((n) => n.textContent.trim()),
+          busy: frame.getAttribute("aria-busy"),
+          opacity: getComputedStyle(frame).opacity
+        }
+      })()
+    JS
+  end
+
+  def make_report_pointer_events
+    page.evaluate_script(
+      "getComputedStyle(document.querySelector('form input[type=submit]')).pointerEvents"
+    )
+  end
 end

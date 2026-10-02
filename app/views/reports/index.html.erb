@@ -35,9 +35,16 @@
           <% end %>
         </div>
 
+        <%# A preset lights at the press (`accordion`, §7.3): over a phone's
+            connection the answer takes a moment, and a card that waited for it
+            left the screen looking frozen. Only the presets, because each link
+            is the whole state it leads to. A switch is "what is on screen, plus
+            this one", so pressed twice before the first answer it would lose
+            the first. %>
         <div class="preset-grid">
           <%= link_to reports_path(builder_params(sections: Report::PRESETS["clinic"])),
-                class: class_names("preset", "preset--on" => @preset == "clinic") do %>
+                class: class_names("preset", "preset--on" => @preset == "clinic"),
+                data: { accordion_picks: "preset--on" } do %>
             <span class="preset__title">For my clinic</span>
             <span class="preset__note">
               My details up front, only the graphs clinicians actually ask for, and my
@@ -46,7 +53,8 @@
           <% end %>
 
           <%= link_to reports_path(builder_params(sections: Report::PRESETS["me"])),
-                class: class_names("preset", "preset--on" => @preset == "me") do %>
+                class: class_names("preset", "preset--on" => @preset == "me"),
+                data: { accordion_picks: "preset--on" } do %>
             <span class="preset__title">For me</span>
             <span class="preset__note">
               Every chart, plus each day on its own page. Just the numbers.

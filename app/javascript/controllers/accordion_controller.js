@@ -59,14 +59,28 @@ const AHEAD = "is-ahead"
 //
 // `data-accordion-opens` is the other half, for a panel cheap enough to be in
 // the page while it is shut (a run's, §8.4.3): it is there `hidden`, the press
-// unfolds it at once, and the visit carries on behind it. By the time the
+// unfolds it at once, and the visit behind it carries on. By the time the
 // swap lands the panel is already open, so it is the same key and nothing
 // grows twice.
+//
+// And a press whose answer is already known is answered where it was pressed:
+// `data-accordion-picks` lights the card you touched and lets go of the one
+// that was lit. The report builder's two presets are this. On a phone the visit
+// behind a press takes as long as the connection does, and until it landed the
+// whole builder sat dimmed with nothing changed — half a second of looking
+// frozen. The swap then draws what the server says in place of what was drawn
+// here, and a visit that never answers puts the press back.
+//
+// Only for a link that is the whole state it leads to. A switch is "what is on
+// screen, plus this one change", so answered early and pressed again before the
+// first answer, the second would be built from a page that did not have the
+// first, and lose it.
 export default class extends Controller {
   connect() {
+    this.undos = []
     this.intercept = (event) => this.take(event)
-    this.watchPress = (event) => { this.mayClose(event); this.mayOpen(event) }
-    this.fail = () => { this.settled(); this.element.classList.remove(AHEAD) }
+    this.watchPress = (event) => { this.mayClose(event); this.mayOpen(event); this.mayAnswer(event) }
+    this.fail = () => { this.settled(); this.element.classList.remove(AHEAD); this.putBack() }
     this.element.addEventListener("turbo:before-frame-render", this.intercept)
     this.element.addEventListener("click", this.watchPress)
     this.element.addEventListener("turbo:fetch-request-error", this.fail)
@@ -78,6 +92,8 @@ export default class extends Controller {
     this.element.removeEventListener("click", this.watchPress)
     this.element.removeEventListener("turbo:fetch-request-error", this.fail)
     this.element.removeEventListener("turbo:frame-missing", this.fail)
+    this.undos = []
+    delete this.element.dataset.awaiting
     this.settled()
   }
 
@@ -96,6 +112,10 @@ export default class extends Controller {
       await this.closing?.finished?.catch(() => {})
       await this.opening?.finished?.catch(() => {})
       this.element.classList.remove(AHEAD)
+      // What the server drew is about to replace what a press drew here, so
+      // there is nothing left to put back and nothing left to wait for.
+      this.undos = []
+      delete this.element.dataset.awaiting
       const before = this.keys()
       const from = this.element.getBoundingClientRect().height
       await render(currentFrame, newFrame)
@@ -134,6 +154,7 @@ export default class extends Controller {
   // the visit behind the press takes as long as the connection does). If the
   // answer is slow enough that it is worth saying so, it dims after all.
   keepBright() {
+    clearTimeout(this.brightTimer)
     this.element.classList.add(AHEAD)
     this.brightTimer = setTimeout(() => this.element.classList.remove(AHEAD), DIM_AFTER_MS)
   }
@@ -162,6 +183,42 @@ export default class extends Controller {
       unfold(panel)
       if (this.folding === panel) this.folding = null
     }, () => {})
+  }
+
+  // A card to light, for a press that is a link whose answer is already in its
+  // own address. `data-accordion-picks` names the class that marks the chosen
+  // one; the others are the pressed card's siblings carrying the same attribute.
+  mayAnswer(event) {
+    const press = event.target.closest?.("[data-accordion-picks]")
+    if (!press) return
+
+    const name = press.dataset.accordionPicks
+    const group = [ ...press.parentElement.children ].filter((card) => card.dataset.accordionPicks === name)
+    const before = group.map((card) => [ card, card.classList.contains(name) ])
+
+    group.forEach((card) => card.classList.toggle(name, card === press))
+    this.answered(() => before.forEach(([ card, had ]) => card.classList.toggle(name, had)))
+  }
+
+  // The screen has answered the press, so the frame is not dimmed to say
+  // "wait" about it; and what the press changed is remembered in case the
+  // visit behind it never comes back. `data-awaiting` is on the frame until
+  // the swap lands or the visit fails: what the page's own forms would send is
+  // still what the server last said, and the stylesheet holds them back for
+  // that long. Turbo's `aria-busy` is not that signal — two presses in a row
+  // overlap, and the first one finishing clears it under the second.
+  answered(undo) {
+    this.undos.push(undo)
+    this.element.dataset.awaiting = ""
+    this.keepBright()
+  }
+
+  // The visit failed: the page goes back to what the server last said.
+  putBack() {
+    const undos = this.undos.reverse()
+    this.undos = []
+    delete this.element.dataset.awaiting
+    undos.forEach((undo) => undo())
   }
 
   // Every panel that is open, by name and in the order they are drawn.

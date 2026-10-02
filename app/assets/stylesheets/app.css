@@ -38,6 +38,15 @@ turbo-frame[aria-busy="true"]{opacity:.55}
    panel unfolds at once and the visit behind it confirms it (`accordion`).
    Dimming then would say "wait" about something that has already happened. */
 turbo-frame.is-ahead[aria-busy="true"]{opacity:1}
+/* The report builder lights a preset where it was pressed, so its frame is not
+   dimmed for the wait. But Make report and a made report's ✕ send what the page
+   last had from the server, not what the press has drawn since: pressed in that
+   gap they would make the report you had a moment ago. So for the length of the
+   wait (`data-awaiting`, set by `accordion`) they step back and do not answer,
+   and the press lands once the screen has caught up (SPEC §8.7). */
+turbo-frame#report_builder[data-awaiting] :is(input[type="submit"], .archive-row__remove){
+  opacity:.55;pointer-events:none;
+}
 
 /* A `<turbo-stream>` that rides inside a frame (SPEC §8.4.3) is a child of
    whichever `stack` it lands in until it has done its work and removed itself
