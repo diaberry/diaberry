@@ -1191,7 +1191,9 @@ class ReadingADayTest < ApplicationSystemTestCase
     resize_to PHONE
     visit day_path(day)
 
-    hover_phone_at(180)
+    # Five past three: a pixel on a 24-hour axis is about four minutes, so
+    # three o'clock exactly lands on either side of it depending on the plot's width.
+    hover_phone_at(185)
 
     assert_selector "[data-day-phone-target=value]", text: "—"
     assert_equal "gap", find("[data-day-phone-target=value]")["data-tone"]
@@ -1248,6 +1250,43 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_equal 1, page.evaluate_script("window.__refreshes")
   end
 
+  # The numbers used to be inside the glucose plot, at its right edge, where the
+  # cursor's line and the trace itself ran through them (late on today the line
+  # for now is a few pixels from that edge, and on any day a finger near the end
+  # of it is). Then they were beside it, which narrowed every plot and left the
+  # right edges ragged. The range is now said in the heading, like the other
+  # plots' values, and the plot carries none.
+  test "on a phone the glucose heading says the range at the right, and the plot has no numbers" do
+    resize_to PHONE
+    visit day_path(@date)
+
+    seen = phone_chart_geometry
+
+    assert_equal "Target 3.9 to 10.0", seen["range_note"]
+    assert_equal 0, seen["glucose_text"], "the glucose plot carries no numbers"
+    seen["headings"].each do |heading|
+      assert_in_delta seen["glucose_box"]["right"], heading["right"], 1,
+                      "a heading's values do not end at the right edge of the boxes"
+    end
+  end
+
+  test "on a phone the plots, the cursor, the lane and the time axis share one right edge" do
+    seed_adjustments
+    resize_to PHONE
+    visit day_path(@date)
+
+    seen = phone_chart_geometry
+    edge = seen["content"]["right"]
+
+    seen["plots"].each do |plot|
+      assert_in_delta edge, plot["box"]["right"], 1, "a box stops short of the card's content"
+      assert_in_delta edge, plot["drawing"]["right"], 1, "a drawing stops short of its box"
+    end
+    assert_in_delta edge, seen["cursor"], 1, "the cursor is not as wide as the plots"
+    assert_in_delta edge, seen["axis"], 1, "the time axis is not as wide as the plots"
+    assert_in_delta edge, seen["lane"], 1, "the adjustments lane is not as wide as the plots"
+  end
+
   private
 
   # Today, up to a few minutes ago.
@@ -1262,5 +1301,31 @@ class ReadingADayTest < ApplicationSystemTestCase
     end
     GlucoseReading.import(rows)
     DayStat.recompute(Current.today, user: @user)
+  end
+
+  # Where the plots' boxes and drawings, the cursor, the lane, the time axis and
+  # the headings' values are, in page pixels. An SVG line has no box Capybara can
+  # use, so this reads them off the page.
+  def phone_chart_geometry
+    page.evaluate_script(<<~JS)
+      (() => {
+        const right = (node) => node.getBoundingClientRect().right
+        const box = (node) => ({ right: right(node) })
+        const glucose = document.querySelector(".phone-plot--glucose")
+        const lane = document.querySelector(".phone-lane")
+        return {
+          content: box(document.querySelector(".day-phone")),
+          glucose_box: box(glucose),
+          glucose_text: glucose.querySelectorAll("text").length,
+          range_note: glucose.closest(".phone-block").querySelector(".phone-head .phone-note").textContent.trim(),
+          headings: [...document.querySelectorAll(".phone-block .phone-head .phone-values")].map(box),
+          plots: [...document.querySelectorAll(".phone-plot")].map((plot) => (
+            { box: box(plot), drawing: box(plot.querySelector(".phone-svg")) })),
+          cursor: right(document.querySelector(".phone-cursor")),
+          axis: right(document.querySelector(".phone-axis")),
+          lane: lane ? right(lane) : null
+        }
+      })()
+    JS
   end
 end

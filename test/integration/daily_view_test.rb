@@ -755,8 +755,11 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     get day_path(@date)
 
     assert_select ".day-phone .phone-plot--glucose circle:not(.phone-ring)", 96
-    assert_select ".day-phone .phone-plot--glucose .phone-guide", 3
-    assert_select ".day-phone .phone-axis-num", text: "10.0"
+    assert_select ".day-phone .phone-plot--glucose .phone-guide", 2
+    # The two lines are the person's own range, and the heading says so. The plot
+    # carries no numbers: the cursor's line and the trace ran through them.
+    assert_select ".day-phone .phone-head .phone-note", text: "Target 3.9 to 10.0"
+    assert_select ".day-phone .phone-plot--glucose text", 0
   end
 
   test "a reading off the scale is a caret on the phone too, and the axis says so" do
@@ -766,7 +769,8 @@ class DailyViewTest < ActionDispatch::IntegrationTest
 
     assert_select ".day-phone .phone-plot--glucose circle:not(.phone-ring)", 1
     assert_select ".day-phone .phone-caret", 2
-    assert_select ".day-phone .phone-axis-num", text: "18+"
+    assert_select ".day-phone .phone-head .phone-note", text: "^ 18+"
+    assert_select ".day-phone .phone-head .phone-note", text: "Target 3.9 to 10.0"
   end
 
   test "today is drawn so far, with the line for now and the ring on the newest reading" do
@@ -878,7 +882,7 @@ class DailyViewTest < ActionDispatch::IntegrationTest
 
     assert_select ".phone-readout__value", text: "126"
     assert_select ".phone-readout__unit", text: "mg/dL"
-    assert_select ".phone-axis-num", text: "180"
+    assert_select ".day-phone .phone-head .phone-note", text: "Target 70 to 180"
   end
 
   test "today names the adjustment running now beside the number" do

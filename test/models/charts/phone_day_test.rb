@@ -193,10 +193,11 @@ class Charts::PhoneDayTest < ActiveSupport::TestCase
     assert_operator subject.y_percent(200), :<, subject.y_percent(100), "higher is further up"
   end
 
-  test "guides sit at the range edges and the very-high line, labelled in the reader's unit" do
+  test "guides sit at the range edges, labelled in the reader's unit" do
     subject = phone
 
-    assert_equal [ "3.9", "10.0", "13.9" ], subject.guides.map(&:label)
+    assert_equal [ "3.9", "10.0" ], subject.guides.map(&:label), "the person's own two lines; very high is fixed and has none"
+    assert_equal "3.9 to 10.0", subject.range_label, "said in the heading, since the plot carries no numbers"
     assert_equal subject.y_percent(LOW), subject.guides.first.y
     assert_equal subject.y_percent(HIGH), subject.band_top
     assert_in_delta subject.y_percent(LOW) - subject.y_percent(HIGH), subject.band_height, 0.01

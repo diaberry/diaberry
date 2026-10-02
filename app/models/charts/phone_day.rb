@@ -146,9 +146,19 @@ module Charts
       (Y_TOP + (DayTrace::V_MAX_MGDL - clamped) / (DayTrace::V_MAX_MGDL - DayTrace::V_MIN_MGDL) * Y_SPAN).round(2)
     end
 
+    # The person's own two lines. Very high (13.9) is a fixed threshold they
+    # cannot change, and very low has no line either, so neither is drawn here;
+    # the desktop's chart keeps all three. The plot carries no numbers: the cursor
+    # and the trace ran through them, so what the lines are is said in the
+    # heading (`range_label`).
     def guides
-      trace.guide_values.map { Guide.new(y: y_percent(it), label: Glucose::Units.format(it, units: trace.units)) }
+      [ trace.low, trace.high ].map { Guide.new(y: y_percent(it), label: Glucose::Units.format(it, units: trace.units)) }
     end
+
+    # The two lines in words, for the Glucose heading: "3.9 to 10.0", in the
+    # reader's unit. "to" is how the app writes a range elsewhere ("19 Sep to
+    # 2 Oct").
+    def range_label = guides.map(&:label).join(" to ")
 
     # The white target band: one rectangle, the person's own range (SPEC §8.3.5).
     def band_top = y_percent(trace.high)

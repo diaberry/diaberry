@@ -2375,7 +2375,6 @@ button.phone-chip{cursor:pointer}
 .phone-band{fill:var(--white)}
 .phone-grid{stroke:var(--border-hairline);stroke-width:1}
 .phone-guide{stroke:var(--green-200);stroke-width:1;stroke-dasharray:2 4}
-.phone-axis-num{font-size:12px;fill:var(--ink-400);text-anchor:end}
 .phone-caret{font-size:12px;font-weight:var(--fw-bold);text-anchor:middle}
 .phone-ring{fill:var(--surface-card);stroke-width:2}
 .phone-iob{fill:none;stroke:var(--blue-500);stroke-width:2;stroke-linejoin:round}
