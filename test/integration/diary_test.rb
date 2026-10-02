@@ -158,6 +158,16 @@ class DiaryTest < ActionDispatch::IntegrationTest
     assert_select ".calendar-phone circle.ring--target"
   end
 
+  # Drawn by the server so a cold load plays from the first paint; the
+  # controller takes it away again when a grid replaces another (SPEC §8.2).
+  test "the phone grid is drawn arriving, with the controller that decides when it plays" do
+    seed_day(Current.today - 1, Array.new(10) { 120 })
+
+    get diary_path
+
+    assert_select ".calendar-phone.is-arriving[data-controller~='diary-arrive']"
+  end
+
   test "the phone detail card follows the tapped day" do
     date = Current.today - 3
     seed_day(date, Array.new(10) { 120 }, bolus: 4.5)

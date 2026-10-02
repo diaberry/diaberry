@@ -102,6 +102,153 @@ class DiaryCalendarTest < ApplicationSystemTestCase
     assert_selector ".day-detail a", text: "Open this day"
   end
 
+  # The phone's arrival (SPEC §8.2 item 5). What a test can hold still is which
+  # animation each piece is *given*: it is read off the computed style, which
+  # keeps its name after the animation has finished, where `getAnimations()`
+  # would be empty by the time the page had loaded.
+  # The newest day is chosen when none is asked for, so a chosen ring is on the
+  # page before anything is tapped and waiting for one would read the page that
+  # is being left. The first ring is the oldest day, which is not that one: the
+  # tap has landed when *it* is the chosen ring.
+  def tap_first_ring
+    ring = all(".calendar-phone .day-dot").first
+    id = ring[:id]
+    ring.click
+    assert_selector "##{id}[aria-current=true]"
+  end
+
+  def arrival
+    page.evaluate_script(<<~JS)
+      (() => {
+        const grid = document.querySelector(".calendar-phone")
+        const name = (selector) => {
+          const el = document.querySelector(selector)
+          return el && getComputedStyle(el).animationName
+        }
+        return {
+          arriving: grid.classList.contains("is-arriving"),
+          dot: name(".calendar-phone .day-dot"),
+          ring: name(".calendar-phone .day-dot__ring [class*='ring--']"),
+          card: name(".calendar-phone .day-detail")
+        }
+      })()
+    JS
+  end
+
+  test "the phone grid arrives with a ripple, each ring drawing its arc, and the card last" do
+    resize_to PHONE
+    visit diary_path
+
+    assert_equal({ "arriving" => true, "dot" => "om-rise", "ring" => "ring-draw", "card" => "om-rise" }, arrival)
+  end
+
+  test "a ring is drawn from nothing up to its share of the day" do
+    resize_to PHONE
+    visit diary_path
+    assert_selector ".calendar-phone .ring--target"
+
+    # Played again and stopped part of the way, since a real one is over before
+    # the page has finished loading.
+    drawn = page.evaluate_script(<<~JS)
+      (() => {
+        const grid = document.querySelector(".calendar-phone")
+        grid.classList.remove("is-arriving"); void grid.offsetWidth; grid.classList.add("is-arriving")
+        const ring = document.querySelector(".calendar-phone .ring--target")
+        const animation = ring.getAnimations().find((a) => a.animationName === "ring-draw")
+        animation.pause()
+        animation.currentTime = animation.effect.getComputedTiming().delay + 150
+        return [ parseFloat(getComputedStyle(ring).strokeDasharray),
+                 parseFloat(ring.getAttribute("stroke-dasharray")) ]
+      })()
+    JS
+
+    partway, whole = drawn
+    assert_operator whole, :>, 0
+    assert_operator partway, :>, 0
+    assert_operator partway, :<, whole, "the arc is on its way, not drawn already: #{drawn}"
+  end
+
+  # Every tap on a ring is a whole-page visit to the Diary with that day chosen,
+  # and a CSS animation plays for everything a new page draws. Without
+  # `diary-arrive` the grid would ripple and redraw under every finger.
+  test "tapping a ring does not play the arrival again" do
+    resize_to PHONE
+    visit diary_path
+    assert arrival["arriving"]
+
+    tap_first_ring
+
+    assert_equal({ "arriving" => false, "dot" => "none", "ring" => "none", "card" => "none" }, arrival)
+  end
+
+  test "stepping to another window does not play it either" do
+    resize_to PHONE
+    visit diary_path
+    assert arrival["arriving"]
+
+    window = find(".period__label").text
+    find("a[rel=prev]").click
+
+    assert_no_selector ".period__label", text: window
+    assert_selector ".calendar-phone .day-dot", minimum: 7
+    assert_equal false, arrival["arriving"]
+  end
+
+  test "coming back to the Diary plays it, from a day's own arrow and from Back" do
+    resize_to PHONE
+    visit diary_path
+    tap_first_ring
+    assert_equal false, arrival["arriving"]
+
+    click_on "Open this day"
+    assert_selector ".day-bar__pill", text: "Diary"
+    find(".day-bar__pill", text: "Diary").click
+
+    assert_selector ".calendar-phone"
+    assert_equal({ "arriving" => true, "dot" => "om-rise", "ring" => "ring-draw", "card" => "om-rise" }, arrival)
+
+    # And the way an iPhone does it: the edge swipe, which is the browser's Back
+    # and hands Turbo the page it stored when it was last here.
+    tap_first_ring
+    click_on "Open this day"
+    assert_selector ".day-bar__pill", text: "Diary"
+    page.go_back
+
+    assert_selector ".calendar-phone"
+    assert_equal true, arrival["arriving"]
+  end
+
+  # Turbo stores a snapshot of the page it is leaving, to show at once if the
+  # person comes back. Stored with the class, a tap on a ring whose page was
+  # visited before would show that snapshot and play the arrival on it.
+  test "the page Turbo keeps for Back is stored without the arrival" do
+    resize_to PHONE
+    visit diary_path
+    assert arrival["arriving"]
+
+    page.execute_script("document.dispatchEvent(new Event('turbo:before-cache'))")
+
+    assert_equal false, arrival["arriving"]
+  end
+
+  # The diary refreshes itself every minute by morphing the page in place. The
+  # server's HTML says `is-arriving`; a grid that had been told to keep still
+  # must not be handed it back, or the minute's refresh would play the arrival.
+  test "the minute's refresh does not play it on a grid that was told to keep still" do
+    resize_to PHONE
+    visit diary_path
+    tap_first_ring
+    assert_equal false, arrival["arriving"]
+
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:morph", () => document.documentElement.dataset.morphed = "yes", { once: true })
+      Turbo.session.refresh(location.href)
+    JS
+    assert_selector "html[data-morphed=yes]"
+
+    assert_equal false, arrival["arriving"]
+  end
+
   test "a tagged day is marked on both layouts" do
     resize_to DESKTOP
     visit diary_path

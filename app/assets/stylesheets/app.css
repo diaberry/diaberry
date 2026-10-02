@@ -1230,7 +1230,8 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .card__body{padding-top:18px}
 /* Arriving on a tab: the design rises its views in over .28s, which is what
    keeps moving between them from feeling like four separate pages. The diary is
-   not in this — its cells rise one by one instead. */
+   not in this — its cells rise one by one instead, and on a phone its rings do
+   (the end of the calendar section below). */
 .view-rise{animation:om-rise .28s var(--ease-out) both}
 
 /* Whatever is travelling between its own height and nothing, for as long as it
@@ -1353,6 +1354,35 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .calendar > .day-cell:nth-child(41){animation-delay:364ms}
 .calendar > .day-cell:nth-child(42){animation-delay:364ms}
 .calendar > .day-cell:nth-child(43){animation-delay:364ms}
+
+/* The phone's arrival (SPEC §8.2 item 5): the same ripple as the cells above,
+   a row at a time, each ring drawing its arc from nothing, and the card under
+   them last. Only while the grid says it is arriving, which `diary-arrive`
+   decides: a tap on a ring builds the page again, and without that every tap
+   would ripple the whole grid under the finger.
+   `backwards`, never `both`: a held final keyframe of `transform:none` would
+   outrank the ring's pressed state (`.day-dot:active`), and a ring that cannot
+   be pressed is the one thing this grid is for.
+   The ring has only a `from`. The dash it ends on is the one drawn on the
+   element, its share of the day in range, so one keyframe serves them all. The
+   gap is 999 rather than the circumference so the dash cannot wrap the circle
+   on the way. Grid children 1 to 7 are the weekday headings; rows of seven
+   start at the eighth, and a long window stops rippling after the sixth row. */
+@keyframes ring-draw{from{stroke-dasharray:0 999}}
+.calendar-phone.is-arriving .calendar-phone__grid > :nth-child(n+15){--arrive:45ms}
+.calendar-phone.is-arriving .calendar-phone__grid > :nth-child(n+22){--arrive:90ms}
+.calendar-phone.is-arriving .calendar-phone__grid > :nth-child(n+29){--arrive:135ms}
+.calendar-phone.is-arriving .calendar-phone__grid > :nth-child(n+36){--arrive:180ms}
+.calendar-phone.is-arriving .calendar-phone__grid > :nth-child(n+43){--arrive:225ms}
+.calendar-phone.is-arriving .day-dot{
+  animation:om-rise .3s var(--ease-out) var(--arrive,0ms) backwards;
+}
+.calendar-phone.is-arriving .day-dot__ring [class*="ring--"]{
+  animation:ring-draw .6s var(--ease-out) calc(var(--arrive,0ms) + 90ms) backwards;
+}
+.calendar-phone.is-arriving .day-detail{
+  animation:om-rise .3s var(--ease-out) .2s backwards;
+}
 .dot--in-range{background:var(--green-500)}
 .dot--low{background:var(--coral-500)}
 .dot--high{background:var(--violet-400)}

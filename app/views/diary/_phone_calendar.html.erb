@@ -1,5 +1,10 @@
-<%# The phone grid (<700px): a ring per day, then the detail card. %>
-<div class="calendar-phone">
+<%# The phone grid (<700px): a ring per day, then the detail card. It arrives the
+    way the desktop's squares do, rippling in with each ring drawing its arc, and
+    `diary-arrive` takes that away again whenever this grid is replacing another:
+    a tap on a ring, a step to another window (SPEC §8.2 item 5). %>
+<div class="calendar-phone is-arriving" data-controller="diary-arrive"
+     data-action="turbo:before-cache@document->diary-arrive#forget
+                  turbo:before-morph-attribute->diary-arrive#keepClass">
   <div class="calendar-phone__grid">
     <% calendar.weekday_headings.each do |heading| %>
       <span class="calendar-phone__head"><%= heading %></span>
