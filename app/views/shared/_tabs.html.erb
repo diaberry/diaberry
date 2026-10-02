@@ -7,9 +7,12 @@
 
     Therapy is skipped when no AID app is known — Sidecar mode, where Diaberry
     never learns what is behind the Nightscout it reads, so there is nothing
-    honest to keep a settings sheet of (SPEC §7.2, §8.11). %>
+    honest to keep a settings sheet of (SPEC §7.2, §8.11).
+
+    On a phone the strip scrolls sideways and each page draws it afresh, so
+    `tab-strip` scrolls the tab you are on back into view. %>
 <div class="tabs-wrap" data-print="hide">
-  <div class="tabs-scroll">
+  <div class="tabs-scroll" data-controller="tab-strip">
     <div class="tabs-inner">
       <nav class="tabs" aria-label="Sections">
         <% Diaberry::TABS.each do |tab| %>
