@@ -113,7 +113,9 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     get therapy_path
 
-    assert_equal [ "Devices", "Therapy Settings", "Dosing and algorithm", "Presets" ],
+    # Loop's Settings screen opens on Closed Loop and Dosing Strategy, then
+    # Configuration, then the pump and CGM.
+    assert_equal [ "Dosing and algorithm", "Therapy Settings", "Devices", "Presets" ],
                  css_select(".th-section__name").map(&:text)
   end
 
@@ -703,6 +705,86 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     patch therapy_setting_path(key: key), params: { value: "7.0" }
     assert_equal({ "on" => false, "val" => 126 }, Therapy::Sheet.current.setting(key).data)
+  end
+
+  # The numbers a Loop phone holds, which the sheet used to round: a pod gives
+  # 0.05 U, a Minimed 523 gives 0.025 U/hr under 1, a carb ratio has a tenth.
+  test "a Loop user can write down the numbers Loop's own pickers give" do
+    sign_in_running("loop")
+
+    patch therapy_setting_path(key: "therapy/maxbolus"), params: { value: "7.5", section: "therapy" }
+    patch therapy_setting_path(key: "therapy/maxbasal"), params: { value: "3.35", section: "therapy" }
+    patch therapy_setting_path(key: "therapy/cr"),
+          params: { steps: [ { t: "00:00", v: "12.3" } ], section: "therapy" }
+    patch therapy_setting_path(key: "therapy/basal"),
+          params: { steps: [ { t: "00:00", v: "0.825" }, { t: "06:00", v: "6.5" } ],
+                    section: "therapy" }
+
+    sheet = Therapy::Sheet.current
+    assert_equal [ 7.5, 3.35, [ { "t" => "00:00", "v" => 12.3 } ] ],
+                 [ sheet.setting("therapy/maxbolus").data, sheet.setting("therapy/maxbasal").data,
+                   sheet.setting("therapy/cr").data ]
+
+    get therapy_path(section: "therapy")
+    assert_equal "7.5 U", row_values["Maximum Bolus"]
+    assert_equal "3.35 U/hr", row_values["Maximum Basal Rate"]
+    assert_equal "12.3 g/U", row_values["Carb Ratios"]
+    assert_equal "2 segments", row_values["Basal Rates"]
+    get therapy_path(section: "therapy", open: "therapy/basal")
+    assert_select ".th-sched__value[step='0.025'][min='0'][max='30'][value='0.825']"
+
+    get therapy_path(section: "therapy", open: "therapy/maxbolus")
+    assert_select ".th-step__input[value=?][step='0.05'][min='0.05'][max='30']", "7.5"
+    assert_select ".th-step__unit", text: "U"
+  end
+
+  test "Loop's Therapy Settings open in the phone's order, without the rows a stock phone lacks" do
+    sign_in_running("loop")
+
+    get therapy_path(section: "therapy")
+
+    assert_equal [ "Glucose Safety Limit", "Correction Range", "Pre-Meal Range", "Carb Ratios",
+                   "Basal Rates", "Maximum Basal Rate", "Maximum Bolus", "Insulin Sensitivities" ],
+                 css_select(".th-row .th-row__name").map { it.text.strip }
+    # Onboarding lets Pre-Meal Range go unset, so it starts Off and is not blank.
+    assert_equal "Off", row_values["Pre-Meal Range"]
+    assert_equal "—", row_values["Carb Ratios"]
+  end
+
+  test "a Loop preset's target range is a low and a high, and its duration is a switch and a length" do
+    sign_in_running("loop")
+    add_preset(kind: "preset", name: "Sleep")
+    preset = Therapy::Sheet.current.presets.sole
+    target = preset.setting_key("tgt")
+    data = ->(id) { Therapy::Sheet.current.setting(preset.setting_key(id)).data }
+    fold = "preset-#{preset.id}"
+
+    get therapy_path(section: "adjust", fold: fold, open: target)
+    assert_select ".th-open__pair .th-step__input[name=value]", 1
+    assert_select ".th-open__pair .th-step__input[name=high]", 1
+
+    patch therapy_setting_path(key: target), params: { value: "7.8", high: "8.9", on: "1", section: "adjust" }
+    assert_equal({ "on" => true, "val" => [ 141, 160 ] }, data.("tgt"))
+
+    # The low cannot be above the high.
+    patch therapy_setting_path(key: target), params: { value: "9.5", high: "8.9", on: "1", section: "adjust" }
+    assert_equal({ "on" => true, "val" => [ 141, 160 ] }, data.("tgt"))
+
+    get therapy_path(section: "adjust", fold: fold)
+    assert_equal "On · 7.8–8.9 mmol/L", row_values["Target Range"]
+    assert_equal "100%", row_values["Overall Insulin Needs"]
+
+    # A new preset runs for an hour, as Loop's does; the length hides when the
+    # preset runs indefinitely, and keeps what it held.
+    assert_equal [ 60, false ], [ data.("dur"), data.("indef") ]
+    assert_equal "1 h", row_values["Duration"]
+    patch therapy_setting_path(key: preset.setting_key("dur")), params: { value: "45", section: "adjust" }
+    assert_equal 45, data.("dur")
+    patch therapy_setting_path(key: preset.setting_key("indef")), params: { value: "1", section: "adjust" }
+    get therapy_path(section: "adjust", fold: fold)
+    assert_not_includes row_values.keys, "Duration"
+    assert_equal "On", row_values["Enable Indefinitely"]
+    assert_equal 45, data.("dur")
   end
 
   test "a setting nobody has heard of is not found" do
@@ -1722,7 +1804,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     # The row counts include the six that AndroidAPS's three shipped temp
     # targets bring with them; the gate counts class-one rows and is untouched.
-    { "trio" => [ 12, 64 ], "loop" => [ 13, 17 ], "androidaps" => [ 13, 54 ] }
+    { "trio" => [ 12, 64 ], "loop" => [ 10, 15 ], "androidaps" => [ 13, 54 ] }
       .each do |app, (gate, rows)|
       @user.update!(aid_app: app)
       label = User::AID_LABELS.fetch(app)
@@ -2089,7 +2171,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     get therapy_path
     assert_select ".page-title", text: "How my Loop is set up right now"
     assert_select ".th-section", 4
-    assert_select ".th-start__task", text: /Fill in the blank 13 fields/
+    assert_select ".th-start__task", text: /Fill in the blank 10 fields/
     # The new sheet's log is written but not shown: it has not started.
     assert_select ".th-log", 0
 

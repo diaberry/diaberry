@@ -43,7 +43,8 @@ module Therapy
     # and the stored one is worked out from it.
     def initialize(id:, name:, type:, section:, unit: "", dec: 0, step: 1,
                    min: nil, max: nil, options: nil, default: NO_DEFAULT,
-                   child: false, range: false, scale: 1, hm: false, closed: false, shown_when: {})
+                   child: false, range: false, scale: 1, hm: false, closed: false, trim: false,
+                   shown_when: {})
       raise ArgumentError, "#{type} is not a row type" unless TYPES.include?(type.to_s)
 
       @id = id.to_s
@@ -62,6 +63,7 @@ module Therapy
       @scale = scale
       @hm = hm
       @closed = closed
+      @trim = trim
       @shown_when = shown_when.to_h { |id, wanted| [ id.to_s, wanted ] }.freeze
       freeze
     end
@@ -80,7 +82,8 @@ module Therapy
     def child? = @child
 
     # A schedule whose value is a low–high pair rather than one number: Loop's
-    # Correction Range and AndroidAPS's Target (SPEC §8.11.1).
+    # Correction Range and AndroidAPS's Target (SPEC §8.11.1). On a `boolnum`
+    # the number under the switch is that pair: a Loop preset's Target Range.
     def range? = @range
 
     def schedule? = type == "sched"
@@ -100,6 +103,11 @@ module Therapy
     attr_reader :shown_when
 
     def conditional? = shown_when.any?
+
+    # A number the phone prints with only the places it needs: Loop's `1 U/hr`,
+    # `0.85 U/hr`, `12.3 g/U`, where Trio prints every place it has. `dec` is
+    # then the most places a value may carry, not the number always shown.
+    def trim? = @trim
 
     # An enum whose choices are the app's own list, so there is no `Other…`:
     # "Also Inversely Change" has four answers and nobody's fifth.

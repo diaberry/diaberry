@@ -42,7 +42,7 @@ class Therapy::SheetTest < ActiveSupport::TestCase
 
     assert_equal 3, Therapy::Sheet.count
     # AndroidAPS's 48 rows plus the six of the three temp targets it ships.
-    assert_equal [ 64, 17, 54 ],
+    assert_equal [ 64, 15, 54 ],
                  User::AID_APPS.map { Therapy::Sheet.find_by!(aid_app: it).settings.count }
 
     duplicate = Therapy::Sheet.new(aid_app: "trio")
@@ -115,7 +115,7 @@ class Therapy::SheetTest < ActiveSupport::TestCase
     loop_sheet = Therapy::Sheet.switch!(from: "trio", to: "loop")
 
     assert_equal "loop", loop_sheet.aid_app
-    assert_equal 17, loop_sheet.settings.count
+    assert_equal 15, loop_sheet.settings.count
     assert_not loop_sheet.started?, "a fresh sheet starts where every sheet starts"
 
     # The old one is exactly as it was.

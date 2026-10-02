@@ -149,7 +149,17 @@ module Therapy
 
       def figure(row, value, units)
         return hours_minutes(value) if row.hm?
-        "%.#{row.dec_for(units)}f" % value.to_f
+        fixed(row, value.to_f, units)
+      end
+
+      # The number to the row's places — or, on a `trim` row, to as many of
+      # them as it needs: Loop prints `1 U/hr` and `0.85 U/hr` where Trio's
+      # basal reads `1.00` and `0.85`.
+      def fixed(row, number, units)
+        text = "%.#{row.dec_for(units)}f" % number
+        return text unless row.trim? && text.include?(".")
+
+        text.sub(/0+\z/, "").sub(/\.\z/, "")
       end
       def amount(row, value, units) = with_unit(figure(row, value, units), row, units)
 
@@ -171,7 +181,7 @@ module Therapy
         return "" if value.nil?
         return Glucose::Units.format(value.to_f, units: units) if row.glucose?
         return hours_minutes(value) if row.hm?
-        "%.#{row.dec_for(units)}f" % row.shown(value).to_f
+        fixed(row, row.shown(value).to_f, units)
       end
 
       # `1 h 30 m`, `45 m`, `2 h` — how Trio writes a length of time.
@@ -207,7 +217,9 @@ module Therapy
 
         amount = value.is_a?(Hash) ? value["val"] : nil
         return "On" if amount.nil?
-        "On · #{with_unit(number(row, amount, units), row, units)}"
+
+        shown = row.range? ? pair(row, amount, units) : number(row, amount, units)
+        "On · #{with_unit(shown, row, units)}"
       end
 
       # The collapsed row: the span the day covers and how many segments it

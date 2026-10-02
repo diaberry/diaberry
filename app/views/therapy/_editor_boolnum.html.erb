@@ -1,5 +1,6 @@
 <%# A toggle, and the number under it only when it is on — which is CSS, not
-    JavaScript: the stepper is a sibling of the checkbox. %>
+    JavaScript: the stepper is a sibling of the checkbox. On a range row the
+    number is a low and a high, as it is on Loop's preset: Target Range. %>
 <% data = line.setting&.data %>
 <% on = data.is_a?(Hash) ? !!data["on"] : false %>
 <% amount = data.is_a?(Hash) ? data["val"] : nil %>
@@ -14,8 +15,21 @@
     </span>
   </div>
   <div class="th-open__revealed">
-    <%= render "therapy/stepper", row: row, page: page, name: "value",
-          value: (amount && Therapy::Value.segment(row, amount, units: page.units,
-                                                   with_unit: false)) %>
+    <% if row.range? %>
+      <% low, high = Array(amount) %>
+      <div class="th-open__pair">
+        <%= render "therapy/stepper", row: row, page: page, name: "value",
+              label: "#{row.name}, from",
+              value: (Glucose::Units.format(low, units: page.units) if low) %>
+        <span class="th-open__to">to</span>
+        <%= render "therapy/stepper", row: row, page: page, name: "high",
+              label: "#{row.name}, to",
+              value: (Glucose::Units.format(high, units: page.units) if high) %>
+      </div>
+    <% else %>
+      <%= render "therapy/stepper", row: row, page: page, name: "value",
+            value: (amount && Therapy::Value.segment(row, amount, units: page.units,
+                                                     with_unit: false)) %>
+    <% end %>
   </div>
 </div>

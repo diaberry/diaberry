@@ -33,7 +33,9 @@ class Therapy::TreeTest < ActiveSupport::TestCase
 
     assert_equal %w[Devices Therapy Algorithm Features Adjustments],
                  tree("trio").sections.map(&:name)
-    assert_equal [ "Devices", "Therapy Settings", "Dosing and algorithm", "Presets" ],
+    # Loop's Settings screen opens on Closed Loop and Dosing Strategy, then
+    # Configuration, then the pump and CGM.
+    assert_equal [ "Dosing and algorithm", "Therapy Settings", "Devices", "Presets" ],
                  tree("loop").sections.map(&:name)
     assert_equal [ "Devices", "Profile", "Loop and safety", "OpenAPS SMB", "Absorption",
                    "Temp Target presets" ],
@@ -64,7 +66,7 @@ class Therapy::TreeTest < ActiveSupport::TestCase
   # point, and a starting point with holes in it is not one (Therapy.md §8).
   test "the first run gates on the rows each app ships no default for" do
     assert_equal 12, tree("trio").class_one_rows.length
-    assert_equal 13, tree("loop").class_one_rows.length
+    assert_equal 10, tree("loop").class_one_rows.length
     assert_equal 13, tree("androidaps").class_one_rows.length
   end
 
@@ -76,14 +78,16 @@ class Therapy::TreeTest < ActiveSupport::TestCase
   end
 
   # Loop is the extreme case: its onboarding walks the user through every
-  # therapy value, so not one of the ten is a default anyone kept.
-  test "Loop's thirteen are its devices and every one of its therapy settings" do
+  # therapy value, so not one of these is a default anyone kept — bar the
+  # Pre-Meal Range, which onboarding lets a user leave unset and which ships Off.
+  test "Loop's ten are its devices and the therapy settings onboarding insists on" do
     keys = tree("loop").class_one_rows.map(&:key)
 
     assert_equal 3, keys.count { it.start_with?("devices/") }
-    assert_equal 10, keys.count { it.start_with?("therapy/") }
-    assert_equal tree("loop").section("therapy").rows.map(&:key),
+    assert_equal 7, keys.count { it.start_with?("therapy/") }
+    assert_equal tree("loop").section("therapy").rows.map(&:key) - [ "therapy/premeal" ],
                  keys.select { it.start_with?("therapy/") }
+    assert_not tree("loop").row("therapy/premeal").class_one?
   end
 
   test "AndroidAPS's thirteen include the profile it ships none of, and the safety three" do
@@ -146,9 +150,11 @@ class Therapy::TreeTest < ActiveSupport::TestCase
     each_tree do |subject, app|
       all_rows(subject).select(&:glucose?).each do |row|
         [ row.default, row.min_for("mgdl"), row.max_for("mgdl") ].compact.each do |value|
-          number = value.is_a?(Hash) ? value["val"] : value
-          assert_equal number.to_i, number,
-                       "#{app} #{row.key} carries #{number.inspect}, which reads as mmol/L"
+          numbers = value.is_a?(Hash) ? value["val"] : value
+          Array(numbers).each do |number|
+            assert_equal number.to_i, number,
+                         "#{app} #{row.key} carries #{number.inspect}, which reads as mmol/L"
+          end
         end
       end
     end
@@ -207,12 +213,11 @@ class Therapy::TreeTest < ActiveSupport::TestCase
     end
   end
 
-  # Loop's insulin duration follows the model it was told to use — six hours
-  # for every rapid preset, five for Afrezza. The user picks a model, never
+  # Loop's insulin duration follows the insulin type picked in pump setup — six
+  # hours for every rapid preset, five for Afrezza. The user picks a type, never
   # hours, so a DIA row would be a question Loop never asks.
   test "Loop has no DIA and the other two do" do
     assert_nil tree("loop").rows.find { it.name.match?(/insulin action|\ADIA\z/i) }
-    assert tree("loop").row("therapy/model").options.include?("Afrezza")
 
     assert_equal "Duration of Insulin Action", tree("trio").row("algo/dia").name
     assert_equal "DIA", tree("androidaps").row("profile/dia").name
@@ -232,12 +237,22 @@ class Therapy::TreeTest < ActiveSupport::TestCase
     assert correction.schedule?
     assert correction.range?, "Loop targets a low-high band per segment"
 
-    assert_equal "range", tree("loop").row("therapy/premeal").type
-    assert_equal "range", tree("loop").row("therapy/workout").type
-
-    target = tree("androidaps").row("profile/targets")
-    assert target.schedule?
+    # Onboarding lets Pre-Meal Range go unset, so it is a switch over a range;
+    # a Loop preset's Target Range is the same, and a stock phone has no
+    # Workout Range at all.
+    %w[therapy/premeal].each do |key|
+      row = tree("loop").row(key)
+      assert_equal "boolnum", row.type
+      assert row.range?, "#{key} is a low and a high"
+    end
+    assert_nil tree("loop").row("therapy/workout")
+    target = tree("loop").preset_template("preset").rows.find { it.id == "tgt" }
+    assert_equal "boolnum", target.type
     assert target.range?
+
+    aaps_target = tree("androidaps").row("profile/targets")
+    assert aaps_target.schedule?
+    assert aaps_target.range?
 
     # Trio's is a single number per segment, which is the difference.
     assert_not tree("trio").row("therapy/targets").range?
@@ -298,11 +313,14 @@ class Therapy::TreeTest < ActiveSupport::TestCase
     assert_equal [ "Target Glucose", "Duration" ], temp_target.rows.map(&:name)
   end
 
-  test "a Loop preset is built with its three fields" do
+  # Loop's New Preset form from the top, less the symbol and the name, which
+  # are the preset's own: insulin needs, target range, then Enable
+  # Indefinitely with a length under it.
+  test "a Loop preset is built with its form's fields" do
     preset = tree("loop").preset_template("preset")
 
     assert_equal "Preset", preset.caption
-    assert_equal [ "Overall Insulin Needs", "Target Range", "Duration" ],
+    assert_equal [ "Overall Insulin Needs", "Target Range", "Enable Indefinitely", "Duration" ],
                  preset.rows.map(&:name)
   end
 
@@ -312,12 +330,17 @@ class Therapy::TreeTest < ActiveSupport::TestCase
                  tree("androidaps").preset_template("temp_target").rows.map(&:name)
   end
 
-  test "a preset's duration is an enum where the app has an indefinite option" do
-    duration = tree("loop").preset_template("preset").rows.find { it.id == "dur" }
-
-    assert_equal "enum", duration.type
-    assert_equal "Indefinite", duration.options.first
-    assert_equal "Indefinite", duration.default
+  test "a preset's duration is a switch and a length where the app has an indefinite option" do
+    # Loop asks it as Enable Indefinitely and, when that is off, a countdown in
+    # quarter hours that stops short of a day; a new preset runs for an hour.
+    indef = tree("loop").preset_template("preset").rows.find { it.id == "indef" }
+    assert_equal "bool", indef.type
+    assert_equal false, indef.default
+    loop_length = tree("loop").preset_template("preset").rows.find { it.id == "dur" }
+    assert_equal "num", loop_length.type
+    assert loop_length.hm?, "read as 1 h 30 m"
+    assert_equal [ 15, 1425, 60 ], [ loop_length.min_for("mgdl"), loop_length.max_for("mgdl"), loop_length.default ]
+    assert_equal({ "indef" => false }, loop_length.shown_when)
 
     # Trio asks it as a switch and a length: Enable Indefinitely, and when that
     # is off, hours and minutes.
@@ -345,10 +368,10 @@ class Therapy::TreeTest < ActiveSupport::TestCase
   end
 
   test "a section note explains a shape the user did not choose" do
-    assert_match "Loop walked you through every one of these",
+    assert_match "Loop walked you through these during setup",
                  tree("loop").section("therapy").note
     assert_match "live in a named profile", tree("androidaps").section("profile").note
-    assert_match "Pre-Meal and Workout use the ranges above",
+    assert_match "Pre-Meal uses the Pre-Meal Range under Therapy Settings",
                  tree("loop").section("adjust").note
   end
 
@@ -356,5 +379,79 @@ class Therapy::TreeTest < ActiveSupport::TestCase
     assert_raises ArgumentError do
       Therapy::Row.new(id: :x, name: "X", type: "slider", section: "devices")
     end
+  end
+
+  # What Loop's own Therapy Settings screen shows, in its own order — which is
+  # also the order its onboarding walks (`therapySettingsCardStack`, LoopKit
+  # `325bd82`, the one LoopWorkspace v3.14.8 ships). Workout Range and Insulin
+  # Model are not on a stock phone, so they are not here either.
+  test "Loop's Therapy Settings are the phone's own, in its own order" do
+    section = tree("loop").section("therapy")
+
+    assert_equal [ "Glucose Safety Limit", "Correction Range", "Pre-Meal Range", "Carb Ratios",
+                   "Basal Rates", "Maximum Basal Rate", "Maximum Bolus", "Insulin Sensitivities" ],
+                 section.rows.map(&:name)
+    assert_equal [ "", "Delivery Limits", "" ], section.groups.map(&:caption)
+    assert_equal [ "Maximum Basal Rate", "Maximum Bolus" ], section.groups.second.rows.map(&:name)
+    assert_nil tree("loop").row("therapy/workout"), "Workout is a preset on a stock Loop"
+    assert_nil tree("loop").row("therapy/model"), "a stock Loop picks the model from the insulin type"
+  end
+
+  # `QuantityFormatter`: `U/hr`, up to three places on an insulin amount, one on
+  # a carb ratio, none trailing. The steps are what the pumps in the Devices list
+  # deliver, so a value any of them holds can be written down.
+  test "Loop spells its units and keeps its places the way its own formatter does" do
+    loop_tree = tree("loop")
+
+    %w[therapy/basal therapy/maxbasal].each do |key|
+      assert_equal "U/hr", loop_tree.row(key).unit
+      assert_equal 3, loop_tree.row(key).dec_for("mmol")
+      assert_equal 0.025, loop_tree.row(key).step_for("mmol")
+    end
+    assert_equal "U", loop_tree.row("therapy/maxbolus").unit
+    assert_equal 0.05, loop_tree.row("therapy/maxbolus").step_for("mmol")
+    assert_equal [ "g/U", 1, 0.1 ], [ loop_tree.row("therapy/cr").unit,
+                                     loop_tree.row("therapy/cr").dec_for("mmol"),
+                                     loop_tree.row("therapy/cr").step_for("mmol") ]
+    assert_equal [ 0, 30 ], [ loop_tree.row("therapy/basal").min_for("mmol"),
+                              loop_tree.row("therapy/basal").max_for("mmol") ]
+    assert_equal 30, loop_tree.row("therapy/maxbolus").max_for("mmol")
+    %w[therapy/basal therapy/maxbasal therapy/maxbolus therapy/cr].each do |key|
+      assert loop_tree.row(key).trim?, "#{key} prints only the places it needs"
+    end
+  end
+
+  # What Loop's Settings screen prints once a device is set up: each driver's
+  # own `localizedTitle`, not the picker's wording ("All Omnipod Types").
+  test "Loop's device lists are the names its Settings screen prints" do
+    devices = tree("loop").section("devices").rows.index_by(&:id)
+
+    assert_equal "Insulin Type", devices["insulintype"].name
+    assert_equal [ "Novolog (insulin aspart)", "Humalog (insulin lispro)",
+                   "Apidra (insulin glulisine)", "Fiasp", "Lyumjev" ],
+                 devices["insulintype"].options
+    assert_not_includes devices["insulintype"].options, "Afrezza", "a pump cannot deliver it"
+
+    assert_includes devices["pump"].options, "Omnipod Classic"
+    assert_includes devices["pump"].options, "Omnipod 5"
+    assert_includes devices["pump"].options, "Minimed 723"
+    assert_includes devices["pump"].options, "Medtrum Nano"
+    assert devices["pump"].options.none? { it.match?(/Eros|Medtronic/) }
+
+    assert_equal [ "Dexcom G5", "Dexcom G6", "Dexcom G7", "Dexcom Share", "FreeStyle Libre",
+                   "Eversense E3", "Eversense 365", "Nightscout Remote CGM" ],
+                 devices["cgm"].options
+  end
+
+  # Loop's picker runs 10% to 200% in tens, and its New Preset form asks for a
+  # target range as a low and a high, optional, then Enable Indefinitely.
+  test "a Loop preset's fields are the New Preset form's" do
+    rows = tree("loop").preset_template("preset").rows.index_by(&:id)
+
+    assert_equal [ 10, 200, 10, 100 ], [ rows["pct"].min_for("mmol"), rows["pct"].max_for("mmol"),
+                                         rows["pct"].step_for("mmol"), rows["pct"].default ]
+    assert_equal({ "on" => false, "val" => [ 108, 108 ] }, rows["tgt"].default)
+    assert_equal 60, rows["dur"].default, "a new preset runs for an hour, as Loop's does"
+    assert_equal 15, rows["dur"].step_for("mmol")
   end
 end

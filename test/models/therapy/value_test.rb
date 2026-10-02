@@ -286,4 +286,36 @@ class Therapy::ValueTest < ActiveSupport::TestCase
     assert_equal "—", Therapy::Value.format(tree.row("therapy/basal"),
                                             sheet.setting("therapy/basal").data)
   end
+
+  # Loop's formatter keeps no more places than a number has: `1 U/hr`, not
+  # `1.00`, and a carb ratio of 12.3 is not forced to a whole gram.
+  test "a trim row prints only the places it needs" do
+    basal = row(unit: "U/hr", dec: 3, step: 0.025, min: 0, max: 30, trim: true)
+
+    assert_equal "1 U/hr", format(basal, 1)
+    assert_equal "0.85 U/hr", format(basal, 0.85)
+    assert_equal "0.825 U/hr", format(basal, 0.825)
+    assert_equal "0 U/hr", format(basal, 0)
+    assert_equal "10 U/hr", format(basal, 10), "a whole number keeps its zeros"
+    assert_equal "Between 0 and 30 U/hr, in steps of 0.025.",
+                 Therapy::Value.bounds(basal, units: "mmol")
+
+    ratio = row(unit: "g/U", dec: 1, step: 0.1, min: 2, max: 150, trim: true)
+    assert_equal "12.3 g/U", format(ratio, 12.3)
+    assert_equal "9 g/U", format(ratio, 9)
+    assert_equal "Between 2 and 150 g/U.", Therapy::Value.bounds(ratio, units: "mmol")
+
+    # Trio's own rows are untouched: they print every place they have.
+    assert_equal "1.00 U/hr", format(row(unit: "U/hr", dec: 2), 1)
+  end
+
+  test "a switch over a range reads as On with the pair, or Off" do
+    target = row(type: "boolnum", unit: "@g", range: true, min: 54, max: 250)
+
+    assert_equal "Off", format(target, { "on" => false, "val" => [ 108, 108 ] })
+    assert_equal "On · 6.0 mmol/L", format(target, { "on" => true, "val" => [ 108, 108 ] })
+    assert_equal "On · 7.8–8.9 mmol/L", format(target, { "on" => true, "val" => [ 140, 160 ] })
+    assert_equal "On · 140–160 mg/dL",
+                 format(target, { "on" => true, "val" => [ 140, 160 ] }, units: "mgdl")
+  end
 end

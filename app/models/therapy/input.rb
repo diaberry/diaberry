@@ -28,7 +28,7 @@ module Therapy
         when "enum"    then option(row, value, extra[:other])
         when "num"     then number(row, value, units)
         when "range"   then range(row, value, extra[:high], units)
-        when "boolnum" then boolnum(row, value, extra[:on], units)
+        when "boolnum" then boolnum(row, value, extra[:on], extra[:high], units)
         when "hour"    then hour(value)
         when "sched"   then schedule(row, extra[:steps], units)
         else UNREADABLE
@@ -73,17 +73,23 @@ module Therapy
 
       # Off keeps whatever number was last set: a toggle turned off has not
       # forgotten the minutes it was holding.
-      def boolnum(row, value, on, units)
-        return { "on" => false, "val" => last_number(row, value, units) } unless truthy?(on)
+      def boolnum(row, value, on, high, units)
+        return { "on" => false, "val" => last_amount(row, value, high, units) } unless truthy?(on)
 
-        amount = canonical(row, value, units)
-        return UNREADABLE if amount == UNREADABLE
-        { "on" => true, "val" => amount }
+        held = amount(row, value, high, units)
+        return UNREADABLE if held == UNREADABLE
+        { "on" => true, "val" => held }
       end
 
-      def last_number(row, value, units)
-        amount = canonical(row, value, units)
-        amount == UNREADABLE ? nil : amount
+      # What sits under a switch: one number, or a low–high pair where the row
+      # is a range — a Loop preset's Target Range.
+      def amount(row, value, high, units)
+        row.range? ? range(row, value, high, units) : canonical(row, value, units)
+      end
+
+      def last_amount(row, value, high, units)
+        found = amount(row, value, high, units)
+        found == UNREADABLE ? nil : found
       end
 
       # Segments in the order they arrived, sorted by start time so the day

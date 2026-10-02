@@ -35,4 +35,36 @@ class Therapy::InputTest < ActiveSupport::TestCase
     assert_equal 90, read(length, "90")
     assert_equal Therapy::Input::UNREADABLE, read(length, "1440")
   end
+
+  # Values a Loop user really has, which a sheet that rounds them is not
+  # recording. The pumps in Loop's list deliver 0.05 U (a pod) and 0.025 U/hr
+  # under 1 U/hr (a Minimed 523).
+  test "Loop's insulin amounts and carb ratio keep the places Loop's pickers give them" do
+    tree = Therapy::Tree.for("loop")
+    max_bolus = tree.row("therapy/maxbolus")
+    max_basal = tree.row("therapy/maxbasal")
+    basal = tree.row("therapy/basal")
+    ratio = tree.row("therapy/cr")
+
+    assert_equal 7.5, read(max_bolus, "7.5")
+    assert_equal 12.25, read(max_bolus, "12.25")
+    assert_equal 3.35, read(max_basal, "3.35")
+    assert_equal 12, read(max_basal, "12")
+    assert_equal Therapy::Input::UNREADABLE, read(max_basal, "36")
+    assert_equal [ { "t" => "00:00", "v" => 6.5 } ], read(basal, nil, steps: [ { t: "00:00", v: "6.5" } ])
+    assert_equal [ { "t" => "00:00", "v" => 0.825 } ], read(basal, nil, steps: [ { t: "00:00", v: "0.825" } ])
+    assert_equal Therapy::Input::UNREADABLE, read(basal, nil, steps: [ { t: "00:00", v: "31" } ])
+    assert_equal [ { "t" => "00:00", "v" => 12.3 } ], read(ratio, nil, steps: [ { t: "00:00", v: "12.3" } ])
+  end
+
+  test "a switch over a range reads its low and its high, and keeps them when it is off" do
+    target = row(type: "boolnum", unit: "@g", range: true, min: 54, max: 250)
+
+    assert_equal({ "on" => true, "val" => [ 141, 160 ] }, read(target, "7.8", on: "1", high: "8.9"))
+    assert_equal Therapy::Input::UNREADABLE, read(target, "8.9", on: "1", high: "7.8"),
+                 "a range the wrong way round is not a range"
+    assert_equal Therapy::Input::UNREADABLE, read(target, "7.8", on: "1", high: "")
+    assert_equal({ "on" => false, "val" => [ 141, 160 ] }, read(target, "7.8", on: nil, high: "8.9"),
+                 "off keeps the pair it was holding")
+  end
 end

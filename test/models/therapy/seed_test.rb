@@ -25,7 +25,7 @@ class Therapy::SeedTest < ActiveSupport::TestCase
 
   test "the counts are the ones the first run gates on" do
     assert_equal 12, Therapy::Sheet.create_for("trio").settings.blank_rows.count
-    assert_equal 13, Therapy::Sheet.create_for("loop").settings.blank_rows.count
+    assert_equal 10, Therapy::Sheet.create_for("loop").settings.blank_rows.count
     assert_equal 13, Therapy::Sheet.create_for("androidaps").settings.blank_rows.count
   end
 

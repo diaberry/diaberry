@@ -185,7 +185,7 @@ module Diaberry
         {
           values: {
             "devices/pump" => "Omnipod DASH",
-            "devices/cgm" => "Dexcom G7 / ONE+",
+            "devices/cgm" => "Dexcom G7",
             "devices/insulintype" => "Fiasp",
             "therapy/safety" => mgdl(4.4),
             # Loop targets a band per segment, and the demo sets both ends of
@@ -193,12 +193,10 @@ module Diaberry
             "therapy/correction" => steps([ [ "00:00", [ mgdl(5.6), mgdl(5.6) ] ],
                                             [ "07:30", [ mgdl(5.3), mgdl(5.3) ] ],
                                             [ "19:00", [ mgdl(5.8), mgdl(5.8) ] ] ]),
-            "therapy/premeal" => [ mgdl(5.0), mgdl(5.0) ],
-            "therapy/workout" => [ mgdl(8.3), mgdl(8.3) ],
+            "therapy/premeal" => { "on" => true, "val" => [ mgdl(5.0), mgdl(5.0) ] },
             "therapy/basal" => basal,
             "therapy/maxbasal" => 2,
             "therapy/maxbolus" => 10,
-            "therapy/model" => "Fiasp",
             "therapy/cr" => carb_ratio,
             "therapy/isf" => isf,
             "algo/closed" => true,
@@ -209,19 +207,19 @@ module Diaberry
             { days_ago: 45, key: "algo/dosing", from: "Temp Basal Only",
               why: "Corrections were arriving too slowly on temp basal alone." },
             { days_ago: 81, key: "therapy/cr", from: carb_ratio_before, why: nil },
-            { days_ago: 175, key: "therapy/model", from: "Rapid-Acting Adult",
-              why: "Fiasp tail felt longer than the adult curve." }
+            { days_ago: 175, key: "therapy/maxbolus", from: 8,
+              why: "Big meals kept needing a second bolus." }
           ],
           presets: [
             { kind: "preset", name: "Sleep",
-              values: { pct: 80, tgt: { "on" => true, "val" => mgdl(6.0) },
-                        dur: "Indefinite" } },
+              values: { pct: 80, tgt: { "on" => true, "val" => [ mgdl(6.0), mgdl(6.0) ] },
+                        indef: true } },
             { kind: "preset", name: "Cruise",
-              values: { pct: 90, tgt: { "on" => true, "val" => mgdl(5.6) },
-                        dur: "Indefinite" } },
+              values: { pct: 90, tgt: { "on" => true, "val" => [ mgdl(5.6), mgdl(5.6) ] },
+                        indef: true } },
             { kind: "preset", name: "Charging",
-              values: { pct: 130, tgt: { "on" => true, "val" => mgdl(5.0) },
-                        dur: "2 h" } }
+              values: { pct: 130, tgt: { "on" => true, "val" => [ mgdl(5.0), mgdl(5.0) ] },
+                        indef: false, dur: 120 } }
           ]
         }
       end

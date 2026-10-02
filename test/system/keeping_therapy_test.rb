@@ -1476,7 +1476,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     visit therapy_path
     assert_selector ".page-title", text: "How my Loop is set up right now"
     assert_selector ".th-section", count: 4
-    assert_selector ".th-start__task", text: "Fill in the blank 13 fields"
+    assert_selector ".th-start__task", text: "Fill in the blank 10 fields"
     # Loop's own row that Trio does not have, and no sign of Trio's.
     visit therapy_path(section: "therapy")
     assert_selector ".th-row__name", text: "Glucose Safety Limit"
