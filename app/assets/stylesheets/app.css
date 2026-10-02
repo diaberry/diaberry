@@ -105,8 +105,9 @@ body{
    strip of the page's own paper, invisible against it. Only in the installed
    app: a Safari tab does not blur, and print has no top edge to guard. A real
    element rather than a pseudo one, because that is what WebKit is known to
-   look for. Only while the header is on screen, too (`edge-guard`): content
-   scrolling under the clock should fade the way iOS fades it. */
+   look for. Only while the page is at the top, too (`edge-guard`): content
+   scrolling under the clock should fade the way iOS fades it, not be sliced by
+   a hard paper edge. */
 .edge-guard{display:none}
 @media screen and (display-mode:standalone){
   .edge-guard{
