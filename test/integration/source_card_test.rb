@@ -57,6 +57,25 @@ class SourceCardTest < ActionDispatch::IntegrationTest
     assert_select "button", text: "Read from a Nightscout instead"
   end
 
+  # The questions in the order they are asked, each credential one box with its
+  # button inside, and the ways out as one group of links at the foot.
+  test "Manage asks which app first, then the credentials, each in one box, then the ways out" do
+    default_mode
+
+    get profile_path
+
+    order = css_select(".source__manage > *").map { it["class"].to_s.split.first(2).join(" ") }
+    assert_equal [ "connect-field source__app", "source-field connect-field", "source-field connect-field",
+                   "source__switch source__switch--links" ], order
+
+    assert_select ".source__app .connect-field__label", "Your app"
+    assert_select ".source-field .connect-field__box .source__value", 2
+    assert_select ".source-field .connect-field__box button", text: "Copy", count: 1
+    assert_select ".source-field .connect-field__box button[title='Give me a new password']", text: "New password"
+    assert_select ".source__switch--links .source-field__selflink", text: "Set it up from another device"
+    assert_select ".source__switch--links button", text: "Read from a Nightscout instead"
+  end
+
   test "the plaintext password is rendered only in the response that minted it" do
     default_mode
     credential = UploadCredential.sole
@@ -206,9 +225,9 @@ class SourceCardTest < ActionDispatch::IntegrationTest
     default_mode
 
     {
-      "trio" => "In Trio: Settings → Services → Nightscout.",
-      "loop" => "In Loop: Settings → Services → Add Service → Nightscout.",
-      "androidaps" => "In AndroidAPS: Config Builder → Synchronization → NSClientV3, with Connect to websockets off."
+      "trio" => "In Trio: Settings / Services / Nightscout.",
+      "loop" => "In Loop: Settings / Services / Add Service / Nightscout.",
+      "androidaps" => "In AndroidAPS: Config Builder / Synchronization / NSClientV3, with Connect to websockets off."
     }.each do |app, sentence|
       @user.update!(aid_app: app)
 

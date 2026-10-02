@@ -571,8 +571,40 @@ class ManagingProfileTest < ApplicationSystemTestCase
     # (user report: "why address and trio here is so far from each other").
     assert_equal "0px", page.evaluate_script(
       "getComputedStyle(document.querySelector('.source__panel')).paddingTop")
-    assert_operator find(".source-field", match: :first).rect.y - find(".source__line").rect.y,
+    assert_operator find(".source__app", match: :first).rect.y - find(".source__line").rect.y,
                     :<, 60, "the first field is a long way under the line"
+  end
+
+  # Address and Password were a label column, a box and a pill or a circle
+  # beside it, in two layouts. Now one shape, the wizard's, on both screens.
+  test "each credential is a label over one box with its button inside, the same on a phone and a desktop" do
+    default_mode
+
+    [ DESKTOP, PHONE ].each do |size|
+      resize_to size
+      visit profile_path(manage: 1)
+      assert_selector ".source__apps"
+
+      fields = page.evaluate_script(<<~JS)
+        [...document.querySelectorAll(".source-field")].map((field) => {
+          const label = field.querySelector(".connect-field__label").getBoundingClientRect()
+          const box = field.querySelector(".connect-field__box").getBoundingClientRect()
+          const action = field.querySelector(".connect-field__box button").getBoundingClientRect()
+          return { label_bottom: label.bottom, box_top: box.top, box_left: box.left, box_right: box.right,
+                   box_height: box.height, action_inside: action.left >= box.left && action.right <= box.right,
+                   text: field.querySelector(".connect-field__label").textContent.trim() }
+        })
+      JS
+
+      assert_equal %w[Address Password], fields.map { it["text"] }
+      fields.each do |field|
+        assert_operator field["box_top"], :>=, field["label_bottom"] - 1, "the label is over its box at #{size.first}px"
+        assert field["action_inside"], "its button is inside the box at #{size.first}px"
+      end
+      assert_in_delta fields.first["box_left"], fields.last["box_left"], 1
+      assert_in_delta fields.first["box_right"], fields.last["box_right"], 1
+      assert_in_delta fields.first["box_height"], fields.last["box_height"], 1, "the two boxes are different heights at #{size.first}px"
+    end
   end
 
   # The rotate button was `confirm-twice` on a bare glyph: that controller

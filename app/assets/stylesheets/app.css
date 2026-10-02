@@ -1909,38 +1909,33 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .source__note{font-size:var(--fs-13);color:var(--green-700);text-wrap:pretty}
 .source__manage{max-width:440px}
 
-.source-field{display:grid;grid-template-columns:74px minmax(0,1fr) auto;align-items:center;
-  gap:var(--space-2) var(--space-3)}
-.source-field__label{font-size:var(--fs-13);color:var(--ink-400)}
-.source-field__actions{gap:var(--space-2);justify-self:end}
+/* The address and the password are the wizard's own field (`connect-field`):
+   the label above, and one grey box with the value in it and its buttons
+   inside. This used to be a grid with a 74px label column, a box and a pill or
+   an outlined circle beside it, and a second layout on a phone. The
+   `source-field*` classes stay as hooks. */
 .source-field__form{display:inline-flex}
-/* The warning sits under the value, indented past the label, and so does the
-   way to set it up from another device: beside Copy it took the width the
-   address needed and left it one letter wide, on a desktop as well. */
-.source-field__note{grid-column:2/-1}
-.source-field__selflink{grid-column:2/-1;justify-self:start}
+.source-field__actions{gap:var(--space-2);margin-left:auto;flex:none}
 /* Wrapped rather than cut: an address or a password is copied by eye as often
-   as by button, and an ellipsis hides the part that differs. */
-.source__value{min-width:0;overflow-wrap:anywhere;
-  font-size:var(--fs-15);color:var(--ink-700);background:var(--tint-cool);
-  border-radius:var(--radius-sm);padding:6px 10px}
-/* A phone has no room for a label column: the label goes over its value, and
-   the value takes the width beside its buttons. While the password asks
-   "Replace it?" the question takes the line under it instead. */
-@media (max-width:559px){
-  .source-field{grid-template-columns:minmax(0,1fr) minmax(68px,auto);row-gap:6px}
-  .source-field__label,.source-field__note,.source-field__selflink{grid-column:1/-1}
-  .source-field:has(.source-field__confirm:not([hidden])) .source-field__actions{
-    grid-column:1/-1;justify-self:start;
-  }
-}
+   as by button, and an ellipsis hides the part that differs. The value keeps a
+   width of its own to wrap against, so a row of buttons that does not fit beside
+   it goes to the next line inside the box instead of squeezing it to a letter. */
+.source__value{overflow-wrap:anywhere;font-size:var(--fs-15);color:var(--ink-800)}
+.connect-field__value--wrap{flex:1 1 9rem;white-space:normal;overflow:visible;text-overflow:clip}
+/* The Copy pill sets the height of the address's box, so the password's, which has
+   no pill at rest, is held to it: two credentials, one shape. */
+.source-field__box{flex-wrap:wrap;row-gap:var(--space-2);min-height:58px}
+/* The ✕-sized eye, bare, inside the box: the box is the container now. */
+.source-field__box .icon-button{width:32px;height:32px;border-color:transparent;background:none}
+.source-field__box .icon-button:hover{background:var(--surface-hover)}
+.source-field__note{margin-top:calc(var(--space-1) * -1)}
 
-/* The question a glyph cannot ask, in the shape a share row asks it: the ↻
-   steps aside and the question takes its place, with the way out beside it
-   (§8.9). `confirm-twice` on a bare glyph armed the row and said nothing,
-   because it writes its question into a label target and a glyph declares
-   none. */
-.source-field__rotate{gap:var(--space-2)}
+/* The question a glyph cannot ask, in the shape a share row asks it: the button
+   steps aside and the question takes its place, under the box, with the way out
+   beside it (§8.9). `confirm-twice` on a bare glyph armed the row and said
+   nothing, because it writes its question into a label target and a glyph
+   declares none. */
+.source-field__rotate,.source-field__copy{display:inline-flex}
 .source-field__confirm{gap:var(--space-2)}
 .source-field__ask{font-size:var(--fs-13);color:var(--ink-500);white-space:nowrap}
 
@@ -1956,6 +1951,10 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .source__overlap{align-items:flex-start}
 .source__overlap-form{display:inline-flex}
 .source__switch{padding-top:var(--space-3);border-top:1px solid var(--border-hairline)}
+/* The ways out of the credentials, as one group of words: another device, and
+   another source. */
+.source__switch--links{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-3)}
+.source__switch--links .link-button{text-align:left}
 .source__switch-form{display:inline-flex}
 .source__history .row{gap:var(--space-2)}
 .source__history-form{display:inline-flex}
