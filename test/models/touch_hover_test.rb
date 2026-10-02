@@ -15,11 +15,13 @@ class TouchHoverTest < ActiveSupport::TestCase
   HOVER_ONLY = /@media \(hover:\s*hover\) and \(min-width:\s*700px\)\s*\{(?:[^{}]*\{[^}]*\})*\s*\}/m
   RULE = /([^{}]*)\{([^{}]*)\}/
 
-  # Every control that moves between days, months or periods and so sits at the
-  # same spot on the page it leads to.
+  # Every control that moves between days, months or periods, or answers a
+  # question in the time zone window, and so sits at the same spot on the page
+  # it leads to.
   STEPS = %w[
     .period__step .period__label .period__pill--back
     .month-step .day__back .day__step .zero-day__step
+    .tz-chip-button .tz-kind .tz-calendar__day
   ].freeze
 
   test "no step control fills on :hover below 700px or without a pointer that can hover" do

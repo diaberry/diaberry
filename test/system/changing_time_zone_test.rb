@@ -80,6 +80,61 @@ class ChangingTimeZoneTest < ApplicationSystemTestCase
     travel_back
   end
 
+  # A chip under the pointer fills like every other chip, and its text stays the
+  # ink it was: the page's `a:hover` turns a link's text green, and the chip
+  # showed beige with green text, unlike any button around it.
+  test "a chip under the pointer keeps its text colour, and a chosen one stays green" do
+    resize_to DESKTOP
+    open_the_arrival_question
+
+    chip = first(".tz-chip-button", text: "Today")
+    at_rest = colours_of(chip)
+    chip.hover
+    sleep 0.3
+    under_the_pointer = colours_of(chip)
+
+    assert_equal at_rest["color"], under_the_pointer["color"], "the text turned a colour on hover"
+    assert_not_equal at_rest["background"], under_the_pointer["background"], "a hovered chip fills, as the others do"
+
+    chip.click
+    chosen = colours_of(find(".tz-chip-button--on", text: "Today"))
+    assert_equal "rgb(255, 255, 255)", chosen["color"]
+    assert_not_equal at_rest["background"], chosen["background"]
+    assert_not_equal under_the_pointer["background"], chosen["background"], "the chosen chip is green, not the hover fill"
+  end
+
+  # The questions and chips sat 24px from the window's border, close up against
+  # it. A phone's screen keeps a little less than a desktop's.
+  test "the window keeps its content off its border, on a desktop and on a phone" do
+    [ [ DESKTOP, 32 ], [ PHONE, 26 ] ].each do |size, gutter|
+      resize_to size
+      visit profile_path
+      click_on "Change time zone"
+      within(".tz-window") { assert_selector ".dialog__head span", text: "Change time zone" }
+      # The window pops in, a hair smaller at first: measure it standing still.
+      page.document.synchronize do
+        running = page.evaluate_script(
+          "document.querySelector('.tz-window').getAnimations().filter((a) => a.playState === 'running').length"
+        )
+        raise Capybara::ExpectationNotMet, "the window is still moving" if running.positive?
+      end
+
+      edges = page.evaluate_script(<<~JS)
+        (() => {
+          const panel = document.querySelector(".tz-window").getBoundingClientRect()
+          const question = document.querySelector(".tz-window .tz-q").getBoundingClientRect()
+          const title = document.querySelector(".tz-window .dialog__head span").getBoundingClientRect()
+          return { title: title.left - panel.left, question_left: question.left - panel.left,
+                   question_right: panel.right - question.right }
+        })()
+      JS
+
+      assert_equal gutter, edges["title"].round, "the title is #{edges["title"]}px in at #{size.first}px wide"
+      assert_equal gutter, edges["question_left"].round
+      assert_equal gutter, edges["question_right"].round
+    end
+  end
+
   test "nothing by that name" do
     visit profile_path(tz: { mode: "new" })
     find(".tz-search__input").fill_in with: "qqqzz"
@@ -87,5 +142,27 @@ class ChangingTimeZoneTest < ApplicationSystemTestCase
     find(".tz-search__input").fill_in with: "norw"
     assert_selector ".tz-place", text: "Norway"
     assert_selector ".tz-place__sub", text: "Oslo time"
+  end
+
+  private
+
+  def open_the_arrival_question
+    travel_to Time.utc(2026, 9, 16, 12)
+    visit profile_path
+    click_on "Change time zone"
+    within ".tz-window" do
+      find(".tz-search__input").fill_in with: "toky"
+      find(".tz-place", text: "Tokyo", match: :first).click
+      assert_selector ".tz-city__name", text: "Tokyo"
+      find(".tz-kind", text: "I\u2019m travelling").click
+      assert_text "When did you arrive?"
+    end
+  end
+
+  def colours_of(node)
+    page.evaluate_script(
+      "(() => { const s = getComputedStyle(arguments[0]); return { color: s.color, background: s.backgroundColor } })()",
+      node
+    )
   end
 end

@@ -4200,6 +4200,15 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
 }
 
 .tz-window{max-width:480px}
+/* Thirty-two from the window's edges, a little less on a phone: the default 24 put the
+   questions and the chips close up against the border. The head keeps 24 on the right,
+   because the close button's own 8px of padding is what makes its cross sit 32 in. */
+.tz-window .dialog__head{padding-left:32px}
+.tz-window .dialog__body,.tz-window .dialog__foot{padding-left:32px;padding-right:32px}
+@media (max-width:520px){
+  .tz-window .dialog__head{padding-left:26px;padding-right:18px}
+  .tz-window .dialog__body,.tz-window .dialog__foot{padding-left:26px;padding-right:26px}
+}
 .tz-window__body{gap:24px}
 .tz-q{display:flex;flex-direction:column;gap:10px}
 .tz-q__label{font-size:var(--fs-15);font-weight:600;color:var(--ink-800)}
@@ -4237,8 +4246,8 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
   border:var(--border-1) solid var(--border-subtle);background:var(--white);text-decoration:none;
   transition:var(--transition-hover);
 }
-.tz-kind:hover{background:var(--surface-hover)}
-.tz-kind--on,.tz-kind--on:hover{background:var(--green-100);border-color:var(--green-500)}
+.tz-kind:active:not(.tz-kind--on){background:var(--surface-hover)}
+.tz-kind--on{background:var(--green-100);border-color:var(--green-500)}
 .tz-kind__title{font-size:var(--fs-16);color:var(--ink-800)}
 .tz-kind__sub{font-size:var(--fs-13);color:var(--ink-500);text-wrap:pretty;line-height:1.45}
 .tz-chips{gap:8px}
@@ -4246,8 +4255,15 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
   background:var(--white);color:var(--ink-700);border:var(--border-1) solid var(--border-subtle);
   border-radius:var(--radius-pill);padding:7px 16px;font-size:14px;text-decoration:none;transition:var(--transition-hover);
 }
-.tz-chip-button:hover{background:var(--surface-hover)}
-.tz-chip-button--on,.tz-chip-button--on:hover{background:var(--green-500);border-color:var(--green-500);color:var(--white)}
+/* Hovered like `.chip`: a beige fill and the text left as it was. The base `a:hover`
+   turns a link's text green, and that is for links in a sentence, not for a chip. The
+   fill is for a pointer that can hover on a screen wider than a phone, and a press gets
+   `:active`: a finger leaves `:hover` behind, and the next answer drew a chip under it
+   that looked chosen (see `.period__step`). The chosen one keeps its own fill. */
+.tz-chip-button:hover:not(.tz-chip-button--on){color:var(--ink-700)}
+.tz-chip-button:active:not(.tz-chip-button--on){background:var(--surface-hover);color:var(--ink-700)}
+.tz-chip-button--on{background:var(--green-500);border-color:var(--green-500);color:var(--white)}
+.tz-chip-button--on:hover{color:var(--white)}
 .tz-calendar{
   display:flex;flex-direction:column;gap:8px;border:var(--border-1) solid var(--border-subtle);
   border-radius:var(--radius-card);padding:12px 14px;
@@ -4259,9 +4275,16 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
 .tz-calendar__day{
   border-radius:6px;font-size:var(--fs-13);padding:7px 0;text-align:center;color:var(--ink-700);text-decoration:none;
 }
-a.tz-calendar__day:hover{background:var(--surface-hover)}
+a.tz-calendar__day:hover:not(.tz-calendar__day--on){color:var(--ink-700)}
+a.tz-calendar__day:active:not(.tz-calendar__day--on){background:var(--surface-hover);color:var(--ink-700)}
 .tz-calendar__day--today{background:var(--warm-100);font-weight:600}
-.tz-calendar__day--on,.tz-calendar__day--on:hover{background:var(--green-500);color:var(--white);font-weight:600}
+.tz-calendar__day--on{background:var(--green-500);color:var(--white);font-weight:600}
+.tz-calendar__day--on:hover{color:var(--white)}
+@media (hover:hover) and (min-width:700px){
+  .tz-kind:hover:not(.tz-kind--on){background:var(--surface-hover)}
+  .tz-chip-button:hover:not(.tz-chip-button--on){background:var(--surface-hover)}
+  a.tz-calendar__day:hover:not(.tz-calendar__day--on){background:var(--surface-hover)}
+}
 .tz-calendar__day--off{color:var(--ink-300)}
 .tz-time{align-items:center;gap:10px}
 .tz-time__label{font-size:var(--fs-13);color:var(--ink-500)}
