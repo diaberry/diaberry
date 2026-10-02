@@ -170,6 +170,39 @@ class BuildingReportsTest < ApplicationSystemTestCase
     assert_operator pdf.bytesize, :>, 20_000, "a report should produce a real document"
   end
 
+  # Beside each other only when they happened to fit: "My full record" did and
+  # "Clinic visit summary" did not, so a phone showed three rows in two shapes.
+  test "on a phone every made report is its title over its dates, and as tall as the others" do
+    resize_to PHONE
+    visit reports_path
+    click_on "For me"
+    assert_selector ".preset--on .preset__title", text: "For me"
+    click_on "Make report"
+    assert_text "My full record"
+    visit reports_path
+    click_on "For my clinic"
+    assert_selector ".preset--on .preset__title", text: "For my clinic"
+    click_on "Make report"
+    assert_text "Clinic visit summary"
+    visit reports_path
+
+    rows = page.evaluate_script(<<~JS)
+      [...document.querySelectorAll(".archive-row__open")].map((row) => {
+        const box = (selector) => row.querySelector(selector).getBoundingClientRect()
+        return { title_bottom: box(".archive-row__date").bottom, dates_top: box(".archive-row__period").top,
+                 height: row.getBoundingClientRect().height, text: row.querySelector(".archive-row__period").textContent.trim() }
+      })
+    JS
+
+    assert_equal 2, rows.length
+    rows.each do |row|
+      assert_operator row["dates_top"], :>=, row["title_bottom"] - 1, "the dates sit beside the title: #{row}"
+      assert_no_match(/Last/, row["text"])
+      assert_match(/\A\d+( [A-Z][a-z]{2})? – \d+ [A-Z][a-z]{2}, made \d+ [A-Z][a-z]{2} \d{4}\z/, row["text"])
+    end
+    assert_in_delta rows.first["height"], rows.last["height"], 1, "rows are different heights: #{rows}"
+  end
+
   test "a report opens from the list and can be deleted" do
     visit reports_path
     click_on "Make report"

@@ -393,6 +393,30 @@ class ReportsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # "Last 2 weeks" is worked out from today, so a row that said it read
+  # differently the next day. The row says the dates it was made for.
+  test "a made report names its dates and when it was made, and reads the same tomorrow" do
+    post reports_path, params: { length: 14, sections: { "agp" => "1" } }
+
+    get reports_path
+    assert_select ".archive-row__period", text: "8 – 21 Aug, made 21 Aug 2026"
+
+    travel 1.day do
+      get reports_path
+      assert_select ".archive-row__period", text: "8 – 21 Aug, made 21 Aug 2026"
+    end
+  end
+
+  # The year follows the dates without a comma, which the line already has once.
+  test "a report from last year names its year once, without two commas in a row" do
+    post reports_path, params: { length: 14, sections: { "agp" => "1" } }
+    Report.sole.update_columns(period_start: Date.new(2025, 8, 4), period_end: Date.new(2025, 8, 17),
+                               created_at: Time.utc(2025, 8, 18, 9))
+
+    get reports_path
+    assert_select ".archive-row__period", text: "4 – 17 Aug 2025, made 18 Aug 2025"
+  end
+
   test "opening a report later shows the same numbers" do
     post reports_path, params: { length: 14, sections: { "agp" => "1" } }
     report = Report.sole

@@ -90,9 +90,10 @@ class Window
   end
 
   # "4 – 17 Aug" within one month, "4 Aug – 17 Aug" across two, with the year
-  # appended when it is not the current one.
-  def span_label
-    suffix = end_date.year == @today.year ? "" : ", #{end_date.year}"
+  # appended when it is not the current one: "4 – 17 Aug, 2025", or after
+  # `before_year` when a comma would meet another ("4 – 17 Aug 2025, made …").
+  def span_label(before_year: ", ")
+    suffix = end_date.year == @today.year ? "" : "#{before_year}#{end_date.year}"
     if start_date.month == end_date.month && start_date.year == end_date.year
       "#{start_date.day} – #{end_date.day} #{MONTHS[end_date.month - 1]}#{suffix}"
     else

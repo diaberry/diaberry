@@ -118,12 +118,17 @@
             <% @made.each do |report| %>
               <div class="archive-row" data-controller="confirm-twice">
                 <%# Out of the frame: a made report is a page of its own, and a
-                    frame asked for one finds no `report_builder` in it. %>
-                <%= link_to report_path(report), class: "archive-row__open",
+                    frame asked for one finds no `report_builder` in it. The title
+                    sits over its dates on every row: beside each other only when
+                    they happened to fit made three rows in two shapes on a phone.
+                    The dates, not `window.label`: "Last 2 weeks" is worked out from
+                    today and reads differently tomorrow, as the Appointments
+                    archive found. %>
+                <%= link_to report_path(report), class: "archive-row__open archive-row__open--stacked",
                       data: { turbo_frame: "_top" } do %>
                   <span class="archive-row__date"><%= report.title %></span>
                   <span class="archive-row__period">
-                    <%= report.window.label %> · made <%= l local_date(report.created_at), format: "%-d %b %Y" %>
+                    <%= report.window.span_label(before_year: " ") %>, made <%= l local_date(report.created_at), format: "%-d %b %Y" %>
                   </span>
                   <%# Empty until the ✕ is armed, as on a filed visit. %>
                   <span class="archive-row__ask" data-confirm-twice-target="label"></span>

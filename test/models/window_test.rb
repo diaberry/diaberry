@@ -45,6 +45,14 @@ class WindowTest < ActiveSupport::TestCase
     assert_equal "2 – 15 Mar, 2025", window.label
   end
 
+  test "the year can follow without a comma, for a line that already has one" do
+    window = Window.from_params({ length: "14", start: "2025-03-02" }, today: TODAY)
+
+    assert_equal "2 – 15 Mar 2025", window.span_label(before_year: " ")
+    assert_equal "2 – 15 Mar, 2025", window.span_label
+    assert_equal "1 – 14 Aug", Window.from_params({ length: "14", start: "2026-08-01" }, today: TODAY).span_label(before_year: " ")
+  end
+
   test "a window ending today keeps its named label even when given as a start" do
     window = Window.from_params({ length: "14", start: "2026-08-06" }, today: TODAY)
 

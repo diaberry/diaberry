@@ -2691,6 +2691,10 @@ button.phone-chip{cursor:pointer}
   transition:var(--transition-hover);
 }
 .archive-row__open:hover{background:var(--surface-hover);color:inherit}
+/* A made report: the title over its dates, never beside them, so every row is the
+   same shape. The question the ✕ asks takes the dates' line, at its left. */
+.archive-row__open--stacked{flex-direction:column;align-items:flex-start;flex-wrap:nowrap;gap:2px}
+.archive-row__open--stacked .archive-row__ask{margin-left:0}
 .archive-row__date{font-size:var(--fs-15);color:var(--ink-800)}
 .archive-row__period{font-size:var(--fs-13);color:var(--ink-400)}
 .archive-row__tir{margin-left:auto;font-size:var(--fs-15);font-weight:var(--fw-semibold);color:var(--ink-700)}
