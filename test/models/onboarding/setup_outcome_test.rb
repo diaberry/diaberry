@@ -58,7 +58,7 @@ class Onboarding::SetupOutcomeTest < ActiveSupport::TestCase
 
     assert_equal "no-source", outcome.outcome
     assert_equal "Trio has not sent us anything yet.", outcome.title
-    assert_equal "In Trio: Settings → Services → Nightscout, then turn on Allow Uploads and Upload Glucose. We pick it up the second it starts sending.",
+    assert_equal "In Trio: Settings / Services / Nightscout, then turn on Allow Uploads and Upload Glucose. We pick it up the second it starts sending.",
                  outcome.note
     assert outcome.desaturate
     assert_equal [ "I turned it on", "Set this up later" ], outcome.actions.map(&:label)

@@ -24,7 +24,7 @@ class Beacon::SetupLinkPageTest < ActionDispatch::IntegrationTest
 
     assert_select "h1", text: "Two things and you're done."
     assert_select ".link-step__head", text: /Open Trio and find Nightscout/
-    assert_select ".link-crumbs", text: "Trio → Settings → Services → Nightscout"
+    assert_select ".link-crumbs", text: "Trio / Settings / Services / Nightscout"
     assert_select ".link-field__value", text: UploadCredential.address.sub(%r{\Ahttps?://}, "")
     assert_select ".link-field__value", text: "kq7f-8w2d-3m2p"
   end
@@ -42,15 +42,15 @@ class Beacon::SetupLinkPageTest < ActionDispatch::IntegrationTest
     post reveal_setup_link_path(prefix: "s", link_token: token)
     follow_redirect!
 
-    assert_select ".link-crumbs", text: "Loop → Settings → Services → Add Service → Nightscout"
+    assert_select ".link-crumbs", text: "Loop / Settings / Services / Add Service / Nightscout"
     assert_select ".link-field__value", text: "kq7f-8w2d-3m2p"
   end
 
   test "crumbs per app" do
     {
-      "Trio" => "Trio → Settings → Services → Nightscout",
-      "Loop" => "Loop → Settings → Services → Add Service → Nightscout",
-      "Other AID System" => "Your app → Settings → Nightscout"
+      "Trio" => "Trio / Settings / Services / Nightscout",
+      "Loop" => "Loop / Settings / Services / Add Service / Nightscout",
+      "Other AID System" => "Your app / Settings / Nightscout"
     }.each do |label, crumbs|
       RevealLink.delete_all
       _link, token = RevealLink.mint!(kind: "upload_setup", secret: "pw", app_label: label)
@@ -82,7 +82,7 @@ class Beacon::SetupLinkPageTest < ActionDispatch::IntegrationTest
     follow_redirect!
 
     assert_select ".link-step__head", text: /Open Kitchen display and find Nightscout/
-    assert_select ".link-crumbs", text: "Your device → Settings → Nightscout"
+    assert_select ".link-crumbs", text: "Your device / Settings / Nightscout"
     assert_select ".link-field__value", text: share.display_address
     assert_select ".link-field__value", text: share_token
   end

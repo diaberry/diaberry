@@ -780,7 +780,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     get onboarding_path(step: "connect")
 
     assert_select "h1", text: "Connect AndroidAPS."
-    assert_match(/Config Builder → Synchronization → NSClientV3/, response.body)
+    assert_match(%r{Config Builder / Synchronization / NSClientV3}, response.body)
     assert_match(/Nightscout access token/, response.body)
     assert_match(/Connect to websockets off/, response.body)
   end
@@ -793,7 +793,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     get onboarding_path(step: "connect")
 
     assert_select "h1", text: "Connect Loop."
-    assert_match(/Add Service → Nightscout/, response.body)
+    assert_match(%r{Add Service / Nightscout}, response.body)
     assert_match(/press Login/, response.body)
     assert_no_match(/turn Upload on/, response.body)
   end
@@ -1177,7 +1177,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     get setup_progress_onboarding_path
 
     assert_select ".setup__bar", count: 0
-    assert_select ".setup__note", text: /Settings → Services → Nightscout, then turn on Allow Uploads and Upload Glucose/
+    assert_select ".setup__note", text: %r{Settings / Services / Nightscout, then turn on Allow Uploads and Upload Glucose}
     assert_select "a, button", text: "I turned it on"
   end
 

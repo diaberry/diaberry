@@ -97,16 +97,16 @@ module Onboarding
   # Where each app hides the Nightscout settings. The setup screen's
   # `no-source` note reads the same table, so the two never disagree.
   CONNECT_BLURBS = {
-    "trio" => "In Trio: Settings → Services → Nightscout.",
-    "loop" => "In Loop: Settings → Services → Add Service → Nightscout.",
-    "androidaps" => "In AndroidAPS: Config Builder → Synchronization → NSClientV3."
+    "trio" => "In Trio: Settings / Services / Nightscout.",
+    "loop" => "In Loop: Settings / Services / Add Service / Nightscout.",
+    "androidaps" => "In AndroidAPS: Config Builder / Synchronization / NSClientV3."
   }.freeze
   CONNECT_FALLBACK = "Wherever your app asks to connect Nightscout.".freeze
 
   def self.connect_blurb(app) = CONNECT_BLURBS.fetch(app, CONNECT_FALLBACK)
 
-  # One sentence for the setup screen: where, then what. "In Trio: Settings →
-  # Services → Nightscout, then turn on Allow Uploads and Upload Glucose."
+  # One sentence for the setup screen: where, then what. "In Trio: Settings /
+  # Services / Nightscout, then turn on Allow Uploads and Upload Glucose."
   def self.where_and_what(app)
     "#{connect_blurb(app).delete_suffix('.')}, then #{upload_switch(app)}."
   end
