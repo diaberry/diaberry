@@ -224,15 +224,14 @@ module Diaberry
         }
       end
 
-      # `docs/2.0/sources/seed-aaps.js.txt`. The three temp targets are the
-      # ones AndroidAPS itself ships, which is why the demo sheet starts with
-      # them and a fresh one does not.
+      # `docs/2.0/sources/seed-aaps.js.txt`. The three temp targets are rows of
+      # the sheet like any other, at the numbers AndroidAPS itself ships, so
+      # the demo needs nothing of its own for them.
       def androidaps
         {
           values: {
-            "devices/pump" => "Omnipod DASH",
-            "devices/cgm" => "Dexcom (BYODA)",
-            "devices/insulintype" => "Fiasp",
+            "devices/pump" => "Dash",
+            "devices/cgm" => "BYODA",
             "devices/insulin" => "Ultra-Rapid Oref",
             "devices/aps" => "OpenAPS SMB",
             "profile/pname" => "Weekday",
@@ -241,28 +240,27 @@ module Diaberry
             "profile/basal" => basal,
             "profile/ic" => carb_ratio,
             "profile/isf" => isf,
-            "loop/apsmode" => "Closed",
-            "loop/ptype" => "adult",
-            "loop/maxbolus" => 10,
-            "loop/maxcarbs" => 48,
+            "safety/ptype" => "Adult",
+            "safety/maxbolus" => 10,
+            "safety/maxcarbs" => 48,
+            "general/simple" => false,
             "algo/maxbasal" => 2,
             "algo/maxiob" => 7,
-            "algo/asmax" => 1.3,
+            "absorb/asmax" => 1.3,
             "algo/smbmin" => 90,
             "algo/dynisf" => true
           },
           changes: [
             { days_ago: 31, key: "profile/basal", from: basal_before, why: waking_low },
             { days_ago: 45, key: "algo/smbmin", from: 30, why: timid_smbs },
-            { days_ago: 45, key: "algo/asmax", from: 1.2, why: lean_harder },
+            { days_ago: 45, key: "absorb/asmax", from: 1.2, why: lean_harder },
             { days_ago: 81, key: "profile/ic", from: carb_ratio_before, why: nil },
             { days_ago: 147, key: "algo/dynisf", from: false,
               why: "Trying dynamic ISF after the forum thread." },
             { days_ago: 175, key: "profile/dia", from: 6, why: fiasp_tail }
           ],
-          # None of its own: Eating Soon, Activity and Hypo are shipped with
-          # every AndroidAPS sheet (§8.11.5), which is the same three the
-          # design's AAPS page draws.
+          # None: AndroidAPS has no presets to build, only its three fixed temp
+          # targets, and those are rows.
           presets: []
         }
       end

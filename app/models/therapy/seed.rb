@@ -49,25 +49,6 @@ module Therapy
         0
       end
 
-      # The presets the app itself ships, created **once**, with the sheet
-      # (SPEC §8.11.5). Only AndroidAPS has any.
-      #
-      # Not part of `fill`, which is idempotent and additive and runs again
-      # whenever a row is added to a tree: a preset the user has removed must
-      # stay removed, and a second call here would bring it back.
-      def ship(sheet)
-        tree = sheet.tree
-        return 0 if tree.nil? || tree.shipped_presets.empty?
-
-        tree.shipped_presets.each_with_index do |shipped, index|
-          preset = sheet.presets.create!(kind: shipped.kind, name: shipped.name,
-                                         position: index)
-          fill_preset(preset)
-          apply(preset, shipped.values)
-        end
-        tree.shipped_presets.length
-      end
-
       # The rows a newly added preset is built with, at their template
       # defaults and `own` from the start: the user made this object, so every
       # value in it is theirs by construction and none of it is a default
@@ -82,17 +63,6 @@ module Therapy
       end
 
       private
-
-      # The shipped values, over the template's defaults. A row the shipped
-      # preset says nothing about keeps the default `fill_preset` wrote.
-      def apply(preset, values)
-        return if values.empty?
-
-        rows = preset.settings.index_by(&:key)
-        values.each do |id, value|
-          rows[preset.setting_key(id)]&.update!(data: value)
-        end
-      end
 
       # `insert_all` casts every value through its attribute type, and for an
       # encrypted attribute that type *is* the cipher — so the plaintext JSON

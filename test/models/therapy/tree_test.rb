@@ -29,7 +29,7 @@ class Therapy::TreeTest < ActiveSupport::TestCase
   test "each app's sheet has the sections its own settings screen has" do
     assert_equal 5, tree("trio").sections.length
     assert_equal 4, tree("loop").sections.length
-    assert_equal 6, tree("androidaps").sections.length
+    assert_equal 8, tree("androidaps").sections.length
 
     assert_equal %w[Devices Therapy Algorithm Features Adjustments],
                  tree("trio").sections.map(&:name)
@@ -37,8 +37,11 @@ class Therapy::TreeTest < ActiveSupport::TestCase
     # Configuration, then the pump and CGM.
     assert_equal [ "Dosing and algorithm", "Therapy Settings", "Devices", "Presets" ],
                  tree("loop").sections.map(&:name)
-    assert_equal [ "Devices", "Profile", "Loop and safety", "OpenAPS SMB", "Absorption",
-                   "Temp Target presets" ],
+    # General, Config Builder and the Profile editor, then Preferences in the
+    # order MyPreferenceFragment draws it: Overview's Default Temp-Targets,
+    # Treatments safety, Loop, OpenAPS SMB, Absorption settings.
+    assert_equal [ "General", "Config Builder", "Profile", "Default Temp-Targets",
+                   "Treatments safety", "Loop", "OpenAPS SMB", "Absorption settings" ],
                  tree("androidaps").sections.map(&:name)
   end
 
@@ -67,7 +70,7 @@ class Therapy::TreeTest < ActiveSupport::TestCase
   test "the first run gates on the rows each app ships no default for" do
     assert_equal 12, tree("trio").class_one_rows.length
     assert_equal 10, tree("loop").class_one_rows.length
-    assert_equal 13, tree("androidaps").class_one_rows.length
+    assert_equal 12, tree("androidaps").class_one_rows.length
   end
 
   test "Trio's twelve are its devices, its four schedules and its five limits" do
@@ -90,14 +93,16 @@ class Therapy::TreeTest < ActiveSupport::TestCase
     assert_not tree("loop").row("therapy/premeal").class_one?
   end
 
-  test "AndroidAPS's thirteen include the profile it ships none of, and the safety three" do
+  test "AndroidAPS's twelve include the profile it ships none of, and the safety three" do
     keys = tree("androidaps").class_one_rows.map(&:key)
+
+    assert_equal %w[devices/insulin devices/cgm devices/pump], keys.select { it.start_with?("devices/") }
 
     assert_includes keys, "profile/pname"
     assert_includes keys, "profile/dia"
     %w[targets basal ic isf].each { assert_includes keys, "profile/#{it}" }
     # They ship defaults and the doc says ask anyway: they scale everything else.
-    %w[ptype maxbolus maxcarbs].each { assert_includes keys, "loop/#{it}" }
+    %w[ptype maxbolus maxcarbs].each { assert_includes keys, "safety/#{it}" }
   end
 
   test "a class-two row carries its default and a class-one row carries none" do
@@ -119,9 +124,16 @@ class Therapy::TreeTest < ActiveSupport::TestCase
 
   # ---- units (SPEC §4.1) ------------------------------------------------
 
+  # The one exception is AndroidAPS's carb impact, which its phone prints in
+  # mg/dL per five minutes whatever the unit on screen: the number on the phone
+  # is the number on the sheet, and a converted one would not be.
+  UNCONVERTED = %w[androidaps/absorb/ci5].freeze
+
   test "no tree writes a glucose unit down, so every sheet is in the reader's own" do
     each_tree do |subject, app|
       all_rows(subject).each do |row|
+        next if UNCONVERTED.include?("#{app}/#{row.key}")
+
         assert_no_match(/mmol|mg\/dL/i, row.unit,
                         "#{app} #{row.key} hard-codes a glucose unit; use @g or @g/U")
       end
@@ -204,12 +216,16 @@ class Therapy::TreeTest < ActiveSupport::TestCase
                  tree("trio").group("algo/additionals").note
 
     assert tree("loop").group("algo/algorithm-experiments").fold?
-    assert tree("androidaps").group("algo/dynamic-isf").fold?
+    # AndroidAPS has two, because its phone does: the OpenAPS SMB screen and
+    # the Absorption settings screen each end in an Advanced Settings screen.
+    assert tree("androidaps").group("algo/advanced-settings").fold?
+    assert tree("androidaps").group("absorb/advanced-settings").fold?
 
     each_tree do |subject, app|
       folds = subject.groups.select(&:fold?)
-      assert_equal 1, folds.length, "#{app} has #{folds.length} folded groups"
-      assert folds.sole.note.present?, "#{app}'s fold does not say why it is folded"
+      assert_equal (app == "androidaps" ? 2 : 1), folds.length,
+                   "#{app} has #{folds.length} folded groups"
+      assert folds.all? { it.note.present? }, "#{app}'s fold does not say why it is folded"
     end
   end
 
@@ -263,7 +279,7 @@ class Therapy::TreeTest < ActiveSupport::TestCase
     assert tree("trio").row("features/fpdelay").child?, "Fat and Protein Delay"
     assert_not tree("trio").row("algo/disf").child?, "the toggle itself is not a child"
 
-    assert tree("androidaps").row("algo/dynaf").child?
+    assert tree("androidaps").row("devices/insulinpeak").child?, "Peak Time follows Free-Peak"
   end
 
   test "AndroidAPS ships the SMB family on, where older documentation says off" do
@@ -285,11 +301,15 @@ class Therapy::TreeTest < ActiveSupport::TestCase
   test "each app offers exactly the kinds of preset it actually has" do
     assert_equal %w[adjustment temp_target], tree("trio").preset_kinds
     assert_equal %w[preset], tree("loop").preset_kinds
-    # AndroidAPS has no override presets at all.
-    assert_equal %w[temp_target], tree("androidaps").preset_kinds
+    # AndroidAPS has no presets at all: its three temp targets are fixed slots
+    # of the Overview screen, and so are rows.
+    assert_empty tree("androidaps").preset_kinds
+    assert_empty tree("androidaps").preset_templates
 
     each_tree do |subject, app|
       section = subject.sections.find(&:presets?)
+      next if section.nil?
+
       assert_equal subject.preset_kinds, section.preset_kinds,
                    "#{app}'s preset section and its templates disagree"
       assert_empty section.groups, "#{app}'s preset section has fixed rows"
@@ -324,10 +344,18 @@ class Therapy::TreeTest < ActiveSupport::TestCase
                  preset.rows.map(&:name)
   end
 
-  test "an AndroidAPS preset is a temp target and nothing else" do
-    assert_nil tree("androidaps").preset_template("adjustment")
-    assert_equal [ "Target", "Duration" ],
-                 tree("androidaps").preset_template("temp_target").rows.map(&:name)
+  # Overview > Default Temp-Targets: a duration and then a target, three times,
+  # each with the bounds of its own key (`IntKey`/`UnitDoubleKey`).
+  test "AndroidAPS's three temp targets are rows, duration first, each with its own bounds" do
+    rows = tree("androidaps").section("adjust").rows
+
+    assert_equal [ "Eating Soon duration", "Eating Soon target value", "Activity duration",
+                   "Activity target value", "Hypo duration", "Hypo target value" ],
+                 rows.map(&:name)
+    assert_equal [ [ 15, 120, 45 ], [ 72, 160, 90 ], [ 15, 600, 90 ], [ 108, 180, 140 ],
+                   [ 15, 180, 60 ], [ 108, 180, 160 ] ],
+                 rows.map { [ it.min_for("mgdl"), it.max_for("mgdl"), it.default ] }
+    assert rows.none?(&:class_one?), "the phone ships all six"
   end
 
   test "a preset's duration is a switch and a length where the app has an indefinite option" do
@@ -340,7 +368,7 @@ class Therapy::TreeTest < ActiveSupport::TestCase
     assert_equal "num", loop_length.type
     assert loop_length.hm?, "read as 1 h 30 m"
     assert_equal [ 15, 1425, 60 ], [ loop_length.min_for("mgdl"), loop_length.max_for("mgdl"), loop_length.default ]
-    assert_equal({ "indef" => false }, loop_length.shown_when)
+    assert_equal [ { "indef" => false } ], loop_length.shown_when
 
     # Trio asks it as a switch and a length: Enable Indefinitely, and when that
     # is off, hours and minutes.
@@ -352,11 +380,9 @@ class Therapy::TreeTest < ActiveSupport::TestCase
     assert length.hm?, "read as 1 h 30 m"
 
     # A temp target always ends, so its duration is a number of minutes.
-    %w[trio androidaps].each do |app|
-      duration = tree(app).preset_template("temp_target").rows.find { it.id == "dur" }
-      assert_equal "num", duration.type
-      assert_equal "min", duration.unit
-    end
+    duration = tree("trio").preset_template("temp_target").rows.find { it.id == "dur" }
+    assert_equal "num", duration.type
+    assert_equal "min", duration.unit
   end
 
   test "every preset row ships a default, so a new preset is never blank" do
@@ -453,5 +479,152 @@ class Therapy::TreeTest < ActiveSupport::TestCase
     assert_equal({ "on" => false, "val" => [ 108, 108 ] }, rows["tgt"].default)
     assert_equal 60, rows["dur"].default, "a new preset runs for an hour, as Loop's does"
     assert_equal 15, rows["dur"].step_for("mmol")
+  end
+
+  # ---- AndroidAPS, read from release 3.4.2.6 -----------------------------
+  #
+  # `MyPreferenceFragment` for the order of the screens, each plugin's
+  # `addPreferenceScreen` for the rows, `ProfileFragment` for the Profile
+  # editor, `core/keys` for the numbers and the modules' `strings.xml` for the
+  # words. Nothing here is the tree's own invention.
+
+  test "AndroidAPS's Profile editor runs name, DIA, IC, ISF, Basal and Target, as its tabs do" do
+    section = tree("androidaps").section("profile")
+
+    assert_equal [ "Profile name", "DIA", "Insulin to Carb ratio", "Insulin Sensitivity Factor",
+                   "Basal rate", "Blood Glucose Target" ],
+                 section.groups.first.rows.map(&:name)
+    assert_equal [ "", "Profile switch" ], section.groups.map(&:caption)
+    assert_equal [ "Percentage", "Time shift" ], section.groups.second.rows.map(&:name)
+  end
+
+  # `ProfileFragment` builds each with its own range and step, and `HardLimits`
+  # holds the ranges; each bound is the widest of the five patient types.
+  test "AndroidAPS's profile rows take the numbers its editor takes" do
+    rows = tree("androidaps").section("profile").rows.index_by(&:id)
+    bounds = ->(id) { [ rows[id].min_for("mgdl"), rows[id].max_for("mgdl") ] }
+
+    assert_equal [ 5, 10, 1, 0.1, "h" ],
+                 [ *bounds.("dia"), rows["dia"].dec_for("mgdl"), rows["dia"].step_for("mgdl"), rows["dia"].unit ]
+    assert_equal [ 0.3, 100, 1, 0.1 ],
+                 [ *bounds.("ic"), rows["ic"].dec_for("mgdl"), rows["ic"].step_for("mgdl") ]
+    assert_equal [ 0, 40, 2, 0.01 ],
+                 [ *bounds.("basal"), rows["basal"].dec_for("mgdl"), rows["basal"].step_for("mgdl") ]
+    assert_equal [ 2, 1000 ], bounds.("isf")
+    assert_equal [ 80, 200 ], bounds.("targets")
+    assert_equal [ 30, 250 ], bounds.("psPct")
+    assert_equal [ -23, 23 ], bounds.("psShift")
+    assert_equal [ "g/U", "@g/U", "U/h", "@g" ], %w[ic isf basal targets].map { rows[it].unit }
+  end
+
+  # Config Builder prints its categories in this order and each plugin by its
+  # own name, which is why the Omnipod plugins are `Omnipod` and `Dash`.
+  test "AndroidAPS's Config Builder rows are its categories, in its order, under its names" do
+    devices = tree("androidaps").section("devices").rows.index_by(&:id)
+
+    assert_equal [ "Insulin", "Peak Time", "BG Source", "Smoothing", "Pump",
+                   "Sensitivity detection", "APS" ], devices.values.map(&:name)
+    assert_equal [ "Rapid-Acting Oref", "Ultra-Rapid Oref", "Lyumjev", "Free-Peak Oref" ],
+                 devices["insulin"].options
+    assert_equal [ "Oref1", "AAPS", "WeightedAverage" ], devices["sens"].options
+    assert_equal "Oref1", devices["sens"].default, "the plugin that ships enabled"
+    assert_equal [ "No smoothing", "Exponential smoothing", "Average smoothing" ],
+                 devices["smoothing"].options
+    assert_equal [ "DanaR", "DanaR Korean", "DanaRv2", "Dana-i/RS" ], devices["pump"].options.first(4)
+    assert_includes devices["pump"].options, "Dash"
+    assert_includes devices["pump"].options, "EOPatch2"
+    assert_not_includes devices["pump"].options, "Dana RS", "one plugin runs both"
+    assert_includes devices["cgm"].options, "BYODA"
+    assert_includes devices["cgm"].options, "xDrip+ BG"
+    assert_includes devices["cgm"].options, "Tomato (MiaoMiao)"
+    # Only a dev build lists it, and AMA is a legacy screen nobody here fills in.
+    assert_equal [ "OpenAPS SMB", "OpenAPS AMA" ], devices["aps"].options
+    assert_nil devices["insulintype"], "AndroidAPS has no insulin brand to pick: the plugin is the insulin"
+  end
+
+  test "AndroidAPS's patient type is the phone's five" do
+    ptype = tree("androidaps").row("safety/ptype")
+
+    assert_equal [ "Child", "Teenage", "Adult", "Insulin resistant adult", "Pregnancy" ], ptype.options
+    assert ptype.closed?
+    assert_equal [ 0.1, 60 ], [ tree("androidaps").row("safety/maxbolus").min_for("mgdl"),
+                                tree("androidaps").row("safety/maxbolus").max_for("mgdl") ]
+  end
+
+  # `OpenAPSSMBPlugin#addPreferenceScreen`, row for row; Advanced Settings is
+  # the sub-screen at the foot of it.
+  test "AndroidAPS's OpenAPS SMB rows are in the order its screen draws them, in its words" do
+    section = tree("androidaps").section("algo")
+
+    assert_equal [ "Max U/h a Temp Basal can be set to", "Maximum total IOB OpenAPS can't go over",
+                   "Enable dynamic sensitivity", "Use Autosens feature",
+                   "DynamicISF Adjustment Factor",
+                   "BG level below which low glucose suspend occurs",
+                   "Enable TDD based sensitivity ratio for basal and glucose target modification",
+                   "Sensitivity raises target", "Resistance lowers target", "Enable SMB",
+                   "Enable SMB with high temp targets", "Enable SMB always", "Enable SMB with COB",
+                   "Enable SMB with temp targets", "Enable SMB after carbs",
+                   "How frequently SMBs will be given", "Max minutes of basal to limit SMB to",
+                   "Max minutes of basal to limit SMB to for UAM", "Enable UAM",
+                   "Minimum Carbs Required For Suggestion" ],
+                 section.groups.first.rows.map(&:name)
+    assert_equal "Advanced Settings", section.groups.second.caption
+    assert_equal [ "Always use short average delta instead of simple delta",
+                   "Max daily safety multiplier", "Current basal safety multiplier" ],
+                 section.groups.second.rows.map(&:name)
+    assert_nil tree("androidaps").row("algo/astgt"), "Autosens adjusts targets belongs to AMA"
+  end
+
+  # The key says mg/dL and the unit on screen does not touch it.
+  test "AndroidAPS's carb impact is mg/dL per five minutes under the key the phone prints" do
+    row = tree("androidaps").row("absorb/ci5")
+
+    assert_equal "min_5m_carbimpact", row.name
+    assert_equal "mg/dL/5 min", row.unit
+    assert_not row.glucose?, "the phone never converts it"
+    assert_equal [ 1, 12, 8 ], [ row.min_for("mmol"), row.max_for("mmol"), row.default ]
+  end
+
+  # `SensitivityOref1Plugin` and `SensitivityAAPSPlugin` share a title and not a
+  # key; `SensitivityWeightedAveragePlugin` borrows the second one's screen.
+  test "AndroidAPS's Absorption settings follow the Sensitivity plugin" do
+    rows = tree("androidaps").section("absorb").rows.index_by(&:id)
+
+    assert_equal [ { "devices/sens" => "Oref1" } ], rows["abscut"].shown_when
+    assert_equal [ { "devices/sens" => { not: "Oref1" } } ], rows["maxabs"].shown_when
+    assert_equal rows["abscut"].name, rows["maxabs"].name
+    assert_equal [ { "devices/sens" => { not: "Oref1" } } ], rows["asper"].shown_when
+    assert_equal [ "Max autosens ratio", "Min autosens ratio" ],
+                 tree("androidaps").section("absorb").groups.second.rows.map(&:name)
+  end
+
+  # `Preferences.get`: `simpleMode && key.defaultedBySM` returns the default, and
+  # the AdaptivePreference hides the row. Simple Mode, which ships on, is what
+  # the sheet reads to do the same.
+  test "AndroidAPS's Simple Mode takes off the sheet what it takes off the phone" do
+    hidden_by_simple = ->(row) { row.conditional? && row.shown_when.all? { it.key?("general/simple") } }
+    kept = tree("androidaps").rows.reject(&hidden_by_simple)
+
+    assert_equal true, tree("androidaps").row("general/simple").default
+    # Config Builder, the profile and the safety three: Simple Mode hides none of
+    # them. Meal max absorption time is the one other row it leaves.
+    assert_equal tree("androidaps").sections.first(3).flat_map(&:rows).map(&:key) +
+                   %w[safety/ptype safety/maxbolus safety/maxcarbs absorb/abscut absorb/maxabs
+                      absorb/asper],
+                 kept.map(&:key)
+    assert_equal %w[adjust loop algo absorb], (tree("androidaps").rows - kept).map(&:section).uniq
+  end
+
+  test "every row a condition names is a row of the tree" do
+    each_tree do |subject, app|
+      all_rows(subject).each do |row|
+        row.shown_when.each do |all|
+          all.each_key do |id|
+            named = id.include?("/") ? subject.row(id) : all_rows(subject).find { it.id == id && it.section == row.section }
+            assert named, "#{app} #{row.key} is shown by #{id}, which is not a row"
+          end
+        end
+      end
+    end
   end
 end

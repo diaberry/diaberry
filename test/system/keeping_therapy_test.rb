@@ -1206,17 +1206,21 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_equal 0, Therapy::Sheet.current.presets.count
   end
 
-  # AndroidAPS has no override presets at all, so there is nothing to pick
-  # between — but the flow still asks, because the chip names what is coming.
-  test "AndroidAPS offers one kind of preset" do
+  # AndroidAPS has no presets at all: Default Temp-Targets are three fixed slots
+  # of its Overview screen, so there is nothing to add, and Simple Mode, which
+  # ships on, takes the whole screen off the phone and so off the sheet.
+  test "AndroidAPS has three fixed temp targets and nothing to add" do
     @user.update!(aid_app: "androidaps")
     visit therapy_path(section: "adjust")
+    assert_no_selector ".th-section__name", text: "Default Temp-Targets"
 
-    click_on "＋ Add new"
+    Therapy::Sheet.current.setting("general/simple").update!(data: false, state: "own")
+    visit therapy_path(section: "adjust")
 
-    assert_selector ".th-add__row .chip", count: 1
-    assert_selector ".th-add__row .chip", text: "Temporary Target"
-    assert_no_selector ".chip", text: "Adjustment"
+    assert_selector ".th-row__name", count: 6
+    assert_selector ".th-row__name", text: "Eating Soon duration"
+    assert_selector ".th-row__name", text: "Hypo target value"
+    assert_no_selector ".th-add__open"
   end
 
   test "Loop calls them presets" do

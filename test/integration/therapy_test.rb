@@ -97,7 +97,9 @@ class TherapyTest < ActionDispatch::IntegrationTest
   test "each app's sheet shows its own sections, all of them collapsed" do
     sign_in_running("trio")
 
-    { "trio" => 5, "loop" => 4, "androidaps" => 6 }.each do |app, count|
+    # AndroidAPS has eight, and Simple Mode, which ships on, takes three of them
+    # off the phone: Default Temp-Targets, Loop and OpenAPS SMB.
+    { "trio" => 5, "loop" => 4, "androidaps" => 5 }.each do |app, count|
       @user.update!(aid_app: app)
 
       get therapy_path
@@ -228,6 +230,36 @@ class TherapyTest < ActionDispatch::IntegrationTest
   # Trio draws a row only while the choice above it says so: the four ways of
   # enabling SMBs short of always are gone once Always is on, and Dynamic ISF's
   # factors are gone until it is switched on — and then only the curve's own.
+  # AndroidAPS ships with Simple Mode on, and under it the phone has no OpenAPS
+  # SMB screen at all (`preferencesVisibleInSimpleMode(false)`); the sheet
+  # follows its own switch, which is a row like any other.
+  test "an AndroidAPS sheet in Simple Mode has the screens its phone has" do
+    sign_in_running("androidaps")
+
+    get therapy_path
+    assert_equal [ "General", "Config Builder", "Profile", "Treatments safety",
+                   "Absorption settings" ],
+                 css_select(".th-section__name").map { it.text.strip }
+
+    get therapy_path(section: "algo")
+    assert_select ".th-row", 0, "a section that is not there opens nothing"
+  end
+
+  test "turning Simple Mode off brings the rest of AndroidAPS's screens onto the sheet" do
+    sign_in_running("androidaps")
+
+    patch therapy_setting_path(key: "general/simple"), params: { value: "0", section: "general" }
+
+    get therapy_path
+    assert_equal [ "General", "Config Builder", "Profile", "Default Temp-Targets",
+                   "Treatments safety", "Loop", "OpenAPS SMB", "Absorption settings" ],
+                 css_select(".th-section__name").map { it.text.strip }
+
+    get therapy_path(section: "algo")
+    assert_select ".th-row__name", text: "Maximum total IOB OpenAPS can't go over"
+    assert_select ".th-row__name", text: "Enable SMB"
+  end
+
   test "a row that the phone draws only under a choice is on the sheet only under it" do
     sign_in_running("trio")
     sheet = Therapy::Sheet.current
@@ -1519,10 +1551,11 @@ class TherapyTest < ActionDispatch::IntegrationTest
     get therapy_path(section: "adjust", add: "pick")
     assert_equal [ "Preset" ], css_select(".th-add__row .chip").map(&:text)
 
-    # AndroidAPS has no override presets at all.
+    # AndroidAPS has no presets at all: its three temp targets are fixed rows.
     @user.update!(aid_app: "androidaps")
     get therapy_path(section: "adjust", add: "pick")
-    assert_equal [ "Temporary Target" ], css_select(".th-add__row .chip").map(&:text)
+    assert_select ".th-add__row", 0
+    assert_select ".th-add__open", 0
   end
 
   test "the add flow is three steps, each a state in the URL" do
@@ -1741,12 +1774,12 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_redirected_to therapy_path(length: 14, section: "adjust", add: "adjustment")
     assert_equal 0, Therapy::Sheet.current.presets.count
 
-    # AndroidAPS has no adjustment presets, so it cannot be talked into one —
-    # and the three temp targets it ships are still all it has (§8.11.5).
+    # AndroidAPS has no presets, so it cannot be talked into one — its three
+    # temp targets are rows, and there is nothing else to add (§8.11.5).
     @user.update!(aid_app: "androidaps")
     add_preset(kind: "adjustment", name: "Sleep")
-    assert_equal 3, Therapy::Sheet.current.presets.count
-    assert Therapy::Sheet.current.presets.none? { it.kind == "adjustment" }
+    add_preset(kind: "temp_target", name: "Walk")
+    assert_equal 0, Therapy::Sheet.current.presets.count
     assert_redirected_to therapy_path(length: 14, section: "adjust", add: "pick")
   end
 
@@ -1802,9 +1835,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
   test "the gate counts the rows each app ships no default for" do
     sign_in_running("trio")
 
-    # The row counts include the six that AndroidAPS's three shipped temp
-    # targets bring with them; the gate counts class-one rows and is untouched.
-    { "trio" => [ 12, 64 ], "loop" => [ 10, 15 ], "androidaps" => [ 13, 54 ] }
+    { "trio" => [ 12, 64 ], "loop" => [ 10, 15 ], "androidaps" => [ 12, 55 ] }
       .each do |app, (gate, rows)|
       @user.update!(aid_app: app)
       label = User::AID_LABELS.fetch(app)

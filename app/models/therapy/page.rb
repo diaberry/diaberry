@@ -108,7 +108,13 @@ module Therapy
     # change to a value that was never written down is not a change.
     def started? = sheet.started?
 
-    def sections = @sections ||= tree.sections.map { section_for(it) }
+    # A section none of whose rows are on the sheet is not on it: AndroidAPS's
+    # Simple Mode takes the whole OpenAPS SMB screen off the phone, and a
+    # header with nothing under it would say a screen exists that does not.
+    def sections
+      @sections ||= tree.sections.map { section_for(it) }
+                        .select { it.presets? || it.groups.any? { |group| group.rows.any? } }
+    end
 
     # ---- the first run (SPEC §8.11.6) ---------------------------------
 
@@ -271,8 +277,10 @@ module Therapy
     def groups_for(source)
       return preset_groups(source) if source.presets?
 
-      source.groups.map do |group|
+      source.groups.filter_map do |group|
         rows = lines_for(group.rows, source)
+        next if rows.empty?
+
         Group.new(key: group.captioned? ? group.key : nil, caption: group.caption,
                   note: group.note, fold: group.fold?,
                   open: open_fold == group.key || holds_open_row?(rows), rows: rows)
@@ -325,19 +333,33 @@ module Therapy
     end
 
     def shown?(row, by_id, key_for)
-      row.shown_when.all? { |id, wanted| meets?(standing(id, by_id, key_for), wanted) }
+      return true unless row.conditional?
+
+      row.shown_when.any? do |all|
+        all.all? { |id, wanted| meets?(standing(id, by_id, key_for), wanted) }
+      end
     end
 
-    # What a sibling holds: the saved value, or the app's own where nothing has
-    # been written down.
+    # What another row holds: the saved value, or the app's own where nothing
+    # has been written down. A sibling is named by its id; a row in another
+    # section by `section/id`, which is already the key it is saved under.
     def standing(id, by_id, key_for)
-      setting = @settings[key_for.call(id)]
+      elsewhere = id.include?("/")
+      setting = @settings[elsewhere ? id : key_for.call(id)]
       return setting.data unless setting.nil? || setting.blank?
 
-      by_id[id]&.default
+      (elsewhere ? tree.row(id) : by_id[id])&.default
     end
 
-    def meets?(value, wanted) = wanted.is_a?(Hash) ? value != wanted[:not] : value == wanted
+    # `"Closed"` is that and nothing else; `{ not: "Disable" }` is anything but
+    # it; and a list says several at once: `{ in: [...] }` is any of them,
+    # `{ not: [...] }` is none of them. A row nobody has written down holds
+    # nothing, which is not in any list.
+    def meets?(value, wanted)
+      return value == wanted unless wanted.is_a?(Hash)
+
+      wanted.key?(:not) ? !Array(wanted[:not]).include?(value) : Array(wanted[:in]).include?(value)
+    end
 
     def line_for(row, key)
       setting = @settings[key]

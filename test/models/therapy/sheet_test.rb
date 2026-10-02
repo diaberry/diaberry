@@ -41,8 +41,7 @@ class Therapy::SheetTest < ActiveSupport::TestCase
     User::AID_APPS.each { Therapy::Sheet.create_for(it) }
 
     assert_equal 3, Therapy::Sheet.count
-    # AndroidAPS's 48 rows plus the six of the three temp targets it ships.
-    assert_equal [ 64, 15, 54 ],
+    assert_equal [ 64, 15, 55 ],
                  User::AID_APPS.map { Therapy::Sheet.find_by!(aid_app: it).settings.count }
 
     duplicate = Therapy::Sheet.new(aid_app: "trio")

@@ -64,7 +64,7 @@ module Therapy
       @hm = hm
       @closed = closed
       @trim = trim
-      @shown_when = shown_when.to_h { |id, wanted| [ id.to_s, wanted ] }.freeze
+      @shown_when = alternatives(shown_when)
       freeze
     end
 
@@ -100,6 +100,15 @@ module Therapy
     # sibling is named by row id and compared with what is saved there (or, for
     # a row nobody has written down, with its default). `{ not: "Disable" }` is
     # "anything but". Every entry has to hold. A hidden row keeps its value.
+    #
+    # A row id with a slash names a row in another section, `"general/simple"`:
+    # AndroidAPS's Simple Mode is a switch on one screen that takes whole
+    # screens elsewhere off the phone. An array is alternatives, any one of
+    # which is enough: AndroidAPS draws Sensitivity raises target when Autosens
+    # is on, or, under Dynamic ISF, when its sensitivity ratio is.
+    #
+    # Always a list of alternatives, each one a hash of what has to hold; an
+    # unconditional row has none.
     attr_reader :shown_when
 
     def conditional? = shown_when.any?
@@ -142,6 +151,12 @@ module Therapy
     def max_for(units) = bound(@max, units)
 
     private
+
+    def alternatives(conditions)
+      Array.wrap(conditions).reject(&:blank?).map do |all|
+        all.to_h { |id, wanted| [ id.to_s, wanted ] }.freeze
+      end.freeze
+    end
 
     # Places a shown number is worked out to before it is printed or compared.
     STORED_PLACES = 6

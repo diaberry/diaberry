@@ -236,7 +236,8 @@ class DevSeedTest < ActiveSupport::TestCase
     assert_equal "androidaps", sheet.aid_app
     assert sheet.started?
     assert_empty sheet.blank_keys
-    assert_equal 3, sheet.presets.count
+    assert_equal 0, sheet.presets.count, "AndroidAPS's temp targets are rows"
+    assert_equal false, sheet.setting("general/simple").data, "the demo changes rows Simple Mode hides"
     assert_equal 6, sheet.entries.count { it.kind == "change" }
   end
 
