@@ -4,7 +4,12 @@
     the title, for the day before and after; the word and the place tell them
     apart. %>
 <div class="day-bar" data-print="hide">
-  <%= link_to diary_path(window_params), class: "day-bar__pill", aria: { label: "Back to your diary" } do %>
+  <%# The ring this day is, chosen on the way back, so the Diary opens on the day
+      you were reading and not on the newest one. Only this arrow does it: the tabs
+      carry the period and never a day, so leaving by one of them and coming back
+      starts again from the newest (SPEC §8.2 item 5). %>
+  <%= link_to diary_path(window_params.merge(selected: date.iso8601)), class: "day-bar__pill",
+        aria: { label: "Back to your diary" } do %>
     <%= render "days/chevron_glyph", direction: :prev, css: "day-bar__glyph" %><span>Diary</span>
   <% end %>
   <%# The same plain visit the stepper's label makes, so the picker, its frame

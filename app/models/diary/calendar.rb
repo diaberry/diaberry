@@ -28,9 +28,13 @@ module Diary
 
     def weekday_headings = %w[Mon Tue Wed Thu Fri Sat Sun]
 
+    # The day the phone's card is about: the one asked for, or else the newest
+    # with readings. A day the window does not hold is not "no day chosen", it
+    # is a request that cannot be answered here: the arrow back from a day that
+    # was stepped to beyond the window's edge, or an address kept from a window
+    # since moved on from. It gets the usual choice, not a card that says nothing.
     def selected(date = nil)
-      return day_cells.find { it.date == date } if date
-      day_cells.reverse.find(&:data?) || day_cells.last
+      (day_cells.find { it.date == date } if date) || day_cells.reverse.find(&:data?) || day_cells.last
     end
 
     private

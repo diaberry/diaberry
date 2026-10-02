@@ -179,12 +179,26 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select "a.day__back", 1
     assert_select ".tabs-wrap .tabs"
     assert_select ".app-header .day-bar" do
-      assert_select "a.day-bar__pill[href=?]", diary_path(length: 90, start: "2026-06-01"),
+      # The way back chooses the day it came from, beside the period (SPEC §8.2).
+      assert_select "a.day-bar__pill[href=?]",
+                    diary_path(length: 90, start: "2026-06-01", selected: @date.iso8601),
                     text: "Diary"
       assert_select "a.day-bar__chip[href*=?]", "pick=1", text: "Aug 18"
       assert_select "a.day-bar__chip[href*=?]", "start=2026-06-01"
       assert_select "a.day-bar__chip[href*=?]", "length=90"
     end
+  end
+
+  # Only the phone's arrow carries the day. The desktop's has no card to choose
+  # a day for, and the tabs carry the period and never a day, so leaving by a tab
+  # and coming back starts from the newest day again (SPEC §8.2 item 5).
+  test "only the phone's way back carries the day, not the desktop arrow or the tabs" do
+    seed_day
+
+    get day_path(@date, length: 90, start: "2026-06-01")
+
+    assert_select "a.day__back[href=?]", diary_path(length: 90, start: "2026-06-01")
+    assert_select ".tabs a[href*=?]", "selected", 0
   end
 
   # The design's Diary pill is "‹ Diary": a chevron, then the word. It was a grid

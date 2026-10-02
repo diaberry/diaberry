@@ -168,6 +168,23 @@ class DiaryTest < ActionDispatch::IntegrationTest
     assert_select ".calendar-phone.is-arriving[data-controller~='diary-arrive']"
   end
 
+  # The arrow back from a day asks for it by date. A day the window does not hold
+  # (stepped to past the window's edge, or an address kept from a window since
+  # moved on from) is a request that cannot be answered here, and gets the usual
+  # choice instead of a card that says nothing.
+  test "a day outside the window gets the newest day, not an empty card" do
+    newest = Current.today - 1
+    seed_day(newest, Array.new(10) { 120 })
+    seed_day(Current.today - 3, Array.new(10) { 120 })
+
+    get diary_path(selected: (Current.today - 200).iso8601)
+
+    assert_select ".day-dot[aria-current=true]", 1
+    assert_select ".day-dot[aria-current=true][id=?]", "day-dot-#{newest.iso8601}"
+    assert_select ".day-detail .empty-note", 0
+    assert_select ".day-detail a", text: "Open this day"
+  end
+
   test "the phone detail card follows the tapped day" do
     date = Current.today - 3
     seed_day(date, Array.new(10) { 120 }, bolus: 4.5)

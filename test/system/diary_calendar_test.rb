@@ -127,8 +127,9 @@ class DiaryCalendarTest < ApplicationSystemTestCase
         }
         return {
           arriving: grid.classList.contains("is-arriving"),
-          dot: name(".calendar-phone .day-dot"),
-          ring: name(".calendar-phone .day-dot__ring [class*='ring--']"),
+          // A ring that is not the chosen one: that one has the settle as well.
+          dot: name(".calendar-phone .day-dot[aria-current='false']"),
+          ring: name(".calendar-phone .day-dot[aria-current='false'] .day-dot__ring [class*='ring--']"),
           card: name(".calendar-phone .day-detail")
         }
       })()
@@ -229,6 +230,90 @@ class DiaryCalendarTest < ApplicationSystemTestCase
     page.execute_script("document.dispatchEvent(new Event('turbo:before-cache'))")
 
     assert_equal false, arrival["arriving"]
+  end
+
+  # The way back from a day is the one thing that chooses a day for the Diary.
+  # A tab carries the period and never a day, so leaving the Diary by one and
+  # coming back starts from the newest day again: a day opened from a month ago
+  # does not follow the person around.
+  test "coming back from a day by its arrow chooses that day, and a tab starts again from the newest" do
+    resize_to PHONE
+    visit diary_path
+    newest = find(".day-dot[aria-current=true]")[:id]
+
+    ring = all(".calendar-phone .day-dot").first
+    id = ring[:id]
+    refute_equal newest, id
+    ring.click
+    assert_selector "##{id}[aria-current=true]"
+    title = find(".day-detail__head span").text
+
+    click_on "Open this day"
+    assert_selector ".day-bar__pill", text: "Diary"
+    find(".day-bar__pill", text: "Diary").click
+
+    assert_selector "##{id}[aria-current=true]"
+    assert_selector ".day-detail__head span", text: title
+    assert_selector ".day-dot[aria-current=true]", count: 1
+    # and it says so: the ring settles from a stronger green once the grid is in
+    settle = page.evaluate_script(
+      "getComputedStyle(document.querySelector('.day-dot[aria-current=true]')).animationName")
+    assert_includes settle, "day-dot-settle"
+
+    # Another tab and back by the Diary tab: no day is carried, the newest again.
+    click_on "Appointments"
+    assert_selector ".tabs [aria-current=page]", text: "Appointments"
+    click_on "Diary"
+    assert_selector ".calendar-phone"
+    assert_selector "##{newest}[aria-current=true]"
+    assert_no_selector "##{id}[aria-current=true]"
+  end
+
+  # Turbo draws the page it has stored for an address at once, and the real one
+  # when it arrives, so the second replaces the first. The arrival the first had
+  # begun must neither be cut off (the class taken away, the rings snapping to
+  # their ends) nor start over: the second carries on from where it had got to.
+  test "a page Turbo draws from its cache keeps playing when the real one replaces it" do
+    resize_to PHONE
+    visit diary_path
+    tap_first_ring
+    click_on "Open this day"
+    assert_selector ".day-bar__pill", text: "Diary"
+
+    # The tapped ring's page is the one the arrow asks for, and Turbo has it.
+    page.execute_script(<<~JS)
+      window.__seen = {}
+      document.addEventListener("turbo:render", () => {
+        const preview = document.documentElement.hasAttribute("data-turbo-preview")
+        if (preview) return window.__seen.previewAt = performance.now()
+
+        window.__seen.freshAt = performance.now()
+        window.__seen.times = document.querySelector(".calendar-phone")
+          .getAnimations({ subtree: true }).map((a) => a.currentTime)
+      })
+    JS
+    find(".day-bar__pill", text: "Diary").click
+    assert_selector ".calendar-phone"
+
+    seen = page.evaluate_script("window.__seen")
+    assert seen["previewAt"], "Turbo drew the page it had stored first"
+    assert seen["freshAt"], "and the real one after it"
+    assert_equal true, arrival["arriving"], "the real one kept the arrival"
+    assert_not_empty seen["times"], "and its animations are running"
+    gap = seen["freshAt"] - seen["previewAt"]
+    assert_operator seen["times"].min, :>=, gap - 1, "carried on from the stored page's, not from nothing"
+  end
+
+  # A tap chooses a ring in place and nothing settles: it is the person's own
+  # press, not the Diary showing where they were.
+  test "a tapped ring does not settle" do
+    resize_to PHONE
+    visit diary_path
+    tap_first_ring
+
+    settle = page.evaluate_script(
+      "getComputedStyle(document.querySelector('.day-dot[aria-current=true]')).animationName")
+    assert_equal "none", settle
   end
 
   # The diary refreshes itself every minute by morphing the page in place. The
