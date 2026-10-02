@@ -183,10 +183,22 @@ body{
   text-decoration:none;flex:none;
 }
 .period__step svg{width:14px;height:14px;flex:none;display:block}
+/* A finger's hover is not released: iOS keeps `:hover` on the last thing
+   touched, and after a page change puts it back on whatever sits under that
+   spot — so a ‹ at the same place on every page stayed lit for good. A mouse
+   does the same in a narrowed window: the cursor stays where it clicked, and
+   the next page's pill under it reads as chosen. So these controls fill on
+   hover only for a pointer that can hover *and* a screen wide enough not to be
+   the phone layout (700px, as everywhere else here); a press, on a phone or
+   a narrow window, gets `:active`, which lets go. */
 .period__step:hover{color:var(--ink-600)}
-.period__step:hover{background:var(--surface-hover)}
+.period__step:active{background:var(--surface-hover)}
+@media (hover:hover) and (min-width:700px){
+  .period__step:hover{background:var(--surface-hover)}
+}
 .period__step[aria-disabled="true"],.period__step:disabled{color:var(--ink-200);cursor:default}
-.period__step[aria-disabled="true"]:hover,.period__step:disabled:hover{background:none}
+.period__step[aria-disabled="true"]:hover,.period__step[aria-disabled="true"]:active,
+.period__step:disabled:hover,.period__step:disabled:active{background:none}
 .period__label{
   appearance:none;background:none;border:none;cursor:pointer;
   padding:5px 14px 5px 8px;border-radius:var(--radius-pill);
@@ -194,11 +206,16 @@ body{
   color:var(--text-body);white-space:nowrap;
 }
 .period__label{text-decoration:none}
-.period__label:hover{background:var(--surface-hover);color:var(--text-body)}
+.period__label:active{background:var(--surface-hover);color:var(--text-body)}
 /* The Back pill is one link, so the pill lights up as a whole, not its label. */
 .period__pill--back{text-decoration:none;color:var(--text-body)}
-.period__pill--back:hover{background:var(--surface-hover)}
-.period__pill--back .period__label:hover{background:none}
+.period__pill--back:active{background:var(--surface-hover)}
+.period__pill--back .period__label:hover,.period__pill--back .period__label:active{background:none}
+@media (hover:hover) and (min-width:700px){
+  .period__label:hover{background:var(--surface-hover);color:var(--text-body)}
+  .period__pill--back:hover{background:var(--surface-hover)}
+  .period__pill--back .period__label:hover{background:none}
+}
 
 .avatar-button{
   appearance:none;background:none;border:none;padding:2px;margin-left:4px;
@@ -1972,7 +1989,12 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .day__back{width:30px;height:30px;font-size:14px}
 .day__back svg{width:16px;height:16px;display:block}
 .day__step{width:44px;height:44px}
-.month-step:hover,.day__back:hover,.day__step:hover{background:var(--surface-hover);color:var(--ink-600)}
+/* Links only, so the dead › below and a spent month step do not answer a press.
+   Hover only where there is a pointer to hover: see `.period__step`. */
+a.month-step:active,a.day__back:active,a.day__step:active{background:var(--surface-hover);color:var(--ink-600)}
+@media (hover:hover) and (min-width:700px){
+  .month-step:hover,.day__back:hover,.day__step:hover{background:var(--surface-hover);color:var(--ink-600)}
+}
 /* Nothing later than today: the diary's dead ‹ in the same ink. */
 .day__step--off,.day__step--off:hover{color:var(--ink-200);background:none;cursor:default}
 
@@ -2061,7 +2083,10 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   padding:7px 16px;font-size:var(--fs-13);color:var(--text-body);white-space:nowrap;text-decoration:none;
   transition:var(--transition-hover);
 }
-.zero-day__step:hover{background:var(--surface-hover)}
+.zero-day__step:active{background:var(--surface-hover)}
+@media (hover:hover) and (min-width:700px){
+  .zero-day__step:hover{background:var(--surface-hover)}
+}
 .adjust-lane__svg{width:100%;height:auto;display:block;overflow:visible}
 /* Dashed because these are instructions to the loop, not measured data, and
    dashed reads as "requested, not recorded" against the solid trace above. */
