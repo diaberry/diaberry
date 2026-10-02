@@ -13,7 +13,7 @@
         typed word was wrong, or the passkey was not one of ours (SPEC §8.8 item 9). %>
     <dialog class="dialog" data-dialog-target="panel" data-action="click->dialog#backdrop"<%= " open" if flash[:danger_error].present? %>>
       <div class="dialog__wrap">
-        <div class="dialog__panel">
+        <div class="dialog__panel" tabindex="-1" autofocus>
           <div class="dialog__head">
             <span>Delete everything?</span>
             <button type="button" class="dialog__close" data-action="dialog#close"

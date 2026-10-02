@@ -7,7 +7,8 @@
 <% close = profile_path(zone_history: (1 if history)) %>
 <dialog class="dialog dialog--zone" data-controller="dialog" open data-action="click->dialog#backdrop">
   <div class="dialog__wrap">
-    <%= turbo_frame_tag "time-zone-window", class: "dialog__panel tz-window" do %>
+    <%# The city search takes the focus when it is on screen, to type in; otherwise the panel does, as in every popup. %>
+    <%= turbo_frame_tag "time-zone-window", class: "dialog__panel tz-window", tabindex: -1, autofocus: draft.city_chosen? do %>
       <div class="dialog__head">
         <span><%= draft.title %></span>
         <%= link_to close, class: "dialog__close", title: t("zones.window.cancel"),

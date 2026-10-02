@@ -5,7 +5,7 @@
 <dialog class="dialog" data-controller="dialog" data-action="click->dialog#backdrop"
         <%= "open" if period.open? %>>
   <div class="dialog__wrap">
-    <%= turbo_frame_tag "period-dialog", class: "dialog__panel" do %>
+    <%= turbo_frame_tag "period-dialog", class: "dialog__panel", tabindex: -1, autofocus: true do %>
       <div class="dialog__head">
         <span><%= period.title %></span>
         <%= link_to url_for(window.to_params), class: "dialog__close",

@@ -909,6 +909,10 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   border-top:var(--border-1) solid var(--border-hairline);padding:16px 24px 20px;
   display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);
 }
+/* The panel takes the focus when a popup opens (`tabindex="-1" autofocus`), so the X is
+   not ringed for a finger or a mouse. A box that is only focused for a screen reader
+   draws nothing. */
+.dialog__panel:focus{outline:none}
 .dialog__panel--wide{max-width:460px}
 
 .menu{position:relative}

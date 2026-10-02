@@ -4,7 +4,7 @@
 <dialog class="dialog" data-controller="dialog" data-action="click->dialog#backdrop"
         <%= "open" if picker.open? %>>
   <div class="dialog__wrap">
-    <%= turbo_frame_tag "day-dialog", class: "dialog__panel" do %>
+    <%= turbo_frame_tag "day-dialog", class: "dialog__panel", tabindex: -1, autofocus: true do %>
       <div class="dialog__head">
         <span><%= picker.title %></span>
         <%= link_to day_path(picker.date, window_params), class: "dialog__close",
