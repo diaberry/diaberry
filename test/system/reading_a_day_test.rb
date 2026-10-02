@@ -333,8 +333,10 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_no_selector ".tabs", visible: true
     find(".day-bar__pill", text: "Diary").click
 
-    assert_current_path diary_path(length: 30)
+    # The window, and the day it came from as the chosen ring (SPEC §8.2 item 5)
+    assert_current_path diary_path(length: 30, selected: @date.iso8601)
     assert_selector ".period__label", text: "Last month"
+    assert_selector "#day-dot-#{@date.iso8601}[aria-current=true]"
   end
 
   test "on a phone the pager steps a day, and its later day is dead on today" do
