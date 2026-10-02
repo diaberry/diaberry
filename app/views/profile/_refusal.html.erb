@@ -1,0 +1,5 @@
+<%# What a refused press said, under the control it came from (SPEC §8.8). %>
+<% sentence = refusal_for(section) %>
+<% if sentence %>
+  <span class="field-error" id="<%= section %>-error" role="alert"><%= sentence %></span>
+<% end %>

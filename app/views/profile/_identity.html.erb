@@ -71,7 +71,5 @@
     </div>
   </div>
 
-  <% if error.present? %>
-    <span class="field-error" role="alert"><%= error %></span>
-  <% end %>
+  <%= render "profile/refusal", section: "identity" %>
 </div>

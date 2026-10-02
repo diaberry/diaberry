@@ -14,10 +14,18 @@
   <%= render "shared/back_pill", path: root_path, label: "Back to your data" %>
 <% end %>
 
+<%# A save says nothing when it works, so one that did not has to say so: no
+    connection, or the server answering with an error instead of a page. The
+    line goes under the control that was pressed (SPEC §8.8). %>
 <div class="layout layout--full">
-  <div class="card">
+  <div class="card" data-controller="save-failure"
+       data-save-failure-unreachable-value="Could not reach Diaberry, so that was not saved. Check your connection and try again."
+       data-save-failure-broken-value="Diaberry ran into a problem, so that may not have been saved. Try again in a moment."
+       data-action="turbo:submit-start->save-failure#clear
+                    turbo:fetch-request-error->save-failure#unreachable
+                    turbo:before-fetch-response->save-failure#answered">
     <div class="view-rise stack stack-8">
-      <%= render "profile/identity", user: Current.user, error: @profile_error %>
+      <%= render "profile/identity", user: Current.user %>
       <%= render "profile/install" if show_install_section? %>
       <%# The share panel is rendered inside this section rather than beside it:
           a modal <dialog> is drawn in the browser's top layer wherever it sits

@@ -191,7 +191,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
     patch profile_path, params: { user: { dob_day: "31", dob_month: "2", dob_year: "2001" } }
 
     assert_response :unprocessable_entity
-    assert_select ".field-error", text: /not a date/
+    assert_select "#identity-error.field-error", text: /not a date/
     assert_equal Date.new(2001, 3, 14), @user.reload.date_of_birth
   end
 
@@ -247,7 +247,8 @@ class ProfileTest < ActionDispatch::IntegrationTest
       # 5.6 mmol/L is 100.9 mg/dL, so 95 falls below the range
       patch profile_path, params: { user: { low_display: "5.6", high_display: "10.0" } }
     end
-    assert_match(/worked out again/, flash[:notice])
+    assert_match(/worked out again/, flash[:range_note])
+    assert_nil flash[:notice], "said under the range, not in the banner at the top"
 
     perform_enqueued_jobs
     assert_in_delta 100.0, DayStat.sole.pct_low, 0.01, "95 mg/dL is now below range"
@@ -258,8 +259,66 @@ class ProfileTest < ActionDispatch::IntegrationTest
     patch profile_path, params: { user: { low_display: "5.0", high_display: "5.5" } }
 
     assert_response :unprocessable_entity
-    assert_select ".field-error"
     assert_in_delta 70.0, @user.reload.low_mgdl, 0.01
+  end
+
+  # A refusal is said under the control it came from. It used to be drawn under
+  # the name at the top of the page whatever had been pressed, a long way from a
+  # range the person was looking at (SPEC §8.8).
+  test "a refused range is said under the range and not under the name" do
+    patch profile_path, params: { user: { low_display: "5.0", high_display: "5.5" } }
+
+    assert_response :unprocessable_entity
+    assert_select "#range-error.field-error[role=alert]", 1
+    assert_select "#identity-error", 0
+    assert_select "#units-error, #clock-error, #carbs-error", 0
+  end
+
+  test "saving a range says what the controls cannot show, under the range" do
+    patch profile_path, params: { user: { low_display: "4.5", high_display: "9.0" } }
+    follow_redirect!
+
+    assert_select ".section-note[role=status]", text: "Your numbers are being worked out again."
+    assert_select ".notice", 0
+
+    # The next press that changes nothing about the range leaves no trace of it.
+    patch profile_path, params: { user: { units: "mgdl" } }
+    follow_redirect!
+
+    assert_select ".section-note", 0
+  end
+
+  test "putting the default range back when it already is the default says nothing" do
+    patch profile_path, params: { user: { reset_range: "1" } }
+    follow_redirect!
+
+    assert_nil flash[:range_note]
+    assert_select ".section-note", 0
+    assert_select ".notice", 0
+  end
+
+  # The settings that show their own result say nothing when they save: the chip
+  # lights, the toggle turns, the name and the age change where they stand. A
+  # line at the top of a long page about something further down was one nobody
+  # read (SPEC §8.8).
+  test "settings that show their own result save without a word" do
+    [
+      { name: "Mia M" },
+      { dob_day: "2", dob_month: "5", dob_year: "1998" },
+      { dx_day: "3", dx_month: "11", dx_year: "2019" },
+      { avatar: upload },
+      { units: "mgdl" },
+      { clock: "24h" },
+      { count_carbs: "1" }
+    ].each do |change|
+      patch profile_path, params: { user: change }
+
+      assert_redirected_to profile_path
+      assert flash.to_h.empty?, "#{change.keys.first} said #{flash.to_h.inspect}"
+      follow_redirect!
+      assert_select ".notice", 0
+      assert_select ".section-note", 0
+    end
   end
 
   test "reset puts the clinic default back" do
@@ -317,7 +376,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_equal "mgdl", @user.reload.units
     assert_equal before, GlucoseReading.pluck(:value_mgdl)
     assert_equal stats, DayStat.sole.attributes.except("updated_at")
-    assert_match(/Now showing mg\/dL/, flash[:notice])
+    assert_nil flash[:notice], "the chip lighting is the answer"
     assert_no_enqueued_jobs only: RecomputeDayStatsJob
   end
 
@@ -344,18 +403,20 @@ class ProfileTest < ActionDispatch::IntegrationTest
                   "[data-action='change->auto-submit#submit']"
   end
 
-  test "pressing a clock saves it and says so" do
+  test "pressing a clock saves it, and the chip lighting is the whole answer" do
     patch profile_path, params: { user: { clock: "24h" } }
 
     assert_redirected_to profile_path
     assert_equal "24h", @user.reload.clock
-    assert_equal "Now showing 24-hour times.", flash[:notice]
+    assert_nil flash[:notice]
 
     follow_redirect!
     assert_select "label.chip.chip--on[for='clock-24h']"
+    assert_select ".notice", 0
 
     patch profile_path, params: { user: { clock: "12h" } }
-    assert_equal "Now showing 12-hour times.", flash[:notice]
+    assert_equal "12h", @user.reload.clock
+    assert_nil flash[:notice]
   end
 
   test "a clock that is not one of the two is refused" do
@@ -363,6 +424,27 @@ class ProfileTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_equal "12h", @user.reload.clock
+    assert_select "#clock-error.field-error", 1
+    assert_select "#identity-error", 0
+  end
+
+  test "a unit that is not one of the two is refused under the units" do
+    patch profile_path, params: { user: { units: "kelvin" } }
+
+    assert_response :unprocessable_entity
+    assert_equal "mmol", @user.reload.units
+    assert_select "#units-error.field-error", 1
+    assert_select "#identity-error", 0
+  end
+
+  # The profile page carries the script that answers a save that did not get
+  # through, with the two sentences it says (SPEC §8.8).
+  test "the profile page carries what it says when a save does not get through" do
+    get profile_path
+
+    assert_select ".card[data-controller~='save-failure']" \
+                  "[data-save-failure-unreachable-value*='Could not reach Diaberry']" \
+                  "[data-save-failure-broken-value*='ran into a problem']"
   end
 
   # ---- passkeys --------------------------------------------------------

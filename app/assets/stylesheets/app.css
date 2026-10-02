@@ -1905,8 +1905,9 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .source__manage-toggle[aria-expanded="true"]:hover{
   background:var(--green-700);border-color:var(--green-700);color:var(--white);
 }
-/* What just happened, said in the section it happened in. */
-.source__note{font-size:var(--fs-13);color:var(--green-700);text-wrap:pretty}
+/* What just happened, said in the section it happened in: the source panel's
+   note, and the range's "numbers are being worked out again" (SPEC §8.8). */
+.source__note,.section-note{font-size:var(--fs-13);color:var(--green-700);text-wrap:pretty}
 .source__manage{max-width:440px}
 
 /* The address and the password are the wizard's own field (`connect-field`):

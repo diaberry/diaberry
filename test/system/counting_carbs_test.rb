@@ -70,7 +70,8 @@ class CountingCarbsTest < ApplicationSystemTestCase
     assert_selector ".toggle-row__title", text: "Count carbohydrates"
     find(".toggle-row", text: "Count carbohydrates").find("button.toggle").click
 
-    assert_text "Carbohydrates are hidden."
+    assert_selector ".toggle-row button.toggle[aria-pressed=false]"
+    assert_no_selector ".notice"
 
     visit day_path(@date)
 
@@ -81,7 +82,8 @@ class CountingCarbsTest < ApplicationSystemTestCase
     # And back again — the toggle is the pin, not a one-way door.
     visit profile_path
     find(".toggle-row", text: "Count carbohydrates").find("button.toggle").click
-    assert_text "Now counting carbohydrates."
+    assert_selector ".toggle-row button.toggle[aria-pressed=true]"
+    assert_no_selector ".notice"
 
     visit day_path(@date)
     assert_selector ".rail-tile__label", text: "Carbs"

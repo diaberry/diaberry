@@ -22,6 +22,13 @@
           what picking a value had already done. %>
     </div>
   <% end %>
+  <%= render "profile/refusal", section: "range" %>
+  <%# The one press on this page whose effect the control cannot show: the
+      selects change and the strip recolours at once, but the numbers behind
+      every other screen are rebuilt in the background (SPEC §8.8.2). %>
+  <% if flash[:range_note].present? %>
+    <span class="section-note" role="status"><%= flash[:range_note] %></span>
+  <% end %>
 
   <%= render "shared/range_preview", low_mgdl: user.low_mgdl, high_mgdl: user.high_mgdl,
         units: user.units %>

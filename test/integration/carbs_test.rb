@@ -104,15 +104,19 @@ class CarbsTest < ActionDispatch::IntegrationTest
     assert_select ".rail-tile__number--carb", text: "0"
   end
 
-  test "the toggle says what it did" do
+  # The toggle turning over is the answer; a line at the top of the page about
+  # a switch further down it is one nobody read (SPEC §8.8).
+  test "the toggle says nothing, because it has turned over" do
     seed_day
     delete_the_toggle(off: true)
 
-    assert_equal "Carbohydrates are hidden.", flash[:notice]
+    assert_nil flash[:notice]
+    assert_select "button.toggle:not(.toggle--on)"
 
     delete_the_toggle(off: false)
 
-    assert_equal "Now counting carbohydrates.", flash[:notice]
+    assert_nil flash[:notice]
+    assert_select "button.toggle.toggle--on"
   end
 
   # ---- the chart ----------------------------------------------------------

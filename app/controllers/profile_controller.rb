@@ -44,8 +44,24 @@ class ProfileController < ApplicationController
   end
 
   def refuse
+    @profile_error_section = refusal_section
     load_profile_page
     render :show, status: :unprocessable_entity
+  end
+
+  # Which section a refused press came from, so the sentence is drawn under
+  # that control and not under the name at the top of the page (SPEC §8.8). A
+  # request that carries a range and a unit is about the range.
+  REFUSAL_SECTIONS = {
+    "range" => %w[low_display high_display reset_range],
+    "units" => %w[units],
+    "clock" => %w[clock],
+    "carbs" => %w[count_carbs]
+  }.freeze
+
+  def refusal_section
+    sent = params.fetch(:user, {}).keys
+    REFUSAL_SECTIONS.find { |_, keys| keys.intersect?(sent) }&.first || "identity"
   end
 
   def profile_params
@@ -122,29 +138,26 @@ class ProfileController < ApplicationController
     Current.user.previous_changes.key?("low_mgdl") || Current.user.previous_changes.key?("high_mgdl")
   end
 
-  # Where the sentence goes. A section that answers inside its own frame — the
-  # AID chips, in "Where my data comes from" — cannot show a page-level flash,
-  # because a frame render discards everything outside its frame; so that one
-  # speaks in the panel it was pressed in (§8.8.4).
+  # Silence is the answer to a setting that shows its own result: the chip
+  # lights, the toggle turns, the name and the age change where they stand, and
+  # a line at the top of a long page about something further down it was one
+  # nobody read (SPEC §8.8). Two presses change something the control cannot
+  # show, and those say so beside themselves.
+  #
+  # A section that answers inside its own frame — the AID chips, in "Where my
+  # data comes from" — cannot show a page-level flash, because a frame render
+  # discards everything outside its frame; so that one speaks in the panel it
+  # was pressed in (§8.8.4).
   def said
-    return { flash: { source_note: notice_for } } if params[:manage].present?
-
-    { notice: notice_for }
-  end
-
-  def notice_for
-    changed = Current.user.previous_changes.keys
-    return "Your range is saved. Your numbers are being worked out again." if range_changed?
-    return "Now showing #{Glucose::Units.label(Current.user.units)}." if changed.include?("units")
-    return "Now showing #{Current.user.clock == Clock::H24 ? 24 : 12}-hour times." if changed.include?("clock")
-    if changed.include?("count_carbs")
-      return Current.user.counts_carbs? ? "Now counting carbohydrates." : "Carbohydrates are hidden."
+    if range_changed?
+      { flash: { range_note: "Your numbers are being worked out again." } }
+    elsif Current.user.previous_changes.key?("aid_app")
+      # Its own sentence, because switching app is the one change here that
+      # opens a whole page the user has not seen (SPEC §8.11.8).
+      sentence = "Now set up for #{Current.user.aid_label}. Your old Therapy sheet is kept."
+      params[:manage].present? ? { flash: { source_note: sentence } } : { notice: sentence }
+    else
+      {}
     end
-    # Its own sentence, because switching app is the one change here that opens
-    # a whole page the user has not seen (SPEC §8.11.8).
-    if changed.include?("aid_app")
-      return "Now set up for #{Current.user.aid_label}. Your old Therapy sheet is kept."
-    end
-    "Saved."
   end
 end

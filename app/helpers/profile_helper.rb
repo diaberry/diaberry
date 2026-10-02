@@ -1,4 +1,11 @@
 module ProfileHelper
+  # The sentence a refused press left, when it came from this section: a range
+  # that leaves no room is said under the range, a date that is not one under
+  # the name and the chips, and neither under the other (SPEC §8.8).
+  def refusal_for(section)
+    @profile_error if @profile_error.present? && (@profile_error_section || "identity") == section
+  end
+
   # The range selects step by a tenth of a mmol, or a whole mg/dL, inside the
   # bounds from SPEC §8.1.
   def range_options(edge, user)

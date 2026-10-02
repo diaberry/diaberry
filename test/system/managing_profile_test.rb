@@ -114,7 +114,9 @@ class ManagingProfileTest < ApplicationSystemTestCase
 
     select "5.6 mmol/L", from: "user[low_display]"
 
-    assert_selector ".notice", text: /worked out again/
+    # Said under the range itself, not in a banner at the top of the page
+    assert_selector ".section-note", text: /worked out again/
+    assert_no_selector ".notice"
     assert_operator all(".range-preview circle[fill*='green-500']").size, :<, green_before
 
     # the recompute runs in the background; the point here is that the page
@@ -125,7 +127,7 @@ class ManagingProfileTest < ApplicationSystemTestCase
   test "resetting the range puts the default back" do
     visit profile_path
     select "5.6 mmol/L", from: "user[low_display]"
-    assert_selector ".notice"
+    assert_selector ".section-note"
 
     click_on "Reset to default"
 
@@ -139,11 +141,93 @@ class ManagingProfileTest < ApplicationSystemTestCase
 
     find("label", text: "mg/dL").click
 
-    assert_selector ".notice", text: /Now showing mg\/dL/
+    # The new unit on the screen is the whole answer
     assert_selector "option[selected]", text: "70 mg/dL"
+    assert_selector "label.chip.chip--on", text: "mg/dL"
+    assert_no_selector ".notice"
 
     visit diary_path
     assert_selector ".day-tip__row b", text: /\d{2,3} mg\/dL/, visible: :all
+  end
+
+  # A save that worked says nothing, so one that did not has to (SPEC §8.8). The
+  # browser is told there is no network the way it would be: `fetch` rejects,
+  # which is what every one of Turbo's requests goes through.
+  test "a press that cannot reach the server says so under the control and works when tried again" do
+    visit profile_path
+    assert_selector "label.chip.chip--on", text: "mmol/L"
+
+    page.execute_script(<<~JS)
+      window.__fetch = window.fetch
+      window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))
+    JS
+    find("label", text: "mg/dL").click
+
+    assert_selector "form:has(#units-mgdl) ~ [data-save-failure-line]",
+                    text: "Could not reach Diaberry, so that was not saved."
+    assert_no_selector ".notice"
+    # Nothing changed, and the chip is back where the server last put it: left
+    # on mg/dL, choosing mg/dL again would raise no `change` and send nothing.
+    assert_selector "label.chip.chip--on", text: "mmol/L"
+    assert_no_selector "#units-mgdl:checked", visible: :all
+    assert_equal "mmol", @user.reload.units
+
+    page.execute_script("window.fetch = window.__fetch")
+    find("label", text: "mg/dL").click
+
+    assert_selector "option[selected]", text: "70 mg/dL"
+    assert_no_selector "[data-save-failure-line]"
+    assert_equal "mgdl", @user.reload.units
+  end
+
+  test "a server error is said under the control, and the profile is not replaced by the error page" do
+    visit profile_path
+    toggle = find(".toggle-row", text: "Count carbohydrates")
+    scroll_to toggle
+
+    page.execute_script(<<~JS)
+      window.fetch = () => Promise.resolve(new Response(
+        "<html><head><title>500</title></head><body><h1>Something went wrong</h1></body></html>",
+        { status: 500, headers: { "Content-Type": "text/html" } }))
+    JS
+    toggle.find("button.toggle").click
+
+    assert_selector "[data-save-failure-line]",
+                    text: "Diaberry ran into a problem, so that may not have been saved."
+    assert_no_text "Something went wrong"
+    assert_selector ".toggle-row", text: "Count carbohydrates"
+    assert_selector ".toggle-row button.toggle:not([disabled])"
+    assert_not @user.reload.carbs_pinned?, "nothing was written"
+  end
+
+  test "a date that cannot be saved keeps what was typed, and the line stays inside the popover" do
+    visit profile_path
+    page.execute_script("window.fetch = () => Promise.reject(new TypeError('Failed to fetch'))")
+
+    find(".chip--quiet", text: "25 years old").click
+    within(".chip-editor", text: "25 years old") do
+      fill_in "user[dob_year]", with: "1990"
+      click_on "Save"
+
+      assert_selector "[data-save-failure-line]", text: /Could not reach Diaberry/
+      assert_field "user[dob_year]", with: "1990"
+    end
+  end
+
+  # Not mistaken for a failure: a 422 is the app's own "no, and here is why", and
+  # the page that comes back says it, under the name.
+  test "a date that is not one is said by the page, not by the failure line" do
+    visit profile_path
+
+    find(".chip--quiet", text: "25 years old").click
+    within(".chip-editor", text: "25 years old") do
+      fill_in "user[dob_day]", with: "31"
+      fill_in "user[dob_month]", with: "2"
+      click_on "Save"
+    end
+
+    assert_selector "#identity-error", text: /not a date/
+    assert_no_selector "[data-save-failure-line]"
   end
 
   test "a passkey is renamed in place" do
