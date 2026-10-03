@@ -43,8 +43,6 @@ class Treatment < ApplicationRecord
 
   def adjustment? = ADJUSTMENT_KINDS.include?(kind)
 
-  def kit_event? = KIT_KINDS.include?(kind)
-
   def temporary_target? = kind == "temp_target"
 
   # When the run stops. Nil on an adjustment nobody gave an end time, which is
