@@ -105,8 +105,6 @@ class User < ApplicationRecord
            .positive?
   end
 
-  def target_range = (low_mgdl..high_mgdl)
-
   def range_label = Glucose::Units.range_label(low_mgdl, high_mgdl, units: units)
 
   private
