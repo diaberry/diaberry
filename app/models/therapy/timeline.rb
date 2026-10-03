@@ -31,7 +31,6 @@ module Therapy
       def origin? = kind == "origin"
       # Only one of these open at a time, and opening any of them closes the
       # change sheet (§8.11.4).
-      def editing_reason? = editing == "reason"
       def confirming_delete? = editing == "delete"
     end
 
