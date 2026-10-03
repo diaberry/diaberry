@@ -9,7 +9,6 @@
 --warm-400:#C9C2B8;
 
 /* --- ink ---------------------------------------------------------------- */
---ink-1000:#000000;       /* marketing headlines only */
 --ink-900:#1D1D1F;
 --ink-800:#383B42;        /* app headings */
 --ink-700:#4A4E57;
@@ -34,14 +33,11 @@
 --violet-300:#B19BFA;
 --violet-400:#8866F7;     /* checkbox / control fill */
 --violet-500:#7359DE;     /* primary button in today's app ("Give a shout-out…") */
---violet-550:#7857E6;     /* respondent-flow button (canopy.is) */
 --violet-600:#6A49D8;
 
 /* --- cool tint: today's band/card fill ---------------------------------- */
 --tint-cool:#F8F9FA;      /* answer band, question rows, shout-out cards, banners */
---tint-lavender:#F3F0FE;  /* "Invite feedback" card + reply pill */
 --tint-mint:#EFF6F1;      /* "Give feedback" card */
---tint-sky:#EFF4F9;       /* "Self-reflection" card */
 --tint-cool-blue:#EFF5F8; /* shout-out card with a reaction, calendar day highlight */
 
 /* --- soft accent blobs behind tool icons + illustration accents --------- */
