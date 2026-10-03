@@ -20,9 +20,5 @@
 --type-section:var(--fw-regular) var(--fs-18)/var(--lh-snug) var(--font-sans);
 --type-body:var(--fw-regular) var(--fs-16)/var(--lh-normal) var(--font-sans);
 --type-body-sm:var(--fw-regular) var(--fs-15)/var(--lh-normal) var(--font-sans);
---type-label:var(--fw-regular) var(--fs-13)/var(--lh-snug) var(--font-sans);
 --type-meta:var(--fw-regular) var(--fs-13)/var(--lh-snug) var(--font-sans);
---type-marketing-h1:var(--fw-black) var(--fs-56)/1.08 var(--font-sans);
---type-marketing-h2:var(--fw-black) var(--fs-42)/1.12 var(--font-sans);
---type-marketing-body:var(--fw-regular) var(--fs-20)/var(--lh-relaxed) var(--font-sans);
 }

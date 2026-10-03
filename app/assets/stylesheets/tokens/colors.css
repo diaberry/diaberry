@@ -42,14 +42,10 @@
 --tint-lavender:#F3F0FE;  /* "Invite feedback" card + reply pill */
 --tint-mint:#EFF6F1;      /* "Give feedback" card */
 --tint-sky:#EFF4F9;       /* "Self-reflection" card */
---highlight-yellow:#FDF3C0; /* "private draft" marker */
---badge-orange:#F4632B;   /* unread count badge */
 --blue-600:#2563C4;       /* self-reflection action text */
 --tint-cool-blue:#EFF5F8; /* shout-out card with a reaction, calendar day highlight */
---breadcrumb-current:#BFA98D; /* tan, the page you're on */
 
 /* --- soft accent blobs behind tool icons + illustration accents --------- */
---blob-lavender:#E2D4FB;
 --blob-mint:#CFE8D8;
 --blob-butter:#FDF5D0;    /* calendar event chip */
 --butter-bar:#EDD877;     /* chip left bar */
@@ -65,31 +61,20 @@
 /* --- semantic aliases (prefer these) ----------------------------------- */
 --surface-page:var(--paper);
 --surface-card:var(--white);
---surface-band:var(--paper-band);
 --surface-sunken:#F7F7F7;      /* respondent-flow toolbars */
 --surface-tint:var(--tint-cool);
---surface-invite:var(--tint-lavender);
---surface-give:var(--tint-mint);
---surface-reflect:var(--tint-sky);
 --surface-tint-blue:var(--tint-cool-blue);
 --surface-hover:#F6F1EA;
 --border-subtle:var(--warm-200);
 --border-hairline:#F0EBE6;
 --border-strong:var(--warm-300);
 --text-heading:var(--ink-800);
---text-display:var(--ink-1000);
 --text-body:var(--ink-600);
 --text-muted:var(--ink-400);
 --text-label:var(--ink-500);
 --text-link:var(--green-700);
 --text-link-hover:var(--green-600);
 --text-on-fill:var(--white);
---action-primary:var(--violet-500);        /* today's primary button */
---action-primary-hover:var(--violet-600);
---action-classic:var(--green-500);         /* the classic KYT green pill */
---action-classic-hover:var(--green-700);
---action-answer:var(--violet-550);         /* respondent flow */
---action-answer-hover:var(--violet-600);
 --focus-ring:var(--violet-300);
 --status-amber:#B45E1C;  /* loop light amber; the same value --who-orange has, under a name that is about status, not about people */
 /* initials-avatar palette — every person gets one, colour is stable per person */

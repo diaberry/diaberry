@@ -90,14 +90,10 @@
 --tint-lavender:#F3F0FE;  /* "Invite feedback" card + reply pill */
 --tint-mint:#EFF6F1;      /* "Give feedback" card */
 --tint-sky:#EFF4F9;       /* "Self-reflection" card */
---highlight-yellow:#FDF3C0; /* "private draft" marker */
---badge-orange:#F4632B;   /* unread count badge */
 --blue-600:#2563C4;       /* self-reflection action text */
 --tint-cool-blue:#EFF5F8; /* shout-out card with a reaction, calendar day highlight */
---breadcrumb-current:#BFA98D; /* tan, the page you're on */
 
 /* --- soft accent blobs behind tool icons + illustration accents --------- */
---blob-lavender:#E2D4FB;
 --blob-mint:#CFE8D8;
 --blob-butter:#FDF5D0;    /* calendar event chip */
 --butter-bar:#EDD877;     /* chip left bar */
@@ -113,31 +109,20 @@
 /* --- semantic aliases (prefer these) ----------------------------------- */
 --surface-page:var(--paper);
 --surface-card:var(--white);
---surface-band:var(--paper-band);
 --surface-sunken:#F7F7F7;      /* respondent-flow toolbars */
 --surface-tint:var(--tint-cool);
---surface-invite:var(--tint-lavender);
---surface-give:var(--tint-mint);
---surface-reflect:var(--tint-sky);
 --surface-tint-blue:var(--tint-cool-blue);
 --surface-hover:#F6F1EA;
 --border-subtle:var(--warm-200);
 --border-hairline:#F0EBE6;
 --border-strong:var(--warm-300);
 --text-heading:var(--ink-800);
---text-display:var(--ink-1000);
 --text-body:var(--ink-600);
 --text-muted:var(--ink-400);
 --text-label:var(--ink-500);
 --text-link:var(--green-700);
 --text-link-hover:var(--green-600);
 --text-on-fill:var(--white);
---action-primary:var(--violet-500);        /* today's primary button */
---action-primary-hover:var(--violet-600);
---action-classic:var(--green-500);         /* the classic KYT green pill */
---action-classic-hover:var(--green-700);
---action-answer:var(--violet-550);         /* respondent flow */
---action-answer-hover:var(--violet-600);
 --focus-ring:var(--violet-300);
 --status-amber:#B45E1C;  /* loop light amber; the same value --who-orange has, under a name that is about status, not about people */
 /* initials-avatar palette — every person gets one, colour is stable per person */
@@ -168,39 +153,25 @@
 --type-section:var(--fw-regular) var(--fs-18)/var(--lh-snug) var(--font-sans);
 --type-body:var(--fw-regular) var(--fs-16)/var(--lh-normal) var(--font-sans);
 --type-body-sm:var(--fw-regular) var(--fs-15)/var(--lh-normal) var(--font-sans);
---type-label:var(--fw-regular) var(--fs-13)/var(--lh-snug) var(--font-sans);
 --type-meta:var(--fw-regular) var(--fs-13)/var(--lh-snug) var(--font-sans);
---type-marketing-h1:var(--fw-black) var(--fs-56)/1.08 var(--font-sans);
---type-marketing-h2:var(--fw-black) var(--fs-42)/1.12 var(--font-sans);
---type-marketing-body:var(--fw-regular) var(--fs-20)/var(--lh-relaxed) var(--font-sans);
 }
 
 :root{
 --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;
 --space-7:32px;--space-8:40px;--space-9:48px;--space-10:64px;--space-11:80px;--space-12:120px;
---sidebar-width:280px;
---tile-size:88px;
---tile-gap:12px;
---page-card-pad:40px;
---content-max:760px;
---marketing-max:1200px;
---avatar-sm:24px;--avatar-md:36px;--avatar-lg:48px;
 }
 
 :root{
 --radius-xs:4px;--radius-sm:6px;--radius-md:8px;--radius-lg:12px;--radius-xl:16px;--radius-2xl:20px;--radius-pill:999px;
---radius-tile:14px;
 --radius-card:12px;
 --radius-page:16px;
 --border-1:1px;
 --stroke-icon:1.6;
 --shadow-none:none;
 --shadow-tile:0 1px 2px rgba(60,50,40,.04);
---shadow-tile-active:0 2px 8px rgba(60,50,40,.07);
 --shadow-card:0 1px 2px rgba(60,50,40,.03),0 6px 20px rgba(60,50,40,.05);
 --shadow-pop:0 8px 28px rgba(60,50,40,.10);
 --shadow-focus:0 0 0 3px rgba(107,160,118,.28);
---shadow-focus-violet:0 0 0 3px rgba(120,87,230,.25);
 }
 
 :root{
