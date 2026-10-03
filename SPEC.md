@@ -810,7 +810,7 @@ Every adjustment the diary already holds is filed as `kind: "other"` with the wh
 
 1. Start from the active `basal_profiles.schedule` → step function over the day.
 2. Overlay `temp_basal` treatments (their `rate` for `duration_min`).
-3. Result: ordered segments `[{start_min, len_min, rate}]`. `basal_units = Σ rate × len/60`. Implemented in `Charts::BasalPath.segments_for(day)`; also used by `DayStat.recompute`.
+3. Result: ordered segments `[{start_min, len_min, rate}]`. `basal_units = Σ rate × len/60`. Implemented in `Charts::BasalPath#segments`; also used by `DayStat.recompute`.
 
 ### 5.8 Field mapping — `devicestatus`
 

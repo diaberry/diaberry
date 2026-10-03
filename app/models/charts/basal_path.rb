@@ -19,10 +19,6 @@ module Charts
     # passing nil explicitly means "none", which is not the same thing.
     UNSET = Object.new.freeze
 
-    def self.segments_for(day, **options)
-      new(day, **options).segments
-    end
-
     # `real_length:` draws across the day's real length, as the day view does
     # (SPEC §8.3); the report's pages keep the nominal 24 hours.
     def initialize(day, zones: Current.zones, profile: UNSET, temp_basals: UNSET, real_length: false)
