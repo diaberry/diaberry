@@ -35,8 +35,6 @@ module Charts
 
     def band_y  = y_for(@high).round(1)
     def band_height = (y_for(@low) - y_for(@high)).round(1)
-    def low_top_percent  = (y_for(@low) / HEIGHT * 100).round(2)
-    def high_top_percent = (y_for(@high) / HEIGHT * 100).round(2)
 
     private
 
