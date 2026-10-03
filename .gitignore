@@ -13,7 +13,6 @@
 
 # Ignore all environment files.
 /.env*
-!/.env.example
 
 # Ignore all logfiles and tempfiles.
 /log/*
@@ -37,17 +36,9 @@
 !/app/assets/builds/.keep
 /public/assets
 
-# Ignore CI service files.
-/.github/.keep
-
 # Ignore master key for decrypting credentials and more. This is the crown
 # jewel: it must be backed up somewhere that is not the server (SPEC §6.3).
 /config/master.key
-
-# Per-environment credential keys, the same way. config/credentials/test.key
-# unlocks throwaway keys for CI and is worthless on its own, but the rule
-# should not depend on which environment happens to exist.
-/config/credentials/*.key
 
 # Ignore key files for decrypting credentials and more.
 /config/credentials/*.key
