@@ -23,8 +23,6 @@ module Account
   ].freeze
 
   class << self
-    def exists? = User.exists?
-
     # An account with no passkey is not protecting anything: there is no
     # credential to bypass. It happens when the account was made outside the
     # wizard — `dev:seed_synthetic` does exactly that — and without a way to
@@ -34,8 +32,6 @@ module Account
     # It cannot happen through the app: onboarding creates the user and the
     # passkey in one transaction, and Profile refuses to remove the last one.
     def unclaimed? = User.exists? && Passkey.none?
-
-    def claimed? = Passkey.exists?
 
     # Whether the account `user` belonged to has been erased. A walk over the
     # wire is minutes of waiting on Nightscout, and an erase can land in any of
