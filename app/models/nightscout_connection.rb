@@ -41,14 +41,6 @@ class NightscoutConnection < ApplicationRecord
     end
   end
 
-  def status_color
-    case status
-    when "ok" then "var(--green-500)"
-    when "unverified" then "var(--ink-300)"
-    else "var(--who-orange)"
-    end
-  end
-
   private
 
   def time_ago
