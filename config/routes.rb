@@ -106,7 +106,7 @@ Rails.application.routes.draw do
   # No :update — a filed visit is frozen, note included (APPOINTMENTS-2.0.md §8.3).
   resources :appointments, only: [ :create, :show, :destroy ]
 
-  resources :reports, only: [ :index, :new, :create, :show, :destroy ]
+  resources :reports, only: [ :index, :create, :show, :destroy ]
 
   resource :profile, only: [ :show, :update ], controller: "profile"
   # Trips and moves, from Profile's time zone window (SPEC §8.8).

@@ -4,8 +4,7 @@ class ReportsController < ApplicationController
   before_action :load_report, only: [ :show, :destroy ]
 
   # The builder and the list of reports already made live on the same screen
-  # (SPEC §8.7). `new` is the same screen, reached from Appointments with the
-  # visit section already on.
+  # (SPEC §8.7).
   def index
     @sections = requested_sections
     @preset = Report.preset_for(@sections)
@@ -14,7 +13,6 @@ class ReportsController < ApplicationController
     @daily_allowed = daily_allowed?
     render :index
   end
-  alias new index
 
   def create
     sections = Report.normalize(requested_sections)
@@ -64,20 +62,18 @@ class ReportsController < ApplicationController
 
   # Absent params mean the clinic preset, which is what most people want.
   def requested_sections
-    return Report::PRESETS.fetch("clinic").dup if params[:sections].blank? && params[:visit].blank?
+    return Report::PRESETS.fetch("clinic").dup if params[:sections].blank?
 
     # ?sections[]=x arrives as an Array, whose [] takes integers — anything
     # that is not the expected hash counts as nothing toggled.
     given = params[:sections].is_a?(ActionController::Parameters) ? params[:sections] : {}
     sections = Report::SECTION_KEYS.index_with { given[it].present? }
-    sections["visit"] = true if params[:visit].present?
     sections = Report::PRESETS.fetch("clinic").merge("visit" => true) if sections.values.none?
     sections
   end
 
   # Whether the list of sections is showing. Explicit when the builder says so,
-  # and otherwise inferred from the preset — which is how someone arriving from
-  # Appointments, with the visit section already on, finds it open.
+  # and otherwise inferred from the preset.
   def panel_open?
     return params[:open] == "1" if params.key?(:open)
 
