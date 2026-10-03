@@ -914,7 +914,6 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
    not ringed for a finger or a mouse. A box that is only focused for a screen reader
    draws nothing. */
 .dialog__panel:focus{outline:none}
-.dialog__panel--wide{max-width:460px}
 
 .menu{position:relative}
 .menu__button{
@@ -1035,11 +1034,6 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 }
 
 .tint-panel{background:var(--tint-cool);border-radius:var(--radius-card);padding:20px 22px}
-.summary-row{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-4)}
-.summary-row span:first-child{font-size:14px;color:var(--ink-400)}
-.summary-row span+span{font-size:var(--fs-16);color:var(--ink-800);text-align:right}
-
-.status-dot{width:9px;height:9px;border-radius:var(--radius-pill);flex:none}
 
 .empty-note{font-size:14px;color:var(--ink-400);text-align:center}
 
@@ -1148,7 +1142,6 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 @keyframes om-pop{from{opacity:0;transform:scale(.97) translateY(-4px)}to{opacity:1;transform:none}}
 @keyframes om-pop-out{from{opacity:1;transform:none}to{opacity:0;transform:scale(.97) translateY(-4px)}}
 @keyframes om-fade{from{opacity:0}to{opacity:1}}
-@keyframes om-berry{0%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(-4deg)}100%{transform:translateY(0) rotate(0)}}
 @keyframes ob-line{0%{opacity:0;transform:translateY(6px)}6%,26%{opacity:1;transform:none}32%,100%{opacity:0;transform:translateY(-6px)}}
 
 @media (prefers-reduced-motion:reduce){
@@ -1246,8 +1239,6 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
 .fieldset{border:0;padding:0;margin:0}
 
-.onboard__fields{max-width:440px}
-
 .range-preview__tick{
   font-family:var(--font-sans);font-size:12px;fill:var(--ink-400);
 }
@@ -1264,13 +1255,6 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 @media (prefers-reduced-motion:reduce){
   .onboard__intro > span{opacity:0}
   .onboard__intro > .onboard__intro-line-1{opacity:1}
-}
-
-.dialog__panel--padded{padding:36px 38px;align-items:flex-start}
-.dialog__heading{font:var(--type-page-title);font-size:var(--fs-24);color:var(--ink-800)}
-.dialog__body-text{
-  margin:0;font-size:var(--fs-16);color:var(--ink-600);
-  line-height:var(--lh-relaxed);text-wrap:pretty;
 }
 
 .choice-grid .choice span:only-child{margin-bottom:0}
@@ -1424,17 +1408,6 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 /* ------------------------------------------------------------- profile */
 
 .profile__fields{max-width:440px}
-
-/* The status line wraps inside itself rather than pushing the dot onto its own
-   line, with the dot against the first line of it. */
-.status-row{align-items:flex-start;flex-wrap:nowrap}
-.status-row .status-dot{margin-top:7px}
-.status-row > span:last-child{min-width:0}
-
-.status-dot[data-status="ok"]{background:var(--green-500)}
-.status-dot[data-status="unverified"]{background:var(--ink-300)}
-.status-dot[data-status="unauthorized"],
-.status-dot[data-status="unreachable"]{background:var(--who-orange)}
 
 /* Where my data comes from: one line, and everything else behind Manage. */
 /* The pages a link opens: the mark, then a column of cards, read on a phone
