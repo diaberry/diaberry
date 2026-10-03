@@ -89,16 +89,7 @@ module ApplicationHelper
     Glucose::Units.format(mgdl, units: units, with_unit: with_unit)
   end
 
-  def glucose(mgdl, with_unit: false)
-    Glucose::Units.format(mgdl, units: Current.user&.units || Glucose::Units::MMOL, with_unit: with_unit)
-  end
-
   def unit_label
     Glucose::Units.label(Current.user&.units || Glucose::Units::MMOL)
-  end
-
-  def pct(value, precision: 0)
-    return "—" if value.nil?
-    "#{number_with_precision(value, precision: precision)}%"
   end
 end
