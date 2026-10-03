@@ -94,8 +94,6 @@ module Therapy
       class_one - written
     end
 
-    def settings_by_key = settings.index_by(&:key)
-
     def setting(key) = settings.find_by(key: key.to_s)
   end
 end
