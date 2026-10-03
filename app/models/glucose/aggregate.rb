@@ -41,8 +41,6 @@ module Glucose
     def pct_high_total = Buckets::HIGH_KEYS.sum { pct(it) }
     def tir = pct(:target)
 
-    def bucket_percentages = Buckets::KEYS.index_with { pct(it) }
-
     def average_mgdl
       return nil unless any?
       weighted { it.avg_mgdl.to_f }
@@ -89,9 +87,6 @@ module Glucose
       return nil if known.empty?
       known.sum / known.length
     end
-
-    def min_mgdl = @stats.filter_map(&:min_mgdl).min
-    def max_mgdl = @stats.filter_map(&:max_mgdl).max
 
     def days_with_data = @stats.count(&:any_readings?)
 
