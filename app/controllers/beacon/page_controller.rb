@@ -50,7 +50,5 @@ module Beacon
         expires: RevealLink::GRACE.from_now
       }
     end
-
-    def owner = @owner ||= User.sole_user
   end
 end
