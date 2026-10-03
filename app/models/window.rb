@@ -39,10 +39,6 @@ class Window
     LENGTHS.min_by { [ (span - it).abs, it ] }
   end
 
-  def self.single_day(date, today:)
-    new(start_date: date, days: 1, today: today)
-  end
-
   def self.parse_date(value)
     Date.iso8601(value.to_s)
   rescue ArgumentError, TypeError
@@ -69,8 +65,6 @@ class Window
   # True when the window runs up to today — the label and the "Today" pill
   # both key off this.
   def current? = end_date >= @today
-
-  def include_today? = dates.cover?(@today)
 
   # The same number of days immediately before this window.
   def previous
