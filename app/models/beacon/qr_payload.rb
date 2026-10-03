@@ -12,10 +12,5 @@ module Beacon
   # read at 150 px from across a kitchen.
   module QrPayload
     def self.for_share(link_url) = link_url
-
-    # The same answer for the wizard's own QR: it opens the `/s/` page, which
-    # shows the address and the password through the same reveal-once flow the
-    # link does. One page to get right instead of two encodings.
-    def self.for_upload(link_url) = link_url
   end
 end
