@@ -61,8 +61,6 @@ module Onboarding
 
     # ---- derived -----------------------------------------------------------
 
-    def first_name = name.to_s.strip.split(/\s+/).first.presence
-
     def date_of_birth
       return nil if [ dob_day, dob_month, dob_year ].any?(&:blank?)
       Date.new(dob_year.to_i, dob_month.to_i, dob_day.to_i)
@@ -142,8 +140,6 @@ module Onboarding
       return nil if nightscout_url.blank?
       nightscout_url.to_s.sub(%r{\Ahttps?://}, "").sub(%r{/+\z}, "")
     end
-
-    def nightscout_connected? = nightscout_status == "ok"
 
     def ready_to_create? = name.present?
 
