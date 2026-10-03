@@ -41,7 +41,7 @@ Diaberry is the simplest possible way for one person with diabetes to see their 
 | Image handling | Active Storage (local disk) + `image_processing` gem for avatar variants | Rails default |
 | Export archive | `zip_kit` gem, one deflated entry at a time (§8.8) | A correct streaming zip is a file format we should not own; no runtime dependencies, so five years never sit in memory (§11.3) |
 | Testing | Minitest + fixtures + Capybara system tests + WebMock for Nightscout | Rails default |
-| Deployment | Kamal 2 (Rails default) with a documented plain-systemd alternative | VPS target |
+| Deployment | The installer running the published Docker image, with a documented plain-systemd alternative | VPS target |
 | Web server | Puma behind Thruster (TLS, HTTP/2, asset caching) | Rails 8 default Dockerfile ships Thruster |
 
 **Gemfile beyond Rails defaults** (keep this list this short):
@@ -1110,7 +1110,7 @@ What it grants is an ordinary session, not a restricted one — the honest descr
 
 ### 6.2 Transport encryption
 
-- TLS terminated by Thruster (Let's Encrypt, automatic) or by a reverse proxy the user already runs — Kamal setup covers both (§13).
+- TLS terminated by Thruster (Let's Encrypt, automatic) or by a reverse proxy the user already runs (§13).
 - `config.force_ssl = true` (HSTS included) in production. `config.assume_ssl = true` behind a proxy. One exception: an `APP_ORIGIN` that is explicitly `http://` — the installer's localhost/eval mode — turns both off, because with SSL assumed the app generates `https://` redirects onto a port serving plain http. Passkeys still work there (browsers treat localhost as a secure context), and passkeys are also why no non-localhost origin should ever be plain http.
 - Strict Content-Security-Policy: `default-src 'self'`, no external hosts at all (fonts and JS are vendored). This is cheap to keep because nothing external is ever loaded.
 
@@ -2422,7 +2422,7 @@ CI (GitHub Actions, the Rails 8 generated workflow extended): rubocop-rails-omak
 - **Tailscale** — the container binds to loopback only and `tailscale serve` terminates TLS with a real certificate for the machine's MagicDNS name (needs MagicDNS + HTTPS certificates enabled for the tailnet; the serve syntax drifted around v1.60 and the script says so when it fails). Nothing listens publicly, there is no CT-log entry, and the setup gate is switched off (`DIABERRY_GATED_SETUP=false`, §6.1). A server with no public address cannot use the Let's Encrypt path — the challenge needs port 443 reachable from the internet — and going without TLS is no alternative, because the passkey API is refused outside a secure context.
 - **Localhost** — plain http on a loopback port, for trying it out; passkeys work because browsers treat localhost as a secure context, and the explicit `http://` origin turns `force_ssl`/`assume_ssl` off (§6.2).
 
-Everything the install is lives in three places: the container (disposable), the env file (`/etc/diaberry/env`, mode 0600 — the secret), and the Docker volume `diaberry_storage` (the data). Recreation from those is deterministic, which is what makes the updater's stop-and-recreate safe. Kamal was removed once the official image and installer existed: no persona needed it, and its deploy files' hard-won lessons (loopback binding, serve syntax drift, MagicDNS certificates) live on in the script and README. The `kamal` gem stays in the Gemfile untouched because it is a Rails default and `app:update` must stay trivial; nothing references it.
+Everything the install is lives in three places: the container (disposable), the env file (`/etc/diaberry/env`, mode 0600 — the secret), and the Docker volume `diaberry_storage` (the data). Recreation from those is deterministic, which is what makes the updater's stop-and-recreate safe. The installer and the published image are the whole deployment: no other deploy tool is involved. The lessons of the deploy files that came before them (loopback binding, serve syntax drift, MagicDNS certificates) live on in the script and README.
 
 **Timeouts for large bodies.** Thruster gives a client 30 s to send a request and 30 s to be answered, which cuts off a backup sent over a slow line (§8.12.5). The image sets `HTTP_READ_TIMEOUT` and `HTTP_WRITE_TIMEOUT` to 600 in its `ENV`, so the install script, which starts the image, inherits them and an update brings them to an existing install; a non-Docker install sets them in the unit file or on the command line, and nginx needs its own `client_max_body_size` and timeouts (README, *Without Docker*). `bin/thrust` is left as Rails ships it, so `bin/rails app:update` stays trivial.
 

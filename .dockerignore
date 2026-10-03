@@ -36,10 +36,6 @@
 !/app/assets/builds/.keep
 /public/assets
 
-# Ignore Kamal files.
-/config/deploy*.yml
-/.kamal
-
 # Ignore development files
 /.devcontainer
 

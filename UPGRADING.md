@@ -13,7 +13,7 @@ behind"**: back up, set `SECRET_KEY_BASE`, run
 master key file and restart. The task refuses to run in a way that could
 strand your data, and running it twice is harmless.
 
-## Installs made with Kamal, or a plain `docker run`
+## Installs made with a plain `docker run`
 
 Nothing breaks: the container keeps running and the volume keeps your
 data. To adopt the official image, the automatic updates and the nightly
