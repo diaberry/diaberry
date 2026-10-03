@@ -15,19 +15,19 @@ module Charts
       def units = rate * len_min / 60.0
     end
 
-    # `profile` and `temp_basals` default to whatever the database holds;
-    # passing nil explicitly means "none", which is not the same thing.
+    # `profile` defaults to whatever the database holds; passing nil explicitly
+    # means "none", which is not the same thing.
     UNSET = Object.new.freeze
 
     # `real_length:` draws across the day's real length, as the day view does
     # (SPEC §8.3); the report's pages keep the nominal 24 hours.
-    def initialize(day, zones: Current.zones, profile: UNSET, temp_basals: UNSET, real_length: false)
+    def initialize(day, zones: Current.zones, profile: UNSET, temp_basals:, real_length: false)
       @day = day
       @zones = Zones::Timeline.coerce(zones)
       @day_minutes = @zones.minutes(day)
       @axis = real_length ? @day_minutes : NOMINAL_MINUTES
       @profile = profile == UNSET ? BasalProfile.active_on(day, @zones) : profile
-      @temp_basals = temp_basals == UNSET ? default_temp_basals : Array(temp_basals)
+      @temp_basals = Array(temp_basals)
     end
 
     def segments
@@ -106,10 +106,6 @@ module Charts
     def any_automated? = @temp_basals.any?(&:automatic)
 
     private
-
-    def default_temp_basals
-      Treatment.temp_basals.where(day: [ @day - 1, @day ]).chronological.to_a
-    end
 
     def minute_rates
       rates = Array.new(@day_minutes) { |m| scheduled_rate(m) }
