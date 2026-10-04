@@ -43,8 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Shellcheck the installer, updater and hooks
-        run: shellcheck script/install script/update script/backup script/uninstall docker/hooks/*
+      - name: Shellcheck every shell script
+        run: shellcheck script/install script/update script/backup script/uninstall script/start script/stop bin/backup bin/restore bin/docker-entrypoint docker/hooks/*
 
   lint:
     runs-on: ubuntu-latest
@@ -95,7 +95,7 @@ jobs:
           if-no-files-found: ignore
 
   # The perf guardrail: five years of synthetic data must still render fast
-  # (SPEC §11.7). On every push to main — slow to seed, but the one job that
+  # (SPEC §11.7). On every push to edge and main — slow to seed, but the one job that
   # notices a per-day query creeping into a window screen.
   perf:
     if: github.event_name == 'push'

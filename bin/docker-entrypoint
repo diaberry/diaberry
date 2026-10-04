@@ -33,6 +33,9 @@ stamp_installed() {
 }
 
 # If running the rails server then create or migrate existing database
+# (Rails' own line: "${@: -2:1}" is bash reading one positional parameter,
+# which shellcheck mistakes for a whole array inside [ ].)
+# shellcheck disable=SC2198
 if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
   if [ -d /rails/storage ]; then
     stamp_installed
