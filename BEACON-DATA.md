@@ -371,7 +371,7 @@ Three further facts from the same log, each of which matters:
 envelope (`{status, result}`), `sort$desc` / `limit` / `skip` / `fields`
 (including `fields=_all`), and `identifier` where v1 says `_id`. That is a
 different API, not a variation on the one that exists — it is a decision, not
-a patch, and it is written up in `docs/2.0/DECISIONS.md`.
+a patch, and it is written up in SPEC §5.15.
 
 **Also fixed while here:** the *bare* address `/b/<token>`, which is what a
 person taps when they are sent one, had no route at all and rendered the
@@ -521,7 +521,7 @@ What it settles:
   regardless of whether a credential was offered). One a minute cannot lock
   anything on its own; combined with a stale token it is three of the ten.
   Whether to answer an anonymous `status.json` the way Nightscout does is a
-  decision, not a bug — see `docs/2.0/DECISIONS.md`.
+  decision, not a bug.
 - **The lockout is per address, and a household is one address.** Trio and
   Zukka were two tailnet IPs here; behind a home router at a hosted install
   they would be one, and ten follower refusals in a minute would answer the
@@ -970,8 +970,8 @@ should now hold in Sidecar as well as in Default. Check it in both modes.
 emulator on the Mac, full build with the **Virtual Pump** driver (or the
 AAPSClient flavour for the read half), pointed at the Tailscale dev rig the way
 Trio was. Puma at `debug`, request lines recorded here in the style above. Every
-one of these is unticked, and **Phase G of `docs/AAPS.md` — un-greying the
-AndroidAPS card in onboarding — lands only when they are not.**
+one of these is unticked, and **un-greying the
+AndroidAPS card in onboarding lands only when they are not.**
 
 - [ ] **26.** Config Builder → **NSClient V3**, URL + password pasted, **Use WebSockets off**. Record: the empty-Bearer 401, the `/api/v2/authorization/request/<password>` that answers it, and whether AAPS shows *Authorized* off our `status`. If it does not, `apiPermissions` is the first thing to look at.
 - [ ] **27.** First connect. `resetToNextFullSync()` uploads the phone's whole local entries and treatments history at one request per record, ~10 ms apart, and does **not** backfill devicestatus. Record: how many requests, over how long, whether any `429` appeared (the uploader budget is 1200/min, SPEC §5.16), and whether the round completed or restarted.
