@@ -13,7 +13,7 @@
    transitions. A zoom moves the layout under a pointer that has not moved, so
    the hover transitions of everything it passes start in the same frame, and
    the browser is scaling a stale raster over the top while it re-lays the page
-   out: two rows lit at once, at two different widths (the maintainer's screenshot).
+   out: two rows lit at once, at two different widths (a reported screenshot).
    The stale frame is the browser's; the half-finished transitions are ours.
    Scripted animations are left alone — a fold is mid-gesture, not mid-reflow
    (`hold_still_controller.js`). */
@@ -987,7 +987,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
    placeholder recipe, written down. It was left to the browser everywhere
    except the ask field, which used `--ink-400` instead: same lightness, warmer,
    and a browser that mixes its default from the field's own text colour draws
-   the two visibly apart. The maintainer picked the softer one ("I like color / alpha of
+   the two visibly apart. The softer one was picked (user report: "I like color / alpha of
    what did they change"), which is this. Set on `:root` in one place so a hint
    drawn as a span — the ask field's, which has to shorten itself and so cannot
    be a `placeholder` attribute — cannot drift from a real one again. */
@@ -2951,7 +2951,7 @@ button.phone-chip{cursor:pointer}
 /* The report builder's switches move by being rendered again, and every attempt
    to animate that — a class flipped under the press, an animation wound forward
    on the arriving element, FLIP across the render — looked right in a headless
-   browser and doubled back in a real one (SPEC §8.7). a maintainer decision: no
+   browser and doubled back in a real one (SPEC §8.7). Decided: no
    animation on these. The carbs toggle keeps it, because that one morphs in
    place and the transition has always worked there. */
 .toggle--static,.toggle--static span{transition:none}
@@ -3995,7 +3995,7 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
    the fold: on a run with no note the actions are this panel's only child, so
    -6 put them six pixels above the panel's own top edge — outside the box —
    and `overflow:hidden` cut the top third off them for the length of the
-   reveal (the maintainer's screenshot). Nothing here may sit outside its panel. */
+   reveal (a reported screenshot). Nothing here may sit outside its panel. */
 .experiment__open{display:flex;flex-direction:column;gap:8px;padding:0 2px 22px}
 .experiment__note{font-size:14px;color:var(--ink-400);text-wrap:pretty;max-width:62ch}
 .experiment__actions{display:flex;gap:22px;flex-wrap:wrap;align-items:baseline}
