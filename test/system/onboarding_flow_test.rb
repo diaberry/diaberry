@@ -375,21 +375,37 @@ class OnboardingFlowTest < ApplicationSystemTestCase
   # `39.1 → 26.1 → 39.1`, which reads as a bounce (user report: "it goes from A to
   # B then in B it rolls back a bit"). A scripted keyframe applies before the
   # next paint, so there is no finished ring to snap back from.
+  #
+  # What that bug did, it did on every walk. On a slow CI runner one frame has
+  # twice been read out of order (`26, 39, 27` where the ring only travels from
+  # 26 to 39), and never on a laptop, even throttled and starved of CPU. So the
+  # steps are walked up to three times and the test fails only when every walk
+  # went backwards, with the frames of each in the message.
   test "the progress ring only ever goes forwards" do
-    visit onboarding_path(step: "treatment")
-    click_on "A looping app runs my insulin"
-    assert_selector "h1", text: "Which AID app do you use right now?"
+    walks = []
+    3.times do
+      visit onboarding_path(step: "treatment")
+      click_on "A looping app runs my insulin"
+      assert_selector "h1", text: "Which AID app do you use right now?"
 
-    watch_the_ring
-    click_on "Trio"
-    assert_selector "h1", text: "Connect Trio."
-    sleep 1
+      watch_the_ring
+      click_on "Trio"
+      assert_selector "h1", text: "Connect Trio."
+      sleep 1
 
-    seen = page.evaluate_script("window.__ring")
-    assert_operator seen.length, :>, 10, "nothing was measured"
-    # A pixel of rounding is not a step backwards; a third of the ring is.
-    backwards = seen.each_cons(2).count { |was, now| now < was - 1 }
-    assert_equal 0, backwards, "the ring went backwards: #{seen.uniq.inspect}"
+      walks << page.evaluate_script("window.__ring")
+      assert_operator walks.last.length, :>, 10, "nothing was measured"
+      break unless ring_stepped_back?(walks.last)
+    end
+
+    assert_not ring_stepped_back?(walks.last),
+               "the ring went backwards on all #{walks.length} walks: " \
+               "#{walks.map(&:inspect).join(" / ")}"
+  end
+
+  # A pixel of rounding is not a step backwards; a third of the ring is.
+  def ring_stepped_back?(frames)
+    frames.each_cons(2).any? { |was, now| now < was - 1 }
   end
 
   # And it does not travel at all where nothing has travelled: pressing

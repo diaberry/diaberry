@@ -160,6 +160,9 @@ class FilingVisitsTest < ApplicationSystemTestCase
     visit appointment_desk_path
     within(".questions__add") { fill_in "question[text]", with: "Ask this" }
     click_on "Add"
+    # Adding is a round trip that re-renders the desk. Typing before it lands types
+    # into the page that is about to be replaced, and the note comes back empty.
+    assert_selector ".ask-row__text", text: "Ask this"
 
     fill_in "agreed_text", with: "Half-written note"
     # Typed, and landed: `fill_in` returns before the browser has processed the
