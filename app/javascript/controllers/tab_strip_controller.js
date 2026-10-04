@@ -8,13 +8,20 @@ import { Controller } from "@hotwired/stimulus"
 // Reports landed on a page where that tab was cut off at the edge, and had to
 // scroll across again.
 //
-// Centred, so the tabs either side are still there to tap; the browser holds a
-// scroll to the strip's ends, which leaves Diary and Patterns where they were.
-// Instant, because this runs on every page and a strip that slides on each visit
-// reads as a page that has not settled. A strip that fits has nowhere to go.
+// Only when it has to: a tab that is already whole and clear of the fade at the
+// right is left where the page drew it, so Diary, Patterns and, on a phone wide
+// enough, Therapy never move. Centring those slid Therapy across and left the
+// last letter of Diary at the edge. A tab that is cut off or under the fade is
+// centred, so the tabs either side are still there to tap; the browser holds a
+// scroll to the strip's ends, which leaves Reports at the right edge. Instant,
+// because this runs on every page and a strip that slides on each visit reads as
+// a page that has not settled. A strip that fits has nowhere to go.
 //
 // A morph (the live refresh) patches the strip in place and keeps its scroll, so
 // this does not run again and does not take a tab away from a finger.
+// The width of `.tabs-fade`: text under it is partly covered.
+const FADE = 64
+
 export default class extends Controller {
   connect() {
     const strip = this.element
@@ -23,8 +30,11 @@ export default class extends Controller {
 
     const stripBox = strip.getBoundingClientRect()
     const box = current.getBoundingClientRect()
-    const middle = box.left - stripBox.left + strip.scrollLeft + box.width / 2
+    const left = box.left - stripBox.left + strip.scrollLeft
 
-    strip.scrollLeft = middle - strip.clientWidth / 2
+    const seen = left >= strip.scrollLeft && left + box.width <= strip.scrollLeft + strip.clientWidth - FADE
+    if (seen) return
+
+    strip.scrollLeft = left + box.width / 2 - strip.clientWidth / 2
   }
 }

@@ -33,6 +33,18 @@ class TabStripTest < ApplicationSystemTestCase
     assert_current_tab_in_view
   end
 
+  # Centring Therapy slid the strip 34 to 89px and left the last letter of Diary
+  # at the edge, though Therapy was already whole. A tab that is in view as the
+  # page draws it stays put. On a Mac the window stops at 500px, where nothing
+  # centres to anything, so this only bites on CI's real 390.
+  test "a tab that is already in view does not move the strip" do
+    visit diary_path
+    click_on "Therapy"
+
+    assert_selector ".tabs a[aria-current='page']", text: "Therapy"
+    assert_equal 0, strip_scroll
+  end
+
   test "the first tabs stay where they were" do
     visit appointment_desk_path
     click_on "Diary"
