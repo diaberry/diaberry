@@ -3,9 +3,9 @@ require "test_helper"
 # The whole point of SPEC §6.3's derived keys: a fresh install boots
 # production from a single injected SECRET_KEY_BASE — no config/master.key, no
 # credentials to edit. Proved for real: the working tree is copied the way a
-# fresh clone would arrive (tracked files only, so credentials.yml.enc is
-# there but the gitignored master key is not) and production is booted in a
-# subprocess with nothing but SECRET_KEY_BASE set.
+# fresh clone would arrive (tracked files only, so a gitignored master key is
+# not there) and production is booted in a subprocess with nothing but
+# SECRET_KEY_BASE set.
 class SingleSecretBootTest < ActiveSupport::TestCase
   CHECK = <<~RUBY
     derived = Diaberry.derived_encryption_keys
