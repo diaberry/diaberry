@@ -30,8 +30,8 @@ module Nightscout
     # A glucose target below this cannot be mg/dL — it is under the floor both
     # sensors report — so it is a mmol/L value that missed its conversion.
     # Trio compares targets in mg/dL internally but has a path that could send
-    # the other unit (BEACON-DATA.md, Trio item 5), and the same guard costs
-    # nothing on the other two apps.
+    # the other unit (BEACON-DATA.md, "Adjustments on the wire"), and the same
+    # guard costs nothing on the other two apps.
     MMOL_TARGET_CEILING = 30
 
     class << self

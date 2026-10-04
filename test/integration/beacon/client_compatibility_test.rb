@@ -102,8 +102,7 @@ class Beacon::ClientCompatibilityTest < ActionDispatch::IntegrationTest
   # only work together: the handshake mints the Bearer, `status` decides
   # whether it may write at all, and `lastModified` decides what it asks for.
   #
-  # Read from source on 2026-09-01 and **never yet sent by a phone** —
-  # `BEACON-DATA.md` items 26 onwards are what would change that.
+  # Read from the client's source (`BEACON-DATA.md`, "AndroidAPS").
   test "AndroidAPS uploads and syncs exactly as its source says" do
     # 1. The opening move: an empty Bearer, the 401 it expects, the handshake.
     post "/api/v3/entries", params: entry.to_json,

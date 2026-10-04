@@ -32,7 +32,7 @@ module Beacon
     # is letters, and the parse throws; a thrown worker ends the round, and the
     # upload worker is the last link in that chain. A phone would have uploaded
     # once - Diaberry had no profile to hand back yet - and never again
-    # (BEACON-DATA, "AndroidAPS, re-read 2026-09-12"). Only this door: Loop
+    # (BEACON-DATA, "AndroidAPS", requirement 3). Only this door: Loop
     # and Trio speak v1, and a follower's v3 lives under the share path.
     after_action :numeric_etag
     # The same two budgets as the v1 door, chosen by what the request

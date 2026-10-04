@@ -140,7 +140,7 @@ class Beacon::IntakeTest < ActiveSupport::TestCase
   # Trio's own cancel is not a DELETE: it uploads a second `Temporary Target`
   # with the same `created_at` and the minutes that actually ran. Both key on
   # the time and the event type, so the upsert leaves one row — the shorter one
-  # (SPEC §5.6, BEACON-DATA.md Trio item 5).
+  # (SPEC §5.6, BEACON-DATA.md, "Adjustments on the wire").
   test "a cancelled Trio temporary target is one row with the shorter duration" do
     intake { it.treatments([ adjustment("trio/temp_target") ]) }
     assert_equal 1, Treatment.count

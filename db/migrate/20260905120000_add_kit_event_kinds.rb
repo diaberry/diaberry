@@ -5,8 +5,8 @@
 # SQLite a CHECK constraint cannot be altered in place, so Rails rebuilds the
 # whole table to change one, copying every row. On five years of treatments
 # that is the slow step in this release, so it is alone in here where an
-# operator can see it, and `UPGRADING.md` says to take the usual backup first.
-# It runs inside the default transaction, so a failure halfway leaves the old
+# operator can see it; take the usual backup first (README, *Backups*). It
+# runs inside the default transaction, so a failure halfway leaves the old
 # constraint and the old table.
 class AddKitEventKinds < ActiveRecord::Migration[8.1]
   NAME = "treatments_kind_is_known".freeze

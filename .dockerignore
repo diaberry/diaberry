@@ -47,6 +47,7 @@
 /diaberry.icon
 /SPEC.md
 /AGENTS.md
+/lib/reference
 
 # Tests never run in production; keep them out of the image (they stay in the repo and CI).
 /test

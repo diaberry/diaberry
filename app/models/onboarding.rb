@@ -5,11 +5,11 @@ module Onboarding
   # side instead, and told when their app is supported. Taking an app off this
   # list is what "we have testers now" looks like in code. Loop came off it on
   # 2026-09-12: its whole upload path was re-read against NightscoutKit and
-  # NightscoutService at source (BEACON-DATA, "Loop, re-read 2026-09-12") and
+  # NightscoutService at source (BEACON-DATA, "Loop") and
   # the first Loop users are onboarded one-to-one, in person, which is the
   # phone test. AndroidAPS followed the same day, for the same reason, after its
   # master and dev trees were re-read against the v3 door and the one bug that
-  # turned up was fixed (BEACON-DATA, "AndroidAPS, re-read 2026-09-12"). The
+  # turned up was fixed (BEACON-DATA, "AndroidAPS"). The
   # list is empty and stays: it is the mechanism for the next app, not a relic.
   UNVERIFIED_APPS = %w[].freeze
 
