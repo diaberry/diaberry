@@ -6,7 +6,7 @@ module Therapy
     # and min/max), the screens and their order from `MyPreferenceFragment` and
     # each plugin's `addPreferenceScreen`, the Profile editor from
     # `ProfileFragment`, its limits from `HardLimits`, and the words from each
-    # module's `res/values/strings.xml`. Written up in `docs/2.0/aaps-settings-tree.md`.
+    # module's `res/values/strings.xml`.
     #
     # Eight sections, in the order the phone draws them. Preferences runs
     # General, Overview, Treatments safety, Loop, OpenAPS SMB and Absorption
@@ -151,8 +151,8 @@ module Therapy
       end
 
       # Patient type and the two maximums ship defaults (adult, 3 U, 48 g), and
-      # are class one anyway: they scale everything else, and
-      # `aaps-settings-tree.md` says ask for them explicitly rather than assume.
+      # are class one anyway: they scale everything else, so they are asked for
+      # explicitly rather than assumed.
       # Visible under Simple Mode, unlike almost everything after this.
       section :safety, "Treatments safety" do
         group do

@@ -4,7 +4,7 @@ module Therapy
     # the hierarchy and the labels from `Modules/Settings/SettingItems.swift`
     # (the app's own settings-search index, so the names are verbatim as its UI
     # shows them), the shipped defaults from `Models/TrioSettings.swift` and
-    # `Models/Preferences.swift`. Written up in `docs/2.0/trio-settings-tree.md`.
+    # `Models/Preferences.swift`.
     #
     # Bounds and steps are Trio's own pickers (`Models/DecimalPickerSettings.swift`,
     # read again on 2026-09-30), so a value the phone can hold is a value the
