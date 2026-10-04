@@ -306,7 +306,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".meta", text: /No readings in this period yet/
   end
   # The palette: three greens, palest outward, over a warm outline.
-  test "the hour-by-hour layers are the design's greens" do
+  test "the hour-by-hour layers are three greens over a warm outline" do
     seed(days_back(14), flat(120, every: 5))
 
     get patterns_path(mode: "full")
@@ -890,7 +890,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".pattern__action--ask", false
   end
 
-  test "the three actions sit under the sources, in the design's order" do
+  test "the three actions sit under the sources, in a fixed order" do
     seed(days_back(14), flat(120))
     seed(days_back(4), flat(120).merge({ 150 => 55 }))
 
@@ -949,7 +949,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".exp-chip.is-on span", text: "2 weeks"
   end
 
-  test "the seventeen ideas travel to the field in the design's order" do
+  test "the seventeen ideas travel to the field in their fixed order" do
     seed(days_back(14), flat(120))
 
     get patterns_path(experiment: "new")

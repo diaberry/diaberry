@@ -119,7 +119,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
   # The order SPEC §8.8 gives. Asserted as an order rather than
   # as a set, because "where my data comes from sits under my tags" is the part
   # a stray render call would break without failing anything else.
-  test "the sections run in the order the design asks for" do
+  test "the sections run in the order SPEC §8.8 gives" do
     get profile_path
 
     headings = css_select(".section-rule span:first-child").map(&:text)

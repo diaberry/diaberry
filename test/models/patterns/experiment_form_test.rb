@@ -107,7 +107,7 @@ class Patterns::ExperimentFormTest < ActiveSupport::TestCase
     assert_equal "manual", Patterns::ExperimentForm.new(source: "smuggled").source
   end
 
-  test "the seventeen ideas are the design's, in the design's order" do
+  test "the seventeen ideas come in their fixed order" do
     ideas = Patterns::ExperimentForm.new.ideas
 
     assert_equal 17, ideas.length

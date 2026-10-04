@@ -250,7 +250,7 @@ class SharingSystemTest < ApplicationSystemTestCase
 
     assert_operator value.rect.width, :>, copy.rect.width * 2,
                     "the field is narrower than twice its Copy button"
-    assert_operator value.rect.width, :>=, 200, "the design's own minimum for this field"
+    assert_operator value.rect.width, :>=, 200, "the minimum width for this field"
     # Nothing clipped: the whole address is on screen, not the first 74px of it.
     assert_equal 0, page.evaluate_script(<<~JS)
       (() => { const e = document.querySelector(".share-panel .share-field__value");
@@ -261,7 +261,7 @@ class SharingSystemTest < ApplicationSystemTestCase
 
   # 32px of padding and a 440 card. The panel
   # had neither, so every line in it ran to the card's own edge.
-  test "the panel is the design's card, padded" do
+  test "the panel is a 440 card, padded" do
     share, = Share.mint!(name: "Mum", kind: "person")
 
     visit profile_path(panel: share.id)

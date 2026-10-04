@@ -139,7 +139,7 @@ class InvitePageTest < ApplicationSystemTestCase
   # headline at 20px, and the credentials in the Nightscout card's 74px-label
   # grid, which ellipsised the address (user report: "those ugly screens"). The card
   # is 560 wide now, and a field shows all of what it holds.
-  test "the card is the design's, and the credentials are not clipped" do
+  test "the card is 560 wide, and the credentials are not clipped" do
     visit "/i/#{@token}"
 
     card = find(".link-card")
@@ -203,7 +203,7 @@ class InvitePageTest < ApplicationSystemTestCase
   # And the Done card had no gaps at all, for the same kind of reason: it asked
   # for `stack-5`, which nothing defined, so the tick sat against the headline
   # (user report: "the checkmark is too close to the text").
-  test "the Done card stacks with the design's own gap" do
+  test "the Done card stacks with its own gap" do
     visit "/i/#{@token}"
     click_on "Show me what to do"
     grant_clipboard

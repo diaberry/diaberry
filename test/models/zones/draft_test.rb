@@ -47,7 +47,7 @@ class Zones::DraftTest < ActiveSupport::TestCase
     assert_not wrong.ready?
   end
 
-  test "a trip says what will happen, in the design's words" do
+  test "a trip says what will happen, in plain words" do
     subject = draft(zone: "Asia/Tokyo", city: "Tokyo", kind: "trip", a: "2026-08-12", b: "2026-08-26")
     assert_equal "From 12 to 26 Aug, Diaberry will show your glucose, insulin and carbs in Tokyo time. " \
                  "Everything else stays in Oslo time.", subject.summary

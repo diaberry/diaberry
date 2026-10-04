@@ -426,7 +426,7 @@ class DiaryCalendarTest < ApplicationSystemTestCase
   # about 22% past the 132px nominal minimum: 162px at this width, and
   # the same at every window height. Tying ours to the viewport instead gave
   # anything from 132 to 200, so the rendered heights are the minimum here.
-  test "a calendar row is as tall as the design's, whatever the window" do
+  test "a calendar row keeps its rendered height, whatever the window" do
     row_height = -> do
       visit diary_path
       assert_selector ".day-cell"
