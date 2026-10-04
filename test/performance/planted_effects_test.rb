@@ -1,7 +1,7 @@
 require "test_helper"
 
 # Can a verdict find a change that is really there, and does it invent ones
-# that are not? (SPEC §12, LOGIC §7.)
+# that are not? (SPEC §12.)
 #
 # The ordinary generator has no room for a "+15 on nights" — its nights are
 # already 95% in range — so each scenario first gives the person a reason to

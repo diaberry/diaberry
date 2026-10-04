@@ -106,12 +106,12 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
 
   # The one thing that runs without a person waiting for it, so it gets its own
   # budget: ten experiments of mixed lengths, decided in one pass (SPEC §10,
-  # LOGIC §7.3). A bootstrap is 2,000 resamples, and per-run `day_stats`
-  # queries are what would hide here.
+  # §12). A bootstrap is 2,000 resamples, and per-run `day_stats` queries are
+  # what would hide here.
   JOB_BUDGET = 1.second
   # Per experiment, not in total: each one is a `day_stats` read, a collision
   # check and an `update!` — and an `update!` is three statements, so ten runs
-  # cannot fit in the twelve queries LOGIC §7.3 names. What this guards is the
+  # cannot fit in twelve queries in total. What this guards is the
   # thing that would actually hurt: a query per **day** of a run. Ninety days
   # done wrong is ninety queries, and this floor is eight.
   JOB_QUERIES_PER_EXPERIMENT = 8
