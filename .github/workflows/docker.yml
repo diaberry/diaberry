@@ -52,6 +52,7 @@ jobs:
           tags: ghcr.io/${{ github.repository }}:edge
           labels: |
             org.opencontainers.image.title=Diaberry
+            org.opencontainers.image.licenses=LicenseRef-OSaasy
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}
           cache-from: type=gha
