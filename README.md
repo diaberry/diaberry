@@ -1016,3 +1016,11 @@ To change the icon: edit `diaberry.icon` in Icon Composer, export a PNG, and
 ```sh
 sips -Z 512 your-export.png --out app/assets/images/apple-touch-icon.png
 ```
+
+## License
+
+Diaberry is source available under the O'Saasy License. You are free to use it
+and to host it yourself, but you may not use it to offer a competing hosted,
+managed or SaaS service whose main value is the software itself. The full text
+is in [`LICENSE`](LICENSE), and the notice for the vendored Figtree font is in
+[`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
