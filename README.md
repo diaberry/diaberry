@@ -1024,3 +1024,9 @@ and to host it yourself, but you may not use it to offer a competing hosted,
 managed or SaaS service whose main value is the software itself. The full text
 is in [`LICENSE`](LICENSE), and the notice for the vendored Figtree font is in
 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+
+## Contributing and security reports
+
+How to set up, test and send a change is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Security problems go through the private route described in
+[`SECURITY.md`](SECURITY.md), not through public issues.
