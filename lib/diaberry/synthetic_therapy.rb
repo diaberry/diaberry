@@ -126,7 +126,6 @@ module Diaberry
       def lean_harder = "Letting it lean harder on the same afternoons."
       def fiasp_tail = "Fiasp tail felt longer than six hours."
 
-      # `docs/2.0/sources/seed-main.js.txt`.
       def trio
         {
           values: {
@@ -179,8 +178,7 @@ module Diaberry
         }
       end
 
-      # `docs/2.0/sources/seed-loop.js.txt`. `loop` is Kernel's, so the method
-      # is not called that.
+      # `loop` is Kernel's, so the method is not called that.
       def loop_app
         {
           values: {
@@ -224,9 +222,9 @@ module Diaberry
         }
       end
 
-      # `docs/2.0/sources/seed-aaps.js.txt`. The three temp targets are rows of
-      # the sheet like any other, at the numbers AndroidAPS itself ships, so
-      # the demo needs nothing of its own for them.
+      # The three temp targets are rows of the sheet like any other, at the
+      # numbers AndroidAPS itself ships, so the demo needs nothing of its own
+      # for them.
       def androidaps
         {
           values: {
