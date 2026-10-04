@@ -5,7 +5,7 @@ module InstallHelper
   # it was on, and a row named iPhone, iPad or Android phone is the app being
   # on a phone rather than a proxy for it (SPEC §3.2b, §6.1).
   #
-  # This counted passkeys until the maintainer asked the right question — "what if you
+  # This counted passkeys until a user asked the right question — "what if you
   # have iphone with the same passkey (cause you use icloud keychain)?" A synced
   # keychain makes that count wrong in both directions. Signing in on the phone
   # with the passkey iCloud already holds creates no second passkey at all

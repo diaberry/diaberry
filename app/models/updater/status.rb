@@ -83,7 +83,7 @@ module Updater
     end
 
     # The one thing the updater can say that the user has to hear. Every other
-    # outcome is already told by the two lines above (a maintainer decision: the
+    # outcome is already told by the two lines above (decided: the
     # sentences about quiet updates were too long for what they said).
     def failure_line
       return unless @result == "update_failed"

@@ -18,7 +18,7 @@ module Onboarding
     # the complaint (user report: "I dont see data i need to wait on the screen with
     # nothing") — but that screen was reading a queued import as finished and
     # had no sentence for the wait, both fixed since. Seven, until landing on a
-    # diary with the second week still blank was the complaint (the maintainer,
+    # diary with the second week still blank was the complaint (user report,
     # 2026-09-10: "it lets me in and i can see 3-5 days still not loaded"), and
     # the diary refreshes itself only once a minute, so the holes sat there.
     #

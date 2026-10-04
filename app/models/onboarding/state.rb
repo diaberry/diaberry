@@ -119,8 +119,8 @@ module Onboarding
     # one you tapped, and the account records what you told us you use — but
     # it is not an app we can tell anyone how to point at Diaberry. Naming it
     # there contradicts the card that greyed it two steps earlier: "Connect
-    # AndroidAPS." under instructions for an app we had just refused (the maintainer
-    # walked into it from the Nightscout step; §8.1 item 5).
+    # AndroidAPS." under instructions for an app we had just refused (reached in
+    # testing from the Nightscout step; §8.1 item 5).
     # (A body, not `def x = y unless z`: the modifier would guard the *method
     # definition* rather than the value, and run at class level.)
     def connectable_aid_app
