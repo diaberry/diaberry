@@ -245,11 +245,11 @@ class OnboardingController < ApplicationController
     true
   end
 
-  # Picking an app puts you in Default mode — unless nobody has walked a real
-  # phone through that app yet (`Onboarding::UNVERIFIED_APPS`), in which case
-  # it is remembered but moves nobody on (§9.1 item 5). The same list the card
-  # greys itself from: greying the card and still putting the person in
-  # Default mode would be a screen that says one thing and does another.
+  # Picking an app puts you in Default mode, unless the app is on
+  # `Onboarding::UNVERIFIED_APPS`, in which case it is remembered but moves
+  # nobody on (§8.1 item 5). The same list the card greys itself from: greying
+  # the card and still putting the person in Default mode would be a screen
+  # that says one thing and does another.
   def apply_aid
     if params[:onboarding]&.key?(:aid_app)
       @state.aid_app = field(:aid_app).presence_in(User::AID_APPS)

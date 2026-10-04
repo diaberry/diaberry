@@ -1,11 +1,11 @@
 require "test_helper"
 
-# The path taken when a server ignores date filters (NIGHTSCOUT-DATA.md §2):
-# there is no window to ask for, so one page of the newest documents is fetched
-# and sliced in Ruby. What is tested here is the *size* of that page — it is
-# chosen by how far back the window reaches, not by who is calling, so a
-# routine sync costs a small page and a backfill grows to the large one exactly
-# once (SPEC §5.4).
+# The path taken when a server ignores date filters
+# (lib/reference/NIGHTSCOUT-DATA.md §2): there is no window to ask for, so one
+# page of the newest documents is fetched and sliced in Ruby. What is tested
+# here is the *size* of that page — it is chosen by how far back the window
+# reaches, not by who is calling, so a routine sync costs a small page and a
+# backfill grows to the large one exactly once (SPEC §5.4).
 class Nightscout::BulkPageTest < ActiveSupport::TestCase
   URL = "https://nocturne.example.com".freeze
 
@@ -59,8 +59,8 @@ class Nightscout::BulkPageTest < ActiveSupport::TestCase
   end
 
   # A page shorter than `count` asked for is the server saying it has nothing
-  # older, whatever the window wanted (NIGHTSCOUT-DATA.md §2, §8). Asking again
-  # at the larger size would return the same documents.
+  # older, whatever the window wanted (lib/reference/NIGHTSCOUT-DATA.md §2, §8).
+  # Asking again at the larger size would return the same documents.
   test "a page shorter than asked for is the end of the collection" do
     stub_the_instance(entries: 200, treatments: 40)
     @connection.update!(last_synced_at: 30.days.ago)
@@ -93,7 +93,7 @@ class Nightscout::BulkPageTest < ActiveSupport::TestCase
   private
 
   # A server that ignores every date filter and honours `count`, newest first —
-  # the Nocturne shape (NIGHTSCOUT-DATA.md §2).
+  # the Nocturne shape (lib/reference/NIGHTSCOUT-DATA.md §2).
   def stub_the_instance(entries:, treatments:)
     @entries = build(entries) { |i, at| { "_id" => "e#{i}", "date" => (at.to_f * 1000).round, "sgv" => 120 } }
     @treatments = build(treatments, step: 15.minutes) { |i, at|

@@ -19,8 +19,8 @@ class CreateOnBoardSamples < ActiveRecord::Migration[8.1]
     end
     # Timestamps are not unique here — the loop uploads in bursts of two a few
     # seconds apart, and identical ones have been observed carrying distinct
-    # `_id`s (NIGHTSCOUT-DATA.md §4). The uniqueness that matters is the
-    # document's own id, which is also what makes a re-sync idempotent.
+    # `_id`s (lib/reference/NIGHTSCOUT-DATA.md §4). The uniqueness that matters
+    # is the document's own id, which is also what makes a re-sync idempotent.
     add_index :on_board_samples, :source_uid, unique: true
     add_index :on_board_samples, [ :day, :sampled_at ]
   end

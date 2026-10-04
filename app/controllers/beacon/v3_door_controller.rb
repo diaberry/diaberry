@@ -25,15 +25,16 @@ module Beacon
     include UploaderCredential
 
     before_action :authenticate!
-    # **Every answer carries a checkpoint AAPS can read as a number.** Its client
-    # parses `ETag` positionally and calls `toLong()` on it - on the delta pages,
-    # and on `GET profile?sort$desc=date&limit=1`, the first-load profile read.
-    # An answer with no `ETag` of its own gets Rack::ETag's MD5 instead, which
-    # is letters, and the parse throws; a thrown worker ends the round, and the
-    # upload worker is the last link in that chain. A phone would have uploaded
-    # once - Diaberry had no profile to hand back yet - and never again
-    # (BEACON-DATA, "AndroidAPS", requirement 3). Only this door: Loop
-    # and Trio speak v1, and a follower's v3 lives under the share path.
+    # **Every answer carries a checkpoint AAPS can read as a number.** Its
+    # client parses `ETag` positionally and calls `toLong()` on it - on the
+    # delta pages, and on `GET profile?sort$desc=date&limit=1`, the first-load
+    # profile read. An answer with no `ETag` of its own gets Rack::ETag's MD5
+    # instead, which is letters, and the parse throws; a thrown worker ends the
+    # round, and the upload worker is the last link in that chain. A phone would
+    # have uploaded once - Diaberry had no profile to hand back yet - and never
+    # again (lib/reference/BEACON-DATA.md, "AndroidAPS", requirement 3). Only
+    # this door: Loop and Trio speak v1, and a follower's v3 lives under the
+    # share path.
     after_action :numeric_etag
     # The same two budgets as the v1 door, chosen by what the request
     # authenticated as. Nothing but the uploader gets in here at all, so the

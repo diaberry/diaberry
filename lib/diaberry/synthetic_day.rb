@@ -342,8 +342,9 @@ module Diaberry
     #
     # - decaying bumps after each dose, which is the ordinary picture;
     # - a **negative** stretch where the loop zero-temps, since the net figure
-    #   goes below zero about a quarter of a real day (NIGHTSCOUT-DATA.md §4)
-    #   and no local arithmetic could ever produce it;
+    #   goes below zero about a quarter of a real day
+    #   (lib/reference/NIGHTSCOUT-DATA.md §4) and no local arithmetic could ever
+    #   produce it;
     # - one twenty-minute silence on a "rocky" day, so the gap rendering is
     #   exercised rather than assumed.
     def build_on_board

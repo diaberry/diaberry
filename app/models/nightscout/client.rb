@@ -27,7 +27,7 @@ module Nightscout
     # 401 — but only on an instance that refuses the wrong scheme. A
     # default-readable instance answers 200 either way, so a wrong guess sticks
     # and only surfaces later, when the owner locks the instance down and every
-    # sync starts failing (NIGHTSCOUT-DATA.md §1).
+    # sync starts failing (lib/reference/NIGHTSCOUT-DATA.md §1).
     TOKEN_SHAPE = /\A(?:[a-z0-9_.-]+-[0-9a-f]{8,}|noc_[a-z0-9_-]{16,})\z/i
 
     attr_reader :auth_kind
@@ -62,11 +62,11 @@ module Nightscout
       get("/api/v1/treatments.json", query)
     end
 
-    # What the loop said was on board (SPEC §5.8). Filters on `created_at`
-    # like treatments, and is the one collection both servers filter properly:
+    # What the loop said was on board (SPEC §5.8). Filters on `created_at` like
+    # treatments, and is the one collection both servers filter properly:
     # cgm-remote-monitor reads it from source, and Nocturne honours it live
-    # (NIGHTSCOUT-DATA.md §2, §9). So there is nothing to probe here, and the
-    # importer never asks for this collection without a window.
+    # (lib/reference/NIGHTSCOUT-DATA.md §2, §9). So there is nothing to probe
+    # here, and the importer never asks for this collection without a window.
     def devicestatus(from:, to:, count: PAGE_SIZE)
       query = { "count" => count }
       query["find[created_at][$gte]"] = iso(from) if from
@@ -114,8 +114,9 @@ module Nightscout
       # Before the redirect branch: Ruby files 304 under Net::HTTPRedirection,
       # and it carries no Location - so chasing it would re-fetch the same URL
       # until the hop budget ran out and report a redirect loop. Nothing here
-      # sends If-Modified-Since, so a 304 means a cache in front of the
-      # instance is answering a question we did not ask (NIGHTSCOUT-DATA.md §9).
+      # sends If-Modified-Since, so a 304 means a cache in front of the instance
+      # is answering a question we did not ask
+      # (lib/reference/NIGHTSCOUT-DATA.md §9).
       when Net::HTTPNotModified
         raise BadResponse, "Nightscout answered 304 Not Modified to a request that asked for everything."
       when Net::HTTPRedirection
@@ -199,8 +200,9 @@ module Nightscout
     # `utc.iso8601` and nothing else. Nocturne parses only the `Z` form and
     # silently ignores a `+00:00` offset or a fractional-second variant — an
     # ignored filter on devicestatus turns every window into "the newest 1000
-    # documents" with a 200 to say it worked (NIGHTSCOUT-DATA.md §2, §9).
-    # cgm-remote-monitor accepts both, so `Z` is the form that satisfies both.
+    # documents" with a 200 to say it worked
+    # (lib/reference/NIGHTSCOUT-DATA.md §2, §9). cgm-remote-monitor accepts
+    # both, so `Z` is the form that satisfies both.
     def iso(time) = time.utc.iso8601
   end
 end

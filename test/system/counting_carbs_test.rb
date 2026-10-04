@@ -105,7 +105,8 @@ class CountingCarbsTest < ApplicationSystemTestCase
 
   # The reason this chart stopped being local arithmetic: the loop's net figure
   # goes below zero whenever it has been holding delivery back, and no fixed
-  # decay curve can produce a negative (NIGHTSCOUT-DATA.md §4, SPEC §5.8).
+  # decay curve can produce a negative (lib/reference/NIGHTSCOUT-DATA.md §4,
+  # SPEC §5.8).
   test "hovering a stretch of insulin debt reads out below zero" do
     visit day_path(@date)
 

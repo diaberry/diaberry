@@ -133,7 +133,7 @@ class Nightscout::ClientTest < ActiveSupport::TestCase
 
   # Nocturne parses only the Z form; an offset like +00:00 is ignored, and an
   # ignored filter answers with the newest documents and a 200 that looks like
-  # success (NIGHTSCOUT-DATA.md §2).
+  # success (lib/reference/NIGHTSCOUT-DATA.md §2).
   test "the devicestatus window is stamped in the Z form both servers read" do
     from = Time.utc(2026, 8, 1, 6, 30)
     to = Time.utc(2026, 8, 8, 6, 30)
@@ -191,7 +191,7 @@ class Nightscout::ClientTest < ActiveSupport::TestCase
   # devicestatus routes can all produce, and a caching proxy in front of any
   # Nightscout can invent - would otherwise be chased as a redirect with no
   # Location, re-fetched until the hop budget ran out, and reported as a
-  # redirect loop (NIGHTSCOUT-DATA.md §9).
+  # redirect loop (lib/reference/NIGHTSCOUT-DATA.md §9).
   test "a 304 is refused as itself, not chased as a redirect" do
     stub = stub_request(:get, "#{URL}/api/v1/status.json").to_return(status: 304)
 

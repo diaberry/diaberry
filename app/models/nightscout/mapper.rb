@@ -28,17 +28,17 @@ module Nightscout
     TRIO_INDEFINITE_MINUTES = 43_200
 
     # A glucose target below this cannot be mg/dL — it is under the floor both
-    # sensors report — so it is a mmol/L value that missed its conversion.
-    # Trio compares targets in mg/dL internally but has a path that could send
-    # the other unit (BEACON-DATA.md, "Adjustments on the wire"), and the same
-    # guard costs nothing on the other two apps.
+    # sensors report — so it is a mmol/L value that missed its conversion. Trio
+    # compares targets in mg/dL internally but has a path that could send the
+    # other unit (lib/reference/BEACON-DATA.md, "Adjustments on the wire"), and
+    # the same guard costs nothing on the other two apps.
     MMOL_TARGET_CEILING = 30
 
     class << self
       # Entries without an `sgv` (calibrations, finger sticks) are skipped, and
       # so are ones the server has marked invalid — `isValid` is a Nocturne
       # addition that cgm-remote-monitor does not send, so only an explicit
-      # false counts (NIGHTSCOUT-DATA.md §3).
+      # false counts (lib/reference/NIGHTSCOUT-DATA.md §3).
       def reading(document, zones:)
         return nil if document["isValid"] == false
 
@@ -139,12 +139,12 @@ module Nightscout
       # One devicestatus document → one on_board_samples row (SPEC §5.8).
       #
       # `openaps.iob.iob` is the net figure, and it is deliberately preferred
-      # over `suggested.IOB` / `enacted.IOB`: those two disagree with each
-      # other in 43% of documents because they are decisions taken at two
-      # different moments, where `iob.iob` is the state
-      # (NIGHTSCOUT-DATA.md §4). A document carrying no readable IOB at all —
-      # a pump-only status, an uploader reporting its battery — is not a
-      # sample of zero insulin, so it is skipped.
+      # over `suggested.IOB` / `enacted.IOB`: those two disagree with each other
+      # in 43% of documents because they are decisions taken at two different
+      # moments, where `iob.iob` is the state
+      # (lib/reference/NIGHTSCOUT-DATA.md §4). A document carrying no readable
+      # IOB at all — a pump-only status, an uploader reporting its battery — is
+      # not a sample of zero insulin, so it is skipped.
       def on_board_sample(document, zones:)
         at = devicestatus_time(document)
         return nil if at.nil?
@@ -193,16 +193,16 @@ module Nightscout
       private
 
       # Some OpenAPS rigs upload `openaps.iob` as an array of forecast points
-      # rather than a single object, with index 0 being now. Unverified against
-      # a live instance (NIGHTSCOUT-DATA.md §10), cheap to tolerate.
+      # rather than a single object, with index 0 being now. No captured sample
+      # has it (lib/reference/NIGHTSCOUT-DATA.md §10), cheap to tolerate.
       def iob_block(value)
         value = value.first if value.is_a?(Array)
         value.is_a?(Hash) ? value : {}
       end
 
       # Grams on board, in the order of how directly each path states it. The
-      # `loop.*` shape is read from Loop's documented upload format and has
-      # never been probed (NIGHTSCOUT-DATA.md §10).
+      # `loop.*` shape is read from Loop's documented upload format; no captured
+      # sample has it (lib/reference/NIGHTSCOUT-DATA.md §10).
       def cob_of(document)
         openaps = document["openaps"]
         loop_cob = document.dig("loop", "cob")
@@ -219,7 +219,7 @@ module Nightscout
       # Falling back to the timestamp is a last resort and a lossy one, since
       # the loop uploads two documents a few seconds apart and they sometimes
       # share a timestamp exactly — but a synthetic uid still beats dropping
-      # the sample (NIGHTSCOUT-DATA.md §4).
+      # the sample (lib/reference/NIGHTSCOUT-DATA.md §4).
       def uid_of(document, at)
         document["_id"].presence || document["identifier"].presence ||
           "ds-#{(at.to_f * 1000).round}"
@@ -246,9 +246,10 @@ module Nightscout
         if BOLUS_EVENTS.include?(event)
           return [ "smb", { automatic: true } ] if truthy?(smb)
           # Loop says `automatic: false` on every bolus a person gave, and an
-          # uploader that says so is believed: the micro-bolus rule below is
-          # for the one that says nothing (Trio, NIGHTSCOUT-DATA §"isSMB"),
-          # and without this line a Loop user's own 2 U correction was an SMB.
+          # uploader that says so is believed: the micro-bolus rule below is for
+          # the one that says nothing (Trio,
+          # lib/reference/NIGHTSCOUT-DATA.md §5), and without this line a Loop
+          # user's own 2 U correction was an SMB.
           return [ "bolus", { automatic: false } ] if falsy?(document["automatic"])
           return [ "smb", { automatic: true } ] if unflagged_micro_bolus?(document, event)
           return [ "bolus", { automatic: false } ]
@@ -289,7 +290,7 @@ module Nightscout
 
       # The three adjustment kinds, or nil when this is not one of them
       # (SPEC §5.6, §8.3.5). Read from each app's source 2026-09-02; the
-      # evidence is in BEACON-DATA.md, "Adjustments on the wire".
+      # evidence is in lib/reference/BEACON-DATA.md, "Adjustments on the wire".
       #
       # Deliberately keyed on `eventType` alone and never on who uploaded it:
       # Trio is not reliably identifiable from `enteredBy`, an `Exercise`

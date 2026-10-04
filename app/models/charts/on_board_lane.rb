@@ -24,8 +24,9 @@ module Charts
     # loop's own cycle, so a grid point almost always has a sample beside it.
     STEP_MIN = 5
     # The largest gap observed live between two devicestatus documents is 15
-    # minutes (NIGHTSCOUT-DATA.md §4). Past that the loop was not reporting,
-    # and the lane says so by leaving the plot empty rather than joining up.
+    # minutes (lib/reference/NIGHTSCOUT-DATA.md §4). Past that the loop was not
+    # reporting, and the lane says so by leaving the plot empty rather than
+    # joining up.
     GAP_MIN = 15
     # Never scale to less than this, or one small dose fills the plot and a
     # quiet afternoon looks like a crisis. Four units and sixty grams are an

@@ -4,7 +4,7 @@ require "test_helper"
 #
 # Every request here is one `nightscout/AndroidAPS` makes, taken from
 # `core/nssdk/networking/NightscoutRemoteService.kt` and the client that calls
-# it. Nothing is invented (`BEACON-DATA.md`, "AndroidAPS").
+# it. Nothing is invented (`lib/reference/BEACON-DATA.md`, "AndroidAPS").
 class Beacon::V3DoorTest < ActionDispatch::IntegrationTest
   NOW = Time.utc(2026, 8, 21, 12, 0)
 

@@ -12,10 +12,10 @@ module Beacon
     extend ActiveSupport::Concern
 
     # A first connect is the AID's whole local history at one request per
-    # record, ten milliseconds apart (`BEACON-DATA.md`, AndroidAPS), which on a
-    # LAN is comfortably past 300 a minute - and a 429 aborts the round. So an
-    # authenticated uploader gets four times the budget and everything else
-    # keeps the old one.
+    # record, ten milliseconds apart (`lib/reference/BEACON-DATA.md`,
+    # AndroidAPS), which on a LAN is comfortably past 300 a minute - and a 429
+    # aborts the round. So an authenticated uploader gets four times the budget
+    # and everything else keeps the old one.
     #
     # Gated on what the request **authenticated as**, never on what was
     # offered: that is the same distinction the share limit is gated on, and

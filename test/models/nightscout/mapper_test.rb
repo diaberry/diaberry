@@ -7,9 +7,10 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
   def treatment(document) = Nightscout::Mapper.treatment(document, zones: Zones::Timeline.single(TZ))
   def on_board(document) = Nightscout::Mapper.on_board_sample(document, zones: Zones::Timeline.single(TZ))
 
-  # The verified shape, trimmed from a real Trio document off the owner's
-  # instance (NIGHTSCOUT-DATA.md §4). The forecasts and the free-text `reason`
-  # are the bulk of the real thing and none of Diaberry's business.
+  # The measured shape, trimmed from a real Trio document
+  # (lib/reference/NIGHTSCOUT-DATA.md §4). The forecasts and the
+  # free-text `reason` are the bulk of the real thing and none of Diaberry's
+  # business.
   def trio_document(**overrides)
     {
       "_id" => "68ac1f2e9a1b3c4d5e6f7a8b", "device" => "Trio",
@@ -249,7 +250,8 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
     assert_equal document, treatment(document)[:raw]
   end
 
-  # One document per app per name, as they actually arrive (BEACON-DATA.md).
+  # One document per app per name, as they actually arrive
+  # (lib/reference/BEACON-DATA.md).
   KIT_FIXTURES = {
     "trio/site_change" => "site_change", "trio/sensor_start" => "sensor_start",
     "loop/site_change" => "site_change", "loop/sensor_change" => "sensor_start",
@@ -351,8 +353,9 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
     assert_nil on_board(trio_document.except("created_at", "mills"))
   end
 
-  # `iob.iob` is the state; suggested and enacted are two decisions taken at
-  # two moments and disagree in 43% of documents (NIGHTSCOUT-DATA.md §4).
+  # `iob.iob` is the state; suggested and enacted are two decisions taken at two
+  # moments and disagree in 43% of documents
+  # (lib/reference/NIGHTSCOUT-DATA.md §4).
   test "the net figure is read off iob.iob, not off suggested or enacted" do
     row = on_board(trio_document("openaps" => {
       "iob" => { "iob" => 1.5 },
@@ -363,8 +366,9 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
     assert_in_delta 1.5, row[:iob], 0.0001
   end
 
-  # Unverified — NIGHTSCOUT-DATA.md §10. Read from Loop's documented upload
-  # format; the code path exists so an iOS Loop user is not left with nothing.
+  # No captured sample (lib/reference/NIGHTSCOUT-DATA.md §10). Read from Loop's
+  # documented upload format; the code path exists so an iOS Loop user is not
+  # left with nothing.
   test "the Loop shape is read where openaps is absent" do
     row = on_board("_id" => "loop-1", "device" => "loop://iPhone",
                    "created_at" => "2026-08-25T13:57:31Z",
@@ -391,8 +395,8 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
     assert_nil row[:bolus_iob], "Loop sends no bolusiob and nothing here invents one"
   end
 
-  # Unverified — NIGHTSCOUT-DATA.md §10. Some OpenAPS rigs upload the block as
-  # an array of forecast points, index 0 being now.
+  # No captured sample (lib/reference/NIGHTSCOUT-DATA.md §10). Some OpenAPS rigs
+  # upload the block as an array of forecast points, index 0 being now.
   test "an array-form openaps.iob is read at index zero" do
     row = on_board(trio_document("openaps" => {
       "iob" => [ { "iob" => 3.1, "basaliob" => 0.4 }, { "iob" => 2.8 } ]
@@ -521,7 +525,7 @@ class Nightscout::MapperTest < ActiveSupport::TestCase
   # ---- the three adjustment kinds (SPEC §5.6, §8.3.5) -------------------
   #
   # One fixture per case, built from each app's source as read on 2026-09-02
-  # and written up in BEACON-DATA.md, "Adjustments on the wire".
+  # and written up in lib/reference/BEACON-DATA.md, "Adjustments on the wire".
 
   test "Trio's temporary target becomes a temp_target named after its preset" do
     row = treatment(adjustment("trio/temp_target"))

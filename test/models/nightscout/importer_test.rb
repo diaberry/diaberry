@@ -2,7 +2,7 @@ require "test_helper"
 
 # The paging walk, exercised where it is hardest: devicestatus, where the loop
 # uploads in bursts and a page boundary regularly lands in the middle of one
-# (NIGHTSCOUT-DATA.md §4, SPEC §5.8).
+# (lib/reference/NIGHTSCOUT-DATA.md §4, SPEC §5.8).
 class Nightscout::ImporterTest < ActiveSupport::TestCase
   URL = "https://mia-cgm.example.com".freeze
 

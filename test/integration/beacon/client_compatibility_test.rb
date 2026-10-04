@@ -1,9 +1,9 @@
 require "test_helper"
 
 # One test per real client, each making the request that client actually makes,
-# taken from its own source (`BEACON-DATA.md`). Not a substitute for pointing a
-# phone at it — a guard that the last client wired up did not break the one
-# before, which is the failure this file exists to catch.
+# taken from its own source (`lib/reference/BEACON-DATA.md`). It guards that the
+# last client wired up did not break the one before, which is the failure this
+# file exists to catch.
 #
 # Nothing here branches on `users.aid_app`: that column is display copy, and
 # both doors classify from the document in front of them. There is no setting
@@ -102,7 +102,7 @@ class Beacon::ClientCompatibilityTest < ActionDispatch::IntegrationTest
   # only work together: the handshake mints the Bearer, `status` decides
   # whether it may write at all, and `lastModified` decides what it asks for.
   #
-  # Read from the client's source (`BEACON-DATA.md`, "AndroidAPS").
+  # Read from the client's source (`lib/reference/BEACON-DATA.md`, "AndroidAPS").
   test "AndroidAPS uploads and syncs exactly as its source says" do
     # 1. The opening move: an empty Bearer, the 401 it expects, the handshake.
     post "/api/v3/entries", params: entry.to_json,

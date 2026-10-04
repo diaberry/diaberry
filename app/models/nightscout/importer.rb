@@ -13,9 +13,9 @@ module Nightscout
     # A routine sync wants the last day or so, and gets it out of the small
     # page: 1,500 readings is five days at the usual five-minute spacing and
     # still nineteen hours on a one-minute sensor, and 500 treatments is four
-    # days at the ~114/day observed live (NIGHTSCOUT-DATA.md §8). Both sit far
-    # above any window a scheduled run asks for, overlap included, so the
-    # second fetch is the exception rather than the rule.
+    # days at the ~114/day observed live (lib/reference/NIGHTSCOUT-DATA.md §8).
+    # Both sit far above any window a scheduled run asks for, overlap included,
+    # so the second fetch is the exception rather than the rule.
     #
     # The large page is what a backfill — or a Refresh after a week offline —
     # falls through to. Capped so the response stays a few megabytes rather
@@ -31,19 +31,19 @@ module Nightscout
     # runs a day is over 100 MB of the same documents fetched again. A window
     # reaching back no further than an hour cannot hold more than ~60 readings
     # even on a one-minute sensor, or more than a handful of treatments at the
-    # ~114/day observed live (NIGHTSCOUT-DATA.md §8). These leave room to spare
-    # and still grow to the large page if the window turns out not to be
-    # covered, exactly as the sync-sized rung does.
+    # ~114/day observed live (lib/reference/NIGHTSCOUT-DATA.md §8). These leave
+    # room to spare and still grow to the large page if the window turns out not
+    # to be covered, exactly as the sync-sized rung does.
     FAST_WINDOW = 1.hour
     FAST_ENTRIES = 100
     FAST_TREATMENTS = 60
 
     # One fetched page and how far back it turned out to reach.
     BulkPage = Struct.new(:documents, :asked, :oldest) do
-      # A page covers a window whose start it holds a document older than —
-      # or one it came back shorter than asked for, which is the collection
-      # saying it has nothing older (NIGHTSCOUT-DATA.md §2, §8). Asking again
-      # at a larger size would only be handed the same documents back.
+      # A page covers a window whose start it holds a document older than — or
+      # one it came back shorter than asked for, which is the collection saying
+      # it has nothing older (lib/reference/NIGHTSCOUT-DATA.md §2, §8). Asking
+      # again at a larger size would only be handed the same documents back.
       def reaches?(from)
         documents.length < asked || (oldest.present? && oldest <= from)
       end
@@ -122,8 +122,9 @@ module Nightscout
     #    Diaberry discards. A 28-day bulk pull would be ~60 MB and would trip
     #    Client::MAX_BODY_BYTES.
     # 2. An unfiltered request to cgm-remote-monitor is silently capped at the
-    #    last four days, whatever `count` says (NIGHTSCOUT-DATA.md §9). The
-    #    `$gte` is what keeps that from happening.
+    #    last four days, whatever `count` says
+    #    (lib/reference/NIGHTSCOUT-DATA.md §9). The `$gte` is what keeps that
+    #    from happening.
     # 3. Both servers honour this filter — the only collection where that is
     #    true of both — so there is nothing to probe.
     #

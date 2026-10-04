@@ -738,10 +738,8 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_not_includes Onboarding::State.load(session).visible_steps, "nsq"
   end
 
-  # An app nobody has walked a real phone through cannot be relied on to
-  # upload to us, so it says so rather than letting someone find out after
-  # they have finished (§9.1 item 5). Loop was on that list from 2026-09-10 to
-  # 2026-09-12; AndroidAPS remains.
+  # An app on that list is not supported yet, so it says so rather than
+  # letting someone find out after they have finished (§8.1 item 5).
   test "an unverified app is greyed and shows the infobox without advancing" do
     skip "no app is unverified today; the mechanism waits for the next one" if Onboarding::UNVERIFIED_APPS.empty?
     Onboarding::UNVERIFIED_APPS.each do |app|
@@ -760,14 +758,9 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   end
 
   # Which apps are on that list is a decision, not a law, so the test says
-  # today's answer out loud. Loop went on it on 2026-09-10 because there was
-  # nobody to test it with ("we need to gather testers first") and came off on
-  # 2026-09-12: its upload path was re-read against Loop's source and the first
-  # Loop users are onboarded in person, which is the phone test (BEACON-DATA).
-  # AndroidAPS followed the same day, for the same reason, after its source was
-  # re-read against the v3 door and the one bug found was fixed. The list is
-  # empty and kept: the next app goes on it. Changing the list is meant to be a
-  # deliberate two-line change rather than something that slips through.
+  # today's answer out loud. The list is empty and kept: the next app goes on
+  # it. Changing the list is meant to be a deliberate two-line change rather
+  # than something that slips through.
   test "every app is one anyone is invited through today" do
     assert_equal %w[], Onboarding::UNVERIFIED_APPS
     assert_equal %w[trio loop androidaps], User::AID_APPS - Onboarding::UNVERIFIED_APPS

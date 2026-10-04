@@ -10,7 +10,8 @@ module Beacon
     #
     # The five keys and their meanings are read out of `cgm-remote-monitor`
     # (`lib/authorization/index.js`, `lib/authorization/endpoints.js`), not
-    # invented; the reasoning for where Diaberry differs is in `BEACON-DATA.md`.
+    # invented; the reasoning for where Diaberry differs is in
+    # `lib/reference/BEACON-DATA.md`.
     module Authorization
       # Nightscout signs its JWT for eight hours, so an app that watches `exp`
       # asks again about that often. Nothing of ours actually expires then -

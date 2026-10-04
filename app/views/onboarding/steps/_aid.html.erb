@@ -1,6 +1,6 @@
 <%# Picking an app puts you in Default mode, where Diaberry is the thing your
-    app uploads to. The apps in `UNVERIFIED_APPS` cannot be relied on to do
-    that yet, so they say so rather than letting someone find out later. %>
+    app uploads to. The apps in `UNVERIFIED_APPS` are not supported yet,
+    so they say so rather than letting someone find out later. %>
 <div class="stack stack-3">
   <% User::AID_APPS.each do |key| %>
     <% blocked = Onboarding::UNVERIFIED_APPS.include?(key) %>
@@ -20,7 +20,7 @@
   </div>
 <% end %>
 
-<%# The way forward for anyone whose app is not verified yet, and for anyone
+<%# The way forward for anyone whose app is not supported yet, and for anyone
     who wants to try Diaberry without changing what their app points at. %>
 <%= button_to "Give Diaberry a test drive first, via Nightscout", onboarding_path(step: "aid"),
       method: :patch, params: { onboarding: { source_mode: "sidecar" } },

@@ -284,7 +284,8 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
     Nightscout::Sync.new(@connection, capabilities: standard).run
 
     # Nocturne ignores a +00:00 offset and answers with the newest 1000
-    # documents instead, and a 200 to go with it (NIGHTSCOUT-DATA.md §2).
+    # documents instead, and a 200 to go with it
+    # (lib/reference/NIGHTSCOUT-DATA.md §2).
     assert_match(/Z\z/, asked_from)
     expected = previously_synced_at - Nightscout::Sync::OVERLAP
     assert_in_delta expected.to_f, Time.parse(asked_from).to_f, 60
@@ -319,8 +320,8 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
 
   # The bulk path exists for servers that ignore date filters (SPEC §5.4). A
   # cgm-remote-monitor asked for a page with no window answers with the last
-  # four days and calls it success (NIGHTSCOUT-DATA.md §9), so the branch must
-  # never be entered against an instance that filters.
+  # four days and calls it success (lib/reference/NIGHTSCOUT-DATA.md §9), so the
+  # branch must never be entered against an instance that filters.
   test "a filtering instance is never asked for a page without a window" do
     stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)

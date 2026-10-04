@@ -1,16 +1,10 @@
 module Onboarding
-  # The AID apps nobody has walked a real phone through yet (BEACON-DATA).
-  # Greyed rather than hidden: the door exists and is tested, and nobody is
-  # invited through an unverified one — they are offered Nightscout on the
-  # side instead, and told when their app is supported. Taking an app off this
-  # list is what "we have testers now" looks like in code. Loop came off it on
-  # 2026-09-12: its whole upload path was re-read against NightscoutKit and
-  # NightscoutService at source (BEACON-DATA, "Loop") and
-  # the first Loop users are onboarded one-to-one, in person, which is the
-  # phone test. AndroidAPS followed the same day, for the same reason, after its
-  # master and dev trees were re-read against the v3 door and the one bug that
-  # turned up was fixed (BEACON-DATA, "AndroidAPS"). The
-  # list is empty and stays: it is the mechanism for the next app, not a relic.
+  # The AID apps whose card is greyed and cannot be picked yet (what each app
+  # sends is in `lib/reference/BEACON-DATA.md`). Greyed rather than hidden: the
+  # door exists and is tested, but nobody is invited through a greyed card. They
+  # are offered Nightscout on the side instead, and told when their app is
+  # supported. The list is empty and stays: it is the mechanism for the next
+  # app, not a relic.
   UNVERIFIED_APPS = %w[].freeze
 
   # What has to be switched on in each app before anything arrives, named the

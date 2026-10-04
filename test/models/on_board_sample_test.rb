@@ -19,7 +19,8 @@ class OnBoardSampleTest < ActiveSupport::TestCase
   end
 
   # The loop uploads in bursts, and two documents seconds apart — sometimes
-  # sharing a timestamp exactly — are two samples, not one (NIGHTSCOUT-DATA §4).
+  # sharing a timestamp exactly — are two samples, not one
+  # (lib/reference/NIGHTSCOUT-DATA.md §4).
   test "documents sharing a timestamp are both kept" do
     at = Time.utc(2026, 8, 25, 8, 0)
     OnBoardSample.import([ sample("ds-1", at, iob: 1.2), sample("ds-2", at, iob: 1.3) ])

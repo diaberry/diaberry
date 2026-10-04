@@ -224,10 +224,11 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
   end
 
   # The loop's own samples, at the cadence a real one uploads them: two
-  # documents per five-minute cycle, ~551 a day (NIGHTSCOUT-DATA.md §4). Only
-  # around the day the budget is measured on — the lane reads one day plus the
-  # tail of the one before, never more, so seeding five years of them would
-  # measure the seed rather than the query (SPEC §11.2).
+  # documents per five-minute cycle, ~551 a day
+  # (lib/reference/NIGHTSCOUT-DATA.md §4). Only around the day the budget is
+  # measured on — the lane reads one day plus the tail of the one before, never
+  # more, so seeding five years of them would measure the seed rather than the
+  # query (SPEC §11.2).
   def seed_on_board_for(*dates)
     rows = dates.flat_map do |date|
       midnight = date.in_time_zone("UTC").beginning_of_day

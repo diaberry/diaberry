@@ -4,8 +4,8 @@ require "test_helper"
 # the same URLs with materially different behaviour: it ignores every date
 # filter on entries and treatments, honours `count` up to the whole collection,
 # issues `noc_`-prefixed tokens, and adds fields cgm-remote-monitor does not
-# send. The document shapes below were taken off a live instance running Trio
-# (NIGHTSCOUT-DATA.md, probed 2026-08-25).
+# send. The document shapes below match those of a real instance running Trio
+# (lib/reference/NIGHTSCOUT-DATA.md).
 #
 # The point of this test is that one importer serves both servers, so nothing
 # here may special-case Nocturne: everything must fall out of the capability
@@ -45,8 +45,9 @@ class Nightscout::NocturneInstanceTest < ActiveSupport::TestCase
 
     # And it reaches it in one page per collection, not one per window. Both
     # collections here are shorter than the sync-sized page asks for, which is
-    # this server saying it has nothing older (NIGHTSCOUT-DATA.md §2, §8), so
-    # the large tier is never needed at all.
+    # this server saying it has nothing older
+    # (lib/reference/NIGHTSCOUT-DATA.md §2, §8), so the large tier is never
+    # needed at all.
     assert_equal [ Nightscout::Importer::SYNC_ENTRIES ], page_requests(:entries)
     assert_equal [ Nightscout::Importer::SYNC_TREATMENTS ], page_requests(:treatments)
   end
@@ -118,7 +119,7 @@ class Nightscout::NocturneInstanceTest < ActiveSupport::TestCase
 
   # Trio uploads every loop micro-bolus as a plain "Correction Bolus" with no
   # isSMB and no automatic flag, and its temp basals carry basalOrigin
-  # "Manual" (NIGHTSCOUT-DATA.md §5).
+  # "Manual" (lib/reference/NIGHTSCOUT-DATA.md §5).
   test "Trio's loop treatments are read as automated, not as the user dosing" do
     Nightscout::Backfill.new(@connection).run
 
@@ -146,7 +147,7 @@ class Nightscout::NocturneInstanceTest < ActiveSupport::TestCase
   end
 
   # devicestatus is the one collection this server does filter, and the only
-  # one where a window means what it says (NIGHTSCOUT-DATA.md §2).
+  # one where a window means what it says (lib/reference/NIGHTSCOUT-DATA.md §2).
   test "what the loop had on board is imported, negatives and all" do
     Nightscout::Backfill.new(@connection).run
 
@@ -234,14 +235,15 @@ class Nightscout::NocturneInstanceTest < ActiveSupport::TestCase
     rows.sort_by { -Time.parse(it["created_at"]).to_f }
   end
 
-  # The Trio shape from NIGHTSCOUT-DATA.md §4, at the cadence observed there:
-  # two documents per loop cycle, uploaded seconds apart and sometimes sharing
-  # a timestamp exactly, with the net IOB below zero about 27% of the time.
-  # Trimmed of `predBGs` and `reason`, which Diaberry stores nothing from.
+  # The Trio shape from lib/reference/NIGHTSCOUT-DATA.md §4, at the cadence
+  # observed there: two documents per loop cycle, uploaded seconds apart and
+  # sometimes sharing a timestamp exactly, with the net IOB below zero about 27%
+  # of the time. Trimmed of `predBGs` and `reason`, which Diaberry stores
+  # nothing from.
   #
   # Only the last few days: the instance keeps devicestatus for about a month
   # while its treatments reach back further, so most windows of the backfill
-  # find nothing here (NIGHTSCOUT-DATA.md §8).
+  # find nothing here (lib/reference/NIGHTSCOUT-DATA.md §8).
   ON_BOARD_DAYS = 3
   ON_BOARD_STEP = 10.minutes
 
