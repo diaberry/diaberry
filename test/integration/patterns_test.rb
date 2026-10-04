@@ -685,7 +685,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
                     "the sparklines slice the readings already loaded"
     # One load for the period, every kind — plus the day before the first, for
     # the temp basal that was already running at midnight when the overnight
-    # rules ask what the loop gave (LOGIC §1.5). Both are memoised: this is two
+    # rules ask what the loop gave. Both are memoised: this is two
     # whatever the period holds, not one a day.
     assert_operator queries.grep(/FROM "treatments"/).length, :<=, 2,
                     "one treatments load for the period, and one for the night before it"
