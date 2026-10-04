@@ -136,7 +136,7 @@ class SharingTest < ActionDispatch::IntegrationTest
     assert_select "input[name='share[name]'][placeholder=Anna]"
     assert_select "label", text: "Add a photo"
     assert_select "input[type=file][name='share[photo]']"
-    # The place a chosen photo shows before anything is saved (issue #5):
+    # The place a chosen photo shows before anything is saved:
     # there until the controller fills it, and empty so it fetches nothing.
     assert_select "img.share-composer__picture[hidden]:not([src])", count: 1
     assert_select ".share-composer .meta", text: "Only you ever see this name and photo. " \

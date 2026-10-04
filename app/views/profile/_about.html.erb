@@ -1,6 +1,6 @@
 <%# Which edition this is, and when it last changed — read from the two files
     under storage/updater, never from a request (SPEC §8.8, §13.4). Two short
-    lines (a maintainer decision in issue #4), and a third only when an update failed. %>
+    lines, kept short on purpose, and a third only when an update failed. %>
 <% status = Updater::Status.read %>
 <div class="stack stack-4">
   <%= render "shared/section_rule", label: "About this app" %>

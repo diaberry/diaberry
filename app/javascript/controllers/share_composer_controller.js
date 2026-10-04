@@ -35,10 +35,11 @@ export default class extends Controller {
   // first. `file.type` is the OS guessing from the extension, and it is the
   // empty string for anything the OS has no mapping for — so a gate on it
   // refused to preview pictures the server saves happily, and the circle then
-  // filled in only after Make a link. That is issue #5 over again, from the
-  // other end, and it reads the same way: as if choosing the file had not
-  // gone through. The image itself is the only honest test of an image, so
-  // the fallback is `onerror` rather than a guess made in advance.
+  // filled in only after Make a link. That is the old "photo only shows after
+  // Make a link" bug over again, from the other end, and it reads the same way:
+  // as if choosing the file had not gone through. The image itself is the
+  // only honest test of an image, so the fallback is `onerror` rather than a
+  // guess made in advance.
   chose() {
     const file = this.photoTarget.files[0]
     if (this.hasClearTarget) this.clearTarget.hidden = file === undefined

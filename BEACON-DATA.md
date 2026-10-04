@@ -367,11 +367,11 @@ Three further facts from the same log, each of which matters:
   root, and did not stop when the handshake started succeeding. It appears to
   be an independent always-on attempt rather than a gate.
 
-**What v3 would need**, from these two request lines alone: a different
+**What v3 needed**, from these two request lines alone: a different
 envelope (`{status, result}`), `sort$desc` / `limit` / `skip` / `fields`
 (including `fields=_all`), and `identifier` where v1 says `_id`. That is a
-different API, not a variation on the one that exists — it is a decision, not
-a patch, and it is written up in SPEC §5.15.
+different API, not a variation on the one that existed — it was a decision, not
+a patch, and it has since been built (SPEC §5.15, §5.16).
 
 **Also fixed while here:** the *bare* address `/b/<token>`, which is what a
 person taps when they are sent one, had no route at all and rendered the
@@ -843,8 +843,10 @@ REST is now built; the one that is socket.io is not and will not be.
 
 **AndroidAPS has still never been pointed at Diaberry.** Everything in this
 section is source, not traffic — the same standing as the Loop section above.
-Items 26–32 below are what would change that, and until they are ticked the
-onboarding card stays greyed.
+Items 26–32 below are what would change that. They do not gate anything: the
+onboarding card has been offered since 2026-09-12 (`Onboarding::UNVERIFIED_APPS`
+is empty; SPEC §8.1 item 5), because the first AndroidAPS users are onboarded
+one-to-one, in person, and that sitting is the phone test.
 
 ### Its two sync plugins, and what each one speaks
 
@@ -970,8 +972,8 @@ should now hold in Sidecar as well as in Default. Check it in both modes.
 emulator on the Mac, full build with the **Virtual Pump** driver (or the
 AAPSClient flavour for the read half), pointed at the Tailscale dev rig the way
 Trio was. Puma at `debug`, request lines recorded here in the style above. Every
-one of these is unticked, and **un-greying the
-AndroidAPS card in onboarding lands only when they are not.**
+one of these is unticked. They gate nothing now: the AndroidAPS card in
+onboarding has been offered since 2026-09-12 (SPEC §8.1 item 5, §5.16).
 
 - [ ] **26.** Config Builder → **NSClient V3**, URL + password pasted, **Use WebSockets off**. Record: the empty-Bearer 401, the `/api/v2/authorization/request/<password>` that answers it, and whether AAPS shows *Authorized* off our `status`. If it does not, `apiPermissions` is the first thing to look at.
 - [ ] **27.** First connect. `resetToNextFullSync()` uploads the phone's whole local entries and treatments history at one request per record, ~10 ms apart, and does **not** backfill devicestatus. Record: how many requests, over how long, whether any `429` appeared (the uploader budget is 1200/min, SPEC §5.16), and whether the round completed or restarted.

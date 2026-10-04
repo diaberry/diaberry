@@ -704,12 +704,6 @@ The JSON download is gone. Its place is the `.berry` file (see *Taking your data
 with you*), which holds all of what the JSON did and everything it left out. The
 CSV files are the way to read your readings, doses and meals in a spreadsheet.
 
-Dependabot opens a pull request when a dependency has a known security
-advisory, not for every routine version bump. CI runs
-rubocop-rails-omakase, Brakeman, bundler-audit, importmap audit, the test suite
-and the system tests; the render and export budgets run nightly. Let it go green
-before you deploy.
-
 ---
 
 ## Pausing it
@@ -901,6 +895,12 @@ verdict finds it — and how often it claims one where nothing changed. It print
 the table and fails if the false-positive rate goes over a tenth, or if a
 fifteen-point change stops being found at ninety days. A statistic nobody has
 measured against a known answer is a statistic nobody should act on.
+
+CI runs rubocop-rails-omakase, Brakeman, bundler-audit, importmap audit, the
+test suite and the system tests; the render and export budgets run nightly.
+Dependabot opens a pull request when a dependency has a known security
+advisory, not for every routine version bump. Let CI go green before you
+deploy.
 
 `SPEC.md` is the app's specification — schema, glucose math, security model,
 per-screen behavior. Code comments cite it by section (`SPEC §4.1`).

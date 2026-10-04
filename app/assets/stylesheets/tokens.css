@@ -47,12 +47,12 @@
 }
 
 :root{
-/* --- warm neutrals: the base of the KYT app ------------------------------ */
+/* --- warm neutrals: the base of the app ---------------------------------- */
 --paper:#FBF8F7;          /* app page background, warm off-white */
---paper-band:#FDFAF5;     /* cream band behind "add your answer" rows */
+--paper-band:#FDFAF5;     /* cream band behind form rows, and under a hovered row */
 --white:#FFFFFF;
 --warm-100:#F6F1EA;
---warm-200:#EDE7E0;       /* tool tile border */
+--warm-200:#EDE7E0;       /* card and tile border */
 --warm-300:#E0D8D0;
 --warm-400:#C9C2B8;
 
@@ -61,40 +61,40 @@
 --ink-800:#383B42;        /* app headings */
 --ink-700:#4A4E57;
 --ink-600:#5F6470;        /* body copy */
---ink-500:#6F6C69;        /* warm grey, sidebar group labels */
+--ink-500:#6F6C69;        /* warm grey, small labels */
 --ink-400:#747270;        /* tile labels, timestamps */
 --ink-300:#A9A6A0;
 --ink-200:#C6C2BC;
 
-/* --- KYT green: primary action + links ---------------------------------- */
+/* --- green: primary action + links -------------------------------------- */
 --green-100:#E4F2E7;
 --green-200:#C4E4CF;
 --green-400:#8AB094;
 --green-500:#6BA076;      /* primary button fill */
---green-600:#4B935E;      /* marketing link */
+--green-600:#4B935E;      /* link hover */
 --green-700:#407D50;      /* link text, hover fill */
 --green-800:#336547;
 
-/* --- violet: the CURRENT primary action colour --------------------------- */
+/* --- violet: very high glucose, controls and the focus ring ------------- */
 --violet-100:#F2EFFD;
 --violet-200:#DFD6FD;
 --violet-300:#B19BFA;
 --violet-400:#8866F7;     /* checkbox / control fill */
---violet-500:#7359DE;     /* primary button in today's app ("Give a shout-out…") */
+--violet-500:#7359DE;     /* very high glucose */
 --violet-600:#6A49D8;
 
-/* --- cool tint: today's band/card fill ---------------------------------- */
---tint-cool:#F8F9FA;      /* answer band, question rows, shout-out cards, banners */
---tint-mint:#EFF6F1;      /* "Give feedback" card */
---tint-cool-blue:#EFF5F8; /* shout-out card with a reaction, calendar day highlight */
+/* --- cool tint: band and card fill -------------------------------------- */
+--tint-cool:#F8F9FA;      /* bands, rows, cards and banners */
+--tint-mint:#EFF6F1;      /* a chosen option, and soft green tiles */
+--tint-cool-blue:#EFF5F8; /* the area under the basal line */
 
-/* --- soft accent blobs behind tool icons + illustration accents --------- */
+/* --- soft accent blobs behind icons + chart accents --------------------- */
 --blob-mint:#CFE8D8;
---blob-butter:#FDF5D0;    /* calendar event chip */
---butter-bar:#EDD877;     /* chip left bar */
---blue-500:#5187E4;       /* "today" marker in older calendar art */
---blue-400:#70B7CE;       /* date-chip fill (Culture/Social question queue) */
---coral-500:#EF5B3C;      /* unread dot on My Dashboard */
+--blob-butter:#FDF5D0;    /* warning notices, filter chips, the carbs-on-board fill */
+--butter-bar:#EDD877;     /* the carbs-on-board line, and a chip's border */
+--blue-500:#5187E4;       /* boluses and insulin on board */
+--blue-400:#70B7CE;       /* basal, and automatic boluses */
+--coral-500:#EF5B3C;      /* low glucose, errors, the loop light's red */
 /* Carbohydrates. Deliberately NOT --who-orange: that belongs to the
    initials-avatar palette and, separately, the WHO glucose chart reads
    orange too. Carbs are neither, and a shared token would tie three

@@ -106,7 +106,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
   # A dev checkout has neither of the files under storage/updater, so About is
   # the edition and the version, and no date: there is no moment to name. The
   # sentences it used to carry about quiet updates were too long for what they
-  # said (a maintainer decision, issue #4).
+  # said (a maintainer decision).
   test "with no updater files, About is the edition and the version" do
     get profile_path
 

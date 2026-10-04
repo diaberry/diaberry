@@ -60,7 +60,7 @@ class SharingSystemTest < ApplicationSystemTestCase
     assert_not_equal tint, preview_background, "the circle is still the empty tint one"
   end
 
-  # The photo used to show only after Make a link (issue #5). Now choosing one
+  # The photo used to show only after Make a link. Now choosing one
   # puts it in the circle's place at once, read from the file in the browser,
   # and Remove puts the initials back — nothing is saved either way.
   test "a chosen photo shows at once, and Remove takes it away again" do
@@ -85,8 +85,8 @@ class SharingSystemTest < ApplicationSystemTestCase
   # `file.type` is the OS guessing from the extension, and it is blank for
   # anything the OS has no mapping for. The preview used to gate on it, so a
   # picture the server saves happily — Active Storage sniffs the bytes — drew
-  # nothing at all, and the circle filled in only after Make a link: issue #5
-  # over again, reported as "makes me think it didn't go through".
+  # nothing at all, and the circle filled in only after Make a link: the
+  # old bug over again, reported as "makes me think it didn't go through".
   test "a picture the browser cannot name still shows at once" do
     unnamed = File.join(Dir.tmpdir, "diaberry-photo.unknown-to-the-os")
     FileUtils.cp(Rails.root.join("app/assets/images/icon-512.png"), unnamed)
