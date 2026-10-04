@@ -1,4 +1,4 @@
-# Every CI-green push to edge becomes the :edge image (SPEC §13.4). the maintainer's
+# Every CI-green push to edge becomes the :edge image (SPEC §13.4). The maintainer's
 # own install follows edge, so by the time a digest is promoted to :stable it
 # has already run against real data for days. Versions and :stable are never
 # built here — promote.yml retags the tested digest, byte for byte.
