@@ -1,0 +1,58 @@
+# Contributing to Diaberry
+
+Diaberry holds a person's glucose data and medical notes, so changes are reviewed with care. Small, focused pull requests are the easiest to review and the most likely to be merged.
+
+For anything larger than a small fix, please **open an issue first** and say what you want to change and why. It saves you from building something that does not fit.
+
+Security problems do **not** go in issues or pull requests: see [SECURITY.md](SECURITY.md).
+
+## Setting up
+
+You need Ruby 3.4 (see `.ruby-version`; mise or rbenv both work), SQLite, and, for the browser tests, Google Chrome. libvips is needed for the profile photo features; without it a few tests skip.
+
+```sh
+bin/setup                                  # installs gems, prepares the database, starts the server
+bin/rails dev:seed_synthetic DAYS=120      # fills the app with synthetic days
+bin/rails server
+```
+
+You never need a real Nightscout, a phone or real data to work on the app. Develop against the synthetic data above.
+
+## Running the checks
+
+Everything below must pass before a pull request is merged. CI runs all of it on every pull request except the performance check, which runs on pushes to `edge` and `main`.
+
+```sh
+bin/rails test                             # unit and integration tests
+bin/rails test:system                      # a real browser, real WebAuthn ceremonies
+bin/rubocop                                # style (rubocop-rails-omakase)
+bin/brakeman --no-pager                    # security scan
+PERF=1 bin/rails test test/performance     # only needed when you touch multi-day screens or their queries
+```
+
+## The rules that matter most
+
+The full list is in [AGENTS.md](AGENTS.md), and [SPEC.md](SPEC.md) is the specification (architecture, schema, glucose math, security model, per-screen behaviour). Code comments cite it by section ("SPEC §4.1"). When your change alters behaviour, update SPEC in the same pull request, and never renumber its sections. The short version:
+
+- **Plain Rails.** Hotwire, importmap, Propshaft, Solid Queue and Cache, Minitest. No new gems without a strong reason written in the commit message. No monkey-patches, no private APIs.
+- **No external network requests in the shipped app.** Fonts and JavaScript are vendored; there are no CDNs. The only outbound requests are to the user's own Nightscout.
+- **Glucose is stored in mg/dL**, and every display conversion goes through `Glucose::Units`. Never format a glucose value inline.
+- **IOB and COB are the loop's own numbers**, read from Nightscout's `devicestatus`; never compute them locally.
+- **Multi-day screens read the `day_stats` table, never raw readings.** The app has to stay fast with five years of data.
+- **Domain logic lives in plain Ruby objects** under `app/models/` namespaces, not in controllers. Charts are server-rendered SVG.
+- **Every field is sensitive health data.** Encrypted columns are marked in SPEC §3. Never put real personal data in tests, fixtures, comments or commit messages; use invented names.
+- **Design tokens:** edit the files under `app/assets/stylesheets/tokens/`, then run `bin/rails tokens:bundle`. A test fails if the two drift.
+
+## Branches and pull requests
+
+Three branches, one rule: a branch only moves forward to a commit from the branch above it, by fast-forward.
+
+- `dev` is the maintainer's scratch branch.
+- `edge` runs CI and is built into the `:edge` image.
+- `main` is what the maintainer promotes to `:stable`.
+
+**Open your pull request against `edge`.** Keep it to one logical change, with a message that says what changed and why. Do not add a merge commit; rebase onto `edge` if it has moved.
+
+## Licensing of contributions
+
+Diaberry is source available under the [O'Saasy License](LICENSE). By submitting a contribution you agree that it is licensed under the same terms, which lets the maintainer ship it, including in the hosted service.
