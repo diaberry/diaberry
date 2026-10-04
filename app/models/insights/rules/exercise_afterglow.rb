@@ -38,9 +38,9 @@ module Insights
       end
 
       # The sessions that ended low first, then the ones that did not, newest
-      # within each. LOGIC §6.5 asks for every session newest first; on real
-      # data that puts three clear sessions at the top of a list headed "the
-      # days behind this", which is the one thing these rows exist not to do.
+      # within each. Every session newest first would, on real data, put three
+      # clear sessions at the top of a list headed "the days behind this",
+      # which is the one thing these rows exist not to do.
       def evidence
         return nil if sessions.length < SESSIONS
         ordered = hits.reverse + (sessions - hits).reverse

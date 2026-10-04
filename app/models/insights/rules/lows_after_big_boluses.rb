@@ -55,7 +55,7 @@ module Insights
       # fractions all day; on a seeded pump the median of every bolus is 0.28 U
       # and "large" comes out at 0.4, which is not a word anyone would use for
       # it. The same reason `meal_bolus` and the `low_days` lever leave SMBs
-      # out (LOGIC §1.5).
+      # out.
       def hand_doses = context.hand_boluses
 
       def large_threshold = @large_threshold ||= median_units * LARGE_MULTIPLE
@@ -98,7 +98,7 @@ module Insights
       end
 
       # After a large dose the bar is higher: a unit still working is ordinary,
-      # two is the thing worth saying (LOGIC §5.13).
+      # two is the thing worth saying (SPEC §9).
       def carrying
         @carrying ||= loop_carrying(ended_low.map { |_, episode| [ episode.day, episode.start_at ] },
                                     units: Thresholds::IOB_LEVER_BIG_UNITS)

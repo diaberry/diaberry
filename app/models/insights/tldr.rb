@@ -37,7 +37,7 @@ module Insights
 
     # `shown_rules` is which pattern rows the tab is about to draw underneath
     # this card. The card's lows sentence and `overnight_lows`' title are the
-    # same sentence when the lows are overnight (LOGIC §2.5, §5.2), and a
+    # same sentence when the lows are overnight (SPEC §8.4.1, §9 rule 13), and a
     # summary that repeats the row ten centimetres below it reads as a stutter,
     # so the card gives the sentence up rather than the row.
     def initialize(context, shown_rules: [])

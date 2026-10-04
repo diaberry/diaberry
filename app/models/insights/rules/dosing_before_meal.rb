@@ -76,7 +76,7 @@ module Insights
       def late = @late ||= sides(winner).fetch(:late, [])
 
       # The counts are the lever, so there is nothing else to gate: this line is
-      # the body and the grey line under the rows both (LOGIC §6.3).
+      # the body and the grey line under the rows both (SPEC §9 rule 16).
       def counterweight_line
         counterweight(b: Words.number(late.length), v: fmt(Stats.median(late.map { peak_of(it) })),
                       unit: unit)

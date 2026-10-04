@@ -34,7 +34,7 @@ module Patterns
 
     def card
       # The same order the controller uses: the rows decide whether the card
-      # says its lows sentence (LOGIC §2.5).
+      # says its lows sentence.
       tldr = Insights::Tldr.new(context, shown_rules: insights.map(&:rule))
       return "\n(no readings in this period)\n" unless tldr.any?
 

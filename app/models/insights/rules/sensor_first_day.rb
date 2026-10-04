@@ -86,7 +86,7 @@ module Insights
         @agreeing ||= diffs.select { it[:diff].negative? == low? && !it[:diff].zero? }
       end
 
-      # The size of it, and how many sensors did not do it (LOGIC §6.8).
+      # The size of it, and how many sensors did not do it (SPEC §9 rule 21).
       def counterweight_line
         counterweight(diffs.length - agreeing.length, d: fmt(median_diff.abs), unit: unit,
                       under_over: say(low? ? :under : :over))

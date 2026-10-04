@@ -72,7 +72,7 @@ module Insights
       def gate_met? = nights >= 3 && cut.any?
 
       # The loop's own second answer: not that it had stopped delivering, but
-      # that it still had insulin out when the low started (LOGIC §5.13).
+      # that it still had insulin out when the low started (SPEC §9).
       def carrying
         @carrying ||= loop_carrying(overnight_episodes.map { [ it.day, it.start_at ] })
       end

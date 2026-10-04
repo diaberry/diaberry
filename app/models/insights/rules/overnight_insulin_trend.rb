@@ -76,7 +76,7 @@ module Insights
       end
 
       # The two medians are the whole claim, so they are the body as well as
-      # the grey line (LOGIC §6.4).
+      # the grey line (SPEC §9 rule 17).
       def counterweight_line
         counterweight(k: Words.number(first_third.length), u1: Words.units(u1),
                       k2: Words.number(last_third.length), u2: Words.units(u2))
