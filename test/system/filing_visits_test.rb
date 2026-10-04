@@ -98,6 +98,35 @@ class FilingVisitsTest < ApplicationSystemTestCase
            "one keystroke is an invitation to keep the visit, not a validation gate"
   end
 
+  # Add reads the room the same way, but it is not a sibling of its field, so
+  # the rule asks the form with `:has()`. That is the one place a browser that
+  # fails to restyle the form when the value changes would show, so this reads
+  # the painted colour, waiting out the hover transition.
+  test "the add button turns green while a question is being typed and plain again once it is added" do
+    visit appointment_desk_path
+    green = "rgb(107, 160, 118)"
+
+    assert_no_add_button_fill green
+
+    within(".questions__add") { fill_in "question[text]", with: "W" }
+    assert_add_button_fill green
+
+    click_on "Add"
+    assert_selector ".ask-row__text", text: "W"
+    assert_no_add_button_fill green
+  end
+
+  test "the add button goes plain again when the typed text is cleared" do
+    visit appointment_desk_path
+
+    within(".questions__add") do
+      fill_in "question[text]", with: "A"
+      fill_in "question[text]", with: ""
+    end
+
+    assert_no_add_button_fill "rgb(107, 160, 118)"
+  end
+
   # This half is server-rendered, so the class is the thing to look for.
   test "the keep button turns green once every question is ticked off" do
     visit appointment_desk_path
@@ -390,6 +419,28 @@ class FilingVisitsTest < ApplicationSystemTestCase
         '.keep-form__note:not(:placeholder-shown) ~ .keep-form__actions .pill--keep'
       )
     JS
+  end
+
+  def add_button_fill
+    page.evaluate_script(<<~JS)
+      getComputedStyle(document.querySelector('.questions__add .pill')).backgroundColor
+    JS
+  end
+
+  # The fill fades in over the hover transition, so it is waited for rather than
+  # read once.
+  def assert_add_button_fill(expected)
+    page.document.synchronize do
+      raise Capybara::ExpectationNotMet, "Add is #{add_button_fill}, not #{expected}" unless add_button_fill == expected
+    end
+    assert_equal expected, add_button_fill
+  end
+
+  def assert_no_add_button_fill(unexpected)
+    page.document.synchronize do
+      raise Capybara::ExpectationNotMet, "Add is still #{unexpected}" if add_button_fill == unexpected
+    end
+    assert_not_equal unexpected, add_button_fill
   end
 
   # ---- door three: test what they told me (SPEC §8.5, §8.4.3) ----------

@@ -2673,6 +2673,20 @@ button.phone-chip{cursor:pointer}
   .questions__add{flex-direction:column;align-items:stretch}
   .questions__add .pill{align-self:flex-start}
 }
+/* Add turns green the moment there is something to add — the same reading as
+   "Keep this visit" below (SPEC §8.5). That button is a following sibling of
+   its note, so a sibling selector reaches it; Add sits outside the wrapper
+   around its field, so this asks the form instead. The field's placeholder is
+   a single space for exactly this reason: it stops showing the moment a
+   character is typed. Advice, not a gate: Add is never disabled and Enter
+   adds either way. The block is replaced when a question is added, so the
+   button is plain again with the field. */
+.questions__add:has(.input--ask:not(:placeholder-shown)) .pill--quiet{
+  background:var(--green-500);border-color:var(--green-500);color:var(--text-on-fill);
+}
+.questions__add:has(.input--ask:not(:placeholder-shown)) .pill--quiet:hover{
+  background:var(--green-700);border-color:var(--green-700);
+}
 
 /* The field's hint, laid over it rather than set as its placeholder, so the
    wording can shorten when the field does. The long form needs 409px of text
@@ -2768,12 +2782,13 @@ button.phone-chip{cursor:pointer}
 
    The sibling rules are the live half: the note has text the moment its
    placeholder stops showing, and the button's row follows the note in the
-   form. This has to be a sibling selector rather than the tidier
-   `.keep-form:has(...)`: Chrome evaluates :has() with :placeholder-shown
-   correctly on demand but does not recalculate the ancestor's style when the
-   field's value changes, so the button stayed grey while `matches()` said it
-   should be green. Subsequent-sibling invalidation is the well-trodden path
-   the float-label pattern uses.
+   form. This is a sibling selector rather than the tidier
+   `.keep-form:has(...)`: Chrome was seen to evaluate :has() with
+   :placeholder-shown correctly on demand yet not recalculate the ancestor's
+   style when the field's value changed, so the button stayed grey while
+   `matches()` said it should be green. Subsequent-sibling invalidation is the
+   well-trodden path the float-label pattern uses, so it stays here. Add's rule
+   (`.questions__add`, above) has no sibling to use and asks the form instead.
 
    The button is never disabled, because CSS cannot undo that attribute — the
    inert look is cosmetic and the controller is the real guard. */
