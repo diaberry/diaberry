@@ -3106,12 +3106,17 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 .profile__name span{cursor:text}
 
 /* A phone: the name beside the circle, and the chips and Log out across the
-   whole card under both, instead of squeezed into the column right of it. */
+   whole card under both, instead of squeezed into the column right of it. Log
+   out takes a line of its own at the left, under the chips: beside them it hung
+   off the right edge of whichever line was last, and at a few widths fell to
+   the left instead. */
 @media (max-width:559px){
   .profile__who{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 16px}
   .profile__identity{display:contents}
   .profile__name{align-self:center}
   .profile__identity > .row{grid-column:1/-1}
+  .profile__identity > .row > .spacer{display:none}
+  .profile__identity > .row > form{flex-basis:100%}
 }
 
 /* The range reads as two lines on a phone, "Above" and "and below" each with

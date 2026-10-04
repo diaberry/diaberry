@@ -691,6 +691,30 @@ class ManagingProfileTest < ApplicationSystemTestCase
     end
   end
 
+  # Beside the chips Log out hung off the right edge of the last line, and at a
+  # few widths fell to the left instead. On a phone it has a line of its own, at
+  # the left, whatever the chips did; with the loop's chip showing, as it is for
+  # anyone whose data is arriving.
+  test "on a phone Log out has a line of its own under the chips, at the left" do
+    GlucoseReading.create!(measured_at: 3.minutes.ago, value_mgdl: 110, source_uid: "now-1", day: Current.today)
+    resize_to PHONE
+    visit profile_path
+    assert_selector ".chip--loop"
+
+    box = page.evaluate_script(<<~JS)
+      (() => {
+        const chips = [ ...document.querySelectorAll(".profile__identity > .row .chip") ].map((chip) => chip.getBoundingClientRect())
+        const out = [ ...document.querySelectorAll(".profile__identity > .row button") ]
+          .find((button) => button.textContent.trim() === "Log out").getBoundingClientRect()
+        return { out_top: out.top, out_left: out.left, first_left: chips[0].left,
+                 chips_bottom: Math.max(...chips.map((chip) => chip.bottom)) }
+      })()
+    JS
+
+    assert_operator box["out_top"], :>=, box["chips_bottom"], "Log out should sit under the last chip"
+    assert_in_delta box["first_left"], box["out_left"], 1, "and at the left, with the chips"
+  end
+
   # An iPhone on Display Zoom is 320px wide. The long button in the sharing
   # prompt and the Manage pill beside a status line ran out of the card there.
   # A Mac's Chrome will not go under 500px, so this only bites on CI.
