@@ -1,20 +1,20 @@
 <%# Picking an app puts you in Default mode, where Diaberry is the thing your
-    app uploads to. The apps in `UNVERIFIED_APPS` are not supported yet,
+    app uploads to. The apps in `UNSUPPORTED_APPS` are not supported yet,
     so they say so rather than letting someone find out later. %>
 <div class="stack stack-3">
   <% User::AID_APPS.each do |key| %>
-    <% blocked = Onboarding::UNVERIFIED_APPS.include?(key) %>
+    <% unsupported = Onboarding::UNSUPPORTED_APPS.include?(key) %>
     <%= button_to onboarding_path(step: "aid"), method: :patch,
           params: { onboarding: { aid_app: key },
-                    action_name: ("stay" if blocked) }.compact,
-          class: class_names("choice", "choice--muted" => blocked),
+                    action_name: ("stay" if unsupported) }.compact,
+          class: class_names("choice", "choice--muted" => unsupported),
           form_class: "choice-form" do %>
       <span class="choice__title"><%= User::AID_LABELS.fetch(key) %></span>
     <% end %>
   <% end %>
 </div>
 
-<% if Onboarding::UNVERIFIED_APPS.include?(state.aid_app) %>
+<% if Onboarding::UNSUPPORTED_APPS.include?(state.aid_app) %>
   <div class="tint-panel onboard__infobox">
     <span class="meta">Not available yet but you can use Diaberry on the side with Nightscout and you will get notified once <%= User::AID_LABELS.fetch(state.aid_app) %> is supported</span>
   </div>

@@ -114,7 +114,7 @@ module Onboarding
 
     def pens? = treatment == "mdi"
 
-    # The app the connect step is allowed to name. One on `UNVERIFIED_APPS` is
+    # The app the connect step is allowed to name. One on `UNSUPPORTED_APPS` is
     # still *remembered* — the aid step's infobox says which one you tapped, and
     # the account records what you told us you use — but it is not an app we can
     # tell anyone how to point at Diaberry. Naming it there contradicts the card
@@ -124,7 +124,7 @@ module Onboarding
     # (A body, not `def x = y unless z`: the modifier would guard the *method
     # definition* rather than the value, and run at class level.)
     def connectable_aid_app
-      aid_app unless UNVERIFIED_APPS.include?(aid_app)
+      aid_app unless UNSUPPORTED_APPS.include?(aid_app)
     end
 
     def aid_label = User::AID_LABELS[connectable_aid_app]

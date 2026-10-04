@@ -569,11 +569,11 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   # AndroidAPS's own instructions contradicts the card that greyed it two
   # steps earlier. It was reached in testing from the Nightscout step, whose way
   # out puts you into Default mode with whatever app the session remembers.
-  test "an unverified app is never the app the connect step names" do
-    skip "no app is unverified today; the mechanism waits for the next one" if Onboarding::UNVERIFIED_APPS.empty?
+  test "an unsupported app is never the app the connect step names" do
+    skip "no app is unsupported today; the mechanism waits for the next one" if Onboarding::UNSUPPORTED_APPS.empty?
     patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
 
-    Onboarding::UNVERIFIED_APPS.each do |app|
+    Onboarding::UNSUPPORTED_APPS.each do |app|
       patch onboarding_path(step: "aid"),
             params: { onboarding: { aid_app: app }, action_name: "stay" }
       patch onboarding_path(step: "connect"),
@@ -740,9 +740,9 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
   # An app on that list is not supported yet, so it says so rather than
   # letting someone find out after they have finished (§8.1 item 5).
-  test "an unverified app is greyed and shows the infobox without advancing" do
-    skip "no app is unverified today; the mechanism waits for the next one" if Onboarding::UNVERIFIED_APPS.empty?
-    Onboarding::UNVERIFIED_APPS.each do |app|
+  test "an unsupported app is greyed and shows the infobox without advancing" do
+    skip "no app is unsupported today; the mechanism waits for the next one" if Onboarding::UNSUPPORTED_APPS.empty?
+    Onboarding::UNSUPPORTED_APPS.each do |app|
       patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
 
       # The card posts `stay`, which is what keeps it on the step.
@@ -762,8 +762,8 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   # it. Changing the list is meant to be a deliberate two-line change rather
   # than something that slips through.
   test "every app is one anyone is invited through today" do
-    assert_equal %w[], Onboarding::UNVERIFIED_APPS
-    assert_equal %w[trio loop androidaps], User::AID_APPS - Onboarding::UNVERIFIED_APPS
+    assert_equal %w[], Onboarding::UNSUPPORTED_APPS
+    assert_equal %w[trio loop androidaps], User::AID_APPS - Onboarding::UNSUPPORTED_APPS
   end
 
   # AndroidAPS has no upload switch either, and three settings to get right.
@@ -791,15 +791,15 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_no_match(/turn Upload on/, response.body)
   end
 
-  test "every unverified app is greyed, and the verified ones are not" do
+  test "every unsupported app is greyed, and the supported ones are not" do
     patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
     get onboarding_path(step: "aid")
 
-    assert_select ".choice--muted", Onboarding::UNVERIFIED_APPS.length
-    Onboarding::UNVERIFIED_APPS.each do |app|
+    assert_select ".choice--muted", Onboarding::UNSUPPORTED_APPS.length
+    Onboarding::UNSUPPORTED_APPS.each do |app|
       assert_select ".choice--muted .choice__title", text: User::AID_LABELS.fetch(app)
     end
-    (User::AID_APPS - Onboarding::UNVERIFIED_APPS).each do |app|
+    (User::AID_APPS - Onboarding::UNSUPPORTED_APPS).each do |app|
       assert_select ".choice:not(.choice--muted) .choice__title",
                     text: User::AID_LABELS.fetch(app)
     end

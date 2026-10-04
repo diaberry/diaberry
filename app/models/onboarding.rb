@@ -5,7 +5,7 @@ module Onboarding
   # are offered Nightscout on the side instead, and told when their app is
   # supported. The list is empty and stays: it is the mechanism for the next
   # app, not a relic.
-  UNVERIFIED_APPS = %w[].freeze
+  UNSUPPORTED_APPS = %w[].freeze
 
   # What has to be switched on in each app before anything arrives, named the
   # way the app names it. Trio has two switches, and "turn Upload on" covered
