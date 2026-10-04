@@ -312,7 +312,7 @@ class DevSeedTest < ActiveSupport::TestCase
   # `dev:reset` exists so the wizard is reachable again, and a table it forgets
   # is a table the wizard trips over: a claimed `UploadCredential` left behind
   # by the deleted account made the connect step raise "Diaberry holds one
-  # upload password" (the maintainer hit this on a real reset). The list has to stay
+  # upload password" (hit on a real reset). The list has to stay
   # complete as models are added, so this holds it against every model there
   # is rather than trusting it.
   test "dev:reset empties every table there is" do
