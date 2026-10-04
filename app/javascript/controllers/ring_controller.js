@@ -13,7 +13,7 @@ const RING_MS = 450
 // and whichever value it holds is wrong for one of the two cases: hold the
 // destination and the ring is painted full, then yanked back a third of the
 // way when SMIL starts and re-fills — measured, `39.1 → 26.1 → 39.1`, which
-// is the bounce the maintainer saw; hold the start and a browser that never runs the
+// is the bounce observed in testing; hold the start and a browser that never runs the
 // animation shows the wrong progress for ever.
 //
 // A scripted animation has no such problem: its first keyframe applies before

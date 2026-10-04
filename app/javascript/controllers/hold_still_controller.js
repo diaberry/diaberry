@@ -7,7 +7,7 @@ import { Controller } from "@hotwired/stimulus"
 // that is under the pointer now was not before, and both of their background
 // transitions start in the same frame — while the browser scales the old raster
 // over the top of the layout it has not finished redoing. What you see is two
-// rows lit at once, at two different widths, for a few frames (the maintainer's
+// rows lit at once, at two different widths, for a few frames (a reported
 // screenshot: "when you zoom out card is stuck for like a few ms").
 //
 // The stale frame is the browser's own and there is nothing to be done about

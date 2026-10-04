@@ -18,7 +18,7 @@ const FAR = 200
 //
 // The report builder's switches were the other user of this and are not any
 // more (§8.7): three attempts to carry their travel across a frame render each
-// measured clean here and doubled back on the maintainer's machine, and a switch that
+// measured clean here and doubled back on one machine, and a switch that
 // lands where it should beats one that sometimes goes A to B to A to B. They
 // change state instantly now. What that chase did leave behind is the two
 // guards below, both of which are real.
