@@ -23,13 +23,9 @@ module Diaberry
   end
 end
 
-# Keys set explicitly win: the test environment pins public throwaway keys,
-# and Rails credentials (`db:encryption:init`) are how installs predating the
-# derived scheme still boot. Derived keys only fill an absence, so an install
-# that has both stays on its credentials until `bin/rails diaberry:rotate_keys`
-# re-encrypts it (README, "Leaving the master key behind").
+# Keys set explicitly win: the test environment pins public throwaway keys.
+# Derived keys only fill an absence.
 encryption = Rails.application.config.active_record.encryption
-if encryption.primary_key.blank? &&
-    Rails.application.credentials.dig(:active_record_encryption, :primary_key).blank?
+if encryption.primary_key.blank?
   Diaberry.derived_encryption_keys.each { |name, key| encryption[name] = key }
 end
