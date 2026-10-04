@@ -481,11 +481,10 @@ docker run --rm \
 docker start diaberry
 ```
 
-The archive does **not** contain your `SECRET_KEY_BASE` (nor, on an install
-predating it, `config/master.key`). Without that secret the restored database
-is unreadable — your name, date of birth and Nightscout secret stay encrypted.
-Keep it, and the age private key, somewhere that is neither the server nor the
-backups.
+The archive does **not** contain your `SECRET_KEY_BASE`. Without that secret
+the restored database is unreadable — your name, date of birth and Nightscout
+secret stay encrypted. Keep it, and the age private key, somewhere that is
+neither the server nor the backups.
 
 ### Taking your data with you
 
@@ -705,33 +704,6 @@ The JSON download is gone. Its place is the `.berry` file (see *Taking your data
 with you*), which holds all of what the JSON did and everything it left out. The
 CSV files are the way to read your readings, doses and meals in a spreadsheet.
 
-### Leaving the master key behind
-
-Installs made before the single-secret boot keep their encryption keys in
-Rails credentials, unlocked by `RAILS_MASTER_KEY` and `config/master.key`.
-They keep working as they are — the credentials keys always win while they
-are present. To move such an install onto the one-secret scheme:
-
-```sh
-# In a container, prefix each command with: docker exec [-e …] diaberry
-bin/backup                                        # first, always
-export SECRET_KEY_BASE=$(openssl rand -hex 64)    # the app's one secret from now on
-bin/rails diaberry:rotate_keys
-```
-
-(In a container that means adding `SECRET_KEY_BASE` to the container's
-environment — the installer's env file, or your `docker run` flags — and
-then `docker exec diaberry bin/rails diaberry:rotate_keys`.)
-
-The task re-encrypts every encrypted column, in one transaction, with keys
-derived from `SECRET_KEY_BASE` — it refuses to run without that variable set,
-so the new keys can never silently depend on the credentials you are retiring.
-Then finish what it tells you to: remove `RAILS_MASTER_KEY` from the app's
-environment, move `config/master.key` off the server, and restart. From then
-on `SECRET_KEY_BASE` is the value your backups are useless without — keep it
-somewhere that is neither the server nor the backups, exactly as you kept the
-master key.
-
 Dependabot opens a pull request when a dependency has a known security
 advisory, not for every routine version bump. CI runs
 rubocop-rails-omakase, Brakeman, bundler-audit, importmap audit, the test suite
@@ -854,11 +826,10 @@ the strongest honest posture available without destroying the product.
 
 ### What "encrypted at rest" does not cover
 
-`SECRET_KEY_BASE` derives the keys that unlock your encrypted fields (on an
-install predating it, `RAILS_MASTER_KEY` unlocks the credentials that hold
-them), and it lives in the environment of a container running on the same
-machine as the database it decrypts. It has to — the server cannot work out
-your time in range without reading your numbers.
+`SECRET_KEY_BASE` derives the keys that unlock your encrypted fields, and it
+lives in the environment of a container running on the same machine as the
+database it decrypts. It has to — the server cannot work out your time in
+range without reading your numbers.
 
 So the encryption protects you against someone who gets the disk **without** the
 key: a stolen or decommissioned volume, or a backup that leaks. It does not
