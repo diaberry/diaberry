@@ -567,7 +567,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   # tap is remembered — the aid step's infobox says which one, and the account
   # records what the person told us they use — but "Connect AndroidAPS." over
   # AndroidAPS's own instructions contradicts the card that greyed it two
-  # steps earlier. The maintainer walked into it from the Nightscout step, whose way
+  # steps earlier. It was reached in testing from the Nightscout step, whose way
   # out puts you into Default mode with whatever app the session remembers.
   test "an unverified app is never the app the connect step names" do
     skip "no app is unverified today; the mechanism waits for the next one" if Onboarding::UNVERIFIED_APPS.empty?
