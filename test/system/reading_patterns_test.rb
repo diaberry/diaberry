@@ -874,7 +874,7 @@ class ReadingPatternsTest < ApplicationSystemTestCase
   # `margin-top: -6px`, which is invisible at rest and a bug under the fold: on
   # a run with no note those actions are the panel's only child, so they sat six
   # pixels above the panel's own top edge and `overflow:hidden` cut their top
-  # third off for the length of the reveal (the maintainer's screenshot).
+  # third off for the length of the reveal (a reported screenshot).
   test "a panel's own rows stay inside it while it opens" do
     Experiment.create!(text: "wearing the sensor on my arm", window: "all", days: 14,
                        source: "manual", started_on: Current.today - 20, state: "running",
@@ -960,7 +960,7 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_equal 1, PatternMute.count
   end
 
-  # The three panels of "What I'm trying", which the maintainer called a mess: a run,
+  # The three panels of "What I'm trying", which a user called a mess: a run,
   # the history behind the clock, and the create card.
   test "a run, the history and the create card all grow into place" do
     finished = Experiment.create!(text: "a finished one", window: "all", days: 14,

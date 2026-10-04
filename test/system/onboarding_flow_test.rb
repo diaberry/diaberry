@@ -258,7 +258,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     end
   end
 
-  # The screen the maintainer was stuck on: a Trio user who has a Nightscout. The chips
+  # The screen a user was stuck on: a Trio user who has a Nightscout. The chips
   # have to answer a tap, and Continue has to leave.
   test "a Trio user with a Nightscout picks how much history to bring over" do
     visit onboarding_path

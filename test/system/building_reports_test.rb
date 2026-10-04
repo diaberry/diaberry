@@ -316,7 +316,7 @@ class BuildingReportsTest < ApplicationSystemTestCase
   # frame by frame, the knob moved 4.5 of its 18 pixels and then jumped.
   # These switches do not animate, and that is a decision (SPEC §8.7). Three
   # attempts to make the knob travel across the frame render each measured clean
-  # in a headless browser and doubled back on the maintainer's — "the toggles are all
+  # in a headless browser and doubled back in a real one — "the toggles are all
   # green and then 1 sec later the toggle appears", then "it still double jumps"
   # twice over. A switch that lands where it should beats one that sometimes
   # goes A to B to A to B, so this test says it never appears anywhere except at
