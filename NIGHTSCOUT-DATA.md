@@ -134,7 +134,7 @@ exactly this and must stay.
 
 ```json
 {
-  "_id": "8e0c1ba6f4ca41dc8e2a04d8",
+  "_id": "0123456789abcdef01234567",
   "date": 1787668029116,
   "mills": 1787668029116,
   "dateString": "2026-08-25T14:27:09.116Z",
