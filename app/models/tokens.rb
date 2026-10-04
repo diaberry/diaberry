@@ -1,5 +1,5 @@
 # The design tokens, as one stylesheet. They are authored as seven files — that
-# is how the design system ships them and how they are worth reading — but the
+# is how they are worth reading — but the
 # page should not wait on seven requests for 10KB, so `bin/rails tokens:bundle`
 # concatenates them and the page links the result.
 module Tokens

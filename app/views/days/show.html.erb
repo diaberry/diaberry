@@ -21,7 +21,7 @@
         <%= link_to diary_path(window_params), class: "day__back", title: "Back to your diary" do %><%= render "days/chevron_glyph", direction: :prev %><% end %>
         <%# The date and its "today" together. %>
         <div class="day__heading">
-          <%# "Thursday, August 6" — the design's long date form. %>
+          <%# "Thursday, August 6" — the long date form. %>
           <span class="day__title day__title--long"><%= l @date, format: "%A, %B %-d" %></span>
           <%# The phone's title: "Today", "Yesterday" or the weekday, and the
               way into the same picker the date chip opens (SPEC §8.3.7). %>

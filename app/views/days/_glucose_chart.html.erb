@@ -1,6 +1,6 @@
 <%# `--laned` marks a day that has adjustments under the plot. Without them the
     lane is not rendered at all and the hour labels tuck up under the trace —
-    absence of pills is the message (Timeline.md §1, §6). %>
+    absence of pills is the message (SPEC §8.3.5). %>
 <% pill = trace.now_pill %>
 <% pill_text = pill && [ pill.value, pill.qualifier ].compact.join(" · ") %>
 <% running = pill && adjust.running_now(marker) %>

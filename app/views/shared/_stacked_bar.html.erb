@@ -2,7 +2,7 @@
     has no unsafe-inline, but the rounding has to stay in CSS: the viewBox is
     stretched by preserveAspectRatio="none", and an `rx` inside it stretches with
     it, so a 5-unit radius on a 300px-wide bar draws a 15px-long ellipse instead
-    of a semicircle. The design rounds the container and leaves the segments
+    of a semicircle. The container is rounded and the segments left
     square, which is what the wrapper does here. %>
 <span class="bar bar--<%= height %><%= " bar--square" unless rounded %>">
   <svg class="bar-svg" viewBox="0 0 100 <%= height %>" preserveAspectRatio="none"

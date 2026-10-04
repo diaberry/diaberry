@@ -60,7 +60,7 @@ module Patterns
     # they are has already been settled.
     def over_limit? = !editing? && @running_count >= Insights::Thresholds::RUNNING_SOFT_LIMIT
 
-    # The library the placeholder cycles through, in the design's order. Nobody
+    # The library the placeholder cycles through, in a fixed order. Nobody
     # should have to stare at an empty box wondering what counts as one.
     def ideas = t("ideas")
 

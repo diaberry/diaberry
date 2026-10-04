@@ -2,8 +2,8 @@
     Rendered open by the profile when `panel` names a share, so closing it is a
     link back to the profile rather than a piece of state JavaScript holds.
 
-    The design (`Diaberry 2.0.dc.html` lines 2203-2290) draws every field here
-    as a label on its own line over a tint block that wraps its whole value,
+    Every field here is
+    a label on its own line over a tint block that wraps its whole value,
     with the Copy beside it. It had been built out of `.source-field`, which is
     the Nightscout card's three-column grid — a 74px label column the invite
     URL then had to fit inside, ellipsised to "localh…" with the Copy button
@@ -91,7 +91,7 @@
 
           <%# One row: the way in or out of the setup view on the left, and —
               only once it is open — the switch between its two forms on the
-              right, where the design puts it. %>
+              right. %>
           <div class="stack share-panel__setup">
             <div class="row">
               <% if showing_setup %>

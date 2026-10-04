@@ -925,7 +925,7 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
   # The other-device panel is **shut** until it is asked for, and when it opens
   # it takes the place of the address and the password rather than stacking
-  # under them (`qrClosed` in the 2.0 onboarding design). It was permanently
+  # under them. It was permanently
   # open, because the reveal link was minted on every view of the step and the
   # view drew the panel whenever a link existed — so the toggle that opens it
   # was never rendered at all (user report: "expanded by default with strange

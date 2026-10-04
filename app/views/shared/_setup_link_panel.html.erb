@@ -16,8 +16,7 @@
 <div class="tint-panel selflink" data-controller="switcher">
   <%# Two tabs in a white pill, the chosen one filled with the panel's own
       tint rather than the app's green: on a tinted panel the green pill
-      reads as the thing to press, and neither of these is (the design's
-      `qrTabBg`). %>
+      reads as the thing to press, and neither of these is. %>
   <div class="connect-tabs">
     <%= radio_button_tag "self_link_view", "qr", view != "link",
           class: "visually-hidden", id: "self-qr",

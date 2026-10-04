@@ -41,7 +41,7 @@ module Onboarding
     # Nightscout is slow.
     STARTING_FOR = 1.minute
 
-    # The design's beats, and the percentages they sit at.
+    # The beats the progress screen walks through, and the percentages they sit at.
     HELLO = 28
     FIRST_READING = 52
     HISTORY = 86
@@ -247,7 +247,7 @@ module Onboarding
 
         target = [ backfill[:target].to_i, 1 ].max
         share = [ days.to_f / target, 1.0 ].min
-        # Real progress, mapped onto the design's beats. Nothing having arrived
+        # Real progress, mapped onto those beats. Nothing having arrived
         # yet keeps it below the first boundary, so the screen cannot say a
         # reading is in before one is.
         percent = if heard

@@ -47,7 +47,7 @@ export default class extends Controller {
     return entry ? decodeURIComponent(entry.slice(COOKIE.length + 1)) === this.zone : false
   }
 
-  // The device's time on the glyph, as the design draws it.
+  // The device's time on the glyph.
   setHands() {
     const now = new Date()
     const minutes = now.getHours() * 60 + now.getMinutes()
@@ -56,7 +56,7 @@ export default class extends Controller {
   }
 }
 
-// Minutes east of UTC for a zone, now — the design's tzOff.
+// Minutes east of UTC for a zone, now.
 function offset(zone) {
   try {
     const parts = {}

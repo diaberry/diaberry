@@ -3,8 +3,8 @@ import { clock } from "controllers/clock"
 import * as daySeries from "controllers/day_series"
 
 // Reading a day. On a wide screen each chart answers the pointer on its own —
-// a crosshair inside its own plot and a card above it, which is what the
-// design does. From 700 to 859px a drag across all four fills the sticky bar
+// a crosshair inside its own plot and a card above it. From 700 to 859px a
+// drag across all four fills the sticky bar
 // instead, the one real behaviour switch on this screen (SPEC §8.3). Below
 // 700px this tree is hidden: the phone has its own, read by `day_phone`.
 //
@@ -22,13 +22,13 @@ const PLOT = WIDTH - GUTTER
 const MINUTES = 1440
 const BAR_LAYOUT_MAX = 860
 const BOLUS_WINDOW_MIN = 15
-// The design gives up on a dose more than 26 viewBox units from the pointer.
+// A dose more than 26 viewBox units from the pointer is out of reach.
 const BOLUS_REACH = 26
 // Past this much of the way across the plot the adjustment card would run off
 // the right edge, so it opens leftwards instead.
 const ADJUST_TIP_FLIP_PCT = 72
 // The jump card hangs centred under its badge, except near either edge, where
-// it opens away from it (the design's tzJumpShift).
+// it opens away from it.
 const JUMP_TIP_EDGE_PCT = 12
 const ADJUST_TIP_GAP = 7
 
@@ -68,7 +68,7 @@ export default class extends Controller {
     if (this.compact) return this.hide(block)
     // The pill wins. While one is hovered the glucose crosshair and readout
     // stay out of the way, because the card explaining the pill is the answer
-    // the pointer asked for (Timeline.md §4).
+    // the pointer asked for (SPEC §8.3.5).
     if (this.adjustHovered || this.jumpHovered) return this.hide(block)
 
     const minute = this.minuteAt(event, block)
@@ -117,8 +117,8 @@ export default class extends Controller {
              value: `${best[1].toFixed(2)} U`, tone: "bolus" }
   }
 
-  // Value first, then the stretch it covers — the design reads the rate as
-  // the headline and the span as the detail.
+  // Value first, then the stretch it covers — the rate is the headline and
+  // the span is the detail.
   basalReadout(minute) {
     const segment = daySeries.basalSegment(this.basalsValue, minute)
     if (!segment) return null
@@ -194,7 +194,7 @@ export default class extends Controller {
     // The pointer only drives the readout while it is inside the plot. Below
     // the plot's bottom edge — the pill lane, the hour labels — there is
     // nothing to read, and before this rule mousing along the pills kept
-    // scrubbing glucose behind the card (Timeline.md §4).
+    // scrubbing glucose behind the card (SPEC §8.3.5).
     if (event.clientY > box.bottom) return null
     const x = ((event.clientX - box.left) / box.width) * WIDTH
     if (x < GUTTER) return null
@@ -336,7 +336,7 @@ export default class extends Controller {
 
     const box = this.stackTarget.getBoundingClientRect()
     // The same vertical bounds as the pointer, on the same reasoning: a finger
-    // below the stack has left the day (Timeline.md §4).
+    // below the stack has left the day (SPEC §8.3.5).
     if (point.clientY > box.bottom) return this.clear()
     const x = ((point.clientX - box.left) / box.width) * WIDTH
     if (x < GUTTER) return this.clear()

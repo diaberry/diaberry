@@ -59,7 +59,7 @@ class CarbsTest < ActionDispatch::IntegrationTest
     assert_select ".rail-tile__label", text: "Carbs", count: 0
   end
 
-  # The design leaves the delta chip off this one, so Patterns must not grow
+  # This tile has no delta chip, so Patterns must not grow
   # one either.
   test "the tile carries no delta chip on patterns" do
     seed_day

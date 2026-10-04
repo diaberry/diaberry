@@ -1,4 +1,4 @@
-<%# InitialsAvatar from the design system. Size and palette are
+<%# The initials avatar. Size and palette are
     classes, not inline styles, so the strict CSP needs no unsafe-inline. %>
 <span class="initials initials--<%= size %> <%= Avatar.palette_class(name) %>"
       <%= tag.attributes(local_assigns[:decorative] ? { "aria-hidden" => true } : { title: name }) %>><%= Avatar.initials(name) %></span>

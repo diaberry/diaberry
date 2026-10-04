@@ -233,7 +233,7 @@ module Therapy
       )
     end
 
-    # The header's one slot, in the order the design puts it: what the section
+    # The header's one slot, in this order: what the section
     # still wants, then what it is standing on, then nothing at all.
     #
     # **Both of them count, and both name a job.** The second used to read "At

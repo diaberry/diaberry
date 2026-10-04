@@ -38,7 +38,7 @@ class SharingSystemTest < ApplicationSystemTestCase
     end
   end
 
-  # The circle is the design's: an empty tint one until there is a name, then
+  # The circle is an empty tint one until there is a name, then
   # the initials in the palette colour — which used to be white letters on the
   # tint, because the preview's own background outranked the palette class and
   # sat below it in the stylesheet. It read as a picture that had not loaded.
@@ -259,7 +259,7 @@ class SharingSystemTest < ApplicationSystemTestCase
     assert_includes value.text, "/i/"
   end
 
-  # 32px of padding and a 440 card, which is what the design draws. The panel
+  # 32px of padding and a 440 card. The panel
   # had neither, so every line in it ran to the card's own edge.
   test "the panel is the design's card, padded" do
     share, = Share.mint!(name: "Mum", kind: "person")
@@ -289,7 +289,7 @@ class SharingSystemTest < ApplicationSystemTestCase
       "document.querySelectorAll('.share-panel__close:focus-visible').length")
   end
 
-  # One row, the design's: the circle (or the four device tiles), the field and
+  # One row: the circle (or the four device tiles), the field and
   # Make a link on one line, capped at 560. The tiles used to sit on a row of
   # their own above the label.
   test "the composer is one row, tiles and all" do
@@ -304,7 +304,7 @@ class SharingSystemTest < ApplicationSystemTestCase
     assert_operator middles.max - middles.min, :<=, 2, "not on one line: #{middles.inspect}"
   end
 
-  # And the hairline over it, which is how the design says "this is the next row
+  # And the hairline over it, which is how it says "this is the next row
   # of that list" rather than "this is a new screen".
   test "the composer sits under a rule, beside its Cancel" do
     Share.mint!(name: "Mum", kind: "person")

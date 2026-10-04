@@ -490,8 +490,8 @@ class DiaryTest < ActionDispatch::IntegrationTest
     assert_select ".rail-tile__body--expanded[hidden]", 1
   end
 
-  # The + adds a *second* tag, so an untagged day has none — the design gates
-  # it on the day already carrying one.
+  # The + adds a *second* tag, so an untagged day has none — it is shown
+  # only on a day already carrying one.
   test "only a tagged day carries the + and its picker" do
     today = Current.today
     seed_day(today, Array.new(20) { 120 })

@@ -6,15 +6,15 @@
       it and there is nothing to fill in. As an ordinary flex child of the step
       it was a zero-height box taking the column's 26px gap on **each** side,
       which doubled the space under the blurb to 52 (user report: "can you reduce
-      the gap here?"). The design's step gap is 26. %>
+      the gap here?"). The step gap is 26. %>
   <%= form_with url: onboarding_path(step: "connect"), method: :patch,
         id: "onboarding-step", class: "onboard__empty-form" do %><% end %>
 
   <div class="stack stack-4">
     <%# The credentials and the waiting line step aside while the other-device
         panel is open: the panel *is* the address and the password, in a form
-        the other device can read, and the design shows one or the other
-        rather than both (`qrClosed` in the 2.0 onboarding page). %>
+        the other device can read, and one or the other shows
+        rather than both. %>
     <% if setup_link.blank? %>
       <% [ [ "Address", UploadCredential.address ],
            [ "Password", upload_password ] ].each_with_index do |(label, value), index| %>

@@ -17,7 +17,7 @@ module Diaberry
     end
     alias rand next_float
 
-    # The per-day seed the design uses: hash the day index.
+    # The per-day seed: hash the day index.
     def self.for_day(index)
       new(to_u32_class(imul_class(index, 2654435761)) ^ 0x9E37)
     end

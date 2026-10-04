@@ -48,7 +48,7 @@ module ProfileHelper
     "Active #{pluralize([ (ago / size).floor, 1 ].max, unit)} ago"
   end
 
-  # The design prints an address without its scheme: that is what a person
+  # An address is printed without its scheme: that is what a person
   # reads out loud, and what they would type.
   def without_scheme(url) = url.to_s.sub(%r{\Ahttps?://}, "")
 

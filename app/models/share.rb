@@ -141,7 +141,7 @@ class Share < ApplicationRecord
 
   def address = "#{Diaberry.origin}/b/#{token}"
 
-  # The design prints it without the scheme, which is what a person reads out.
+  # Printed without the scheme, which is what a person reads out.
   def display_address = address.sub(%r{\Ahttps?://}, "")
 
   def password = token

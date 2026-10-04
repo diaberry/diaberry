@@ -121,7 +121,7 @@ class DevSeedTest < ActiveSupport::TestCase
 
   # The Therapy tab is hand-kept, so the seed is the only thing that can fill
   # one — and a sheet with no timeline behind it is not the page (SPEC §8.11,
-  # §10.5). The values and the log are the ones the design pages demo.
+  # §10.5).
   # Every state the section can draw, so none of them has to be waited for
   # (SPEC §8.4.3).
   test "the seed leaves one experiment in progress, several days in" do

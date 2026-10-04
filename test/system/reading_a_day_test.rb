@@ -440,7 +440,7 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_no_selector ".day__pager", visible: true
     assert_no_selector ".day__title--short", visible: true
   end
-  # The design gives each chart its own crosshair and its own card, rather
+  # Each chart gets its own crosshair and its own card, rather
   # than one readout for all three.
   test "each chart answers the pointer on its own" do
     visit day_path(@date)
@@ -464,7 +464,7 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_includes %w[vlow low target high vhigh], tone
   end
 
-  # Rate first, then the stretch it covers — the order the design reads it in.
+  # Rate first, then the stretch it covers.
   test "the basal card names the rate and the span it holds for" do
     visit day_path(@date)
 
@@ -695,7 +695,7 @@ class ReadingADayTest < ApplicationSystemTestCase
   end
 
   # Before this rule, mousing along the pills kept scrubbing glucose behind
-  # the card, which was the original complaint (Timeline.md §4).
+  # the card, which was the original complaint (SPEC §8.3.5).
   test "the pointer below the plot reads nothing out of it" do
     seed_adjustments
     visit day_path(@date)

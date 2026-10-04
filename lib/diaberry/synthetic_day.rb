@@ -237,7 +237,7 @@ module Diaberry
     #   two cases the geometry has to clip.
     #
     # Some days get none, deliberately: the empty state — no lane at all, hour
-    # labels tucked up — is a case too, and the design ships it on today.
+    # labels tucked up — is a case too.
     def build_adjustments
       out = []
       out << charging_override if @kind == "high" || @kind == "rocky"

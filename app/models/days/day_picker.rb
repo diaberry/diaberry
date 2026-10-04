@@ -1,7 +1,7 @@
 module Days
   # "Pick a day" — the diary's calendar dialog with the period parts taken out.
   # There is no draft and no Save: tapping a day goes straight to it, which is
-  # what the design's daily view does.
+  # how the daily view works.
   class DayPicker
     include MonthGrid
 

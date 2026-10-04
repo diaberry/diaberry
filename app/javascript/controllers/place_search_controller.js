@@ -6,7 +6,7 @@ import { clock } from "controllers/clock"
 // home; this filters them as the person types and builds the result rows as
 // links that re-render the window's frame. It fetches nothing.
 //
-// The ranking is the design's: cities starting with the text, then countries
+// The ranking: cities starting with the text, then countries
 // starting with it, then cities with it anywhere, ten at most.
 const DAY = 1440
 const LIMIT = 10

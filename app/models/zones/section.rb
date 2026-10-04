@@ -1,5 +1,5 @@
 module Zones
-  # Profile's "My time zone" (SPEC §8.8), the design's `tzVals` for the page:
+  # Profile's "My time zone" (SPEC §8.8), everything the page shows:
   # the home row with its live clock, the trips running now and planned, and
   # the history behind the clock-arrow button. Read from `zone_periods`, a
   # handful of rows.

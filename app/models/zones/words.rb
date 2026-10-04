@@ -1,6 +1,6 @@
 module Zones
   # How the time zone screens write a date, a stretch of dates and a
-  # difference between two clocks (SPEC §8.8), the design's `dm`, `dmy`,
+  # difference between two clocks (SPEC §8.8): `dm`, `dmy`,
   # `range` and `delta`. Clock times go through `Clock`.
   module Words
     MONTHS = Window::MONTHS

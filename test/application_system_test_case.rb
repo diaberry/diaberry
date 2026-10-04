@@ -1,7 +1,7 @@
 require "test_helper"
 
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
-  # The design's two real behaviour switches sit at 700px and 860px, so the
+  # The layout's two behaviour switches sit at 700px and 860px, so the
   # default window is a desktop and phone tests resize explicitly (SPEC §7.2).
   DESKTOP = [ 1440, 1000 ].freeze
   TABLET  = [ 768, 1000 ].freeze

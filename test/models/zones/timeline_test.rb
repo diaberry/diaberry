@@ -1,6 +1,6 @@
 require "test_helper"
 
-# The day rule (SPEC §4.4) over the design's scenarios. Every expected value
+# The day rule (SPEC §4.4) over a set of scenarios. Every expected value
 # is worked out by hand in the comment above it: a date starts the first
 # moment the clock you're on reaches its midnight, and never comes back.
 class Zones::TimelineTest < ActiveSupport::TestCase

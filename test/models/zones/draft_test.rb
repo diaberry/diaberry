@@ -1,6 +1,6 @@
 require "test_helper"
 
-# The time zone window's logic (SPEC §8.8), the design's `tzVals` word for
+# The time zone window's logic (SPEC §8.8), with the copy checked word for
 # word. Today is 19 Aug 2026, home is Oslo.
 class Zones::DraftTest < ActiveSupport::TestCase
   TODAY = Date.new(2026, 8, 19)

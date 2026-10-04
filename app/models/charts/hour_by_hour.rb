@@ -75,7 +75,7 @@ module Charts
     # always there.
     def layers_for(slot)
       out = []
-      # The design's three greens, palest outward: all readings, the middle
+      # Three greens, palest outward: all readings, the middle
       # 80%, the middle 50%.
       out << layer(slot.p(100), slot.p(0), "var(--warm-200)", 0.55) if full?
       out << layer(slot.p(90), slot.p(10), "var(--green-200)", 0.7)

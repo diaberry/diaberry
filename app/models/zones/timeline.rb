@@ -12,8 +12,7 @@ module Zones
   # makes a long day, a flight east a short one, and a date the clock jumps
   # over entirely has no hours at all. When a clock goes back (a return
   # flight, a move, the night summer time ends) the date it had reached
-  # *holds* until the new clock catches up with it. The design's `tzDay` is
-  # the reference implementation; this is a port of it.
+  # *holds* until the new clock catches up with it.
   #
   # Two minutes, never mixed up (SPEC §4.4):
   # - the **clock minute**, what the wall said (0–1439), which hour-of-day

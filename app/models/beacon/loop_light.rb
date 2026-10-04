@@ -111,7 +111,7 @@ module Beacon
 
       def loop_sentence(short)
         return "Loop hasn't run since #{clock}" if red?
-        # The design never shows a zero, and "0 min ago" is the one number a
+        # Never show a zero: "0 min ago" is the one number a
         # freshness reading should never have to print.
         return "Loop ran just now" if age_minutes.zero?
 

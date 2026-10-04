@@ -201,7 +201,7 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select ".tabs a[href*=?]", "selected", 0
   end
 
-  # The design's Diary pill is "‹ Diary": a chevron, then the word. It was a grid
+  # The Diary pill is "‹ Diary": a chevron, then the word. It was a grid
   # icon for a while.
   test "the Diary pill wears a back chevron before the word" do
     seed_day
@@ -278,7 +278,7 @@ class DailyViewTest < ActionDispatch::IntegrationTest
     assert_select "a.dialog__today", 0
   end
 
-  # The design opens the same calendar dialog from a day's label, without the
+  # A day's label opens the same calendar dialog, without the
   # period parts: no length chips, no Save, and tapping a day goes there.
   test "the day label opens a picker that jumps to another day" do
     seed_day
@@ -503,7 +503,7 @@ class DailyViewTest < ActionDispatch::IntegrationTest
   end
 
   # Absence of pills is the message: no lane element at all, and the hour
-  # labels tuck up under the trace (Timeline.md §1, §6).
+  # labels tuck up under the trace (SPEC §8.3.5).
   test "a day with no adjustments has no lane and tucks its hour labels up" do
     seed_day(treatments: [ bolus(455, 6.0) ])
 

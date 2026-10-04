@@ -124,7 +124,7 @@ export function wall(day, minute) {
   return segment[1] + (minute - segment[0])
 }
 
-// "9:00 pm · 1 Jan" where the clock was on another date (the design's dclk).
+// "9:00 pm · 1 Jan" where the clock was on another date.
 export function time(day, minute, format) {
   const at = wall(day, minute)
   const text = clock(((at % MINUTES) + MINUTES) % MINUTES, format)

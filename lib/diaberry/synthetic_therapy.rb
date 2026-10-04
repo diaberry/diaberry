@@ -1,13 +1,13 @@
 module Diaberry
   # A Therapy sheet worth looking at, without a phone (SPEC §8.11, §10.5).
   #
-  # The values and the timeline here are the ones the four design pages demo,
-  # so a seeded install and the design export show the same sheet — which is
-  # what makes a screenshot comparable to a page.
+  # The values and the timeline here are fixed (dates relative to today), so a
+  # seeded install always shows the same sheet — which is what makes a
+  # screenshot comparable to a page.
   #
   # Two rules run through it:
   #
-  # - **Glucose is written the way the design writes it, in mmol/L, and stored
+  # - **Glucose is written as the sheet shows it, in mmol/L, and stored
   #   canonically.** `mgdl` is the only conversion the seed does (SPEC §4.1).
   # - **Nothing goes through `Therapy::Change.record!`.** That refuses a
   #   non-change and logs nothing before a sheet has started, which is exactly
@@ -101,7 +101,7 @@ module Diaberry
 
       # A display number in mmol/L, out as the whole mg/dL the column holds —
       # the same rounding `Therapy::Input` does, so a seeded value reads back
-      # as the number the design shows.
+      # as the number the sheet shows.
       def mgdl(mmol) = Glucose::Units.to_mgdl(mmol, units: Glucose::Units::MMOL)
 
       def steps(pairs) = pairs.map { |at, value| { "t" => at, "v" => value } }

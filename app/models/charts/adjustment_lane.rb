@@ -31,7 +31,7 @@ module Charts
     # The two words the user sees. The data still tells `override` from
     # `profile_switch`, and the UI deliberately does not: both are the loop
     # being asked to dose differently, and a third name would be a third thing
-    # to learn (Timeline.md §2). Uppercased by CSS, as the design does it.
+    # to learn (SPEC §8.3.5). Uppercased by CSS.
     FAMILIES = {
       "temp_target" => "Temporary target",
       "override" => "Adjustment",
@@ -83,7 +83,7 @@ module Charts
 
     # No adjustments, no lane: the element is not rendered at all and the hour
     # labels tuck up under the plot. There is no "nothing today" message —
-    # absence of pills is the message (Timeline.md §6).
+    # absence of pills is the message (SPEC §8.3.5).
     def any? = pills.any?
 
     def pills = @pills ||= build_pills
@@ -160,7 +160,7 @@ module Charts
 
     # Greedy packing, in start order: a pill goes in the first row whose last
     # pill has already ended. The lane grows downward by rows and never
-    # overlaps the plot (Timeline.md §1).
+    # overlaps the plot (SPEC §8.3.5).
     def build_pills
       ends = []
       drawable.map do |treatment, start_min, end_min|
@@ -189,7 +189,7 @@ module Charts
     def minutes_from_midnight(treatment) = ((treatment.occurred_at - @midnight) / 60.0).round
 
     # Where the run stops, in minutes from this day's midnight. A run with no
-    # end time reaches the far edge — on today too, as the design draws it: the
+    # end time reaches the far edge — on today too: the
     # now-marker already says where today has got to, and clipping the pill
     # there would say the adjustment stopped.
     def end_minute(treatment, start_min)
@@ -217,7 +217,7 @@ module Charts
       )
     end
 
-    # ---- copy (Timeline.md §3, all of it in this one place) --------------
+    # ---- copy (SPEC §8.3.5, all of it in this one place) -----------------
 
     # "5:20 – 6:50 pm", "10:30 pm – 1:00 am, from yesterday", "1:20 pm onwards".
     # An en dash, and the meridiem printed once when both ends share it — two
@@ -237,12 +237,12 @@ module Charts
       start_min.negative? ? "#{text}, from yesterday" : text
     end
 
-    # Which rows the card shows, in the order the design puts them. Every one
+    # Which rows the card shows, and in what order. Every one
     # is conditional: an adjustment is only as detailed as the document behind
     # it, and Trio's carries a name and a duration and nothing else (§5.6).
     #
     # Deliberately not here: separate sensitivity and carb-ratio percentages.
-    # `Timeline.md` §3 lists them, and no app sends them — Loop's
+    # No app sends them — Loop's
     # `insulinNeedsScaleFactor` and AndroidAPS's `percentage` are both one
     # number, and that number is **Insulin**.
     def metric_rows(treatment, start_min, end_min)

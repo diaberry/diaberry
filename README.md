@@ -982,9 +982,8 @@ restore hooks), if you already run ONCE.
 
 ### Design tokens
 
-The seven files under `app/assets/stylesheets/tokens/` are the design system's,
-and they are the ones to edit. The page links `tokens.css`, which is the seven
-concatenated:
+The seven files under `app/assets/stylesheets/tokens/` are the ones to edit. The page links
+`tokens.css`, which is the seven concatenated:
 
 ```sh
 bin/rails tokens:bundle

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Profile's "My time zone" (SPEC §8.8), in the design's words. Today is
+# Profile's "My time zone" (SPEC §8.8), checked word for word. Today is
 # 19 Aug 2026 at 12:05 UTC, 14:05 in Oslo.
 class Zones::SectionTest < ActiveSupport::TestCase
   NOW = Time.utc(2026, 8, 19, 12, 5)

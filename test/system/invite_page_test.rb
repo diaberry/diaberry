@@ -135,10 +135,10 @@ class InvitePageTest < ApplicationSystemTestCase
                                     permissions: [ "clipboardReadWrite", "clipboardSanitizedWrite" ])
   end
 
-  # The pages a link opens were a sketch of the design: one 420 card, the
+  # The pages a link opens were a sketch: one 420 card, the
   # headline at 20px, and the credentials in the Nightscout card's 74px-label
   # grid, which ellipsised the address (user report: "those ugly screens"). The card
-  # is the design's 560 now, and a field shows all of what it holds.
+  # is 560 wide now, and a field shows all of what it holds.
   test "the card is the design's, and the credentials are not clipped" do
     visit "/i/#{@token}"
 

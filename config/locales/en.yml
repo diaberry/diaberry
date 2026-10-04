@@ -230,7 +230,7 @@ en:
       started: "Experiment started. We are watching your time in range and will give you the verdict on %{end}."
       see_it: "See it in Patterns"
 
-      # Seventeen, in the design's order. They cycle behind the field so nobody
+      # Seventeen, in a fixed order. They cycle behind the field so nobody
       # has to stare at an empty box wondering what counts as an experiment.
       ideas:
         - "pre-bolusing 20 minutes at breakfast"
@@ -471,8 +471,8 @@ en:
       type_the_word: "Type %{word} to confirm."
       gone: "That backup file is no longer here. Choose it again."
 
-  # What the day view says about a day the clock changed on (SPEC §8.3),
-  # verbatim from the time zone design. Built from these and nothing else.
+  # What the day view says about a day the clock changed on (SPEC §8.3).
+  # Built from these and nothing else.
   zones:
     day:
       kind:
@@ -591,8 +591,7 @@ en:
       body: "Travelling? Tell Diaberry, so your days line up with %{city} clocks."
       go: "Change time zone"
       later: "Not now"
-    # The sign-up line on the units and clock screen (SPEC §8.1). Built from
-    # the design brief's piece 0; there is no drawn design for it yet.
+    # The sign-up line on the units and clock screen (SPEC §8.1).
     signup:
       line: "Your time zone:"
       change: "Change"

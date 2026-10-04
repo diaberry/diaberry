@@ -103,7 +103,7 @@ class Charts::AdjustmentLaneTest < ActiveSupport::TestCase
     assert_nil empty.label_at(600)
   end
 
-  # ---- the card's copy (Timeline.md §3) --------------------------------
+  # ---- the card's copy (SPEC §8.3.5) -----------------------------------
 
   test "a time range shares one meridiem and uses an en dash" do
     pill = lane(adjustment(minute: 1040, duration: 90)).pills.sole
@@ -204,7 +204,7 @@ class Charts::AdjustmentLaneTest < ActiveSupport::TestCase
   end
 
   # A run with no end time has no duration to state, so it says what it does
-  # know instead — the one dash in the UI, and the design's own string.
+  # know instead — the one dash in the UI.
   test "a run with no end time trades its duration for an Ends row" do
     pill = lane(adjustment(minute: 1260, duration: nil, indefinite: true,
                            label: "Cruise", percentage: 90.0)).pills.sole

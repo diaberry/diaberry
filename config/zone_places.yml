@@ -2,8 +2,6 @@
 # per IANA zone, and the country names (and common aliases) that point at a
 # zone. A country with several zones is listed under each. Canonical zones are
 # searchable by their own last part without being listed here.
-#
-# Ported from the time zone design's tz-cities.js.
 cities:
   "Europe/London": ["London", "Glasgow", "Edinburgh", "Aberdeen", "Dundee", "Inverness", "Stirling", "Perth", "Manchester", "Liverpool", "Birmingham", "Leeds", "Sheffield", "Bristol", "Newcastle", "Nottingham", "Leicester", "Coventry", "Bradford", "Hull", "Plymouth", "Southampton", "Portsmouth", "Brighton", "Reading", "Oxford", "Cambridge", "York", "Bath", "Norwich", "Exeter", "Cardiff", "Swansea", "Belfast", "Derry"]
   "Europe/Dublin": ["Dublin", "Cork", "Galway", "Limerick", "Waterford"]

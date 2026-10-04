@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// The design's two-step delete: the first click asks, the second does it.
+// A two-step delete: the first click asks, the second does it.
 // No modal, no browser confirm dialog.
 export default class extends Controller {
   static targets = ["label", "button"]

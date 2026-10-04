@@ -333,8 +333,8 @@ class FilingVisitsTest < ApplicationSystemTestCase
     assert_nil visible_hint
   end
 
-  # A 49px field beside a 33px button looked like a mistake; the design pads
-  # them to the same height.
+  # A 49px field beside a 33px button looked like a mistake; they are padded
+  # to the same height.
   test "the ask field and its button are the same size" do
     visit appointment_desk_path
 

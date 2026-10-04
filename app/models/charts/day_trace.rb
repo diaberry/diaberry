@@ -7,7 +7,7 @@ module Charts
     BOTTOM = 204
 
     # The scale is fixed so that days are comparable at a glance: 2.6 to 18
-    # mmol/L, which is what the design draws.
+    # mmol/L.
     V_MIN_MGDL = 2.6 * Glucose::Units::MGDL_PER_MMOL
     V_MAX_MGDL = 18.0 * Glucose::Units::MGDL_PER_MMOL
 

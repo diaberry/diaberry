@@ -283,9 +283,8 @@ body{
    beside it to the pixel. This used to be two shadows: 3px of `--surface-page`
    and then 5px of the light's colour, i.e. a page-coloured spacer laid on top
    of a gap the padding was already making. That drew a 2px ring at 5px of gap
-   and 42px outer — a thinner, floatier, bigger thing than the design's, and
-   bigger than the mark it is supposed to match (`Diaberry 2.0.dc.html`, the
-   header's `avatarRing`). */
+   and 42px outer — a thinner, floatier ring than intended, and bigger than
+   the berry it is supposed to match. */
 .avatar-button--ring[data-loop="green"]{box-shadow:0 0 0 3px var(--green-500)}
 .avatar-button--ring[data-loop="amber"]{box-shadow:0 0 0 3px var(--status-amber)}
 .avatar-button--ring[data-loop="red"]{box-shadow:0 0 0 3px var(--coral-500)}
@@ -498,7 +497,7 @@ body{
 /* `flex:none` and the centring are the two halves of that: the wrapper takes
    its height from the face inside it and cannot grow into the tile's slack,
    and if some engine hands it height anyway the face sits in the middle of it,
-   which is where the tile puts its content and where the design has it. */
+   which is where the tile puts its content. */
 .rail-tile__panels{
   display:flex;flex-direction:column;justify-content:center;flex:none;
   position:relative;
@@ -520,10 +519,10 @@ body{
 .rail-tile__panels.is-folding > :not(.is-leaving){
   animation:om-fade var(--dur-base) var(--ease-out) var(--dur-fast) both;
 }
-/* The design's collapsed tile ends with a delta line that is always empty,
+/* A collapsed tile is meant to end with a delta line that is always empty,
    which still leaves the flex gap under the bar. Without it this tile sits 12px
-   shorter and the rail's flex distribution comes out different from the
-   design's — 136/97/121 against 149/88/122. */
+   shorter and the rail's flex distribution comes out different: 136/97/121
+   against 149/88/122. */
 .rail-tile--tir .rail-tile__body--collapsed{padding-bottom:12px}
 /* Opening deals the five bands out rather than dropping them in one block. The
    keyframes are the app's own rise; only the delays are new, and they start
@@ -579,7 +578,7 @@ body{
   font-size:var(--fs-15);font-weight:var(--fw-medium);padding:12px 22px;
 }
 .pill--primary:hover{background:var(--green-700);border-color:var(--green-700);color:var(--white)}
-/* The design's own waiting state for a primary pill (`createShareBg`): warm-200
+/* The waiting state for a primary pill: warm-200
    under ink-400, which can be read. A shade paler each way and the label all
    but disappeared. */
 .pill--primary[disabled],.pill--primary[aria-disabled="true"]{
@@ -659,9 +658,9 @@ body{
    off — is already in a laid-out grid, so replaying the entrance animation
    reads as the card blinking out and back. */
 .day-cell--quiet{animation:none}
-/* The design's cellMinH is 132/118/96, but it renders inside a fixed 857px
-   frame that stretches the grid's rows about 22% past it — measured 162 at 1440
-   and 144 at 1100. Those rendered heights are the ones to match, so they are
+/* The nominal cell height is 132/118/96, but the layout it was drawn in is a
+   fixed 857px frame that stretches the grid's rows about 22% past it —
+   measured 162 at 1440 and 144 at 1100. Those rendered heights are the ones to match, so they are
    the minimum here and the viewport can still stretch them further. Taking the
    stretch alone made a row anything from 132 to 192 depending on the window. */
 @media (max-width:1199px){.day-cell{padding:11px 12px 13px;min-height:144px}}
@@ -1221,7 +1220,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .bar-svg{display:block;width:100%}
 
 .card__body{padding-top:18px}
-/* Arriving on a tab: the design rises its views in over .28s, which is what
+/* Arriving on a tab: the views rise in over .28s, which is what
    keeps moving between them from feeling like four separate pages. The diary is
    not in this — its cells rise one by one instead, and on a phone its rings do
    (the end of the calendar section below). */
@@ -1293,7 +1292,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 
 /* -------------------------------------- calendar: which grid, which colour */
 
-/* The two real behaviour switches from the design live at 700px. */
+/* The calendar's two behaviour switches live at 700px. */
 .calendar--desktop{display:grid}
 .calendar-phone{display:none}
 @media (max-width:699px){
@@ -1301,7 +1300,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .calendar-phone{display:flex}
 }
 
-/* Cells rise in with a small stagger, as in the design. */
+/* Cells rise in with a small stagger. */
 .calendar > .day-cell:nth-child(8){animation-delay:0ms}
 .calendar > .day-cell:nth-child(9){animation-delay:13ms}
 .calendar > .day-cell:nth-child(10){animation-delay:26ms}
@@ -1412,9 +1411,8 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 /* Where my data comes from: one line, and everything else behind Manage. */
 /* The pages a link opens: the mark, then a column of cards, read on a phone
    somebody else is holding (SPEC §8.10). No app chrome — there is no account
-   behind them. The design is `Diaberry Invite.dc.html`, and `/d/` and `/s/`
-   reuse the same shell with the owner as the reader, which is what that file
-   says to do.
+   behind them. `/d/` and `/s/`
+   reuse the same shell with the owner as the reader.
 
    What was here was a sketch of it: one 420 card with 28px of padding, the
    headline at 20px, body copy in caption grey, the credentials in the
@@ -1438,7 +1436,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   animation:om-rise var(--dur-slow) var(--ease-out) both;
 }
 .link-card--knowing{padding:clamp(24px,5vw,32px)}
-/* The gaps the design gives each state's card, where no spacing token matches. */
+/* The gap each state's card wants, where no spacing token matches. */
 .link-card--steps{gap:28px}
 .link-card--closed{gap:18px}
 .link-page__head{gap:14px}
@@ -1478,7 +1476,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
    starting again at the card's edge. */
 .link-step__body{padding-left:36px}
 /* A list with hairlines between them, not a stack of tint pills: these are
-   links, and the design gives them nothing to sit inside. */
+   links, and they have nothing to sit inside. */
 .link-app{align-items:baseline;gap:14px;padding:11px 0;text-decoration:none}
 .link-app + .link-app{border-top:var(--border-1) solid var(--border-hairline)}
 .link-app__name{font-size:var(--fs-16);color:var(--green-700);
@@ -1612,7 +1610,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .selflink__pane[data-pane="link"]{align-items:flex-start}
 
 /* The setup screen's gradient field. Two blurred layers of soft circles,
-   transcribed from the design one rule per circle: the blur, the layer count
+   transcribed one rule per circle: the blur, the layer count
    and the saturation are load-bearing, and a paraphrase of them is a
    different picture (SPEC §8.1). */
 .setup-field{position:relative;min-height:420px;border-radius:var(--radius-card);
@@ -1691,7 +1689,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 /* The share panel scrolls both ways on a short viewport: flex-start plus an
    auto margin, rather than centring, so the close button is always reachable. */
 .dialog--share .dialog__wrap{align-items:flex-start}
-/* The design's own panel: 440 wide, 32 of padding, 22 between its parts. It
+/* The panel: 440 wide, 32 of padding, 22 between its parts. It
    was 420 with no padding at all, so every line in it ran to the card's edge. */
 .share-panel{
   margin:auto;max-width:440px;padding:32px;
@@ -1706,7 +1704,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .share-panel__title{font-size:var(--fs-24);font-weight:var(--fw-bold);color:var(--ink-800);
   line-height:var(--lh-snug)}
 /* Not a `meta` line: the sentence under the invite link is the panel's body
-   copy, and the design sets it 16px in ink-700 against the 13px footer. */
+   copy, and it is 16px in ink-700 against the 13px footer. */
 .share-panel__lead{font-size:var(--fs-16);color:var(--ink-700);
   line-height:var(--lh-relaxed);text-wrap:pretty}
 .share-panel__close{
@@ -1769,7 +1767,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .segmented__tab--on{background:var(--white);color:var(--ink-800)}
 
 .sharing__empty{margin:0;color:var(--ink-500);font-size:var(--fs-15);text-wrap:pretty}
-/* The design's own breathing room under the list before the two Add buttons. */
+/* Breathing room under the list before the two Add buttons. */
 .sharing__add--after-rows{padding-top:var(--space-4)}
 /* A phone: the section's own gap is already 16px, and the extra 16 left the
    two buttons floating away from the list they add to. */
@@ -1837,8 +1835,8 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .dot--dormant{background:var(--ink-300)}
 
 /* The last row of the list rather than a screen of its own: a hairline over the
-   block and 16px of air either side, which is how the design separates it from
-   the shares above (lines 1889-1941). The 560 cap belongs to the row, not to
+   block and 16px of air either side, which is how it is separated from
+   the shares above. The 560 cap belongs to the row, not to
    the whole block — the rule runs the width of the section. */
 .share-composer{padding:var(--space-4) 0;border-top:var(--border-1) solid var(--border-hairline)}
 /* Straight under the section's own rule (no shares yet) it would be a second
@@ -1850,7 +1848,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .share-composer__title{margin:0;font-size:var(--fs-15);font-weight:var(--fw-regular);color:var(--ink-800)}
 .share-composer__label{font-size:var(--fs-13);color:var(--ink-500)}
 .share-composer__note{max-width:60ch;line-height:var(--lh-relaxed);text-wrap:pretty}
-/* Circle or device tiles, field and button on one line, the design's own row —
+/* Circle or device tiles, field and button on one line —
    which stacks below 620, where 560 stops fitting. */
 .share-composer__row{gap:10px;max-width:560px}
 .share-composer__row .pill--primary{padding:10px 22px}
@@ -1862,7 +1860,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .share-composer__icons{grid-column:1/-1;justify-self:start}
   .share-composer__icons ~ .input,.share-composer__row .pill--primary{grid-column:1/-1}
 }
-/* And the design's own field, which is not the app's big tint pill: 15px in a
+/* And a compact field, not the app's big tint pill: 15px in a
    rounded rectangle, so it stands 41px beside a 34px circle instead of 50px. */
 .share-composer__row .input{
   flex:1;min-width:0;font-size:var(--fs-15);padding:10px 14px;
@@ -1870,7 +1868,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   border:var(--border-1) solid var(--border-strong);
 }
 .share-composer__row .input:focus{border-color:var(--green-400)}
-/* The empty circle is the tint one the design draws; the moment there are
+/* The empty circle is the tint one; the moment there are
    initials in it, the palette class has to win. This rule used to paint the
    tint unconditionally and it sits below `.who-*` in this file, so a filled
    circle was white letters on near-white — the preview looked like a picture
@@ -1888,7 +1886,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   background:var(--white);color:var(--ink-400);cursor:pointer;
   transition:var(--transition-hover);
 }
-/* The tile a device wears in a share row, which the design draws a shade
+/* The tile a device wears in a share row, which is a shade
    softer than the pickable ones: tint under a hairline, in ink-500. */
 .icon-tile--34{
   width:34px;height:34px;background:var(--tint-cool);cursor:default;
@@ -2010,7 +2008,7 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   .day__chips{grid-row:2;grid-column:1 / -1;justify-content:flex-start}
 }
 
-/* The design's month stepper inside a calendar dialog, the back button on a
+/* The month stepper inside a calendar dialog, the back button on a
    day, and the phone's day pager are bordered circles — not the bare glyphs of
    the header pill. */
 .month-step,.day__back,.day__step{
@@ -2050,7 +2048,7 @@ a.month-step:active,a.day__back:active,a.day__step:active{background:var(--surfa
 /* The 46px offset is what lines the labels up with the plot's left edge, and
    it is its own property on purpose: put it in a `padding` shorthand beside a
    value that varies and a missing value collapses the whole thing, sliding the
-   timeline left (Timeline.md §1). */
+   timeline left (SPEC §8.3.5). */
 /* The plot starts 46 of the drawing's 1000 units in, which is 4.6% of whatever
    width the chart is drawn at — a fixed 46px was right at exactly 1000px wide
    and, on a phone, pushed every label 30px right of its gridline. */
@@ -2067,7 +2065,7 @@ a.month-step:active,a.day__back:active,a.day__step:active{background:var(--surfa
    at all and the labels tuck up under the trace, which is why the offset above
    is the no-lane value and this is the one that overrides.
 
-   The design's figure is -2px, against a layout with no gap between the plot
+   The target figure is -2px, against a layout with no gap between the plot
    and what follows it. `.chart-block` is a flex column with a `--space-2` gap,
    so the block's own gap is cancelled first and then the 2px taken off — the
    glucose viewBox already leaves 16 units of air below its plot rect, and
@@ -2080,7 +2078,7 @@ a.month-step:active,a.day__back:active,a.day__step:active{background:var(--surfa
 
 /* ---- a day the clock changed on (SPEC §8.3) ----------------------------
 
-   The time zone design's pieces. Positions are SVG attributes in percent of
+   The time zone pieces. Positions are SVG attributes in percent of
    the chart's width, never inline style (SPEC §6.2): the tick labels and the
    jump badge are SVG in CSS pixels with no viewBox, so they keep their size
    however the plot above them is stretched. */
@@ -2099,7 +2097,7 @@ a.month-step:active,a.day__back:active,a.day__step:active{background:var(--surfa
 }
 .day-jump__badge svg{pointer-events:none}
 .day-jump__badge:hover .day-jump__disc{fill:var(--surface-hover)}
-/* Under the badge rather than above the pointer, like the design's card. */
+/* Under the badge rather than above the pointer. */
 .chart-tip--jump{top:calc(3.6% + 18px);transform:translateX(-50%);pointer-events:none}
 
 .day-pill{
@@ -2130,12 +2128,12 @@ a.month-step:active,a.day__back:active,a.day__step:active{background:var(--surfa
 }
 /* Hover is a step warmer, never darker or greyer — an earlier --ink-200 read as
    disabled and clashed with the warm palette. No scale, no shadow, no
-   transition (Timeline.md §5). */
+   transition (SPEC §8.3.5). */
 .adjust-lane__pill:hover{fill:var(--surface-hover);stroke:var(--green-500)}
 
 /* The card, in the glucose tooltip's own shell: a quiet eyebrow, the name as
    the headline, the time as a caption, and everything measurable below the
-   rule (Timeline.md §3). */
+   rule (SPEC §8.3.5). */
 /* Anchored to the pill's left edge rather than centred on it, and below the
    lane rather than above: the controller sets left, top and the flip past the
    right of the plot. */
@@ -2556,7 +2554,7 @@ button.phone-chip{cursor:pointer}
 .tag-row__other{font-size:var(--fs-13);color:var(--ink-500)}
 
 .chip--filter{background:var(--blob-butter);border-color:var(--butter-bar);color:var(--ink-700)}
-/* 34x30 with an 8px radius, the design's weekday filter. */
+/* 34x30 with an 8px radius: the weekday filter. */
 .chip--day{
   width:34px;height:30px;min-width:0;padding:0;border-radius:var(--radius-sm);
   display:inline-flex;align-items:center;justify-content:center;
@@ -2609,7 +2607,7 @@ button.phone-chip{cursor:pointer}
   .tag-form .pill{padding:7px 16px;font-size:14px}
 }
 
-/* The design's quiet buttons: an outline pill that does not shout. */
+/* Quiet buttons: an outline pill that does not shout. */
 .pill--quiet{background:transparent;color:var(--ink-700)}
 .pill--quiet:hover{background:var(--surface-hover)}
 /* A textarea sitting on the tint rather than in a box. */
@@ -2670,7 +2668,7 @@ button.phone-chip{cursor:pointer}
 .field-row .input--ask{padding:11px 16px}
 /* On a phone the field and the button cannot both have room: sharing the row
    left the hint clipped mid-word. The field takes the width and Add sits under
-   it, left-aligned, which is where the design puts it. */
+   it, left-aligned. */
 @media (max-width:479px){
   .questions__add{flex-direction:column;align-items:stretch}
   .questions__add .pill{align-self:flex-start}
@@ -4045,7 +4043,7 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
   padding:11px 14px;background:var(--blob-butter);border-radius:var(--radius-md);
   font-size:14px;line-height:1.5;color:var(--ink-700);text-wrap:pretty}
 .exp-form__buttons{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-/* `Diaberry 3.0 Patterns.dc.html`: 9/20 at 14.5, semibold. The hero pill
+/* 9/20 at 14.5, semibold. The hero pill
    (12/22 at 15) put it a size above every other green button on the page. */
 .exp-form__save{padding:9px 20px;font-size:14.5px;font-weight:var(--fw-semibold)}
 .exp-form__cancel{font-size:14px;color:var(--ink-400);text-decoration:none}
@@ -4173,7 +4171,7 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
 
 /* ---- My time zone, and its window (SPEC §8.8) ---------------------------
 
-   The time zone design's Profile section and "Change time zone" window. */
+   The Profile section and "Change time zone" window. */
 .tz-home,.tz-trips,.tz-history{max-width:680px}
 .tz-home{display:flex;align-items:center;gap:14px}
 .tz-home__clock{

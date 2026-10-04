@@ -1,7 +1,7 @@
 module Zones
   # One date as the day view draws it (SPEC §8.3): how long it lasted, where
   # the clock changed inside it, and what the clock read at every elapsed
-  # minute. A Ruby port of the design's `tzDay`; its copy is under `zones.day`
+  # minute. Its copy is under `zones.day`
   # in en.yml.
   #
   # The day view draws on **elapsed** minutes — 0 at the moment the date began,
@@ -19,7 +19,7 @@ module Zones
     STEPS = [ [ 1800, 180 ], [ 2400, 240 ] ].freeze
     WIDE_STEP = 360
     # A tick this close to the day's end would sit on top of the next day's
-    # first one, in the design as here.
+    # first one.
     TICK_MARGIN = 30
 
     attr_reader :date, :first, :last, :length
@@ -69,7 +69,7 @@ module Zones
       @jump = zero? || changes.empty? ? nil : build_jump
     end
 
-    # The design's ticks: every three hours up to a 30-hour day, every four
+    # The ticks: every three hours up to a 30-hour day, every four
     # up to 40, every six past that, each labelled with the clock it read.
     def ticks
       step = STEPS.find { |limit, _| length <= limit }&.last || WIDE_STEP

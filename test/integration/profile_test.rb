@@ -116,7 +116,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_not lines.any? { it.include?("Diaberry #{Diaberry::VERSION}.") }
   end
 
-  # The order the design asks for (SPEC §8.8). Asserted as an order rather than
+  # The order SPEC §8.8 gives. Asserted as an order rather than
   # as a set, because "where my data comes from sits under my tags" is the part
   # a stray render call would break without failing anything else.
   test "the sections run in the order the design asks for" do

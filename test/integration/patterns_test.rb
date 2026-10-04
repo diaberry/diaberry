@@ -119,8 +119,8 @@ class PatternsTest < ActionDispatch::IntegrationTest
     get patterns_path
 
     assert_select ".week__label", 7
-    # A weekday with nothing in it shows no percentage at all, as the design
-    # does, and its bar keeps the empty tone.
+    # A weekday with nothing in it shows no percentage at all, and its bar
+    # keeps the empty tone.
     assert_select "svg.week__fill--none", minimum: 1
     assert_select ".week__day", 7 do |days|
       assert days.any? { |day| day.css(".week__pct").text.strip.empty? }
@@ -305,7 +305,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".meta", text: /No readings in this period yet/
   end
-  # The design's palette: three greens, palest outward, over a warm outline.
+  # The palette: three greens, palest outward, over a warm outline.
   test "the hour-by-hour layers are the design's greens" do
     seed(days_back(14), flat(120, every: 5))
 
@@ -405,7 +405,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
       assert_includes href, "hide%5B%5D=Sick"
     end
   end
-  # The design rises each view in as you move between tabs; the diary is out
+  # Each view rises in as you move between tabs; the diary is out
   # of it, because its cells rise one by one instead.
   test "a tab view rises in, and the diary does not" do
     seed(days_back(14), flat(120))

@@ -1,7 +1,7 @@
 require "test_helper"
 
-# One date as the day view draws it (SPEC §8.3), over the design's `tzShowDay`
-# scenarios. The copy is the design's, word for word.
+# One date as the day view draws it (SPEC §8.3), over a set of
+# scenarios. The copy is checked word for word.
 class Zones::DayTest < ActiveSupport::TestCase
   OSLO = "Europe/Oslo".freeze
 

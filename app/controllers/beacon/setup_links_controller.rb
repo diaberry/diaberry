@@ -2,7 +2,7 @@ module Beacon
   # Setting up one of your own things (SPEC §8.10).
   #
   # Two prefixes, one page: `/s/` is the app that uploads to Diaberry, `/d/` is
-  # a screen that follows it. The design is the same because the job is - two
+  # a screen that follows it. The page is the same because the job is - two
   # values to paste into a settings screen - and the two words that would be
   # untrue on a follower device are swapped.
   class SetupLinksController < PageController

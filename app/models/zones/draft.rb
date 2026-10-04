@@ -5,8 +5,8 @@ module Zones
   # which calendar is open — so every chip is a link that re-renders the
   # window's frame and nothing needs client state, the period dialog's way.
   #
-  # All of the window's logic is here, not in the view: the design's
-  # `tzVals`, word for word. `attributes` is what a save writes.
+  # All of the window's logic is here, not in the view.
+  # `attributes` is what a save writes.
   class Draft
     KEYS = %w[mode id zone city kind a at b bt cal_a cal_b].freeze
 
@@ -166,7 +166,7 @@ module Zones
 
     def home_at(time) = (homes.reverse.find { it.starts_at.nil? || it.starts_at <= time } || home_row)&.zone || home_zone
 
-    # [problem, summary] per the design: a problem wins, and there is no
+    # [problem, summary]: a problem wins, and there is no
     # summary until everything it needs is answered.
     def judge
       @judge ||= case kind

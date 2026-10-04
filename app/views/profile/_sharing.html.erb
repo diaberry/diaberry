@@ -38,7 +38,7 @@
     <% else %>
       <div class="row row-wrap sharing__add <%= "sharing__add--after-rows" if rows.any? %>">
         <%# `pill--sm` like every other primary button on this page: a bare
-            `pill--primary` is the design's hero size — 15px, 12/22 padding —
+            `pill--primary` is the hero size — 15px, 12/22 padding —
             which next to "Add a device" read as a different kind of control. %>
         <%= link_to "Add a person", profile_path(add: "person"),
               class: "pill pill--primary pill--sm" %>
