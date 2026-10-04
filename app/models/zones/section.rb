@@ -69,9 +69,13 @@ module Zones
     def homes = @periods.select(&:home?).sort_by { it.starts_at || Time.at(0) }
     def moves = homes.drop(1)
 
-    def current = @current ||= trips_all.find { dates_of(it).then { |a, b| a <= @today && b > @today } }
-    def planned = trips_all.select { dates_of(it).first > @today }.sort_by { dates_of(it).first }.reverse
-    def past = trips_all.select { dates_of(it).last <= @today && it != current }
+    # Where a trip stands is a moment, not a date: from the arrival to the
+    # return. `@today` is the date on the clock the person is on, the return
+    # date is a home date, and comparing them turned a trip over hours before it
+    # began or ended, and never let a trip inside one day run at all.
+    def current = @current ||= trips_all.find { it.starts_at <= @now && it.ends_at > @now }
+    def planned = trips_all.select { it.starts_at > @now }.sort_by(&:starts_at).reverse
+    def past = trips_all.select { it.ends_at <= @now }
 
     def dates_of(trip)
       @dates ||= {}

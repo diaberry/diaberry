@@ -49,6 +49,46 @@ class Zones::SectionTest < ActiveSupport::TestCase
     assert_equal [ "1 Mar", 2025 ], history.last.then { [ it.date, it.year ] }
   end
 
+  # Built the way the page builds it, with the day the timeline says it is, not
+  # the UTC date the tests above hand in. Oslo is two hours ahead of UTC in
+  # these months, and one in December.
+  def standing_at(now, period)
+    timeline = Zones::Timeline.for(@user)
+    section = Zones::Section.new(user: @user, today: timeline.day_of(now), now: now)
+    listed = section.trips.find { it.period == period }
+    return :active if listed&.group == "Active"
+    return :planned if listed
+
+    section.history.any? { it.period == period } ? :past : :nowhere
+  end
+
+  test "a trip east is active until the moment it ends, though the clock there has reached its return date" do
+    trip = trip!("Asia/Tokyo", "2026-10-02 09:00", "2026-10-06 09:00")
+
+    assert_equal :planned, standing_at(Time.utc(2026, 10, 1, 23), trip)
+    assert_equal :active, standing_at(Time.utc(2026, 10, 2, 1), trip)
+    # Tokyo is on 6 Oct from 15:00 UTC, the date it is back in Oslo.
+    assert_equal :active, standing_at(Time.utc(2026, 10, 5, 16), trip)
+    assert_equal :active, standing_at(Time.utc(2026, 10, 6, 6, 59), trip)
+    assert_equal :past, standing_at(Time.utc(2026, 10, 6, 7), trip)
+  end
+
+  test "a trip west is not active before the arrival, though home is already on its date" do
+    trip = trip!("America/New_York", "2026-10-02 09:00", "2026-10-06 09:00")
+
+    # 00:30 in Oslo on the 2nd, 18:30 on the 1st in New York.
+    assert_equal :planned, standing_at(Time.utc(2026, 10, 1, 22, 30), trip)
+    assert_equal :active, standing_at(Time.utc(2026, 10, 2, 13), trip)
+  end
+
+  test "a trip inside one day is planned, active while it runs, then past" do
+    trip = trip!("Europe/Lisbon", "2026-12-02 09:00", "2026-12-02 20:00")
+
+    assert_equal :planned, standing_at(Time.utc(2026, 12, 2, 8), trip)
+    assert_equal :active, standing_at(Time.utc(2026, 12, 2, 12), trip)
+    assert_equal :past, standing_at(Time.utc(2026, 12, 2, 19, 30), trip)
+  end
+
   private
 
   def trip!(zone, from, to)
