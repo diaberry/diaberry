@@ -4213,6 +4213,10 @@ a.pattern__action--done{color:var(--ink-400);text-decoration:none}
   font-size:12px;color:var(--ink-600);white-space:nowrap;
 }
 .tz-actions,.tz-confirm{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
+/* The confirmation is a sentence and two buttons, and held at its full width it
+   ran past the card on a phone and widened the page. It may shrink to the row,
+   and then its own wrap puts the buttons under the sentence. */
+.tz-confirm{flex:0 1 auto;min-width:0;max-width:100%}
 .tz-confirm > span{font-size:var(--fs-13);color:var(--ink-400)}
 .tz-confirm__form{display:contents}
 .tz-buttons{align-items:center;gap:10px;padding-top:2px}

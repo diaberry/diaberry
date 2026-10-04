@@ -158,6 +158,41 @@ class ChangingTimeZoneTest < ApplicationSystemTestCase
     end
   end
 
+  # The confirmation under a trip, in the history, and the undo of a move: a
+  # sentence and two buttons, held on one line they ran past the card on a phone
+  # and made the whole page wider. On a Mac the window stops at 500px, where it
+  # still ran a few pixels over; on CI it is the real 390 and ran over by a hundred.
+  test "the remove confirmations stay inside the card on a phone" do
+    ZonePeriod.first_home!("Europe/Oslo")
+    move = ZonePeriod.create!(kind: "home", zone: "Europe/London", city: "London", starts_at: 60.days.ago)
+    @user.update!(timezone: "Europe/London")
+    active = ZonePeriod.create!(kind: "trip", zone: "America/New_York", city: "New York",
+                                starts_at: 1.day.ago, ends_at: 1.day.from_now)
+    past = ZonePeriod.create!(kind: "trip", zone: "America/Port_of_Spain", city: "Port of Spain",
+                              starts_at: 40.days.ago, ends_at: 33.days.ago)
+
+    resize_to PHONE
+    [ profile_path(remove_zone: active.id),
+      profile_path(zone_history: 1, remove_zone: past.id),
+      profile_path(zone_history: 1, remove_zone: move.id) ].each do |path|
+      visit path
+      assert_selector ".tz-confirm"
+
+      edges = page.evaluate_script(<<~JS)
+        (() => {
+          const card = document.querySelector(".layout > .card").getBoundingClientRect()
+          const confirm = document.querySelector(".tz-confirm")
+          const buttons = [ ...confirm.querySelectorAll("button, a") ].map((node) => node.getBoundingClientRect().right)
+          return { over: Math.max(confirm.getBoundingClientRect().right, ...buttons) - card.right,
+                   page: document.documentElement.scrollWidth - document.documentElement.clientWidth }
+        })()
+      JS
+
+      assert_operator edges["over"], :<=, 0.5, "the confirmation runs #{edges["over"]}px past the card at #{path}"
+      assert_equal 0, edges["page"], "the page is #{edges["page"]}px wider than the screen at #{path}"
+    end
+  end
+
   test "nothing by that name" do
     visit profile_path(tz: { mode: "new" })
     find(".tz-search__input").fill_in with: "qqqzz"
