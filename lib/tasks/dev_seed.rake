@@ -14,7 +14,7 @@ namespace :dev do
     # rows the app ships no default for still blank (§8.11.6).
     started_therapy = ENV["THERAPY"].to_s.downcase != "fresh"
     # SCENARIO=night_fix plants a change worth finding, so a developer can
-    # watch a real verdict land (SPEC §12, LOGIC §7.2).
+    # watch a real verdict land (SPEC §12).
     # RESET=1 clears what the last seed wrote first. Without it the seed upserts
     # on a `source_uid` keyed by the minute, so moving a dose in the generator
     # leaves the old row beside the new one and every rule that looks for "the
@@ -256,7 +256,7 @@ namespace :dev do
 
   # With a scenario, one real run over the change the seed planted: nothing is
   # decided for it, so `ExperimentVerdictJob` produces a verdict from the data
-  # rather than from a fixture (SPEC §12, LOGIC §7.2).
+  # rather than from a fixture (SPEC §12).
   def seed_scenario_experiment(today, days)
     return if Experiment.exists?
 

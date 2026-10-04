@@ -9,7 +9,7 @@ module Diaberry
     KINDS = %w[steady high lows rocky tight lows high steady].freeze
 
     # A planted effect, for the suite that measures whether a verdict can find
-    # one (SPEC §12, LOGIC §7). The ordinary generator has no room for a
+    # one (SPEC §12). The ordinary generator has no room for a
     # "+15 on nights" — its nights are 95% in range — so a scenario first gives
     # the person a reason to run an experiment (a share of nights that run
     # high) and the change lowers that share.
@@ -23,7 +23,7 @@ module Diaberry
       def seed = self[:seed] || 0
 
       # The day's archetype and whether its night is one of the bad ones, drawn
-      # together and in that order from one stream (LOGIC §7.2). Two streams,
+      # together and in that order from one stream. Two streams,
       # or two first draws from the same one, would make a bad night and a
       # particular archetype the same coin — and the plant would be measuring
       # the archetype.
