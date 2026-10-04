@@ -1,6 +1,6 @@
 require "test_helper"
 
-# The seven verdicts, from LOGIC's fixtures (SPEC §8.4.3). Pure: no database,
+# The seven verdicts (SPEC §8.4.3). Pure: no database,
 # no experiment, just the arrays and the seed. These pin the whole chain — the
 # thresholds, the bootstrap, the draw order and the generator — so a change to
 # any of them fails here with the number it now produces.

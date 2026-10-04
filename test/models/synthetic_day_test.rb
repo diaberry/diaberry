@@ -9,7 +9,7 @@ require "test_helper"
 # when it is deliberate and a disaster when it is not. If this fails and the
 # change was meant, update the digests in the same commit and say what moved.
 #
-# **A scenario plants what it says it plants** (LOGIC §7.2), without touching
+# **A scenario plants what it says it plants** (SPEC §12), without touching
 # the day's own stream: the same date with no scenario is unchanged.
 class SyntheticDayTest < ActiveSupport::TestCase
   # Three dates, one per interesting corner: an ordinary day, one carrying a
@@ -39,7 +39,7 @@ class SyntheticDayTest < ActiveSupport::TestCase
     assert_equal digest_of(day), digest_of(day)
   end
 
-  # ---- scenarios (LOGIC §7.2) -------------------------------------------
+  # ---- scenarios (SPEC §12) ---------------------------------------------
 
   def scenario(name) = Diaberry::SyntheticDay::SCENARIOS.fetch(name)
 
