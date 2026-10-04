@@ -88,7 +88,8 @@ only reads a Nightscout and never learns what is behind it, there is no tab.
   Docker's own script, on a Mac with Homebrew (OrbStack) — and if it is
   merely not running, starts it for you (colima, OrbStack or Docker
   Desktop, whichever this Mac has).
-- An existing Nightscout instance. Diaberry only ever **reads** from it.
+- A looping app that uploads to a Nightscout (Trio, Loop or AndroidAPS), **or** a
+  Nightscout instance you already run. Diaberry only ever **reads** from yours.
 
 ---
 
@@ -279,18 +280,12 @@ on, and readings arrive within a few minutes of your app sending them. There is
 no Nightscout in the picture at all. This is also the only mode that can share
 with anyone, because sharing needs data of Diaberry's own to serve.
 
-**AndroidAPS: the door is built, and not yet proven.** AAPS uploads over
-Nightscout's API v3 rather than the v1 one Trio and Loop use, and Diaberry now
-answers the whole of it. It is written from AAPS's own source and covered by
-tests, but **no Android phone has ever been pointed at it**, so the setup wizard
-still greys the AndroidAPS card and points you at Sidecar. If you want to try it
-anyway, finish setup in Sidecar, then go to **Profile → Where my data comes
-from** and press **Connect your AID app directly to Diaberry** — that puts you in
-Default mode and gives you the address and password. In AAPS go to **Config
-Builder → NSClient V3**, paste the address as the URL and the password as the
-token, and **turn Use WebSockets off** — Diaberry has no websocket channel, and
-with the setting on AAPS will not fall back to plain HTTP. Tell us how it goes;
-that is what turns the card back on.
+**AndroidAPS** uploads over Nightscout's API v3 rather than the v1 one Trio and
+Loop use, and Diaberry answers the whole of it, as AAPS's own source defines it
+(`lib/reference/BEACON-DATA.md` has the detail). In AAPS go to **Config Builder →
+NSClient V3**, paste the address as the URL and the password as the token, and
+**turn Use WebSockets off** — Diaberry has no websocket channel, and with the
+setting on AAPS will not fall back to plain HTTP.
 
 **Changed phones?** In **Profile → Where my data comes from → Manage**, *Set it
 up from another device* turns the address and the password into a QR code or a
@@ -491,7 +486,14 @@ neither the server nor the backups.
 Profile → **Export my data** has two downloads, and each asks for your passkey.
 
 - **Download CSV files** is a zip of spreadsheets for reading: readings,
-  treatments, insulin and carbs, for as far back as you pick.
+  treatments, insulin and carbs, for as far back as you pick. It holds
+  `readings.csv`, `treatments.csv`, `insulin.csv`, `carbs.csv` and a `README.txt`
+  that explains every column. `readings.csv` starts with
+  `date,time,glucose,unit,timezone` (the clock each reading's date and time are
+  written in), then `utc`, the exact instant; every other file ends the same way.
+  A label that begins with `=`, `+`, `-` or `@` is written with an apostrophe in
+  front so that a spreadsheet shows it and never runs it, and the pictures some
+  AID presets carry in their names are left out (the app keeps the name as sent).
 - **Download a full backup** is everything you wrote, set or logged, in one file
   called a `.berry`, always all of it: your readings, treatments and the loop's
   own numbers, your tags, questions, visits and reports, your Therapy sheets and
@@ -569,8 +571,9 @@ you ignored, your time zones, everything the app cached or queued, and the
 database snapshots and backup archives kept in `storage/snapshots` and in
 `storage/backups` (or wherever `BACKUP_DIR` points). It asks for the word
 `DELETE` and your passkey, it cannot be undone, and nothing on the server is
-kept back to undo it with, so download what you want first (Profile → Export my data; the dialog offers a full backup too, above the word you type). The app stays
-installed and takes this browser straight back to the sign-up. If a copy could
+kept back to undo it with, so download what you want first (Profile → Export my
+data; the dialog offers a full backup too, above the word you type). The app
+stays installed and takes this browser straight back to the sign-up. If a copy could
 not be removed, the screen after it says which.
 
 What it cannot reach is yours to delete:
@@ -597,16 +600,12 @@ says which channel you are on and when the app last changed, read from
 two local files — the app itself never checks anything over the network.
 If an update fails it says so there too, and that it will retry tonight.
 
-The five `diaberry-*` commands below are kept current by the same run.
-They live on the machine rather than in the app, and until this they
-stayed at whatever version installed them — so a machine set up a year
-ago kept a year-old updater, and an updater that predates a thing cannot
-report it. That is why About said *Stable version* on some edge machines:
-the helper was older than the channel it was being asked about. Each run
-now takes the helpers out of the container it just checked, replacing
-only the ones already installed and keeping the previous copy beside them
-as `.bak`. If the machine will not let it write there it says so and
-carries on updating.
+The five `diaberry-*` commands below are kept current by the same run. They
+live on the machine rather than in the app, and an updater that predates a
+feature cannot report it, so each run takes the helpers out of the container it
+just checked, replacing only the ones already installed and keeping the
+previous copy beside them as `.bak`. If the machine will not let it write there
+it says so and carries on updating.
 
 ```sh
 diaberry-update --status      # what happened last, and when it runs
@@ -645,6 +644,8 @@ than in a wrapper around the updater. The updater rebuilds the container
 from that line alone, so anything kept anywhere else is lost on the next
 update and on every rollback.
 
+### Commands for the operator
+
 A migration that adds something derived — a new number worked out from
 readings you already have — leaves the days before it holding a default,
 and they correct themselves the next time anything touches them. To stop
@@ -680,29 +681,7 @@ writing anything:
 bin/rails zones:verify
 ```
 
-On a healthy install it ends with *0 rows would move*. The update that
-brought the rule in re-filed one hour a year for the few places whose
-clocks go back at midnight (Santiago, Asunción, Beirut, Cairo, Tehran);
-for everyone else it moved nothing.
-
-The same update gave the CSV export a last column, `timezone`, naming the
-clock each reading's date and time are written in. It goes last, so a
-spreadsheet that reads the first four columns reads them as before.
-
-The CSV download has since become a zip: a `README.txt` and four spreadsheets,
-`readings.csv`, `treatments.csv`, `insulin.csv` and `carbs.csv`, so doses and
-meals can leave in a spreadsheet as well. `readings.csv` still starts with the
-five columns it always had (`date,time,glucose,unit,timezone`), so a sheet
-built on the old file keeps working; a sixth column, `utc`, the exact instant,
-comes after them, and every other file ends the same way. A label that begins
-with `=`, `+`, `-` or `@` is written with an apostrophe in front so that a
-spreadsheet shows it and never runs it, and the pictures some AID presets carry
-in their names are left out of the export (the app keeps the name as sent). The
-`README.txt` inside the zip explains every column.
-
-The JSON download is gone. Its place is the `.berry` file (see *Taking your data
-with you*), which holds all of what the JSON did and everything it left out. The
-CSV files are the way to read your readings, doses and meals in a spreadsheet.
+On a healthy install it ends with *0 rows would move*.
 
 ---
 
@@ -897,8 +876,8 @@ fifteen-point change stops being found at ninety days. A statistic nobody has
 measured against a known answer is a statistic nobody should act on.
 
 CI runs rubocop-rails-omakase, Brakeman, bundler-audit, importmap audit, the
-test suite and the system tests; the render and export budgets run nightly.
-Dependabot opens a pull request when a dependency has a known security
+test suite and the system tests; the render and export budgets run on every
+push to `edge` and `main`. Dependabot opens a pull request when a dependency has a known security
 advisory, not for every routine version bump. Let CI go green before you
 deploy.
 
