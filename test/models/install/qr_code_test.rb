@@ -30,6 +30,14 @@ class Install::QrCodeTest < ActiveSupport::TestCase
     assert_equal path.scan("M").length, path.scan("z").length
   end
 
+  test "a self-link is short enough for a scannable symbol" do
+    qr = Install::QrCode.for("https://diaberry.example/d/kq7fw2d3m2pabcde")
+
+    # A version-3 symbol is 29 modules plus the quiet zone; anything much
+    # larger stops reading at 150 px on a phone across a kitchen.
+    assert_operator qr.size, :<=, 41
+  end
+
   test "different URLs give different symbols" do
     one = Install::QrCode.new("https://one.example.org").path
     two = Install::QrCode.new("https://two.example.org").path

@@ -11,7 +11,6 @@ class ReportsController < ApplicationController
     @open = panel_open?
     @made = Report.newest_first.to_a
     @daily_allowed = daily_allowed?
-    render :index
   end
 
   def create

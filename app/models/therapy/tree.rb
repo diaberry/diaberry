@@ -82,8 +82,6 @@ module Therapy
     # The DSL. Every method here exists so a tree file reads like the phone's
     # Settings screen rather than like a data structure.
     class Builder
-      ROW_TYPES = %w[num bool enum boolnum sched range text hour].freeze
-
       def initialize(aid_app, title)
         @aid_app = aid_app
         @title = title
@@ -122,7 +120,7 @@ module Therapy
                                          placeholder: placeholder, rows: @rows.freeze)
       end
 
-      ROW_TYPES.each do |type|
+      Row::TYPES.each do |type|
         define_method(type) do |id, name, **attributes|
           @rows << Row.new(id: id, name: name, type: type, section: @section_id, **attributes)
         end

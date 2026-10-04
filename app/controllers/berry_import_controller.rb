@@ -146,5 +146,5 @@ class BerryImportController < ApplicationController
 
   # The summary the receipt shows, from what `create` kept.
   def staged_summary = (Berry::Summary.from_h(staged["summary"]) if staged)
-  helper_method :staged, :staged_summary
+  helper_method :staged_summary
 end

@@ -116,7 +116,10 @@
 
             <% if showing_setup && setup_view == "qr" %>
               <div class="stack share-panel__qr">
-                <% qr = Install::QrCode.for(Beacon::QrPayload.for_share(setup_link)) %>
+                <%# The code carries the self-link, not the address and password: the
+                    link is spent when opened (SPEC §3.16), so a photograph of the code
+                    is worth nothing minutes later, and it keeps the symbol small. %>
+                <% qr = Install::QrCode.for(setup_link) %>
                 <svg class="share-qr" width="150" height="150"
                      viewBox="0 0 <%= qr.size %> <%= qr.size %>" shape-rendering="crispEdges"
                      role="img" aria-label="A QR code that sets up <%= share.name %>">

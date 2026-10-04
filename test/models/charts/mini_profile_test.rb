@@ -47,10 +47,15 @@ class Charts::MiniProfileTest < ActiveSupport::TestCase
   end
 
   test "a lone reading is not a line" do
-    subject = profile([ [ 0, 120 ], [ 30, 50 ] ])
+    # Every other reading is drawn, so two readings leave one point.
+    assert_empty profile([ [ 0, 120 ], [ 30, 50 ] ]).segments
+  end
 
-    # each run has to hold at least two points to be drawn
-    subject.segments.each { assert_operator it.points.length, :>=, 2 }
+  test "a colour change on the last drawn reading still leaves every run a line" do
+    segments = profile([ [ 0, 120 ], [ 30, 120 ], [ 60, 50 ], [ 90, 50 ] ]).segments
+
+    assert_equal [ :in, :low ], segments.map(&:kind)
+    segments.each { assert_operator it.points.length, :>=, 2 }
   end
 
   test "very low and low both read as coral at this size" do

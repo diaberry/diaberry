@@ -29,7 +29,7 @@ module Therapy
       def lines? = lines.present?
       def reason? = reason.present?
       def origin? = kind == "origin"
-      # Only one of these open at a time, and opening any of them closes the
+      # The delete confirmation is open on this entry; opening it closes the
       # change sheet (§8.11.4).
       def confirming_delete? = editing == "delete"
     end

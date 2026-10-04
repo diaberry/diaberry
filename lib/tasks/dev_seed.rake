@@ -239,20 +239,24 @@ namespace :dev do
   # meta line has two numbers rather than "Day 1 of 14". The rest carry a
   # verdict already: the arithmetic is the job's, and a seed that had to wait
   # a fortnight for its own data would not be a seed.
-  SEEDED_VERDICTS = {
-    "working" => { text: "pre-bolusing 20 minutes at breakfast", window: "mornings",
-                   before: 71.0, since: 84.0, ahead: 99 },
-    "flat" => { text: "protein before carbs at lunch", window: "afternoons",
-                before: 76.0, since: 77.1, ahead: 55 },
-    "other" => { text: "a later dinner", window: "evenings",
-                 before: 78.0, since: 67.0, ahead: 2 },
-    # Both ends of the coin toss: one that leans hard and still cannot be
-    # proven at this length, and one that is a genuine 50/50.
-    "coin_toss" => { text: "lowering my overnight basal", window: "nights",
-                     before: 71.0, since: 79.0, ahead: 82, settles: 30 },
-    "unclear" => { text: "wearing the sensor on my arm", window: "all",
-                   before: 74.0, since: 79.0, reason: "sensor", coverage: 41 }
-  }.freeze
+  # A method rather than a constant: the browser tests load this file twice,
+  # and a constant would warn about being initialized again.
+  def seeded_verdicts
+    {
+      "working" => { text: "pre-bolusing 20 minutes at breakfast", window: "mornings",
+                     before: 71.0, since: 84.0, ahead: 99 },
+      "flat" => { text: "protein before carbs at lunch", window: "afternoons",
+                  before: 76.0, since: 77.1, ahead: 55 },
+      "other" => { text: "a later dinner", window: "evenings",
+                   before: 78.0, since: 67.0, ahead: 2 },
+      # Both ends of the coin toss: one that leans hard and still cannot be
+      # proven at this length, and one that is a genuine 50/50.
+      "coin_toss" => { text: "lowering my overnight basal", window: "nights",
+                       before: 71.0, since: 79.0, ahead: 82, settles: 30 },
+      "unclear" => { text: "wearing the sensor on my arm", window: "all",
+                     before: 74.0, since: 79.0, reason: "sensor", coverage: 41 }
+    }
+  end
 
   # With a scenario, one real run over the change the seed planted: nothing is
   # decided for it, so `ExperimentVerdictJob` produces a verdict from the data
@@ -271,13 +275,13 @@ namespace :dev do
                        note: "the afternoons were the worst part of the day",
                        window: "evenings", days: 14, started_on: today - 5, source: "manual")
 
-    SEEDED_VERDICTS.each_with_index do |(verdict, shape), i|
+    seeded_verdicts.each_with_index do |(verdict, shape), i|
       seed_decided_experiment(verdict, shape, started_on: today - 20 - (i * 3))
     end
 
     # One archived and one stopped, a month back, so the history has a row and
     # the "stopped early is not a result" rule has something to leave out.
-    seed_decided_experiment("working", SEEDED_VERDICTS["working"].merge(
+    seed_decided_experiment("working", seeded_verdicts["working"].merge(
                               text: "a walk after dinner", window: "evenings"),
                             started_on: today - 60, outcome: "archived")
     Experiment.create!(text: "weighing my breakfast carbs", window: "mornings", days: 14,
