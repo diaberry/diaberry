@@ -176,22 +176,28 @@ class ReadingADayTest < ApplicationSystemTestCase
   end
 
   # Sideways the same phone is 390px tall, and the chrome above the charts came
-  # to 295 of it. On a short viewport the charts lie down instead.
-  test "a short viewport gets squat charts and no berry" do
+  # to 295 of it. On a short viewport the insulin charts lie down instead; the
+  # glucose plot does not, because a squash turns its dots into ovals.
+  test "a short viewport lays the insulin charts down, keeps the glucose plot true, and drops the berry" do
     resize_to PHONE_SIDEWAYS
     visit day_path(@date)
 
     assert_no_selector ".app-header__mark", visible: true
 
-    ratio = page.evaluate_script(<<~JS)
+    shape = page.evaluate_script(<<~JS)
       (() => {
-        const plot = document.querySelector('.chart--glucose').getBoundingClientRect()
-        return plot.height / plot.width
+        const ratio = (selector) => {
+          const box = document.querySelector(selector).getBoundingClientRect()
+          return box.height / box.width
+        }
+        const dot = document.querySelector('.chart--glucose circle:not(.end-circle)').getBoundingClientRect()
+        return { glucose: ratio('.chart--glucose'), basal: ratio('.chart--basal'), dot: dot.width / dot.height }
       })()
     JS
 
-    # 0.18 laid down against the 0.22 the viewBox draws.
-    assert_operator ratio, :<=, 0.20, "a short viewport should lay the chart down"
+    assert_in_delta 0.22, shape["glucose"], 0.005, "the glucose plot keeps the proportions it is drawn in"
+    assert_in_delta 1.0, shape["dot"], 0.05, "a dot should be round"
+    assert_operator shape["basal"], :<=, 0.10, "a short viewport should lay the insulin charts down"
   end
 
   # The line is too short for all of it on a phone, and wrapping put the pen

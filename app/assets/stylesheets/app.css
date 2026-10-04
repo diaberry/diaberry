@@ -3202,11 +3202,11 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
   .day-charts__stack{gap:16px}
   .chart-block{gap:var(--space-1)}
   /* Sideways a phone is 844px wide, and a chart that keeps its proportions is
-     then 172px tall — three of them are two and a half screens of scrolling.
-     They lie down instead: the same drawing, squat, so the whole glucose plot
-     is on the first screen. Under a fifth of a squash, which the axis numbers
-     wear and the dots do not show. */
-  .day-charts .chart--glucose{aspect-ratio:1000/180}
+     then 172px tall — four of them are more than two screens of scrolling.
+     The three insulin charts lie down instead: the same drawing, squat. Their
+     bars and paths take the squash without showing it. The glucose plot is not
+     among them: it has round dots and numbers on it, and a fifth of a squash
+     made the dots ovals and the axis numbers squat. */
   .day-charts .chart--onboard{aspect-ratio:1000/84}
   .day-charts .chart--bolus{aspect-ratio:1000/100}
   .day-charts .chart--basal{aspect-ratio:1000/92}

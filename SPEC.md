@@ -1512,7 +1512,7 @@ Interactions: desktop ≥860px — per-chart hover tooltip + vertical guide (glu
 **How tall a chart is.** An SVG that keeps its viewBox proportions is as tall as the screen is wide, which on a narrow screen made the glucose plot 71px and the basal 35px — a day squeezed into a ribbon, with no room for a finger. So each plot carries `preserveAspectRatio="none"` and CSS gives it an `aspect-ratio` where the shape of the screen calls for one:
 
 - **Below 700px:** this tree is not shown. The phone draws its own charts at heights of their own (§8.3.7). These plots were stretched 2.2× tall there for a while, which squashed text, ovalled dots, forced the axis numbers off and made a line three times heavier where it ran flat; that is why the phone has its own drawing and not a squeezed copy.
-- **Shorter than 560px (a phone on its side, still 700px wide or more):** laid down instead — glucose 1000×180, on board 1000×84, bolus 1000×100, basal 1000×92 — so the whole glucose plot is on the first screen. The axis numbers stay; a fifth of a squash is something type can wear.
+- **Shorter than 560px (a phone on its side, still 700px wide or more):** the insulin charts are laid down — on board 1000×84, bolus 1000×100, basal 1000×92 — so less of the first screens goes on scrolling; bars and paths take a squash without showing it. The glucose plot keeps its drawn 1000×220: it carries round dots and the axis numbers, and the 1000×180 it was laid down to turned the dots into ovals and the numbers squat.
 - **Otherwise:** the viewBox decides, and `preserveAspectRatio` changes nothing.
 
 The report's charts are never restretched: a document is read at the width it prints at.
