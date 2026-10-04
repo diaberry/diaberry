@@ -1686,6 +1686,11 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .setup__note{color:var(--ink-500);text-wrap:pretty}
 
 .sharing-prompt{align-items:flex-start}
+/* "Manage where my data comes from" is the longest button on the page, and held
+   on one line it ran out of the card on a phone under 360px wide. */
+@media (max-width:359px){
+  .sharing-prompt .pill{white-space:normal;max-width:100%;text-align:center;justify-content:center}
+}
 /* The share panel scrolls both ways on a short viewport: flex-start plus an
    auto margin, rather than centring, so the close button is always reachable. */
 .dialog--share .dialog__wrap{align-items:flex-start}
@@ -1896,6 +1901,13 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   background:var(--tint-mint);border-color:var(--green-500);color:var(--green-700);
 }
 .source__line{align-items:center;gap:var(--space-3)}
+/* On a phone under 360px the name, a status line and the pill do not fit side
+   by side, and the pill ran out of the card: it takes the next line and keeps
+   the right edge. Wider screens keep the one line. */
+@media (max-width:359px){
+  .source__line{flex-wrap:wrap;row-gap:var(--space-2)}
+  .source__manage-toggle{margin-left:auto}
+}
 .source__name{font-size:var(--fs-16);color:var(--ink-800)}
 .source__icon{display:inline-flex;align-items:center;justify-content:center;flex:none}
 .source__icon--ok{color:var(--green-500)}

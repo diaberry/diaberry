@@ -691,6 +691,26 @@ class ManagingProfileTest < ApplicationSystemTestCase
     end
   end
 
+  # An iPhone on Display Zoom is 320px wide. The long button in the sharing
+  # prompt and the Manage pill beside a status line ran out of the card there.
+  # A Mac's Chrome will not go under 500px, so this only bites on CI.
+  test "the sharing prompt's button and the Manage pill stay inside the card at 320px" do
+    resize_to [ 320, 700 ]
+    visit profile_path
+    assert_selector ".sharing-prompt .pill"
+    assert_selector ".source__manage-toggle"
+
+    over = page.evaluate_script(<<~JS)
+      (() => {
+        const card = document.querySelector(".layout > .card").getBoundingClientRect()
+        return [ ".sharing-prompt .pill", ".source__manage-toggle" ].map((selector) =>
+          document.querySelector(selector).getBoundingClientRect().right - card.right)
+      })()
+    JS
+
+    assert_operator over.max, :<=, 0.5, "a button runs #{over.max}px past the card"
+  end
+
   # The rotate button was `confirm-twice` on a bare glyph: that controller
   # writes its question into a label target, a glyph declares none, so the first
   # press armed the row and said nothing at all (user report: "why i have to click on
