@@ -94,7 +94,7 @@ class SwipingAPageTest < ApplicationSystemTestCase
     visit diary_path
     label = period_label
 
-    swipe_across ".calendar-phone__grid", from: 0.4, to: 0.52, pause: 0.005
+    swipe_across ".calendar-phone__grid", from: 0.4, to: 0.52, tick: 0.005
 
     assert_no_selector ".period__label", text: label
   end
@@ -300,24 +300,35 @@ class SwipingAPageTest < ApplicationSystemTestCase
   end
 
   # Along the middle of an element, from one share of its width to another.
-  def swipe_across(selector, from:, to:, pause: 0)
+  def swipe_across(selector, from:, to:, pause: 0, tick: nil)
     box = rect_of(find(selector, match: :first))
     y = box[:y] + [ box[:height] / 2, 40 ].min
-    swipe from: [ box[:x] + box[:width] * from, y ], to: [ box[:x] + box[:width] * to, y ], pause: pause
+    swipe from: [ box[:x] + box[:width] * from, y ], to: [ box[:x] + box[:width] * to, y ],
+          pause: pause, tick: tick
   end
 
-  def swipe(from:, to:, steps: 10, pause: 0)
-    touch "touchStart", from
+  # `pause` is real time between touches, which is how a slow drag is made: it
+  # stays slow however fast the machine is. `tick` is the opposite, for a flick.
+  # A flick is judged on the speed of the finger, and a loaded runner takes tens
+  # of milliseconds to deliver each touch, which made a quick swipe slow. So each
+  # touch is stamped with the time it would have had, `tick` seconds after the
+  # last, and the page reads that and not the clock.
+  def swipe(from:, to:, steps: 10, pause: 0, tick: nil)
+    began = Time.now.to_f
+    touch "touchStart", from, at: tick && began
     steps.times do |step|
       share = (step + 1) / steps.to_f
-      touch "touchMove", [ from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share ]
+      touch "touchMove", [ from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share ],
+            at: tick && began + tick * (step + 1)
       sleep pause
     end
-    touch "touchEnd"
+    touch "touchEnd", at: tick && began + tick * (steps + 1)
   end
 
-  def touch(type, point = nil)
+  def touch(type, point = nil, at: nil)
     points = point ? [ { x: point[0], y: point[1] } ] : []
-    cdp "Input.dispatchTouchEvent", type: type, touchPoints: points
+    params = { type: type, touchPoints: points }
+    params[:timestamp] = at if at
+    cdp "Input.dispatchTouchEvent", **params
   end
 end
