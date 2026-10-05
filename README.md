@@ -441,9 +441,8 @@ problem, see [`SECURITY.md`](SECURITY.md).
 
 ## Developing
 
-Diaberry is plain Rails 8 with SQLite, Hotwire and server-rendered SVG charts, and
-makes no network requests of its own beyond your Nightscout. You never need a real
-Nightscout, a phone or real data to work on it:
+You never need a real Nightscout, a phone or real data to work on Diaberry. The
+stack is listed at the end of this page.
 
 ```sh
 bin/setup
@@ -467,3 +466,24 @@ is in [`LICENSE`](LICENSE), and the notice for the vendored Figtree font is in
 How to set up, test and send a change is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 Security problems go through the private route described in
 [`SECURITY.md`](SECURITY.md), not through public issues.
+
+## Tech stack
+
+Diaberry is a small, plain Rails app, on purpose.
+
+- **Language and framework:** Ruby 3.4 on Rails 8.1, using the standard Rails
+  parts. The only extras are passkeys, QR codes, zip files and image resizing.
+- **Data:** SQLite, one database file that is easy to back up. Background jobs
+  and caching use Rails' own Solid Queue and Solid Cache, so there is no Redis and
+  no separate database server.
+- **What you see:** Hotwire (Turbo and Stimulus), with no Node and no JavaScript
+  build step. Charts are drawn on the server as SVG. The Figtree font ships with
+  the app, so nothing loads from other websites.
+- **Signing in:** WebAuthn passkeys.
+- **Encryption:** Rails' Active Record Encryption for sensitive fields, and
+  [age](https://github.com/FiloSottile/age) for backups.
+- **Running it:** one Docker container, with Puma behind Thruster. The installer
+  sets up automatic updates and nightly backups.
+- **Quality:** Minitest, plus browser tests that drive a real browser and real
+  passkey sign-ins. CI runs RuboCop, Brakeman, bundler-audit, importmap audit,
+  ShellCheck and both test suites on every pull request.
