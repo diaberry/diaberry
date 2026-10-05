@@ -5,6 +5,7 @@ detail, for when you need it.
 
 | Page | What is in it |
 |---|---|
+| [What Diaberry shows you, in detail](features.md) | Every screen, the careful version: what Patterns and experiments say and do not say, your loop's own numbers, and the Therapy sheet. |
 | [Setting up and signing in](signing-in.md) | The first-run wizard, passkeys, a second passkey, and getting back in when every passkey is gone. |
 | [Where the data comes from](data-sources.md) | Default and Sidecar in full: switching between them, what turning Nightscout off turns off, and how Sidecar polls. |
 | [Sharing](sharing.md) | Follower links for people and devices, what a share can and cannot do, reachability, and what a reverse proxy sees. |

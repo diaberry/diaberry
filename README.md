@@ -5,112 +5,121 @@
 <h1 align="center">Diaberry</h1>
 
 <p align="center">
-  <b>A self-hosted diabetes diary for people who use a looping app.</b><br>
-  Your readings, your patterns and your reports, on your own server and nowhere else.
+  <b>Your loop does the work.<br>Diaberry helps you understand it.</b>
 </p>
 
 <p align="center">
-  <a href="#install">Install</a> ·
+  A calm diary for every day, patterns that tell you what to try next, and a<br>
+  summary to walk into every appointment with. Built from the numbers your loop<br>
+  already records, and kept on a server that is yours alone.
+</p>
+
+<p align="center">
   <a href="#what-you-get">What you get</a> ·
-  <a href="#security-in-short">Security</a> ·
+  <a href="#get-started">Get started</a> ·
+  <a href="#yours-and-only-yours">Privacy</a> ·
   <a href="docs/guide/README.md">Documentation</a> ·
   <a href="#license">License</a>
 </p>
 
-![A day in Diaberry: glucose, insulin and carbs on board, and basal rate on one time axis, with the day's numbers beside it](docs/guide/img/day.png)
+![Three months of days in Diaberry. Each tile shows how much of that day was in range, and the tags you gave it](docs/guide/img/diary.png)
 
 <sub>Every screenshot in this README is made from synthetic data.</sub>
 
-Diaberry takes what your looping app already records and turns it into a diary
-you can read at a glance, a set of patterns worth noticing, and clinic-grade
-reports. Trio, Loop and AndroidAPS upload straight to it, the way they would to a
-Nightscout, and the apps your family use to follow you read from it the same way.
-If you already run a Nightscout, Diaberry can read that instead and never write
-to it.
+Looping takes most of the work out of diabetes. What it leaves behind is a
+mountain of numbers nobody asked for, and the question underneath them: *why was
+today like that?*
 
-It is built for **exactly one person on exactly one machine**. There is no
-sign-up for a second account, no multi-tenancy, and nothing leaves your server.
+Diaberry answers it. It reads what your loop records and turns it into something
+you can take in at a glance, even on the days you would rather not think about
+diabetes at all.
+
+- **Read your days in seconds.** Every day is a tile: how much of it went well,
+  and what happened.
+- **Know what to try next.** Diaberry finds the patterns, then tells you honestly
+  whether a change worked.
+- **Walk in prepared.** Your questions, their answers and a clinic summary, all in
+  one place.
+
+It is built for **one person on one machine**: yours. No second account, nobody
+else's data, and nothing leaves your server unless you hand someone a link.
 
 ---
 
 ## What you get
 
-### A diary you can read at a glance
+### Every day, at a glance
 
-![The diary: three months of days, each with its time in range and the tags you put on it](docs/guide/img/diary.png)
+Every day is a tile: how much of it you spent in range, and the tags you gave it,
+like Sick, Stress or Alcohol. Three months fit on one screen, so the rough weeks
+stand out before you have read a single number. Tap any day to open it.
 
-Every day is a cell: time in range, a coloured bar, the tags you put on it. Tap a
-day to read it hour by hour, as in the picture at the top. Glucose is stored in
-mg/dL and shown in whichever unit you read.
+### Tap a day. See what really happened.
 
-### Patterns that are worth opening
+![A day in Diaberry: glucose, insulin and carbs on board, and basal rate on one time axis, with the day's numbers beside it](docs/guide/img/day.png)
 
-![The Patterns tab: how the period compares with the one before, what stands out, and what you are testing](docs/guide/img/patterns.png)
+Glucose, insulin, carbs and basal share one timeline. Underneath sit your loop's
+own numbers: the insulin it was holding, the carbs it expected. Every temp target
+or override shows up as a pill on the day, so a flat afternoon stops being a
+coincidence and becomes something you did.
 
-The card at the top says whether the period went better, worse or much the same
-than the one before it, in one word and three numbers. Under it are up to three
-things that stand out, and every one of them opens: the days it was counted from,
-each with that day's trace and the moment that mattered marked on it, and a grey
-line saying how many days it *doesn't* describe. Nothing is a score and nothing
-grades you. A rule says the moment, the count, and the one thing in front of it
-that you could change. When it cannot find such a thing it says how often the
-pattern did not happen instead of inventing a cause.
+<sub>Insulin and carbs on board are what your loop reported at the time. They
+describe a day you have already had, and they are not a dose.</sub>
 
-You can also start an **experiment**: one deliberate change, a part of the day,
-and a fixed number of days. When the run ends Diaberry compares it against the
-same number of days before it started, and it will tell you that a fortnight
-could not tell your change from an ordinary swing, because two weeks of nights
-usually cannot. A verdict says the two percentages, how much of the spread lay on
-each side of zero, and what run length would settle it. It is not a p-value and
-it is not advice; it is arithmetic you can check, and the days are all still
-there to look at.
+### Patterns that tell you what to try
 
-### Your loop's own numbers
+![The Patterns tab: how the month compares with the one before, what stands out, an experiment that worked and one still running](docs/guide/img/patterns.png)
 
-The on-board numbers are your loop's own: the figures Trio, AAPS, iAPS or Loop
-uploaded to Nightscout and dosed on at the time, not something Diaberry works out
-for itself. So they are the numbers your pump app showed you, including the ones
-below zero: an hour where your loop held insulin back reads as a debt, and where
-it was switched off or your phone was out of range the line simply stops rather
-than pretending. If you inject rather than loop, there is nothing to draw, and
-the chart is not there at all.
+Diaberry looks across your days and tells you what stands out: the nights you
+went low, the weekday that always runs high, the mornings that climb. Every one
+opens to the exact days behind it. Nothing is a score, and nothing grades you.
 
-They describe a day you have already had, and they are not a dose. Your pump or
-loop is the only thing that knows what is in you now.
+Then try something. Choose one change, a part of the day and a number of days, and
+Diaberry leaves it alone. When the run ends it tells you plainly what happened: it
+worked, it made no difference, or it went the other way. It shows its arithmetic,
+so you can check it. It is not advice, and it never pretends a fortnight proves
+more than it does.
 
-Under the day's glucose plot sits a thin row of dashed pills: every time you told
-your loop to behave differently (a temporary target, an override or a preset, a
-profile switch), spanning the hours it was running. Hover one and it says what it
-was and what it changed. It needs nothing from you, and this is what turns a flat
-afternoon from a coincidence into something you did.
-
-If you log carbohydrates, Diaberry counts them: grams a day in the right rail,
-and a chart of insulin and carbs still on board beside your day. It turns itself
-on when it sees carbs in your last fortnight, and Profile → Carbohydrates settles
-it either way for good.
-
-### Therapy: what you changed, and when
+### Remember what you changed
 
 ![The Therapy tab: the settings your loop runs on, and a timeline of every change you made to them](docs/guide/img/therapy.png)
 
-The Therapy tab is your loop app's own settings tree (Trio's, Loop's or
-AndroidAPS's), laid out and spelled the way the phone in your hand spells it, and
-you keep it by hand. Diaberry cannot read your phone, and it never fills the
-sheet in from anything your loop uploads. **Nothing on this page syncs, in either
-direction, ever.** What the sheet is for is the timeline under it: tap a row,
-change the value, say why in one line, save. Months later, when a fortnight went
-unusually well, that timeline is what tells you what you changed before it.
+The Therapy tab is your loop app's own settings, laid out the way the phone in
+your hand lays them out, and kept by hand. Change a setting, say why in one line,
+and Diaberry adds it to a timeline. Months later, when a fortnight goes unusually
+well, you will know what you changed before it.
 
-### Appointments and reports
+Nothing here syncs, in either direction, ever. Diaberry cannot read your phone,
+and it never pretends to.
+
+### Walk into every appointment prepared
+
+![The Appointments tab: questions to ask, what they told me, and the last visit kept](docs/guide/img/appointments.png)
+
+Diabetes appointments are short, and often months apart. The question you meant
+to ask is gone by the time you sit down, and so is half of what you were told.
+Appointments gives both a home.
+
+- **Keep a list as you think of it.** "Why do I climb after breakfast?" goes on
+  the list the moment it crosses your mind, or in one tap straight from a pattern.
+- **Write down what they said.** Right after the visit, while it is fresh: what
+  changed, what to try.
+- **Put their advice to the test.** One tap turns "bolus 15 minutes earlier" into
+  an experiment, with an honest answer before your next visit.
+- **Keep the visit.** The numbers are frozen as you brought them, with your
+  questions and their answers, so next time you can see what you agreed and how
+  you were doing then.
+
+### A clinic summary, ready to print
 
 ![A clinic summary report: your details, time in ranges and glucose metrics](docs/guide/img/report.png)
 
-**Appointments** keep a list of what you want to ask, and an archive of past
-visits with the numbers frozen as you brought them. **Reports** are a clinic
-summary or your full record, printed straight from the browser. The print
-stylesheet *is* the PDF.
+Choose **For my clinic** and Diaberry makes the report your care team actually
+uses: your details up front, only the graphs clinicians ask for, and your
+questions from Appointments, with a tick box beside each. Print it, or save it as
+a PDF. Want everything? **For me** adds every chart, and each day on its own page.
 
-### On your phone
+### In your pocket
 
 <p align="center">
   <img src="docs/guide/img/phone-day.png" width="280" alt="A day on a phone: glucose, on-board and basal charts stacked">
@@ -118,14 +127,36 @@ stylesheet *is* the PDF.
   <img src="docs/guide/img/phone-diary.png" width="280" alt="The diary on a phone: a week per row, and the chosen day's summary below">
 </p>
 
-Every screen works on a phone, and Diaberry installs as a PWA.
+Every screen works on a phone, and Diaberry installs like an app. Read your
+glucose in mmol/L or mg/dL, whichever you think in.
+
+The careful version of all of this, including what each screen deliberately does
+not say, is in [What Diaberry shows you, in detail](docs/guide/features.md).
 
 ---
 
-## How the data gets in
+## Yours, and only yours
 
-Diaberry can get your readings two ways, and you can switch between them at any
-time.
+Your diabetes data is some of the most personal data there is. Diaberry runs on a
+server you control, and nothing leaves it: no analytics, no tracking, no
+telemetry. You sign in with a passkey, so there is no password to steal. And when
+someone you trust needs to see your numbers, you hand them a link, and you can
+turn it off in one tap.
+
+## Works with the loop you already use
+
+Trio, Loop and AndroidAPS upload straight to Diaberry, the way they would to a
+Nightscout. The apps your family use to follow you read from it the same way.
+Already run a Nightscout? Keep it. Diaberry can read it, and it never writes to
+it.
+
+Diaberry speaks Nightscout's language on both sides, so the apps you already use
+know how to talk to it. But it is not Nightscout and it is not a fork of it. It
+is a new app, written from scratch.
+
+### Two ways in
+
+You can switch between them at any time.
 
 | | **Default** (the one to want) | **Sidecar** |
 |---|---|---|
@@ -148,7 +179,9 @@ More: [Where the data comes from](docs/guide/data-sources.md).
 
 ---
 
-## Requirements
+## Get started
+
+### Requirements
 
 - A small VPS or home server. 512 MB of RAM is enough. A Mac works too.
 - A domain name pointing at it, **or** Tailscale, or neither, on localhost.
@@ -158,7 +191,7 @@ More: [Where the data comes from](docs/guide/data-sources.md).
 - A looping app that uploads to a Nightscout (Trio, Loop or AndroidAPS), **or** a
   Nightscout instance you already run. Diaberry only ever **reads** from yours.
 
-## Install
+### Install
 
 One command, two questions, about a minute:
 
@@ -355,8 +388,9 @@ problem, see [`SECURITY.md`](SECURITY.md).
 
 ## Documentation
 
-- [The Diaberry guide](docs/guide/README.md): setting up, data sources, sharing,
-  backups, updating, other ways to install, security, and the maintainer's guide.
+- [The Diaberry guide](docs/guide/README.md): every screen in detail, setting up, data
+  sources, sharing, backups, updating, other ways to install, security, and the
+  maintainer's guide.
 - [`SPEC.md`](SPEC.md): the app's specification, with schema, glucose math,
   security model and per-screen behaviour.
 - [`lib/reference/NIGHTSCOUT-DATA.md`](lib/reference/NIGHTSCOUT-DATA.md) and

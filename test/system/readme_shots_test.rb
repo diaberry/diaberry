@@ -16,29 +16,36 @@ class ReadmeShotsTest < ApplicationSystemTestCase
   end
 
   OUT = Pathname(ENV.fetch("SHOTS_DIR") { Rails.root.join("docs/guide/img").to_s })
+  WIDTH = 1360
 
   test "take the pictures the README shows" do
     OUT.mkpath
     seed_a_diary
     already_on_a_phone(@user)
     sign_in_through_recovery(@user)
-    yesterday = Current.today - 1
+    day = a_day_worth_showing
     report = Report.create!(title: "Clinic visit summary", preset: "clinic",
                             sections: Report::PRESETS["clinic"],
                             period_start: Current.today - 89, period_end: Current.today)
+    # Patterns is shown by what an experiment is worth: the answer that came
+    # back and a run still in progress. The other verdicts are real, and in the
+    # app, but they are not what a first look at the tab is for.
+    Experiment.where(verdict: %w[unclear coin_toss other flat]).delete_all
 
     on_a_desktop do
       # Patterns first: opening it is what clears the "experiments have
       # answers" banner from the pages after it.
-      shoot "patterns", patterns_path, wait: ".tabs", height: 955
-      shoot "diary", diary_path(length: 90), wait: ".tabs", height: 900
-      shoot "day", day_path(yesterday.iso8601), wait: ".tabs", height: 850
-      shoot "therapy", therapy_path, wait: ".tabs", height: 990
-      shoot "report", report_path(report), wait: ".report__head", height: 925
+      shoot "patterns", patterns_path(length: 30), wait: ".tabs", height: 1100
+      shoot "diary", diary_path(length: 90), wait: ".tabs", height: 735
+      shoot "day", day_path(day.iso8601), wait: ".tabs", height: 820
+      shoot "therapy", therapy_path, wait: ".tabs", height: 900
+      prepare_the_appointment_desk
+      snap "appointments", height: 900
+      shoot "report", report_path(report), wait: ".report__head", height: 880
     end
 
     on_a_phone do
-      shoot "phone-day", day_path(yesterday.iso8601), wait: ".day-phone"
+      shoot "phone-day", day_path(day.iso8601), wait: ".day-phone"
       shoot "phone-diary", diary_path, wait: "body"
     end
   end
@@ -56,12 +63,50 @@ class ReadmeShotsTest < ApplicationSystemTestCase
     Current.user = @user
   end
 
-  # `height:` is where the picture ends, picked so it does not cut a chart or a
-  # row in half.
+  # A recent day that is not "Yesterday" (which the pages spell as a word
+  # rather than a date), that the loop ran most of, that the sensor wore all
+  # through and that carries no tag: about 85% in range, so there is a meal or
+  # two to read and a reason to look.
+  def a_day_worth_showing
+    DayStat.where(day: (Current.today - 14)..(Current.today - 2)).where("auto_pct >= 75")
+           .where.not(day: DayTag.select(:day)).order(sensor_pct: :desc).first(4)
+           .min_by { (it.pct_target - 85).abs }.day
+  end
+
+  # A visit from a while back, kept the ordinary way, and the next one half
+  # written: questions on the list and what they said typed in but not kept.
+  def prepare_the_appointment_desk
+    visit appointment_desk_path
+    ask "Is my breakfast carb ratio too weak?"
+    fill_in "agreed_text", with: "Raise the breakfast carb ratio from 11 to 9. Look again in three months."
+    click_on "Keep this visit"
+    assert_text "Kept."
+    Appointment.last.update_columns(visited_on: Current.today - 84)
+
+    visit appointment_desk_path
+    ask "Why do I climb after breakfast, even when I bolus early?"
+    ask "Two lows between 3 and 5 am. Is it the overnight basal?"
+    ask "Can my loop aim lower before exercise?"
+    fill_in "agreed_text", with: "Bolus 15 minutes before breakfast. Look at the overnight basal at the next visit."
+    assert_selector "button, a, input[type=submit]", text: "Test what they told me"
+  end
+
+  def ask(text)
+    within(".questions__add") { fill_in "question[text]", with: text }
+    click_on "Add"
+    assert_selector ".ask-row__text", text: text
+  end
+
   def shoot(name, path, wait:, height: nil)
-    set_device_metrics(**@metrics, height: height) if height
     visit path
     assert_selector wait
+    snap name, height: height
+  end
+
+  # `height:` is where the picture ends, picked so it does not cut a chart or a
+  # row in half.
+  def snap(name, height: nil)
+    set_device_metrics(**@metrics, height: height) if height
     sleep 1.5 # the page's entrance animation
     page.save_screenshot(OUT.join("#{name}.png").to_s)
     puts "  #{name}.png"
@@ -69,7 +114,7 @@ class ReadmeShotsTest < ApplicationSystemTestCase
 
   def on_a_desktop
     resize_to DESKTOP
-    @metrics = { width: DESKTOP[0], height: DESKTOP[1], mobile: false, scale: 2 }
+    @metrics = { width: WIDTH, height: DESKTOP[1], mobile: false, scale: 2 }
     set_device_metrics(**@metrics)
     yield
   end
