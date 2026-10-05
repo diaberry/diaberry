@@ -2,7 +2,7 @@ require "test_helper"
 
 # The sync cadence is written down in several places — the two schedule
 # entries, the two job semaphores, the sentence on the Profile screen, and the
-# prose in SPEC and README. The first four can be held together here, the way
+# prose in SPEC, the README and the guide. The first four can be held together here, the way
 # the token bundle is (AGENTS.md); prose is left to review.
 class RecurringScheduleTest < ActiveSupport::TestCase
   POLL = 5      # minutes between fast polls

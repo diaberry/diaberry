@@ -30,4 +30,4 @@ Out of scope: vulnerabilities in Nightscout, Trio, Loop, AndroidAPS, Tailscale o
 
 ## What Diaberry does and does not protect
 
-The README section **"Security: what is actually true"** describes exactly what is encrypted, what is not, and why. Please read it first: some limits are deliberate and documented, for example that glucose readings are not column-encrypted. A report that shows the documentation is wrong, or that a documented protection does not hold, is exactly what this policy is for.
+The guide page [**"Security: what is actually true"**](docs/guide/security.md) describes exactly what is encrypted, what is not, and why. Please read it first: some limits are deliberate and documented, for example that glucose readings are not column-encrypted. A report that shows the documentation is wrong, or that a documented protection does not hold, is exactly what this policy is for.

@@ -10,7 +10,7 @@ module Account
   #
   # Found by name in those two directories and nowhere else: regular files
   # only, no recursion, and nothing reached through a symlink. What a person
-  # copied off the server is theirs to delete, and the README says so.
+  # copied off the server is theirs to delete, and the backups guide says so.
   class Copies
     SNAPSHOTS = %w[*.sqlite3].freeze
     ARCHIVES = %w[diaberry-*.tar.age diaberry-*.tar].freeze
