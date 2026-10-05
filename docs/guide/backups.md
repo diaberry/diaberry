@@ -1,0 +1,166 @@
+# Backups, export and moving house
+
+[Back to the README](../../README.md)
+
+Everything lives in one place: the `diaberry_storage` volume. The
+database, the uploaded avatar, and the backups themselves.
+
+The installer sets up a nightly backup timer. What it needs from you is
+one interactive run, once:
+
+```sh
+diaberry-backup
+```
+
+The first run generates an encryption keypair and prints the **recovery
+key a single time**. Save it in your password manager; it is not stored
+on the server, and no backup can ever be opened without it. From then on
+the nightly timer takes a consistent SQLite snapshot (safe while the app
+is running), tars it with the uploaded files, encrypts it, and keeps 30
+days.
+
+**Without a key the backup refuses to run.** A backup script whose
+failure mode is a silent, readable copy of your entire medical history is
+not one worth having. If you genuinely want a plaintext archive,
+`BACKUP_ALLOW_PLAINTEXT=1` on the underlying `bin/backup` says so out
+loud:
+
+```sh
+docker exec -e BACKUP_ALLOW_PLAINTEXT=1 diaberry bin/backup
+```
+
+The archives land inside the volume, on the same disk as the database.
+Copying them off the box is the half that makes them a backup (rclone,
+scp or restic). They are encrypted, so wherever they land is fine:
+
+```sh
+docker cp diaberry:/rails/storage/backups ./diaberry-backups
+```
+
+## Restoring
+
+Put the recovery key you saved into a file first: one
+`AGE-SECRET-KEY-…` line, here called `~/diaberry-backup.key`. Then stop
+the app, run the restore against the volume, and start it again:
+
+```sh
+docker stop diaberry
+docker run --rm \
+  -v diaberry_storage:/rails/storage \
+  -v ~/diaberry-backup.key:/tmp/backup.key:ro \
+  -e BACKUP_IDENTITY=/tmp/backup.key \
+  --entrypoint bin/restore \
+  ghcr.io/diaberry/diaberry:stable storage/backups/diaberry-2026-08-21.tar.age
+docker start diaberry
+```
+
+The archive does **not** contain your `SECRET_KEY_BASE`. Without that secret
+the restored database is unreadable: your name, date of birth and Nightscout
+secret stay encrypted. Keep it, and the age private key, somewhere that is
+neither the server nor the backups.
+
+## Taking your data with you
+
+Profile → **Export my data** has two downloads, and each asks for your passkey.
+
+- **Download CSV files** is a zip of spreadsheets for reading: readings,
+  treatments, insulin and carbs, for as far back as you pick. It holds
+  `readings.csv`, `treatments.csv`, `insulin.csv`, `carbs.csv` and a `README.txt`
+  that explains every column. `readings.csv` starts with
+  `date,time,glucose,unit,timezone` (the clock each reading's date and time are
+  written in), then `utc`, the exact instant; every other file ends the same way.
+  A label that begins with `=`, `+`, `-` or `@` is written with an apostrophe in
+  front so that a spreadsheet shows it and never runs it, and the pictures some
+  AID presets carry in their names are left out (the app keeps the name as sent).
+- **Download a full backup** is everything you wrote, set or logged, in one file
+  called a `.berry`, always all of it: your readings, treatments and the loop's
+  own numbers, your tags, questions, visits and reports, your Therapy sheets and
+  their history, your experiments, the patterns you ignored, your time zones,
+  your details and your photo. It is what a whole diary is made of, to bring to
+  a new Diaberry.
+
+A `.berry` is plain text under a gzip. `gunzip -c diaberry-2026-09-30.berry |
+head` shows it, one JSON record a line, and SPEC §8.12 writes the format down.
+The button calls it a backup because that is what it is to you: the file to
+keep so you can get everything back. It is not the same thing as the nightly
+backups this server makes (the first half of this page), which are a copy of the disk that only
+opens with this server's secret key. A `.berry` can be opened by anyone who has
+it, on any server. **Keep it as you would keep your data**, because that is what
+it is.
+
+It leaves out the keys on purpose: your passkeys, follower links (and what you
+named them), the upload password, which AID app you use, and the Nightscout
+address and secret. After moving to a new server you pick your app and connect
+again, point Trio, Loop or AndroidAPS and any follower apps at the new address,
+and make follower links again.
+
+## Moving house
+
+To move a diary to a new server, or from your own Diaberry to a hosted one (or
+back):
+
+1. On the old Diaberry, Profile → Export my data → **Download a full backup**.
+   Keep the file somewhere safe: anyone who holds it can read your diary.
+2. Set up the new Diaberry and open its sign-up link. On the first screen choose
+   **Import from backup** and pick the file. It is read before anything is kept,
+   and you are shown what is in it: whose it is, the days its readings cover, and
+   how many readings, visits, reports and experiments.
+3. The sign-up leaves out what the file already answers (your name, dates,
+   units, range and time zone) and the history. It still asks which app you use
+   and how it connects, because those belong to the new server and not to the
+   file, and it makes a new passkey.
+4. The last screen shows the history coming across. Five years of data takes
+   about a minute and a half.
+5. Point Trio, Loop or AndroidAPS at the new address, and make follower links
+   again. Neither is in the file.
+
+A Diaberry you already use can take a backup too: **Profile → Import from
+backup**. It replaces your details, photo, tags, questions, visits, reports,
+experiments, ignored patterns, time zones and Therapy sheets with the backup's.
+Because that is a lot to replace, it reads the file first, tells you what is in
+it, and asks you to type `REPLACE` and confirm with your device before it does
+anything.
+
+**No reading, treatment or loop number is ever deleted by an import.** The
+backup's are added beside what is already there, and anything the server already
+had keeps its place, so data that arrived before the import is neither lost nor
+doubled. If an import stops halfway, it can be run again and finishes.
+
+**A large backup needs room to travel.** A five-year backup is about 30 MB, and
+it is read whole, so the connection has to stay open while it is sent and
+checked. The Docker image allows ten minutes for that. Behind your own proxy or
+without Docker, see the timeouts in [Other ways to install](other-installs.md#without-docker).
+
+For the operator, over SSH (prefix with `docker exec diaberry` in a container):
+
+- `bin/rails berry:check FILE=diaberry-2026-09-30.berry` says what is in a file
+  and whether Diaberry would take it, and changes nothing. It is how to tell that
+  a file survived the download.
+- `bin/rails berry:restore FILE=…` takes a file into the account there is, which
+  has to exist first (finish the setup, then restore; in production add
+  `CONFIRM=1`, because it replaces what you wrote).
+
+## When you delete your account
+
+Profile → **Delete your account** puts the server back to a fresh install, and
+the copies of your data that sit in its volume go with it: every reading and
+treatment, your Therapy sheet and its history, your experiments, the patterns
+you ignored, your time zones, everything the app cached or queued, and the
+database snapshots and backup archives kept in `storage/snapshots` and in
+`storage/backups` (or wherever `BACKUP_DIR` points). It asks for the word
+`DELETE` and your passkey, it cannot be undone, and nothing on the server is
+kept back to undo it with, so download what you want first (Profile → Export my
+data; the dialog offers a full backup too, above the word you type). The app
+stays installed and takes this browser straight back to the sign-up. If a copy could
+not be removed, the screen after it says which.
+
+What it cannot reach is yours to delete:
+
+- **Backups you copied off the server.** Whatever `docker cp`, rclone, scp or
+  restic put somewhere else is outside the container. They are encrypted, and
+  they are still your whole history.
+- **The host's own disk.** A snapshot of the machine or of its volume, taken by
+  your provider or your backup software, is not something Diaberry can see.
+- **Logs.** `docker logs diaberry` is kept by Docker on the host, not in the
+  volume. It lists each request with its date and address; what you typed is
+  filtered out, but the lines are not erased.

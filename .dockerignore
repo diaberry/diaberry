@@ -43,6 +43,7 @@
 /SPEC.md
 /AGENTS.md
 /lib/reference
+/docs
 
 # Tests never run in production; keep them out of the image (they stay in the repo and CI).
 /test

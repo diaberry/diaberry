@@ -1,0 +1,124 @@
+# Updating and everyday operation
+
+[Back to the README](../../README.md)
+
+## Updating
+
+Installs made by the install script update themselves: a daily timer
+pulls the release channel, and on a new version takes a consistent
+pre-update snapshot **first** (no snapshot, no update), then swaps the
+container, waits for it to answer, and puts the old version back by
+itself if the new one does not. You do nothing, and Profile → About
+says which channel you are on and when the app last changed, read from
+two local files. The app itself never checks anything over the network.
+If an update fails it says so there too, and that it will retry tonight.
+
+The five `diaberry-*` commands below are kept current by the same run. They
+live on the machine rather than in the app, and an updater that predates a
+feature cannot report it, so each run takes the helpers out of the container it
+just checked, replacing only the ones already installed and keeping the
+previous copy beside them as `.bak`. If the machine will not let it write there
+it says so and carries on updating.
+
+```sh
+diaberry-update --status      # what happened last, and when it runs
+diaberry-update               # check and apply right now
+diaberry-update --off         # opt out of automatic updates (--on undoes it)
+diaberry-update --rollback    # yesterday's version and data, after a confirm
+diaberry-update --channel     # stable (the default) or edge
+```
+
+`stable` means releases judged safe to apply unattended; `edge` is every
+green commit, the maintainer's own channel (see [Releasing](maintainers.md#releasing)). Migrations
+run on boot. There is no update button in the app, on purpose.
+
+### Two ways to end up with an install that looks fine and is not
+
+**Let the installer make the install.** On Linux it needs root (it says
+so and stops otherwise) because the config, the helpers and the timers
+go in places a user cannot write. A container started by hand, or by a
+deploy script of your own, skips all three: no `diaberry-*` commands, no
+daily timer, and nothing writing the status file the app reads. It runs,
+it serves, it updates when you remember to. Nothing warns you, and
+Profile → About goes on reporting whatever the last thing to write that
+file said (which, if nothing ever did, is a version and a channel that
+were true once).
+
+**Run the installed `diaberry-update`, never a copy in a checkout.** The
+helpers keep themselves current out of the image, and they can only do
+that to the copy that was installed: one run from a clone refreshes
+nothing and says nothing, and the clone then ages quietly while the app
+reports what it writes as fact. If you are unsure which you have,
+`command -v diaberry-update` is the answer.
+
+If Diaberry needs flags of its own (a Docker network it has to join, an
+extra mount), put them in `DIABERRY_RUN_ARGS` in `install.conf` rather
+than in a wrapper around the updater. The updater rebuilds the container
+from that line alone, so anything kept anywhere else is lost on the next
+update and on every rollback.
+
+### Commands for the operator
+
+A migration that adds something derived (a new number worked out from
+readings you already have) leaves the days before it holding a default,
+and they correct themselves the next time anything touches them. To stop
+waiting and do the lot in one go:
+
+```sh
+bin/rails diaberry:recompute_all
+```
+
+It reads nothing over the network and changes no readings; it only
+rebuilds the daily summaries the diary and the reports are drawn from.
+
+**Travelling or moving.** Profile → *My time zone* → *Change time zone*
+tells Diaberry you are on another clock: a trip with an arrival and a
+return, or a move. The days in between are filed and drawn in that place's
+time; your readings themselves never change, so a trip can be edited or
+removed at any time and the days go back. A move dated long ago re-sorts
+its days in the background, and Profile says so while it does.
+
+The one thing the app deliberately does not do is change your *home* for
+all of history: the fix for an account that was set up with the wrong
+zone. That stays a command:
+
+```sh
+bin/rails 'diaberry:timezone[Europe/Oslo]'
+```
+
+Every reading is filed under a day by the clock you were on at the time.
+To check that every one of them is where that rule puts it, without
+writing anything:
+
+```sh
+bin/rails zones:verify
+```
+
+On a healthy install it ends with *0 rows would move*.
+
+## Pausing it
+
+Diaberry is built to run around the clock on a small server, but it does
+not have to. To stop it while the machine does something else, and to
+bring it back:
+
+```sh
+diaberry-stop
+diaberry-start
+```
+
+Nothing is lost while it is paused; the data sits in its volume, and
+syncing simply catches up on return. A nightly update or backup that
+finds the app paused fails quietly and runs again the next night it is
+awake. (On a Mac, the nightly timers also only run while you are logged
+in.)
+
+## Uninstalling
+
+Run `diaberry-uninstall`, or re-run the installer and pick Uninstall
+from its menu. It removes the app, the timers and the `diaberry-*`
+commands, then asks, in so many words, whether your data should go
+too. Your data, your encryption secret and the downloaded image are
+kept unless you type `delete-my-data`, so a reinstall finds you exactly
+as you were. Unattended, `diaberry-uninstall --purge-data --yes`
+deletes everything without questions.

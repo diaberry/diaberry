@@ -1,0 +1,50 @@
+# Setting up and signing in
+
+[Back to the README](../../README.md)
+
+## Setting up
+
+The wizard asks what runs your insulin first, because that decides whether
+Diaberry can be any use to you at all: it reads what a looping app uploads, and
+there is nothing for it to read if you inject with pens. From there it is a
+handful of questions and a passkey, and it hands over to a screen that tells
+you honestly what has and has not arrived yet, with a way in either way.
+
+If you use pens, the dead end links to a waitlist form. That form is external,
+so Diaberry needs no mail server and keeps no address of yours; point it
+somewhere else with `DIABERRY_PENS_WAITLIST_URL`.
+
+## Getting in
+
+Diaberry has **no passwords**. The only credential is a passkey, created during
+setup and stored on your device.
+
+**Register a second passkey.** Profile → My passkeys → Add a passkey. If your
+passkeys sync (iCloud Keychain, Google Password Manager), the one you have is
+already on your other devices, and a second is insurance against losing the
+account they sync through. If they do not sync, it is the only way back in
+short of a recovery link over SSH.
+
+On a desktop browser Diaberry offers to put itself on your phone: a small card
+in the bottom-left corner, and the same thing permanently in Profile. Scanning
+its QR code opens nothing but this server's own address; nothing is sent
+anywhere and the code is drawn on your own machine. The card asks three times
+(a week apart, then a fortnight) and then never again on that browser. Both it
+and the Profile section disappear once you have a second passkey, on the
+reasoning that you have evidently already done it.
+
+Removing a passkey signs out every other device at the same time, so if one is
+lost or stolen, deleting its passkey really does cut it off. The device you are
+holding stays signed in.
+
+If every passkey is gone, run this on the server over SSH:
+
+```sh
+docker exec diaberry bin/rails diaberry:recovery
+```
+
+It prints a link that is good for fifteen minutes and **works exactly once**.
+Opening it spends it, and running the task again cancels any older link still
+sitting in your scrollback. It signs you in as you, so add a passkey straight
+away. There is deliberately no way to do this from the web; the task needs SSH,
+which is already total access to the machine, so it widens nothing.
