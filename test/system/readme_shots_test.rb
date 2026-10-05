@@ -42,11 +42,13 @@ class ReadmeShotsTest < ApplicationSystemTestCase
       prepare_the_appointment_desk
       snap "appointments", height: 900
       shoot "report", report_path(report), wait: ".report__head", height: 880
+      shoot_the_sharing_section
     end
 
     on_a_phone do
       shoot "phone-day", day_path(day.iso8601), wait: ".day-phone"
       shoot "phone-diary", diary_path, wait: "body"
+      shoot_the_invite
     end
   end
 
@@ -91,6 +93,36 @@ class ReadmeShotsTest < ApplicationSystemTestCase
     assert_selector "button, a, input[type=submit]", text: "Test what they told me"
   end
 
+  # Who's looking out for me, in Profile: the two people and devices the seed
+  # shares with, and the buttons that add another. The window is narrower than
+  # the other pictures because the page is a single column.
+  def shoot_the_sharing_section
+    set_device_metrics(**@metrics, width: 860)
+    visit profile_path
+    assert_selector "#sharing"
+    sleep 1.5 # the page's entrance animation
+    # On the white card it sits on in the page, with room round it.
+    page.execute_script("Object.assign(document.getElementById('sharing').style, { background: '#fff', padding: '28px', borderRadius: '24px' })")
+    find("#sharing").native.save_screenshot(OUT.join("sharing.png").to_s)
+    puts "  sharing.png"
+  end
+
+  # What the person being invited sees on their own phone: the invitation, then
+  # the two things to do. Opening it spends the link, so each run makes its own.
+  # The address is shown as it would be on a real install.
+  def shoot_the_invite
+    share, = Share.mint!(name: "Sam", kind: "person")
+    token = share.reinvite!
+    with_env("APP_ORIGIN" => "https://diaberry.example.com") do
+      visit invite_path(link_token: token)
+      assert_text "asked you to look out for them"
+      snap "phone-invite", height: 1010
+      click_on "Show me what to do"
+      assert_text "Two things and you're done."
+      snap "phone-invite-steps", height: 1010
+    end
+  end
+
   def ask(text)
     within(".questions__add") { fill_in "question[text]", with: text }
     click_on "Add"
@@ -105,8 +137,8 @@ class ReadmeShotsTest < ApplicationSystemTestCase
 
   # `height:` is where the picture ends, picked so it does not cut a chart or a
   # row in half.
-  def snap(name, height: nil)
-    set_device_metrics(**@metrics, height: height) if height
+  def snap(name, height: nil, width: nil)
+    set_device_metrics(**@metrics, width: width || @metrics[:width], height: height || @metrics[:height]) if height || width
     sleep 1.5 # the page's entrance animation
     page.save_screenshot(OUT.join("#{name}.png").to_s)
     puts "  #{name}.png"
