@@ -44,8 +44,8 @@ devices; they simply stop being served until you switch back.
 ## What turning Nightscout off turns off
 
 If you move to Default and stop running Nightscout, you also stop having: its
-own reports and plugins, its careportal, its Dexcom and Libre bridge uploaders,
-and its Tidepool feed. Diaberry replaces the diary and the sharing, not those.
+own reports and plugins, its careportal, and its Dexcom and Libre bridge
+uploaders. Diaberry replaces the diary and the sharing, not those.
 If you use any of them, stay in Sidecar or keep both running.
 
 ## Connecting a Nightscout (Sidecar)

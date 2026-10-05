@@ -15,5 +15,6 @@ detail, for when you need it.
 | [Security: what is actually true](security.md) | What is encrypted and what is not, who can read your data, and why there is no end-to-end encryption. |
 | [Maintainer's guide](maintainers.md) | Development, the branch and release flow, design tokens, and the home-screen icon. |
 
-The app's specification is [`SPEC.md`](../../SPEC.md). How to send a change is in
+The app's specification is [`SPEC.md`](../../SPEC.md). The working rules for AI
+coding agents are in [`AGENTS.md`](../../AGENTS.md). How to send a change is in
 [`CONTRIBUTING.md`](../../CONTRIBUTING.md).

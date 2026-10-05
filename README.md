@@ -120,7 +120,7 @@ Appointments, each with a tick box. Print it, or save it as a PDF. Want more?
 
 ### Share it with the people who worry about you
 
-![Who's looking out for me: the people and devices that can see your numbers, and buttons to add more](docs/guide/img/sharing.png)
+![The Profile screen: who is looking out for you, with a person and a device already added, and buttons to add more](docs/guide/img/sharing.png)
 
 <p align="center">
   <img src="docs/guide/img/phone-invite.png" width="260" alt="What your person sees when they open your link: Mia asked you to look out for them">
@@ -176,6 +176,15 @@ Diaberry speaks Nightscout's language in both directions: your loop uploads to
 it, and follower apps read from it. But it is not Nightscout, and it is not a
 fork of it. It is a new app, written from scratch.
 
+### Made for one kind of diabetes
+
+Diaberry is for people with type 1 diabetes who use a looping app. It is not a
+general diabetes platform, and it does not try to be. Tidepool, for one, is built
+to serve everyone with diabetes, whatever they use. Diaberry stays narrow on
+purpose, so everything in it is about one kind of day: yours, with a loop. It
+runs in any modern browser (Safari, Firefox, Chrome and Edge), not only
+Chrome-based ones.
+
 ### Two ways in
 
 You can switch between them at any time.
@@ -191,8 +200,8 @@ You can switch between them at any time.
 Sidecar is the way to try Diaberry without changing anything: your setup keeps
 working exactly as it does now. If you move to Default and stop running
 Nightscout, you also stop having its own reports and plugins, its careportal, its
-Dexcom and Libre bridge uploaders, and its Tidepool feed. Diaberry replaces the
-diary and the sharing, not those.
+Dexcom and Libre bridge uploaders. Diaberry replaces the diary and the sharing,
+not those.
 
 Diaberry reads what a looping app uploads, so if you inject with pens there is
 nothing for it to read.
@@ -229,9 +238,8 @@ you will reach Diaberry:
    ports 80 and 443 to itself.
 2. **Over Tailscale**: private to your tailnet, nothing public at all; the safest
    default. Needs MagicDNS and HTTPS certificates enabled for the tailnet
-   (Tailscale admin console → DNS). Because there is no public address, and no
-   Certificate Transparency entry announcing one, the setup wizard is not
-   link-gated in this mode. (If `tailscale serve` complains, its syntax changed
+   (Tailscale admin console → DNS). Because nothing about it is public, the setup
+   page does not need a private link in this mode. (If `tailscale serve` complains, its syntax changed
    around v1.60; `tailscale serve --help` shows what your build wants.)
 3. **Just this machine**: trying it out on localhost. Passkeys work there;
    browsers treat localhost as a secure context.
@@ -248,16 +256,22 @@ places: the container (disposable), the env file (`/etc/diaberry/env`, or
 `diaberry_storage` (your data).
 
 <details>
-<summary><b>Why a link, and not just the address?</b></summary>
+<summary><b>Why does the installer give me a setup link?</b></summary>
 
 <br>
 
-Until the six questions are answered there is no passkey, so the wizard would let
-*anyone* set the account up, and a public hostname is not a secret, because
-Let's Encrypt publishes every certificate to the Certificate Transparency logs and
-bots watch them. Before the link is opened, strangers get a closed door. The link
-stays good until the account is claimed, and it also waits in the server log:
-`docker logs diaberry`.
+The first time Diaberry starts, nobody owns it yet: whoever opens the page first
+gets to set it up as theirs.
+
+On a server with a public web address, that is a real risk. Every public address
+that gets a security certificate is listed in open registers (the Certificate
+Transparency logs), and bots watch those registers and visit every new address.
+So the installer does not leave the front door open. It prints a private setup
+link instead, and only you have it. Until you open it and create your passkey,
+anyone else who finds the address sees a closed door.
+
+The link stays valid until the account is claimed. If you lose it, it is also in
+the server log: `docker logs diaberry`.
 
 </details>
 
@@ -367,28 +381,32 @@ More: [Updating and everyday operation](docs/guide/operating.md).
 
 ## Security, in short
 
-Being precise about this matters more than sounding reassuring.
-
-- **In transit:** TLS everywhere, HSTS, and a Content Security Policy of
-  `default-src 'none'` with no external hosts.
-- **At rest:** the fields that turn "someone's CGM numbers" into "this identified
-  person's medical record" are encrypted (Active Record Encryption): your name,
-  your date of birth, the Nightscout URL and secret, your questions and visit
-  notes, the names of the people you share with, and the whole of what your loop
-  uploads about itself. **The readings themselves are not column-encrypted**, a
-  deliberate trade that keeps every screen fast; they are protected by file
-  permissions, an encrypted disk (use one) and encrypted backups.
-- **In use:** passkeys only, so there is no password to phish or reuse. Every
+- **On the way to you:** always HTTPS, and Diaberry loads nothing from other
+  websites: no outside scripts, fonts or trackers.
+- **Stored on your server, in two layers:**
+  - **Who you are is encrypted.** Your name, date of birth and diagnosis date,
+    your Nightscout address and secret, everything you write (questions, visit
+    notes, experiments, Therapy settings and your reasons for changing them), the
+    names of the people you share with, and what your loop reports about itself.
+    Someone who copies the database file cannot read any of it.
+  - **Your numbers are not encrypted one by one.** Glucose readings, insulin and
+    carbs sit in the database as plain numbers. Diaberry adds them up across
+    years of data to draw every screen, and encrypting every single reading would
+    make that slow. The disk protects them instead: use an encrypted disk, and
+    Diaberry's own backups are encrypted.
+  - Put together, a stolen copy of the database is a long list of glucose
+    numbers, without your name, your date of birth or your notes next to them.
+- **Signing in:** passkeys only, so there is no password to phish or reuse. Every
   signed-in device is listed and can be revoked. Downloading your data, removing
   a passkey and deleting your account ask for your passkey again.
 - **Nothing is sent anywhere.** No analytics, no CDNs, no telemetry, no error
   reporting. The only outbound requests Diaberry makes are to the Nightscout
   address you gave it.
 
-**The honest limit.** The server computes your time in range, your percentiles
-and your reports, so it must be able to read your numbers, and the key sits beside
-the data. What is encrypted is protected against a stolen disk and against leaked
-backups, and not against whoever can act as the server:
+**The honest limit.** To work out your time in range, your patterns and your
+reports, the server has to read your numbers, and the key that unlocks the
+encrypted fields lives on the same server. So Diaberry protects you against a
+stolen disk and against leaked backups, but not against whoever runs the server:
 
 | Who | Can read your data |
 |---|---|
@@ -415,6 +433,8 @@ problem, see [`SECURITY.md`](SECURITY.md).
   maintainer's guide.
 - [`SPEC.md`](SPEC.md): the app's specification, with schema, glucose math,
   security model and per-screen behaviour.
+- [`AGENTS.md`](AGENTS.md): the working rules for AI coding agents, and a good
+  read for people too. If you build with an agent, point it here first.
 - [`lib/reference/NIGHTSCOUT-DATA.md`](lib/reference/NIGHTSCOUT-DATA.md) and
   [`lib/reference/BEACON-DATA.md`](lib/reference/BEACON-DATA.md): what a real
   Nightscout returns, and what Trio, Loop and AndroidAPS send to Diaberry.

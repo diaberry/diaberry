@@ -93,18 +93,13 @@ class ReadmeShotsTest < ApplicationSystemTestCase
     assert_selector "button, a, input[type=submit]", text: "Test what they told me"
   end
 
-  # Who's looking out for me, in Profile: the two people and devices the seed
-  # shares with, and the buttons that add another. The window is narrower than
-  # the other pictures because the page is a single column.
+  # Who's looking out for me, in Profile as the page really draws it, from the top
+  # of the page down so nothing is cut off. The window is narrower than the other
+  # pictures because the page is one column.
   def shoot_the_sharing_section
-    set_device_metrics(**@metrics, width: 860)
     visit profile_path
     assert_selector "#sharing"
-    sleep 1.5 # the page's entrance animation
-    # On the white card it sits on in the page, with room round it.
-    page.execute_script("Object.assign(document.getElementById('sharing').style, { background: '#fff', padding: '28px', borderRadius: '24px' })")
-    find("#sharing").native.save_screenshot(OUT.join("sharing.png").to_s)
-    puts "  sharing.png"
+    snap "sharing", width: 900, height: 760
   end
 
   # What the person being invited sees on their own phone: the invitation, then

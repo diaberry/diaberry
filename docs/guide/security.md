@@ -2,19 +2,40 @@
 
 [Back to the README](../../README.md)
 
-Being precise about this matters more than sounding reassuring.
+**How your data is stored.** Diaberry keeps two kinds of data and treats them
+differently.
 
-**In transit.** TLS everywhere, `force_ssl` with HSTS. A Content Security Policy
+**Who you are, and what you write, is encrypted.** Before Diaberry writes any of
+these to its database it scrambles them, and it unscrambles them only when it
+needs to show them to you:
+
+- your name, date of birth and diagnosis date;
+- the Nightscout address and secret;
+- everything you write: your questions, what you asked at each visit and what was
+  agreed, your experiments, your Therapy settings and your reasons for changing
+  them;
+- the names of the people you share with, and the links that reach them;
+- the whole of what your loop uploads about itself.
+
+This is Rails' built-in Active Record Encryption. The key comes from one secret,
+`SECRET_KEY_BASE`, which lives in the server's environment and not in the
+database. So a copy of the database file alone cannot be read for these fields.
+The file plus the secret can.
+
+**Your numbers are stored as plain numbers.** Glucose readings, insulin and carbs
+sit in the database unscrambled. That is a deliberate trade: Diaberry adds them up
+across years of data to draw every screen, and encrypting half a million rows
+would make that far slower. They are protected instead by file permissions, by the
+disk the server runs on (use an encrypted volume), and by encrypted backups.
+
+**What that adds up to.** Someone who gets a copy of the database sees a long list
+of glucose numbers without your name, date of birth or notes next to them.
+Someone who gets a copy of a backup sees nothing at all without your recovery key.
+
+**On the wire.** TLS everywhere, `force_ssl` with HSTS. A Content Security Policy
 of `default-src 'none'` with no external hosts and no `unsafe-inline` anywhere:
 fonts and JavaScript are vendored, and chart geometry lives in SVG attributes so
 that no inline styles are needed.
-
-**At rest.** The fields that turn "someone's CGM numbers" into "this identified
-person's medical record" are encrypted with Active Record Encryption: your name,
-your date of birth, the Nightscout URL and secret, your questions, what you
-asked at each visit and what was agreed, the questions frozen into a report, the
-names of the people you share with and the links that reach them, and the whole
-of what your loop uploads about itself.
 
 **Two more credentials, in Default mode.** The **upload password** your app
 uses is never stored; what is kept is a hash of the two forms an app can send
@@ -23,12 +44,6 @@ effect immediately, and uploads stop until the new one is pasted in. **Share
 tokens** are stored, encrypted, because the panel has to be able to show you an
 address again; they are looked up by a hash of themselves. Neither is in your
 export.
-
-**The readings themselves are not column-encrypted**, and that is a deliberate
-trade. Encrypting half a million rows would break the SQL aggregation that keeps
-every screen fast, for little gain once the identifying fields are sealed. They
-are protected instead by file permissions, by the disk the server runs on
-(use an encrypted volume), and by encrypted backups.
 
 **In use.** Passkeys only. No passwords exist to phish or reuse. A sign-in lasts
 30 days: the cookie is `Secure`, `HttpOnly`, `SameSite=Lax` and carries nothing
