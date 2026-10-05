@@ -406,6 +406,14 @@ body{
 @media (max-width:859px),(max-height:560px) and (max-width:1023px){.layout{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:559px){.layout{gap:var(--space-3)}}
 .layout--full{grid-template-columns:minmax(0,1fr)}
+/* A page that steps when swiped (SPEC §8.2, §8.3). The browser keeps the
+   vertical drag and the pinch and leaves the sideways one to `swipe`; the tab
+   strip and the charts are their own scrollers and keep theirs. The shell and
+   the card clip their sides only while a page is moving: the body slides inside
+   the card, and the rail off the screen, without the browser being able to
+   scroll sideways to find either. */
+.layout[data-controller~="swipe"]{touch-action:pan-y pinch-zoom}
+.shell.is-swiping,.shell.is-swiping .layout > .card{overflow-x:clip}
 
 .card{
   background:var(--surface-card);border-radius:var(--radius-page);

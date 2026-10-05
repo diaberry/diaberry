@@ -8,10 +8,13 @@
 
 <%# `day-rise` is the diary's only word about the next page: the slide the day
     view arrives on is granted from here, so that a reload of a day does not
-    replay it (SPEC §8.3). %>
+    replay it (SPEC §8.3). `swipe` steps the window on a touch screen (SPEC
+    §8.2). %>
 <div class="layout"
-     data-controller="tag-paint day-rise"
-     data-action="turbo:before-render@document->day-rise#grant"
+     data-controller="tag-paint day-rise swipe"
+     data-action="turbo:before-render@document->day-rise#grant
+                  pointerdown->swipe#down pointermove->swipe#move pointerup->swipe#up
+                  pointercancel->swipe#cancel turbo:before-cache@document->swipe#reset"
      data-tag-paint-create-url-value="<%= day_tags_path(window_params) %>"
      data-tag-paint-destroy-url-value="<%= day_tags_path(window_params) %>">
   <div class="card" data-print="page">
