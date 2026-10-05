@@ -302,6 +302,9 @@ class DaysAcrossTimeZonesTest < ApplicationSystemTestCase
     tokyo = ActiveSupport::TimeZone["Asia/Tokyo"]
     trip!("Asia/Tokyo", from: tokyo.parse("#{Current.today - 1} 00:00"),
                         to: ActiveSupport::TimeZone["Europe/Oslo"].parse("#{Current.today + 2} 00:00"))
+    # Today is now Tokyo's, and in the evening in Oslo that is already tomorrow,
+    # a date the seed has no readings for. Write the ones it would have by now.
+    flat_day(Current.today, through: Time.current)
     resize_to PHONE
 
     visit day_path(Current.today)
@@ -328,9 +331,11 @@ class DaysAcrossTimeZonesTest < ApplicationSystemTestCase
   end
 
   # A reading every five minutes from the date's first moment to its last,
-  # all in range: enough to draw, nothing to distract.
-  def flat_day(date)
+  # all in range: enough to draw, nothing to distract. `through:` stops it there,
+  # for a day that is still going on.
+  def flat_day(date, through: nil)
     first, last = Current.zones.bounds(date)
+    last = [ last, through ].compact.min
     GlucoseReading.import((first.to_i...last.to_i).step(300).map do |epoch|
       at = Time.at(epoch).utc
       { measured_at: at, value_mgdl: 110, source_uid: "flat-#{epoch}", day: Current.zones.day_of(at) }
