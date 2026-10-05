@@ -1,6 +1,6 @@
 # Diaberry
 
-A self-hosted diabetes diary. Your looping app — Trio, Loop, AndroidAPS —
+A self-hosted diabetes diary. Your looping app (Trio, Loop, AndroidAPS)
 uploads straight to it, the way it would to a Nightscout, and the apps your
 family use to follow you read from it the same way. If you already run a
 Nightscout, Diaberry can read that instead and never write to it. Either way it
@@ -21,7 +21,7 @@ sign-up for a second account, no multi-tenancy, and nothing leaves your server.
 | **Therapy** | The settings your loop runs on, written down by hand, and a timeline of every change you have made to them. |
 | **Appointments** | A list of what you want to ask, and an archive of past visits with the numbers frozen as you brought them. |
 | **Reports** | A clinic summary or your full record, printed straight from the browser. The print stylesheet *is* the PDF. |
-| **Your data, your door** | Your loop uploads to Diaberry directly, or Diaberry reads the Nightscout you already have. Followers — a partner's phone, a wall display, a watch — get their own address and password and see what your loop sent. Nothing leaves your server unless you hand someone a link. |
+| **Your data, your door** | Your loop uploads to Diaberry directly, or Diaberry reads the Nightscout you already have. Followers (a partner's phone, a wall display, a watch) get their own address and password and see what your loop sent. Nothing leaves your server unless you hand someone a link. |
 
 Glucose is stored in mg/dL and displayed in whichever unit you read. Every
 screen works on a phone; it installs as a PWA.
@@ -31,14 +31,14 @@ period went better, worse or much the same than the one before it, in one word
 and three numbers. Under it are up to three things that stand out, and every one
 of them opens: the days it was counted from, each with that day's trace and the
 moment that mattered marked on it, and a grey line saying how many days it
-*doesn't* describe. Nothing is a score and nothing grades you — a rule says the
+*doesn't* describe. Nothing is a score and nothing grades you. A rule says the
 moment, the count, and the one thing in front of it that you could change. When
 it cannot find such a thing it says how often the pattern did not happen instead
 of inventing a cause.
 
 Under those you can start an **experiment**: one deliberate change, a part of the
 day, and a fixed number of days. When the run ends Diaberry compares it against
-the same number of days before it started and answers — and it will tell you
+the same number of days before it started and answers, and it will tell you
 that a fortnight could not tell your change from an ordinary swing, because two
 weeks of nights usually cannot. A verdict says the two percentages, how much of
 the spread lay on each side of zero, and what run length would settle it. It is
@@ -50,7 +50,7 @@ and a chart of insulin and carbs still on board beside your day. It turns itself
 on when it sees carbs in your last fortnight, and Profile → Carbohydrates
 settles it either way for good.
 
-The on-board numbers are your loop's own — the figures Trio, AAPS, iAPS or Loop
+The on-board numbers are your loop's own: the figures Trio, AAPS, iAPS or Loop
 uploaded to Nightscout and dosed on at the time, not something Diaberry works
 out for itself. So they are the numbers your pump app showed you, including the
 ones below zero: an hour where your loop held insulin back reads as a debt, and
@@ -62,14 +62,14 @@ They describe a day you have already had, and they are not a dose. Your pump or
 loop is the only thing that knows what is in you now.
 
 Under the day's glucose plot sits a thin row of dashed pills: every time you
-told your loop to behave differently — a temporary target, an override or a
-preset, a profile switch — spanning the hours it was running. Hover one and it
+told your loop to behave differently (a temporary target, an override or a
+preset, a profile switch), spanning the hours it was running. Hover one and it
 says what it was and what it changed. It needs nothing from you: your loop
 already uploads these, and this is what turns a flat afternoon from a
 coincidence into something you did.
 
-The Therapy tab is your loop app's own settings tree — Trio's, Loop's or
-AndroidAPS's, laid out and spelled the way the phone in your hand spells it —
+The Therapy tab is your loop app's own settings tree (Trio's, Loop's or
+AndroidAPS's), laid out and spelled the way the phone in your hand spells it,
 and you keep it by hand. Diaberry cannot read your phone, and it never fills the
 sheet in from anything your loop uploads. **Nothing on this page syncs, in
 either direction, ever.** What the sheet is for is the timeline under it: tap a
@@ -83,10 +83,10 @@ only reads a Nightscout and never learns what is behind it, there is no tab.
 ## Requirements
 
 - A small VPS or home server. 512 MB of RAM is enough. A Mac works too.
-- A domain name pointing at it, **or** Tailscale — or neither, on localhost.
-- Docker. The installer offers to install it for you — on Linux with
-  Docker's own script, on a Mac with Homebrew (OrbStack) — and if it is
-  merely not running, starts it for you (colima, OrbStack or Docker
+- A domain name pointing at it, **or** Tailscale, or neither, on localhost.
+- Docker. The installer offers to install it for you, on Linux with
+  Docker's own script and on a Mac with Homebrew (OrbStack). If it is
+  merely not running, it starts it for you (colima, OrbStack or Docker
   Desktop, whichever this Mac has).
 - A looping app that uploads to a Nightscout (Trio, Loop or AndroidAPS), **or** a
   Nightscout instance you already run. Diaberry only ever **reads** from yours.
@@ -104,17 +104,17 @@ curl -fsSL https://raw.githubusercontent.com/diaberry/diaberry/main/script/insta
 (On a Mac, leave off the `sudo`.) The installer checks the machine and
 asks how you will reach Diaberry:
 
-1. **On a public domain** — you have a DNS name pointing at this server.
+1. **On a public domain**: you have a DNS name pointing at this server.
    One container gets its own Let's Encrypt certificate; no proxy to set
    up. It needs ports 80 and 443 to itself.
-2. **Over Tailscale** — private to your tailnet, nothing public at all;
+2. **Over Tailscale**: private to your tailnet, nothing public at all;
    the safest default. Needs MagicDNS and HTTPS certificates enabled for
    the tailnet (Tailscale admin console → DNS). Because there is no
-   public address — and no Certificate Transparency entry announcing
-   one — the setup wizard is not link-gated in this mode. (If
+   public address, and no Certificate Transparency entry announcing
+   one, the setup wizard is not link-gated in this mode. (If
    `tailscale serve` complains, its syntax changed around v1.60;
    `tailscale serve --help` shows what your build wants.)
-3. **Just this machine** — trying it out on localhost. Passkeys work
+3. **Just this machine**: trying it out on localhost. Passkeys work
    there; browsers treat localhost as a secure context.
 
 The address you confirm is permanent: **changing it later invalidates
@@ -125,12 +125,12 @@ The installer then generates your one secret, starts Diaberry, waits for
 it to answer, turns on daily automatic updates and nightly backups, and
 prints the link that opens the six-question wizard. Everything the
 install *is* lives in three places: the container (disposable), the env
-file (`/etc/diaberry/env`, or `~/.config/diaberry/env` on a Mac — your
+file (`/etc/diaberry/env`, or `~/.config/diaberry/env` on a Mac; your
 secret), and the Docker volume `diaberry_storage` (your data).
 
 **Why a link and not just the address.** Until the six questions are
 answered there is no passkey, so the wizard would let *anyone* set the
-account up — and a public hostname is not a secret, because Let's Encrypt
+account up, and a public hostname is not a secret, because Let's Encrypt
 publishes every certificate to the Certificate Transparency logs and bots
 watch them. Before the link is opened, strangers get a closed door. The
 link stays good until the account is claimed, and it also waits in the
@@ -145,7 +145,7 @@ docker in with the download token you were given
 
 ### From source (forks)
 
-Build your own image and hand it to the same installer — the updater
+Build your own image and hand it to the same installer, and the updater
 then follows *your* image:
 
 ```sh
@@ -224,7 +224,7 @@ The wizard asks what runs your insulin first, because that decides whether
 Diaberry can be any use to you at all: it reads what a looping app uploads, and
 there is nothing for it to read if you inject with pens. From there it is a
 handful of questions and a passkey, and it hands over to a screen that tells
-you honestly what has and has not arrived yet — with a way in either way.
+you honestly what has and has not arrived yet, with a way in either way.
 
 If you use pens, the dead end links to a waitlist form. That form is external,
 so Diaberry needs no mail server and keeps no address of yours; point it
@@ -238,16 +238,16 @@ Diaberry has **no passwords**. The only credential is a passkey, created during
 setup and stored on your device.
 
 **Register a second passkey.** Profile → My passkeys → Add a passkey. If your
-passkeys sync — iCloud Keychain, Google Password Manager — the one you have is
+passkeys sync (iCloud Keychain, Google Password Manager), the one you have is
 already on your other devices, and a second is insurance against losing the
 account they sync through. If they do not sync, it is the only way back in
 short of a recovery link over SSH.
 
-On a desktop browser Diaberry offers to put itself on your phone — a small card
+On a desktop browser Diaberry offers to put itself on your phone: a small card
 in the bottom-left corner, and the same thing permanently in Profile. Scanning
 its QR code opens nothing but this server's own address; nothing is sent
-anywhere and the code is drawn on your own machine. The card asks three times —
-a week apart, then a fortnight — and then never again on that browser. Both it
+anywhere and the code is drawn on your own machine. The card asks three times
+(a week apart, then a fortnight) and then never again on that browser. Both it
 and the Profile section disappear once you have a second passkey, on the
 reasoning that you have evidently already done it.
 
@@ -261,8 +261,8 @@ If every passkey is gone, run this on the server over SSH:
 docker exec diaberry bin/rails diaberry:recovery
 ```
 
-It prints a link that is good for fifteen minutes and **works exactly once** —
-opening it spends it, and running the task again cancels any older link still
+It prints a link that is good for fifteen minutes and **works exactly once**.
+Opening it spends it, and running the task again cancels any older link still
 sitting in your scrollback. It signs you in as you, so add a passkey straight
 away. There is deliberately no way to do this from the web; the task needs SSH,
 which is already total access to the machine, so it widens nothing.
@@ -275,7 +275,7 @@ Diaberry can get your readings two ways, and **Profile → Where my data comes
 from** switches between them at any time.
 
 **Default** is the one to want. Diaberry *is* the Nightscout your looping app
-uploads to — you paste an address and a password into Trio or Loop, turn Upload
+uploads to. You paste an address and a password into Trio or Loop, turn Upload
 on, and readings arrive within a few minutes of your app sending them. There is
 no Nightscout in the picture at all. This is also the only mode that can share
 with anyone, because sharing needs data of Diaberry's own to serve.
@@ -284,7 +284,7 @@ with anyone, because sharing needs data of Diaberry's own to serve.
 Loop use, and Diaberry answers the whole of it, as AAPS's own source defines it
 (`lib/reference/BEACON-DATA.md` has the detail). In AAPS go to **Config Builder →
 NSClient V3**, paste the address as the URL and the password as the token, and
-**turn Use WebSockets off** — Diaberry has no websocket channel, and with the
+**turn Use WebSockets off**: Diaberry has no websocket channel, and with the
 setting on AAPS will not fall back to plain HTTP.
 
 **Changed phones?** In **Profile → Where my data comes from → Manage**, *Set it
@@ -300,7 +300,7 @@ your setup keeps working exactly as it does now.
 ### Switching, either way
 
 Going to Default gives you an upload password, shown once. Your Nightscout
-connection is **kept, reading**, until your app's first upload arrives — then
+connection is **kept, reading**, until your app's first upload arrives; then
 both run together for a week, in case anything else still writes to that
 Nightscout (a second uploader, a bridge, a pump service). After the week
 Diaberry deletes the address and secret, which is why coming back to Sidecar
@@ -322,22 +322,22 @@ If you use any of them, stay in Sidecar or keep both running.
 The setup wizard asks for it. Afterwards: **Profile → Where my data comes from
 → Manage**.
 
-Paste the address and your API secret (or an access token — Diaberry works out
+Paste the address and your API secret (or an access token; Diaberry works out
 which you gave it). Saving runs a live check, so a wrong secret is reported
 there and then rather than left for a background job to discover quietly.
 
 The first import walks back 2 weeks, which is enough for the diary to be worth
 opening and arrives in a couple of minutes. After that Diaberry checks every
-**five minutes**, asking only for the quarter of an hour since the last check —
+**five minutes**, asking only for the quarter of an hour since the last check:
 three small requests and a handful of documents, which is less than any follower
 app already asks of your Nightscout. Between those checks it looks **once more
-when your next reading is due** — five minutes after the last one, plus the
-moment your phone takes to upload it — so a reading is on the diary within a
+when your next reading is due**: five minutes after the last one, plus the
+moment your phone takes to upload it, so a reading is on the diary within a
 minute or so of reaching Nightscout rather than up to five minutes later. If the
 reading is not there yet it tries again a minute later, twice, and then leaves
 it to the regular check. Four times a day it does a deeper sweep
 that re-reads the last six hours and your basal profiles, so anything your phone
-uploaded late — an evening out of signal, say — is still picked up. Pressing
+uploaded late (an evening out of signal, say) is still picked up. Pressing
 **Refresh now** runs that deeper sweep straight away.
 
 If your Nightscout stops answering, Diaberry gives up gracefully: after three
@@ -349,7 +349,7 @@ Nightscout.
 Your loop's status is the one thing that first import cannot reach far back
 into: Nightscout keeps it for about a month, where it keeps readings and
 treatments for much longer. Diaberry holds on to every sample it has ever
-fetched, so from the day you install it the record is complete — it is only the
+fetched, so from the day you install it the record is complete; it is only the
 days before that where the on-board chart may be missing. Nothing else is
 affected; those days keep their glucose, their boluses and their basal.
 
@@ -365,13 +365,13 @@ page and slicing it locally.
 Default mode only, because sharing needs an address of Diaberry's own to serve.
 **Profile → Who's looking out for me** adds two kinds of link.
 
-**A person** — a partner, a parent — gets an **invite**: one link you send
+**A person** (a partner, a parent) gets an **invite**: one link you send
 however you like. Opening it once gives them an address and a password to paste
 into a follower app on their own phone. It expires in a week if nobody opens it,
 and once opened it stays readable **on that phone for fifteen minutes** and
 nowhere else, so a forwarded message is worth nothing.
 
-**A device** — a display on the wall, a spare phone, a watch — gets the address
+**A device** (a display on the wall, a spare phone, a watch) gets the address
 and the password directly, because that is what its settings screen asks for.
 *Set it up from another device* turns them into a QR code or a link you can
 message to yourself, so you never type either one.
@@ -382,12 +382,12 @@ The apps that have been tried: **Zukka** (iPhone), **Sweet Dreams** (iPhone),
 ### What a share can and cannot do
 
 Whoever holds a link can read your glucose, your insulin and your carbs.
-**Your notes, your tags and your questions stay yours** — there is no route
+**Your notes, your tags and your questions stay yours**. There is no route
 that could serve them. Nothing they do can reach your pump, and they cannot see
 when you look. Alarms come from their app, not from Diaberry, which raises none.
 
 **A share link is like a house key: anyone holding it can look, and you can
-change the lock in one tap.** The address *is* the password — that is what lets
+change the lock in one tap.** The address *is* the password; that is what lets
 a follower app need nothing but one string, and it is the trade you are making.
 Turning a link off takes effect on the next request. A link that has fetched
 nothing for thirty days turns itself off; so does a device link that never
@@ -398,7 +398,7 @@ connected in its first week.
 The loop uploads from anywhere and the follower fetches from anywhere, so
 sharing needs a **public HTTPS address**, or everyone involved on the same
 tailnet. An install reachable only at `diaberry.localhost` can be followed from
-that machine and nowhere else — the link mints fine and then answers nobody.
+that machine and nowhere else; the link mints fine and then answers nobody.
 **The app does not warn you about this**: it can see the address it was given
 and whether the setup gate is on, and that is not enough to tell a tailnet from
 a laptop, so the sentence it used to print named a tailnet on machines that had
@@ -411,7 +411,7 @@ believes no news is good news is a different kind of thing entirely.
 
 ### What a reverse proxy sees
 
-Diaberry keeps share tokens out of its own logs — they are moved into a
+Diaberry keeps share tokens out of its own logs: they are moved into a
 filtered query parameter before anything writes a line. **A reverse proxy in
 front of it will not do that.** Nginx, Caddy and Cloudflare all log the full
 request path by default, and the full path contains the token. If you put one
@@ -435,7 +435,7 @@ diaberry-backup
 ```
 
 The first run generates an encryption keypair and prints the **recovery
-key a single time** — save it in your password manager; it is not stored
+key a single time**. Save it in your password manager; it is not stored
 on the server, and no backup can ever be opened without it. From then on
 the nightly timer takes a consistent SQLite snapshot (safe while the app
 is running), tars it with the uploaded files, encrypts it, and keeps 30
@@ -452,8 +452,8 @@ docker exec -e BACKUP_ALLOW_PLAINTEXT=1 diaberry bin/backup
 ```
 
 The archives land inside the volume, on the same disk as the database.
-Copying them off the box is the half that makes them a backup — rclone,
-scp or restic; they are encrypted, so wherever they land is fine:
+Copying them off the box is the half that makes them a backup (rclone,
+scp or restic). They are encrypted, so wherever they land is fine:
 
 ```sh
 docker cp diaberry:/rails/storage/backups ./diaberry-backups
@@ -461,7 +461,7 @@ docker cp diaberry:/rails/storage/backups ./diaberry-backups
 
 ### Restoring
 
-Put the recovery key you saved into a file first — one
+Put the recovery key you saved into a file first: one
 `AGE-SECRET-KEY-…` line, here called `~/diaberry-backup.key`. Then stop
 the app, run the restore against the volume, and start it again:
 
@@ -477,7 +477,7 @@ docker start diaberry
 ```
 
 The archive does **not** contain your `SECRET_KEY_BASE`. Without that secret
-the restored database is unreadable — your name, date of birth and Nightscout
+the restored database is unreadable: your name, date of birth and Nightscout
 secret stay encrypted. Keep it, and the age private key, somewhere that is
 neither the server nor the backups.
 
@@ -593,11 +593,11 @@ What it cannot reach is yours to delete:
 
 Installs made by the install script update themselves: a daily timer
 pulls the release channel, and on a new version takes a consistent
-pre-update snapshot **first** — no snapshot, no update — then swaps the
+pre-update snapshot **first** (no snapshot, no update), then swaps the
 container, waits for it to answer, and puts the old version back by
 itself if the new one does not. You do nothing, and Profile → About
 says which channel you are on and when the app last changed, read from
-two local files — the app itself never checks anything over the network.
+two local files. The app itself never checks anything over the network.
 If an update fails it says so there too, and that it will retry tonight.
 
 The five `diaberry-*` commands below are kept current by the same run. They
@@ -621,15 +621,15 @@ run on boot. There is no update button in the app, on purpose.
 
 ### Two ways to end up with an install that looks fine and is not
 
-**Let the installer make the install.** On Linux it needs root — it says
-so and stops otherwise — because the config, the helpers and the timers
+**Let the installer make the install.** On Linux it needs root (it says
+so and stops otherwise) because the config, the helpers and the timers
 go in places a user cannot write. A container started by hand, or by a
 deploy script of your own, skips all three: no `diaberry-*` commands, no
 daily timer, and nothing writing the status file the app reads. It runs,
 it serves, it updates when you remember to. Nothing warns you, and
 Profile → About goes on reporting whatever the last thing to write that
-file said — which, if nothing ever did, is a version and a channel that
-were true once.
+file said (which, if nothing ever did, is a version and a channel that
+were true once).
 
 **Run the installed `diaberry-update`, never a copy in a checkout.** The
 helpers keep themselves current out of the image, and they can only do
@@ -638,16 +638,16 @@ nothing and says nothing, and the clone then ages quietly while the app
 reports what it writes as fact. If you are unsure which you have,
 `command -v diaberry-update` is the answer.
 
-If Diaberry needs flags of its own — a Docker network it has to join, an
-extra mount — put them in `DIABERRY_RUN_ARGS` in `install.conf` rather
+If Diaberry needs flags of its own (a Docker network it has to join, an
+extra mount), put them in `DIABERRY_RUN_ARGS` in `install.conf` rather
 than in a wrapper around the updater. The updater rebuilds the container
 from that line alone, so anything kept anywhere else is lost on the next
 update and on every rollback.
 
 ### Commands for the operator
 
-A migration that adds something derived — a new number worked out from
-readings you already have — leaves the days before it holding a default,
+A migration that adds something derived (a new number worked out from
+readings you already have) leaves the days before it holding a default,
 and they correct themselves the next time anything touches them. To stop
 waiting and do the lot in one go:
 
@@ -666,7 +666,7 @@ removed at any time and the days go back. A move dated long ago re-sorts
 its days in the background, and Profile says so while it does.
 
 The one thing the app deliberately does not do is change your *home* for
-all of history — the fix for an account that was set up with the wrong
+all of history: the fix for an account that was set up with the wrong
 zone. That stays a command:
 
 ```sh
@@ -696,7 +696,7 @@ diaberry-stop
 diaberry-start
 ```
 
-Nothing is lost while it is paused — the data sits in its volume, and
+Nothing is lost while it is paused; the data sits in its volume, and
 syncing simply catches up on return. A nightly update or backup that
 finds the app paused fails quietly and runs again the next night it is
 awake. (On a Mac, the nightly timers also only run while you are logged
@@ -708,7 +708,7 @@ in.)
 
 Run `diaberry-uninstall`, or re-run the installer and pick Uninstall
 from its menu. It removes the app, the timers and the `diaberry-*`
-commands, then asks — in so many words — whether your data should go
+commands, then asks, in so many words, whether your data should go
 too. Your data, your encryption secret and the downloaded image are
 kept unless you type `delete-my-data`, so a reinstall finds you exactly
 as you were. Unattended, `diaberry-uninstall --purge-data --yes`
@@ -721,7 +721,7 @@ deletes everything without questions.
 Being precise about this matters more than sounding reassuring.
 
 **In transit.** TLS everywhere, `force_ssl` with HSTS. A Content Security Policy
-of `default-src 'none'` with no external hosts and no `unsafe-inline` anywhere —
+of `default-src 'none'` with no external hosts and no `unsafe-inline` anywhere:
 fonts and JavaScript are vendored, and chart geometry lives in SVG attributes so
 that no inline styles are needed.
 
@@ -733,7 +733,7 @@ names of the people you share with and the links that reach them, and the whole
 of what your loop uploads about itself.
 
 **Two more credentials, in Default mode.** The **upload password** your app
-uses is never stored — what is kept is a hash of the two forms an app can send
+uses is never stored; what is kept is a hash of the two forms an app can send
 it in, so a stolen database cannot be replayed as a login. Rotating it takes
 effect immediately, and uploads stop until the new one is pasted in. **Share
 tokens** are stored, encrypted, because the panel has to be able to show you an
@@ -751,8 +751,8 @@ are protected instead by file permissions, by the disk the server runs on
 but a token, and the session it names is a row the server can see and delete.
 
 **If a device is lost or stolen.** Profile → **Devices signed in** lists every
-session — what it was read with, the address it came from, when it last asked
-for a page — with **Revoke** on each one and **Sign out my other devices** under
+session (what it was read with, the address it came from, when it last asked
+for a page) with **Revoke** on each one and **Sign out my other devices** under
 the list. Revoking takes effect on that device's very next request, whatever its
 cookie says. Removing a passkey signs out the sessions that credential opened,
 and only those.
@@ -761,7 +761,7 @@ One honest limit, and it is worth knowing before you need it: a passkey stored
 in iCloud Keychain is *one* credential shared across all your Apple devices, not
 one per device. Deleting it locks you out too, and a new one syncs straight back
 to the missing device. So the order that actually works is: **revoke the device
-here first, then erase it or remove it from your Apple ID** — the second step is
+here first, then erase it or remove it from your Apple ID**. The second step is
 the only one that takes the synced passkey away, and Diaberry cannot do it for
 you.
 
@@ -776,7 +776,7 @@ link minted over SSH before it will open at all.
 Authenticated pages are marked `private, must-revalidate`: the browser must ask
 before showing one again, so it cannot paint your diary after you have signed
 out. It may still keep the page in its own on-disk cache, which matters if the
-machine itself is lost — that is what full-disk encryption on your laptop is
+machine itself is lost; that is what full-disk encryption on your laptop is
 for.
 
 **Nothing is sent anywhere.** No analytics, no CDNs, no telemetry, no error
@@ -787,7 +787,7 @@ address you gave it.
 
 Diaberry does not offer E2EE, and could not without becoming a different
 application. The server computes your time in range, your percentiles, your
-insights, and renders your reports — it must be able to read the numbers. Doing
+insights, and renders your reports; it must be able to read the numbers. Doing
 that in the browser instead would mean rebuilding the whole app as a JavaScript
 client holding keys, and the Nightscout credentials would *still* have to live
 server-side for the scheduled sync to work at all.
@@ -801,14 +801,14 @@ the strongest honest posture available without destroying the product.
 
 `SECRET_KEY_BASE` derives the keys that unlock your encrypted fields, and it
 lives in the environment of a container running on the same machine as the
-database it decrypts. It has to — the server cannot work out your time in
+database it decrypts. It has to: the server cannot work out your time in
 range without reading your numbers.
 
 So the encryption protects you against someone who gets the disk **without** the
 key: a stolen or decommissioned volume, or a backup that leaks. It does not
 protect you against anyone who can act as the server. On a VPS, the parties who
-could realistically take the disk — root on the box, or your hosting provider
-taking a volume or memory snapshot — take the key in the same motion.
+could realistically take the disk (root on the box, or your hosting provider
+taking a volume or memory snapshot) take the key in the same motion.
 
 |                                             |          |
 |---------------------------------------------|----------|
@@ -818,14 +818,14 @@ taking a volume or memory snapshot — take the key in the same motion.
 | Anyone with root on the server              | **Yes**  |
 | Your hosting provider                       | **Yes**  |
 
-Putting the server on a tailnet removes the first row completely — there is no
-public address to find — but it changes nothing below it. It is still someone
+Putting the server on a tailnet removes the first row completely (there is no
+public address to find) but it changes nothing below it. It is still someone
 else's machine.
 
 The encrypted off-box backups are the one control that still holds against the
 last row. If you want to remove that row entirely, run Diaberry on hardware you
-physically own — it needs 512 MB of RAM, so a mini PC or a Raspberry Pi behind
-your own router will do — and reach it over Tailscale or WireGuard instead of a
+physically own (it needs 512 MB of RAM, so a mini PC or a Raspberry Pi behind
+your own router will do) and reach it over Tailscale or WireGuard instead of a
 public domain. Then there is no provider, and no public certificate announcing
 the hostname either.
 
@@ -842,7 +842,7 @@ bin/rails dev:seed_synthetic DAYS=120
 bin/rails server
 ```
 
-The synthetic seed writes real rows — readings, boluses, temp basals, tags — so
+The synthetic seed writes real rows (readings, boluses, temp basals, tags), so
 every screen is developable without a live Nightscout. Its day generator is
 deterministic, PRNG included, so a given date always produces the same day.
 
@@ -857,8 +857,8 @@ instead: a share of nights that run high, halved on a chosen day, with one
 produces a verdict from the data rather than from a fixture, which is the only
 honest way to look at that screen.
 
-`bin/rails patterns:preview LENGTH=90` prints the whole tab as text — the card,
-every pattern with its days, and the experiments — against whatever is in the
+`bin/rails patterns:preview LENGTH=90` prints the whole tab as text (the card,
+every pattern with its days, and the experiments) against whatever is in the
 database. It is how the copy gets read over real numbers.
 
 ```sh
@@ -870,7 +870,7 @@ bin/rubocop && bin/brakeman
 
 `PERF=1` also runs the **planted-effect suite**. It plants a change of a known
 size in synthetic nights, fifty seeds at a time, and measures how often a
-verdict finds it — and how often it claims one where nothing changed. It prints
+verdict finds it, and how often it claims one where nothing changed. It prints
 the table and fails if the false-positive rate goes over a tenth, or if a
 fifteen-point change stops being found at ninety days. A statistic nobody has
 measured against a known answer is a statistic nobody should act on.
@@ -881,7 +881,7 @@ push to `edge` and `main`. Dependabot opens a pull request when a dependency has
 advisory, not for every routine version bump. Let CI go green before you
 deploy.
 
-`SPEC.md` is the app's specification — schema, glucose math, security model,
+`SPEC.md` is the app's specification: schema, glucose math, security model,
 per-screen behavior. Code comments cite it by section (`SPEC §4.1`).
 
 ### Releasing
@@ -898,7 +898,7 @@ place the whole suite runs.
 
 `edge` is the tested workshop. Every CI-green push auto-builds the official
 image for amd64 and arm64 and pushes it to `ghcr.io/diaberry/diaberry:edge`,
-so the `:edge` image mirrors the `edge` branch — the channel the maintainer's
+so the `:edge` image mirrors the `edge` branch, which is the channel the maintainer's
 own install follows, so experiments hurt their author first. It moves when
 `dev` is ready:
 
@@ -912,7 +912,7 @@ If `edge` got a commit of its own meanwhile, rebase first
 `main` is the shipped truth. Nothing is committed to it directly: the
 Promote workflow moves it forward to the tested edge commit, whole, so a
 visitor reading main reads exactly the code `:stable` users run. A feature
-that is not ready stays on `dev` or in an unmerged PR to `edge` — that is
+that is not ready stays on `dev` or in an unmerged PR to `edge`; that is
 the only holding-back mechanism.
 
 To ship:
@@ -924,13 +924,13 @@ To ship:
    Promote → Run workflow, or `gh workflow run promote.yml`). It refuses
    unless `:edge` was built from edge HEAD, tags `v<VERSION>`, fast-forwards
    main, and retags the very digest that ran on edge as `:<VERSION>` and
-   `:stable` — a retag, never a rebuild, so stable is byte for byte what
-   was tested. It then publishes the GitHub Release for the tag, notes
+   `:stable` (a retag, never a rebuild, so stable is byte for byte what
+   was tested). It then publishes the GitHub Release for the tag, notes
    generated from the commits since the last one, marked Latest.
 
 One GitHub quirk to know: the image build is triggered *by CI finishing*,
 and GitHub reads the rules for that kind of trigger from the default
-branch, `main` — not from the branch that was pushed. So a change to
+branch, `main`, not from the branch that was pushed. So a change to
 which branches build the image only takes effect after the next Promote
 lands it on main. Until then the build silently does not fire, and
 Promote refuses because `:edge` is stale. The one-time way through is to
@@ -938,12 +938,12 @@ make `edge` the default branch, rerun CI, promote, and set main back.
 
 `:stable` is a promise, not a default: it means **safe to apply
 unattended**. Migrations run on boot and must stay forward-only, idempotent
-and free of manual steps — a release that needs a human is not a release
+and free of manual steps; a release that needs a human is not a release
 this project can ship. `:<version>` tags are immutable; `:edge` and
 `:stable` move.
 
 Two bits of one-time setup remain, for the day main gets a real ruleset.
-First, protect main — note GitHub does not enforce rulesets on a free-plan
+First, protect main. Note GitHub does not enforce rulesets on a free-plan
 *private* repo, so this only bites once the repo is public or in a paid
 organization. Second,
 because a personal account cannot put GitHub's own Actions app on a
@@ -975,7 +975,7 @@ render-blocking requests for 10KB is six too many.
 
 `diaberry.icon` is the Icon Composer source, and
 `app/assets/images/apple-touch-icon.png` is Icon Composer's render of it at
-512 square — which is what Safari links to.
+512 square, which is what Safari links to.
 
 On iOS 26 and macOS Tahoe, a home-screen web app gets the Liquid Glass
 treatment only if an `apple-touch-icon` link is in the `<head>`; icons declared
@@ -985,8 +985,8 @@ in, and every other platform carries on using the manifest icons.
 There is no import path for a `.icon` bundle: Xcode compiles those into a
 native app, and the OS composites the layers at runtime. A web app can only
 hand Apple a single ordinary image, so the icon here is Composer's flat render.
-Basecamp's PWA does the same thing — one `apple-touch-icon` link, one 512 PNG
-with the shading baked in — which is the closest thing to a reference
+Basecamp's PWA does the same thing (one `apple-touch-icon` link, one 512 PNG
+with the shading baked in), which is the closest thing to a reference
 implementation that exists.
 
 To change the icon: edit `diaberry.icon` in Icon Composer, export a PNG, and
