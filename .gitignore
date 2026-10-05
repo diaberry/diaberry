@@ -45,4 +45,6 @@
 
 
 # Working documents: local only, never in the repository.
-/docs/
+# docs/guide is the one folder in here that is published (README links to it).
+/docs/*
+!/docs/guide/
