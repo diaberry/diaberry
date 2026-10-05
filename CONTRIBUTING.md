@@ -32,7 +32,7 @@ PERF=1 bin/rails test test/performance     # only needed when you touch multi-da
 
 ## The rules that matter most
 
-The full list is in [AGENTS.md](AGENTS.md), and [SPEC.md](SPEC.md) is the specification (architecture, schema, glucose math, security model, per-screen behaviour). Code comments cite it by section ("SPEC §4.1"). When your change alters behaviour, update SPEC in the same pull request, and never renumber its sections. The short version:
+The full list is in [AGENTS.md](AGENTS.md), which is written for AI coding agents and reads just as well for people, and [SPEC.md](SPEC.md) is the specification (architecture, schema, glucose math, security model, per-screen behaviour). Code comments cite it by section ("SPEC §4.1"). When your change alters behaviour, update SPEC in the same pull request, and never renumber its sections. The short version:
 
 - **Plain Rails.** Hotwire, importmap, Propshaft, Solid Queue and Cache, Minitest. No new gems without a strong reason written in the commit message. No monkey-patches, no private APIs.
 - **No external network requests in the shipped app.** Fonts and JavaScript are vendored; there are no CDNs. The only outbound requests are to the user's own Nightscout.
@@ -42,6 +42,8 @@ The full list is in [AGENTS.md](AGENTS.md), and [SPEC.md](SPEC.md) is the specif
 - **Domain logic lives in plain Ruby objects** under `app/models/` namespaces, not in controllers. Charts are server-rendered SVG.
 - **Every field is sensitive health data.** Encrypted columns are marked in SPEC §3. Never put real personal data in tests, fixtures, comments or commit messages; use invented names.
 - **Design tokens:** edit the files under `app/assets/stylesheets/tokens/`, then run `bin/rails tokens:bundle`. A test fails if the two drift.
+
+If you work with an AI coding agent, point it at [AGENTS.md](AGENTS.md) before it touches anything: that file is where the project's working rules live in the form agents read.
 
 ## Branches and pull requests
 
