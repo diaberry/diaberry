@@ -10,7 +10,7 @@
   <% end %>
 
   <%= turbo_stream.replace dom_id_for_dot(day) do %>
-    <%= render "diary/day_dot", cell: cell, selected: @selected_date %>
+    <%= render "diary/day_dot", cell: cell, selected: @selected_date, animate: false %>
   <% end %>
 
   <%= turbo_stream.replace dom_id_for_day_tags(day) do %>
@@ -20,6 +20,6 @@
 
 <% if (selected = @selected_date) && (cell = @cells[selected]) %>
   <%= turbo_stream.replace "day-detail" do %>
-    <%= render "diary/day_detail", selected: cell, library: @library %>
+    <%= render "diary/day_detail", selected: cell, library: @library, animate: false %>
   <% end %>
 <% end %>

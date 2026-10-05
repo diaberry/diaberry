@@ -1,5 +1,6 @@
-<%# The card under the phone grid: whichever day was tapped. %>
-<div class="day-detail" id="day-detail">
+<%# The card under the phone grid: whichever day was tapped. `animate: false` is a
+    tag's answer replacing it in a grid that is already on screen. %>
+<div class="<%= class_names("day-detail", "day-detail--quiet" => !local_assigns.fetch(:animate, true)) %>" id="day-detail">
   <% if selected.nil? %>
     <span class="empty-note">Tap a day to see it.</span>
   <% else %>

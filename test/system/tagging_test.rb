@@ -216,6 +216,25 @@ class TaggingTest < ApplicationSystemTestCase
     assert_selector "#day-dot-#{date.iso8601}.day-dot--tagged"
   end
 
+  # The grid plays its arrival once, when the Diary opens. Tagging replaces that
+  # day's ring and the card under the grid inside a grid that is already on
+  # screen, and what replaces them must not play the arrival again. A tap on a
+  # ring first would hide this, since that visit takes the arrival away, so it
+  # tags the day the card opened on.
+  test "tagging a day on a phone does not redraw its ring" do
+    resize_to PHONE
+    visit diary_path
+    today = Current.today
+
+    assert_selector "#day-dot-#{today.iso8601}[aria-current=true]"
+    assert_the_grid_is_at_rest
+
+    within(".day-detail") { click_on "Hormones" }
+    assert_selector "#day-dot-#{today.iso8601}.day-dot--tagged"
+
+    assert_equal 0, animations_in_the_grid, "the ring or the card played its arrival again: #{what_is_animating.inspect}"
+  end
+
   test "the daily view tags the day it is showing" do
     date = Current.today - 2
     visit day_path(date)
@@ -266,5 +285,30 @@ class TaggingTest < ApplicationSystemTestCase
 
     assert_operator box["left"], :>=, 0
     assert_operator box["right"], :<=, box["width"]
+  end
+
+  private
+
+  # Keyframe animations only: the arrival is made of them. A chip fading to its
+  # pressed colour is a transition, and is meant to be there.
+  def animations_in_the_grid
+    page.evaluate_script(<<~JS)
+      document.querySelector(".calendar-phone").getAnimations({ subtree: true })
+        .filter((a) => a instanceof CSSAnimation).length
+    JS
+  end
+
+  def what_is_animating
+    page.evaluate_script(<<~JS)
+      document.querySelector(".calendar-phone").getAnimations({ subtree: true })
+        .filter((a) => a instanceof CSSAnimation)
+        .map((a) => [a.animationName, a.effect.target.className.toString().slice(0, 40)])
+    JS
+  end
+
+  def assert_the_grid_is_at_rest
+    page.document.synchronize(5) do
+      raise Capybara::ExpectationNotMet, "the grid is still animating" unless animations_in_the_grid.zero?
+    end
   end
 end

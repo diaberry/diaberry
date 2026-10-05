@@ -1,8 +1,11 @@
-<%# One day in the phone grid: a ring for its time in range, a dot when tagged. %>
+<%# One day in the phone grid: a ring for its time in range, a dot when tagged.
+    `animate: false` is a tag's answer replacing one ring in a grid that is already
+    on screen: nothing is arriving, so nothing plays (see .day-dot--quiet). %>
 <%= link_to diary_path(window_params.merge(selected: cell.date.iso8601)),
       id: dom_id_for_dot(cell.date),
       class: class_names("day-dot", "day-dot--today" => cell.today?,
-                         "day-dot--tagged" => cell.tagged?),
+                         "day-dot--tagged" => cell.tagged?,
+                         "day-dot--quiet" => !local_assigns.fetch(:animate, true)),
       data: { tag_paint_target: "cell", day: cell.date.iso8601,
               action: "pointerdown->tag-paint#paintStart click->tag-paint#paintCell" },
       aria: { current: (selected == cell.date).to_s,

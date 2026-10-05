@@ -1385,6 +1385,12 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
   animation:om-rise .3s var(--ease-out) var(--arrive,0ms) backwards,
             day-dot-settle 1.6s var(--ease-out) calc(var(--arrive,0ms) + 350ms) backwards;
 }
+/* A tag replaces one ring and the card under the grid while the grid is already on
+   screen. Nothing is arriving, so none of the above plays again: the same
+   `animate: false` the desktop's cells take (.day-cell--quiet). */
+.calendar-phone.is-arriving .day-dot.day-dot--quiet,
+.calendar-phone.is-arriving .day-detail.day-detail--quiet,
+.calendar-phone.is-arriving .day-dot--quiet .day-dot__ring [class*="ring--"]{animation:none}
 .dot--in-range{background:var(--green-500)}
 .dot--low{background:var(--coral-500)}
 .dot--high{background:var(--violet-400)}
