@@ -1324,8 +1324,11 @@ class ReadingADayTest < ApplicationSystemTestCase
         return {
           content: box(document.querySelector(".day-phone")),
           glucose_box: box(glucose),
-          glucose_text: glucose.querySelectorAll("text").length,
-          range_note: glucose.closest(".phone-block").querySelector(".phone-head .phone-note").textContent.trim(),
+          // The carets that mark a reading past the scale are glyphs, not numbers.
+          glucose_text: glucose.querySelectorAll("text:not(.phone-caret)").length,
+          // The last note: on a day a reading went past the top of the scale, "^ 18+" is
+          // said first and the target after it (SPEC §8.3.7).
+          range_note: [...glucose.closest(".phone-block").querySelectorAll(".phone-head .phone-note")].at(-1).textContent.trim(),
           headings: [...document.querySelectorAll(".phone-block .phone-head .phone-values")].map(box),
           plots: [...document.querySelectorAll(".phone-plot")].map((plot) => (
             { box: box(plot), drawing: box(plot.querySelector(".phone-svg")) })),
