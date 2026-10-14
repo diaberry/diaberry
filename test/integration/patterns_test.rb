@@ -509,6 +509,60 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".tldr__facts", text: "All 14 lows between midnight and six."
   end
 
+  def therapy_sheet = Therapy::Sheet.find_by(aid_app: "trio") || Therapy::Sheet.create!(aid_app: "trio", started_on: TODAY - 30)
+
+  def write_change(day, name: "Basal rates")
+    therapy_sheet.entries.create!(kind: "change", setting_key: "basal/rates", setting_name: name, changed_on: day)
+  end
+
+  test "the card names the trip and the Therapy change inside the period, under the headline" do
+    seed(days_back(28), flat(120))
+    ZonePeriod.create!(kind: "trip", zone: "Europe/London", city: "London",
+                       starts_at: Time.utc(2026, 8, 10, 8), ends_at: Time.utc(2026, 8, 14, 20))
+    write_change(TODAY - 3)
+
+    get patterns_path
+
+    assert_select ".tldr__notes",
+                  text: "This period includes a trip to London (10–14 Aug) and a change to Basal rates on 18 Aug."
+    assert_select ".tldr__headline + .tldr__notes + .tldr__facts"
+  end
+
+  test "a period with no trip and no change draws no notes line" do
+    seed(days_back(28), flat(120))
+    write_change(TODAY - 20)
+
+    get patterns_path
+
+    assert_select ".tldr__notes", count: 0
+  end
+
+  test "writing a Therapy change turns the Patterns etag over, and so does deleting an older one" do
+    seed(days_back(28), flat(120))
+    older = write_change(TODAY - 5)
+    get patterns_path
+
+    get patterns_path
+    etag = response.headers["ETag"]
+    get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :not_modified
+
+    travel 1.hour
+    write_change(TODAY - 2, name: "Insulin sensitivity")
+    get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :success
+    assert_select ".tldr__notes", text: "This period includes two Therapy changes (16–19 Aug)."
+
+    # The newest change is still the newest, so only the count tells this one.
+    etag = response.headers["ETag"]
+    get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :not_modified
+    older.destroy!
+    get patterns_path, headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :success
+    assert_select ".tldr__notes", text: "This period includes a change to Insulin sensitivity on 19 Aug."
+  end
+
   test "a number that moved wears a drawn arrow, a size and a name a screen can read" do
     seed(days_back(14), flat(200).merge((2 * 60...4 * 60).step(30).to_h { [ it, 60 ] }))
     seed((14...28).map { TODAY - it }, flat(120))

@@ -100,6 +100,16 @@ module Insights
       t("lead.#{key}", cmp: comparison, time: Words.duration(lead_minutes(key)))
     end
 
+    # What might be why: the trips and Therapy changes inside the period, in
+    # one sentence under the headline. Nil when there are none, and in the grey
+    # state, where the headline says there is nothing to compare and a reason
+    # beneath it would be a reason for nothing. The view then draws no line.
+    def notes
+      return @notes if defined?(@notes)
+      clauses = state == :cant_compare ? [] : period_notes.clauses
+      @notes = (t("notes.includes", things: clauses.to_sentence) if clauses.any?)
+    end
+
     # The grey line: where the lows were, and nothing else, since the number
     # line already says how time in range moved. Nil when the row below says
     # it, and the view then draws no line at all.
@@ -135,6 +145,7 @@ module Insights
     def previous = @previous ||= context.previous_aggregate || Glucose::Aggregate.new([])
     def window = context.window
     def comparison = window.comparison_label
+    def period_notes = @period_notes ||= PeriodNotes.new(window, zones: context.zones)
 
     def t(key, **vars) = I18n.t("patterns.tldr.#{key}", **vars)
 

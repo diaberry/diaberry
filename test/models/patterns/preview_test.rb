@@ -73,6 +73,23 @@ class Patterns::PreviewTest < ActiveSupport::TestCase
     assert_includes text, tldr.parts.map { "#{it.value} #{it.label}" }.join(" · ")
   end
 
+  test "the notes line is printed between the headline and the grey line, when there is one" do
+    seed(days_back(28), flat(120))
+    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+
+    assert_not_includes preview, "This period includes"
+
+    ZonePeriod.create!(kind: "trip", zone: "Europe/London", city: "London",
+                       starts_at: Time.utc(2026, 8, 10, 8), ends_at: Time.utc(2026, 8, 14, 20))
+    text = preview
+
+    lines = text.lines.map(&:chomp)
+    at = lines.index("  This period includes a trip to London (10–14 Aug).")
+
+    assert at, "the line is printed, indented like the rest of the card"
+    assert_match(/the 2 weeks before/, lines[at - 1], "directly under the headline")
+  end
+
   test "the days behind a pattern are printed under it, with its counterweight" do
     seed(days_back(28), flat(120))
     seed(days_back(9), flat(120).merge({ 150 => 55 }))

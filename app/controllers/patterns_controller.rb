@@ -34,6 +34,12 @@ class PatternsController < ApplicationController
                                  params[:experiment].to_s, params[:edit].to_s,
                                  params[:history].present?, params[:remove].to_s,
                                  cache_stamp(Experiment.kept.maximum(:updated_at)),
+                                 # The card's notes line names the Therapy changes inside the
+                                 # period. A change does not touch the user, and deleting an old
+                                 # one leaves the newest `updated_at` where it was, so the count
+                                 # is in the key too.
+                                 cache_stamp(Therapy::Change.maximum(:updated_at)),
+                                 Therapy::Change.count,
                                  install_banner_state, Current.loop_light.etag,
                                  Experiment.unseen.count,
                                  seen_on ],

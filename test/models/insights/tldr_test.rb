@@ -373,6 +373,71 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_includes said, "tldr__facts"
   end
 
+  # ---- the notes line: what else was going on ---------------------------
+
+  def add_trip(from, to)
+    ZonePeriod.create!(kind: "trip", zone: "Europe/London", city: "London",
+                       starts_at: Time.utc(2026, 8, from, 8), ends_at: Time.utc(2026, 8, to, 20))
+  end
+
+  def add_change(day, name: "Basal rates")
+    sheet = Therapy::Sheet.find_by(aid_app: "trio") || Therapy::Sheet.create!(aid_app: "trio", started_on: Date.new(2026, 8, 1))
+    sheet.entries.create!(kind: "change", setting_key: "basal/rates", setting_name: name, changed_on: Date.new(2026, 8, day))
+  end
+
+  test "no trips and no changes: no notes" do
+    tldr = card(current: { pct_target: 66.0, sd: 45.0 }, previous: { pct_target: 65.0, sd: 54.0 })
+
+    assert_nil tldr.notes
+  end
+
+  test "a trip, a change, or both say what the period includes" do
+    card(current: { pct_target: 66.0, sd: 45.0 }, previous: { pct_target: 65.0, sd: 54.0 })
+    add_trip(10, 14)
+    only_trip = Insights::Tldr.new(@context).notes
+    add_change(18)
+    both = Insights::Tldr.new(@context).notes
+
+    assert_equal "This period includes a trip to London (10–14 Aug).", only_trip
+    assert_equal "This period includes a trip to London (10–14 Aug) and a change to Basal rates on 18 Aug.", both
+  end
+
+  test "there are no notes in the grey state, however much there is in the period" do
+    add_trip(10, 14)
+    add_change(18)
+    tldr = card(current: { pct_target: 68.0, sd: 51.0 })
+
+    assert_equal :cant_compare, tldr.state
+    assert_nil tldr.notes
+  end
+
+  test "the notes line comes before the lows line, and is absent when there is nothing to say" do
+    window = Window.new(end_date: TODAY, days: 14, today: TODAY)
+    rows = rows_for(window.to_a, pct_target: 64.0, pct_low: 2.0, sd: 48.0, low_hours: [ 3 ] * 14)
+    context = context_for(window, rows, steady_before(window))
+    quiet = ApplicationController.render(partial: "patterns/tldr", locals: { tldr: Insights::Tldr.new(context) })
+    add_change(12)
+    said = ApplicationController.render(partial: "patterns/tldr", locals: { tldr: Insights::Tldr.new(context) })
+
+    assert_not_includes quiet, "tldr__notes"
+    assert_includes said, "This period includes a change to Basal rates on 12 Aug."
+    assert_operator said.index("tldr__headline"), :<, said.index("tldr__notes")
+    assert_operator said.index("tldr__notes"), :<, said.index("tldr__facts")
+  end
+
+  test "a trip's city is the person's own text and is escaped on the page" do
+    ZonePeriod.create!(kind: "trip", zone: "Europe/London", city: "<b>Rome</b>",
+                       starts_at: Time.utc(2026, 8, 10, 8), ends_at: Time.utc(2026, 8, 14, 20))
+    window = Window.new(end_date: TODAY, days: 14, today: TODAY)
+    rows = rows_for(window.to_a, pct_target: 64.0, pct_low: 2.0, sd: 48.0)
+
+    html = ApplicationController.render(partial: "patterns/tldr",
+                                        locals: { tldr: Insights::Tldr.new(context_for(window, rows, steady_before(window))) })
+
+    assert_includes html, "&lt;b&gt;Rome&lt;/b&gt;"
+    assert_not_includes html, "<b>Rome</b>"
+  end
+
   test "a day whose vector was never computed is not a low day" do
     tldr = card(current: { pct_target: 64.0, pct_low: 8.0, sd: 48.0, low_hours: [ 3, 3, 3 ] },
                 previous: { pct_target: 63.0, pct_low: 8.0, sd: 48.0 })
@@ -397,6 +462,10 @@ class Insights::TldrTest < ActiveSupport::TestCase
     %w[tir high low].each { assert I18n.exists?("patterns.tldr.parts.#{it}"), "parts.#{it}" }
     %w[up_good up_warn down_good down_warn].each { assert I18n.exists?("patterns.tldr.change.#{it}"), "change.#{it}" }
     assert I18n.exists?("patterns.tldr.day_bar")
+    %w[trip therapy].each do |kind|
+      %w[one other].each { assert I18n.exists?("patterns.tldr.notes.#{kind}.#{it}"), "notes.#{kind}.#{it}" }
+    end
+    %w[includes switched switched_plain].each { assert I18n.exists?("patterns.tldr.notes.#{it}"), "notes.#{it}" }
   end
 
   test "the headline never leaves a placeholder or a hole" do

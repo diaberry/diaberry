@@ -3890,7 +3890,7 @@ a.th-day__date:hover{
    there is one) and not a full line over a stub like "half hours a day." */
 .tldr__headline{
   font-size:17px;font-weight:600;color:var(--ink-800);line-height:1.4;text-wrap:balance}
-.tldr__facts{font-size:14px;color:var(--ink-500);text-wrap:pretty}
+.tldr__facts,.tldr__notes{font-size:14px;color:var(--ink-500);text-wrap:pretty}
 
 /* The day as one bar. Where the rail sits beside the card its Time in range
    tile draws this same bar a hand's width away, so the card keeps to the words

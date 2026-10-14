@@ -40,6 +40,7 @@ module Patterns
 
       lines = [ "", "  #{tldr.pill&.upcase || '— no word —'}  (#{tldr.state})",
                 "  #{tldr.headline}" ]
+      lines << "  #{tldr.notes}" if tldr.notes.present?
       lines << "  #{tldr.facts}" if tldr.facts.present?
       lines += [ "", "  #{tldr.parts.map { number_line_part(it) }.join(' · ')}" ]
       lines.join("\n")

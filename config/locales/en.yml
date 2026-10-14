@@ -28,6 +28,23 @@ en:
         low_down: "Fewer lows than %{cmp}, %{time} a day less below range."
         same: "About the same as %{cmp}, in range %{time} a day."
         same_short: "About the same as %{cmp}."
+      # What else was going on in the period, under the headline and only when
+      # there is something: the trips and the Therapy changes that fall inside
+      # it (`Insights::PeriodNotes`). `%{things}` is the clauses joined with
+      # "and", two at most. A city and a setting's name are the person's own
+      # words, filled in at run time.
+      notes:
+        includes: "This period includes %{things}."
+        trip:
+          one: "a trip to %{city} (%{dates})"
+          other: "%{n} trips (%{dates})"
+        therapy:
+          one: "a change to %{name} on %{date}"
+          other: "%{n} Therapy changes (%{dates})"
+        # A switch of app is the one Therapy entry that is not a setting; when
+        # the entry's own line cannot be read, it is said without the names.
+        switched: "a switch from %{from} to %{to} on %{date}"
+        switched_plain: "a switch of app on %{date}"
       # The grey line is where the lows were, and nothing else: the line of
       # numbers under it already says how time in range moved.
       facts:
