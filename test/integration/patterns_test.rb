@@ -502,8 +502,10 @@ class PatternsTest < ActionDispatch::IntegrationTest
     get patterns_path
 
     assert_select ".tldr__pill", text: "Change"
+    # The time is bound with no-break spaces in the page (`tldr_headline`), so
+    # the spaces inside it are matched by anything.
     assert_select ".tldr__headline",
-                  text: "More time low than the 2 weeks before, about two hours a day more below range."
+                  text: /\AMore time low than the 2 weeks before, about.two.hours a day more below range\.\z/
     assert_select ".tldr__facts", text: "All 14 lows between midnight and six."
   end
 

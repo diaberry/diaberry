@@ -1,0 +1,28 @@
+require "test_helper"
+
+class PatternsHelperTest < ActionView::TestCase
+  NBSP = " ".freeze
+
+  test "the time in the card's headline is bound so it cannot break inside itself" do
+    {
+      "About the same as the 2 weeks before, in range about 17 and a half hours a day." =>
+        "About the same as the 2 weeks before, in range about#{NBSP}17#{NBSP}and#{NBSP}a#{NBSP}half#{NBSP}hours a day.",
+      "More time in range than the month before, about 40 minutes more each day." =>
+        "More time in range than the month before, about#{NBSP}40#{NBSP}minutes more each day.",
+      "Less time in range than the 2 weeks before, about two hours a day more above range." =>
+        "Less time in range than the 2 weeks before, about#{NBSP}two#{NBSP}hours a day more above range."
+    }.each { |plain, bound| assert_equal bound, tldr_headline(plain) }
+  end
+
+  test "every stretch of time the card can write is bound whole" do
+    [ 30, 90, 120, 150, 14.4 * 65, 14.4 * 100 ].each do |minutes|
+      phrase = Insights::Words.duration(minutes)
+      assert_equal phrase.tr(" ", NBSP), tldr_headline(phrase), phrase
+    end
+  end
+
+  test "a headline with no time in it is left alone" do
+    text = "Not enough to compare with the 2 weeks before."
+    assert_equal text, tldr_headline(text)
+  end
+end

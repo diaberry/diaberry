@@ -1,39 +1,44 @@
 <%# The answer, not a section: the card carries no header of its own and the
     pattern list underneath it is the detail (SPEC §8.4.1). The state is a class
-    so a phone can colour the word that sits beside the medal. %>
+    so the compact layout can colour the word that sits beside the medal. The
+    outer element is the card and the width its layout asks about (a container
+    query, so it answers for the card, not for the window); the body inside it
+    is what lays out. %>
 <div class="tldr tldr--<%= tldr.state %>">
-  <%= render "patterns/seal", tldr: tldr %>
+  <div class="tldr__body">
+    <%= render "patterns/seal", tldr: tldr %>
 
-  <div class="tldr__say">
-    <div class="tldr__text">
-      <span class="tldr__headline"><%= tldr.headline %></span>
-      <%# Nothing to say about the lows, or a row below already says it: no line,
-          not an empty one holding a gap open. %>
-      <% if tldr.facts.present? %>
-        <span class="tldr__facts"><%= tldr.facts %></span>
-      <% end %>
-    </div>
+    <div class="tldr__say">
+      <div class="tldr__text">
+        <span class="tldr__headline"><%= tldr_headline(tldr.headline) %></span>
+        <%# Nothing to say about the lows, or a row below already says it: no line,
+            not an empty one holding a gap open. %>
+        <% if tldr.facts.present? %>
+          <span class="tldr__facts"><%= tldr.facts %></span>
+        <% end %>
+      </div>
 
-    <%# Always in the markup; CSS shows it only where the rail is not beside the
-        card, because the rail's Time in range tile draws the same bar there. %>
-    <div class="tldr__day"><%= stacked_bar tldr.day_bar, height: 10, label: tldr.day_bar_label %></div>
+      <%# Always in the markup; CSS shows it only where the rail is not beside the
+          card, because the rail's Time in range tile draws the same bar there. %>
+      <div class="tldr__day"><%= stacked_bar tldr.day_bar, height: 10, label: tldr.day_bar_label %></div>
 
-    <div class="tldr__numbers">
-      <% tldr.parts.each do |part| %>
-        <span class="tldr-part">
-          <svg class="tldr-part__key" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true">
-            <rect width="9" height="9" rx="3" fill="<%= part.fill %>"/>
-          </svg>
-          <b class="tldr-part__value"><%= part.value %></b>
-          <span class="tldr-part__label"><%= part.label %></span>
-          <% if part.delta %>
-            <span class="tldr-change tldr-change--<%= part.tone %>" role="img" aria-label="<%= part.change_label %>">
-              <%= render "patterns/change_arrow", up: part.up? %>
-              <%= part.delta.abs %>
-            </span>
-          <% end %>
-        </span>
-      <% end %>
+      <div class="tldr__numbers">
+        <% tldr.parts.each do |part| %>
+          <span class="tldr-part">
+            <svg class="tldr-part__key" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true">
+              <rect width="9" height="9" rx="3" fill="<%= part.fill %>"/>
+            </svg>
+            <b class="tldr-part__value"><%= part.value %></b>
+            <span class="tldr-part__label"><%= part.label %></span>
+            <% if part.delta %>
+              <span class="tldr-change tldr-change--<%= part.tone %>" role="img" aria-label="<%= part.change_label %>">
+                <%= render "patterns/change_arrow", up: part.up? %>
+                <%= part.delta.abs %>
+              </span>
+            <% end %>
+          </span>
+        <% end %>
+      </div>
     </div>
   </div>
 </div>

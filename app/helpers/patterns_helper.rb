@@ -9,4 +9,13 @@ module PatternsHelper
     }.compact
     @window.to_params.merge(base).merge(overrides).compact
   end
+
+  # The time in the card's headline is one thing: "about 17 and a half hours"
+  # broke after "17 and a", leaving "half hours a day." alone on the second
+  # line. The words of a stretch of time are bound with no-break spaces here,
+  # in the view, so the model keeps plain text for the tests and the preview.
+  # The shapes are the ones `Insights::Words.duration` writes.
+  TIME_PHRASE = /about (?:\d+|[a-z]+)(?: and a half)? (?:hours|minutes)/
+
+  def tldr_headline(text) = text.gsub(TIME_PHRASE) { it.tr(" ", "\u00a0") }
 end

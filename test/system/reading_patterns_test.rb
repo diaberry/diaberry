@@ -405,6 +405,43 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_equal 3, all(".tldr__day rect", visible: :all).length
   end
 
+  # The card lays out by its own width (a container query), so the same window
+  # that gives it 780px with the rail below gives it 530px with the rail beside
+  # it. With the seal beside the words that left the longest sentence under
+  # 360px and a third line; below 640px the seal becomes a row of its own and
+  # the sentence has the whole card.
+  test "the longest headline takes two lines at every desktop width, and the seal steps aside when it must" do
+    cmps = [ "the 2 weeks before", "the month before", "the 3 months before" ]
+    times = [ 30, 60, 90, 150, 600, 1000, 1400 ].map { Insights::Words.duration(it) }
+    sentences = Insights::Tldr::LEAD_KEYS.product(cmps, times).map do |key, cmp, time|
+      I18n.t("patterns.tldr.lead.#{key}", cmp: cmp, time: time)
+    end.uniq.max_by(5, &:length).map { ApplicationController.helpers.tldr_headline(it) }
+
+    visit patterns_path
+    assert_selector ".tldr__headline"
+
+    [ 860, 900, 960, 1020, 1100, 1200, 1280, 1440 ].each do |width|
+      resize_to [ width, 900 ]
+      wait_for_window_width width
+      lines = page.evaluate_script(<<~JS, sentences)
+        (function(list) {
+          var el = document.querySelector(".tldr__headline");
+          var height = parseFloat(getComputedStyle(el).lineHeight);
+          return Math.max.apply(null, list.map(function(text) {
+            el.textContent = text;
+            return Math.round(el.getBoundingClientRect().height / height);
+          }));
+        })(arguments[0]);
+      JS
+      assert_operator lines, :<=, 2, "#{width}px: the longest sentence takes #{lines} lines"
+    end
+
+    resize_to [ 900, 900 ]
+    assert_pill_position "static", "narrow: the word beside a small medal"
+    resize_to [ 1280, 900 ]
+    assert_pill_position "absolute", "wide: the word on the seal"
+  end
+
   test "on a phone the word sits beside a small medal, above a sentence that runs the full width" do
     resize_to PHONE
     visit patterns_path
@@ -1046,5 +1083,21 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     sleep 0.6
 
     assert_equal false, page.evaluate_script("window.dimmed"), "the section dimmed while it waited"
+  end
+
+  # A resize is answered a moment later, and a style read straight after it
+  # reads the old layout.
+  def wait_for_window_width(width)
+    page.document.synchronize do
+      actual = page.evaluate_script("window.innerWidth")
+      raise Capybara::ExpectationNotMet, "window is #{actual}px wide, not #{width}" unless actual == width
+    end
+  end
+
+  def assert_pill_position(expected, message)
+    page.document.synchronize do
+      actual = find(".tldr__pill").native.css_value("position")
+      raise Capybara::ExpectationNotMet, "#{message}: the pill is #{actual}, not #{expected}" unless actual == expected
+    end
   end
 end

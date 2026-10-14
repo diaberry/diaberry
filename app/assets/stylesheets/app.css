@@ -3862,10 +3862,13 @@ a.th-day__date:hover{
 
 /* Two columns, the seal and the words. The words never run wider than 560px, so
    a wide window leaves air at the right of the card instead of a line too long
-   to read. */
+   to read. The card is a container: what it lays out by is its own width, not
+   the window's, because the same window gives it 780px with the rail below and
+   530px with the rail beside it. */
 .tldr{
-  background:var(--tint-cool);border-radius:var(--radius-card);padding:22px 24px;
-  display:flex;flex-wrap:wrap;align-items:center;gap:20px 28px}
+  background:var(--tint-cool);border-radius:var(--radius-card);container-type:inline-size}
+.tldr__body{
+  padding:22px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:20px 28px}
 
 .tldr__seal{
   position:relative;width:112px;flex:none;display:flex;flex-direction:column;
@@ -3883,8 +3886,10 @@ a.th-day__date:hover{
 .tldr__say{
   flex:1 1 320px;min-width:230px;max-width:560px;display:flex;flex-direction:column;gap:12px}
 .tldr__text{display:flex;flex-direction:column;gap:6px}
+/* Balanced, so two lines are two even lines (the break lands at the comma where
+   there is one) and not a full line over a stub like "half hours a day." */
 .tldr__headline{
-  font-size:17px;font-weight:600;color:var(--ink-800);line-height:1.4;text-wrap:pretty}
+  font-size:17px;font-weight:600;color:var(--ink-800);line-height:1.4;text-wrap:balance}
 .tldr__facts{font-size:14px;color:var(--ink-500);text-wrap:pretty}
 
 /* The day as one bar. Where the rail sits beside the card its Time in range
@@ -3911,11 +3916,15 @@ a.th-day__date:hover{
 .tldr-change--good{color:var(--change-better)}
 .tldr-change--warn{color:var(--change-worse)}
 
-@media (max-width:699px){
-  .tldr{padding:18px 16px;gap:14px}
-
-  /* The seal becomes a row of its own: a small medal and its word beside it,
-     in the state's colour. The sentence then runs the full width under it. */
+/* The compact card: a card narrower than 640px has under 470px left for the
+   words once the seal has its 112px and its gap, and the longest sentence the
+   card can say (about 95 characters) then takes a third line. That is every
+   phone, and a desktop window of 860 to about 1000px with the rail beside the
+   card. The seal becomes a row of its own: a small medal and its word beside
+   it, in the state's colour, and the sentence runs the card's whole width under
+   it, which is what keeps it to two lines. */
+@container (max-width:639px){
+  .tldr__body{padding:18px 16px;gap:14px}
   .tldr__seal{
     width:auto;flex-direction:row;gap:8px;margin:0;align-items:center}
   .tldr__seal-svg{width:46px;height:46px;margin:-10px -8px -10px -11px}
