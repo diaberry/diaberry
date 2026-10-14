@@ -1642,4 +1642,29 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".rail-tile__label[title=?]", "How much your glucose swings",
                   text: "Variability"
   end
+
+  # ---- sensor wear is over every day that counts (SPEC §4.6) -------------
+
+  def sensor_tile = css_select(".rail-tile").find { it.text.include?("Sensor wear") }
+  def sensor_wear = sensor_tile.at_css(".rail-tile__number").text.strip
+
+  test "an account three days old has full sensor wear and no sensor gaps" do
+    seed(days_back(3), flat(120))
+
+    get patterns_path
+
+    assert_equal "100", sensor_wear
+    assert_select ".pattern__title", { text: /We could see/, count: 0 }
+  end
+
+  test "three days of readings in a fortnight of an older account is low wear, and a sensor gaps pattern" do
+    seed([ TODAY - 30 ], flat(120))
+    seed(days_back(3), flat(120))
+
+    get patterns_path
+
+    assert_equal "21", sensor_wear
+    assert_select ".rail-tile__note", text: "These numbers cover only part of the period."
+    assert_select ".pattern__title", text: "We could see 21% of this period."
+  end
 end

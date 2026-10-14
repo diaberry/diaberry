@@ -151,21 +151,11 @@ module Insights
 
     # ---- can we compare? ------------------------------------------------
 
-    # Sensor wear over every day of the window, a day with no row counting as
-    # none. `Glucose::Aggregate#sensor_pct` averages only the days that have a
-    # row, so three full days in a fortnight read as 100%, which is the answer
-    # to a different question. Today is the one day left out when it has no row
-    # yet: a finished day is measured against the minutes it had and today
-    # against the minutes that have passed (`DayStat.minutes_elapsed`), so a row
-    # for today is already fair, and the hours that have not happened must not
-    # count against a period that has no row for them. The same rule serves both
-    # periods; only the current one can hold today.
-    def wear(rows, dates)
-      rows = Array(rows)
-      counted = dates.reject { |day| day == window.today && rows.none? { it.day == day } }
-      return 0.0 if counted.empty?
-      [ rows.sum(&:sensor_pct) / counted.length, 100.0 ].min
-    end
+    # Sensor wear, by the one definition every screen shares
+    # (`Glucose::Wear`): every day that counts, a day with no row counting as
+    # none. The same function serves both periods; only the current one can
+    # hold today, and only the period before can start before the account did.
+    def wear(rows, dates) = Glucose::Wear.new(rows, dates: dates, today: window.today).pct
 
     def thin_before?
       previous.days_with_data < T::CANT_SAY_DAYS ||

@@ -92,6 +92,30 @@ class Glucose::AggregateTest < ActiveSupport::TestCase
     assert_equal 0.0, aggregate.sensor_pct
   end
 
+  test "sensor wear without its days is the average over the rows it holds" do
+    stats = build_days([ Array.new(288) { 120 }, Array.new(144) { 120 } ])
+
+    assert_in_delta 75.0, Glucose::Aggregate.new(stats, days: 14).sensor_pct, 0.001
+  end
+
+  test "sensor wear given its days is over every day that counts" do
+    stats = build_days([ Array.new(288) { 120 }, Array.new(144) { 120 } ])
+    window = Window.new(start_date: stats.first.day, days: 4, today: stats.first.day + 10)
+
+    aggregate = Glucose::Aggregate.for_window(window, stats: stats)
+
+    # one full day and one half day of the four, not of the two that have a row
+    assert_in_delta 37.5, aggregate.sensor_pct, 0.001
+    assert aggregate.sensor_partial?
+  end
+
+  test "a window built from a first day on is not blamed for the days before it" do
+    stats = build_days([ Array.new(288) { 120 }, Array.new(288) { 120 } ])
+    window = Window.new(start_date: stats.first.day - 12, days: 14, today: stats.last.day + 5)
+
+    assert_in_delta 100.0, Glucose::Aggregate.for_window(window, stats: stats).sensor_pct, 0.001
+  end
+
   test "goal checks follow the consensus thresholds" do
     stats = build_days([ Array.new(10) { 120 } ])
     aggregate = Glucose::Aggregate.new(stats, days: 1)

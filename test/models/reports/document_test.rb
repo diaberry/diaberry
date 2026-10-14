@@ -68,6 +68,20 @@ class Reports::DocumentTest < ActiveSupport::TestCase
     assert_in_delta 24.0, doc.day_pages.last.basal.total_units, 0.001
   end
 
+  test "sensor active is over every day of the period, the consensus metric's own" do
+    full_day = (0...1440).step(5).to_h { [ it, 120 ] }
+    seed(TODAY - 30, full_day)                  # the account began before the period
+    [ TODAY - 1, TODAY - 2, TODAY - 3 ].each { seed(it, full_day) }
+
+    doc = document
+    tile = doc.metric_tiles.find { it[:label] == "Sensor active" }
+
+    # three days of the fourteen, today not yet in, so three of thirteen
+    assert_equal "23", tile[:value]
+    assert_not tile[:met], "the goal is 70% or more of the period"
+    assert_equal "23%", doc.identity_rows.find { it[:label] == "Sensor wear" }[:value]
+  end
+
   test "range bands and metric tiles carry honest met flags" do
     seed(TODAY - 1, { 0 => 120, 60 => 130, 120 => 140 }) # all in range
 

@@ -16,14 +16,18 @@ module Glucose
 
     attr_reader :days, :readings_count, :expected_count
 
+    # The window's own days are what sensor wear is measured over, so a window
+    # built this way answers it truthfully; one built by hand with no dates to
+    # give falls back to the average over the rows it has.
     def self.for_window(window, stats: nil)
       rows = stats || DayStat.between(window.start_date, window.end_date).to_a
-      new(rows, days: window.length)
+      new(rows, days: window.length, wear: Wear.new(rows, dates: window.to_a, today: window.today))
     end
 
-    def initialize(stats, days: nil)
+    def initialize(stats, days: nil, wear: nil)
       @stats = Array(stats)
       @days = days || @stats.length
+      @wear = wear
       @readings_count = @stats.sum(&:readings_count)
       @expected_count = @stats.sum(&:expected_count)
     end
@@ -71,7 +75,11 @@ module Glucose
     def carbs_per_day = per_day { it.carbs_g }
     def insulin_per_day = bolus_per_day + basal_per_day
 
+    # Over every day that counts (`Glucose::Wear`, SPEC §4.6), a day with no
+    # row counting as none. An aggregate that was not given its days can only
+    # average the rows it holds, which is the answer to a different question.
     def sensor_pct
+      return @wear.pct if @wear
       return 0.0 if @stats.empty?
       @stats.sum(&:sensor_pct) / @stats.length
     end

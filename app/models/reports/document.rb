@@ -21,7 +21,7 @@ module Reports
 
     def stats = @stats ||= DayStat.between(window.start_date, window.end_date).chronological.to_a
 
-    def aggregate = @aggregate ||= Glucose::Aggregate.new(stats, days: window.length)
+    def aggregate = @aggregate ||= Glucose::Aggregate.for_window(window, stats: stats)
 
     def any? = aggregate.any?
 

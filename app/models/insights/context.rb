@@ -35,7 +35,13 @@ module Insights
       @readings = readings
     end
 
-    def aggregate = @aggregate ||= Glucose::Aggregate.new(@stats, days: @dates.length)
+    # Wear is measured over this context's own dates, so a day a tag filter
+    # hides is not a day the sensor was off.
+    def aggregate
+      @aggregate ||= Glucose::Aggregate.new(
+        @stats, days: @dates.length,
+        wear: Glucose::Wear.new(@stats, dates: @dates, today: @window.today))
+    end
 
     def previous_aggregate = @previous
 

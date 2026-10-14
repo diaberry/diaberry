@@ -22,7 +22,7 @@ module Diary
       end
     end
 
-    def aggregate = @aggregate ||= Glucose::Aggregate.new(stats.values, days: @window.length)
+    def aggregate = @aggregate ||= Glucose::Aggregate.for_window(@window, stats: stats.values)
 
     def any_data? = stats.values.any?(&:any_readings?)
 

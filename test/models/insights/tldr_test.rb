@@ -33,6 +33,7 @@ class Insights::TldrTest < ActiveSupport::TestCase
   # `skip_current` leaves named dates without a row.
   def card(current:, previous: nil, days: 14, current_days: nil, previous_days: nil, skip_current: [])
     DayStat.delete_all   # a test that builds two cards reuses the same dates
+    Current.history = nil   # and the first day with readings moves with them
     window = Window.new(end_date: TODAY, days: days, today: TODAY)
     now = rows_for((window.to_a - skip_current).last(current_days || days), **current)
     before = previous ? rows_for(window.previous.to_a.last(previous_days || days), **previous) : []
@@ -229,15 +230,52 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_equal [ nil, nil, nil ], tldr.parts.map(&:delta), "and none of them claims to have moved"
   end
 
-  # `Glucose::Aggregate#sensor_pct` averages the days that have a row, so eight
-  # perfect days in a fortnight read as perfect wear.
+  # `Glucose::Aggregate#sensor_pct` used to average the days that have a row,
+  # so eight perfect days in a fortnight read as perfect wear. The card and the
+  # rail now say one number, and it is this one.
   test "sensor wear counts every day of the window, and a day with no row counts as none" do
     tldr = card(current: { pct_target: 64.0, sd: 48.0 }, current_days: 8,
                 previous: { pct_target: 63.0, sd: 48.0 })
 
-    assert_equal 100.0, @context.aggregate.sensor_pct, "the aggregate would have said perfect"
+    assert_in_delta 800.0 / 14, @context.aggregate.sensor_pct, 0.001, "the rail says what the card says"
     assert_equal :sensor_this, tldr.reason
     assert_equal "Your sensor was off 43% of the last 2 weeks.", tldr.facts
+  end
+
+  test "a new account's first nine days are not blamed on the sensor" do
+    # Nine full days and nothing before them: the five days before the account
+    # began were not a sensor that was off.
+    tldr = card(current: { pct_target: 64.0, sd: 48.0 }, current_days: 9)
+
+    assert_equal :cant_compare, tldr.state
+    assert_equal :nothing_before, tldr.reason
+    assert_equal "There's nothing from the 2 weeks before to compare with.", tldr.facts
+    assert_not_includes tldr.facts, "sensor"
+    assert_equal 100.0, @context.aggregate.sensor_pct
+  end
+
+  test "an account that began part-way through the period before is not called sensor-thin" do
+    # Eight full days in the fortnight before, the six earlier ones before the
+    # account had a sensor in Diaberry.
+    tldr = card(current: { pct_target: 64.0, sd: 48.0 },
+                previous: { pct_target: 63.0, sd: 48.0 }, previous_days: 8)
+
+    assert_nil tldr.reason
+  end
+
+  test "a period before with a real hole in it, after the account began, is sensor-thin" do
+    window = Window.new(end_date: TODAY, days: 14, today: TODAY)
+    DayStat.delete_all
+    Current.history = nil
+    # Seven days at the start of the previous fortnight, then six empty ones
+    # inside the account's history, then the last day: wear is 8 of 14 days.
+    before = rows_for(window.previous.to_a.first(7) + [ window.previous.to_a.last ],
+                      pct_target: 63.0, sd: 48.0)
+    now = rows_for(window.to_a, pct_target: 64.0, sd: 48.0)
+
+    tldr = Insights::Tldr.new(context_for(window, now, before))
+
+    assert_equal :sensor_before, tldr.reason
   end
 
   test "today is left out of the wear only when it has no row yet" do
