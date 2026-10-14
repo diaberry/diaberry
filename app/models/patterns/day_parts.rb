@@ -2,12 +2,17 @@ module Patterns
   # Your day in four parts (SPEC §8.4.3). The hours under each name are
   # written when the tile is, because they are in the reader's own clock
   # (SPEC §4.9) and a constant cannot know whose.
+  #
+  # The hours are the ones the patterns, the experiments and the words use
+  # (`Insights::Context::DAY_WINDOWS`), so a pattern that says *mornings, 6 am
+  # to 11 am* and the Morning tile beside it cover the same hours. A test holds
+  # the two together.
   class DayParts
     PARTS = [
       { label: "Night", from: 0, to: 6 },
-      { label: "Morning", from: 6, to: 12 },
-      { label: "Afternoon", from: 12, to: 18 },
-      { label: "Evening", from: 18, to: 24 }
+      { label: "Morning", from: 6, to: 11 },
+      { label: "Afternoon", from: 11, to: 17 },
+      { label: "Evening", from: 17, to: 24 }
     ].freeze
 
     Part = Struct.new(:label, :hours, :tir, :note, :tone, keyword_init: true) do

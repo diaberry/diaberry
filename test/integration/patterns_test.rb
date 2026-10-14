@@ -53,13 +53,15 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "the four parts of the day are named with their hours" do
     # afternoons run high, everything else in range
-    shape = flat(120).merge((12 * 60...18 * 60).step(30).to_h { [ it, 260 ] })
+    shape = flat(120).merge((11 * 60...17 * 60).step(30).to_h { [ it, 260 ] })
     seed(days_back(14), shape)
 
     get patterns_path
 
-    assert_select ".part-tile__label", text: "Night"
-    assert_select ".part-tile__hours", text: "12 pm – 6 pm"
+    assert_equal [ "Night", "Morning", "Afternoon", "Evening" ],
+                 css_select(".part-tile__label").map { it.text.strip }
+    assert_equal [ "12 am – 6 am", "6 am – 11 am", "11 am – 5 pm", "5 pm – 12 am" ],
+                 css_select(".part-tile__hours").map { it.text.strip }
     assert_select ".part-tile--off .part-tile__note", text: "runs high"
     assert_select ".part-tile__note", text: "mostly in range", minimum: 2
   end
@@ -73,8 +75,8 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     get patterns_path
 
-    assert_select ".part-tile__hours", text: "12:00 – 18:00"
-    assert_select ".part-tile__hours", text: "18:00 – 24:00"
+    assert_select ".part-tile__hours", text: "11:00 – 17:00"
+    assert_select ".part-tile__hours", text: "17:00 – 24:00"
     assert_select ".pattern__title", text: "14 of 14 afternoons ran above range, 11:00 to 17:00."
     assert_select "[data-controller~=hour-tooltip][data-hour-tooltip-clock-value=?]", "24h"
   end
