@@ -485,10 +485,10 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".tldr .tldr__pill", text: "Stable"
     assert_select ".tldr .tldr__headline"
     assert_select ".tldr .tldr__facts"
-    assert_select ".tldr .tldr-bar", 3
-    assert_select ".tldr .tldr-bar__label", text: "Time in range"
-    assert_select ".tldr .tldr-bar__label", text: "Time low"
-    assert_select ".tldr .tldr-bar__label", text: "Ups and downs"
+    assert_select ".tldr .tldr-part", 3
+    assert_select ".tldr .tldr-part__label", text: "in range"
+    assert_select ".tldr .tldr-part__label", text: "high"
+    assert_select ".tldr .tldr-part__label", text: "low"
     assert_select ".section-rule span", text: "What's true right now"
   end
 
@@ -508,6 +508,39 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".tldr__facts", text: /All 14 lows between midnight and six\./
   end
 
+  test "a number that moved wears a drawn arrow, a size and a name a screen can read" do
+    seed(days_back(14), flat(200).merge((2 * 60...4 * 60).step(30).to_h { [ it, 60 ] }))
+    seed((14...28).map { TODAY - it }, flat(120))
+
+    get patterns_path
+
+    # In range fell, high rose and so did low: all three the other way, so all
+    # three orange, and the arrow is an SVG of the app's own rather than a typed
+    # character.
+    assert_select ".tldr-part:nth-child(1) .tldr-change--warn[role=img][aria-label=?]",
+                  "down 100, not as good as before" do
+      assert_select "svg.tldr-change__arrow path", 2
+    end
+    assert_select ".tldr-part:nth-child(2) .tldr-change--warn[role=img][aria-label=?]",
+                  "up 92, not as good as before"
+    assert_select ".tldr-part:nth-child(3) .tldr-change--warn[aria-label=?]",
+                  "up 8, not as good as before"
+    assert_select ".tldr-change--warn", 3
+    assert_select ".tldr-change", text: /\A\s*92\s*\z/
+    assert_no_match(/[↑↓]/, css_select(".tldr").to_s, "no typed arrows")
+  end
+
+  test "the day is in the markup as one bar, for the widths where the rail is not beside it" do
+    seed(days_back(28), flat(120))
+
+    get patterns_path
+
+    # Whether it shows is CSS (the `.layout` query); that it is there is not.
+    assert_select ".tldr .tldr__day .bar--10 svg[role=img][aria-label=?]",
+                  "An average day: 100% in range, 0% high, 0% low"
+    assert_select ".tldr .tldr__day rect", 3
+  end
+
   test "with the sensor mostly off the card says so and shows no word" do
     # Four readings a day: the interval detector still says five minutes, so
     # sensor wear is about one percent.
@@ -519,7 +552,8 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".tldr__pill", false, "there is no word to say over data we did not see"
     assert_select ".tldr__headline", text: /We can't say much about this period/
     assert_select ".tldr__facts", text: "Everything below is built on the days we could see."
-    assert_select ".tldr .tldr-bar", 3
+    assert_select ".tldr .tldr-part", 3
+    assert_select ".tldr .tldr-change", false, "and no number claims to have moved"
   end
 
   test "a first period has nothing before it and says so" do
@@ -529,7 +563,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     assert_select ".tldr__pill", false
     assert_select ".tldr__headline", text: /Nothing to compare this period with yet/
-    assert_select ".tldr .tldr-bar__delta", text: "—", count: 3
+    assert_select ".tldr .tldr-change", false
   end
 
   test "the seal is one accessible image, tinted by state" do
@@ -1536,13 +1570,12 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_operator @user.reload.patterns_seen_at, :>, first
   end
 
-  test "the rail's Variability tile says where the card's third bar came from" do
+  test "the rail's Variability tile says what it is, and no longer points at the card" do
     seed(days_back(28), flat(120))
 
     get patterns_path
 
-    assert_select ".rail-tile__label[title=?]",
-                  "How much your glucose swings; the same number as Ups and downs on the card",
+    assert_select ".rail-tile__label[title=?]", "How much your glucose swings",
                   text: "Variability"
   end
 end

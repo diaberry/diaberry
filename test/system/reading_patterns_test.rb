@@ -380,17 +380,44 @@ class ReadingPatternsTest < ApplicationSystemTestCase
 
   # ---- the TLDR card (SPEC §8.4.1) -------------------------------------
 
-  test "the card answers how the period went in one word and three bars" do
+  test "the card answers how the period went in one word and one line of numbers" do
     visit patterns_path
 
     assert_selector ".tldr"
     assert_includes [ "IMPROVEMENT", "STABLE", "CHANGE" ], find(".tldr__pill").text
     assert_selector ".tldr__headline", text: /the 2 weeks before/
-    assert_equal [ "Time in range", "Time low", "Ups and downs" ],
-                 all(".tldr-bar__label").map(&:text)
-    # visible: :all — Capybara does not count an SVG child as visible.
-    assert_equal 3, all(".tldr-bar__track .bar-svg line", visible: :all).length
-    assert all(".tldr-bar__value").all? { it.text.end_with?("%") }
+    assert_equal [ "in range", "high", "low" ], all(".tldr-part__label").map(&:text)
+    assert all(".tldr-part__value").all? { it.text.end_with?("%") }
+  end
+
+  # The day bar is the rail's tile's stand-in: it shows exactly where the rail
+  # has dropped to the bottom of the page (the `.layout` query in app.css), and
+  # nowhere else. A phone is the second case.
+  test "the card draws the day bar only when the rail is not beside it" do
+    resize_to [ 1280, 900 ]
+    visit patterns_path
+    assert_selector ".rail-tile--tir", visible: :visible
+    assert_no_selector ".tldr__day", visible: :visible
+
+    resize_to [ 820, 900 ]
+    visit patterns_path
+    assert_selector ".tldr__day", visible: :visible
+    assert_equal 3, all(".tldr__day rect", visible: :all).length
+  end
+
+  test "on a phone the word sits beside a small medal, above a sentence that runs the full width" do
+    resize_to PHONE
+    visit patterns_path
+
+    card = find(".tldr")
+    pill = find(".tldr__pill")
+    headline = find(".tldr__headline")
+
+    assert_equal "static", pill.native.css_value("position")
+    assert_operator pill.native.location.y, :<, headline.native.location.y
+    assert_operator card.native.size.width - headline.native.size.width, :<=, 40,
+                    "the sentence has the card's width, less its padding"
+    assert_selector ".tldr__day", visible: :visible
   end
 
   test "the card sits above the pattern list and carries no section header" do
@@ -407,7 +434,7 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     visit patterns_path
 
     assert_equal "#{find('.rail-tile--tir .rail-tile__big b').text}%",
-                 first(".tldr-bar__value").text
+                 first(".tldr-part__value").text
   end
 
   # ---- what's true right now (SPEC §8.4.2) -----------------------------

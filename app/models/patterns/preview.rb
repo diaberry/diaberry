@@ -40,10 +40,14 @@ module Patterns
 
       lines = [ "", "  #{tldr.pill&.upcase || '— no word —'}  (#{tldr.state})",
                 "  #{tldr.headline}", "  #{tldr.facts}", "" ]
-      tldr.bars.each do |bar|
-        lines << format("  %-14s %5s  %s", bar.label, bar.value, bar.delta)
-      end
+      lines << "  #{tldr.parts.map { number_line_part(it) }.join(' · ')}"
       lines.join("\n")
+    end
+
+    # "84% in range ↓8": the page draws the arrow, a terminal types it.
+    def number_line_part(part)
+      move = part.delta && "#{part.up? ? '↑' : '↓'}#{part.delta.abs}"
+      [ part.value, part.label, move ].compact.join(" ")
     end
 
     # ---- what's true right now (§8.4.2) -----------------------------------

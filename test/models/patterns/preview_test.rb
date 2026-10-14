@@ -70,6 +70,7 @@ class Patterns::PreviewTest < ActiveSupport::TestCase
     assert_includes text, tldr.pill.upcase
     assert_includes text, tldr.headline
     assert_includes text, tldr.facts
+    assert_includes text, tldr.parts.map { "#{it.value} #{it.label}" }.join(" · ")
   end
 
   test "the days behind a pattern are printed under it, with its counterweight" do

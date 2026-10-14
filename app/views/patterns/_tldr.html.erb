@@ -1,25 +1,35 @@
 <%# The answer, not a section: the card carries no header of its own and the
-    pattern list underneath it is the detail (SPEC §8.4.1). %>
-<div class="tldr">
+    pattern list underneath it is the detail (SPEC §8.4.1). The state is a class
+    so a phone can colour the word that sits beside the medal. %>
+<div class="tldr tldr--<%= tldr.state %>">
   <%= render "patterns/seal", tldr: tldr %>
 
   <div class="tldr__say">
-    <span class="tldr__headline"><%= tldr.headline %></span>
-    <span class="tldr__facts"><%= tldr.facts %></span>
-  </div>
+    <div class="tldr__text">
+      <span class="tldr__headline"><%= tldr.headline %></span>
+      <span class="tldr__facts"><%= tldr.facts %></span>
+    </div>
 
-  <div class="tldr__bars">
-    <% tldr.bars.each do |bar| %>
-      <div class="tldr-bar">
-        <div class="tldr-bar__head">
-          <span class="tldr-bar__label"><%= bar.label %></span>
-          <span class="tldr-bar__read">
-            <span class="tldr-bar__value"><%= bar.value %></span>
-            <span class="tldr-bar__delta tldr-bar__delta--<%= bar.tone %>"><%= bar.delta %></span>
-          </span>
-        </div>
-        <span class="tldr-bar__track"><%= pill_bar bar.width, bar.fill, height: 5 %></span>
-      </div>
-    <% end %>
+    <%# Always in the markup; CSS shows it only where the rail is not beside the
+        card, because the rail's Time in range tile draws the same bar there. %>
+    <div class="tldr__day"><%= stacked_bar tldr.day_bar, height: 10, label: tldr.day_bar_label %></div>
+
+    <div class="tldr__numbers">
+      <% tldr.parts.each do |part| %>
+        <span class="tldr-part">
+          <svg class="tldr-part__key" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true">
+            <rect width="9" height="9" rx="3" fill="<%= part.fill %>"/>
+          </svg>
+          <b class="tldr-part__value"><%= part.value %></b>
+          <span class="tldr-part__label"><%= part.label %></span>
+          <% if part.delta %>
+            <span class="tldr-change tldr-change--<%= part.tone %>" role="img" aria-label="<%= part.change_label %>">
+              <%= render "patterns/change_arrow", up: part.up? %>
+              <%= part.delta.abs %>
+            </span>
+          <% end %>
+        </span>
+      <% end %>
+    </div>
   </div>
 </div>

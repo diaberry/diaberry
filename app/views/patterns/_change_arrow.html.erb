@@ -1,0 +1,14 @@
+<%# The experiment verdict's arrow (patterns/_verdict_mark), drawn at text size
+    for the card's numbers. A typed ↑ or ↓ was too thin to tell apart at this
+    size, and this is the app's own. Colour comes from the parent (`currentColor`). %>
+<svg class="tldr-change__arrow" width="9" height="11" viewBox="0 0 18 22" fill="none" aria-hidden="true">
+  <% if up %>
+    <path d="M9 20V4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M3 9.5l6-6.5 6 6.5" stroke="currentColor" stroke-width="2.6"
+          stroke-linecap="round" stroke-linejoin="round"/>
+  <% else %>
+    <path d="M9 2v16" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M3 12.5l6 6.5 6-6.5" stroke="currentColor" stroke-width="2.6"
+          stroke-linecap="round" stroke-linejoin="round"/>
+  <% end %>
+</svg>

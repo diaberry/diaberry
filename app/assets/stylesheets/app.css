@@ -3860,11 +3860,12 @@ a.th-day__date:hover{
 
 /* ---- the TLDR card (SPEC §8.4.1) */
 
-/* Fluid: the headline and the bars both grow with the window rather than the
-   bars sitting at a fixed width with dead space beside them. */
+/* Two columns, the seal and the words. The words never run wider than 560px, so
+   a wide window leaves air at the right of the card instead of a line too long
+   to read. */
 .tldr{
   background:var(--tint-cool);border-radius:var(--radius-card);padding:22px 24px;
-  display:flex;flex-wrap:wrap;align-items:center;gap:20px}
+  display:flex;flex-wrap:wrap;align-items:center;gap:20px 28px}
 
 .tldr__seal{
   position:relative;width:112px;flex:none;display:flex;flex-direction:column;
@@ -3879,37 +3880,54 @@ a.th-day__date:hover{
   padding:5px 12px;font-size:10.5px;font-weight:600;letter-spacing:.08em;
   text-transform:uppercase;white-space:nowrap;color:var(--ink-800)}
 
-.tldr__say{flex:1 1 320px;min-width:230px;display:flex;flex-direction:column;gap:7px}
+.tldr__say{
+  flex:1 1 320px;min-width:230px;max-width:560px;display:flex;flex-direction:column;gap:12px}
+.tldr__text{display:flex;flex-direction:column;gap:6px}
 .tldr__headline{
   font-size:17px;font-weight:600;color:var(--ink-800);line-height:1.4;text-wrap:pretty}
 .tldr__facts{font-size:14px;color:var(--ink-500);text-wrap:pretty}
 
-.tldr__bars{
-  flex:1 1 300px;min-width:230px;max-width:560px;display:flex;flex-direction:column;gap:12px}
-/* Below ~1180px the bars wrap onto their own row: indent them so they line up
-   with the headline instead of starting under the seal. On a phone there is no
-   room to give away, and the seal's row has already collapsed. */
-@media (max-width:1180px){.tldr__bars{margin-left:132px}}
+/* The day as one bar. Where the rail sits beside the card its Time in range
+   tile draws this same bar a hand's width away, so the card keeps to the words
+   and the numbers; where the rail has dropped to the bottom of the page the
+   card draws it. This query is the `.layout` one that stacks the rail (see the
+   top of this file) copied exactly: if the two ever disagree there is a width
+   with two bars, or with none. */
+.tldr__day{display:none}
+@media (max-width:859px),(max-height:560px) and (max-width:1023px){.tldr__day{display:block}}
+
+/* The numbers: a coloured square, the value, its name, and what moved. */
+.tldr__numbers{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--ink-500)}
+.tldr-part{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.tldr-part__key{flex:none}
+.tldr-part__value{
+  font-size:15px;font-weight:600;color:var(--ink-800);font-variant-numeric:tabular-nums}
+/* Colour says better or worse, never the direction: "in range down" and "high
+   up" are both orange. */
+.tldr-change{
+  display:inline-flex;align-items:center;gap:2px;margin-left:1px;
+  font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.tldr-change__arrow{flex:none}
+.tldr-change--good{color:var(--change-better)}
+.tldr-change--warn{color:var(--change-worse)}
+
 @media (max-width:699px){
   .tldr{padding:18px 16px;gap:14px}
-  .tldr__bars{margin-left:0;min-width:0}
+
+  /* The seal becomes a row of its own: a small medal and its word beside it,
+     in the state's colour. The sentence then runs the full width under it. */
+  .tldr__seal{
+    width:auto;flex-direction:row;gap:8px;margin:0;align-items:center}
+  .tldr__seal-svg{width:46px;height:46px;margin:-10px -8px -10px -11px}
+  .tldr__seal-blob{display:none}
+  .tldr__pill{
+    position:static;transform:none;background:none;box-shadow:none;padding:0;
+    font-size:12px;font-weight:700;letter-spacing:.1em}
+  .tldr--improvement .tldr__pill{color:var(--green-700)}
+  .tldr--stable .tldr__pill{color:var(--ink-500)}
+  .tldr--change .tldr__pill{color:var(--status-amber)}
   .tldr__say{min-width:0;flex-basis:100%}
 }
-
-.tldr-bar{display:flex;flex-direction:column;gap:5px}
-.tldr-bar__head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.tldr-bar__label{font-size:13.5px;color:var(--ink-600)}
-.tldr-bar__read{display:flex;align-items:baseline;gap:8px}
-.tldr-bar__value{font-size:14px;font-weight:600;color:var(--ink-800)}
-.tldr-bar__delta{font-size:13px}
-.tldr-bar__delta--flat{color:var(--ink-300)}
-.tldr-bar__delta--good{color:var(--green-600)}
-.tldr-bar__delta--warn{color:var(--status-amber)}
-/* White, not warm-100: the card is already tinted, so the track has to be
-   lighter than what is behind it. */
-.tldr-bar__track{
-  display:block;height:5px;background:var(--white);
-  border-radius:var(--radius-pill);overflow:hidden}
 
 /* ---- what's true right now (SPEC §8.4.2) */
 

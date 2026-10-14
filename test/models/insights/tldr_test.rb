@@ -45,7 +45,7 @@ class Insights::TldrTest < ActiveSupport::TestCase
       previous: Glucose::Aggregate.new(before, days: days), previous_stats: before)
   end
 
-  def bar(tldr, key) = tldr.bars.find { it.key == key }
+  def part(tldr, key) = tldr.parts.find { it.key == key }
 
   # ---- F1: a real rise, and the lows moved -----------------------------
 
@@ -61,9 +61,9 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_equal "68% of the last 2 weeks in range, up eight on the period before. " \
                  "All three lows between midnight and six.", tldr.facts
 
-    assert_equal [ "68%", "↑8", :good ], [ bar(tldr, :tir).value, bar(tldr, :tir).delta, bar(tldr, :tir).tone ]
-    assert_equal [ "3%", "—", :flat ], [ bar(tldr, :low).value, bar(tldr, :low).delta, bar(tldr, :low).tone ]
-    assert_equal [ "34%", "↓1", :good ], [ bar(tldr, :cv).value, bar(tldr, :cv).delta, bar(tldr, :cv).tone ]
+    assert_equal [ "68%", 8, :good ], [ part(tldr, :tir).value, part(tldr, :tir).delta, part(tldr, :tir).tone ]
+    assert_equal [ "29%", -8, :good ], [ part(tldr, :high).value, part(tldr, :high).delta, part(tldr, :high).tone ]
+    assert_equal [ "3%", nil, nil ], [ part(tldr, :low).value, part(tldr, :low).delta, part(tldr, :low).tone ]
   end
 
   # ---- F2: time in range rose and so did the lows ----------------------
@@ -81,8 +81,8 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_equal "68% of the last 2 weeks in range, up eight on the period before. " \
                  "Four of your six lows were between midnight and six.", tldr.facts
 
-    assert_equal [ "6%", "↑4", :warn ], [ bar(tldr, :low).value, bar(tldr, :low).delta, bar(tldr, :low).tone ]
-    assert_equal :good, bar(tldr, :tir).tone
+    assert_equal [ "6%", 4, :warn ], [ part(tldr, :low).value, part(tldr, :low).delta, part(tldr, :low).tone ]
+    assert_equal :good, part(tldr, :tir).tone
   end
 
   # ---- F3: nothing moved -----------------------------------------------
@@ -113,7 +113,8 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_equal "We can't say much about this period: your sensor was off 45% of the time.",
                  tldr.headline
     assert_equal "Everything below is built on the days we could see.", tldr.facts
-    assert_equal 3, tldr.bars.length, "the bars still render: they are what we could see"
+    assert_equal [ "64%", "34%", "2%" ], tldr.parts.map(&:value), "the numbers still show: they are what we could see"
+    assert_equal [ nil, nil, nil ], tldr.parts.map(&:delta), "and none of them claims to have moved"
   end
 
   test "under seven days of data the card says the same thing" do
@@ -135,34 +136,37 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_equal "Nothing to compare this period with yet.", tldr.headline
     assert_equal "68% of the last 2 weeks in range. All three lows between midnight and six.",
                  tldr.facts
-    assert_equal [ "—", "—", "—" ], tldr.bars.map(&:delta)
-    assert_equal [ :flat, :flat, :flat ], tldr.bars.map(&:tone)
-    assert_equal [ "68%", "3%", "34%" ], tldr.bars.map(&:value), "the numbers themselves still show"
+    assert_equal [ nil, nil, nil ], tldr.parts.map(&:delta)
+    assert_equal [ nil, nil, nil ], tldr.parts.map(&:tone)
+    assert_equal [ "68%", "29%", "3%" ], tldr.parts.map(&:value), "the numbers themselves still show"
   end
 
-  # ---- F6: steadier, no lows -------------------------------------------
+  # ---- F6: ups and downs no longer decide anything --------------------
 
-  test "steadier leads on its own, and no lows at all says so" do
-    tldr = card(current: { pct_target: 66.0, pct_low: 3.0, sd: 45.0 },
-                previous: { pct_target: 65.0, pct_low: 3.0, sd: 54.0 })
+  test "a period whose only change is ups and downs reads Stable" do
+    # Nine points of CV either way is more than twice the old threshold; the
+    # card no longer reads it, and the rail's Variability tile still does.
+    steadier = card(current: { pct_target: 66.0, pct_low: 3.0, avg: 100.0, sd: 25.0 },
+                    previous: { pct_target: 66.0, pct_low: 3.0, avg: 100.0, sd: 34.0 })
+    choppier = card(current: { pct_target: 66.0, pct_low: 3.0, avg: 100.0, sd: 43.0 },
+                    previous: { pct_target: 66.0, pct_low: 3.0, avg: 100.0, sd: 34.0 })
 
-    assert_equal :improvement, tldr.state
-    assert_equal "Steadier than the 2 weeks before, with no lows at all.", tldr.headline
-    assert_equal "66% of the last 2 weeks in range, up one on the period before. " \
-                 "Nothing under 3.9 mmol/L.", tldr.facts
-    assert_equal [ "30%", "↓6", :good ], [ bar(tldr, :cv).value, bar(tldr, :cv).delta, bar(tldr, :cv).tone ]
+    [ steadier, choppier ].each do |tldr|
+      assert_equal :stable, tldr.state
+      assert_equal "About the same as the 2 weeks before, with no lows at all.", tldr.headline
+    end
   end
 
   # ---- F7: the tie -----------------------------------------------------
 
-  test "two inputs that crossed by the same multiple: steadiness leads" do
-    # avg 100 makes the pooled CV exactly the SD, so the two deltas are exactly
-    # four points and three points and the tie is a real tie.
-    tldr = card(current: { pct_target: 68.0, avg: 100.0, sd: 30.0 },
-                previous: { pct_target: 65.0, avg: 100.0, sd: 34.0 })
+  test "two inputs that crossed by the same multiple: time in range leads" do
+    # Three points of time in range against a threshold of three, and two
+    # points of lows against a threshold of two: the same size of news.
+    tldr = card(current: { pct_target: 66.0, pct_low: 1.0, sd: 51.0 },
+                previous: { pct_target: 63.0, pct_low: 3.0, sd: 51.0, low_hours: [ 3, 3, 3 ] })
 
     assert_equal :improvement, tldr.state
-    assert_equal "Steadier than the 2 weeks before, with no lows at all.", tldr.headline
+    assert_equal "More time in range than the 2 weeks before, with no lows at all.", tldr.headline
   end
 
   test "the lead is the biggest move, not the goodness of it" do
@@ -202,14 +206,6 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_equal "Less time in range than the 2 weeks before, with no lows at all.", tldr.headline
     assert_equal "55% of the last 2 weeks in range, down ten on the period before. " \
                  "Nothing under 3.9 mmol/L.", tldr.facts
-  end
-
-  test "more up and down reads as a change" do
-    tldr = card(current: { pct_target: 64.0, avg: 100.0, sd: 40.0 },
-                previous: { pct_target: 63.0, avg: 100.0, sd: 34.0 })
-
-    assert_equal :change, tldr.state
-    assert_equal "More up and down than the 2 weeks before, with no lows at all.", tldr.headline
   end
 
   # ---- the lows clause, in detail --------------------------------------
@@ -296,47 +292,76 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_includes tldr.facts, "Nothing under 3.9 mmol/L."
   end
 
-  # ---- the bars --------------------------------------------------------
+  # ---- the parts -------------------------------------------------------
 
-  test "the three bars are labelled the way a person would say them" do
+  test "the parts come out in range, high, low, named the way a person says them" do
     tldr = card(current: { pct_target: 64.0, sd: 48.0 }, previous: { pct_target: 63.0, sd: 48.0 })
 
-    assert_equal [ "Time in range", "Time low", "Ups and downs" ], tldr.bars.map(&:label)
-    assert_equal [ "var(--green-500)", "var(--coral-500)", "var(--blue-500)" ],
-                 tldr.bars.map(&:fill)
+    assert_equal %i[tir high low], tldr.parts.map(&:key)
+    assert_equal [ "in range", "high", "low" ], tldr.parts.map(&:label)
+    assert_equal [ Glucose::Buckets.fill(:target), Glucose::Buckets.fill(:high), Glucose::Buckets.fill(:low) ],
+                 tldr.parts.map(&:fill), "the diary's own colours"
   end
 
-  test "each bar's width is its own scale, and never zero" do
-    tldr = card(current: { pct_target: 64.0, pct_low: 2.0, avg: 100.0, sd: 30.0 },
-                previous: { pct_target: 63.0, pct_low: 2.0, avg: 100.0, sd: 30.0 })
+  test "a share above nothing and under half a point reads under one, never zero" do
+    tldr = card(current: { pct_target: 99.7, pct_low: 0.3, sd: 48.0 },
+                previous: { pct_target: 99.7, pct_low: 0.3, sd: 48.0 })
 
-    assert_in_delta 64.0, bar(tldr, :tir).width, 1e-9
-    assert_in_delta 20.0, bar(tldr, :low).width, 1e-9, "ten points of time low fills the track"
-    assert_in_delta 50.0, bar(tldr, :cv).width, 1e-9, "sixty points of CV fills the track"
+    assert_equal "<1%", part(tldr, :low).value
+    assert_equal "0%", part(tldr, :high).value, "a share that is nothing at all is still zero"
+    assert_equal "100%", part(tldr, :tir).value
   end
 
-  test "a bar with nothing behind it reads as a dash" do
-    window = Window.new(end_date: TODAY, days: 14, today: TODAY)
-    rows = rows_for(window.to_a, pct_target: 64.0, sd: 48.0)
-    rows.each { it.update!(avg_mgdl: nil, sd_mgdl: nil) }
+  test "in range down with high up is two moves the other way" do
+    tldr = card(current: { pct_target: 60.0, pct_low: 2.0, sd: 51.0 },
+                previous: { pct_target: 68.0, pct_low: 2.0, sd: 51.0 })
 
-    tldr = Insights::Tldr.new(context_for(window, rows, []))
-
-    assert_equal "—", bar(tldr, :cv).value
-    assert_equal "—", bar(tldr, :cv).delta
+    assert_equal [ -8, 8, nil ], tldr.parts.map(&:delta)
+    assert_equal [ :warn, :warn, nil ], tldr.parts.map(&:tone)
+    assert_equal "down 8, not as good as before", part(tldr, :tir).change_label
+    assert_equal "up 8, not as good as before", part(tldr, :high).change_label
   end
 
-  test "a delta under one point is a dash rather than a rounded nothing" do
+  test "in range up with high down is two moves the good way" do
+    tldr = card(current: { pct_target: 68.0, pct_low: 2.0, sd: 51.0 },
+                previous: { pct_target: 60.0, pct_low: 2.0, sd: 51.0 })
+
+    assert_equal [ 8, -8, nil ], tldr.parts.map(&:delta)
+    assert_equal [ :good, :good, nil ], tldr.parts.map(&:tone)
+    assert_equal "up 8, better than before", part(tldr, :tir).change_label
+    assert_equal "down 8, better than before", part(tldr, :high).change_label
+  end
+
+  test "a move under one point is nothing to draw" do
     tldr = card(current: { pct_target: 64.4, pct_low: 2.0, sd: 48.0 },
                 previous: { pct_target: 64.0, pct_low: 2.0, sd: 48.0 })
 
-    assert_equal "—", bar(tldr, :tir).delta
-    assert_equal :flat, bar(tldr, :tir).tone
+    assert_nil part(tldr, :tir).delta
+    assert_nil part(tldr, :tir).tone
+    assert_nil part(tldr, :tir).change_label
+  end
+
+  test "the day bar is low, in range, high, and always the whole day" do
+    tldr = card(current: { pct_target: 84.0, pct_low: 0.0, sd: 48.0 },
+                previous: { pct_target: 80.0, pct_low: 0.0, sd: 48.0 })
+
+    assert_equal [ 0.0, 84.0, 16.0 ], tldr.day_bar.map { it.first.round(6) }
+    assert_equal [ Glucose::Buckets.fill(:low), Glucose::Buckets.fill(:target), Glucose::Buckets.fill(:high) ],
+                 tldr.day_bar.map(&:last)
+    assert_equal "An average day: 84% in range, 16% high, 0% low", tldr.day_bar_label
+  end
+
+  test "the grey state draws its numbers and its bar in grey" do
+    tldr = card(current: { pct_target: 68.0, sd: 51.0 })
+
+    assert_equal :no_before, tldr.state
+    assert_equal [ "var(--ink-300)" ], tldr.parts.map(&:fill).uniq
+    assert_equal [ "var(--ink-300)" ], tldr.day_bar.map(&:last).uniq
   end
 
   # ---- the rail says the same thing (SPEC §8.4.1) -----------------------
 
-  test "the card's first bar and the rail's time-in-range chip agree" do
+  test "the card's time in range and the rail's time-in-range chip agree" do
     [ [ 68.0, 60.0 ], [ 55.0, 65.0 ], [ 64.0, 61.0 ], [ 70.0, 64.0 ] ].each do |now, before|
       DayStat.delete_all
       tldr = card(current: { pct_target: now, sd: 48.0 }, previous: { pct_target: before, sd: 48.0 })
@@ -344,19 +369,9 @@ class Insights::TldrTest < ActiveSupport::TestCase
                             units: Glucose::Units::MMOL)
 
       next if chip.unchanged?   # the chip's own epsilon is two points, the card's is one
-      assert_equal chip.text.delete("+−"), bar(tldr, :tir).delta.delete("↑↓"),
+      assert_equal chip.text.delete("+−"), part(tldr, :tir).delta.abs.to_s,
                    "#{now} against #{before}"
     end
-  end
-
-  test "the rail's Variability tile and the card's third bar are the same number" do
-    tldr = card(current: { pct_target: 64.0, avg: 100.0, sd: 34.0 },
-                previous: { pct_target: 63.0, avg: 100.0, sd: 30.0 })
-    rail = Rail.new(@context.aggregate, units: Glucose::Units::MMOL,
-                    previous: @context.previous_aggregate, low: LOW, high: HIGH)
-
-    assert_equal "#{rail.cv}%", bar(tldr, :cv).value
-    assert_equal rail.chip(:variability).text.delete("+−"), bar(tldr, :cv).delta.delete("↑↓")
   end
 
   # ---- the seal's label ------------------------------------------------

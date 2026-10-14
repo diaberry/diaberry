@@ -7,10 +7,10 @@ require "test_helper"
 class Insights::ThresholdsTest < ActiveSupport::TestCase
   T = Insights::Thresholds
 
-  test "the card's three thresholds" do
+  test "the card's two thresholds, and the smallest move it draws" do
     assert_in_delta 3.0, T::TLDR_TIR, 1e-9
     assert_in_delta 2.0, T::TLDR_LOW, 1e-9
-    assert_in_delta 4.0, T::TLDR_CV, 1e-9
+    assert_not T.const_defined?(:TLDR_CV), "ups and downs no longer decides the word"
     assert_in_delta 1.0, T::BAR_DELTA_SHOWN, 1e-9
   end
 

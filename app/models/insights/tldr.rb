@@ -1,7 +1,8 @@
 module Insights
   # The card at the top of Patterns (SPEC §8.4.1): one word, one comparison
-  # sentence, one line of numbers, three bars. It answers "how am I doing?"
-  # before the person has to assemble the answer from a list.
+  # sentence, one line of numbers, and on a narrow screen one bar for the day.
+  # It answers "how am I doing?" before the person has to assemble the answer
+  # from a list.
   #
   # There is no score. A grade out of a hundred is a judgment about a person,
   # it hides which number moved, and nobody can explain it. The card says a
@@ -23,17 +24,26 @@ module Insights
 
     PILL = { improvement: "Improvement", stable: "Stable", change: "Change" }.freeze
 
-    # The order is the tie-break: CV first, then time in range, then time low
-    # (SPEC §8.4.1). Two inputs that crossed by the same multiple of their
-    # threshold are the same size of news, and steadiness is the one a person
-    # can least easily see for themselves.
+    # The order is the tie-break: time in range, then time low (SPEC §8.4.1).
     LEADS = [
-      { key: :cv,  threshold: T::TLDR_CV,  down: "cv_down",  up: "cv_up" },
       { key: :tir, threshold: T::TLDR_TIR, down: "tir_down", up: "tir_up" },
       { key: :low, threshold: T::TLDR_LOW, down: "low_down", up: "low_up" }
     ].freeze
 
-    Bar = Struct.new(:key, :label, :value, :width, :fill, :delta, :tone, keyword_init: true)
+    GREY_FILL = "var(--ink-300)".freeze
+
+    # The day as three shares, in the order the number line reads. `delta` is
+    # the whole points moved since the period before, signed, or nil when there
+    # is nothing to compare or the move is too small to draw; `tone` is `:good`
+    # when the number moved the good way and `:warn` the other way.
+    Part = Struct.new(:key, :label, :value, :delta, :tone, :fill, :change_label, keyword_init: true) do
+      def up? = delta.to_i.positive?
+      def down? = delta.to_i.negative?
+    end
+
+    # Which way is good for each share, and the bucket the diary colours it by.
+    GOOD_UP = { tir: true, high: false, low: false }.freeze
+    SHARE_BUCKET = { low: :low, tir: :target, high: :high }.freeze
 
     # `shown_rules` is which pattern rows the tab is about to draw underneath
     # this card. The card's lows sentence and `overnight_lows`' title are the
@@ -104,14 +114,24 @@ module Insights
         when: Words::WHEN[low_part])
     end
 
-    # ---- the bars -------------------------------------------------------
+    # ---- the parts ------------------------------------------------------
 
-    def bars
-      [ bar(:tir, aggregate.tir, aggregate.tir, good_up: true, fill: "var(--green-500)"),
-        bar(:low, aggregate.pct_low_total, share_of(aggregate.pct_low_total, 10),
-            good_up: false, fill: "var(--coral-500)"),
-        bar(:cv, aggregate.cv, share_of(aggregate.cv, 60), good_up: false,
-            fill: "var(--blue-500)") ]
+    def parts
+      @parts ||= %i[tir high low].map { part(it) }
+    end
+
+    # The whole day in one bar, low on the left as the rail's tile draws it, so
+    # the bar stands in for that tile where the rail is not beside the card.
+    # Always full, because it is the whole day: nothing on it ever looks empty.
+    def day_bar
+      %i[low tir high].map do |key|
+        [ share(key), grey? ? GREY_FILL : Glucose::Buckets.fill(SHARE_BUCKET.fetch(key)) ]
+      end
+    end
+
+    def day_bar_label
+      by_key = parts.index_by(&:key)
+      t("day_bar", tir: by_key[:tir].value, high: by_key[:high].value, low: by_key[:low].value)
     end
 
     private
@@ -129,25 +149,25 @@ module Insights
       aggregate.sensor_pct < T::CANT_SAY_SENSOR || aggregate.days_with_data < T::CANT_SAY_DAYS
     end
 
-    # A nil CV means no readings on one side; a missing number has not moved.
     def delta(key)
       @deltas ||= {
         tir: aggregate.tir - previous.tir,
-        low: aggregate.pct_low_total - previous.pct_low_total,
-        cv: aggregate.cv && previous.cv ? aggregate.cv - previous.cv : 0.0
+        high: aggregate.pct_high_total - previous.pct_high_total,
+        low: aggregate.pct_low_total - previous.pct_low_total
       }
       @deltas.fetch(key)
     end
 
-    # Time low rising and CV rising are changes; time in range rising is not.
-    # Any one of the three can force the state on its own — a sensor-wear drop
-    # that lifts time in range must not be allowed to hide more lows.
+    # Time low rising is a change; time in range rising is not. Either of the
+    # two can force the state on its own — a sensor-wear drop that lifts time in
+    # range must not be allowed to hide more lows. Time high is not a third
+    # input: it mirrors time in range, so it would count the same move twice.
     def good?
-      delta(:tir) >= T::TLDR_TIR || delta(:low) <= -T::TLDR_LOW || delta(:cv) <= -T::TLDR_CV
+      delta(:tir) >= T::TLDR_TIR || delta(:low) <= -T::TLDR_LOW
     end
 
     def bad?
-      delta(:tir) <= -T::TLDR_TIR || delta(:low) >= T::TLDR_LOW || delta(:cv) >= T::TLDR_CV
+      delta(:tir) <= -T::TLDR_TIR || delta(:low) >= T::TLDR_LOW
     end
 
     # The input that moved furthest as a multiple of its own threshold. Not the
@@ -203,26 +223,33 @@ module Insights
       end
     end
 
-    # ---- bar plumbing ---------------------------------------------------
+    # ---- part plumbing --------------------------------------------------
 
-    def share_of(value, ceiling) = value && value / ceiling.to_f * 100
-
-    def bar(key, value, share, good_up:, fill:)
-      d = state == :no_before || value.nil? ? nil : delta(key)
-      Bar.new(key: key, label: t("bars.#{key}"),
-              value: value.nil? ? "—" : "#{value.round}%",
-              width: value.nil? ? 2.0 : share.clamp(2.0, 100.0),
-              fill: fill, delta: delta_text(d), tone: delta_tone(d, good_up: good_up))
+    def share(key)
+      case key
+      when :tir then aggregate.tir
+      when :high then aggregate.pct_high_total
+      else aggregate.pct_low_total
+      end
     end
 
-    def delta_text(d)
-      return "—" if d.nil? || d.abs < T::BAR_DELTA_SHOWN
-      "#{d.positive? ? '↑' : '↓'}#{d.abs.round}"
+    def grey? = state == :cant_say || state == :no_before
+
+    # A share above nothing and under half a point is not "0%": the person had
+    # time there, and a zero says they did not.
+    def share_text(value)
+      value.positive? && value < 0.5 ? "<1%" : "#{value.round}%"
     end
 
-    def delta_tone(d, good_up:)
-      return :flat if d.nil? || d.abs < T::BAR_DELTA_SHOWN
-      (good_up ? d.positive? : d.negative?) ? :good : :warn
+    def part(key)
+      moved = grey? ? nil : delta(key)
+      moved = nil if moved && moved.abs < T::BAR_DELTA_SHOWN
+      moved = moved&.round
+      tone = moved && ((moved.positive? == GOOD_UP.fetch(key)) ? :good : :warn)
+      Part.new(key: key, label: t("parts.#{key}"), value: share_text(share(key)),
+               delta: moved, tone: tone,
+               fill: grey? ? GREY_FILL : Glucose::Buckets.fill(SHARE_BUCKET.fetch(key)),
+               change_label: moved && t("change.#{moved.positive? ? 'up' : 'down'}_#{tone}", n: moved.abs))
     end
   end
 end

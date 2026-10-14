@@ -1,8 +1,8 @@
 <%# The Diaberry star as a small medal, tinted by state (SPEC §8.4.1). The one
     shiny object on the screen is the app's own mark rather than a stock trend
     arrow, which at this size was either forgettable or unreadable. The pill on
-    its lower edge carries the word — and is absent in the two grey states,
-    where there is no word to say. %>
+    its lower edge carries the word — and is absent in the grey state, where
+    there is no word to say. On a phone it moves beside the medal. %>
 <div class="tldr__seal">
   <svg class="tldr__seal-svg" viewBox="0 0 96 96" role="img" aria-label="<%= tldr.aria_label %>">
     <defs>
@@ -15,8 +15,9 @@
         <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#3C3228" flood-opacity="0.16"/>
       </filter>
     </defs>
-    <%# The white blob the disc sits in. %>
-    <path d="M48 8 C70 8 86 24 86 45 C86 66 70 82 48 82 C26 82 10 66 10 45 C10 24 26 8 48 8 Z"
+    <%# The white blob the disc sits in. A phone drops it: the medal sits on the
+        card's own tint there, beside its word, with nothing to stand out from. %>
+    <path class="tldr__seal-blob" d="M48 8 C70 8 86 24 86 45 C86 66 70 82 48 82 C26 82 10 66 10 45 C10 24 26 8 48 8 Z"
           fill="var(--white)" opacity="0.9"/>
     <%# The real logo geometry — same circle, same off-centre star clipped at the
         disc edge — scaled up inside the glossy ring rather than redrawn. %>

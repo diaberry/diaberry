@@ -6,7 +6,6 @@ module Insights
     # ---- The TLDR card (SPEC §8.4.1) -----------------------------------
     TLDR_TIR = 3.0            # points of time in range
     TLDR_LOW = 2.0            # points of time low (very low + low)
-    TLDR_CV  = 4.0            # points of CV
     CANT_SAY_SENSOR = 70.0    # sensor wear under this: the card says so instead
     CANT_SAY_DAYS   = 7       # days with data under this: the same
     BAR_DELTA_SHOWN = 1.0     # a bar delta under this shows a dash

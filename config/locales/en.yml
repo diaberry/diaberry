@@ -18,8 +18,6 @@ en:
     tldr:
       seal_label: "How this period compares"
       lead:
-        cv_down: "Steadier than %{cmp}"
-        cv_up: "More up and down than %{cmp}"
         tir_up: "More time in range than %{cmp}"
         tir_down: "Less time in range than %{cmp}"
         low_down: "Fewer lows than %{cmp}"
@@ -48,11 +46,19 @@ en:
       no_before:
         headline: "Nothing to compare this period with yet."
         facts: "%{tir}% of the last %{period} in range."
-      bars:
-        tir: "Time in range"
-        low: "Time low"
-        cv: "Ups and downs"
-      variability_hover: "How much your glucose swings; the same number as Ups and downs on the card"
+      parts:
+        tir: "in range"
+        high: "high"
+        low: "low"
+      # What a screen reader says for the arrow and number after a share: which
+      # way it went, by how many points, and whether that is the good way.
+      change:
+        up_good: "up %{n}, better than before"
+        up_warn: "up %{n}, not as good as before"
+        down_good: "down %{n}, better than before"
+        down_warn: "down %{n}, not as good as before"
+      day_bar: "An average day: %{tir} in range, %{high} high, %{low} low"
+      variability_hover: "How much your glucose swings"
 
     # What sits behind a pattern (SPEC §8.4.2). A pattern row was a dead
     # statement — true, and impossible to check. These are the days it was

@@ -67,6 +67,8 @@
 --text-link-hover:var(--green-600);
 --text-on-fill:var(--white);
 --focus-ring:var(--violet-300);
+--change-better:#3A8C4E;  /* the arrow on a card number that moved the good way: far enough from the orange to tell apart at text size */
+--change-worse:#D2601F;   /* …and the way that is not */
 --status-amber:#B45E1C;  /* loop light amber; the same value --who-orange has, under a name that is about status, not about people */
 /* initials-avatar palette — every person gets one, colour is stable per person */
 --who-maroon:#8C3B3B;--who-navy:#3F4A8A;--who-orange:#B45E1C;--who-purple:#6B4BA8;
