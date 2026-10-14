@@ -55,7 +55,7 @@ class Insights::CopyLawsTest < ActiveSupport::TestCase
     # `.title.one` / `.title.other` too: a title that has to agree with its own
     # count is two strings, and both of them are titles.
     leaves(I18n.t("patterns.rules", default: {}), "patterns.rules")
-      .select { |key, _| key.match?(/\.title(_fallback)?(\.(one|other))?\z/) }
+      .select { |key, _| key.match?(/\.title(_fallback|_some)?(\.(one|other))?\z/) }
       .each { |key, string| assert one_sentence?(string), "#{key} is not one sentence" }
   end
 

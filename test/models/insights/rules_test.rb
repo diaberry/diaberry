@@ -223,8 +223,45 @@ class Insights::RulesTest < ActiveSupport::TestCase
     seed([ TODAY - 1 ], flat(120, every: 5).merge({ 180 => 55 }))
     seed([ TODAY - 2 ], flat(120, every: 5).merge({ 900 => 55 }))
 
-    assert_equal "Two nights this fortnight you went under 3.9 between 3 and 4 am.",
+    assert_equal "One of your two low days this fortnight was between 3 and 4 am.",
                  rule(Insights::Rules::LowDays).title
+  end
+
+  # The title used to write every low day beside the hours of the part most of
+  # them fell in: "five days you went under 3.9 between 7 and 8 pm" when three
+  # were. It says the tally's count, of all of them, and the rows stay every
+  # low day (SPEC §9).
+  test "lows in two parts say how many of the low days were in the part, not all of them" do
+    seed(days_back(14), flat(120, every: 5))
+    evening = flat(120, every: 5).merge({ 19 * 60 => 55 })
+    # One evening low of three readings and a deeper, single reading at night:
+    # the day is filed under the evening (more readings) and its row shows the
+    # night (the deepest).
+    mixed = flat(120, every: 5).merge({ 3 * 60 => 45, 19 * 60 => 55, 19 * 60 + 5 => 55,
+                                        19 * 60 + 10 => 55 })
+    night = flat(120, every: 5).merge({ 3 * 60 => 55 })
+    seed([ TODAY - 1, TODAY - 2 ], evening)
+    seed([ TODAY - 3 ], mixed)
+    seed([ TODAY - 4, TODAY - 5 ], night)
+
+    found = rule(Insights::Rules::LowDays)
+
+    assert_equal "Three of your five low days this fortnight were between 7 and 8 pm.", found.title
+    assert_equal "I had lows on five days in the last 2 weeks, and on three of those days they " \
+                 "came mostly in the evening. What is causing them?", found.ask
+    assert_equal 5, found.evidence.rows.length, "the rows are every low day, as their lead says"
+    assert_equal "Low at 3:00 am.", found.evidence.rows.find { it.day == TODAY - 3 }.note
+  end
+
+  test "every low day in one part keeps the count of low days" do
+    seed(days_back(14), flat(120, every: 5))
+    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120, every: 5).merge({ 19 * 60 => 55 }))
+
+    found = rule(Insights::Rules::LowDays)
+
+    assert_equal "Three days this fortnight you went under 3.9 between 7 and 8 pm.", found.title
+    assert_equal "I had lows on three days in the last 2 weeks, most often in the evening. " \
+                 "What is causing them?", found.ask
   end
 
   test "hours that straddle noon keep both meridiems" do

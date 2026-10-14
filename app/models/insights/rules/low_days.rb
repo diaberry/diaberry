@@ -6,6 +6,13 @@ module Insights
     # than the count alone, and the body says what came *before* the lows — the
     # last thing that could have caused one. A person already knows they went
     # low; what they cannot see is the pattern in front of it.
+    #
+    # The title counts what it can stand behind. When every low day fell in the
+    # part it names, the count is the low days; when only some did, it says how
+    # many of them, from the card's own tally (`Context#low_part_tally`), and
+    # never writes the count of all of them next to the hours of one part. The
+    # rows underneath stay every low day, each at its deepest reading, which is
+    # what their lead promises.
     class LowDays < Base
       THRESHOLD = 2
 
@@ -20,8 +27,7 @@ module Insights
           window: Words::EXPWIN[part],
           title: title(days),
           body: -> { body },
-          ask: say(:ask, n: Words.number(days), period_word: period,
-                   when: Context::DAY_WINDOWS[part][:name])
+          ask: ask(days)
         )
       end
 
@@ -53,6 +59,10 @@ module Insights
 
       def part_episodes = @part_episodes ||= context.low_episodes.select { it.part == part }
 
+      # Every low day fell in the part, so the count of low days is the count
+      # of days in it.
+      def all_in_part? = tally[:count] == tally[:days]
+
       def title(days)
         span = concentrated? && hours_span
         return say(:title_fallback, n: worded(days), period: period_phrase, low: fmt(context.low)) unless span
@@ -60,8 +70,23 @@ module Insights
         # "between 2 and 5 am", but "between 11 am and 1 pm": the meridiem is
         # dropped from the first only when both share it (SPEC §4.9).
         from, to = Clock.hour_pair(*span)
-        say(:title, n: worded(days), noun: noun.pluralize(days), period: period_phrase,
-                    low: fmt(context.low), from: from, to: to)
+        if all_in_part?
+          say(:title, n: worded(days), noun: noun.pluralize(days), period: period_phrase,
+                      low: fmt(context.low), from: from, to: to)
+        else
+          say(:title_some, count: tally[:count], k: worded(tally[:count]), n: Words.number(days),
+                           period: period_phrase, from: from, to: to)
+        end
+      end
+
+      # The clinic question quotes the title's numbers, so the two cannot
+      # disagree in front of a nurse.
+      def ask(days)
+        part_name = Context::DAY_WINDOWS[part][:name]
+        return say(:ask, n: Words.number(days), period_word: period, when: part_name) if all_in_part?
+
+        say(:ask_some, n: Words.number(days), period_word: period, when: part_name,
+                       k: Words.number(tally[:count]))
       end
 
       # ---- the lever --------------------------------------------------------

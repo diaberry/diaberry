@@ -274,6 +274,10 @@ en:
       low_days:
         # The moment, the count, and the hours it happened between.
         title: "%{n} %{noun} %{period} you went under %{low} between %{from} and %{to}."
+        # Only some of the low days fell in that part: how many, of how many.
+        title_some:
+          one: "%{k} of your %{n} low days %{period} was between %{from} and %{to}."
+          other: "%{k} of your %{n} low days %{period} were between %{from} and %{to}."
         title_fallback: "%{n} days %{period} you went under %{low}."
         body_correction: "%{j} of them followed a correction bolus after %{h}."
         body_meal: "%{j} of them followed a meal bolus after %{h}."
@@ -282,6 +286,7 @@ en:
         body_iob: "On %{j} of them the loop still had %{u} or more of insulin working when the low began."
         body_cut: "On %{j} of them the loop had already cut your basal for over an hour before the low."
         ask: "I had lows on %{n} days in the last %{period_word}, most often %{when}. What is causing them?"
+        ask_some: "I had lows on %{n} days in the last %{period_word}, and on %{k} of those days they came mostly %{when}. What is causing them?"
         counter: "%{m} %{noun} had nothing under %{low} %{unit}."
       no_lows:
         title: "No lows in this period."
