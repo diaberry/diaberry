@@ -39,8 +39,9 @@ module Patterns
       return "\n(no readings in this period)\n" unless tldr.any?
 
       lines = [ "", "  #{tldr.pill&.upcase || '— no word —'}  (#{tldr.state})",
-                "  #{tldr.headline}", "  #{tldr.facts}", "" ]
-      lines << "  #{tldr.parts.map { number_line_part(it) }.join(' · ')}"
+                "  #{tldr.headline}" ]
+      lines << "  #{tldr.facts}" if tldr.facts.present?
+      lines += [ "", "  #{tldr.parts.map { number_line_part(it) }.join(' · ')}" ]
       lines.join("\n")
     end
 

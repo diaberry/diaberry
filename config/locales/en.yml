@@ -17,35 +17,35 @@ en:
   patterns:
     tldr:
       seal_label: "How this period compares"
+      # What moved, and how much of the day that is. `%{time}` is a stretch the
+      # way `Insights::Words.duration` says it: "about 40 minutes", "about two
+      # hours". Which of these a period gets is `Insights::Tldr#lead_key`.
       lead:
-        tir_up: "More time in range than %{cmp}"
-        tir_down: "Less time in range than %{cmp}"
-        low_down: "Fewer lows than %{cmp}"
-        low_up: "More time low than %{cmp}"
-        same: "About the same as %{cmp}"
-      lows:
-        none: ", with no lows at all."
-        moved_but: ", but your lows moved to %{when}."
-        moved_and: ", and your lows moved to %{when}."
-        still_but: ", but your lows are still in %{when}."
-        still_and: ", and your lows are still in %{when}."
-        spread: ", and your lows are spread through the day."
+        tir_up: "More time in range than %{cmp}, %{time} more each day."
+        tir_down_high: "Less time in range than %{cmp}, %{time} a day more above range."
+        tir_down_low: "Less time in range than %{cmp}, %{time} a day more below range."
+        low_up: "More time low than %{cmp}, %{time} a day more below range."
+        low_down: "Fewer lows than %{cmp}, %{time} a day less below range."
+        same: "About the same as %{cmp}, in range %{time} a day."
+        same_short: "About the same as %{cmp}."
+      # The grey line is where the lows were, and nothing else: the line of
+      # numbers under it already says how time in range moved.
       facts:
-        first: "%{tir}% of the last %{period} in range, %{move} on the period before."
-        move_up: "up %{n}"
-        move_down: "down %{n}"
-        move_level: "about level"
         none: "Nothing under %{low} %{unit}."
         one: "The one low was between %{span}."
         all: "All %{n} lows between %{span}."
         some_one: "One of your %{n} lows was between %{span}."
         some: "%{k} of your %{n} lows were between %{span}."
-      cant_say:
-        headline: "We can't say much about this period: your sensor was off %{off}% of the time."
-        facts: "Everything below is built on the days we could see."
-      no_before:
-        headline: "Nothing to compare this period with yet."
-        facts: "%{tir}% of the last %{period} in range."
+      # One grey state, with the real reason on the grey line. The first check
+      # that fails is the one said.
+      cant_compare:
+        headline: "Not enough to compare with %{cmp}."
+        few_days:
+          one: "Diaberry has only %{n} day of readings in this period."
+          other: "Diaberry has only %{n} days of readings in this period."
+        sensor_this: "Your sensor was off %{off}% of the last %{period}."
+        nothing_before: "There's nothing from %{cmp} to compare with."
+        sensor_before: "Your sensor was off a lot in %{cmp}."
       parts:
         tir: "in range"
         high: "high"

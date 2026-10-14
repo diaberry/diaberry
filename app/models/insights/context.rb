@@ -41,9 +41,10 @@ module Insights
 
     def day_stats = @stats
 
-    # The previous window's `day_stats` rows, for the parts of the card that
-    # compare two periods hour by hour (SPEC §8.4.1). Nil in the report, which
-    # has no period before its own — every reader tolerates that.
+    # The previous window's `day_stats` rows, for the card's check that the
+    # period before has enough sensor wear to compare with (SPEC §8.4.1). Nil
+    # in the report, which has no period before its own — every reader
+    # tolerates that.
     def previous_stats = @previous_stats
 
     def stats_by_day = @stats_by_day ||= @stats.index_by(&:day)

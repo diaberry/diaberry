@@ -1,16 +1,17 @@
 module Insights
-  # The card at the top of Patterns (SPEC §8.4.1): one word, one comparison
-  # sentence, one line of numbers, and on a narrow screen one bar for the day.
-  # It answers "how am I doing?" before the person has to assemble the answer
-  # from a list.
+  # The card at the top of Patterns (SPEC §8.4.1): one word, one sentence that
+  # says what moved and how much in time, a grey line about the lows, one line
+  # of numbers, and on a narrow screen one bar for the day. It answers "how am
+  # I doing?" before the person has to assemble the answer from a list.
   #
   # There is no score. A grade out of a hundred is a judgment about a person,
   # it hides which number moved, and nobody can explain it. The card says a
   # direction and then names what moved — which is also the only thing anyone
   # can act on.
   #
-  # Two `day_stats` aggregates and the two windows' `hourly` columns. No raw
-  # readings, either period (SPEC §11.2).
+  # Two `day_stats` aggregates, the two windows' rows for sensor wear, and this
+  # period's `hourly` column for the lows. No raw readings, either period
+  # (SPEC §11.2).
   class Tldr
     T = Thresholds
 
@@ -18,17 +19,10 @@ module Insights
       improvement: "var(--green-500)",
       stable: "var(--ink-400)",
       change: "var(--status-amber)",
-      cant_say: "var(--ink-400)",
-      no_before: "var(--ink-400)"
+      cant_compare: "var(--ink-400)"
     }.freeze
 
     PILL = { improvement: "Improvement", stable: "Stable", change: "Change" }.freeze
-
-    # The order is the tie-break: time in range, then time low (SPEC §8.4.1).
-    LEADS = [
-      { key: :tir, threshold: T::TLDR_TIR, down: "tir_down", up: "tir_up" },
-      { key: :low, threshold: T::TLDR_LOW, down: "low_down", up: "low_up" }
-    ].freeze
 
     GREY_FILL = "var(--ink-300)".freeze
 
@@ -44,6 +38,14 @@ module Insights
     # Which way is good for each share, and the bucket the diary colours it by.
     GOOD_UP = { tir: true, high: false, low: false }.freeze
     SHARE_BUCKET = { low: :low, tir: :target, high: :high }.freeze
+
+    # Every sentence the card can say is a key under `patterns.tldr` in
+    # `en.yml`; the test walks these so a typo cannot hide.
+    LEAD_KEYS = %i[tir_up tir_down_high tir_down_low low_up low_down same same_short].freeze
+    REASONS = %i[few_days sensor_this nothing_before sensor_before].freeze
+
+    # One point of the day is 14.4 minutes: 1440 / 100.
+    MINUTES_PER_POINT = 14.4
 
     # `shown_rules` is which pattern rows the tab is about to draw underneath
     # this card. The card's lows sentence and `overnight_lows`' title are the
@@ -61,8 +63,7 @@ module Insights
 
     def state
       @state ||=
-        if cant_say? then :cant_say
-        elsif !previous.any? then :no_before
+        if reason then :cant_compare
         elsif bad? then :change
         elsif good? then :improvement
         else :stable
@@ -71,47 +72,39 @@ module Insights
 
     def seal_fill = SEAL_FILL.fetch(state)
 
-    # Absent in both grey states: a card that names a direction over data it
-    # did not see is worse than a card that admits it.
+    # Absent in the grey state: a card that names a direction over data it did
+    # not see is worse than a card that admits it.
     def pill = PILL[state]
 
     def aria_label = pill || I18n.t("patterns.tldr.seal_label")
 
+    # Why there is nothing to compare, or nil when there is. The first check
+    # that fails gives the reason, so the card never blames the sensor for a
+    # fortnight that is simply five days old.
+    def reason
+      return @reason if defined?(@reason)
+      @reason =
+        if aggregate.days_with_data < T::CANT_SAY_DAYS then :few_days
+        elsif wear(context.day_stats, context.dates) < T::CANT_SAY_SENSOR then :sensor_this
+        elsif !previous.any? then :nothing_before
+        elsif thin_before? then :sensor_before
+        end
+    end
+
     # ---- the sentences --------------------------------------------------
 
+    # What moved, then how much of the day that is.
     def headline
-      case state
-      when :cant_say
-        t("cant_say.headline", off: (100 - aggregate.sensor_pct).round)
-      when :no_before
-        t("no_before.headline")
-      else
-        lead + lows_clause
-      end
+      return t("cant_compare.headline", cmp: comparison) if state == :cant_compare
+      key = lead_key
+      t("lead.#{key}", cmp: comparison, time: Words.duration(lead_minutes(key)))
     end
 
+    # The grey line: where the lows were, and nothing else, since the number
+    # line already says how time in range moved. Nil when the row below says
+    # it, and the view then draws no line at all.
     def facts
-      case state
-      when :cant_say then t("cant_say.facts")
-      when :no_before then join(t("no_before.facts", **first_facts_vars), lows_sentence)
-      else join(t("facts.first", **first_facts_vars), lows_sentence)
-      end
-    end
-
-    def lead
-      chosen = winner
-      return t("lead.same", cmp: comparison) if chosen.nil?
-      key = delta(chosen[:key]).negative? ? chosen[:down] : chosen[:up]
-      t("lead.#{key}", cmp: comparison)
-    end
-
-    def join(*parts) = parts.compact_blank.join(" ")
-
-    def lows_clause
-      return t("lows.none") if lows.zero?
-      return t("lows.spread") unless concentrated?
-      t("lows.#{moved? ? 'moved' : 'still'}_#{state == :improvement ? 'but' : 'and'}",
-        when: Words::WHEN[low_part])
+      state == :cant_compare ? reason_text : lows_sentence
     end
 
     # ---- the parts ------------------------------------------------------
@@ -145,9 +138,45 @@ module Insights
 
     def t(key, **vars) = I18n.t("patterns.tldr.#{key}", **vars)
 
-    def cant_say?
-      aggregate.sensor_pct < T::CANT_SAY_SENSOR || aggregate.days_with_data < T::CANT_SAY_DAYS
+    # ---- can we compare? ------------------------------------------------
+
+    # Sensor wear over every day of the window, a day with no row counting as
+    # none. `Glucose::Aggregate#sensor_pct` averages only the days that have a
+    # row, so three full days in a fortnight read as 100%, which is the answer
+    # to a different question. Today is the one day left out when it has no row
+    # yet: a finished day is measured against the minutes it had and today
+    # against the minutes that have passed (`DayStat.minutes_elapsed`), so a row
+    # for today is already fair, and the hours that have not happened must not
+    # count against a period that has no row for them. The same rule serves both
+    # periods; only the current one can hold today.
+    def wear(rows, dates)
+      rows = Array(rows)
+      counted = dates.reject { |day| day == window.today && rows.none? { it.day == day } }
+      return 0.0 if counted.empty?
+      [ rows.sum(&:sensor_pct) / counted.length, 100.0 ].min
     end
+
+    def thin_before?
+      previous.days_with_data < T::CANT_SAY_DAYS ||
+        wear(context.previous_stats, window.previous.to_a) < T::CANT_SAY_SENSOR
+    end
+
+    def reason_text
+      case reason
+      when :few_days
+        days = aggregate.days_with_data
+        t("cant_compare.few_days", count: days, n: Words.number(days))
+      when :sensor_this
+        t("cant_compare.sensor_this", off: (100 - wear(context.day_stats, context.dates)).round,
+          period: window.period_word)
+      when :nothing_before then t("cant_compare.nothing_before", cmp: comparison)
+      when :sensor_before then t("cant_compare.sensor_before", cmp: comparison)
+      end
+    end
+
+    def grey? = state == :cant_compare
+
+    # ---- how it moved ---------------------------------------------------
 
     def delta(key)
       @deltas ||= {
@@ -170,41 +199,57 @@ module Insights
       delta(:tir) <= -T::TLDR_TIR || delta(:low) >= T::TLDR_LOW
     end
 
-    # The input that moved furthest as a multiple of its own threshold. Not the
-    # goodness of the move: a `change` whose time in range rose more than its
-    # lows did still leads with time in range, and the clause names the lows.
-    def winner
-      crossed = LEADS.each_with_index.select { |lead, _| delta(lead[:key]).abs >= lead[:threshold] }
-      return nil if crossed.empty?
-      crossed.max_by { |lead, index| [ delta(lead[:key]).abs / lead[:threshold], -index ] }.first
+    # Lows first: more time in range can never hide more lows, even when its
+    # move is the bigger one. Then the biggest crossed move, by multiple of its
+    # own threshold, ties to time in range; time in range falling says where
+    # the lost time went. Nothing crossed says where the person stands.
+    def lead_key
+      return :low_up if delta(:low) >= T::TLDR_LOW
+
+      case biggest_move
+      when :tir then tir_lead
+      when :low then :low_down
+      else same_lead
+      end
     end
 
-    # ---- the lows, from `hourly`, both periods --------------------------
+    def tir_lead
+      return :tir_up if delta(:tir).positive?
+      delta(:high) >= delta(:low) ? :tir_down_high : :tir_down_low
+    end
 
-    # `Context#low_part_tally` is the same definition for both periods, so
-    # "moved to" compares like with like and the previous period is never read
-    # raw (SPEC §11.2).
-    def now  = @now  ||= context.low_part_tally(context.day_stats)
-    def prev = @prev ||= context.low_part_tally(context.previous_stats)
+    # Under ten minutes of time in range is not a time to say: the sentence
+    # would read "in range about 0 minutes a day".
+    def same_lead = lead_minutes(:same).round < 10 ? :same_short : :same
+
+    def biggest_move
+      crossed = []
+      crossed << [ :tir, delta(:tir).abs / T::TLDR_TIR ] if delta(:tir).abs >= T::TLDR_TIR
+      crossed << [ :low, delta(:low).abs / T::TLDR_LOW ] if delta(:low) <= -T::TLDR_LOW
+      crossed.max_by { |key, ratio| [ ratio, key == :tir ? 1 : 0 ] }&.first
+    end
+
+    # The points the sentence is about, written as time: what rose, what went
+    # above or below range, or (for a quiet period) what time in range is.
+    def lead_minutes(key)
+      points =
+        case key
+        when :tir_up then delta(:tir)
+        when :tir_down_high then delta(:high)
+        when :tir_down_low, :low_up, :low_down then delta(:low)
+        else aggregate.tir
+        end
+      points.abs * MINUTES_PER_POINT
+    end
+
+    # ---- the lows, from `hourly`, this period ---------------------------
+
+    # `Context#low_part_tally` is the one definition of a low day and its part.
+    def now = @now ||= context.low_part_tally(context.day_stats)
 
     def lows = now[:days]
     def low_part = now[:part]
     def low_count = now[:count]
-
-    def concentrated? = low_count.to_f / lows >= 0.5
-
-    # One low in the previous period is not a habit to have moved away from.
-    def moved? = prev[:days] < 2 || prev[:part] != low_part
-
-    def first_facts_vars
-      { tir: aggregate.tir.round, period: window.period_word, move: tir_move }
-    end
-
-    def tir_move
-      d = delta(:tir)
-      return t("facts.move_level") if d.abs < 1
-      t("facts.move_#{d.positive? ? 'up' : 'down'}", n: Words.number(d.abs.round))
-    end
 
     # The row says it, so the card does not.
     def row_says_it? = low_part.zero? && @shown_rules.include?("overnight_lows")
@@ -232,8 +277,6 @@ module Insights
       else aggregate.pct_low_total
       end
     end
-
-    def grey? = state == :cant_say || state == :no_before
 
     # A share above nothing and under half a point is not "0%": the person had
     # time there, and a zero says they did not.

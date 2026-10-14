@@ -492,10 +492,10 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".section-rule span", text: "What's true right now"
   end
 
-  test "the card leads with whatever moved furthest, and names the lows" do
+  test "the card leads with the lows when they rose, and the grey line says where they are" do
     # A fortnight that ran high with a low every night, after a fortnight in
-    # range: time in range moved furthest for its own threshold, so it leads,
-    # and the clause says where the lows are.
+    # range: time in range moved furthest for its own threshold, but more time
+    # low is never to be hidden behind it, so the lows lead.
     seed(days_back(14), flat(200).merge((2 * 60...4 * 60).step(30).to_h { [ it, 60 ] }))
     seed((14...28).map { TODAY - it }, flat(120))
 
@@ -503,9 +503,8 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     assert_select ".tldr__pill", text: "Change"
     assert_select ".tldr__headline",
-                  text: "Less time in range than the 2 weeks before, and your lows moved to the night."
-    assert_select ".tldr__facts", text: /in range, down 100 on the period before\./
-    assert_select ".tldr__facts", text: /All 14 lows between midnight and six\./
+                  text: "More time low than the 2 weeks before, about two hours a day more below range."
+    assert_select ".tldr__facts", text: "All 14 lows between midnight and six."
   end
 
   test "a number that moved wears a drawn arrow, a size and a name a screen can read" do
@@ -541,7 +540,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".tldr .tldr__day rect", 3
   end
 
-  test "with the sensor mostly off the card says so and shows no word" do
+  test "with the sensor mostly off the card says there is not enough to compare, and why" do
     # Four readings a day: the interval detector still says five minutes, so
     # sensor wear is about one percent.
     seed(days_back(14), { 0 => 120, 300 => 120, 700 => 120, 1100 => 120 })
@@ -550,8 +549,8 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     assert_select ".tldr"
     assert_select ".tldr__pill", false, "there is no word to say over data we did not see"
-    assert_select ".tldr__headline", text: /We can't say much about this period/
-    assert_select ".tldr__facts", text: "Everything below is built on the days we could see."
+    assert_select ".tldr__headline", text: "Not enough to compare with the 2 weeks before."
+    assert_select ".tldr__facts", text: /Your sensor was off \d+% of the last 2 weeks\./
     assert_select ".tldr .tldr-part", 3
     assert_select ".tldr .tldr-change", false, "and no number claims to have moved"
   end
@@ -562,8 +561,17 @@ class PatternsTest < ActionDispatch::IntegrationTest
     get patterns_path
 
     assert_select ".tldr__pill", false
-    assert_select ".tldr__headline", text: /Nothing to compare this period with yet/
+    assert_select ".tldr__headline", text: "Not enough to compare with the 2 weeks before."
+    assert_select ".tldr__facts", text: "There's nothing from the 2 weeks before to compare with."
     assert_select ".tldr .tldr-change", false
+  end
+
+  test "with a few days of readings the card says how few, not that the sensor was off" do
+    seed(days_back(5), flat(120))
+
+    get patterns_path
+
+    assert_select ".tldr__facts", text: "Diaberry has only five days of readings in this period."
   end
 
   test "the seal is one accessible image, tinted by state" do

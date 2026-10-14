@@ -7,7 +7,11 @@
   <div class="tldr__say">
     <div class="tldr__text">
       <span class="tldr__headline"><%= tldr.headline %></span>
-      <span class="tldr__facts"><%= tldr.facts %></span>
+      <%# Nothing to say about the lows, or a row below already says it: no line,
+          not an empty one holding a gap open. %>
+      <% if tldr.facts.present? %>
+        <span class="tldr__facts"><%= tldr.facts %></span>
+      <% end %>
     </div>
 
     <%# Always in the markup; CSS shows it only where the rail is not beside the

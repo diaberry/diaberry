@@ -1585,69 +1585,81 @@ Same window control as the diary. Reads raw readings for the window (≤ 92 days
 
 #### 8.4.1 The TLDR card
 
-The tab used to open straight into the pattern list, which is correct and asks the reader to assemble the summary themselves. It now opens with one card that answers *how am I doing?* in three lines, with the pattern list underneath it as the detail.
+The tab used to open straight into the pattern list, which is correct and asks the reader to assemble the summary themselves. It now opens with one card that answers *how am I doing?* in a sentence and a line of numbers, with the pattern list underneath it as the detail.
 
-Left to right: the **seal** (the Diaberry mark as a small medal, tinted by state), a one-word **pill** on its lower edge, the **headline** and **facts** line, and **three bars**. `Insights::Tldr`, rendered by `patterns/_tldr` and `patterns/_seal`.
+Two columns: the **seal** (the Diaberry mark as a small medal, tinted by state, with a one-word **pill** on its lower edge) and the words — the **headline**, a grey **line** about the lows, one **line of numbers**, and, only where the rail is not beside the card, **one bar for the day**. The words never run wider than 560px. `Insights::Tldr`, rendered by `patterns/_tldr`, `patterns/_seal` and `patterns/_change_arrow`.
 
 **There is no score.** An earlier design put a number out of a hundred in a ring. A grade is a judgment about a person, it invites them to feel bad about a number they cannot directly move, and it hides which input changed. The card communicates a *direction*, and the clinical numbers appear as facts underneath rather than as ingredients of a grade.
 
-**Inputs.** Two `day_stats` aggregates — the selected period (filtered, as every section on this tab is) and `Window#previous` — plus both windows' `hourly` columns (§3.7) for the lows. No raw readings on either side (§11.2). The card is not rendered when the period holds no readings; the tab's existing empty panel stands.
+**Inputs.** Two `day_stats` aggregates — the selected period (filtered, as every section on this tab is) and `Window#previous` — plus both periods' rows for sensor wear, and the selected period's `hourly` column (§3.7) for the lows. No raw readings on either side (§11.2). The card is not rendered when the period holds no readings; the tab's existing empty panel stands.
 
 ```
-Δtir = A.tir − P.tir      Δlow = A.pct_low_total − P.pct_low_total      Δcv = A.cv − P.cv
+Δtir = A.tir − P.tir      Δhigh = A.pct_high_total − P.pct_high_total      Δlow = A.pct_low_total − P.pct_low_total
 ```
 
-**State**, from three thresholds rather than a composite (`Insights::Thresholds`, §9). A weighted sum can say CHANGE because the sensor was off, and nobody can explain it:
+**State**, from two thresholds rather than a composite (`Insights::Thresholds`, §9). A weighted sum can say CHANGE because the sensor was off, and nobody can explain it:
 
 ```
-good = Δtir ≥ +3 || Δlow ≤ −2 || Δcv ≤ −4
-bad  = Δtir ≤ −3 || Δlow ≥ +2 || Δcv ≥ +4
+good = Δtir ≥ +3 || Δlow ≤ −2
+bad  = Δtir ≤ −3 || Δlow ≥ +2
 
-:cant_say    when sensor wear < 70% or fewer than 7 days with data
-:no_before   when the previous window holds nothing
-:change      when bad          (bad is tested before good: more lows must not be hidden
-:improvement when good          by a rise in time in range)
-:stable      otherwise
+:cant_compare  when there is nothing to compare, for the first reason below
+:change        when bad          (bad is tested before good: more lows must not be hidden
+:improvement   when good          by a rise in time in range)
+:stable        otherwise
 ```
 
-A nil CV (no readings on one side) is a delta of zero: a number that is missing has not moved.
+**Time high does not join the state.** It mirrors time in range (the day's three shares sum to a hundred), so it would count the same move twice. **Ups and downs does not either**: it used to, and the rail's Variability tile still shows it, but a move in CV is not a move a person can act on from this card.
 
 | state | seal | pill |
 |---|---|---|
 | improvement | `--green-500` | IMPROVEMENT |
 | stable | `--ink-400` | STABLE |
 | change | `--status-amber` | CHANGE |
-| cant_say | `--ink-400` | **none** |
-| no_before | `--ink-400` | **none** |
+| cant_compare | `--ink-400` | **none** |
 
-Three states, none of them negative. There is deliberately no "worse" or "off track": when things move the wrong way the card says something is *changing* and points at what changed, which is also the only actionable framing. The pill is uppercased in CSS, so the model holds `Improvement`.
+Three states with a word, none of them negative, and one grey state without. There is deliberately no "worse" or "off track": when things move the wrong way the card says something is *changing* and points at what changed, which is also the only actionable framing. The pill is uppercased in CSS, so the model holds `Improvement`.
 
-**The headline** is a lead plus a lows clause. The lead is whichever input **crossed** its threshold by the largest multiple of it (`|Δ| / threshold`), ties to CV, then time in range, then time low; nothing crossed reads *About the same as …*. The direction is the sign, not the goodness — a `change` whose time in range rose further than its lows did still leads with time in range, and the clause names the lows.
+**Not enough to compare** is one state with the real reason, checked in this order, the first that fails being the one said:
 
-| lead | reads |
-|---|---|
-| CV down / up | *Steadier than …* / *More up and down than …* |
-| TIR up / down | *More time in range than …* / *Less time in range than …* |
-| low down / up | *Fewer lows than …* / *More time low than …* |
-| none | *About the same as …* |
+| check | reason | grey line |
+|---|---|---|
+| this period has at least 7 days with readings | `few_days` | *Diaberry has only five days of readings in this period.* (`one`/`other`, the count as a word) |
+| this period's sensor wear is at least 70% | `sensor_this` | *Your sensor was off 45% of the last 2 weeks.* |
+| the period before has any readings | `nothing_before` | *There's nothing from the 2 weeks before to compare with.* |
+| the period before has at least 7 days with readings and at least 70% wear | `sensor_before` | *Your sensor was off a lot in the 2 weeks before.* |
 
-**The lows clause** reads `hourly`, both periods. A day is a low day when its vector holds a reading below range, and its **part** (§9's four parts) is the part holding most of them, ties to the earlier part. The same definition serves both periods, so *moved to* compares like with like and the previous period is never read raw. With no low days: *, with no lows at all.* With at least half the low days in one part: *, but/and your lows moved to / are still in the night.* — *but* only in `improvement`, and *moved to* unless the previous period had two or more low days in that same part. Otherwise: *, and your lows are spread through the day.*
+The headline is *Not enough to compare with the 2 weeks before.*, the seal is grey with no word, the numbers show with no changes on them, and the grey line is the reason. An older design had two grey states, and its sentence blamed the sensor even for a period five days old, checked only this period's data, and counted one day of readings in the period before as something to compare with.
 
-**The facts line** is one line of real numbers: *"68% of the last 2 weeks in range, up eight on the period before."* (*about level* under one point) followed by where the lows were — *Nothing under 3.9 mmol/L.* / *The one low was between midnight and six.* / *All three lows between …* / *One of your four lows was between …* / *Four of your six lows were between …*. `cant_say` replaces both lines: *We can't say much about this period: your sensor was off 45% of the time.* and *Everything below is built on the days we could see.* `no_before` reads *Nothing to compare this period with yet.* and drops the facts line's comparison clause.
+**Sensor wear for these checks counts every day of the window, a day with no row counting as none.** `Glucose::Aggregate#sensor_pct` averages only the days that have a row, so three full days in a fortnight read as 100%; that is the answer to a different question, and other screens keep it. The one day left out is today, and only when it has no row yet: a finished day is measured against the minutes it had and today against the minutes that have passed (`DayStat.minutes_elapsed`, §4.4), so a row for today is already fair, and hours that have not happened must not count against a period that has no row for them. The same function serves both periods; only the current one can hold today. A day hidden by a tag filter is not a day of the window.
 
-**The bars** are the three inputs, each on its own scale so a bar is readable rather than proportional to nothing:
+**The headline says what moved and how much, in time.** One sentence: the lead, then the stretch of the day that is. A share of the day in minutes is `points × 14.4`, and `%{time}` is `Insights::Words.duration` (*about 40 minutes*, *about two hours*, *about two and a half hours*). Which lead, the first that fits:
 
-| bar | value | track filled by | fill |
-|---|---|---|---|
-| Time in range | `A.tir` | the percentage itself | `--green-500` |
-| Time low | `A.pct_low_total` | ten points fills it | `--coral-500` |
-| Ups and downs | `A.cv` | sixty points fills it | `--blue-500` |
+1. **Lows first.** `Δlow ≥ 2`: `low_up`. More time in range can never hide more lows, even when its move is the bigger.
+2. **Otherwise the biggest crossed move**, by multiple of its own threshold, ties to time in range: time in range up is `tir_up`; time in range down is `tir_down_high` when more of the lost time went high than low (`Δhigh ≥ Δlow`) and `tir_down_low` otherwise; lows down by two or more is `low_down`.
+3. **Nothing crossed:** `same`, with this period's time in range written as time, or `same_short` when that rounds to under ten minutes.
 
-Widths are clamped to 2–100% and drawn as SVG attributes, like every other bar in the app (the CSP has no `unsafe-inline`). The delta reads `↑n` / `↓n`, or `—` under one point; green in the good direction, `--status-amber` against it, `--ink-300` when flat. Every delta is `—` in `no_before`, and a bar with no number reads `—`.
+| lead | reads | `%{time}` is |
+|---|---|---|
+| `tir_up` | *More time in range than the 2 weeks before, about two hours more each day.* | Δtir |
+| `tir_down_high` | *Less time in range than …, about two hours a day more above range.* | Δhigh |
+| `tir_down_low` | *Less time in range than …, about 30 minutes a day more below range.* | Δlow |
+| `low_up` | *More time low than …, about 60 minutes a day more below range.* | Δlow |
+| `low_down` | *Fewer lows than …, about 40 minutes a day less below range.* | \|Δlow\| |
+| `same` | *About the same as …, in range about 18 hours a day.* | A.tir |
+| `same_short` | *About the same as ….* | |
 
-**Ups and downs**, not "steadiness" or "variability": *Steadiness ↑3* in amber reads backwards, and *variability* means nothing to most people. The rail keeps the clinical word and says on hover that it is the same number.
+`tir_down_low` is a narrow band: lows at two points or more lead on their own, so it needs time in range down by three or four points with the lows up by more than the highs but by less than two.
 
-The card is fluid — headline and bars both grow with the window. Below ~1180px the bars wrap onto their own row and are indented 132px so they line up with the headline rather than with the seal.
+**The grey line says where the lows were, and nothing else**: the lows sentence, from `hourly`. A day is a low day when its vector holds a reading below range, and its **part** (§9's four parts) is the part holding most of them, ties to the earlier part (`Context#low_part_tally`). With no low days: *Nothing under 3.9 mmol/L.* Otherwise: *The one low was between …* / *All three lows between …* / *One of your four lows was between …* / *Four of your six lows were between …*. **The card gives the sentence up when the Overnight lows row below says the same thing** (the lows are overnight and that row is among those shown, §9 rule 13), and then draws no line at all, not an empty one. Where the lows moved to is not said here: the Overnight lows and Low days rows carry it.
+
+**The numbers** are one line, wrapping when it must: for each of in range, high and low, a small square in the diary's colour for that bucket (`Glucose::Buckets.fill`; grey in the grey state), the value in bold, its name, and what moved. A share above zero and under half a percent reads *<1%*, never *0%*. The change is an **arrow and the number**, in the tone's colour, drawn only when the share moved by a whole point or more (`Thresholds::BAR_DELTA_SHOWN`) and when there is something to compare. The arrow is **drawn, not typed**: the experiment verdict's own (§8.4.3), up or down, at text size, because a typed ↑ and ↓ were too thin to tell apart there. **Colour says better or worse, never the direction**: `--change-better` when the number moved the good way (in range up, high down, low down) and `--change-worse` when it moved the other, so *in range ↓8* and *high ↑8* are both orange. The two are far enough apart at that size to tell apart, which the old green and amber were not. The change carries an accessible name (*down 8, not as good as before*, `patterns.tldr.change.*`). There is no grey "wobble" tone yet: telling a real move from noise is a separate piece of work.
+
+**The day bar** is the rail's own bar (`stacked_bar`, height 10) with three segments in the rail's order, low, in range, high, labelled *An average day: 84% in range, 16% high, 0% low*. It is always full, because it is the whole day, so nothing on it ever looks empty. **It shows only where the rail is not beside the card**, because the rail's Time in range tile draws the same bar a hand's width away: the markup always holds it and CSS hides it, showing it inside the very media query that stacks the rail (`.layout`, `@media (max-width:859px),(max-height:560px) and (max-width:1023px)`), copied exactly, so there is no width with two bars or with none.
+
+**On a phone (under 700px)** the seal becomes a row of its own: a small medal with its white backing dropped, and the word beside it, not on it, in the state's colour (a state class on the card: `tldr--improvement`, `tldr--stable`, `tldr--change`). The headline then runs the full width under that row.
+
+Time high replaced **Ups and downs** on the card because it is obvious which way is good, it says where the missing time went, and with in range and low it makes up the whole day in the diary's colours. *Steadiness ↑3* in amber read backwards, *variability* meant nothing to most people, and three bars of less-is-better numbers looked like failures whenever they were empty. The rail keeps the clinical word, Variability, and says on hover only *How much your glucose swings*.
 
 #### 8.4.2 What's true right now
 
@@ -1765,7 +1777,7 @@ It is a **fallback, not an override**: `?length=` always wins, and the period co
 
 `patterns_seen_at` is written **once a day**, with `update_column`. Its date is in the tab's ETag key and `users.updated_at` is in the key too, so writing it on every render would defeat every 304 there is; once a day is exactly as often as the default period can change (§11.6). One consequence worth stating: the **first** visit of a day always re-renders, and the second onwards can 304.
 
-**`bin/rails patterns:preview LENGTH=90 [START=YYYY-MM-DD]`** prints the whole tab as text — the state word, the headline, the facts line, the three bars, each pattern with its lead, its first three source rows and its counterweight, and every experiment with its badge and line. It builds the same `Window`, `Context`, `Insights::Tldr` and `Engine` (with the same mutes) the controller builds, so what it prints is what the page would say rather than a second opinion about it. Read-only — it marks nothing as read — and refused in production, like the seed. This is how real data gets looked at before beta testers do.
+**`bin/rails patterns:preview LENGTH=90 [START=YYYY-MM-DD]`** prints the whole tab as text — the state word, the headline, the grey line, the line of numbers, each pattern with its lead, its first three source rows and its counterweight, and every experiment with its badge and line. It builds the same `Window`, `Context`, `Insights::Tldr` and `Engine` (with the same mutes) the controller builds, so what it prints is what the page would say rather than a second opinion about it. Read-only — it marks nothing as read — and refused in production, like the seed. This is how real data gets looked at before beta testers do.
 
 ### 8.5 Appointments
 
@@ -2302,7 +2314,7 @@ Every candidate also carries what the tab needs around the claim: **`evidence`**
 
 **Every rule tries its levers in one order: logged, then the loop, then the denominator.** What somebody typed comes first — a bolus, grams, when a meal was dosed — because it is the thing they can change. When that gate cannot be met, the low rules and the highs rule ask what the loop itself uploaded (§5.8): how much insulin it said was still working at the moment (`IOB_LEVER_UNITS`, and `IOB_LEVER_BIG_UNITS` after a large dose), and whether it had already taken the basal to zero. A sample speaks for a moment only within `IOB_MATCH_MINUTES` of it; a day with no samples contributes nothing and the gate fails honestly, which is what somebody with no loop, or with data from before they installed one, should get. Most people log carbs, some never will, and a loop gives most of its insulin without a hand on it — a tab that could only speak to the first group would be silent for half its users. When no lever fires the body **is** the counterweight, and the grey line under the rows is then not drawn twice (§8.4.2).
 
-**Every number the tab is decided by lives in `Insights::Thresholds`** — the card's three points of time in range, two of time low and four of CV; the 70% sensor wear and seven days under which the card says it cannot tell; a verdict's three points and 90% interval; how long an ignored pattern stays ignored; and each lever's own gate (§8.4). A threshold hidden in a rule body is one nobody can find and nobody can tune, so there are none. `Insights::Words` holds what the sentences interpolate — number words nought to twelve for anything read as a sentence, digits for a readout — and its clock time and whole hour (`Words.clock`, `Words.hour`) hand straight to `Clock` (§4.9). A clock time in a Patterns string is a placeholder filled that way rather than a literal: the dawn strings take `%{early}` and `%{later}` ("at 4 am … by 8 am") and their ask `%{from}` and `%{to}` ("between 4 and 8 am"), from the rule's own `EARLY_MINUTE` and `LATER_MINUTE`. The overnight-lows ask says its hours in words instead, like its own title — *"…between midnight and six. What would you change about my overnight basal?"* — because a placeholder would have made it half words and half clock on the 24-hour setting; the experiment ideas do the same (*no snacking after nine*, *dinner before seven*). Every example time in the tables below is written 12-hour, and reads as `Clock` would write it on the 24-hour setting. `Insights::Stats` the mean, median and seeded bootstrap interval behind a verdict (§8.4.3).
+**Every number the tab is decided by lives in `Insights::Thresholds`** — the card's three points of time in range and two of time low; the 70% sensor wear and seven days under which the card says there is not enough to compare; a verdict's three points and 90% interval; how long an ignored pattern stays ignored; and each lever's own gate (§8.4). A threshold hidden in a rule body is one nobody can find and nobody can tune, so there are none. `Insights::Words` holds what the sentences interpolate — number words nought to twelve for anything read as a sentence, digits for a readout — and its clock time and whole hour (`Words.clock`, `Words.hour`) hand straight to `Clock` (§4.9). A clock time in a Patterns string is a placeholder filled that way rather than a literal: the dawn strings take `%{early}` and `%{later}` ("at 4 am … by 8 am") and their ask `%{from}` and `%{to}` ("between 4 and 8 am"), from the rule's own `EARLY_MINUTE` and `LATER_MINUTE`. The overnight-lows ask says its hours in words instead, like its own title — *"…between midnight and six. What would you change about my overnight basal?"* — because a placeholder would have made it half words and half clock on the 24-hour setting; the experiment ideas do the same (*no snacking after nine*, *dinner before seven*). Every example time in the tables below is written 12-hour, and reads as `Clock` would write it on the 24-hour setting. `Insights::Stats` the mean, median and seeded bootstrap interval behind a verdict (§8.4.3).
 
 The core five rules (keep the exact copy patterns):
 
