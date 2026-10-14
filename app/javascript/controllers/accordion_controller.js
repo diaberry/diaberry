@@ -118,7 +118,7 @@ export default class extends Controller {
       delete this.element.dataset.awaiting
       const before = this.keys()
       const from = this.element.getBoundingClientRect().height
-      await render(currentFrame, newFrame)
+      await this.swap(render, currentFrame, newFrame, from)
 
       // One panel arrived: that one grows. Its own children count as part of
       // it — a section of the Therapy sheet can arrive with a group already
@@ -129,6 +129,23 @@ export default class extends Controller {
 
       if (outermost.length === 1) this.reveal(outermost[0])
       else this.foldFrame(from)
+    }
+  }
+
+  // Turbo's swap, with the frame held at the height it had. Turbo empties the
+  // frame and then fills it, and a browser that lays the page out between the
+  // two (Chrome does, once a stylesheet holds a container query) sees a page a
+  // frame shorter and clamps the scroll position to it: the reader is thrown
+  // up the page by the press that was meant to leave them where they were. A
+  // floor under the frame's height for the length of the swap makes that
+  // layout harmless, and it is let go in the same task, before anything is
+  // painted, so what follows (the fold, the reveal) measures a free frame.
+  async swap(render, currentFrame, newFrame, from) {
+    this.element.style.minHeight = `${from}px`
+    try {
+      await render(currentFrame, newFrame)
+    } finally {
+      this.element.style.minHeight = ""
     }
   }
 

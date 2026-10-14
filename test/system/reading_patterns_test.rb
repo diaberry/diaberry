@@ -317,6 +317,9 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     Current.user.update!(date_of_birth: Date.new(1999, 3, 14))
     resize_to PHONE
     visit profile_path
+    # `visit` returns before the page has drawn its chips, and the script below
+    # reads the second one.
+    assert_selector ".chip-editor", minimum: 2
     # A browser window will not go narrower than about 500px, so the chip is
     # moved along its row until its panel would run off the side.
     page.execute_script(<<~JS)
