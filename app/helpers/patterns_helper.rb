@@ -14,8 +14,10 @@ module PatternsHelper
   # broke after "17 and a", leaving "half hours a day." alone on the second
   # line. The words of a stretch of time are bound with no-break spaces here,
   # in the view, so the model keeps plain text for the tests and the preview.
-  # The shapes are the ones `Insights::Words.duration` writes.
-  TIME_PHRASE = /about (?:\d+|[a-z]+)(?: and a half)? (?:hours|minutes)/
+  # The shapes are the ones `Insights::Words.duration` writes: "about 40
+  # minutes", "about an hour", "about an hour and a half", "about two and a
+  # half hours".
+  TIME_PHRASE = /about (?:an hour(?: and a half)?|(?:\d+|[a-z]+)(?: and a half)? (?:hours|minutes))/
 
   def tldr_headline(text) = text.gsub(TIME_PHRASE) { it.tr(" ", "\u00a0") }
 end

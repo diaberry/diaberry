@@ -80,7 +80,7 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_equal :change, tldr.state, "four points more time low is a change, whatever the TIR did"
     assert_equal "Change", tldr.pill
     assert_equal "var(--status-amber)", tldr.seal_fill
-    assert_equal "More time low than the 2 weeks before, about 60 minutes a day more below range.",
+    assert_equal "More time low than the 2 weeks before, about an hour a day more below range.",
                  tldr.headline
     assert_equal "Four of your six lows were between midnight and six.", tldr.facts
 
@@ -157,7 +157,7 @@ class Insights::TldrTest < ActiveSupport::TestCase
     tldr = card(current: { pct_target: 67.0, pct_low: 0.0, sd: 51.0 },
                 previous: { pct_target: 63.0, pct_low: 4.0, sd: 51.0, low_hours: [ 3, 3 ] })
 
-    assert_equal "Fewer lows than the 2 weeks before, about 60 minutes a day less below range.",
+    assert_equal "Fewer lows than the 2 weeks before, about an hour a day less below range.",
                  tldr.headline
   end
 

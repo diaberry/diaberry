@@ -58,12 +58,15 @@ module Insights
       end
 
       # A stretch of time, said the way a person would: "about 40 minutes" to
-      # the nearest ten under two hours, "about two hours" or "about two and a
-      # half hours" to the nearest half hour above it.
+      # the nearest ten under three quarters of an hour, then "about an hour"
+      # and "about an hour and a half" (nobody says "about 60 minutes"), then
+      # "about two hours" or "about two and a half hours" to the nearest half
+      # hour. `PatternsHelper::TIME_PHRASE` binds every shape written here.
       def duration(minutes)
         m = minutes.abs.round
-        tens = (m / 10.0).round * 10
-        return "about #{tens} minutes" if tens < 120
+        return "about #{(m / 10.0).round * 10} minutes" if m < 45
+        return "about an hour" if m < 75
+        return "about an hour and a half" if m < 105
 
         whole, half = (m / 30.0).round.divmod(2)
         "about #{number(whole)}#{half.zero? ? '' : ' and a half'} hours"

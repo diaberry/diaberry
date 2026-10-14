@@ -15,10 +15,19 @@ class PatternsHelperTest < ActionView::TestCase
   end
 
   test "every stretch of time the card can write is bound whole" do
-    [ 30, 90, 120, 150, 14.4 * 65, 14.4 * 100 ].each do |minutes|
+    [ 30, 44, 45, 60, 74, 75, 90, 104, 105, 120, 150, 14.4 * 65, 14.4 * 100 ].each do |minutes|
       phrase = Insights::Words.duration(minutes)
       assert_equal phrase.tr(" ", NBSP), tldr_headline(phrase), phrase
     end
+  end
+
+  test "an hour and an hour and a half are bound whole too" do
+    {
+      "More time in range than the 2 weeks before, about an hour more each day." =>
+        "More time in range than the 2 weeks before, about#{NBSP}an#{NBSP}hour more each day.",
+      "Fewer lows than the month before, about an hour and a half a day less below range." =>
+        "Fewer lows than the month before, about#{NBSP}an#{NBSP}hour#{NBSP}and#{NBSP}a#{NBSP}half a day less below range."
+    }.each { |plain, bound| assert_equal bound, tldr_headline(plain) }
   end
 
   test "a headline with no time in it is left alone" do

@@ -645,6 +645,18 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_equal "Two sessions had no low after them.", found.evidence.counterweight
   end
 
+  test "a low an hour after the walk is said as an hour, not as sixty minutes" do
+    walks = days_back(6)
+    lows = walks.first(4)
+    seed(lows, flat(120, every: 5).merge({ 12 * 60 => 55 }),
+         treatments: lows.to_h { [ it, walk_at(11 * 60) ] })
+    seed(walks - lows, flat(120, every: 5), treatments: (walks - lows).to_h { [ it, walk_at(11 * 60) ] })
+    seed(days_back(14) - walks, flat(120, every: 5))
+
+    assert_equal "The low came about an hour after the start.",
+                 rule(Insights::Rules::ExerciseAfterglow).body
+  end
+
   test "lows only ever after a session say so, rather than a ratio of nothing" do
     walks = days_back(6)
     lows = walks.first(4)

@@ -1635,7 +1635,7 @@ The headline is *Not enough to compare with the 2 weeks before.*, the seal is gr
 
 **Sensor wear for these checks counts every day of the window, a day with no row counting as none.** It is `Glucose::Wear` (§4.6), the same definition the rail, the Sensor gaps rule, the appointment snapshot and the clinic report use: three full days in a fortnight are three of fourteen, not all of them. The days before the account's first day with readings do not count in either period, so a young account is never called sensor-thin, and an account that began part-way through the period before is not either; the card says *nothing before* when that is the true reason. The one day left out is today, and only when it has no row yet. The same function serves both periods; only the current one can hold today. A day hidden by a tag filter is not a day of the window.
 
-**The headline says what moved and how much, in time.** One sentence: the lead, then the stretch of the day that is. A share of the day in minutes is `points × 14.4`, and `%{time}` is `Insights::Words.duration` (*about 40 minutes*, *about two hours*, *about two and a half hours*). Which lead, the first that fits:
+**The headline says what moved and how much, in time.** One sentence: the lead, then the stretch of the day that is. A share of the day in minutes is `points × 14.4`, and `%{time}` is `Insights::Words.duration`, said the way a person says it: the nearest ten minutes under 45 (*about 40 minutes*), *about an hour* from 45 to 74, *about an hour and a half* from 75 to 104, then the nearest half hour (*about two hours*, *about two and a half hours*). `WeekendGap` and `ExerciseAfterglow` use the same words. The view binds each phrase with no-break spaces (`PatternsHelper::TIME_PHRASE`) so a line never breaks inside it. Which lead, the first that fits:
 
 1. **Lows first.** `Δlow ≥ 2`: `low_up`. More time in range can never hide more lows, even when its move is the bigger.
 2. **Otherwise the biggest crossed move**, by multiple of its own threshold, ties to time in range: time in range up is `tir_up`; time in range down is `tir_down_high` when more of the lost time went high than low (`Δhigh ≥ Δlow`) and `tir_down_low` otherwise; lows down by two or more is `low_down`.
@@ -1646,7 +1646,7 @@ The headline is *Not enough to compare with the 2 weeks before.*, the seal is gr
 | `tir_up` | *More time in range than the 2 weeks before, about two hours more each day.* | Δtir |
 | `tir_down_high` | *Less time in range than …, about two hours a day more above range.* | Δhigh |
 | `tir_down_low` | *Less time in range than …, about 30 minutes a day more below range.* | Δlow |
-| `low_up` | *More time low than …, about 60 minutes a day more below range.* | Δlow |
+| `low_up` | *More time low than …, about an hour a day more below range.* | Δlow |
 | `low_down` | *Fewer lows than …, about 40 minutes a day less below range.* | \|Δlow\| |
 | `same` | *About the same as …, in range about 18 hours a day.* | A.tir |
 | `same_short` | *About the same as ….* | |

@@ -75,7 +75,7 @@ class Insights::WordsTest < ActiveSupport::TestCase
     assert_equal "2 h 5 min later", W.gap(125)
   end
 
-  test "a duration rounds to ten minutes under two hours and to the half hour above" do
+  test "a duration rounds to ten minutes under three quarters of an hour, says an hour and an hour and a half, and rounds to the half hour above" do
     assert_equal "about 40 minutes", W.duration(40)
     assert_equal "about 40 minutes", W.duration(42)
     assert_equal "about 20 minutes", W.duration(24)
@@ -84,6 +84,17 @@ class Insights::WordsTest < ActiveSupport::TestCase
     assert_equal "about two and a half hours", W.duration(150)
     assert_equal "about three hours", W.duration(175)
     assert_equal "about 13 hours", W.duration(13 * 60)
+  end
+
+  test "an hour and an hour and a half are said the way a person says them" do
+    {
+      44 => "about 40 minutes", 45 => "about an hour", 60 => "about an hour", 74 => "about an hour",
+      75 => "about an hour and a half", 90 => "about an hour and a half",
+      104 => "about an hour and a half", 105 => "about two hours", 119 => "about two hours",
+      135 => "about two and a half hours"
+    }.each { |minutes, words| assert_equal words, W.duration(minutes), "#{minutes} minutes" }
+    assert_equal "about an hour", W.duration(-60), "a stretch has no sign"
+    assert_equal "about an hour", W.duration(59.6), "it rounds the minutes first"
   end
 
   test "when the bolus went in, relative to the food" do
@@ -131,7 +142,7 @@ class Insights::WordsTest < ActiveSupport::TestCase
   test "no helper says anything the copy laws forbid" do
     phrases = [ W::WHEN, W::SPAN, W::PLURAL, W::SINGLE, W::EXPWIN, W::SLOTS.values,
                 [ W::NO_BOLUS, W::WITH_MEAL ], W::NUMBERS,
-                (0..24).map { W.hour(it) }, [ 40, 115, 150, 780 ].map { W.duration(it) },
+                (0..24).map { W.hour(it) }, [ 40, 60, 90, 115, 150, 780 ].map { W.duration(it) },
                 [ 15, 0, -20, nil ].map { W.dosing(it) },
                 [ 14, 30, 90, 21 ].map { |d|
                   W.period_phrase(Window.new(end_date: Date.new(2026, 8, 31), days: d,
