@@ -17,6 +17,12 @@ module Insights
     # name, and nothing else records which two apps it was.
     SWITCH = /\ASwitched from (?<from>.+) to (?<to>.+)\z/
 
+    # The ways a clause can be written, longest first: the names and the dates,
+    # the dates alone, the counts alone. A person's own city or setting name can
+    # be as long as they like, and the sentence has to fit two lines of the
+    # narrowest card, so `Tldr#notes` takes the first whose whole sentence fits.
+    FORMS = %i[full dates counts].freeze
+
     # A trip's first and last day, as the time zone screen writes them: the
     # arrival on the clock there, the return on the clock at home.
     Trip = Struct.new(:city, :first, :last)
@@ -39,9 +45,10 @@ module Insights
                                           .order(:changed_on, :id).to_a
     end
 
-    # Zero, one or two clauses, trips first, each ready to join into a sentence.
-    def clauses
-      @clauses ||= [ trip_clause, therapy_clause ].compact
+    # Zero, one or two clauses, trips first, each ready to join into a sentence,
+    # in one of the `FORMS`.
+    def clauses(form = :full)
+      (@clauses ||= {})[form] ||= [ trip_clause(form), therapy_clause(form) ].compact
     end
 
     private
@@ -55,19 +62,37 @@ module Insights
                period.ends_at.in_time_zone(zones.zone_at(period.ends_at)).to_date)
     end
 
-    def trip_clause
+    def trip_clause(form)
       return if trips.empty?
 
-      t("trip", count: trips.length, n: Words.number(trips.length), city: trips.first.city,
-        dates: dates(trips.map(&:first).min, trips.map(&:last).max))
+      count = trips.length
+      first_day = trips.map(&:first).min
+      last_day = trips.map(&:last).max
+      case form
+      when :dates then t("trip_dates", count: count, n: Words.number(count), dates: dates(first_day, last_day))
+      when :counts then t("trip_count", count: count, n: Words.number(count))
+      else t("trip", count: count, n: Words.number(count), city: trips.first.city, dates: dates(first_day, last_day))
+      end
     end
 
-    def therapy_clause
+    # In the shorter forms a change is a change: an app switch is counted with
+    # the rest, since its names are what the shorter forms drop.
+    def therapy_clause(form)
       return if therapy_changes.empty?
-      return one_change(therapy_changes.first) if therapy_changes.one?
 
-      t("therapy", count: therapy_changes.length, n: Words.number(therapy_changes.length),
-        dates: dates(therapy_changes.first.changed_on, therapy_changes.last.changed_on))
+      count = therapy_changes.length
+      first_day = therapy_changes.first.changed_on
+      last_day = therapy_changes.last.changed_on
+      case form
+      when :dates
+        range = dates(first_day, last_day)
+        t("therapy_dates", count: count, n: Words.number(count), date: range, dates: range)
+      when :counts then t("therapy_count", count: count, n: Words.number(count))
+      else
+        return one_change(therapy_changes.first) if count == 1
+
+        t("therapy", count: count, n: Words.number(count), dates: dates(first_day, last_day))
+      end
     end
 
     # Named the way the Therapy timeline names it: the setting, or for an app

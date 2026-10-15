@@ -34,4 +34,23 @@ class PatternsHelperTest < ActionView::TestCase
     text = "Not enough to compare with the 2 weeks before."
     assert_equal text, tldr_headline(text)
   end
+
+  test "the grey line's sentences are boxes joined by a real space" do
+    html = tldr_sentences([ "2% of your time was low.", "The usual goal is under 4%." ])
+
+    assert_equal '<span class="s">2% of your time was low.</span> <span class="s">The usual goal is under 4%.</span>',
+                 html
+    assert_predicate html, :html_safe?
+  end
+
+  test "one sentence is one box, and none is nothing" do
+    assert_equal '<span class="s">Nothing under 3.9 mmol/L.</span>', tldr_sentences([ "Nothing under 3.9 mmol/L." ])
+    assert_equal "", tldr_sentences([])
+  end
+
+  test "a sentence is escaped" do
+    html = tldr_sentences([ "<b>Rome</b> & back" ])
+
+    assert_equal '<span class="s">&lt;b&gt;Rome&lt;/b&gt; &amp; back</span>', html
+  end
 end

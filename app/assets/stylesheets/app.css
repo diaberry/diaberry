@@ -3890,7 +3890,12 @@ a.th-day__date:hover{
    there is one) and not a full line over a stub like "half hours a day." */
 .tldr__headline{
   font-size:17px;font-weight:600;color:var(--ink-800);line-height:1.4;text-wrap:balance}
-.tldr__facts,.tldr__notes{font-size:14px;color:var(--ink-500);text-wrap:pretty}
+/* The grey lines are balanced like the headline, so two lines are two even
+   lines and not a full one over a lone word. A sentence of the facts line is a
+   box of its own, so a narrow card breaks between two sentences and never
+   inside one. */
+.tldr__facts,.tldr__notes{font-size:14px;color:var(--ink-500);text-wrap:balance}
+.tldr__facts .s{display:inline-block}
 
 /* The day as one bar. Where the rail sits beside the card its Time in range
    tile draws this same bar a hand's width away, so the card keeps to the words
@@ -3934,6 +3939,7 @@ a.th-day__date:hover{
     font-size:12px;font-weight:700;letter-spacing:.1em}
   .tldr--improvement .tldr__pill{color:var(--green-700)}
   .tldr--stable .tldr__pill{color:var(--ink-500)}
+  .tldr--goal .tldr__pill{color:var(--green-700)}
   .tldr--change .tldr__pill{color:var(--status-amber)}
   .tldr__say{min-width:0;flex-basis:100%}
 }

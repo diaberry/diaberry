@@ -17,6 +17,9 @@ en:
   patterns:
     tldr:
       seal_label: "How this period compares"
+      # A steady period that is also at goal: the seal is green, and a screen
+      # reader hears it.
+      seal_goal: "Stable, and at the usual goals"
       # What moved, and how much of the day that is. `%{time}` is a stretch the
       # way `Insights::Words.duration` says it: "about 40 minutes", "about two
       # hours". Which of these a period gets is `Insights::Tldr#lead_key`.
@@ -45,14 +48,40 @@ en:
         # the entry's own line cannot be read, it is said without the names.
         switched: "a switch from %{from} to %{to} on %{date}"
         switched_plain: "a switch of app on %{date}"
-      # The grey line is where the lows were, and nothing else: the line of
-      # numbers under it already says how time in range moved.
+        # The shorter forms, for when a long city or setting name would take
+        # the sentence past two lines: the dates alone, then the counts alone.
+        # In them an app switch is a Therapy change like the rest.
+        trip_dates:
+          one: "a trip (%{dates})"
+          other: "%{n} trips (%{dates})"
+        trip_count:
+          one: "a trip"
+          other: "%{n} trips"
+        therapy_dates:
+          one: "a Therapy change (%{date})"
+          other: "%{n} Therapy changes (%{dates})"
+        therapy_count:
+          one: "a Therapy change"
+          other: "%{n} Therapy changes"
+      # The grey line. Under a word it says where the lows were, from the card's
+      # own tally of low days, as the whole part of the day in the reader's clock
+      # (`Clock.hour_pair`, written as the Low days row writes its hours); and
+      # when too much of the time was low,
+      # it says that instead, with the usual goal. Each sentence is a unit that
+      # never breaks inside itself.
       facts:
         none: "Nothing under %{low} %{unit}."
-        one: "The one low was between %{span}."
-        all: "All %{n} lows between %{span}."
-        some_one: "One of your %{n} lows was between %{span}."
-        some: "%{k} of your %{n} lows were between %{span}."
+        one: "The one low day was between %{from} and %{to}."
+        both: "Both low days were between %{from} and %{to}."
+        all: "All %{n} low days were between %{from} and %{to}."
+        some_one: "One of your %{n} low days was between %{from} and %{to}."
+        some: "%{k} of your %{n} low days were between %{from} and %{to}."
+      # `%{limit}` and `%{unit}` are bound with a no-break space, so "3.0 mmol/L"
+      # never splits across lines. `%{goal}` is `Insights::Thresholds`' own.
+      safety:
+        low: "%{pct}% of your time was low."
+        vlow: "%{pct}% of your time was under %{limit}\u00a0%{unit}."
+        goal: "The usual goal is under %{goal}%."
       # One grey state, with the real reason on the grey line. The first check
       # that fails is the one said.
       cant_compare:
@@ -62,6 +91,13 @@ en:
           other: "Diaberry has only %{n} days of readings in this period."
         sensor_this: "Your sensor was off %{off}% of the last %{period}."
         nothing_before: "There's nothing from %{cmp} to compare with."
+        # The period before has some days, but not enough to compare with. Two
+        # sentences here, said as one text on the card (`Insights::Tldr`).
+        few_days_before:
+          has:
+            one: "Diaberry has only %{n} day from %{cmp}."
+            other: "Diaberry has only %{n} days from %{cmp}."
+          needs: "It needs %{need} to compare."
         sensor_before: "Your sensor was off a lot in %{cmp}."
       parts:
         tir: "in range"

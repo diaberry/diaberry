@@ -1,10 +1,11 @@
 <%# The answer, not a section: the card carries no header of its own and the
     pattern list underneath it is the detail (SPEC §8.4.1). The state is a class
-    so the compact layout can colour the word that sits beside the medal. The
+    so the compact layout can colour the word that sits beside the medal; a
+    steady period at goal also carries `tldr--goal`, which turns it green. The
     outer element is the card and the width its layout asks about (a container
     query, so it answers for the card, not for the window); the body inside it
     is what lays out. %>
-<div class="tldr tldr--<%= tldr.state %>">
+<div class="tldr tldr--<%= tldr.state %><%= " tldr--goal" if tldr.goal? %>">
   <div class="tldr__body">
     <%= render "patterns/seal", tldr: tldr %>
 
@@ -18,9 +19,9 @@
           <span class="tldr__notes"><%= tldr.notes %></span>
         <% end %>
         <%# Nothing to say about the lows, or a row below already says it: no line,
-            not an empty one holding a gap open. %>
-        <% if tldr.facts.present? %>
-          <span class="tldr__facts"><%= tldr.facts %></span>
+            not an empty one holding a gap open. Each sentence is its own box. %>
+        <% if tldr.fact_sentences.any? %>
+          <span class="tldr__facts"><%= tldr_sentences(tldr.fact_sentences) %></span>
         <% end %>
       </div>
 

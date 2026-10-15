@@ -42,7 +42,7 @@ module Insights
     # Every sentence the card can say is a key under `patterns.tldr` in
     # `en.yml`; the test walks these so a typo cannot hide.
     LEAD_KEYS = %i[tir_up tir_down_high tir_down_low low_up low_down same same_short].freeze
-    REASONS = %i[few_days sensor_this nothing_before sensor_before].freeze
+    REASONS = %i[few_days sensor_this nothing_before few_days_before sensor_before].freeze
 
     # One point of the day is 14.4 minutes: 1440 / 100.
     MINUTES_PER_POINT = 14.4
@@ -70,23 +70,36 @@ module Insights
         end
     end
 
-    def seal_fill = SEAL_FILL.fetch(state)
+    # Steady and at goal is green: for a person who opens the app rarely, a
+    # quiet "you are doing fine" with no extra words. Improvement is already
+    # green; change stays amber, even for a slip from 85% to 81%, and the grey
+    # state never changes colour.
+    def seal_fill = goal? ? SEAL_FILL.fetch(:improvement) : SEAL_FILL.fetch(state)
+
+    # Steady, in range at least as much of the time as the rail's tile asks
+    # (70%), and with no safety line: a green seal never sits beside a lows
+    # warning. The word stays Stable; only the colour says the rest.
+    def goal?
+      state == :stable && aggregate.tir_met? && safety_sentences.nil?
+    end
 
     # Absent in the grey state: a card that names a direction over data it did
     # not see is worse than a card that admits it.
     def pill = PILL[state]
 
-    def aria_label = pill || I18n.t("patterns.tldr.seal_label")
+    # The colour is not the only signal for a screen reader.
+    def aria_label = goal? ? t("seal_goal") : (pill || t("seal_label"))
 
     # Why there is nothing to compare, or nil when there is. The first check
     # that fails gives the reason, so the card never blames the sensor for a
-    # fortnight that is simply five days old.
+    # fortnight that is simply five days old, or for days Diaberry never had.
     def reason
       return @reason if defined?(@reason)
       @reason =
         if aggregate.days_with_data < T::CANT_SAY_DAYS then :few_days
         elsif wear(context.day_stats, context.dates) < T::CANT_SAY_SENSOR then :sensor_this
         elsif !previous.any? then :nothing_before
+        elsif previous.days_with_data < T::CANT_SAY_DAYS then :few_days_before
         elsif thin_before? then :sensor_before
         end
     end
@@ -104,18 +117,28 @@ module Insights
     # one sentence under the headline. Nil when there are none, and in the grey
     # state, where the headline says there is nothing to compare and a reason
     # beneath it would be a reason for nothing. The view then draws no line.
+    #
+    # The names are the person's own text and can be any length, and the
+    # sentence must take two lines on the narrowest card: it is written in
+    # three forms, names and dates, dates alone, counts alone, and the first
+    # whose whole sentence is `NOTES_MAX_CHARS` or fewer is the one said.
     def notes
       return @notes if defined?(@notes)
-      clauses = state == :cant_compare ? [] : period_notes.clauses
-      @notes = (t("notes.includes", things: clauses.to_sentence) if clauses.any?)
+      @notes = (notes_sentence unless state == :cant_compare)
     end
 
-    # The grey line: where the lows were, and nothing else, since the number
-    # line already says how time in range moved. Nil when the row below says
-    # it, and the view then draws no line at all.
-    def facts
-      state == :cant_compare ? reason_text : lows_sentence
+    # The grey line, one string per sentence: the view draws each as a unit
+    # that never breaks inside itself, so a narrow card breaks between them.
+    # Empty when there is nothing to say, and the view then draws no line.
+    def fact_sentences
+      @fact_sentences ||=
+        if state == :cant_compare then reason_sentences
+        else safety_sentences || [ lows_sentence ].compact
+        end
     end
+
+    # The same line as one string, for the preview and the tests.
+    def facts = fact_sentences.join(" ").presence
 
     # ---- the parts ------------------------------------------------------
 
@@ -147,6 +170,13 @@ module Insights
     def comparison = window.comparison_label
     def period_notes = @period_notes ||= PeriodNotes.new(window, zones: context.zones)
 
+    def notes_sentence
+      return if period_notes.clauses.empty?
+
+      sentences = PeriodNotes::FORMS.map { t("notes.includes", things: period_notes.clauses(it).to_sentence) }
+      sentences.find { it.length <= T::NOTES_MAX_CHARS } || sentences.last
+    end
+
     def t(key, **vars) = I18n.t("patterns.tldr.#{key}", **vars)
 
     # ---- can we compare? ------------------------------------------------
@@ -157,21 +187,32 @@ module Insights
     # hold today, and only the period before can start before the account did.
     def wear(rows, dates) = Glucose::Wear.new(rows, dates: dates, today: window.today).pct
 
+    # Only asked of a period before that has days enough: fewer is
+    # `few_days_before`, which says Diaberry lacks the days and not that the
+    # sensor was off.
     def thin_before?
-      previous.days_with_data < T::CANT_SAY_DAYS ||
-        wear(context.previous_stats, window.previous.to_a) < T::CANT_SAY_SENSOR
+      wear(context.previous_stats, window.previous.to_a) < T::CANT_SAY_SENSOR
     end
 
-    def reason_text
+    # The grey line in the grey state. One unit each. `few_days_before` is two
+    # sentences in the locale file (what Diaberry has, what it needs) and one
+    # unit on the card: boxed apart they take three lines on a card under
+    # 360px, which is every phone, and as one balanced text they take two at
+    # every width (SPEC §8.4.1).
+    def reason_sentences
       case reason
       when :few_days
         days = aggregate.days_with_data
-        t("cant_compare.few_days", count: days, n: Words.number(days))
+        [ t("cant_compare.few_days", count: days, n: Words.number(days)) ]
       when :sensor_this
-        t("cant_compare.sensor_this", off: (100 - wear(context.day_stats, context.dates)).round,
-          period: window.period_word)
-      when :nothing_before then t("cant_compare.nothing_before", cmp: comparison)
-      when :sensor_before then t("cant_compare.sensor_before", cmp: comparison)
+        [ t("cant_compare.sensor_this", off: (100 - wear(context.day_stats, context.dates)).round,
+            period: window.period_word) ]
+      when :nothing_before then [ t("cant_compare.nothing_before", cmp: comparison) ]
+      when :few_days_before
+        days = previous.days_with_data
+        [ [ t("cant_compare.few_days_before.has", count: days, n: Words.number(days), cmp: comparison),
+            t("cant_compare.few_days_before.needs", need: Words.number(T::CANT_SAY_DAYS)) ].join(" ") ]
+      when :sensor_before then [ t("cant_compare.sensor_before", cmp: comparison) ]
       end
     end
 
@@ -255,18 +296,43 @@ module Insights
     # The row says it, so the card does not.
     def row_says_it? = low_part.zero? && @shown_rules.include?("overnight_lows")
 
+    # Where the lows were, in the reader's clock: the whole part of the day
+    # (the Low days row below narrows it to the hours the lows fell in). A day
+    # is counted, not a low: "the one low day", "both low days".
     def lows_sentence
       return t("facts.none", low: context.format(context.low), unit: context.unit_label) if lows.zero?
       return nil if row_says_it?
-      span = Words::SPAN[low_part]
+      window = Context::DAY_WINDOWS[low_part]
+      from, to = Clock.hour_pair(window[:from], window[:to])
       if low_count == lows
-        return t("facts.one", span: span) if lows == 1
-        t("facts.all", n: Words.number(lows), span: span)
+        return t("facts.one", from: from, to: to) if lows == 1
+        return t("facts.both", from: from, to: to) if lows == 2
+        t("facts.all", n: Words.number(lows), from: from, to: to)
       elsif low_count == 1
-        t("facts.some_one", n: Words.number(lows), span: span)
+        t("facts.some_one", n: Words.number(lows), from: from, to: to)
       else
-        t("facts.some", k: Words.cap(Words.number(low_count)), n: Words.number(lows), span: span)
+        t("facts.some", k: Words.cap(Words.number(low_count)), n: Words.number(lows), from: from, to: to)
       end
+    end
+
+    # Too much of the time low or very low is said whatever else moved: a card
+    # that reads "Stable" over 9% of the time low looks relaxed about a real
+    # problem. It speaks when the share, rounded the way the sentence prints it,
+    # is over the usual goal, so the card never says "4% of your time was low.
+    # The usual goal is under 4%." Very low first: it is the more serious, and
+    # one line is all the card has room for. It replaces the lows sentence (the
+    # Low days row below says when), and "low" is the person's own low limit.
+    # Nil when neither fires. Two sentences, each a unit.
+    def safety_sentences
+      return @safety_sentences if defined?(@safety_sentences)
+      @safety_sentences =
+        if aggregate.pct_vlow.round > T::TLDR_VLOW_GOAL
+          [ t("safety.vlow", pct: aggregate.pct_vlow.round, limit: context.format(Glucose::Buckets::VERY_LOW_MGDL),
+              unit: context.unit_label),
+            t("safety.goal", goal: T::TLDR_VLOW_GOAL) ]
+        elsif aggregate.pct_low_total.round > T::TLDR_LOW_GOAL
+          [ t("safety.low", pct: aggregate.pct_low_total.round), t("safety.goal", goal: T::TLDR_LOW_GOAL) ]
+        end
     end
 
     # ---- part plumbing --------------------------------------------------

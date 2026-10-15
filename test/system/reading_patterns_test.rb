@@ -445,6 +445,173 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_pill_position "absolute", "wide: the word on the seal"
   end
 
+  # ---- every grey line on the card takes two lines at most ----------------
+
+  # The eight the design was measured at, and the card on a 375, a 390 and a
+  # 412px phone, which is the screen less 34px of margin each side (307, 322
+  # and 344). Under 300px, the card on a 320 or a 360px phone, a few sentences
+  # still take a third line (SPEC §8.4.1).
+  CARD_WIDTHS = [ 300, 307, 322, 340, 344, 390, 480, 560, 640, 760, 900 ].freeze
+
+  # A name of exactly `length` characters, built of the kind of words a city or
+  # a setting is called by.
+  def name_of(length)
+    text = +""
+    %w[Santiago Compostela Mountain Williams Saint Petersburg].cycle do |word|
+      room = length - text.length - (text.empty? ? 0 : 1)
+      break if room <= 0
+      text << (text.empty? ? "" : " ") << word[0, room]
+    end
+    text
+  end
+
+  # The sentences the card's grey lines can say, worst cases first: each
+  # `[kind, [sentence, ...]]` is one line as the view builds it.
+  def grey_line_cases
+    t = ->(key, **vars) { I18n.t("patterns.tldr.#{key}", **vars) }
+    goal = ->(n) { t.("safety.goal", goal: n) }
+    lines = []
+
+    [ [ "3.0", "mmol/L" ], [ "54", "mg/dL" ] ].each do |limit, unit|
+      lines << [ t.("safety.vlow", pct: 99, limit: limit, unit: unit), goal.(Insights::Thresholds::TLDR_VLOW_GOAL) ]
+      lines << [ t.("facts.none", low: limit == "3.0" ? "3.9" : "70", unit: unit) ]
+    end
+    lines << [ t.("safety.low", pct: 99), goal.(Insights::Thresholds::TLDR_LOW_GOAL) ]
+
+    Insights::Context::DAY_WINDOWS.product(Clock::ALL).each do |part, format|
+      from, to = Clock.hour_pair(part[:from], part[:to], format: format)
+      where = { from: from, to: to }
+      lines << [ t.("facts.one", **where) ]
+      lines << [ t.("facts.both", **where) ]
+      [ "three", "twelve", "13", "100" ].each { lines << [ t.("facts.all", n: it, **where) ] }
+      [ "two", "twelve", "100" ].each { lines << [ t.("facts.some_one", n: it, **where) ] }
+      [ [ "Two", "three" ], [ "Eleven", "twelve" ], [ "13", "100" ], [ "99", "100" ] ].each do |k, n|
+        lines << [ t.("facts.some", k: k, n: n, **where) ]
+      end
+    end
+
+    [ "the day before", "the week before", "the 2 weeks before", "the month before",
+      "the 3 months before", "the 200 days before" ].each do |cmp|
+      period = cmp.delete_prefix("the ").delete_suffix(" before")
+      lines << [ t.("cant_compare.few_days", count: 6, n: "six") ]
+      lines << [ t.("cant_compare.sensor_this", off: 100, period: period) ]
+      lines << [ t.("cant_compare.nothing_before", cmp: cmp) ]
+      lines << [ t.("cant_compare.sensor_before", cmp: cmp) ]
+      [ [ 6, "six" ], [ 1, "one" ], [ 100, "100" ] ].each do |count, n|
+        # As the card says it: one unit (`Insights::Tldr#reason_sentences`).
+        lines << [ "#{t.('cant_compare.few_days_before.has', count: count, n: n, cmp: cmp)} " \
+                   "#{t.('cant_compare.few_days_before.needs', need: 'seven')}" ]
+      end
+    end
+
+    lines.map { |sentences| [ "facts", ApplicationController.helpers.tldr_sentences(sentences) ] }
+  end
+
+  # The notes line, one sentence, at each step of the ladder and at exactly the
+  # longest the ladder lets through.
+  def notes_line_cases
+    includes = ->(things) { I18n.t("patterns.tldr.notes.includes", things: things) }
+    note = ->(key, **vars) { I18n.t("patterns.tldr.notes.#{key}", **vars) }
+    max = Insights::Thresholds::NOTES_MAX_CHARS
+    sentences = []
+
+    trip = ->(city) { includes.(note.("trip", count: 1, city: city, dates: "10–14 Oct")) }
+    sentences << trip.(name_of(max - trip.("").length))
+    change = ->(name) { includes.(note.("therapy", count: 1, name: name, date: "14 Sep")) }
+    sentences << change.(name_of(max - change.("").length))
+    # An app switch names two apps from the short list the Therapy sheet knows.
+    sentences << includes.(note.("switched", from: "AndroidAPS", to: "Trio", date: "14 Sep"))
+
+    # Dates alone and counts alone: every combination, the longest few that
+    # the ladder would let through in that form.
+    dates = [ "26 Jul – 3 Aug", "28 Dec 2025 – 3 Jan", "26 Jul 2025 – 3 Aug 2025" ]
+    counts = [ [ 1, "one" ], [ 2, "two" ], [ 12, "twelve" ], [ 13, "13" ] ]
+    forms = { dates: [], counts: [] }
+    dates.each do |range|
+      counts.product(counts).each do |(trips, trips_n), (changes, changes_n)|
+        forms[:dates] << includes.([ note.("trip_dates", count: trips, n: trips_n, dates: range),
+                                      note.("therapy_dates", count: changes, n: changes_n, date: range, dates: range) ].to_sentence)
+      end
+    end
+    counts.product(counts).each do |(trips, trips_n), (changes, changes_n)|
+      forms[:counts] << includes.([ note.("trip_count", count: trips, n: trips_n),
+                                     note.("therapy_count", count: changes, n: changes_n) ].to_sentence)
+    end
+    sentences += forms[:dates].select { it.length <= max }.max_by(4, &:length)
+    sentences += forms[:counts].max_by(2, &:length)
+
+    sentences.map { [ "notes", ERB::Util.h(it) ] }
+  end
+
+  test "every grey line on the card takes two lines at most, at every card width" do
+    resize_to [ 1280, 900 ]
+    visit patterns_path
+    assert_selector ".tldr__text"
+
+    notes = notes_line_cases
+    max = Insights::Thresholds::NOTES_MAX_CHARS
+    lengths = notes.map { Nokogiri::HTML.fragment(it.last).text.length }
+    assert_equal [ max, max ], lengths.first(2), "a trip and a change at the longest the ladder lets through"
+    assert_operator lengths.max, :<=, max, "and nothing longer"
+
+    cases = grey_line_cases + notes
+    assert_operator cases.length, :>, 100, "the worst cases were built"
+
+    failures = CARD_WIDTHS.flat_map do |width|
+      over = page.evaluate_script(<<~JS, width, cases)
+        (function(width, cases) {
+          var card = document.querySelector(".tldr");
+          card.style.width = width + "px";
+          var text = card.querySelector(".tldr__text");
+          var over = [];
+          cases.forEach(function(entry) {
+            var el = document.createElement("span");
+            el.className = entry[0] === "notes" ? "tldr__notes" : "tldr__facts";
+            text.appendChild(el);
+            el.textContent = "x";
+            var one = el.getBoundingClientRect().height;
+            el.innerHTML = entry[1];
+            var lines = Math.round(el.getBoundingClientRect().height / one);
+            if (lines > 2) over.push(lines + " lines: " + el.textContent);
+            text.removeChild(el);
+          });
+          card.style.width = "";
+          return over;
+        })(arguments[0], arguments[1]);
+      JS
+      over.map { "#{width}px, #{it}" }
+    end
+
+    assert_empty failures
+  end
+
+  test "the word of a steady period at goal is green on a phone, and is otherwise the grey it was" do
+    resize_to PHONE
+    visit patterns_path
+    assert_selector ".tldr__pill"
+
+    plain, goal, grey, green = page.evaluate_script(<<~JS)
+      (function() {
+        var card = document.querySelector(".tldr");
+        var pill = card.querySelector(".tldr__pill");
+        var probe = document.createElement("span");
+        document.body.appendChild(probe);
+        var colour = function(value) { probe.style.color = value; return getComputedStyle(probe).color; };
+        card.className = "tldr tldr--stable";
+        var plain = getComputedStyle(pill).color;
+        card.className = "tldr tldr--stable tldr--goal";
+        var goal = getComputedStyle(pill).color;
+        var result = [plain, goal, colour("var(--ink-500)"), colour("var(--green-700)")];
+        document.body.removeChild(probe);
+        return result;
+      })();
+    JS
+
+    assert_equal grey, plain
+    assert_equal green, goal
+    assert_not_equal plain, goal
+  end
+
   test "on a phone the word sits beside a small medal, above a sentence that runs the full width" do
     resize_to PHONE
     visit patterns_path

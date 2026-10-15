@@ -9,6 +9,16 @@ module Insights
     CANT_SAY_SENSOR = 70.0    # sensor wear under this: the card says so instead
     CANT_SAY_DAYS   = 7       # days with data under this: the same
     BAR_DELTA_SHOWN = 1.0     # a bar delta under this shows a dash
+    # The usual clinic goals for time spent low, in whole percent. The grey line
+    # speaks when a share, rounded the way the sentence prints it, is over them,
+    # and the sentence quotes these same numbers, so the rule and the words
+    # cannot drift.
+    TLDR_LOW_GOAL  = 4        # time low (under the person's low limit)
+    TLDR_VLOW_GOAL = 1        # time very low (under 3.0 mmol/L, 54 mg/dL)
+    # The longest "This period includes ..." sentence that takes two lines on
+    # the narrowest card, measured at 300px. Past it the notes line gives up
+    # its names, then its dates (`Insights::PeriodNotes`).
+    NOTES_MAX_CHARS = 76
 
     # ---- Experiments (SPEC §8.4.3) -------------------------------------
     VERDICT_POINTS    = 3.0   # points of time in range worth calling a change

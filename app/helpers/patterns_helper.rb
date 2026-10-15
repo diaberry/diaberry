@@ -20,4 +20,9 @@ module PatternsHelper
   TIME_PHRASE = /about (?:an hour(?: and a half)?|(?:\d+|[a-z]+)(?: and a half)? (?:hours|minutes))/
 
   def tldr_headline(text) = text.gsub(TIME_PHRASE) { it.tr(" ", "\u00a0") }
+
+  # The card's grey line, a sentence at a time: each is a box that never breaks
+  # inside itself (`.tldr__facts .s`), with a real space between them, so a
+  # narrow card breaks between two sentences and not in the middle of one.
+  def tldr_sentences(sentences) = safe_join(sentences.map { content_tag(:span, it, class: "s") }, " ")
 end

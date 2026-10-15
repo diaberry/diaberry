@@ -31,24 +31,25 @@ class Insights::TldrTest < ActiveSupport::TestCase
   # aggregates the card was built from. `current_days` and `previous_days` give
   # rows to only the most recent that many days of each period, and
   # `skip_current` leaves named dates without a row.
-  def card(current:, previous: nil, days: 14, current_days: nil, previous_days: nil, skip_current: [])
+  def card(current:, previous: nil, days: 14, current_days: nil, previous_days: nil, skip_current: [],
+           units: Glucose::Units::MMOL)
     DayStat.delete_all   # a test that builds two cards reuses the same dates
     Current.history = nil   # and the first day with readings moves with them
     window = Window.new(end_date: TODAY, days: days, today: TODAY)
     now = rows_for((window.to_a - skip_current).last(current_days || days), **current)
     before = previous ? rows_for(window.previous.to_a.last(previous_days || days), **previous) : []
 
-    Insights::Tldr.new(context_for(window, now, before, days: days))
+    Insights::Tldr.new(context_for(window, now, before, days: days, units: units))
   end
 
   # A period before that is as full as the one it is compared with and says
   # nothing new, for tests about the grey line that need a card that compares.
   def steady_before(window) = rows_for(window.previous.to_a, pct_target: 64.0, pct_low: 2.0, sd: 48.0)
 
-  def context_for(window, now, before, days: 14)
+  def context_for(window, now, before, days: 14, units: Glucose::Units::MMOL)
     @context = Insights::Context.new(
       window: window, dates: window.to_a, stats: now, low: LOW, high: HIGH,
-      units: Glucose::Units::MMOL, zones: "UTC", readings: [],
+      units: units, zones: "UTC", readings: [],
       previous: Glucose::Aggregate.new(before, days: days), previous_stats: before)
   end
 
@@ -65,7 +66,7 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_equal "var(--green-500)", tldr.seal_fill
     assert_equal "More time in range than the 2 weeks before, about two hours more each day.",
                  tldr.headline
-    assert_equal "All three lows between midnight and six.", tldr.facts
+    assert_equal "All three low days were between 12 and 6 am.", tldr.facts
 
     assert_equal [ "68%", 8, :good ], [ part(tldr, :tir).value, part(tldr, :tir).delta, part(tldr, :tir).tone ]
     assert_equal [ "29%", -8, :good ], [ part(tldr, :high).value, part(tldr, :high).delta, part(tldr, :high).tone ]
@@ -82,7 +83,8 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_equal "var(--status-amber)", tldr.seal_fill
     assert_equal "More time low than the 2 weeks before, about an hour a day more below range.",
                  tldr.headline
-    assert_equal "Four of your six lows were between midnight and six.", tldr.facts
+    assert_equal "6% of your time was low. The usual goal is under 4%.", tldr.facts,
+                 "6% is over the goal, which the card says in place of when the lows were"
 
     assert_equal [ "6%", 4, :warn ], [ part(tldr, :low).value, part(tldr, :low).delta, part(tldr, :low).tone ]
     assert_equal :good, part(tldr, :tir).tone, "time in range still shows its own good news"
@@ -106,7 +108,7 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_equal "var(--ink-400)", tldr.seal_fill
     assert_equal "About the same as the 2 weeks before, in range about 15 and a half hours a day.",
                  tldr.headline
-    assert_equal "One of your four lows was between midnight and six.", tldr.facts
+    assert_equal "One of your four low days was between 12 and 6 am.", tldr.facts
   end
 
   test "time in range down, most of the lost time went high" do
@@ -307,27 +309,64 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_equal [ "68%", "29%", "3%" ], tldr.parts.map(&:value), "the numbers themselves still show"
   end
 
-  test "a thin period before is not something to compare with" do
-    sensor = card(current: { pct_target: 64.0, sd: 48.0 },
-                  previous: { pct_target: 63.0, sd: 48.0, sensor: 50.0 })
-    days = card(current: { pct_target: 64.0, sd: 48.0 },
-                previous: { pct_target: 63.0, sd: 48.0 }, previous_days: 5)
-    one_day = card(current: { pct_target: 64.0, sd: 48.0 },
-                   previous: { pct_target: 63.0, sd: 48.0 }, previous_days: 1)
+  test "a period before with the sensor off is not something to compare with" do
+    tldr = card(current: { pct_target: 64.0, sd: 48.0 },
+                previous: { pct_target: 63.0, sd: 48.0, sensor: 50.0 })
 
-    [ sensor, days, one_day ].each do |tldr|
-      assert_equal :sensor_before, tldr.reason
-      assert_equal "Your sensor was off a lot in the 2 weeks before.", tldr.facts
-    end
+    assert_equal :sensor_before, tldr.reason
+    assert_equal "Your sensor was off a lot in the 2 weeks before.", tldr.facts
   end
 
-  test "the checks run in order: this period's days, this period's sensor, anything before, the sensor before" do
+  test "eight days before at half wear is the sensor, not the days" do
+    tldr = card(current: { pct_target: 64.0, sd: 48.0 },
+                previous: { pct_target: 63.0, sd: 48.0, sensor: 50.0 }, previous_days: 8)
+
+    assert_equal :sensor_before, tldr.reason
+    assert_equal "Your sensor was off a lot in the 2 weeks before.", tldr.facts
+  end
+
+  # An account 18 days old has four days before its last fortnight. Those are
+  # days Diaberry does not have, not days the sensor missed.
+  test "a new account with a few days before says what it has and what it needs, never the sensor" do
+    tldr = card(current: { pct_target: 64.0, sd: 48.0 },
+                previous: { pct_target: 63.0, sd: 48.0 }, previous_days: 4)
+
+    assert_equal :cant_compare, tldr.state
+    assert_equal :few_days_before, tldr.reason
+    assert_nil tldr.pill
+    assert_equal "Not enough to compare with the 2 weeks before.", tldr.headline
+    assert_equal [ "Diaberry has only four days from the 2 weeks before. It needs seven to compare." ],
+                 tldr.fact_sentences, "one unit: apart, the two take three lines on a phone"
+    assert_equal "Diaberry has only four days from the 2 weeks before. It needs seven to compare.", tldr.facts
+    assert_not_includes tldr.facts, "sensor"
+  end
+
+  test "one day before says day, not days" do
+    tldr = card(current: { pct_target: 64.0, sd: 48.0 },
+                previous: { pct_target: 63.0, sd: 48.0 }, previous_days: 1)
+
+    assert_equal :few_days_before, tldr.reason
+    assert_equal "Diaberry has only one day from the 2 weeks before. It needs seven to compare.", tldr.facts
+  end
+
+  test "six days before are too few and seven are enough" do
+    six = card(current: { pct_target: 64.0, sd: 48.0 }, previous: { pct_target: 63.0, sd: 48.0 }, previous_days: 6)
+    seven = card(current: { pct_target: 64.0, sd: 48.0 }, previous: { pct_target: 63.0, sd: 48.0 }, previous_days: 7)
+
+    assert_equal :few_days_before, six.reason
+    assert_nil seven.reason
+  end
+
+  test "the checks run in order: this period's days, this period's sensor, anything before, days before, the sensor before" do
     all_bad = { current: { pct_target: 64.0, sd: 48.0, sensor: 40.0 },
                 previous: { pct_target: 63.0, sd: 48.0, sensor: 40.0 } }
 
     assert_equal :few_days, card(**all_bad, current_days: 3).reason
     assert_equal :sensor_this, card(**all_bad).reason
     assert_equal :nothing_before, card(current: { pct_target: 64.0, sd: 48.0 }).reason
+    assert_equal :few_days_before, card(current: { pct_target: 64.0, sd: 48.0 },
+                                        previous: { pct_target: 63.0, sd: 48.0, sensor: 40.0 },
+                                        previous_days: 3).reason
     assert_equal :sensor_before, card(current: { pct_target: 64.0, sd: 48.0 },
                                       previous: { pct_target: 63.0, sd: 48.0, sensor: 40.0 }).reason
     assert_nil card(current: { pct_target: 64.0, sd: 48.0 }, previous: { pct_target: 63.0, sd: 48.0 }).reason
@@ -352,7 +391,7 @@ class Insights::TldrTest < ActiveSupport::TestCase
     hourly[20] = [ 12, 60.0, 0.0, 4, 0 ]
     rows.first.update!(hourly: hourly)
 
-    assert_equal "The one low was between midnight and six.",
+    assert_equal "The one low day was between 12 and 6 am.",
                  Insights::Tldr.new(context_for(window, rows, steady_before(window))).facts
   end
 
@@ -366,7 +405,7 @@ class Insights::TldrTest < ActiveSupport::TestCase
     rows.first.update!(hourly: hourly)
     context = context_for(window, rows, steady_before(window))
 
-    assert_includes Insights::Tldr.new(context).facts, "between midnight and six"
+    assert_includes Insights::Tldr.new(context).facts, "between 12 and 6 am"
     assert_nil Insights::Tldr.new(context, shown_rules: %w[overnight_lows]).facts,
                "the grey line is gone, not empty"
   end
@@ -380,7 +419,7 @@ class Insights::TldrTest < ActiveSupport::TestCase
 
     facts = Insights::Tldr.new(context_for(window, rows, steady_before(window)), shown_rules: %w[overnight_lows]).facts
 
-    assert_includes facts, "between five and midnight"
+    assert_includes facts, "between 5 pm and 12 am"
   end
 
   test "no lows is still said when the overnight row is shown, because that row is not" do
@@ -411,16 +450,131 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_includes said, "tldr__facts"
   end
 
-  # ---- the notes line: what else was going on ---------------------------
+  # ---- the lows sentence: days are counted, in the reader's clock ------
 
-  def add_trip(from, to)
-    ZonePeriod.create!(kind: "trip", zone: "Europe/London", city: "London",
-                       starts_at: Time.utc(2026, 8, from, 8), ends_at: Time.utc(2026, 8, to, 20))
+  # A period that moved nothing and has no time low or very low to speak of, so
+  # the grey line is the timing sentence. `low_hours` is one hour per day.
+  def steady(low_hours:, **current)
+    shares = { pct_target: 64.0, pct_low: 2.0, pct_vlow: 0.0, sd: 48.0 }.merge(current)
+    card(current: shares.merge(low_hours: low_hours), previous: shares)
   end
 
-  def add_change(day, name: "Basal rates")
-    sheet = Therapy::Sheet.find_by(aid_app: "trio") || Therapy::Sheet.create!(aid_app: "trio", started_on: Date.new(2026, 8, 1))
-    sheet.entries.create!(kind: "change", setting_key: "basal/rates", setting_name: name, changed_on: Date.new(2026, 8, day))
+  test "one low day, both low days, all of them" do
+    assert_equal "The one low day was between 11 am and 5 pm.", steady(low_hours: [ 14 ]).facts
+    assert_equal "Both low days were between 11 am and 5 pm.", steady(low_hours: [ 14, 15 ]).facts
+    assert_equal "All three low days were between 11 am and 5 pm.", steady(low_hours: [ 14, 15, 16 ]).facts
+    assert_equal "All twelve low days were between 11 am and 5 pm.", steady(low_hours: [ 14 ] * 12).facts
+    assert_equal "All 13 low days were between 11 am and 5 pm.", steady(low_hours: [ 14 ] * 13).facts
+  end
+
+  test "some of the low days: one of them, or a count of them" do
+    assert_equal "One of your two low days was between 12 and 6 am.", steady(low_hours: [ 3, 14 ]).facts,
+                 "a tie goes to the earlier part"
+    assert_equal "One of your four low days was between 12 and 6 am.", steady(low_hours: [ 3, 8, 14, 20 ]).facts
+    assert_equal "Four of your six low days were between 12 and 6 am.",
+                 steady(low_hours: [ 3, 3, 3, 3, 20, 20 ]).facts
+    assert_equal "Eleven of your twelve low days were between 5 pm and 12 am.",
+                 steady(low_hours: [ 20 ] * 11 + [ 3 ]).facts
+  end
+
+  test "the hours are the whole part of the day, and follow the account's clock" do
+    Current.user = create_user(clock: "24h")
+
+    assert_equal "Both low days were between 11:00 and 17:00.", steady(low_hours: [ 14, 15 ]).facts
+    assert_equal "The one low day was between 17:00 and 24:00.", steady(low_hours: [ 20 ]).facts
+
+    from, to = Clock.hour_pair(11, 17)
+    assert_equal [ "11:00", "17:00" ], [ from, to ]
+  end
+
+  # ---- the safety line: too much of the time low -----------------------
+
+  test "more than the usual goal of time low is said, with the goal" do
+    tldr = steady(low_hours: [ 14 ], pct_low: 9.0)
+
+    assert_equal :stable, tldr.state
+    assert_equal [ "9% of your time was low.", "The usual goal is under 4%." ], tldr.fact_sentences
+    assert_equal "9% of your time was low. The usual goal is under 4%.", tldr.facts
+  end
+
+  test "more than the usual goal under 3.0 is said, and is the one that wins" do
+    very = steady(low_hours: [ 14 ], pct_low: 1.0, pct_vlow: 2.0)
+    both = steady(low_hours: [ 14 ], pct_low: 6.0, pct_vlow: 2.0)
+
+    expected = [ "2% of your time was under 3.0\u00a0mmol/L.", "The usual goal is under 1%." ]
+    assert_equal expected, very.fact_sentences
+    assert_equal [ "2% of your time was under 3.0 mmol/L. The usual goal is under 1%." ],
+                 [ very.facts.tr("\u00a0", " ") ]
+    assert_equal expected, both.fact_sentences, "both over: the more serious one is the one said"
+  end
+
+  test "the usual goals are in the words as they are in the rule" do
+    assert_equal "The usual goal is under #{Insights::Thresholds::TLDR_LOW_GOAL}%.",
+                 steady(low_hours: [ 14 ], pct_low: 9.0).fact_sentences.last
+    assert_equal "The usual goal is under #{Insights::Thresholds::TLDR_VLOW_GOAL}%.",
+                 steady(low_hours: [ 14 ], pct_vlow: 3.0).fact_sentences.last
+  end
+
+  test "the share is compared as the sentence prints it, so the card never quotes a goal it has met" do
+    four = steady(low_hours: [ 14 ], pct_low: 3.0, pct_vlow: 1.4)       # 4.4% low, 1.4% under 3.0
+    five = steady(low_hours: [ 14 ], pct_low: 4.6)                       # prints as 5%
+    one = steady(low_hours: [ 14 ], pct_low: 3.0, pct_vlow: 1.6)        # prints as 2% under 3.0
+
+    assert_equal [ "The one low day was between 11 am and 5 pm." ], four.fact_sentences
+    assert_equal [ "5% of your time was low.", "The usual goal is under 4%." ], five.fact_sentences
+    assert_equal "2% of your time was under 3.0\u00a0mmol/L.", one.fact_sentences.first
+  end
+
+  test "in mg/dL the limit is 54" do
+    tldr = card(current: { pct_target: 64.0, pct_low: 1.0, pct_vlow: 2.0, sd: 48.0, low_hours: [ 14 ] },
+                previous: { pct_target: 64.0, pct_low: 2.0, sd: 48.0 }, units: Glucose::Units::MGDL)
+
+    assert_equal "2% of your time was under 54\u00a0mg/dL.", tldr.fact_sentences.first
+  end
+
+  test "the safety line speaks in all three word states" do
+    better = card(current: { pct_target: 70.0, pct_low: 6.0, sd: 48.0 }, previous: { pct_target: 60.0, pct_low: 9.0, sd: 48.0 })
+    worse = card(current: { pct_target: 60.0, pct_low: 6.0, sd: 48.0 }, previous: { pct_target: 70.0, pct_low: 5.0, sd: 48.0 })
+
+    assert_equal [ :improvement, :change ], [ better.state, worse.state ]
+    [ better, worse ].each { assert_equal "6% of your time was low. The usual goal is under 4%.", it.facts }
+  end
+
+  test "the grey state says the reason, not the safety line, and the numbers still show the low share" do
+    tldr = card(current: { pct_target: 60.0, pct_low: 9.0, sd: 48.0 })
+
+    assert_equal :cant_compare, tldr.state
+    assert_equal [ "There's nothing from the 2 weeks before to compare with." ], tldr.fact_sentences
+    assert_equal "9%", part(tldr, :low).value
+  end
+
+  test "the safety line replaces the lows sentence, even when the overnight row is shown" do
+    window = Window.new(end_date: TODAY, days: 14, today: TODAY)
+    rows = rows_for(window.to_a, pct_target: 64.0, pct_low: 9.0, sd: 48.0, low_hours: [ 3 ] * 14)
+    context = context_for(window, rows, rows_for(window.previous.to_a, pct_target: 64.0, pct_low: 9.0, sd: 48.0))
+
+    shown = Insights::Tldr.new(context, shown_rules: %w[overnight_lows])
+
+    assert_equal "9% of your time was low. The usual goal is under 4%.", shown.facts
+  end
+
+  # ---- the notes line: what else was going on ---------------------------
+
+  def add_trip(from, to, city: "London", month: 8)
+    ZonePeriod.create!(kind: "trip", zone: "Europe/London", city: city,
+                       starts_at: Time.utc(2026, month, from, 8), ends_at: Time.utc(2026, month, to, 20))
+  end
+
+  def add_change(day, name: "Basal rates", month: 8, kind: "change", key: "basal/rates")
+    sheet = Therapy::Sheet.find_by(aid_app: "trio") || Therapy::Sheet.create!(aid_app: "trio", started_on: Date.new(2026, 5, 1))
+    sheet.entries.create!(kind: kind, setting_key: key, setting_name: name, changed_on: Date.new(2026, month, day))
+  end
+
+  # The notes line of a card that compares, built after the trips and changes
+  # were written (the line is read when asked for).
+  def notes_of(days: 14)
+    card(current: { pct_target: 66.0, sd: 45.0 }, previous: { pct_target: 65.0, sd: 54.0 }, days: days)
+    Insights::Tldr.new(@context).notes
   end
 
   test "no trips and no changes: no notes" do
@@ -429,15 +583,80 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_nil tldr.notes
   end
 
-  test "a trip, a change, or both say what the period includes" do
-    card(current: { pct_target: 66.0, sd: 45.0 }, previous: { pct_target: 65.0, sd: 54.0 })
+  test "a trip or a change, with short names, says the names and the dates" do
     add_trip(10, 14)
-    only_trip = Insights::Tldr.new(@context).notes
-    add_change(18)
-    both = Insights::Tldr.new(@context).notes
+    assert_equal "This period includes a trip to London (10–14 Aug).", notes_of
 
-    assert_equal "This period includes a trip to London (10–14 Aug).", only_trip
-    assert_equal "This period includes a trip to London (10–14 Aug) and a change to Basal rates on 18 Aug.", both
+    ZonePeriod.delete_all
+    add_change(18)
+    assert_equal "This period includes a change to Basal rates on 18 Aug.", notes_of
+  end
+
+  # Both together are over what two lines of the narrowest card hold, even
+  # with short names, so they say their dates instead.
+  test "a trip and a change together say their dates, not their names" do
+    add_trip(10, 14)
+    add_change(18)
+
+    assert_equal "This period includes a trip (10–14 Aug) and a Therapy change (18 Aug).", notes_of
+
+    full = Insights::PeriodNotes.new(@context.window, zones: @context.zones).clauses.to_sentence
+    assert_operator "This period includes #{full}.".length, :>, Insights::Thresholds::NOTES_MAX_CHARS
+  end
+
+  test "the sentence is full up to 76 characters and the dates form past it" do
+    at_76 = "Abcdefghijklmnopqrstuvwxyzabcdef"
+    add_trip(10, 14, city: at_76)
+
+    full = notes_of
+    assert_equal "This period includes a trip to #{at_76} (10–14 Aug).", full
+    assert_equal 76, full.length
+
+    ZonePeriod.delete_all
+    add_trip(10, 14, city: "#{at_76}g")
+
+    assert_equal "This period includes a trip (10–14 Aug).", notes_of
+  end
+
+  test "a long setting name alone drops its name and keeps its date" do
+    add_change(18, name: "Overnight insulin sensitivity for the night shift")
+
+    assert_equal "This period includes a Therapy change (18 Aug).", notes_of
+  end
+
+  test "the longest names a trip and a change can have say only their dates" do
+    add_trip(10, 14, city: "Ho Chi Minh City")
+    add_change(18, name: "Overnight insulin sensitivity")
+
+    assert_equal "This period includes a trip (10–14 Aug) and a Therapy change (18 Aug).", notes_of
+  end
+
+  test "an app switch is a Therapy change once the names are dropped" do
+    add_trip(10, 14)
+    add_change(12, kind: "app_switched", key: nil, name: "Switched from Trio to Loop")
+
+    assert_equal "This period includes a trip (10–14 Aug) and a Therapy change (12 Aug).", notes_of
+  end
+
+  test "trips and changes that spread over a quarter say only how many" do
+    [ [ 5, 8, 6 ], [ 3, 6, 7 ], [ 1, 4, 8 ] ].each { |from, to, month| add_trip(from, to, month: month) }
+    [ [ 10, 6 ], [ 20, 7 ], [ 2, 8 ], [ 18, 8 ] ].each { |day, month| add_change(day, month: month) }
+
+    dates_form = "This period includes three trips (5 Jun – 4 Aug) and four Therapy changes (10 Jun – 18 Aug)."
+    assert_operator dates_form.length, :>, Insights::Thresholds::NOTES_MAX_CHARS
+
+    assert_equal "This period includes three trips and four Therapy changes.", notes_of(days: 90)
+  end
+
+  test "one trip and nothing else, two trips, and nothing at all" do
+    add_trip(10, 14)
+    assert_equal "This period includes a trip to London (10–14 Aug).", notes_of
+
+    add_trip(16, 19, city: "Rome")
+    assert_equal "This period includes two trips (10–19 Aug).", notes_of
+
+    ZonePeriod.delete_all
+    assert_nil notes_of
   end
 
   test "there are no notes in the grey state, however much there is in the period" do
@@ -477,8 +696,8 @@ class Insights::TldrTest < ActiveSupport::TestCase
   end
 
   test "a day whose vector was never computed is not a low day" do
-    tldr = card(current: { pct_target: 64.0, pct_low: 8.0, sd: 48.0, low_hours: [ 3, 3, 3 ] },
-                previous: { pct_target: 63.0, pct_low: 8.0, sd: 48.0 })
+    tldr = card(current: { pct_target: 64.0, pct_low: 3.0, sd: 48.0, low_hours: [ 3, 3, 3 ] },
+                previous: { pct_target: 63.0, pct_low: 3.0, sd: 48.0 })
     @context.day_stats.each { it.update_column(:hourly, nil) }
 
     assert_equal :stable, tldr.state
@@ -495,8 +714,11 @@ class Insights::TldrTest < ActiveSupport::TestCase
       assert I18n.exists?("patterns.tldr.cant_compare.#{key}"), "cant_compare.#{key}"
     end
     %w[one other].each { assert I18n.exists?("patterns.tldr.cant_compare.few_days.#{it}"), "few_days.#{it}" }
+    %w[one other].each { assert I18n.exists?("patterns.tldr.cant_compare.few_days_before.has.#{it}"), "few_days_before.has.#{it}" }
+    assert I18n.exists?("patterns.tldr.cant_compare.few_days_before.needs")
     %w[headline].each { assert I18n.exists?("patterns.tldr.cant_compare.#{it}") }
-    %w[none one all some_one some].each { assert I18n.exists?("patterns.tldr.facts.#{it}"), "facts.#{it}" }
+    %w[none one both all some_one some].each { assert I18n.exists?("patterns.tldr.facts.#{it}"), "facts.#{it}" }
+    %w[low vlow goal].each { assert I18n.exists?("patterns.tldr.safety.#{it}"), "safety.#{it}" }
     %w[tir high low].each { assert I18n.exists?("patterns.tldr.parts.#{it}"), "parts.#{it}" }
     %w[up_good up_warn down_good down_warn].each { assert I18n.exists?("patterns.tldr.change.#{it}"), "change.#{it}" }
     assert I18n.exists?("patterns.tldr.day_bar")
@@ -504,6 +726,9 @@ class Insights::TldrTest < ActiveSupport::TestCase
       %w[one other].each { assert I18n.exists?("patterns.tldr.notes.#{kind}.#{it}"), "notes.#{kind}.#{it}" }
     end
     %w[includes switched switched_plain].each { assert I18n.exists?("patterns.tldr.notes.#{it}"), "notes.#{it}" }
+    %w[trip_dates trip_count therapy_dates therapy_count].each do |kind|
+      %w[one other].each { assert I18n.exists?("patterns.tldr.notes.#{kind}.#{it}"), "notes.#{kind}.#{it}" }
+    end
   end
 
   test "the headline never leaves a placeholder or a hole" do
@@ -610,5 +835,79 @@ class Insights::TldrTest < ActiveSupport::TestCase
 
     assert_equal "Stable", with_word.aria_label
     assert_equal "How this period compares", without.aria_label
+  end
+
+  # ---- a green seal for a steady period at goal ----------------------------
+
+  def seal_disc(tldr)
+    html = ApplicationController.render(partial: "patterns/tldr", locals: { tldr: tldr })
+    doc = Nokogiri::HTML.fragment(html)
+    [ doc.at_css(".tldr")["class"].split, doc.at_css(".tldr__seal-svg g circle")["fill"] ]
+  end
+
+  test "steady, in range 70% or more and no lows warning: the seal is green, the word is still Stable" do
+    tldr = steady(low_hours: [], pct_target: 72.0, pct_low: 1.0)
+
+    assert_equal :stable, tldr.state
+    assert_predicate tldr, :goal?
+    assert_equal "Stable", tldr.pill
+    assert_equal "var(--green-500)", tldr.seal_fill
+    assert_equal "Stable, and at the usual goals", tldr.aria_label
+    classes, fill = seal_disc(tldr)
+    assert_includes classes, "tldr--goal"
+    assert_includes classes, "tldr--stable"
+    assert_equal "var(--green-500)", fill
+  end
+
+  test "seventy is at goal and just under it is not" do
+    assert_predicate steady(low_hours: [], pct_target: 70.0, pct_low: 1.0), :goal?
+    assert_not_predicate steady(low_hours: [], pct_target: 69.9, pct_low: 1.0), :goal?
+  end
+
+  test "steady and not in range enough stays grey" do
+    tldr = steady(low_hours: [], pct_target: 60.0, pct_low: 1.0)
+
+    assert_equal :stable, tldr.state
+    assert_not_predicate tldr, :goal?
+    assert_equal "var(--ink-400)", tldr.seal_fill
+    assert_equal "Stable", tldr.aria_label
+    classes, fill = seal_disc(tldr)
+    assert_not_includes classes, "tldr--goal"
+    assert_equal "var(--ink-400)", fill
+  end
+
+  test "steady and in range, with too much time low or very low, is not green and has the safety line" do
+    low = steady(low_hours: [], pct_target: 75.0, pct_low: 5.0)
+    very_low = steady(low_hours: [], pct_target: 75.0, pct_low: 0.0, pct_vlow: 2.0)
+
+    [ low, very_low ].each do |tldr|
+      assert_equal :stable, tldr.state
+      assert_not_predicate tldr, :goal?
+      assert_equal "var(--ink-400)", tldr.seal_fill
+      assert_equal 2, tldr.fact_sentences.length, "the safety line is what stops the green"
+    end
+  end
+
+  test "improvement is green already, change is amber, and neither is the goal state" do
+    improvement = card(current: { pct_target: 75.0, pct_low: 1.0, sd: 48.0 }, previous: { pct_target: 65.0, pct_low: 1.0, sd: 48.0 })
+    slip = card(current: { pct_target: 81.0, pct_low: 1.0, sd: 48.0 }, previous: { pct_target: 85.0, pct_low: 1.0, sd: 48.0 })
+
+    assert_equal [ :improvement, :change ], [ improvement.state, slip.state ]
+    [ improvement, slip ].each { assert_not_predicate it, :goal? }
+    assert_equal "Improvement", improvement.aria_label
+    assert_equal "var(--green-500)", improvement.seal_fill
+    assert_equal "var(--status-amber)", slip.seal_fill, "85 down to 81 is still a change, in amber, by design"
+    assert_not_includes seal_disc(improvement).first, "tldr--goal"
+    assert_not_includes seal_disc(slip).first, "tldr--goal"
+  end
+
+  test "the grey state is never green, however well the period went" do
+    tldr = card(current: { pct_target: 85.0, pct_low: 1.0, sd: 48.0 })
+
+    assert_equal :cant_compare, tldr.state
+    assert_not_predicate tldr, :goal?
+    assert_equal "var(--ink-400)", tldr.seal_fill
+    assert_equal "How this period compares", tldr.aria_label
+    assert_not_includes seal_disc(tldr).first, "tldr--goal"
   end
 end

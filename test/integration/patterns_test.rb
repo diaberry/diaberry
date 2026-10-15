@@ -494,10 +494,12 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".section-rule span", text: "What's true right now"
   end
 
-  test "the card leads with the lows when they rose, and the grey line says where they are" do
+  test "the card leads with the lows when they rose, and the grey line says how much of the time they were" do
     # A fortnight that ran high with a low every night, after a fortnight in
     # range: time in range moved furthest for its own threshold, but more time
-    # low is never to be hidden behind it, so the lows lead.
+    # low is never to be hidden behind it, so the lows lead. Eight percent of
+    # the time is twice the usual goal, which the grey line says in place of
+    # when the lows were.
     seed(days_back(14), flat(200).merge((2 * 60...4 * 60).step(30).to_h { [ it, 60 ] }))
     seed((14...28).map { TODAY - it }, flat(120))
 
@@ -508,7 +510,20 @@ class PatternsTest < ActionDispatch::IntegrationTest
     # the spaces inside it are matched by anything.
     assert_select ".tldr__headline",
                   text: /\AMore time low than the 2 weeks before, about.two.hours a day more below range\.\z/
-    assert_select ".tldr__facts", text: "All 14 lows between midnight and six."
+    assert_select ".tldr__facts > .s", 2
+    assert_select ".tldr__facts", text: "8% of your time was low. The usual goal is under 4%."
+  end
+
+  test "the grey line says where the lows were, when they were under the usual goal" do
+    # One low reading a night is 4% of the time: more than the fortnight
+    # before, and not over the goal, so the card says when.
+    seed(days_back(14), flat(120).merge({ 2 * 60 => 60, 2 * 60 + 30 => 60 }))
+    seed((14...28).map { TODAY - it }, flat(120))
+
+    get patterns_path
+
+    assert_select ".tldr__facts > .s", 1
+    assert_select ".tldr__facts", text: "All 14 low days were between 12 and 6 am."
   end
 
   def therapy_sheet = Therapy::Sheet.find_by(aid_app: "trio") || Therapy::Sheet.create!(aid_app: "trio", started_on: TODAY - 30)
@@ -525,8 +540,10 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     get patterns_path
 
+    # In full the two are 88 characters, too many for two lines of the
+    # narrowest card, so the line says the dates alone.
     assert_select ".tldr__notes",
-                  text: "This period includes a trip to London (10–14 Aug) and a change to Basal rates on 18 Aug."
+                  text: "This period includes a trip (10–14 Aug) and a Therapy change (18 Aug)."
     assert_select ".tldr__headline + .tldr__notes + .tldr__facts"
   end
 
@@ -633,12 +650,25 @@ class PatternsTest < ActionDispatch::IntegrationTest
   end
 
   test "the seal is one accessible image, tinted by state" do
+    # In range 58% of every day, the same each day: steady, but not at goal.
+    seed(days_back(28), flat(120).merge((14 * 60...1440).step(30).to_h { [ it, 250 ] }))
+
+    get patterns_path
+
+    assert_select ".tldr:not(.tldr--goal)"
+    assert_select ".tldr__seal-svg[role=img][aria-label=Stable]"
+    assert_select ".tldr__seal-svg circle[fill=?]", "var(--ink-400)"
+  end
+
+  test "a steady period at goal has a green seal, and a screen reader is told why" do
     seed(days_back(28), flat(120))
 
     get patterns_path
 
-    assert_select ".tldr__seal-svg[role=img][aria-label=Stable]"
-    assert_select ".tldr__seal-svg circle[fill=?]", "var(--ink-400)"
+    assert_select ".tldr.tldr--stable.tldr--goal"
+    assert_select ".tldr__pill", text: "Stable"
+    assert_select ".tldr__seal-svg[role=img][aria-label=?]", "Stable, and at the usual goals"
+    assert_select ".tldr__seal-svg circle[fill=?]", "var(--green-500)"
   end
 
   test "a day that moved in the period before breaks the etag, so the card cannot go stale" do

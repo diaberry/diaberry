@@ -169,4 +169,66 @@ class Insights::PeriodNotesTest < ActiveSupport::TestCase
 
     assert_equal [ "a trip to London (10–14 Aug 2026)", "a change to Basal rates on 12 Aug 2026" ], later.clauses
   end
+
+  # ---- the shorter forms: dates alone, counts alone ------------------------
+
+  test "the dates form drops the names and keeps the days" do
+    trip("London", "2026-08-10", "2026-08-14")
+    change("2026-08-18")
+
+    assert_equal [ "a trip (10–14 Aug)", "a Therapy change (18 Aug)" ], notes.clauses(:dates)
+  end
+
+  test "the dates form counts trips and changes in words, and digits past twelve" do
+    trip("London", "2026-08-10", "2026-08-12")
+    trip("Tokyo", "2026-08-15", "2026-08-19", zone: "Asia/Tokyo")
+    change("2026-08-10")
+    change("2026-08-12", key: "algo/dia", name: "Duration of Insulin Action")
+
+    assert_equal [ "two trips (10–19 Aug)", "two Therapy changes (10–12 Aug)" ], notes.clauses(:dates)
+  end
+
+  test "two changes on one day are one date in the dates form" do
+    change("2026-08-12")
+    change("2026-08-12", key: "algo/dia", name: "Duration of Insulin Action")
+
+    assert_equal [ "two Therapy changes (12 Aug)" ], notes.clauses(:dates)
+  end
+
+  test "a switch of app is a Therapy change in the shorter forms" do
+    change("2026-08-12", kind: "app_switched", key: nil, name: "Switched from Trio to Loop")
+
+    assert_equal [ "a switch from Trio to Loop on 12 Aug" ], notes.clauses(:full)
+    assert_equal [ "a Therapy change (12 Aug)" ], notes.clauses(:dates)
+    assert_equal [ "a Therapy change" ], notes.clauses(:counts)
+  end
+
+  test "the counts form is only how many" do
+    trip("London", "2026-08-10", "2026-08-12")
+    change("2026-08-10")
+
+    assert_equal [ "a trip", "a Therapy change" ], notes.clauses(:counts)
+
+    trip("Tokyo", "2026-08-15", "2026-08-19", zone: "Asia/Tokyo")
+    change("2026-08-12", key: "algo/dia", name: "Duration of Insulin Action")
+    change("2026-08-13", key: "algo/isf", name: "Insulin sensitivity")
+
+    assert_equal [ "two trips", "three Therapy changes" ], notes.clauses(:counts)
+  end
+
+  test "thirteen trips are digits in the counts form too" do
+    (8..20).each { |day| trip("London", "2026-08-#{format('%02d', day)}", "2026-08-#{format('%02d', day)}") }
+
+    assert_equal [ "13 trips" ], notes.clauses(:counts)
+    assert_equal [ "13 trips (8–20 Aug)" ], notes.clauses(:dates)
+  end
+
+  test "no argument is the full form, and every form of nothing is nothing" do
+    assert_equal [ :full, :dates, :counts ], Insights::PeriodNotes::FORMS
+    Insights::PeriodNotes::FORMS.each { assert_equal [], notes.clauses(it), it.to_s }
+
+    trip("London", "2026-08-10", "2026-08-14")
+
+    assert_equal notes.clauses(:full), notes.clauses
+  end
 end
