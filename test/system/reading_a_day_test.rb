@@ -11,6 +11,15 @@ class ReadingADayTest < ApplicationSystemTestCase
     sign_in_through_recovery
   end
 
+  # A minute near noon with a sensor reading under it. The synthetic days put
+  # a sensor gap somewhere that depends on the date, so a test that hovers at a
+  # fixed 12:00 reads "no sensor data" on the days the gap lands there. Inside
+  # an hour, so a finger a pixel off still reads the same hour.
+  def a_minute_with_a_reading(near: 12 * 60)
+    Diaberry::SyntheticDay.new(@date).readings.map(&:minute)
+                          .select { (10..50).cover?(it % 60) }.min_by { (it - near).abs }
+  end
+
   def seed_the_day
     midnight = @date.in_time_zone("UTC").beginning_of_day
     generated = Diaberry::SyntheticDay.new(@date)
@@ -1060,7 +1069,7 @@ class ReadingADayTest < ApplicationSystemTestCase
     assert_selector ".phone-cursor__line[hidden]", visible: :all
     assert_selector ".phone-ring[hidden]", visible: :all
 
-    hover_phone_at(12 * 60)
+    hover_phone_at(a_minute_with_a_reading)
 
     assert_selector "[data-day-phone-target=when]", text: /\A\d+:\d\d (am|pm)\z/
     assert_selector "[data-day-phone-target=basalRate]", text: /\A\d\.\d\d U\/hr\z/, visible: true
@@ -1151,11 +1160,13 @@ class ReadingADayTest < ApplicationSystemTestCase
     JS
     y = box["top"] + box["height"] / 2
     at = ->(share) { { x: box["left"] + box["width"] * share, y: y } }
+    minute = a_minute_with_a_reading
+    hour = Clock.time(minute).sub(/:\d\d/, ":\\d\\d")
 
-    cdp.call("touchStart", touchPoints: [ at.call(0.40) ])
+    cdp.call("touchStart", touchPoints: [ at.call(minute / 1440.0 - 0.1) ])
     assert_selector ".day-phone[data-scrubbing]"
-    cdp.call("touchMove", touchPoints: [ at.call(0.50) ])
-    assert_selector "[data-day-phone-target=when]", text: /\A12:\d\d pm\z/
+    cdp.call("touchMove", touchPoints: [ at.call(minute / 1440.0) ])
+    assert_selector "[data-day-phone-target=when]", text: /\A#{hour}\z/
     cdp.call("touchEnd", touchPoints: [])
 
     assert_no_selector ".day-phone[data-scrubbing]"
