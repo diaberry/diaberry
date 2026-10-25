@@ -154,16 +154,20 @@ class DayStatTest < ActiveSupport::TestCase
     fall_back = Date.new(2026, 10, 25)      # 1500 minutes
     spring_forward = Date.new(2026, 3, 29)  # 1380 minutes
 
-    [ [ fall_back, 300 ], [ spring_forward, 276 ] ].each do |day, expected|
-      midnight = day.in_time_zone("Europe/Oslo").beginning_of_day
-      GlucoseReading.import((0...12).map { |i|
-        { measured_at: midnight + (i * 5).minutes, value_mgdl: 120,
-          source_uid: "dst-#{day}-#{i}", day: day }
-      })
+    # Both days must be over: a day still running expects only the samples up to
+    # now, which on the real 25 October is a different number.
+    travel_to Time.utc(2026, 11, 2, 12) do
+      [ [ fall_back, 300 ], [ spring_forward, 276 ] ].each do |day, expected|
+        midnight = day.in_time_zone("Europe/Oslo").beginning_of_day
+        GlucoseReading.import((0...12).map { |i|
+          { measured_at: midnight + (i * 5).minutes, value_mgdl: 120,
+            source_uid: "dst-#{day}-#{i}", day: day }
+        })
 
-      stat = DayStat.recompute(day, user: @user)
+        stat = DayStat.recompute(day, user: @user)
 
-      assert_equal expected, stat.expected_count, "#{day} should expect #{expected} five-minute samples"
+        assert_equal expected, stat.expected_count, "#{day} should expect #{expected} five-minute samples"
+      end
     end
   end
 
