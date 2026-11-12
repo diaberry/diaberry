@@ -145,7 +145,9 @@ module Berry
       text = raw.force_encoding(Encoding::UTF_8)
       raise Refused.new(refusal_at(number), line: number) unless text.valid_encoding?
 
-      parsed = JSON.parse(text, max_nesting: MAX_NESTING, allow_nan: false, create_additions: false)
+      # No create_additions: JSON.parse never builds objects from a "json_class"
+      # key (off by default in json 2, removed in json 3, which rejects the keyword).
+      parsed = JSON.parse(text, max_nesting: MAX_NESTING, allow_nan: false)
       raise Refused.new(refusal_at(number), line: number) unless parsed.is_a?(Hash)
 
       parsed
