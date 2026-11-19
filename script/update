@@ -84,6 +84,23 @@ write_status() { # result detail [updated_epoch]
     2>/dev/null || true
 }
 
+# Profile → About names the channel from status.json, and only a run writes
+# that file, so switching channels left the old name up until tonight's run.
+# Retag it now. A status file from an updater older than the field gets the
+# field added. No file, no running container or no write access is fine: the
+# next run writes the whole thing.
+retag_status() { # channel
+  old="$(docker exec "$CONTAINER" cat storage/updater/status.json 2>/dev/null)" || return 0
+  case "$old" in "{"*) ;; *) return 0 ;; esac
+  case "$old" in
+    *'"channel":"'*) new="$(printf '%s\n' "$old" | sed "s/\"channel\":\"[^\"]*\"/\"channel\":\"$1\"/")" ;;
+    *)               new="$(printf '%s\n' "$old" | sed "s/^{/{\"channel\":\"$1\",/")" ;;
+  esac
+  printf '%s\n' "$new" |
+    docker exec -i "$CONTAINER" sh -c 'umask 0077; mkdir -p storage/updater; cat > storage/updater/status.json' \
+    2>/dev/null || true
+}
+
 # ---------------------------------------------------------------- helpers
 #
 # The helpers age where the app does not. They are copied onto the host once,
@@ -355,7 +372,8 @@ case "${1:-}" in
       esac
       sed -i.bak "s/^DIABERRY_CHANNEL=.*/DIABERRY_CHANNEL=\"$2\"/" "$CONF_DIR/install.conf" &&
         rm -f "$CONF_DIR/install.conf.bak"
-      echo "Channel set to $2 — applied on the next update run."
+      retag_status "$2"
+      echo "Channel set to $2 — the app follows it on the next update run (or now: diaberry-update)."
     else
       echo "$DIABERRY_CHANNEL"
     fi

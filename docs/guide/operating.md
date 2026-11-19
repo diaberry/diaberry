@@ -32,6 +32,10 @@ diaberry-update --channel     # stable (the default) or edge
 green commit, the maintainer's own channel (see [Releasing](maintainers.md#releasing)). Migrations
 run on boot. There is no update button in the app, on purpose.
 
+Switching channel happens in two steps. `diaberry-update --channel edge` changes
+the setting and the channel Profile → About shows at once; the app itself moves
+to the other image on the next update run, tonight's or `diaberry-update` now.
+
 ### Two ways to end up with an install that looks fine and is not
 
 **Let the installer make the install.** On Linux it needs root (it says
