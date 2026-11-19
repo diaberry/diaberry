@@ -328,6 +328,13 @@ body{
   display:inline-flex;align-items:center;justify-content:center;
   font-family:var(--font-sans);font-weight:var(--fw-semibold);
   letter-spacing:var(--ls-wide);
+  /* No line box of its own. It used to inherit the body's 1.45, which at the
+     28px header avatar's 10px type is a 14.5px line in a 28px circle: a
+     half-pixel centring offset that Chrome rounds upward, 1.5px at 3x. The
+     letters sat visibly high in the circle (and in the README's phone shots).
+     At zero the flex container does the centring on whole pixels. WebKit was
+     already centred and does not move. */
+  line-height:0;
 }
 .photo{
   flex:0 0 auto;border-radius:var(--radius-pill);display:block;
