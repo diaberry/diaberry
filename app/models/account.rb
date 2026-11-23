@@ -107,11 +107,17 @@ module Account
     # is the one that knows it, and the recurring tasks are the schedule
     # (`config/recurring.yml`), which has to survive: the next sync tick finds
     # no account and returns. Development and test have no queue to clear.
+    #
+    # Blocked goes first, and the order matters: discarding a ready job that
+    # holds a concurrency lock (BackfillJob, SyncNightscoutJob) promotes the next
+    # blocked job into a fresh ready row, and Solid Queue 1.7 deliberately leaves
+    # rows newer than its snapshot alone. Blocked last, a queued backfill would
+    # outlive the erase.
     def clear_queue
       return unless ActiveJob::Base.queue_adapter_name == "solid_queue"
 
-      [ SolidQueue::ReadyExecution, SolidQueue::ScheduledExecution,
-        SolidQueue::BlockedExecution, SolidQueue::FailedExecution ].each(&:discard_all_in_batches)
+      [ SolidQueue::BlockedExecution, SolidQueue::ReadyExecution,
+        SolidQueue::ScheduledExecution, SolidQueue::FailedExecution ].each(&:discard_all_in_batches)
       SolidQueue::Job.clear_finished_in_batches(finished_before: Time.current)
     rescue StandardError => e
       Rails.logger.warn("Queue not cleared: #{e.class}")
