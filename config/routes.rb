@@ -71,6 +71,8 @@ Rails.application.routes.draw do
     # The user's own preset groups (SPEC §8.11.5). No :update — a preset's rows
     # are ordinary settings and edit through the change sheet like any other.
     resources :presets, only: [ :create, :destroy ]
+    # Close on the Loop / AndroidAPS "this list is in beta" notice (SPEC §8.11.9).
+    resource :beta_notice, only: :destroy
     # "Keep Trio's defaults for these 23" — a whole section confirmed in one
     # tap rather than twenty-three rows opened (SPEC §8.11.6).
     post "sections/:id/keep_defaults", to: "sections#keep_defaults",

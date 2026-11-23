@@ -422,6 +422,7 @@ The shape answers an open question with **both** — the current value of every 
 ```
 aid_app     string, unique index — CHECK in ('trio','loop','androidaps')
 started_on  date (nullable) — nil until "Start tracking changes"; then the origin entry's date
+beta_notice_closed_at  datetime (nullable) — nil until Close on the Loop / AndroidAPS "this list is in beta" notice (§8.11.9); carried in a .berry
 ```
 
 Keyed on the app rather than being one row, because switching apps leaves the old sheet and its whole log exactly as they were (§8.11.8). `Sheet.current` finds or creates the sheet for `users.aid_app` and fills it from that app's tree on creation; it returns **nil** when `aid_app` is nil, which is Sidecar mode and has no tab.
@@ -2239,6 +2240,20 @@ The Profile chips in *Where my data comes from* are the only thing that changes 
 - Profile's notice says so out loud: *"Now set up for Loop. Your old Therapy sheet is kept."*
 
 `aid_app` nil is Sidecar's shape: no sheet, no tab, and nothing lost — `Sheet.current` returns nil and creates nothing, and picking an app later is a first sheet rather than a switch.
+
+#### 8.11.9 The beta notice
+
+On a **Loop** or **AndroidAPS** sheet, one notice sits under the start box: *"Can't find a setting that's on your phone? That's not you. We probably haven't added it yet, because Therapy for Loop is in beta. Tell us what's missing or looks wrong, and we'll consider adding it."* with **Tell us what's missing** and **Close**. A Trio sheet never has it (`Therapy::BetaNotice`).
+
+**It claims one thing: the list.** What can look wrong on this page is the sheet — a setting that is not on it, a name or a limit that differs from the phone — and both lists were written from the apps' own source (the headers of `Trees::Loop` and `Trees::Androidaps` name the release), with no run on a real phone recorded for either in `lib/reference/BEACON-DATA.md`. The notice says "beta" about that list and nothing about uploads, testing or sync. Trio's uploads were recorded off a real phone, so it would be a claim with nothing under it there.
+
+- **It stays until Close.** Not once-and-gone: someone who opens the page and is called away has not read it. It is kept on the sheet it was closed on (`therapy_sheets.beta_notice_closed_at`, §3.17), so switching app (§8.11.8) shows the new app's own, and an installed Loop or AndroidAPS user, who has never been told, sees it on their next visit. Closing it is not an edit to the sheet: `update_column`, no `updated_at`.
+- **Under the start box, inside the frame**, so a row opening or a section swapping never takes it away. Once tracking has started the start box is a line (§8.11.6) and the notice sits under that.
+- **Two looks, one rule.** While the start box is on the page it is cool grey with a **Beta** tag: stacked under the warm start box, a second warm box reads as the same box twice. Once tracking has started it is the plain warm box (`.th-start`'s own) with no tag.
+- **Quiet buttons.** The page keeps one green button, and it belongs to starting: **Tell us what's missing** is a plain pill and **Close** is plain text.
+- **Tell us** is a link to `Diaberry::ISSUES_URL`, the one place the app writes the repository's address, in a new tab (`rel="noopener"`, Turbo told to leave it alone). The app never requests it. Issues are public, so the notice does not invite anyone to paste readings into one.
+- **Close** is `DELETE /therapy/beta_notice`, back to where the reader was (`redirect_back_or_to`, never off the site), and idempotent. It is not printed (`data-print="hide"`).
+- **Backups carry it**, so restoring a file does not show it again to someone who has closed it (`Berry::RECORDS`, §8.12).
 
 ### 8.12 The .berry file (`Berry::*`)
 

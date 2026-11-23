@@ -37,6 +37,8 @@
 
         <%= render "therapy/start", page: @page %>
 
+        <%= render "therapy/beta_notice", notice: @page.beta_notice, fresh: !@page.started? %>
+
         <%# The timeline does not exist until the user has started: before that
             nothing is logged, and a timeline with nothing in it is not one. %>
         <% if @timeline.any? %>

@@ -110,7 +110,8 @@ module Berry
     Record.new(
       type: "therapy_sheet", model: Therapy::Sheet, mode: :replace, order: :id,
       columns: {
-        id: :integer, aid_app: [ :string, User::AID_APPS ], started_on: :date
+        id: :integer, aid_app: [ :string, User::AID_APPS ], started_on: :date,
+        beta_notice_closed_at: :time
       }.merge(TIMESTAMPS),
       unique: [ [ :aid_app ] ]
     ),

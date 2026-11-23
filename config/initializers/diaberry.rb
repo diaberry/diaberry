@@ -10,6 +10,12 @@ module Diaberry
 
   VERSION = Rails.root.join("VERSION").then { |f| f.exist? ? f.read.strip : "0.0.0" }
 
+  # Where "Tell us what's missing" goes (SPEC §8.11.9): the project's issues
+  # page. The one place the app writes the repository's address, so it is the
+  # one line to change when the repository moves. A plain link the reader
+  # follows in a new tab; the app itself never requests it.
+  ISSUES_URL = "https://github.com/diaberry/diaberry/issues"
+
   # The address this instance answers on, and the one every link and every
   # upload target is built from (SPEC §6.6). Read in three places that must
   # agree: the setup link, the recovery link, and the address an AID uploads to.

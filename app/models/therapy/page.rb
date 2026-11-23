@@ -108,6 +108,10 @@ module Therapy
     # change to a value that was never written down is not a change.
     def started? = sheet.started?
 
+    # The Loop and AndroidAPS "this list is in beta" notice, which sits under the
+    # start box (SPEC §8.11.9). Never shown on a Trio sheet.
+    def beta_notice = @beta_notice ||= BetaNotice.new(sheet)
+
     # A section none of whose rows are on the sheet is not on it: AndroidAPS's
     # Simple Mode takes the whole OpenAPS SMB screen off the phone, and a
     # header with nothing under it would say a screen exists that does not.

@@ -1,0 +1,29 @@
+<%# "Can't find a setting that's on your phone?" — the Loop and AndroidAPS
+    notice that the settings list is in beta (SPEC §8.11.9). Drawn under the
+    start box, in the frame, so a row opening or a section swapping never
+    takes it away; only Close does, and it stays until then.
+
+    Two looks, one rule. While the start box is on the page (`fresh`) it is
+    cool grey with a Beta tag, because a second warm box right under the start
+    box reads as more of the same box. Once tracking has started the start box
+    is a single line and the notice is the plain warm box.
+
+    The buttons are quiet on purpose: the page keeps one green button, and it
+    belongs to starting. %>
+<% if notice.show? %>
+  <div class="<%= class_names("th-beta", "th-beta--fresh" => fresh) %>" data-print="hide">
+    <% if fresh %>
+      <span class="th-beta__tag">Beta</span>
+    <% end %>
+    <span class="th-beta__title"><%= notice.title %></span>
+    <span class="th-beta__body"><%= notice.body %></span>
+    <div class="th-beta__row">
+      <%# A link out, so Turbo is told to leave it alone: it opens in a new tab
+          and the page the reader is on is never replaced. %>
+      <%= link_to notice.tell_us, notice.url, class: "pill pill--sm",
+            target: "_blank", rel: "noopener", data: { turbo: false } %>
+      <%= button_to "Close", therapy_beta_notice_path(window_params), method: :delete,
+            class: "th-beta__close", form_class: "th-beta__form" %>
+    </div>
+  </div>
+<% end %>

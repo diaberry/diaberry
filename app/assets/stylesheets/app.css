@@ -3853,6 +3853,36 @@ a.th-day__date:hover{
 
 .th-intro{font-size:14px;line-height:1.5;color:var(--ink-400);text-wrap:pretty}
 
+/* The Loop / AndroidAPS "this list is in beta" notice (SPEC §8.11.9). The same
+   warm box as `.th-start`, so it is at home on the page once tracking has
+   started and the start box is a line. While the start box is still there
+   (`--fresh`) it turns cool grey and borderless with a Beta tag: stacked under
+   the warm start box it would otherwise read as the same box twice. The
+   border stays, transparent, so the two looks are the same size. Its buttons
+   are quiet because the page's one green button is the start's. */
+.th-beta{
+  display:flex;flex-direction:column;gap:3px;background:var(--paper-band);
+  border:var(--border-1) solid var(--warm-200);border-radius:var(--radius-md);
+  padding:14px 16px;
+}
+.th-beta--fresh{background:var(--tint-cool);border-color:transparent}
+.th-beta__tag{
+  align-self:flex-start;margin-bottom:5px;padding:2px 9px;
+  border-radius:var(--radius-pill);background:var(--green-100);color:var(--green-700);
+  font-size:var(--fs-11);font-weight:var(--fw-semibold);letter-spacing:.07em;
+  text-transform:uppercase;
+}
+.th-beta__title{font-size:var(--fs-15);font-weight:var(--fw-medium);color:var(--ink-800);line-height:1.35}
+.th-beta__body{font-size:14px;line-height:1.5;color:var(--ink-500);text-wrap:pretty}
+.th-beta__row{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin-top:9px}
+.th-beta__form{display:contents}
+.th-beta__close{
+  appearance:none;cursor:pointer;background:none;border:none;padding:9px 6px;
+  font-family:var(--font-sans);font-size:14px;color:var(--ink-400);
+  transition:var(--transition-hover);
+}
+.th-beta__close:hover{color:var(--ink-700)}
+
 /* One link at a section's foot, not twenty-three rows to open. */
 .th-keep__form{display:contents}
 .th-keep{
