@@ -333,8 +333,10 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     assert_selector "h1", text: "How do you take your insulin?"
     find(".choice", text: "I inject with pens").click
 
-    assert_selector "h1", text: "Diaberry cannot help you yet."
-    assert_selector "a", text: "Sign up for waitlist"
+    assert_selector "h1", text: "Diaberry does not support pens."
+    assert_text "Pens are not supported and are not planned."
+    assert_no_selector "a", text: "Sign up for waitlist"
+    assert_no_selector "a[href^='http']"
     assert_no_selector "button", text: "Continue"
     assert_equal 0, User.count
 

@@ -704,15 +704,19 @@ class OnboardingTest < ActionDispatch::IntegrationTest
 
   # ---- the new path (SPEC §8.1) ----------------------------------------
 
-  test "pens is a dead end with a waitlist link and a way back" do
+  test "pens is a dead end that promises nothing, links nowhere and has a way back" do
     patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "mdi" } }
 
     assert_redirected_to onboarding_path(step: "mdi")
     follow_redirect!
 
-    assert_select "h1", text: "Diaberry cannot help you yet."
-    assert_select "a[href=?][target=_blank][rel=noopener]", Diaberry.pens_waitlist_url,
-                  text: "Sign up for waitlist"
+    assert_select "h1", text: "Diaberry does not support pens."
+    assert_select "p", text: /Pens are not supported and are not planned\./
+    assert_select "a[href^=http]", count: 0, message: "no link out of the app: no waitlist, no outside form"
+    assert_select "input[type=email]", count: 0, message: "it asks for no address"
+    assert_no_match(/waitlist|\byet\b|might come|in the future|leave your email/i, response.body,
+                    "the step promises nothing about pens")
+    assert_not_respond_to Diaberry, :pens_waitlist_url
     assert_select "button", text: "Continue", count: 0, message: "there is nowhere to continue to"
 
     patch onboarding_path(step: "mdi"), params: { action_name: "back" }

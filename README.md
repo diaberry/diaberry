@@ -43,6 +43,11 @@ think about diabetes at all.
 Diaberry is made for one person: you. It runs on a server of your own, nothing
 leaves it unless you choose to share, and there is nobody else's data on it.
 
+> **Not for pens.** Diaberry works with Trio, Loop and AndroidAPS, which upload
+> what your loop records. If you inject with pens (MDI), there is nothing for it
+> to read. Pens are not supported and are not planned, and there is no waitlist.
+> The code is open, so you are welcome to add support yourself.
+
 ---
 
 ## What you get

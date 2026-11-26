@@ -28,11 +28,6 @@ module Diaberry
   # cannot reach into app/ at boot.
   SESSION_MAX_AGE = 30.days
 
-  # Where the pens dead end sends people (SPEC §8.1). An external form, so
-  # Diaberry needs no mail server and stores no email address of its own.
-  mattr_accessor :pens_waitlist_url,
-                 default: ENV.fetch("DIABERRY_PENS_WAITLIST_URL") { "https://tally.so/r/ODMOEk" }
-
   # Whether the setup wizard and the claim flow need a link minted over SSH
   # (SPEC §6.1). On in production, where the address is public and a stranger
   # could otherwise answer the six questions first; off everywhere else, where

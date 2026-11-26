@@ -39,8 +39,8 @@ module Onboarding
       blurb: "This decides whether Diaberry can be any use to you."
     },
     "mdi" => {
-      title: "Diaberry cannot help you yet.",
-      blurb: "Diaberry reads from Automated Insulin Delivery apps (Trio, Loop, AndroidAPS) today only. Pens might come in the future. Leave your email and we will tell you the day it happens."
+      title: "Diaberry does not support pens.",
+      blurb: "Diaberry works with Trio, Loop and AndroidAPS. Pens are not supported and are not planned. The code is open, so you are welcome to add them yourself."
     },
     "aid" => {
       title: "Which AID app do you use right now?",

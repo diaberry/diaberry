@@ -17,9 +17,9 @@ computer. When you are done, Diaberry shows you how to put itself on your phone.
 The only exception is a device that does not say it is a phone, such as an iPad
 or a phone asking for the desktop site; those get the wizard as it is.
 
-If you use pens, the dead end links to a waitlist form. That form is external,
-so Diaberry needs no mail server and keeps no address of yours; point it
-somewhere else with `DIABERRY_PENS_WAITLIST_URL`.
+If you choose pens, the wizard tells you plainly that pens are not supported and
+are not planned, and stops there. It asks for nothing and links nowhere. Diaberry
+is open code, so you are welcome to add pen support yourself.
 
 ## Getting in
 
