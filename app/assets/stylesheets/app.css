@@ -3285,8 +3285,13 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 /* Under 860px the app is being read on a phone, which is where both of these
    were trying to send it — so neither shows. `.install-prompt` is the root of
    the banner *and* of the profile section, which is why one rule covers both;
-   the section used to stay, telling a phone to add itself to the phone. */
-@media (max-width:859px){
+   the section used to stay, telling a phone to add itself to the phone.
+   A touch screen is the other tell. An iPad sends a Mac's user agent, so the
+   server never records it as a phone, and it is wider than 860px; a phone
+   asking for the desktop site is too. Neither is a computer, so the prompt
+   about getting off one has nothing to say to them (SPEC §7.5). A laptop with
+   a touch screen still reports a fine primary pointer and keeps it. */
+@media (max-width:859px), (pointer:coarse){
   .install-prompt{display:none}
 }
 .install-banner__row{display:flex;align-items:flex-start;gap:var(--space-3)}

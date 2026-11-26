@@ -9,6 +9,8 @@ class OnboardingController < ApplicationController
   # there is an account here to find.
   before_action :require_setup_authorization
   before_action :refuse_once_an_account_exists
+  # After both of those, so a stranger still learns nothing from it.
+  before_action :ask_for_a_computer
   before_action :load_state
 
   # Only the upload is worth limiting. It writes a blob to disk before any
@@ -623,6 +625,32 @@ class OnboardingController < ApplicationController
     # Signed out, the answer stays "there is nothing here". Whether this
     # deployment has an account is not a stranger's to learn (SPEC §6.1).
     raise ActionController::RoutingError, "Not Found"
+  end
+
+  # Setting up is done at a computer (SPEC §8.1): nobody installs a server from
+  # a phone, so a phone arrives here only because someone sent it the setup
+  # link, and a card of questions with a passkey at the end is the wrong thing
+  # to meet on a small screen. It gets one page that says so, and the same link
+  # works on the computer — the link is not single-use and opening it on a
+  # phone spends nothing, because the welcome step creates nothing.
+  #
+  # Only while there is no account. Afterwards the same phone is the whole
+  # point — it signs in, and may even be on the setup screen — and what a
+  # stranger learns about this deployment is decided above, not here.
+  #
+  # A shut door and not a lock: the answer is the browser's own word for what
+  # it is, and a phone asking for the desktop site or an iPad gets the wizard,
+  # at a width it can use. Nothing here is secret; the setup link is what keeps
+  # strangers out (SPEC §6.1).
+  def ask_for_a_computer
+    return unless User.none?
+    return unless DeviceName.phone?(request.user_agent)
+
+    if request.get? || request.head?
+      render :computer
+    else
+      head :forbidden
+    end
   end
 
   SETUP_SURFACES = %w[setup import].freeze

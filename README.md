@@ -297,6 +297,11 @@ The wizard asks what runs your insulin first, because that decides whether
 Diaberry can be any use to you at all. From there it is a handful of questions
 and a passkey.
 
+Do the first setup on a computer. Diaberry works well on your phone, but the
+wizard is made for a keyboard: a phone that opens your setup link is asked to
+use a computer instead, and the same link works there. When you are done,
+Diaberry shows you how to put itself on your phone.
+
 Diaberry has **no passwords**. The only credential is a passkey, created during
 setup and stored on your device. **Register a second one** (Profile → My
 passkeys → Add a passkey): if your passkeys do not sync, it is the only way back

@@ -1,0 +1,26 @@
+<% content_for :title, "Set up on a computer" %>
+<%# What a phone meets instead of the wizard while there is no account yet
+    (SPEC §8.1). A recommendation in the words, and a closed door in fact: the
+    wizard has no way to go on from a phone. On a deployment with no setup link
+    (Tailscale, a Mac, development) there is no link to name, so it says where to
+    go instead. %>
+<div class="onboard onboard--welcome">
+  <div class="onboard__inner">
+    <div class="onboard__card onboard__card--plain">
+      <div class="onboard__step onboard__step--plain">
+        <div class="onboard__hero">
+          <%= berry_mark(84) %>
+        </div>
+        <div class="onboard__head">
+          <h1>The first setup is best on a computer.</h1>
+          <p>
+            Diaberry works well on your phone, but we recommend doing the first
+            setup on a computer.
+            <%= Diaberry.gated_setup ? "Open your setup link there." : "Open Diaberry there." %>
+            Once you're done, Diaberry shows you how to put it on your phone.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

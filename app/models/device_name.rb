@@ -16,6 +16,18 @@ module DeviceName
       end
     end
 
+    # A phone, as opposed to a device you carry. The setup guard wants the
+    # screens too small for the wizard (SPEC §8.1), and neither of the other two
+    # answers that: `device` says "Android phone" for every Android, tablets
+    # included, and an iPad is wide enough for the wizard and says Mac anyway.
+    # An Android phone's agent says "Mobile"; its tablet's does not.
+    #
+    # Wrong in the harmless direction: a phone asking for the desktop site
+    # sends a Mac's agent and gets the wizard at the width it asked for.
+    def phone?(user_agent)
+      user_agent.to_s.match?(/iPhone|iPod|Android.+Mobile/)
+    end
+
     # Order matters, because every one of these lies about the others: Edge and
     # Chrome-on-iOS both claim Chrome, Chrome claims Safari, and Safari claims
     # nothing at all.

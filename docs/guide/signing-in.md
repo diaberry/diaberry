@@ -10,6 +10,13 @@ there is nothing for it to read if you inject with pens. From there it is a
 handful of questions and a passkey, and it hands over to a screen that tells
 you honestly what has and has not arrived yet, with a way in either way.
 
+Do this part on a computer. Diaberry works well on your phone, but the wizard
+is made for a keyboard, so a phone that opens your setup link is asked to use a
+computer instead. The link is not used up by that; open the same one on the
+computer. When you are done, Diaberry shows you how to put itself on your phone.
+The only exception is a device that does not say it is a phone, such as an iPad
+or a phone asking for the desktop site; those get the wizard as it is.
+
 If you use pens, the dead end links to a waitlist form. That form is external,
 so Diaberry needs no mail server and keeps no address of yours; point it
 somewhere else with `DIABERRY_PENS_WAITLIST_URL`.
