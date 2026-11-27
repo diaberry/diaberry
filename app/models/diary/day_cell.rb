@@ -68,11 +68,18 @@ module Diary
 
     def tir_note = today? ? "so far" : nil
 
+    # The side an off-target day spent more time on, `:low` or `:high`; nil for
+    # a day that was on target, one with no data, and today, which is not over.
+    def off_side
+      return nil unless data?
+      return nil if today? || tir >= GOOD_TIR
+      @stat.dominant_side
+    end
+
     # An off-target day is coloured by whichever side it spent more time on.
     def tir_class
-      return "day-cell__tir" unless data?
-      return "day-cell__tir" if today? || tir >= GOOD_TIR
-      "day-cell__tir day-cell__tir--off tir--#{@stat.dominant_side}"
+      return "day-cell__tir" unless off_side
+      "day-cell__tir day-cell__tir--off tir--#{off_side}"
     end
 
     def ring_class

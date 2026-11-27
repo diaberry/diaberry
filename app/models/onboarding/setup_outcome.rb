@@ -86,6 +86,16 @@ module Onboarding
         elapsed < QUIET_FOR ? waiting(user) : no_source(user)
       end
 
+      # Sidecar always imports. Default only did if they had a Nightscout to
+      # copy from. Public because the grid draws a different calendar for an
+      # account with nothing coming (`SetupGrid`), and two copies of this rule
+      # would be two places to forget.
+      def import_wanted?(user, backfill)
+        return true unless user.default_mode?
+
+        user.nightscout_connection.present? || backfill.present?
+      end
+
       private
 
       # Real progress, from a restore that is actually moving. The bar is the
@@ -147,14 +157,6 @@ module Onboarding
       # A Trio that had said *connected* was refused every five minutes while
       # this screen told the person to go and turn Upload on (2026-09-10).
       def refused_since?(started_at) = !!UploadCredential.first&.refused_since?(started_at)
-
-      # Sidecar always imports. Default only did if they had a Nightscout to
-      # copy from.
-      def import_wanted?(user, backfill)
-        return true unless user.default_mode?
-
-        user.nightscout_connection.present? || backfill.present?
-      end
 
       def nightscout_failed
         Outcome.new(
