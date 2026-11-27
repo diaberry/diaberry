@@ -102,6 +102,27 @@ class SetupScreenTest < ApplicationSystemTestCase
     end
   end
 
+  # Two things to choose between, so neither is the footnote: the way on and the
+  # way past are the same height and the same size of type.
+  test "the two buttons under a stalled screen are the same size" do
+    with_virtual_authenticator do
+      onboard_in_browser
+      assert_selector ".setup__grid", visible: :all # the account exists once the screen does
+      User.sole_user.update!(created_at: 20.minutes.ago)
+      assert_selector ".setup__foot .pill", count: 2, wait: 12
+
+      boxes = page.evaluate_script(<<~JS)
+        Array.from(document.querySelectorAll(".setup__foot .pill")).map((el) => {
+          const box = el.getBoundingClientRect()
+          return { height: Math.round(box.height), top: Math.round(box.top), font: getComputedStyle(el).fontSize }
+        })
+      JS
+      assert_equal 1, boxes.map { it["height"] }.uniq.length, boxes.inspect
+      assert_equal 1, boxes.map { it["top"] }.uniq.length, "side by side, on one line"
+      assert_equal 1, boxes.map { it["font"] }.uniq.length, boxes.inspect
+    end
+  end
+
   # ---- the ending ----------------------------------------------------------
 
   test "when every day is in, the berry celebrates, the words change, and the Diary opens" do

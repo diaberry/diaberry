@@ -1751,6 +1751,12 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .setup__foot{display:flex;flex-direction:column;align-items:center}
 .setup__foot .row{justify-content:center}
 .setup__foot .choice-form{width:auto}
+/* The way past and the way on are the same size here: a stalled screen has two
+   things to choose between, and the quieter one must not look like a footnote.
+   A plain `.pill` is 13px with 8px of padding and the primary one 15px with
+   12, which is right in a toolbar and wrong under a sentence. Only this foot;
+   no other pill changes. */
+.setup__foot .pill{font-size:var(--fs-15);padding:12px 22px;line-height:var(--lh-snug)}
 
 /* A narrow window, a tablet, a phone that signed in (the wizard asks for a
    computer, but the screen is reachable at any width once there is an
