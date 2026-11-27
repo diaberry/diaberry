@@ -486,6 +486,19 @@ class ProfileTest < ActionDispatch::IntegrationTest
                   "[data-save-failure-broken-value*='ran into a problem']"
   end
 
+  # Under that sentence the controller draws a link to the issue form. It only
+  # reads these two attributes, so the address it is given is the one About has
+  # (the version and the screen, nothing else) and the label is the same words
+  # (SPEC §8.8 item 7).
+  test "the profile page carries the issue form's address for the failure line" do
+    get profile_path
+
+    assert_select ".card[data-controller~='save-failure']" \
+                  "[data-save-failure-report-url-value=?]" \
+                  "[data-save-failure-report-label-value='Report a problem']",
+                  Help.report_url(screen: "Profile")
+  end
+
   # ---- passkeys --------------------------------------------------------
 
   test "a passkey is renamed" do

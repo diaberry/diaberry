@@ -1000,6 +1000,9 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .popover .input--year{width:78px;padding:10px 8px;font-size:var(--fs-16)}
 .input--error{border-color:var(--coral-500)}
 .field-error{font-size:var(--fs-13);color:var(--coral-500)}
+/* Under a failed save's sentence on the profile (SPEC §8.8): the link to the
+   issue form, as wide as its words and not as the card. */
+.save-failure__report{align-self:flex-start}
 
 /* Every hint in the app is one colour, and it is this one — Chrome's own
    placeholder recipe, written down. It was left to the browser everywhere

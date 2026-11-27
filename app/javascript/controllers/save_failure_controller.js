@@ -18,6 +18,12 @@ import { Controller } from "@hotwired/stimulus"
 // A refusal the app means (a 422, drawn by the page that comes back) is left
 // alone, as is anything that worked.
 //
+// Under the sentence, close to it, is a link to the issue form: the one place
+// the app already knows something is wrong. It is drawn from two data
+// attributes the page carries and never requested: it opens in a new tab, on a
+// click, with `noopener noreferrer` so this server's address goes with it to
+// no one (SPEC §8.8 item 7).
+//
 // Forms only. A link or a frame reloading itself is not a press that was meant
 // to save something, and "that was not saved" would be a false thing to say
 // about it.
@@ -27,7 +33,7 @@ import { Controller } from "@hotwired/stimulus"
 const LINE = "data-save-failure-line"
 
 export default class extends Controller {
-  static values = { unreachable: String, broken: String }
+  static values = { unreachable: String, broken: String, reportUrl: String, reportLabel: String }
 
   clear() {
     this.element.querySelectorAll(`[${LINE}]`).forEach((line) => line.remove())
@@ -73,16 +79,35 @@ export default class extends Controller {
   // At the foot of the section the press came from: every section on the page
   // is a `.stack`, and a column is where a line under the control belongs. A
   // form inside a dialog keeps it inside the dialog, which is where the person
-  // is looking.
+  // is looking. The sentence and its link are one block, so the link sits a
+  // line under the sentence and not a section's gap away from it, and the one
+  // attribute that marks the block is what `clear` and the next morph remove.
   say(form, text) {
-    const line = document.createElement("span")
-    line.className = "field-error"
-    line.setAttribute("role", "alert")
+    const line = document.createElement("div")
+    line.className = "stack stack-2"
     line.setAttribute(LINE, "")
-    line.textContent = text
+
+    const sentence = document.createElement("span")
+    sentence.className = "field-error"
+    sentence.setAttribute("role", "alert")
+    sentence.textContent = text
+    line.append(sentence)
+
+    if (this.hasReportUrlValue && this.reportUrlValue) line.append(this.reportLink())
 
     const room = form.closest("dialog") || this.element
     const section = form.closest(".stack")
     ;(section && room.contains(section) ? section : form.parentElement).append(line)
+  }
+
+  reportLink() {
+    const link = document.createElement("a")
+    link.className = "link-button save-failure__report"
+    link.href = this.reportUrlValue
+    link.textContent = this.reportLabelValue
+    link.target = "_blank"
+    link.rel = "noopener noreferrer"
+    link.setAttribute("data-turbo", "false")
+    return link
   }
 }

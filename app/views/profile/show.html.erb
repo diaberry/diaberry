@@ -16,11 +16,15 @@
 
 <%# A save says nothing when it works, so one that did not has to say so: no
     connection, or the server answering with an error instead of a page. The
-    line goes under the control that was pressed (SPEC §8.8). %>
+    line goes under the control that was pressed, with the link to the issue
+    form under it (SPEC §8.8). The address rides as a data attribute — the
+    controller draws the link, it never fetches it, and ERB escapes the query. %>
 <div class="layout layout--full">
   <div class="card" data-controller="save-failure"
        data-save-failure-unreachable-value="Could not reach Diaberry, so that was not saved. Check your connection and try again."
        data-save-failure-broken-value="Diaberry ran into a problem, so that may not have been saved. Try again in a moment."
+       data-save-failure-report-url-value="<%= Help.report_url(screen: "Profile") %>"
+       data-save-failure-report-label-value="Report a problem"
        data-action="turbo:submit-start->save-failure#clear
                     turbo:fetch-request-error->save-failure#unreachable
                     turbo:before-fetch-response->save-failure#answered">

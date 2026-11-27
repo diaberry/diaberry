@@ -165,6 +165,7 @@ class ManagingProfileTest < ApplicationSystemTestCase
 
     assert_selector "form:has(#units-mgdl) ~ [data-save-failure-line]",
                     text: "Could not reach Diaberry, so that was not saved."
+    assert_report_link_under_the_sentence
     assert_no_selector ".notice"
     # Nothing changed, and the chip is back where the server last put it: left
     # on mg/dL, choosing mg/dL again would raise no `change` and send nothing.
@@ -178,6 +179,29 @@ class ManagingProfileTest < ApplicationSystemTestCase
     assert_selector "option[selected]", text: "70 mg/dL"
     assert_no_selector "[data-save-failure-line]"
     assert_equal "mgdl", @user.reload.units
+  end
+
+  # The link to the issue form rides under the failure sentence, close to it (a
+  # line's gap, not a section's), in a new tab, and goes with the sentence
+  # (SPEC §8.8 item 7). Nothing here requests it: this only reads the element.
+  def assert_report_link_under_the_sentence
+    line = find("[data-save-failure-line]")
+    link = line.find("a.link-button", text: "Report a problem")
+
+    assert_equal Help.report_url(screen: "Profile"), link[:href]
+    assert_equal "_blank", link[:target]
+    assert_equal %w[noopener noreferrer], link[:rel].split.sort
+    assert_equal "false", link["data-turbo"]
+
+    gap = page.evaluate_script(<<~JS)
+      (() => {
+        const line = document.querySelector("[data-save-failure-line]")
+        const sentence = line.querySelector(".field-error").getBoundingClientRect()
+        const link = line.querySelector("a").getBoundingClientRect()
+        return link.top - sentence.bottom
+      })()
+    JS
+    assert_in_delta 8, gap, 2, "the link sits a line's gap under the sentence, not a section's"
   end
 
   test "a server error is said under the control, and the profile is not replaced by the error page" do
@@ -195,6 +219,7 @@ class ManagingProfileTest < ApplicationSystemTestCase
     assert_selector "[data-save-failure-line]",
                     text: "Diaberry ran into a problem, so that may not have been saved."
     assert_no_text "Something went wrong"
+    assert_report_link_under_the_sentence
     assert_selector ".toggle-row", text: "Count carbohydrates"
     assert_selector ".toggle-row button.toggle:not([disabled])"
     assert_not @user.reload.carbs_pinned?, "nothing was written"
