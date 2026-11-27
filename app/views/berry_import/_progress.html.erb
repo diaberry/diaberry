@@ -2,8 +2,9 @@
     In a frame that asks again while it runs. The poller and the `src` ride on
     `polling:`, which only the page passes: a reload's response whose frame
     carries its own `src` is one Turbo refuses as referencing itself (the setup
-    screen found this). Words and bar come from `Berry::Beats`, so this and the
-    setup screen cannot disagree about the same restore. %>
+    screen found this). Words and bar come from `Berry::Beats`; the setup screen
+    takes the same words and has no bar (its days filling in are the progress,
+    SPEC §8.1), so the two cannot disagree about the same restore. %>
 <turbo-frame id="berry-import" refresh="morph"
              <% if local_assigns[:polling] %>
                src="<%= progress_berry_import_path %>"
