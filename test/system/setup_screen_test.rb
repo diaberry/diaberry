@@ -123,6 +123,66 @@ class SetupScreenTest < ApplicationSystemTestCase
     end
   end
 
+  # ---- every width ---------------------------------------------------------
+  #
+  # The honest 320, 360 and 390 are in the screenshots: Chrome will not make a
+  # window narrower than about 500px on macOS (see `resize_to`), so PHONE here is
+  # a 500px viewport locally and a real 390 in CI. What these hold is the rule
+  # either way: nothing scrolls sideways and nothing leaves its tile.
+
+  test "on a tablet nothing scrolls sideways, every day's words are inside their tile, and the notes show" do
+    with_virtual_authenticator do
+      onboard_in_browser(nightscout: "mia-cgm.example.com")
+      resize_to TABLET
+      fill_days(0..6)
+      progress(days: 7)
+      assert_selector ".setup-tile.is-in", count: 7, wait: 12
+
+      assert_fits
+      notes = page.evaluate_script(<<~JS)
+        Array.from(document.querySelectorAll(".setup-tile__pct small")).map((el) => getComputedStyle(el).display)
+      JS
+      assert_not_includes notes, "none", "there is room for 'so far' and 'now' above 660px"
+    end
+  end
+
+  # 600 is between the two: wider than a phone, narrower than the 650px a column
+  # needs to hold "58% so far". The notes once stayed from 560px up and spilled
+  # out of the first tile for the next hundred pixels.
+  test "on a phone, and a window just wider than one, nothing scrolls sideways or leaves its tile, and the notes give way" do
+    with_virtual_authenticator do
+      onboard_in_browser(nightscout: "mia-cgm.example.com")
+      fill_days(0..6)
+      progress(days: 7)
+      assert_selector ".setup-tile.is-in", count: 7, wait: 12
+
+      [ PHONE, [ 600, 900 ] ].each do |size|
+        resize_to size
+        assert_fits
+        notes = page.evaluate_script(<<~JS)
+          Array.from(document.querySelectorAll(".setup-tile__pct small")).map((el) => getComputedStyle(el).display)
+        JS
+        assert_equal [], notes - [ "none" ], "'so far' and 'now' do not fit a column at #{size.first}px"
+      end
+    end
+  end
+
+  test "on a phone held sideways the page scrolls and the way past can still be reached" do
+    with_virtual_authenticator do
+      onboard_in_browser
+      assert_selector ".setup__grid", visible: :all # the account exists once the screen does
+      resize_to PHONE_SIDEWAYS
+      User.sole_user.update!(created_at: 20.minutes.ago)
+      assert_selector ".setup__foot .pill", count: 2, wait: 12
+
+      assert_fits
+      assert page.evaluate_script("document.documentElement.scrollHeight > window.innerHeight"),
+             "the card is taller than a sideways phone, so the page has to scroll"
+      click_on "Set this up later" # Capybara scrolls to it; nothing clips it
+      assert_current_path root_path
+    end
+  end
+
   # ---- the ending ----------------------------------------------------------
 
   test "when every day is in, the berry celebrates, the words change, and the Diary opens" do
@@ -136,11 +196,25 @@ class SetupScreenTest < ApplicationSystemTestCase
       assert_selector ".berry-mark--setup.is-celebrating", wait: 20
       assert_selector ".setup__title", text: "Your Diaberry is ready."
       assert_selector ".setup-tile.is-in", count: 14 # every day had landed before the berry
+      assert_equal 2, title_lines, "said alone, the ending is two short lines"
       assert_no_selector ".setup__dots"
       assert_no_selector ".setup-tile[data-state=waiting]"
 
       assert_current_path root_path, wait: 10
       assert_not_nil User.sole_user.setup_finished_at
+    end
+  end
+
+  test "an ending with a sentence under it keeps its title on one line" do
+    with_virtual_authenticator do
+      onboard_in_browser(nightscout: "mia-cgm.example.com")
+      fill_days(0..13)
+      progress(days: 14, target: 90)
+
+      assert_selector ".berry-mark--setup.is-celebrating", wait: 20
+      assert_selector ".setup__title", text: "Your Diaberry is ready."
+      assert_selector ".setup__sub", text: "Your older months keep arriving behind you."
+      assert_equal 1, title_lines
     end
   end
 
@@ -230,6 +304,37 @@ class SetupScreenTest < ApplicationSystemTestCase
   end
 
   def landed = page.evaluate_script("window.__landed")
+
+  # No sideways scroll, and the text of every date and percentage inside the
+  # tile that holds it.
+  def assert_fits
+    fit = page.evaluate_script(<<~JS)
+      (() => {
+        const range = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect() }
+        const offenders = []
+        document.querySelectorAll(".setup-tile[data-day]").forEach((tile) => {
+          const box = tile.getBoundingClientRect()
+          tile.querySelectorAll(".setup-tile__date, .setup-tile__pct").forEach((el) => {
+            if (getComputedStyle(el).display === "none" || !el.textContent.trim()) return
+            const text = range(el)
+            if (text.left < box.left + 1 || text.right > box.right - 1) offenders.push(`${tile.dataset.day} "${el.textContent.trim()}"`)
+          })
+        })
+        return { sideways: document.documentElement.scrollWidth - window.innerWidth, offenders }
+      })()
+    JS
+    assert_operator fit["sideways"], :<=, 0, "the page scrolls sideways"
+    assert_equal [], fit["offenders"], "words outside their tile"
+  end
+
+  def title_lines
+    page.evaluate_script(<<~JS)
+      (() => {
+        const title = document.querySelector(".setup__title")
+        return Math.round(title.getBoundingClientRect().height / parseFloat(getComputedStyle(title).lineHeight))
+      })()
+    JS
+  end
 
   def animation_names(selector)
     page.evaluate_script(<<~JS)

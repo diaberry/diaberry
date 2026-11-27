@@ -1182,6 +1182,12 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_select ".setup[data-setup-state=ok][data-setup-pulse=true][data-setup-stalled=false][data-setup-enter=false]"
     assert_select "h1.setup__title", text: "Setting up your Diaberry"
     assert_select "h1.setup__title .setup__dots[aria-hidden=true]", 1
+    # What a screen reader gets: the words, said once, in a polite live region;
+    # the days are decoration (they are drawn from what the account holds, and
+    # the sentence says what is happening), and there is nothing in them to tab to.
+    assert_select ".setup__words[role=status] h1.setup__title", 1
+    assert_select ".setup__grid[aria-hidden=true]", 1
+    assert_select ".setup__grid a, .setup__grid button, .setup__grid [tabindex]", count: 0
     assert_select ".setup__sub", text: "Saying hello to Trio."
     assert_select ".setup__foot", count: 0
   end

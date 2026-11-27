@@ -1721,6 +1721,11 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .setup__sub{margin:0;max-width:40ch;font-size:var(--fs-15);line-height:1.55;color:var(--ink-600);text-wrap:balance}
 .setup__title,.setup__sub{animation:setup-fade .6s ease both}
 .setup__title.is-steady,.setup__sub.is-steady{animation:none}
+/* The ending, said alone, is two short lines, "Your Diaberry / is ready.", which
+   is what a celebration looks like. A narrower box and `balance` break it there
+   without the text carrying a break. With a sentence under it the controller
+   leaves this class off and the title stays on one line. */
+.setup__title.is-ready{max-width:14ch}
 @keyframes setup-fade{from{opacity:0}}
 
 /* "Setting up your Diaberry..." with three dots that take turns lighting up.
@@ -1763,11 +1768,15 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
    account). Measured against the real text widths: down to 320px every
    percentage fits, and only the small notes ("so far", "now") and the month on
    the first tile give way. */
+@media (max-width:659px){
+  /* "58% so far" is about 50px and needs a column of about 68; the page only
+     gives one that wide from about 650px up (measured at every width). */
+  .setup-tile__pct small{display:none}
+}
 @media (max-width:559px){
   .setup__title{font-size:var(--fs-20)}
   .setup-tile{min-height:56px;padding:6px 5px 7px}
   .setup-tile__date{font-size:11px}
-  .setup-tile__pct small{display:none}
 }
 /* A tighter shell, on this step only: the page and the card give up eight
    pixels a side each, which is what keeps a column wide enough for "100%". */

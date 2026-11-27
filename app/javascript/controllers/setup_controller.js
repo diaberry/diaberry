@@ -191,11 +191,15 @@ export default class extends Controller {
     const words = root.dataset.setupEndingTitle
     if (!title || !words) return
 
+    const more = root.dataset.setupEndingSub
+
     title.id = "setup-title-ready"
+    // Said alone, the ending takes two short lines, "Your Diaberry / is ready.";
+    // with a sentence under it, it stays on one so the two read together.
+    title.classList.toggle("is-ready", !more)
     title.querySelector(".setup__tt").textContent = words
     this.fade(title)
 
-    const more = root.dataset.setupEndingSub
     if (!sub) return
     sub.id = "setup-sub-ready"
     sub.textContent = more || ""
