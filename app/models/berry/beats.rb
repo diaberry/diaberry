@@ -1,8 +1,9 @@
 module Berry
   # What a restore says while it runs, and how far along the bar sits, read from
   # `Berry::Restore.progress` (SPEC §8.12.5). One place, for the two screens that
-  # show it, the setup screen and the profile's, so they cannot say different
-  # things about the same restore.
+  # show it, so they cannot say different things about the same restore: the
+  # profile's draws the words and the bar, and the setup screen takes the words
+  # and when it has gone quiet (`sentence`, `quiet?`) and draws no bar at all.
   #
   # The long phase, the readings, carries most of the bar and moves with the rows
   # actually written; the others are short and sit where they are until they are
