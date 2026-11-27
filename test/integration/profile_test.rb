@@ -90,6 +90,28 @@ class ProfileTest < ActionDispatch::IntegrationTest
     DayStat.recompute(date, user: @user)
   end
 
+  # Hands About a status built here, in place of the one it reads from
+  # storage/updater, for the length of the block. The two files are the real
+  # install's, and a test must neither read nor write them. (No minitest/mock
+  # under Minitest 6, and no new gem for one override.)
+  def about_status(checked_at:, result: "up_to_date", channel: "stable")
+    status = Updater::Status.new(
+      result: result, detail: "", channel: channel, production: true,
+      checked_at: checked_at && Time.zone.parse(checked_at), updated_at: Time.utc(2026, 8, 14, 9, 30)
+    )
+    original = Updater::Status.method(:read)
+    Updater::Status.define_singleton_method(:read) { |**| status }
+    yield
+  ensure
+    Updater::Status.define_singleton_method(:read, original) if original
+  end
+
+  # Exactly the lines of the About block: everything the page marks `.meta`
+  # between the edition and the two links, which is where it prints them.
+  def about_lines
+    css_select(".about-links").first.parent.css(".stack .meta").map { it.text.squish }
+  end
+
   # ---- identity --------------------------------------------------------
 
   test "the profile shows every section" do
@@ -106,14 +128,69 @@ class ProfileTest < ActionDispatch::IntegrationTest
   # A dev checkout has neither of the files under storage/updater, so About is
   # the edition and the version, and no date: there is no moment to name. The
   # sentences it used to carry about quiet updates were too long for what they
-  # said (a maintainer decision).
+  # said (a maintainer decision). The test environment is not production, which
+  # is what makes this a Dev copy and not a Stable one.
   test "with no updater files, About is the edition and the version" do
     get profile_path
 
     lines = css_select(".meta").map { it.text.squish }
     assert_includes lines, "Dev version #{Diaberry::VERSION}"
-    assert_not lines.any? { it.start_with?("Last updated on") }
+    assert_not lines.any? { it.start_with?("Updated") }
+    assert_not lines.any? { it.match?(/\A(Last )?[Cc]hecked/) }
     assert_not lines.any? { it.include?("Diaberry #{Diaberry::VERSION}.") }
+  end
+
+  # SPEC §8.8 item 7. The three lines of an install something reports to, in
+  # order. The status is built here and handed to the page: the files it would
+  # read are the real storage/updater's, which a test must not write.
+  test "a reporting install shows the edition, the update and the check, in that order" do
+    about_status(checked_at: "2026-08-21T04:12:00Z") do
+      get profile_path
+
+      assert_equal [ "Stable version #{Diaberry::VERSION}", "Updated 14 August 2026, 9:30 am",
+                     "Checked this morning" ], about_lines
+    end
+  end
+
+  test "a check that has gone quiet says when, as a fact" do
+    about_status(checked_at: "2026-08-14T04:12:00Z") do
+      get profile_path
+
+      assert_equal [ "Stable version #{Diaberry::VERSION}", "Updated 14 August 2026, 9:30 am",
+                     "Last checked on 14 August" ], about_lines
+    end
+  end
+
+  test "a failed run is the failure sentence, with no Checked line next to it" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", result: "update_failed", channel: "edge") do
+      get profile_path
+
+      assert_equal [ "Edge version #{Diaberry::VERSION}", "Updated 14 August 2026, 9:30 am",
+                     "This morning's update didn't go through. You're still on #{Diaberry::VERSION} " \
+                     "and your data is safe. It tries again tonight. Details: docker logs diaberry" ], about_lines
+      assert_not css_select(".meta").any? { it.text.squish.match?(/\A(Last )?[Cc]hecked/) }
+      assert_no_match(/[—–]/, about_lines.last, "no dash in the failure sentence")
+    end
+  end
+
+  # A container started by hand: production, so Stable, and the date the image
+  # stamped. No updater has reported, so there is no third line, and that is
+  # the tell (docs/guide/operating.md).
+  test "a production copy nothing reports to is Stable, with a date and no check" do
+    about_status(checked_at: nil, result: nil, channel: nil) do
+      get profile_path
+
+      assert_equal [ "Stable version #{Diaberry::VERSION}", "Updated 14 August 2026, 9:30 am" ], about_lines
+    end
+  end
+
+  test "the issue form is told the edition About prints for a production copy" do
+    about_status(checked_at: nil, result: nil, channel: nil) do
+      get profile_path
+
+      form = Rack::Utils.parse_query(URI.parse(css_select(".about-links a").last["href"]).query)
+      assert_equal "Stable version #{Diaberry::VERSION}", form["version"]
+    end
   end
 
   # SPEC §8.8 item 7: the two links out of the app. Plain text, a new tab, and

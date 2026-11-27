@@ -17,7 +17,7 @@ if [ -d /rails/storage ]; then
 fi
 
 # The first time this version runs on this volume, note the moment — it is
-# what Profile → About's "Last updated on" reads (SPEC §8.8 item 7). The image
+# what Profile → About's "Updated" line reads (SPEC §8.8 item 7). The image
 # stamps it rather than the host updater, so a bare `docker run` and an install
 # whose updater predates the file both get one. A rollback stamps too: the app
 # changed. Never let this stop the app from booting either.

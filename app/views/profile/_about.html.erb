@@ -1,6 +1,8 @@
-<%# Which edition this is, and when it last changed — read from the two files
-    under storage/updater, never from a request (SPEC §8.8, §13.4). Two short
-    lines, kept short on purpose, and a third only when an update failed.
+<%# Which edition this is, when it last changed and when it was last checked —
+    read from the two files under storage/updater, never from a request (SPEC
+    §8.8, §13.4). Three short lines, kept short on purpose: no "Checked" line
+    means nothing reports to this copy, and after a failed run the failure
+    sentence takes its place.
 
     Under them, the only two links in the app that lead out of it: the docs and
     the issue form (SPEC §8.8 item 7). Plain text links with no icon and no
@@ -15,6 +17,9 @@
     <span class="meta"><%= status.edition %> <%= Diaberry::VERSION %></span>
     <% if status.updated_line %>
       <span class="meta"><%= status.updated_line %></span>
+    <% end %>
+    <% if status.checked_line %>
+      <span class="meta"><%= status.checked_line %></span>
     <% end %>
     <% if status.failure_line %>
       <span class="meta"><%= status.failure_line %></span>

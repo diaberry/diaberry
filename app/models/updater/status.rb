@@ -1,8 +1,9 @@
-# What edition this is and when it last changed, read from the two files under
-# storage/updater — never from a request: the app checks nothing over the
-# network (SPEC §8.8 item 7, §13.4).
+# What edition this is, when it last changed and when it was last checked, read
+# from the two files under storage/updater — never from a request: the app
+# checks nothing over the network (SPEC §8.8 item 7, §13.4).
 #
-# status.json is the host-side updater's, written from outside after every run:
+# status.json is the host-side updater's, written from outside after every run
+# (and once by the installer, so a new install has one from its first minute):
 #
 #   { "checked_at": iso8601, "running_version": "0.3.1", "channel": "stable" | "edge",
 #     "result": "up_to_date" | "updated_from" | "update_failed",
@@ -14,9 +15,23 @@
 #   { "version": "2.0.1", "at": iso8601 }
 #
 # The image cannot know its channel — :stable is byte-for-byte the :edge that
-# proved itself — so only the updater can say which one it follows. A missing
-# or garbled file is not an error: with no updater at all this is a dev copy,
-# and with no installed marker there is simply no date to show.
+# proved itself — so only the updater can say which one it follows. Without
+# it, the answer depends on where this copy runs: in production (every image
+# the project ships) it is a Stable one, because that is what an install
+# nobody has switched is; anywhere else (a checkout, the test suite) it is a
+# Dev one. A missing or garbled file is not an error, and with no installed
+# marker there is simply no date to show.
+#
+# About has three lines when something is reporting to this copy:
+#
+#   Stable version 3.0.4
+#   Updated 20 November 2026, 2:27 pm
+#   Checked last night
+#
+# The third is the updater's own checked_at, not the date of the last new
+# version, so a month without a release still reads as a working install. A
+# copy no updater has ever written for has no third line, and that absence
+# is the tell (docs/guide/operating.md).
 module Updater
   class Status
     FILE = "updater/status.json".freeze
@@ -25,15 +40,20 @@ module Updater
     # result from a future version — means no updater has ever run here.
     RESULTS = %w[up_to_date updated_from update_failed].freeze
     # The two channels the updater follows (SPEC §13.4), and the label for a
-    # copy nothing updates: a checkout, or an image run by hand.
+    # copy that is not in production: a checkout, a local server, the tests.
     EDITIONS = { "stable" => "Stable version", "edge" => "Edge version" }.freeze
     DEV = "Dev version".freeze
+    # The updater runs nightly, so a check older than this means it has not
+    # run for a few nights. The third line then says when, as a fact and not
+    # an alarm: "Last checked on 22 November".
+    STALE_AFTER = 3.days
 
-    def self.read(root: Rails.root.join("storage"))
+    def self.read(root: Rails.root.join("storage"), production: Rails.env.production?)
       status = parse(root.join(FILE))
       installed = parse(root.join(INSTALLED_FILE))
       new(result: status["result"], detail: status["detail"], channel: status["channel"],
-          checked_at: time(status["checked_at"]), updated_at: time(installed["at"]))
+          checked_at: time(status["checked_at"]), updated_at: time(installed["at"]),
+          production: production)
     end
 
     def self.parse(path)
@@ -51,61 +71,83 @@ module Updater
 
     attr_reader :updated_at
 
-    def initialize(result:, detail:, channel:, checked_at:, updated_at:)
+    def initialize(result:, detail:, channel:, checked_at:, updated_at:, production: Rails.env.production?)
       @result = result
       @detail = detail
       @channel = channel
       @checked_at = checked_at
       @updated_at = updated_at
+      @production = production
     end
 
-    # Whether the host-side updater has ever written here. Without it there is
-    # no channel to speak of, so the copy is a dev one.
+    # Whether the host-side updater has ever written here.
     def updater? = RESULTS.include?(@result)
 
     # "Stable version", "Edge version" or "Dev version" — the first line of
-    # About, ahead of the version number. An updater older than the channel
-    # field writes none, and it followed stable: that was the only default.
+    # About, ahead of the version number. Dev is for a copy that is not in
+    # production and has no updater: a developer's own. A production copy
+    # nothing has reported to (a container started by hand) is Stable, and so
+    # is one whose status file names no channel or one this version does not
+    # know.
     def edition
-      return DEV unless updater?
+      return DEV unless updater? || @production
 
       EDITIONS.fetch(@channel) { EDITIONS["stable"] }
     end
 
-    # The second line, in the user's own clock: "Last updated on 1 January
-    # 2026, 13:20". Nil when no version has ever been stamped on this volume.
+    # The second line, in the user's own clock: "Updated 1 January 2026,
+    # 13:20". Nil when no version has ever been stamped on this volume.
     def updated_line
       return if @updated_at.nil?
 
       local = @updated_at.in_time_zone(Current.zones.zone_at(Time.current))
-      "Last updated on #{local.strftime('%-d %B %Y')}, " \
+      "Updated #{local.strftime('%-d %B %Y')}, " \
         "#{Clock.time(local.hour * 60 + local.min)}"
     end
 
+    # The third line: "Checked last night", or "Last checked on 22 November"
+    # once the updater has not been heard from for STALE_AFTER. Nil when
+    # nothing reports to this copy, when the time is unreadable, and after a
+    # failed run, whose own sentence already says when. A time in the future
+    # (a clock that ran ahead) is not stale.
+    def checked_line
+      return unless updater? && @checked_at && @result != "update_failed"
+
+      stale = Time.current - @checked_at > STALE_AFTER
+      "#{stale ? 'Last checked' : 'Checked'} #{when_words.first}"
+    end
+
     # The one thing the updater can say that the user has to hear. Every other
-    # outcome is already told by the two lines above (decided: the
-    # sentences about quiet updates were too long for what they said).
+    # outcome is already told by the lines above. It says what is true and
+    # what is not at stake: the old version is still running, and the data is
+    # safe (not "untouched" — the new version's migrations may have run before
+    # its health check failed, and the old one was put back without restoring
+    # the snapshot, which is kept).
     def failure_line
       return unless @result == "update_failed"
 
-      "An update failed #{when_phrase} — it will retry tonight. Details: docker logs diaberry"
+      "#{when_words.last} didn't go through. You're still on #{Diaberry::VERSION} " \
+        "and your data is safe. It tries again tonight. Details: docker logs diaberry"
     end
 
     private
 
-    # The voice of the About line, not a timestamp: "this morning",
-    # "last night", "on 12 August".
-    def when_phrase
-      return "recently" if @checked_at.nil?
+    # Where checked_at falls on the user's own calendar, said two ways from one
+    # decision: the phrase that follows "Checked" ("this morning", "last
+    # night", "on 12 August"), and the subject of the failure sentence. A
+    # missing time has no phrase, only the subject.
+    def when_words
+      return [ nil, "The latest update" ] if @checked_at.nil?
 
       local = @checked_at.in_time_zone(Current.zones.zone_at(@checked_at))
       date = local.to_date
       if date == Current.today
-        local.hour < 12 ? "this morning" : "today"
+        local.hour < 12 ? [ "this morning", "This morning's update" ] : [ "today", "Today's update" ]
       elsif date == Current.today - 1
-        "last night"
+        [ "last night", "Last night's update" ]
       else
-        "on #{date.strftime('%-d %B')}"
+        on = "on #{date.strftime('%-d %B')}"
+        [ on, "The update #{on}" ]
       end
     end
   end
