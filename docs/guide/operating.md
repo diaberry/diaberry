@@ -9,9 +9,11 @@ pulls the release channel, and on a new version takes a consistent
 pre-update snapshot **first** (no snapshot, no update), then swaps the
 container, waits for it to answer, and puts the old version back by
 itself if the new one does not. You do nothing, and Profile → About
-says which channel you are on and when the app last changed, read from
-two local files. The app itself never checks anything over the network.
-If an update fails it says so there too, and that it will retry tonight.
+says which channel you are on, when the app last changed and when it was
+last checked, read from two local files. The app itself never checks
+anything over the network. If an update fails it says so there too: that
+the update didn't go through, that you are still on the version you
+had, that your data is safe, and that it tries again tonight.
 
 The five `diaberry-*` commands below are kept current by the same run. They
 live on the machine rather than in the app, and an updater that predates a
@@ -45,8 +47,12 @@ deploy script of your own, skips all three: no `diaberry-*` commands, no
 daily timer, and nothing writing the status file the app reads. It runs,
 it serves, it updates when you remember to. Nothing warns you, and
 Profile → About goes on reporting whatever the last thing to write that
-file said (which, if nothing ever did, is a version and a channel that
-were true once).
+file said, or, if nothing ever did, Stable, because that is the default
+and not because anything checked. The tell is the third line: a copy
+that something reports to has a "Checked" line under the version and the
+date, and one with no "Checked" line has nothing reporting to it. A
+"Last checked on" with a date more than three days back means the same
+thing a little later: the daily timer is off, or has stopped firing.
 
 **Run the installed `diaberry-update`, never a copy in a checkout.** The
 helpers keep themselves current out of the image, and they can only do

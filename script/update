@@ -22,6 +22,9 @@
 #   diaberry-update --off        stop the daily timer (--on undoes it)
 #   diaberry-update --rollback   put yesterday's version and data back
 #   diaberry-update --channel    show the channel; add stable|edge to change
+#   diaberry-update --record     note this install is current as of now: no pull,
+#                                no restart (the installer's one call, so About
+#                                is right from the first minute)
 set -euo pipefail
 
 CONTAINER=diaberry
@@ -173,6 +176,16 @@ refresh_helpers() {
 
   [ -n "$refreshed" ] && echo "  Helper scripts brought up to date:$refreshed"
   return 0
+}
+
+# Say that this install is current as of now, without checking anything. The
+# installer calls it once, right after pulling and starting the image: Profile
+# → About reads the channel and the last check from status.json, and only a run
+# writes that file, so without this a new install would say nothing until the
+# first night (or, with the timer off, ever). It is not a run: no pull, no
+# restart, no helper refresh, and nothing to do when no container is up.
+cmd_record() {
+  write_status "up_to_date" ""
 }
 
 # A quiet no-op day still keeps "updated from X" on show for three days
@@ -364,6 +377,7 @@ case "${1:-}" in
   --off)       timer_cmd off; echo "Automatic updates are off. diaberry-update --on undoes this." ;;
   --on)        timer_cmd on; echo "Automatic updates are on: daily, quietly." ;;
   --rollback)  cmd_rollback ;;
+  --record)    cmd_record ;;
   --channel)
     if [ -n "${2:-}" ]; then
       case "$2" in
@@ -379,7 +393,7 @@ case "${1:-}" in
     fi
     ;;
   *)
-    echo "Usage: diaberry-update [--status|--on|--off|--rollback|--channel [stable|edge]]" >&2
+    echo "Usage: diaberry-update [--status|--on|--off|--rollback|--record|--channel [stable|edge]]" >&2
     exit 1
     ;;
 esac

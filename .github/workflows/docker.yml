@@ -103,6 +103,10 @@ jobs:
       - name: The setup link is in the log, as promised
         run: docker logs diaberry 2>&1 | grep -q "/setup/"
 
+      - name: The installer left the first status behind
+        run: |
+          docker exec diaberry cat storage/updater/status.json | grep -q '"channel":"edge"'
+
       - name: The updater sees an already-current install
         run: sudo DOCKER_CONFIG="$HOME/.docker" diaberry-update | grep -q "already current"
 

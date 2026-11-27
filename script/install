@@ -930,6 +930,14 @@ UNIT
   fi
 }
 
+# About reads the channel and the last check from status.json, and only the
+# updater writes it, so without this a new install would show no "Checked" line
+# and an edge one would say Stable until the first night, or for ever with
+# --no-auto-update (SPEC §13.4). Silent, and never fails the install.
+record_first_check() {
+  "$BIN_DIR/diaberry-update" --record >/dev/null 2>&1 || true
+}
+
 finish() {
   step "printing the setup link" "the app would not mint a setup link"
   link="$(setup_link || true)"
@@ -1006,4 +1014,5 @@ pull_image
 start_app
 serve_tailnet
 install_timers
+record_first_check
 finish
