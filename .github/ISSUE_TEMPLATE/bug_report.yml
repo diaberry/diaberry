@@ -1,0 +1,34 @@
+# The form behind Profile → About → Report a problem (SPEC §8.8 item 7).
+#
+# A field's `id` is the name of its query parameter: the app opens this form
+# with `version` and `screen` filled in (`Help.report_url`), and the 500 page
+# opens it with nothing. Renaming an id here empties that field for everyone
+# who arrives from the app. No `labels:` on purpose: a label that does not
+# exist in the repository can make GitHub refuse the whole form.
+name: Report a problem
+description: Something in Diaberry does not work as it should.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is a bug tracker, not a help desk.** Issues are public: never paste readings, screenshots of your data or your server's address.
+
+        Security problem? Don't post it here: [report it privately](https://github.com/diaberry/diaberry/security/advisories/new). Questions? [Read the docs](https://diaberry.org/docs).
+  - type: input
+    id: version
+    attributes:
+      label: Diaberry version
+  - type: input
+    id: screen
+    attributes:
+      label: Screen
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?

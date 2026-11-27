@@ -1,0 +1,11 @@
+# Blank issues stay on: the Therapy notice (SPEC §8.11.9) sends people to the
+# plain issues list to say what is missing from the settings sheet, and a
+# chooser that only offers the bug form would be the wrong place for that.
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/diaberry/diaberry/security/advisories/new
+    about: Security problems never go in a public issue.
+  - name: Read the docs
+    url: https://diaberry.org/docs
+    about: Installing, connecting, sharing, backups and updating, written down.

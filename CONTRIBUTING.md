@@ -6,6 +6,12 @@ For anything larger than a small fix, please **open an issue first** and say wha
 
 Security problems do **not** go in issues or pull requests: see [SECURITY.md](SECURITY.md).
 
+## Reporting a problem
+
+Found a bug? In the app, **Profile → About → Report a problem** opens the bug form with the version already filled in; on GitHub, choose *New issue* and then *Report a problem*. The form is for bugs. How-to questions are what the [docs](https://diaberry.org/docs) are for, and nobody is on call: Diaberry is maintained by one person, and issues are read on a best-effort basis.
+
+Issues are public. Never paste readings, screenshots of your data, or your server's address into one. A security problem stays private; see [SECURITY.md](SECURITY.md).
+
 ## Setting up
 
 You need Ruby 3.4 (see `.ruby-version`; mise or rbenv both work), SQLite, and, for the browser tests, Google Chrome. libvips is needed for the profile photo features; without it a few tests skip.

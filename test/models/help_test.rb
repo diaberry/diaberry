@@ -55,6 +55,21 @@ class HelpTest < ActiveSupport::TestCase
     assert_no_match(/ |#/, url)
   end
 
+  # GitHub reads a field's id as the name of its query parameter, so the form is
+  # half of this contract. It cannot be opened from here, but the half that is
+  # in this repository can be held to it (.github/ISSUE_TEMPLATE/bug_report.yml).
+  test "the issue form has a field for every parameter it is prefilled with" do
+    form = YAML.load_file(Rails.root.join(".github/ISSUE_TEMPLATE", Help::REPORT_TEMPLATE))
+    ids = form["body"].filter_map { it["id"] }
+
+    assert_equal "Report a problem", form["name"]
+    assert_includes ids, "version"
+    assert_includes ids, "screen"
+    assert_not form.key?("labels"), "a label the repository lacks can make GitHub refuse the form"
+    assert_equal({ "blank_issues_enabled" => true },
+                 YAML.load_file(Rails.root.join(".github/ISSUE_TEMPLATE/config.yml")).slice("blank_issues_enabled"))
+  end
+
   test "nothing in either address names this instance" do
     host = URI.parse(Diaberry.origin).host
 
