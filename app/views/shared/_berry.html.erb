@@ -7,8 +7,12 @@
     finished ring to snap back from. SVG's own `<animate>` cannot do that: see
     the controller. A CSS transition is no use either, because every step is a
     new document and there is nothing to transition from. %>
+<%# `setup` is the setup screen's: the berry there has one thing to do, once, when
+    the Diary is ready (a pop, a ring that spreads out, a turn of the star;
+    `setup_controller.js` adds `is-celebrating`). It needs a halo to spread, and
+    room outside its box to do it in. %>
 <% circumference = (2 * Math::PI * 27).round(1) %>
-<span class="berry-mark" title="Diaberry">
+<span class="<%= class_names("berry-mark", "berry-mark--setup" => local_assigns[:setup]) %>" title="Diaberry">
   <% if ring %>
     <svg width="<%= size %>" height="<%= size %>" viewBox="0 0 76 76" fill="none"
          role="img" aria-label="Diaberry" class="berry-ring">
@@ -20,6 +24,10 @@
             class="berry-star"/>
       <circle cx="38" cy="38" r="27" fill="none" stroke="var(--warm-200)" stroke-width="3"
               class="berry-ring-circle"/>
+      <% if local_assigns[:setup] %>
+        <circle cx="38" cy="38" r="27" fill="none" stroke="var(--green-500)" stroke-width="2"
+                opacity="0" class="berry-halo"/>
+      <% end %>
       <% travelled = local_assigns[:from_ring] %>
       <circle cx="38" cy="38" r="27" fill="none" stroke="var(--green-500)" stroke-width="3"
               stroke-linecap="round" transform="rotate(-90 38 38)"

@@ -2,8 +2,8 @@ module ApplicationHelper
   # The berry: a green disc with a paper-coloured star.
   # `from_ring` makes the progress ring travel from the step before rather than
   # appearing at its new length.
-  def berry_mark(size = 38, ring: nil, from_ring: nil)
-    render "shared/berry", size: size, ring: ring, from_ring: from_ring
+  def berry_mark(size = 38, ring: nil, from_ring: nil, setup: false)
+    render "shared/berry", size: size, ring: ring, from_ring: from_ring, setup: setup
   end
 
   def avatar_for(user, size: 34, decorative: false)

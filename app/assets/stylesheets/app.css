@@ -1735,6 +1735,19 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 @keyframes setup-dot{0%,100%{opacity:.25}40%{opacity:.9}}
 @media (prefers-reduced-motion:reduce){.setup__dots i{opacity:.7}}
 
+/* The berry's one moment, when the Diary is ready: a pop, a ring that spreads
+   out and fades, and a turn of the star. Once, and only for this screen; with
+   less motion asked for the controller never adds the class. */
+.berry-mark--setup svg{overflow:visible}
+.berry-mark--setup .berry-star{transform-box:fill-box;transform-origin:center}
+.berry-mark--setup .berry-halo{transform-box:view-box;transform-origin:38px 38px}
+.berry-mark--setup.is-celebrating svg{animation:berry-pop 1s var(--ease-out)}
+.berry-mark--setup.is-celebrating .berry-star{animation:berry-star-turn 1s var(--ease-out)}
+.berry-mark--setup.is-celebrating .berry-halo{animation:berry-halo 1.4s ease-out both}
+@keyframes berry-pop{0%{transform:scale(1) rotate(0)}22%{transform:scale(1.22) rotate(-8deg)}42%{transform:scale(.94) rotate(6deg)}62%{transform:scale(1.08) rotate(-3deg)}82%{transform:scale(.99) rotate(1deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes berry-halo{0%{opacity:.5;transform:scale(1)}100%{opacity:0;transform:scale(1.9)}}
+@keyframes berry-star-turn{0%{transform:rotate(0) scale(1)}35%{transform:rotate(24deg) scale(1.16)}70%{transform:rotate(-8deg) scale(.96)}100%{transform:rotate(0) scale(1)}}
+
 .setup__foot{display:flex;flex-direction:column;align-items:center}
 .setup__foot .row{justify-content:center}
 .setup__foot .choice-form{width:auto}

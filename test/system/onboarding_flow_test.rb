@@ -248,8 +248,11 @@ class OnboardingFlowTest < ApplicationSystemTestCase
       assert_current_path onboarding_path(step: "setup")
 
       # Nothing to fetch, so the backfill finishes and the door opens itself.
+      # Then the days appear one by one and the berry has its moment: a poll,
+      # fourteen days at 160 ms, a pause and the walk in come to about ten
+      # seconds, and none of them is shortened for a test.
       perform_enqueued_jobs
-      assert_current_path root_path, wait: 15
+      assert_current_path root_path, wait: 25
 
       user = User.sole_user
       assert_predicate user, :sidecar?

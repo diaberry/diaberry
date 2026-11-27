@@ -12,11 +12,15 @@
   <meta name="turbo-refresh-scroll" content="preserve">
 <% end %>
 <div class="<%= class_names("onboard", "onboard--welcome" => @step == "welcome", "onboard--setup" => @step == "setup") %>">
-  <div class="onboard__inner">
+  <%# On the setup step the screen is choreographed from outside its frame, where
+      the berry is too (`setup_controller.js`, SPEC §8.1). %>
+  <div class="onboard__inner"
+       <% if @step == "setup" %>data-controller="setup" data-setup-diary-url-value="<%= root_path %>"<% end %>>
     <% unless @step == "welcome" %>
       <%= berry_mark(76, ring: @state.progress(@step),
             from_ring: (@state.progress(@arrived_from) if @arrived_from.present? &&
-                                                          @arrived_from != @step)) %>
+                                                          @arrived_from != @step),
+            setup: @step == "setup") %>
     <% end %>
 
     <div class="onboard__card <%= "onboard__card--plain" if %w[welcome intro].include?(@step) %>">

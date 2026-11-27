@@ -47,10 +47,9 @@
       <% grid.leading.times do %><div class="setup-tile setup-tile--filler"></div><% end %>
 
       <% grid.tiles.each do |tile| %>
-        <%# Until the browser takes over the reveal (Phase 3), every day with
-            something to say is simply shown. %>
-        <div class="<%= class_names("setup-tile", "setup-tile--today" => tile.today?,
-                                    "is-in" => %i[filled empty].include?(tile.state)) %>"
+        <%# Drawn as it is true and never as it is shown: the browser decides when
+            a day lands (`is-in`, `setup_controller.js`). %>
+        <div class="<%= class_names("setup-tile", "setup-tile--today" => tile.today?) %>"
              data-day="<%= tile.date.iso8601 %>" data-state="<%= tile.state %>">
           <span class="setup-tile__date"><%= tile.label %></span>
 
@@ -98,12 +97,10 @@
       </div>
     <% end %>
 
-    <%# Terminal: the door is open, so walk through it rather than waiting for
-        another poll. %>
+    <%# Terminal: the door is open. The poll stops, and the browser walks in once
+        the last day has landed and the berry has had its moment. %>
     <% if outcome.enter? %>
       <span data-poll-stop hidden></span>
-      <div data-controller="poll" data-poll-interval-value="900"
-           data-poll-url-value="<%= root_path %>"></div>
     <% end %>
   </div>
 </turbo-frame>
