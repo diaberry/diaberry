@@ -126,3 +126,26 @@ too. Your data, your encryption secret and the downloaded image are
 kept unless you type `delete-my-data`, so a reinstall finds you exactly
 as you were. Unattended, `diaberry-uninstall --purge-data --yes`
 deletes everything without questions.
+
+## Reporting a problem
+
+If something in Diaberry is broken, **Profile → About → Report a problem** opens
+the bug form on GitHub with the version already filled in. The "Something went
+wrong" page carries the same link, and so does a save on Profile that the server
+answered with an error. Diaberry never opens it itself: your browser does, only
+when you click.
+
+- **It is a public bug tracker.** Anyone can read what you post, and it is kept
+  by one person who reads it when they can. Nobody is on call and nothing is
+  promised in return: it is for telling the project that something is broken, not
+  for getting an answer. These pages are written down so that you can look
+  things up yourself.
+- **Say what happened and what you expected.** Which screen, what you pressed,
+  and what you saw instead. The version is the first line of Profile → About,
+  and `docker logs diaberry` has the server's side of it if you are comfortable
+  reading that.
+- **Never paste your data.** No readings, no screenshots of your diary, reports
+  or Therapy sheet, no notes, and not your server's address. If a picture is the
+  only way to show it, redraw it or crop it down to the one control.
+- **A security problem is not a public issue.** Report it privately, as
+  [SECURITY.md](../../SECURITY.md) describes.

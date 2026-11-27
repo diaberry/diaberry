@@ -82,6 +82,15 @@ for.
 reporting. The only outbound requests Diaberry ever makes are to the Nightscout
 address you gave it.
 
+Two links in Profile → About lead out, to the docs and to the issue form on
+GitHub. Diaberry never requests them: your browser does, only if you click one,
+in a new tab, and it does not tell the other site where your server is (the
+links carry `noopener noreferrer`). The issue form is opened with two things
+filled in, the version Profile → About shows and the word *Profile*, and nothing
+else. The "Something went wrong" page and a save on Profile that the server
+answered with an error carry the same second link, so that a problem can be
+reported from where it happened.
+
 ## Why not end-to-end encryption
 
 Diaberry does not offer E2EE, and could not without becoming a different

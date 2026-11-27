@@ -167,8 +167,10 @@ not say, is in [What Diaberry shows you, in detail](docs/guide/features.md).
 
 Your diabetes data is some of the most personal data there is. Diaberry runs on a
 server you control, and nothing leaves it: no analytics, no tracking, no
-telemetry. You sign in with a passkey, the way you unlock your phone, so there is
-no password to steal or reuse.
+telemetry. (Profile → About has two links that lead out, to the docs and to the
+bug form; your browser follows one only if you click it, and Diaberry never
+requests either.) You sign in with a passkey, the way you unlock your phone, so
+there is no password to steal or reuse.
 
 ## Works with the loop you already use
 
@@ -411,7 +413,10 @@ More: [Updating and everyday operation](docs/guide/operating.md).
   a passkey and deleting your account ask for your passkey again.
 - **Nothing is sent anywhere.** No analytics, no CDNs, no telemetry, no error
   reporting. The only outbound requests Diaberry makes are to the Nightscout
-  address you gave it.
+  address you gave it. Two links in Profile → About lead out, to the docs and to
+  the issue form on GitHub; Diaberry never requests them, your browser does only
+  if you click one, in a new tab, without telling the other site where your
+  server is.
 
 **The honest limit.** To work out your time in range, your patterns and your
 reports, the server has to read your numbers, and the key that unlocks the
