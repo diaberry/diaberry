@@ -164,34 +164,35 @@ class OnboardingFlowTest < ApplicationSystemTestCase
     copy
   end
 
-  test "the gradient moves, and every part of it is covered by the reduced-motion rule" do
+  test "a day that is still to come breathes, and the berry is not inside the frame" do
     with_virtual_authenticator do
       onboard_in_browser
 
-      assert_selector ".setup-field"
-      moving = page.evaluate_script(<<~JS)
-        Array.from(document.querySelectorAll(".setup-field__layer--soft .gt"))
-             .filter((el) => getComputedStyle(el).animationName !== "none").length
+      # A Trio with nothing to import: this week, and today waiting for its
+      # first reading.
+      assert_selector ".setup[data-setup-pulse=true] .setup-tile[data-state=waiting]"
+      breathing = page.evaluate_script(<<~JS)
+        getComputedStyle(document.querySelector(".setup-tile[data-state=waiting]")).animationName
       JS
-      assert_equal 28, moving
-      assert_no_selector ".setup-field .berry-mark"
+      assert_equal "setup-breathe", breathing
+      assert_no_selector "#setup-progress .berry-mark"
     end
   end
 
-  # The frame reloads itself every three seconds, and a reload used to replace
-  # the field: every blob went back to its first keyframe and the gradient
-  # visibly started over (user report: "repeats from the beginning which looks like
-  # something broken"). Morphing keeps the nodes, so the blob a person was
-  # watching is the same blob, however far along, after the poll has been round.
-  test "a poll does not restart the gradient" do
+  # The frame reloads itself every three seconds. A reload that replaced the
+  # grid would send every day back to the start of its breath, three seconds
+  # in, which looks like something broken. Morphing keeps the nodes, so the day
+  # a person was watching is the same day, however far along, after the poll
+  # has been round.
+  test "a poll does not restart the breathing" do
     with_virtual_authenticator do
       onboard_in_browser
 
       # `complete` lands after the frame's own first load, which replaces
-      # rather than morphs; the blob to watch is the one after that.
+      # rather than morphs; the day to watch is the one after that.
       assert_selector "turbo-frame#setup-progress[refresh=morph][complete]"
       page.execute_script(<<~JS)
-        window.__blob = document.querySelector(".setup-field__layer--soft .gt")
+        window.__day = document.querySelector(".setup-tile[data-state=waiting]")
         window.__reloads = 0
         document.addEventListener("turbo:frame-render", () => { window.__reloads += 1 })
       JS
@@ -199,12 +200,12 @@ class OnboardingFlowTest < ApplicationSystemTestCase
       sleep 4
 
       assert_operator page.evaluate_script("window.__reloads"), :>=, 1, "the frame never reloaded"
-      assert page.evaluate_script("document.querySelector('.setup-field__layer--soft .gt') === window.__blob"),
-             "the reload replaced the field instead of morphing it"
+      assert page.evaluate_script("document.querySelector('.setup-tile[data-state=waiting]') === window.__day"),
+             "the reload replaced the grid instead of morphing it"
       running = page.evaluate_script(<<~JS)
-        window.__blob.getAnimations().some((a) => a.playState === "running" && a.currentTime > 3500)
+        window.__day.getAnimations().some((a) => a.playState === "running" && a.currentTime > 3500)
       JS
-      assert running, "the blob's animation was restarted by the reload"
+      assert running, "the day's breath was restarted by the reload"
     end
   end
 
@@ -215,8 +216,8 @@ class OnboardingFlowTest < ApplicationSystemTestCase
       onboard_in_browser
 
       assert_text "Still waiting on Trio."
-      assert_selector ".setup-field"
-      assert_no_selector ".setup__bar", visible: :all
+      assert_selector ".setup__grid", visible: :all
+      assert_no_selector "progress, [role=progressbar]", visible: :all
 
       user = User.sole_user
       assert_predicate user, :default_mode?
@@ -243,7 +244,7 @@ class OnboardingFlowTest < ApplicationSystemTestCase
       # The door stays shut while the import is queued and unheard-from: it
       # used to open on exactly this state, which is how this test passed
       # without the job ever running.
-      assert_selector "h1", text: "Doing a little magic in the background."
+      assert_selector "h1", text: "Setting up your Diaberry"
       assert_current_path onboarding_path(step: "setup")
 
       # Nothing to fetch, so the backfill finishes and the door opens itself.

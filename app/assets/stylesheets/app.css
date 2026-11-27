@@ -1630,81 +1630,143 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .selflink__pane[data-pane="qr"] .meta{max-width:44ch}
 .selflink__pane[data-pane="link"]{align-items:flex-start}
 
-/* The setup screen's gradient field. Two blurred layers of soft circles,
-   transcribed one rule per circle: the blur, the layer count
-   and the saturation are load-bearing, and a paraphrase of them is a
-   different picture (SPEC §8.1). */
-.setup-field{position:relative;min-height:420px;border-radius:var(--radius-card);
-  overflow:hidden;display:flex;flex-direction:column;align-items:center;
-  justify-content:center;gap:24px;padding:32px 28px;text-align:center}
-/* The frame morphs on reload, so a stall arrives as a class change on nodes
-   that stay put — and the field can fade to grey rather than cut to it. */
-.setup-field__layer{position:absolute;z-index:0;display:block;
-  transition:filter .9s var(--ease-out),opacity .9s var(--ease-out)}
-.setup-field__layer--soft{inset:-20%;filter:blur(34px) saturate(1.75) contrast(1.12)}
-.setup-field__layer--hot{inset:-10%;filter:blur(17px) saturate(1.5);opacity:.9}
-.setup-field .gt{position:absolute;border-radius:999px;display:block;
-  animation-timing-function:ease-in-out;animation-iteration-count:infinite}
-.setup-field__grain{position:absolute;inset:0;z-index:1;opacity:.14;pointer-events:none}
-.setup-field__vignette{position:absolute;inset:0;z-index:1;pointer-events:none;
-  background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(22,33,92,.28))}
-.setup-field__body{position:relative;z-index:2;display:flex;flex-direction:column;
-  align-items:center;gap:16px}
-/* Desaturated when the screen is reporting a stall rather than progress. */
-.setup-field--muted .setup-field__layer{filter:blur(34px) saturate(.25) contrast(.9);opacity:.5}
+/* The setup screen: the person's own Diary, assembling itself (SPEC §8.1).
 
-.setup-field__layer--soft .gt:nth-child(1){left:-8%;top:-4%;width:70%;height:34%;background:#F4462B;animation-name:gtD1;animation-duration:16s}
-.setup-field__layer--soft .gt:nth-child(2){right:-10%;top:2%;width:62%;height:30%;background:#FF7A2F;animation-name:gtD5;animation-duration:8.84s}
-.setup-field__layer--soft .gt:nth-child(3){left:6%;top:14%;width:34%;height:18%;background:#FBEFDD;animation-name:gtD2;animation-duration:5.46s}
-.setup-field__layer--soft .gt:nth-child(4){left:34%;top:16%;width:30%;height:16%;background:#E0479B;animation-name:gtD4;animation-duration:11.96s}
-.setup-field__layer--soft .gt:nth-child(5){right:2%;top:22%;width:44%;height:22%;background:#F58AA0;animation-name:gtD6;animation-duration:10.4s}
-.setup-field__layer--soft .gt:nth-child(6){left:26%;top:37%;width:22%;height:11%;background:#2E5FD8;animation-name:gtD3;animation-duration:7.54s}
-.setup-field__layer--soft .gt:nth-child(7){left:46%;top:32%;width:20%;height:10%;background:#3FA45B;animation-name:gtD5;animation-duration:6.5s}
-.setup-field__layer--soft .gt:nth-child(8){left:14%;top:52%;width:22%;height:11%;background:#FFC44D;animation-name:gtD2;animation-duration:11.96s}
-.setup-field__layer--soft .gt:nth-child(9){left:36%;top:41%;width:9%;height:4%;background:#16215C;animation-name:gtD7;animation-duration:11.96s}
-.setup-field__layer--soft .gt:nth-child(10){left:2%;top:34%;width:22%;height:12%;background:#FBEFDD;animation-name:gtD1;animation-duration:8.84s}
-.setup-field__layer--soft .gt:nth-child(11){right:8%;top:36%;width:26%;height:13%;background:#F4462B;animation-name:gtD6;animation-duration:5.46s}
-.setup-field__layer--soft .gt:nth-child(12){right:-6%;top:44%;width:50%;height:22%;background:#EF5B3C;animation-name:gtD4;animation-duration:8.84s}
-.setup-field__layer--soft .gt:nth-child(13){left:-6%;top:56%;width:48%;height:22%;background:#FFC44D;animation-name:gtD5;animation-duration:5.46s}
-.setup-field__layer--soft .gt:nth-child(14){right:0%;top:62%;width:54%;height:24%;background:#4FBFD9;animation-name:gtD1;animation-duration:10.4s}
-.setup-field__layer--soft .gt:nth-child(15){left:2%;bottom:6%;width:56%;height:26%;background:#3FA45B;animation-name:gtD2;animation-duration:7.54s}
-.setup-field__layer--soft .gt:nth-child(16){right:-8%;bottom:-6%;width:58%;height:26%;background:#F4462B;animation-name:gtD3;animation-duration:6.5s}
-.setup-field__layer--soft .gt:nth-child(17){left:34%;bottom:16%;width:34%;height:16%;background:#C9C2E8;animation-name:gtD6;animation-duration:11.96s}
-.setup-field__layer--soft .gt:nth-child(18){left:44%;top:6%;width:22%;height:11%;background:#3FA45B;animation-name:gtD4;animation-duration:7.54s}
-.setup-field__layer--soft .gt:nth-child(19){left:8%;top:26%;width:20%;height:10%;background:#4FBFD9;animation-name:gtD7;animation-duration:8.84s}
-.setup-field__layer--soft .gt:nth-child(20){right:14%;top:34%;width:18%;height:9%;background:#FFC44D;animation-name:gtD5;animation-duration:11.96s}
-.setup-field__layer--soft .gt:nth-child(21){left:4%;top:46%;width:24%;height:11%;background:#F58AA0;animation-name:gtD1;animation-duration:5.46s}
-.setup-field__layer--soft .gt:nth-child(22){right:22%;top:54%;width:20%;height:10%;background:#FBEFDD;animation-name:gtD2;animation-duration:10.4s}
-.setup-field__layer--soft .gt:nth-child(23){left:26%;top:66%;width:20%;height:10%;background:#2E5FD8;animation-name:gtD6;animation-duration:6.5s}
-.setup-field__layer--soft .gt:nth-child(24){left:52%;top:70%;width:22%;height:11%;background:#FBEFDD;animation-name:gtD4;animation-duration:5.46s}
-.setup-field__layer--soft .gt:nth-child(25){left:10%;bottom:24%;width:18%;height:9%;background:#FF7A2F;animation-name:gtD3;animation-duration:7.54s}
-.setup-field__layer--soft .gt:nth-child(26){right:6%;bottom:22%;width:22%;height:10%;background:#C9C2E8;animation-name:gtD7;animation-duration:5.46s}
-.setup-field__layer--soft .gt:nth-child(27){left:50%;bottom:2%;width:24%;height:12%;background:#FFC44D;animation-name:gtD1;animation-duration:11.96s}
-.setup-field__layer--soft .gt:nth-child(28){left:2%;top:2%;width:18%;height:9%;background:#F58AA0;animation-name:gtD5;animation-duration:10.4s}
+   Exactly two things move for ever while it loads - the three dots on the title
+   and the one shared breath of the days still to come - and nothing else does.
+   A day that lands only fades in; a sentence that changes only fades in;
+   nothing slides, bounces, spins or draws. The blanket reduced-motion rule
+   below turns every bit of it off, so none of it may be `!important`. */
+.setup{width:100%;display:flex;flex-direction:column;align-items:center;gap:30px}
 
-.setup-field__layer--hot .gt:nth-child(1){left:20%;top:10%;width:16%;height:7%;background:#F4210B;animation-name:gtD3;animation-duration:10.4s}
-.setup-field__layer--hot .gt:nth-child(2){right:8%;top:8%;width:14%;height:7%;background:#E01E00;animation-name:gtD6;animation-duration:8.84s}
-.setup-field__layer--hot .gt:nth-child(3){left:12%;top:38%;width:15%;height:7%;background:#FF5A1F;animation-name:gtD1;animation-duration:11.96s}
-.setup-field__layer--hot .gt:nth-child(4){left:40%;top:45%;width:7%;height:3%;background:#0E1748;animation-name:gtD7;animation-duration:6.5s}
-.setup-field__layer--hot .gt:nth-child(5){right:6%;top:64%;width:11%;height:5%;background:#1D8CE0;animation-name:gtD5;animation-duration:5.46s}
-.setup-field__layer--hot .gt:nth-child(6){left:8%;top:56%;width:12%;height:6%;background:#FFB020;animation-name:gtD1;animation-duration:7.54s}
-.setup-field__layer--hot .gt:nth-child(7){left:16%;bottom:14%;width:16%;height:8%;background:#1E8B45;animation-name:gtD2;animation-duration:7.54s}
-.setup-field__layer--hot .gt:nth-child(8){right:4%;bottom:6%;width:16%;height:8%;background:#F4210B;animation-name:gtD4;animation-duration:8.84s}
-.setup-field__layer--hot .gt:nth-child(9){left:56%;top:24%;width:12%;height:6%;background:#FFB020;animation-name:gtD3;animation-duration:11.96s}
+.setup__grid{width:100%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;user-select:none}
+.setup__weekday{font-size:12px;color:var(--ink-400);padding-left:2px}
 
-@keyframes gtD1{0%{transform:translate(-14%,-10%) scale(1) rotate(0deg)}30%{transform:translate(22%,16%) scale(1.28) rotate(10deg)}65%{transform:translate(6%,-22%) scale(.86) rotate(-8deg)}100%{transform:translate(-14%,-10%) scale(1) rotate(0deg)}}
-@keyframes gtD2{0%{transform:translate(18%,12%) scale(1.12) rotate(0deg)}35%{transform:translate(-24%,-16%) scale(.84) rotate(-14deg)}70%{transform:translate(4%,20%) scale(1.2) rotate(6deg)}100%{transform:translate(18%,12%) scale(1.12) rotate(0deg)}}
-@keyframes gtD3{0%{transform:translate(8%,22%) scale(.9) rotate(0deg)}30%{transform:translate(-18%,-18%) scale(1.3) rotate(9deg)}68%{transform:translate(20%,2%) scale(1) rotate(-10deg)}100%{transform:translate(8%,22%) scale(.9) rotate(0deg)}}
-@keyframes gtD4{0%{transform:translate(-18%,14%) scale(1.08) rotate(0deg)}32%{transform:translate(16%,-22%) scale(.82) rotate(-9deg)}70%{transform:translate(-4%,18%) scale(1.24) rotate(12deg)}100%{transform:translate(-18%,14%) scale(1.08) rotate(0deg)}}
-@keyframes gtD5{0%{transform:translate(14%,-18%) scale(1.15) rotate(0deg)}33%{transform:translate(-22%,10%) scale(.8) rotate(14deg)}66%{transform:translate(6%,24%) scale(1.1) rotate(-6deg)}100%{transform:translate(14%,-18%) scale(1.15) rotate(0deg)}}
-@keyframes gtD6{0%{transform:translate(-20%,16%) scale(.85) rotate(0deg)}33%{transform:translate(18%,-22%) scale(1.3) rotate(-12deg)}66%{transform:translate(-8%,-4%) scale(.95) rotate(8deg)}100%{transform:translate(-20%,16%) scale(.85) rotate(0deg)}}
-@keyframes gtD7{0%{transform:translate(0%,0%) scale(1)}33%{transform:translate(-18%,-12%) scale(1.35)}66%{transform:translate(14%,10%) scale(.8)}100%{transform:translate(0%,0%) scale(1)}}
-/* On the field, so white against the gradient rather than ink on paper. */
-.setup__title{margin:0;font-size:var(--fs-20);color:var(--white);text-wrap:pretty}
-.setup__sub{margin:0;color:rgba(255,255,255,.86);text-wrap:pretty}
-.setup__bar{display:block}
-.setup__foot{margin-top:var(--space-4);align-items:flex-start}
-.setup__note{color:var(--ink-500);text-wrap:pretty}
+/* One day. The grid is the Diary's own fortnight and a tile says what the
+   Diary's tile for that day says, so the two never disagree. */
+.setup-tile{
+  position:relative;display:flex;flex-direction:column;gap:6px;
+  min-height:68px;padding:8px 8px 9px;border:1px solid transparent;
+  border-radius:var(--radius-card);background-color:var(--tint-cool);
+  transition:background-color .5s ease,opacity .9s ease;
+}
+.setup-tile--filler{visibility:hidden}
+.setup-tile__date{
+  align-self:flex-start;font-size:12px;line-height:1.2;color:var(--ink-500);white-space:nowrap;
+  border:1px solid transparent;border-radius:var(--radius-pill);padding:1px 0;
+}
+.setup-tile--today .setup-tile__date{border-color:var(--border-subtle);padding:1px 7px}
+
+/* What is coming and what has come sit in the same place, one over the other,
+   and the one fades into the other. */
+.setup-tile__body{display:grid;margin-top:auto}
+.setup-tile__body > *{grid-area:1/1}
+.setup-tile__ghost{display:flex;flex-direction:column;gap:6px;transition:opacity .3s ease}
+.setup-tile__ghost i{display:block;border-radius:var(--radius-pill);background-color:var(--warm-200)}
+.setup-tile__ghost i:first-child{width:40%;height:9px;margin:1px 0}
+.setup-tile__ghost i:last-child{height:8px}
+.setup-tile__real{
+  display:flex;flex-direction:column;gap:6px;color:var(--ink-400);
+  opacity:0;transition:opacity .45s ease .12s;
+}
+.setup-tile__pct{display:flex;align-items:center;height:11px;font-size:var(--fs-11);line-height:1;white-space:nowrap}
+.setup-tile__pct small{margin-left:2px;font-size:10px;font-weight:var(--fw-regular);color:var(--ink-300)}
+.setup-tile__pct--off{font-weight:var(--fw-semibold)}
+
+/* A day that has not been shown yet - still to come, or come and waiting its
+   turn - rests in the page's own colour. The breath takes it up to exactly the
+   colour a filled day has and never past it, so a day that lands does not
+   change colour: an earlier, deeper blue was refused for exactly that. */
+.setup-tile:is([data-state="waiting"],[data-state="filled"],[data-state="empty"]):not(.is-in){
+  background-color:var(--paper);
+}
+.setup[data-setup-pulse="true"] .setup-tile:is([data-state="waiting"],[data-state="filled"],[data-state="empty"]):not(.is-in){
+  animation:setup-breathe 4.2s cubic-bezier(.37,0,.63,1) infinite;
+}
+.setup[data-setup-pulse="true"] .setup-tile:not(.is-in) .setup-tile__ghost i{
+  animation:setup-breathe-shape 4.2s cubic-bezier(.37,0,.63,1) infinite;
+}
+@keyframes setup-breathe{0%,100%{background-color:var(--paper)}50%{background-color:var(--tint-cool)}}
+@keyframes setup-breathe-shape{0%,100%{background-color:var(--warm-200)}50%{background-color:var(--skeleton-peak)}}
+
+/* Nothing is moving: stop breathing and go quiet. Never pulse over a stall. */
+.setup[data-setup-stalled="true"] .setup-tile:is([data-state="waiting"],[data-state="filled"],[data-state="empty"]):not(.is-in){
+  opacity:.45;
+}
+
+/* Landed: the placeholders fade out and the day fades in. No scale, no slide,
+   no bar drawing. The end of the keyframes is left out so a day that rests at
+   a lower opacity keeps it. */
+.setup-tile.is-in{animation:setup-land .7s ease}
+@keyframes setup-land{from{opacity:.55}}
+.setup-tile.is-in .setup-tile__ghost{opacity:0}
+.setup-tile.is-in .setup-tile__real{opacity:1}
+
+/* A day with nothing in it, and a day before today in an account nothing is
+   coming for: an outline, quiet, and never breathing. */
+.setup-tile[data-state="out"],
+.setup-tile[data-state="empty"].is-in{
+  background-color:transparent;border:1px dashed var(--border-subtle);opacity:.8;
+}
+
+/* The words. A changed line is a new node and fades in by itself; a steady one
+   is the node that was there and does not replay. `is-steady` is the browser
+   saying the incoming line is the one already on the screen (the frame's first
+   load replaces what the page drew). */
+.setup__words{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;min-height:64px}
+.setup__title{
+  margin:0;max-width:28ch;font-size:var(--fs-24);font-weight:var(--fw-regular);
+  line-height:1.3;color:var(--ink-800);text-wrap:balance;
+}
+.setup__sub{margin:0;max-width:40ch;font-size:var(--fs-15);line-height:1.55;color:var(--ink-600);text-wrap:balance}
+.setup__title,.setup__sub{animation:setup-fade .6s ease both}
+.setup__title.is-steady,.setup__sub.is-steady{animation:none}
+@keyframes setup-fade{from{opacity:0}}
+
+/* "Setting up your Diaberry..." with three dots that take turns lighting up.
+   Positioned after the text rather than in it, so the title stays centred
+   without them. */
+.setup__tt{position:relative;display:inline-block}
+.setup__dots{position:absolute;left:100%;bottom:0;margin-left:1px;white-space:nowrap}
+.setup__dots i{font-style:normal;opacity:.25;animation:setup-dot 2s ease-in-out infinite}
+.setup__dots i::before{content:"."}
+.setup__dots i:nth-child(2){animation-delay:.28s}
+.setup__dots i:nth-child(3){animation-delay:.56s}
+@keyframes setup-dot{0%,100%{opacity:.25}40%{opacity:.9}}
+@media (prefers-reduced-motion:reduce){.setup__dots i{opacity:.7}}
+
+.setup__foot{display:flex;flex-direction:column;align-items:center}
+.setup__foot .row{justify-content:center}
+.setup__foot .choice-form{width:auto}
+
+/* A narrow window, a tablet, a phone that signed in (the wizard asks for a
+   computer, but the screen is reachable at any width once there is an
+   account). Measured against the real text widths: down to 320px every
+   percentage fits, and only the small notes ("so far", "now") and the month on
+   the first tile give way. */
+@media (max-width:559px){
+  .setup__title{font-size:var(--fs-20)}
+  .setup-tile{min-height:56px;padding:6px 5px 7px}
+  .setup-tile__date{font-size:11px}
+  .setup-tile__pct small{display:none}
+}
+/* A tighter shell, on this step only: the page and the card give up eight
+   pixels a side each, which is what keeps a column wide enough for "100%". */
+@media (max-width:449px){
+  .onboard--setup{padding-left:16px;padding-right:16px}
+  .onboard--setup .onboard__card{padding-left:16px;padding-right:16px}
+  .setup__grid{gap:4px}
+  .setup-tile{min-height:48px;padding:6px 3px 7px}
+  .setup-tile--today .setup-tile__date{padding:1px 3px}
+}
+@media (max-width:389px){
+  .setup-tile__date{white-space:normal;line-height:1.1}
+}
+@media (max-width:359px){
+  .setup-tile__pct{font-size:10px}
+  .setup__foot,.setup__foot .row,.setup__foot .choice-form,.setup__foot .pill{width:100%}
+  .setup__foot .pill{justify-content:center;white-space:normal;text-align:center}
+}
 
 .sharing-prompt{align-items:flex-start}
 /* "Manage where my data comes from" is the longest button on the page, and held

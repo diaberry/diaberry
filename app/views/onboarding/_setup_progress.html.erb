@@ -1,70 +1,87 @@
-<%# `refresh="morph"`, because this frame reloads itself every three seconds
-    and a reload *replaces* what is in it: every blob went back to its first
-    keyframe and the field visibly started over (user report: "gradient ends in
-    like 5 sec and then repeats from the beginning which looks like something
-    broken"). Morphing keeps the nodes that did not change — the blobs never
-    do — so their animations run on and only the words and the bar move.
+<%# The setup screen's frame: the person's own Diary assembling itself, a steady
+    title, one line that says what is happening, and (only when something has
+    stopped) a way past (SPEC §8.1).
+
+    **Everything that does not change between two polls has to be the same
+    node.** `refresh="morph"`, because this frame reloads itself every three
+    seconds and a reload *replaces* what is in it: the whole screen went back to
+    its first frame and visibly started over (user report: "repeats from the
+    beginning which looks like something broken"). Morphing keeps the nodes that
+    did not change, so the dots keep their rhythm and the waiting days keep
+    breathing, and only what is new moves.
+
+    The `id`s on the two lines are how a *changed* line is told from a steady
+    one: Turbo's morph matches nodes by id, so a new sentence is a new node (its
+    fade-in plays by itself) and an unchanged one is the node that was there
+    (nothing replays every three seconds).
 
     The `src` and the poller ride on `polling:`, which only the page passes.
     A reload's response must not carry the frame's own `src`: Turbo reads
     that as a frame that references itself, refuses it, and leaves the card
-    empty. %>
+    empty.
+
+    No `style` attribute anywhere: the CSP has no `unsafe-inline` (SPEC §6.2).
+    What varies from tile to tile is a class, a data attribute or an SVG one. %>
 <turbo-frame id="setup-progress" refresh="morph"
              <% if local_assigns[:polling] %>
                src="<%= setup_progress_onboarding_path %>"
                data-controller="poll" data-poll-interval-value="3000"
                data-poll-url-value="<%= setup_progress_onboarding_path %>"
              <% end %>>
-  <%# The gradient field. It is doing nothing useful, and that is the point:
-      this is the screen where a person is waiting on something they cannot
-      hurry, and it should be worth looking at (SPEC §8.1). %>
-  <div class="<%= class_names("setup-field", "setup-field--muted" => outcome.desaturate) %>">
-    <span aria-hidden="true" class="setup-field__layer setup-field__layer--soft">
-      <%= safe_join(Array.new(28) { tag.i(class: "gt") }) %>
-    </span>
-    <span aria-hidden="true" class="setup-field__layer setup-field__layer--hot">
-      <%= safe_join(Array.new(9) { tag.i(class: "gt") }) %>
-    </span>
+  <div class="setup"
+       data-setup-state="<%= outcome.outcome %>"
+       data-setup-enter="<%= outcome.enter? %>"
+       data-setup-stalled="<%= outcome.stalled? %>"
+       data-setup-pulse="<%= outcome.pulse? %>"
+       <% if outcome.ending %>
+         data-setup-ending-title="<%= outcome.ending[:title] %>"
+         <% if outcome.ending[:sub].present? %>data-setup-ending-sub="<%= outcome.ending[:sub] %>"<% end %>
+       <% end %>>
 
-    <%# The grain is an SVG element rather than a CSS background: `img-src
-        data:` is allowed by the CSP, but a background-image is style-src, and
-        inline styles are not (SPEC §6.2). %>
-    <svg class="setup-field__grain" aria-hidden="true" preserveAspectRatio="none">
-      <filter id="setup-grain">
-        <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" stitchTiles="stitch"/>
-        <feColorMatrix type="saturate" values="0"/>
-      </filter>
-      <rect width="100%" height="100%" filter="url(#setup-grain)"/>
-    </svg>
-    <span class="setup-field__vignette" aria-hidden="true"></span>
+    <%# Decorative and progressive: the words below are the screen, and they are
+        a live region. The days are drawn from what the account really holds. %>
+    <div class="setup__grid" aria-hidden="true">
+      <% grid.weekdays.each do |weekday| %>
+        <span class="setup__weekday"><%= weekday %></span>
+      <% end %>
+      <% grid.leading.times do %><div class="setup-tile setup-tile--filler"></div><% end %>
 
-    <%# No berry here. Green on this gradient it read as a stray (user report: "it
-        looks strangely green on that gradient"), and the words are the
-        screen. %>
-    <div class="setup-field__body">
-      <h1 class="setup__title"><%= outcome.title %></h1>
-      <p class="setup__sub"><%= outcome.sub %></p>
+      <% grid.tiles.each do |tile| %>
+        <%# Until the browser takes over the reveal (Phase 3), every day with
+            something to say is simply shown. %>
+        <div class="<%= class_names("setup-tile", "setup-tile--today" => tile.today?,
+                                    "is-in" => %i[filled empty].include?(tile.state)) %>"
+             data-day="<%= tile.date.iso8601 %>" data-state="<%= tile.state %>">
+          <span class="setup-tile__date"><%= tile.label %></span>
 
-      <%# The bar is hidden whenever it would be describing something that is
-          not moving. A bar that runs on while nothing arrives is the one thing
-          this screen must never do. %>
-      <% if outcome.bar_visible %>
-        <svg class="setup__bar" width="180" height="3" viewBox="0 0 180 3" aria-hidden="true">
-          <rect width="180" height="3" rx="1.5" fill="rgba(255,255,255,.34)"/>
-          <rect width="<%= (180 * outcome.percent / 100.0).round(1) %>" height="3" rx="1.5"
-                fill="var(--white)"/>
-        </svg>
+          <% unless tile.state == :out %>
+            <%# The ghost stays in a tile that has landed and fades when it is
+                shown, so the node never changes between a day that is coming
+                and one that has come. %>
+            <span class="setup-tile__body">
+              <span class="setup-tile__ghost"><i></i><i></i></span>
+              <% if tile.filled? %>
+                <span class="setup-tile__real">
+                  <span class="<%= class_names("setup-tile__pct", "tir--#{tile.side}" => tile.side,
+                                               "setup-tile__pct--off" => tile.side) %>"><%= tile.pct %><% if tile.note %><small><%= tile.note %></small><% end %></span>
+                  <%= stacked_bar tile.segments, height: 8 %>
+                </span>
+              <% end %>
+            </span>
+          <% end %>
+        </div>
       <% end %>
     </div>
-  </div>
 
-  <% if outcome.note.present? || outcome.actions.any? %>
-    <div class="stack stack-3 setup__foot">
-      <% if outcome.note.present? %>
-        <span class="setup__note"><%= outcome.note %></span>
-      <% end %>
+    <div class="setup__words" role="status">
+      <h1 class="setup__title" id="setup-title-<%= Zlib.crc32([ outcome.title, outcome.loading? ].join("|")).to_s(16) %>">
+        <span class="setup__tt"><%= outcome.title %><% if outcome.loading? %><span class="setup__dots" aria-hidden="true"><i></i><i></i><i></i></span><% end %></span>
+      </h1>
+      <p class="setup__sub" id="setup-sub-<%= Zlib.crc32(outcome.sub.to_s).to_s(16) %>"><%= outcome.sub %></p>
+    </div>
 
-      <% if outcome.actions.any? %>
+    <% if outcome.actions.any? %>
+      <div class="setup__foot">
         <div class="row row-wrap">
           <% outcome.actions.each do |action| %>
             <% classes = action.primary ? "pill pill--primary" : "pill" %>
@@ -78,14 +95,15 @@
             <% end %>
           <% end %>
         </div>
-      <% end %>
-    </div>
-  <% end %>
+      </div>
+    <% end %>
 
-  <%# Terminal: the door is open, so walk through it rather than waiting for
-      another poll. %>
-  <% if outcome.enter? %>
-    <div data-controller="poll" data-poll-interval-value="900"
-         data-poll-url-value="<%= root_path %>"></div>
-  <% end %>
+    <%# Terminal: the door is open, so walk through it rather than waiting for
+        another poll. %>
+    <% if outcome.enter? %>
+      <span data-poll-stop hidden></span>
+      <div data-controller="poll" data-poll-interval-value="900"
+           data-poll-url-value="<%= root_path %>"></div>
+    <% end %>
+  </div>
 </turbo-frame>

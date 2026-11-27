@@ -307,9 +307,10 @@ class OnboardingBackupTest < ActionDispatch::IntegrationTest
     create_the_account
 
     get onboarding_path(step: "setup")
-    assert_select ".setup__title", text: "Bringing your history across."
+    assert_select ".setup__title", text: "Setting up your Diaberry"
     assert_select ".setup__sub", text: "Reading your backup."
-    assert_select ".setup__bar"
+    assert_select ".setup-tile[data-state=waiting]", 14, "the days are empty until they are added up"
+    assert_select "[class*=bar], progress, [role=progressbar]", count: 0, message: "no bar anywhere"
 
     perform_enqueued_jobs
 

@@ -39,6 +39,7 @@
 --tint-cool:#F8F9FA;      /* bands, rows, cards and banners */
 --tint-mint:#EFF6F1;      /* a chosen option, and soft green tiles */
 --tint-cool-blue:#EFF5F8; /* the area under the basal line */
+--skeleton-peak:#E7EAED;  /* where a waiting day's placeholders breathe to, on the setup screen */
 
 /* --- soft accent blobs behind icons + chart accents --------------------- */
 --blob-mint:#CFE8D8;

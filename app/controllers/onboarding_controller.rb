@@ -37,7 +37,10 @@ class OnboardingController < ApplicationController
     @arrived_from = session[:onboarding_drawn]
     session[:onboarding_drawn] = @step
     mint_upload_credential if @step == "connect" && @state.default_mode?
-    @outcome = Onboarding::SetupOutcome.for(Current.user, started_at: setup_started_at, can_retry: restore_blob.present?) if @step == "setup"
+    return unless @step == "setup"
+
+    @outcome = Onboarding::SetupOutcome.for(Current.user, started_at: setup_started_at, can_retry: restore_blob.present?)
+    @grid = Onboarding::SetupGrid.new(user: Current.user, outcome: @outcome)
   end
 
   # The frame on the connect step. Says the same thing until an upload lands,
@@ -52,7 +55,8 @@ class OnboardingController < ApplicationController
     outcome = Onboarding::SetupOutcome.for(Current.user, started_at: setup_started_at, can_retry: restore_blob.present?)
     finish_setup! if outcome.enter?
 
-    render partial: "onboarding/setup_progress", locals: { outcome: outcome }
+    render partial: "onboarding/setup_progress",
+           locals: { outcome: outcome, grid: Onboarding::SetupGrid.new(user: Current.user, outcome: outcome) }
   end
 
   # "Enter Diaberry", "Set this up later", "Go in without history".

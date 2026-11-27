@@ -3,4 +3,4 @@
     poller on the frame here, on the page, and nowhere else: a reload response
     whose frame carries its own `src` is one Turbo refuses as "a source URL
     which references itself", and the card went blank. %>
-<%= render "onboarding/setup_progress", outcome: outcome, polling: true %>
+<%= render "onboarding/setup_progress", outcome: outcome, grid: grid, polling: true %>

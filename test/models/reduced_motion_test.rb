@@ -1,7 +1,7 @@
 require "test_helper"
 
 # None of Diaberry's movement is information: the intro's crossfade, the
-# progress ring, the setup screen's gradient. A person who has asked their
+# progress ring, the setup screen's breathing days. A person who has asked their
 # device for less of it gets none of it (SPEC §7.4).
 #
 # Asserted against the stylesheet rather than a browser, because emulating the
@@ -20,9 +20,9 @@ class ReducedMotionTest < ActiveSupport::TestCase
   test "the setup screen's animations are declared after nothing that could outrank the rule" do
     # Every animation on that screen is a plain `animation:` or
     # `animation-name:` declaration, so `!important` in the media query wins.
-    setup_rules = CSS.scan(/\.(?:setup-field|berry-mark--setup)[^{]*\{[^}]*\}/m)
+    setup_rules = CSS.scan(/\.(?:setup|setup-tile|setup__[a-z]+|berry-mark--setup)\b[^{]*\{[^}]*\}/m)
 
-    assert_operator setup_rules.length, :>, 30, "the field is 37 circles and the berry"
+    assert_operator setup_rules.length, :>, 20, "the grid, the words, the dots and the berry"
     setup_rules.each do |rule|
       assert_no_match(/animation[^;:]*:[^;]*!important/, rule,
                       "an !important animation would survive the preference")

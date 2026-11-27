@@ -2,11 +2,15 @@ module Onboarding
   # What the setup screen says while the account fills up, and when it lets
   # you in (SPEC §8.1).
   #
-  # The point of this screen is that **it never lies about progress**. A bar
-  # that runs to a hundred while nothing is arriving would be the easiest thing
-  # to build and the worst thing to see, so every state here is derived from
+  # The point of this screen is that **it never lies about progress**. A screen
+  # that looks busy while nothing is arriving would be the easiest thing to
+  # build and the worst thing to see, so every state here is derived from
   # something real - what the backfill has actually covered, whether an upload
   # has actually landed - and the stalled ones say so and offer a way past.
+  #
+  # **A title, at most one sentence under it, then buttons.** There is no third
+  # text block, and no figure that claims how far along anything is: the days
+  # filling in (`SetupGrid`) are the progress.
   module SetupOutcome
     # Long enough that a phone finding its way through a settings screen is not
     # nagged, short enough that a wrong password is not left to sit (§9.1).
@@ -41,14 +45,24 @@ module Onboarding
     # Nightscout is slow.
     STARTING_FOR = 1.minute
 
-    # The beats the progress screen walks through, and the percentages they sit at.
-    HELLO = 28
-    FIRST_READING = 52
-    HISTORY = 86
+    # Steady for the whole of a load, with three dots after it: people do not
+    # know yet what a diary is, so the title names the product, and the steps
+    # live in the sentence under it.
+    TITLE = "Setting up your Diaberry".freeze
 
-    Outcome = Struct.new(:outcome, :percent, :title, :sub, :note, :actions,
-                         :bar_visible, :desaturate, :enter, keyword_init: true) do
-      def enter? = enter
+    # What the browser swaps in once every day has appeared (`setup_controller.js`).
+    READY = "Your Diaberry is ready.".freeze
+
+    # `stalled`: nothing is moving, so nothing on the screen may look as though
+    # it is. `pulse`: the days still to come breathe. `loading`: the title is
+    # the steady one and carries its dots. `ending`: nil, or the `title` and
+    # `sub` the browser fades in at the end; computed only when the door is open.
+    Outcome = Struct.new(:outcome, :title, :sub, :actions, :stalled, :pulse, :loading, :ending, :enter,
+                         keyword_init: true) do
+      def enter? = !!enter
+      def stalled? = !!stalled
+      def pulse? = !!pulse
+      def loading? = !!loading
     end
 
     Action = Struct.new(:label, :path, :method, :primary, keyword_init: true)
@@ -64,7 +78,8 @@ module Onboarding
         # that was minutes ago, and everything is quiet only because the
         # Nightscout walk it asked for has not written its first line: counting
         # from the moment the restore finished gives that line its fair minute.
-        started_at = [ started_at, Time.zone.at(restore[:at]) ].max if restore && restore[:state] == "done"
+        restored = restore.present? && restore[:state] == "done"
+        started_at = [ started_at, Time.zone.at(restore[:at]) ].max if restored
 
         backfill = Nightscout::Backfill.progress
         importing = import_wanted?(user, backfill)
@@ -73,15 +88,15 @@ module Onboarding
 
         return nightscout_failed if backfill && backfill[:state] == "failed"
         return refused(user) if user.default_mode? && !heard && refused_since?(started_at)
-        return running(user, backfill, heard, now) if importing && backfill && backfill[:state] == "running"
+        return running(user, backfill, heard, now, restored) if importing && backfill && backfill[:state] == "running"
         # Queued and not yet heard from is the first second of every import,
         # not the end of one. Reading it as "done" opened the door 130ms after
         # the account existed and dropped the person onto an empty diary while
         # the walk ran behind them (a user report).
         return starting(user, heard) if importing && backfill.nil? && elapsed < STARTING_FOR
         return import_quiet(user) if importing && backfill.nil?
-        return done(user) if importing
-        return done(user) if heard
+        return done(user, backfill, restored) if importing
+        return done(user, backfill, restored) if heard
 
         elapsed < QUIET_FOR ? waiting(user) : no_source(user)
       end
@@ -98,49 +113,41 @@ module Onboarding
 
       private
 
-      # Real progress, from a restore that is actually moving. The bar is the
-      # rows written while they are being written, and the days added up while
-      # they are; when nothing has been heard for a minute it is taken away
-      # rather than left running over a restore that has stopped.
+      def build(name, title:, sub:, actions: [], stalled: false, pulse: false, loading: false, ending: nil, enter: false)
+        Outcome.new(outcome: name, title: title, sub: sub, actions: actions, stalled: stalled,
+                    pulse: pulse, loading: loading, ending: ending, enter: enter)
+      end
+
+      # A restore that is actually moving, in the words of its own phase. The
+      # days fill in at the end, when they are added up; when nothing has been
+      # heard for a minute the breathing stops rather than going on over a
+      # restore that has stopped.
       def restoring(restore, now)
         return restore_slow if Berry::Beats.quiet?(restore, now)
 
-        Outcome.new(
-          outcome: "restoring", percent: Berry::Beats.percent(restore), bar_visible: true, desaturate: false,
-          title: "Bringing your history across.",
-          sub: Berry::Beats.sentence(restore),
-          note: nil, actions: [], enter: false
-        )
+        build("restoring", title: TITLE, sub: Berry::Beats.sentence(restore), pulse: true, loading: true)
       end
 
       # The restore carries on behind whoever goes in, and the days appear as
       # they land, so this is the same offer `import-slow` makes.
       def restore_slow
-        Outcome.new(
-          outcome: "restore-slow", percent: 34, bar_visible: false, desaturate: true,
-          title: "Your history is taking a while.",
-          sub: "Years of readings take a few minutes to put back.",
-          note: "Nothing is lost by going in. It carries on behind you, and the days appear as they land.",
-          actions: [ Action.new(label: "Enter Diaberry", path: "/onboarding/enter",
-                                method: :post, primary: true) ]
-        )
+        build("restore-slow", title: "Your history is taking a while.", stalled: true,
+              sub: "Years of readings take a few minutes to put back. Go in now and it carries on behind you.",
+              actions: [ Action.new(label: "Enter Diaberry", path: "/onboarding/enter",
+                                    method: :post, primary: true) ])
       end
 
       # What went wrong is in the restore's own words (no value from the file,
-      # ever). Running it again is safe because what it wrote is replaced and
-      # what it added is skipped where it is there.
+      # ever), and those words already say it is safe to try again. Running it
+      # again is safe because what it wrote is replaced and what it added is
+      # skipped where it is there.
       def restore_failed(restore, can_retry)
         actions = []
         actions << Action.new(label: "Try again", path: "/onboarding/restore_again", method: :post, primary: true) if can_retry
         actions << Action.new(label: "Go in without history", path: "/onboarding/enter", method: :post)
 
-        Outcome.new(
-          outcome: "restore-failed", percent: 34, bar_visible: false, desaturate: true,
-          title: "Your history did not come across.",
-          sub: restore[:message].presence || I18n.t("berry.restore.failed"),
-          note: "Nothing you had is lost. Try again, or go in now.",
-          actions: actions
-        )
+        build("restore-failed", title: "Your history did not come across.", stalled: true,
+              sub: restore[:message].presence || I18n.t("berry.restore.failed"), actions: actions)
       end
 
       # "Something has actually arrived", which is a different event on each
@@ -159,28 +166,20 @@ module Onboarding
       def refused_since?(started_at) = !!UploadCredential.first&.refused_since?(started_at)
 
       def nightscout_failed
-        Outcome.new(
-          outcome: "nightscout-failed", percent: 18, bar_visible: false, desaturate: true,
-          title: "We could not reach your Nightscout.",
-          sub: "The address did not answer, or the password was turned down.",
-          note: "Retrying the same address will not help. Check it and the password, or go in now and add your history whenever you like.",
-          actions: [
-            Action.new(label: "Check the address", path: "/onboarding?step=import",
-                       method: :get, primary: true),
-            Action.new(label: "Go in without history", path: "/onboarding/enter", method: :post)
-          ]
-        )
+        build("nightscout-failed", title: "We could not reach your Nightscout.", stalled: true,
+              sub: "Check the address and password, or go in now and add your history later.",
+              actions: [
+                Action.new(label: "Check the address", path: "/onboarding?step=import",
+                           method: :get, primary: true),
+                Action.new(label: "Go in without history", path: "/onboarding/enter", method: :post)
+              ])
       end
 
       def waiting(user)
-        Outcome.new(
-          outcome: "waiting", percent: 66, bar_visible: false, desaturate: false,
-          title: "Still waiting on #{user.aid_name}.",
-          sub: "Everything else is ready. The first reading usually lands within ten minutes.",
-          note: "Nothing is lost by going in. The reading appears the moment it lands, whether you are watching or not.",
-          actions: [ Action.new(label: "Enter Diaberry", path: "/onboarding/enter",
-                                method: :post, primary: true) ]
-        )
+        build("waiting", title: "Still waiting on #{user.aid_name}.", pulse: true,
+              sub: "The first reading usually lands within ten minutes. Nothing is lost by going in.",
+              actions: [ Action.new(label: "Enter Diaberry", path: "/onboarding/enter",
+                                    method: :post, primary: true) ])
       end
 
       # Not "nothing has arrived": something is arriving and being turned
@@ -188,83 +187,53 @@ module Onboarding
       # and is shown on the profile, the one place it can be (§8.8.4); the
       # other button restarts the ten minutes, the way "I turned it on" does.
       def refused(user)
-        Outcome.new(
-          outcome: "refused", percent: 34, bar_visible: false, desaturate: true,
-          title: "The password in #{user.aid_name} is not this account's.",
-          sub: "#{user.aid_name} is sending, and every upload is being turned down.",
-          note: "Paste the password again exactly as Diaberry showed it, or take a new one here and put that in #{user.aid_name} instead. Your history keeps arriving either way.",
-          actions: [
-            Action.new(label: "Give me a new password", path: "/onboarding/new_password",
-                       method: :post, primary: true),
-            Action.new(label: "I fixed it", path: "/onboarding/recheck", method: :post)
-          ]
-        )
+        build("refused", title: "The password in #{user.aid_name} is not this account's.", stalled: true,
+              sub: "#{user.aid_name} is sending, but every upload is turned down. Paste the password " \
+                   "again exactly as Diaberry showed it, or take a new one.",
+              actions: [
+                Action.new(label: "Give me a new password", path: "/onboarding/new_password",
+                           method: :post, primary: true),
+                Action.new(label: "I fixed it", path: "/onboarding/recheck", method: :post)
+              ])
       end
 
       def no_source(user)
-        Outcome.new(
-          outcome: "no-source", percent: 34, bar_visible: false, desaturate: true,
-          title: "#{user.aid_name} has not sent us anything yet.",
-          sub: "We are listening, but nothing has arrived.",
-          note: "#{Onboarding.where_and_what(user.aid_app)} We pick it up the second it starts sending.",
-          actions: [
-            Action.new(label: "I turned it on", path: "/onboarding/recheck",
-                       method: :post, primary: true),
-            Action.new(label: "Set this up later", path: "/onboarding/enter", method: :post)
-          ]
-        )
+        build("no-source", title: "#{user.aid_name} has not sent us anything yet.", stalled: true,
+              sub: Onboarding.where_and_what(user.aid_app),
+              actions: [
+                Action.new(label: "I turned it on", path: "/onboarding/recheck",
+                           method: :post, primary: true),
+                Action.new(label: "Set this up later", path: "/onboarding/enter", method: :post)
+              ])
       end
 
-      # The job is queued and has not written its first line. The bar sits
-      # where the walk will pick it up, below the first beat, so nothing is
+      # The job is queued and has not written its first line, so nothing is
       # claimed that has not happened.
       def starting(user, heard)
-        Outcome.new(
-          outcome: "ok", percent: heard ? FIRST_READING : 8, bar_visible: true, desaturate: false,
-          title: "Doing a little magic in the background.",
-          sub: heard ? "Your first reading is in." : "Saying hello to #{import_source(user)}.",
-          note: nil, actions: [], enter: false
-        )
+        build("ok", title: TITLE, pulse: true, loading: true,
+              sub: heard ? "Your first reading is in." : "Saying hello to #{import_source(user)}.")
       end
 
       # A minute on and still nothing: the import is not running. Not a
       # refusal — the address was probed and answered — so the way past keeps
       # the connection, and the regular sync picks the history up from inside.
       def import_quiet(user)
-        Outcome.new(
-          outcome: "import-quiet", percent: 34, bar_visible: false, desaturate: true,
-          title: "Your history has not started arriving.",
-          sub: "We asked #{import_source(user)} for it, and nothing has come back yet.",
-          note: "Nothing is lost by going in. Diaberry keeps asking, and the readings appear the moment they land.",
-          actions: [ Action.new(label: "Enter Diaberry", path: "/onboarding/enter",
-                                method: :post, primary: true) ]
-        )
+        build("import-quiet", title: "Your history has not started arriving.", stalled: true,
+              sub: "We asked #{import_source(user)} for it and nothing has come back yet. " \
+                   "Go in now: Diaberry keeps asking.",
+              actions: [ Action.new(label: "Enter Diaberry", path: "/onboarding/enter",
+                                    method: :post, primary: true) ])
       end
 
       def import_source(user) = user.default_mode? ? user.aid_name : "your Nightscout"
 
-      def running(user, backfill, heard, now)
+      def running(user, backfill, heard, now, restored)
         days = backfill[:days].to_i
         return import_slow(user, days) if slow?(backfill, now) && days < ENOUGH_DAYS
 
-        target = [ backfill[:target].to_i, 1 ].max
-        share = [ days.to_f / target, 1.0 ].min
-        # Real progress, mapped onto those beats. Nothing having arrived
-        # yet keeps it below the first boundary, so the screen cannot say a
-        # reading is in before one is.
-        percent = if heard
-          (FIRST_READING + 34 * share).round
-        else
-          (HELLO * share).round.clamp(0, HELLO - 1)
-        end
-
-        Outcome.new(
-          outcome: "ok", percent: percent, bar_visible: true, desaturate: false,
-          title: "Doing a little magic in the background.",
-          sub: beat(user, percent, backfill, heard),
-          note: nil, actions: [],
-          enter: days >= ENOUGH_DAYS
-        )
+        enter = days >= ENOUGH_DAYS
+        build("ok", title: TITLE, sub: beat(user, backfill, heard), loading: true, pulse: !enter, enter: enter,
+              ending: (ending(user, backfill, restored) if enter))
       end
 
       # Published, so the record carries a time; an older progress line without
@@ -275,38 +244,38 @@ module Onboarding
       end
 
       # Running, and nothing new for a minute. Not a refusal and not a failure —
-      # the walk is still the job's to finish — so the bar goes (it would be
-      # describing something that is not moving) and the door is offered rather
-      # than opened. The sentence has to be true of a slow Nightscout as well
-      # as a stuck one, because from here they look the same.
+      # the walk is still the job's to finish — so the breathing stops (it would
+      # be describing something that is not moving) and the door is offered
+      # rather than opened. The sentence has to be true of a slow Nightscout as
+      # well as a stuck one, because from here they look the same.
       def import_slow(user, days)
-        Outcome.new(
-          outcome: "import-slow", percent: 34, bar_visible: false, desaturate: true,
-          title: "Your history is taking a while.",
-          sub: days.positive? ? "The first days are in. The next week has not landed yet." :
-                                "We asked #{import_source(user)} for it, and nothing has come back yet.",
-          note: "Nothing is lost by going in. The import carries on behind you, and the days appear as they land.",
-          actions: [ Action.new(label: "Enter Diaberry", path: "/onboarding/enter",
-                                method: :post, primary: true) ]
-        )
+        sub = if days.positive?
+          "The first days are in. Go in now and the rest will appear as it lands."
+        else
+          "#{import_source(user).upcase_first} has not answered yet. Go in now and your history will appear as it lands."
+        end
+
+        build("import-slow", title: "Your history is taking a while.", stalled: true, sub: sub,
+              actions: [ Action.new(label: "Enter Diaberry", path: "/onboarding/enter",
+                                    method: :post, primary: true) ])
       end
 
-      def done(user)
-        Outcome.new(outcome: "ok", percent: 100, bar_visible: true, desaturate: false,
-                    title: "Doing a little magic in the background.",
-                    sub: "Settling everything into place.", note: nil, actions: [],
-                    enter: true)
+      def done(user, backfill, restored)
+        build("ok", title: TITLE, sub: "Settling everything into place.", loading: true, enter: true,
+              ending: ending(user, backfill, restored))
       end
 
-      def beat(user, percent, backfill, heard)
+      def beat(user, backfill, heard)
         # Each beat is a claim about something that happened, so it waits until
         # that thing has.
         return "Saying hello to #{import_source(user)}." unless heard
-        return "Your first reading is in." if percent < FIRST_READING + 12
-        return "Bringing #{history(backfill)} across." if percent < HISTORY
 
-        everything?(backfill) ? "The older years will keep arriving after you are inside."
-                              : "Settling everything into place."
+        target = [ backfill[:target].to_i, 1 ].max
+        share = [ backfill[:days].to_f / target, 1.0 ].min
+        return "Your first reading is in." if 34 * share < 12
+        return "Bringing #{history(backfill)} across." if share < 1
+
+        "Settling everything into place."
       end
 
       def history(backfill)
@@ -318,6 +287,31 @@ module Onboarding
       end
 
       def everything?(backfill) = backfill[:target].to_i >= Nightscout::Backfill::EVERYTHING
+
+      # What the browser fades in when every day has appeared. Whatever is
+      # still to come is said here and nowhere else: the beat above would have
+      # had to claim it before the door opened.
+      def ending(user, backfill, restored)
+        { title: READY, sub: ending_sub(user, backfill, restored) }
+      end
+
+      def ending_sub(user, backfill, restored)
+        unless import_wanted?(user, backfill)
+          # The days fill from the app as they are lived. A backup that has just
+          # been put back is already a diary, and needs no promise.
+          return restored ? nil : "It fills from #{user.aid_name} as the day goes."
+        end
+
+        if backfill[:state] == "done"
+          return DayStat.with_readings.exists? ? nil : "Nothing to bring across yet. It fills as readings arrive."
+        end
+
+        if everything?(backfill)
+          "Your older years keep arriving behind you."
+        elsif backfill[:target].to_i > ENOUGH_DAYS
+          "Your older months keep arriving behind you."
+        end
+      end
     end
   end
 end

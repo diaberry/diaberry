@@ -52,7 +52,7 @@ class OnboardingBackupFlowTest < ApplicationSystemTestCase
       settle_motion
       click_on "Create account with a passkey"
 
-      assert_text "Bringing your history across."
+      assert_text "Setting up your Diaberry"
       perform_enqueued_jobs(only: BerryRestoreJob)
 
       assert_text "Still waiting on Trio.", wait: 10

@@ -1,7 +1,8 @@
 require "test_helper"
 
 # What the setup screen says while a backup is being put back (SPEC §8.1, §8.12.5).
-# The rule is the screen's own: it never claims progress it cannot see.
+# The rule is the screen's own: it never claims progress it cannot see, and it
+# has no bar to claim it with: the days filling in at the end are the progress.
 class Onboarding::SetupOutcomeRestoreTest < ActiveSupport::TestCase
   NOW = Time.utc(2026, 9, 30, 12)
 
@@ -23,32 +24,30 @@ class Onboarding::SetupOutcomeRestoreTest < ActiveSupport::TestCase
     Onboarding::SetupOutcome.for(@user, started_at: started_at, now: now, **options)
   end
 
-  test "while it runs, the bar is the rows actually written, and the door stays shut" do
+  test "while it runs, the title is the steady one, the days breathe, and the door stays shut" do
     restoring("filing", done: 500_000, total: 1_000_000)
 
     outcome = subject
 
     assert_equal "restoring", outcome.outcome
-    assert_equal "Bringing your history across.", outcome.title
+    assert_equal "Setting up your Diaberry", outcome.title
     assert_equal "Bringing your readings across.", outcome.sub
-    assert outcome.bar_visible
-    assert_equal 47, outcome.percent, "12 + 70 of the half that is done"
+    assert outcome.loading?
+    assert outcome.pulse?
+    assert_not outcome.stalled?
     assert_not outcome.enter?, "a diary half put back is not one to land on"
     assert_empty outcome.actions
   end
 
-  test "each phase says what it is doing, and the bar never goes backwards between them" do
-    phases = %w[checking writing filing refiling totals finishing]
-    percents = phases.map do |phase|
+  test "each phase says what it is doing, in the words the profile's screen uses for the same restore" do
+    sentences = %w[checking writing filing refiling totals finishing].map do |phase|
       restoring(phase, done: 0, total: 100)
-      subject.percent
+      subject.sub
     end
 
-    assert_equal percents.sort, percents
-    assert_equal 6, percents.uniq.length
-    restoring("totals", done: 50, total: 100)
-    assert_equal "Adding up your days.", subject.sub
-    assert_operator subject.percent, :>, percents[4]
+    assert_equal [ "Reading your backup.", "Putting back what you wrote.", "Bringing your readings across.",
+                   "Sorting your days by your time zones.", "Adding up your days.", "Nearly there." ], sentences
+    assert_equal sentences, %w[checking writing filing refiling totals finishing].map { Berry::Beats::SAYS.fetch(it) }
   end
 
   test "just asked for, before a worker has picked it up, is already running" do
@@ -61,14 +60,17 @@ class Onboarding::SetupOutcomeRestoreTest < ActiveSupport::TestCase
     assert_equal "Reading your backup.", outcome.sub
   end
 
-  test "a minute of silence takes the bar away and offers the door, which the restore outlasts" do
+  test "a minute of silence stops the breathing and offers the door, which the restore outlasts" do
     restoring("refiling", at: NOW - 61.seconds)
 
     outcome = subject
 
     assert_equal "restore-slow", outcome.outcome
-    assert_not outcome.bar_visible
-    assert outcome.desaturate
+    assert_equal "Your history is taking a while.", outcome.title
+    assert_equal "Years of readings take a few minutes to put back. Go in now and it carries on behind you.",
+                 outcome.sub
+    assert_not outcome.pulse?
+    assert outcome.stalled?
     assert_equal [ "Enter Diaberry" ], outcome.actions.map(&:label)
     assert_equal "/onboarding/enter", outcome.actions.first.path
     assert_not outcome.enter?, "offered, not opened"
@@ -90,7 +92,8 @@ class Onboarding::SetupOutcomeRestoreTest < ActiveSupport::TestCase
     assert_equal "restore-failed", outcome.outcome
     assert_equal "Your history did not come across.", outcome.title
     assert_equal "Bringing your history across did not finish. It is safe to try again.", outcome.sub
-    assert_not outcome.bar_visible
+    assert outcome.stalled?
+    assert_not outcome.pulse?
     assert_equal [ "Try again", "Go in without history" ], outcome.actions.map(&:label)
     assert_equal [ "/onboarding/restore_again", "/onboarding/enter" ], outcome.actions.map(&:path)
     assert_not outcome.enter?

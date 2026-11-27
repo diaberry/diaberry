@@ -1151,67 +1151,152 @@ class OnboardingTest < ActionDispatch::IntegrationTest
   end
 
 
-  test "the setup block carries the gradient, and no berry on it" do
+  # The setup screen is the person's own Diary assembling itself (SPEC §8.1):
+  # a grid of days, a steady title, one sentence, and buttons only when
+  # something has stopped.
+  test "with nothing to import the setup block is this week: today waits, the days before it are outside" do
     finish_the_wizard
 
     get setup_progress_onboarding_path
 
-    assert_select ".setup-field"
-    assert_select ".setup-field__layer--soft .gt", 28
-    assert_select ".setup-field__layer--hot .gt", 9
-    assert_select ".setup-field__grain feTurbulence"
-    assert_select ".setup-field .berry-mark", count: 0
+    days = ((Time.current.to_date.wday + 6) % 7) + 1
+    assert_select ".setup__weekday", 7
+    assert_select ".setup-tile[data-day]", days
+    assert_select ".setup-tile[data-state=waiting].setup-tile--today", 1
+    assert_select ".setup-tile[data-state=out]", days - 1
+    assert_select ".setup[data-setup-state=waiting][data-setup-pulse=true][data-setup-stalled=false]"
+    assert_select "h1.setup__title", text: "Still waiting on Trio."
+    assert_select ".setup__sub", text: "The first reading usually lands within ten minutes. Nothing is lost by going in."
+    assert_select ".setup__foot button", text: "Enter Diaberry"
+    assert_select "[style]", count: 0
   end
 
-  test "a stalled outcome hides the bar and shows the note and actions" do
+  test "with an import coming the setup block is the last two weeks, every day waiting, under the steady title" do
+    finish_the_wizard(import: true)
+
+    get setup_progress_onboarding_path
+
+    assert_select ".setup-tile[data-day]", 14
+    assert_select ".setup-tile[data-state=waiting]", 14
+    assert_select ".setup-tile--today", 1
+    assert_select ".setup[data-setup-state=ok][data-setup-pulse=true][data-setup-stalled=false][data-setup-enter=false]"
+    assert_select "h1.setup__title", text: "Setting up your Diaberry"
+    assert_select "h1.setup__title .setup__dots[aria-hidden=true]", 1
+    assert_select ".setup__sub", text: "Saying hello to Trio."
+    assert_select ".setup__foot", count: 0
+  end
+
+  test "a running import shows the days it has reached, and the rest still to come" do
+    finish_the_wizard(import: true)
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "running", days: 7, target: 90, updated_at: Time.current })
+
+    get setup_progress_onboarding_path
+
+    assert_select ".setup[data-setup-stalled=false][data-setup-pulse=true]"
+    assert_select ".setup-tile[data-state=empty]", 7
+    assert_select ".setup-tile[data-state=waiting]", 7
+  end
+
+  test "a stalled setup block stands still, and its sentence is the instruction" do
     user = finish_the_wizard
     user.update!(created_at: 20.minutes.ago)
 
     get setup_progress_onboarding_path
 
-    assert_select ".setup__bar", count: 0
-    assert_select ".setup__note", text: %r{Settings / Services / Nightscout, then turn on Allow Uploads and Upload Glucose}
+    assert_select ".setup[data-setup-state=no-source][data-setup-stalled=true][data-setup-pulse=false]"
+    assert_select "h1.setup__title", text: "Trio has not sent us anything yet."
+    assert_select ".setup__sub", text: %r{Settings / Services / Nightscout, then turn on Allow Uploads and Upload Glucose}
+    assert_select ".setup__dots", count: 0
     assert_select "a, button", text: "I turned it on"
+    assert_select "a, button", text: "Set this up later"
+    assert_select ".setup__note", count: 0, message: "a title, one sentence, buttons: never a third text"
   end
 
-  test "a failed import desaturates the block" do
+  test "a failed import stands still, says why in one sentence, and offers both ways on" do
     finish_the_wizard(import: true)
     Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
                       { state: "failed", days: 0, target: 90, error: "nope" })
 
     get setup_progress_onboarding_path
 
-    assert_select ".setup-field--muted"
-    assert_select ".setup__bar", count: 0
+    assert_select ".setup[data-setup-state=nightscout-failed][data-setup-stalled=true]"
     assert_select "h1", text: "We could not reach your Nightscout."
+    assert_select ".setup__sub", text: "Check the address and password, or go in now and add your history later."
+    assert_select ".setup__foot a", text: "Check the address"
+    assert_select ".setup__foot button", text: "Go in without history"
+    assert_select ".setup__foot [data-turbo-frame=_top]", 2, "both buttons leave the frame"
   end
 
-  test "a running import shows the bar at what has actually been covered" do
-    finish_the_wizard(import: true)
+  test "when the door is open the frame says so, carries its ending, and stops the poll" do
+    user = finish_the_wizard(import: true)
     Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
-                      { state: "running", days: 7, target: 90 })
+                      { state: "running", days: 14, target: 90, updated_at: Time.current })
 
     get setup_progress_onboarding_path
 
-    assert_select ".setup-field:not(.setup-field--muted)"
-    assert_select ".setup__bar"
+    assert_select ".setup[data-setup-enter=true][data-setup-pulse=false][data-setup-ending-title=?][data-setup-ending-sub=?]",
+                  "Your Diaberry is ready.", "Your older months keep arriving behind you."
+    assert_select "[data-poll-stop]", 1
+    assert_select ".setup-tile[data-state=waiting]", count: 0, message: "no ghost is left for a celebration to play over"
+    assert_not_nil user.reload.setup_finished_at, "the server finishes the setup, not the browser"
+  end
+
+  test "an open door with nothing to add says only that it is ready" do
+    finish_the_wizard(import: true)
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "running", days: 14, target: 14, updated_at: Time.current })
+
+    get setup_progress_onboarding_path
+
+    assert_select ".setup[data-setup-ending-title=?]", "Your Diaberry is ready."
+    assert_select ".setup[data-setup-ending-sub]", count: 0
+  end
+
+  test "a line that has not changed keeps its id between polls, and a changed one gets a new one" do
+    finish_the_wizard(import: true)
+
+    get setup_progress_onboarding_path
+    title = css_select("h1.setup__title").first["id"]
+    sub = css_select(".setup__sub").first["id"]
+
+    get setup_progress_onboarding_path
+    assert_equal title, css_select("h1.setup__title").first["id"], "the dots keep their rhythm"
+    assert_equal sub, css_select(".setup__sub").first["id"]
+
+    UploadCredential.sole.saw_upload!(device: "Trio")
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "running", days: 7, target: 14, updated_at: Time.current })
+    get setup_progress_onboarding_path
+    assert_equal title, css_select("h1.setup__title").first["id"], "the steady title is the same node all the way through"
+    assert_not_equal sub, css_select(".setup__sub").first["id"], "a new sentence is a new node, which is what makes it fade in"
+
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "failed", days: 0, target: 14, updated_at: Time.current })
+    get setup_progress_onboarding_path
+    assert_not_equal title, css_select("h1.setup__title").first["id"], "and so is a title that stops loading"
   end
 
   # One frame, on the page and in every reload, and it morphs: a replacing
-  # reload restarted every blob in the field three seconds in (§8.1).
-  test "the setup frame morphs on reload and carries no berry" do
+  # reload put everything in it back to its first frame three seconds in (§8.1).
+  # The berry is the wizard's, outside the frame, and no tile or word carries a
+  # `style`: the CSP has no `unsafe-inline` (§6.2).
+  test "the setup frame morphs on reload, carries no berry and no inline style" do
     finish_the_wizard
 
     get onboarding_path(step: "setup")
     assert_select "turbo-frame#setup-progress[refresh=morph][src=?]", setup_progress_onboarding_path, count: 1
-    assert_select ".setup-field .berry-mark", count: 0
+    assert_select "turbo-frame#setup-progress .berry-mark", count: 0
+    assert_select ".onboard__inner > .berry-mark", 1
+    assert_select "turbo-frame#setup-progress [style]", count: 0
 
     get setup_progress_onboarding_path
     assert_select "turbo-frame#setup-progress[refresh=morph]", count: 1
     # A reload response carrying the frame's own src is one Turbo refuses as
     # referencing itself, and the card went blank.
     assert_select "turbo-frame#setup-progress[src]", count: 0
-    assert_select ".setup-field .berry-mark", count: 0
+    assert_select "turbo-frame#setup-progress .berry-mark", count: 0
+    assert_select "[style]", count: 0
   end
 end
 
