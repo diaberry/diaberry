@@ -19,9 +19,11 @@
     <span class="th-beta__body"><%= notice.body %></span>
     <div class="th-beta__row">
       <%# A link out, so Turbo is told to leave it alone: it opens in a new tab
-          and the page the reader is on is never replaced. %>
+          and the page the reader is on is never replaced. `noreferrer` as well
+          as `noopener`: Rails sends `strict-origin-when-cross-origin`, which
+          would tell GitHub this instance's address on every click. %>
       <%= link_to notice.tell_us, notice.url, class: "pill pill--sm",
-            target: "_blank", rel: "noopener", data: { turbo: false } %>
+            target: "_blank", rel: "noopener noreferrer", data: { turbo: false } %>
       <%= button_to "Close", therapy_beta_notice_path(window_params), method: :delete,
             class: "th-beta__close", form_class: "th-beta__form" %>
     </div>

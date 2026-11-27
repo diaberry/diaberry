@@ -50,8 +50,18 @@ class TherapyBetaNoticeTest < ActionDispatch::IntegrationTest
 
     get therapy_path
 
-    assert_select "a.pill[href=?][target=_blank][rel=noopener][data-turbo=false]",
+    assert_select "a.pill[href=?][target=_blank][data-turbo=false]",
                   Diaberry::ISSUES_URL, text: "Tell us what's missing"
+  end
+
+  test "Tell us does not tell GitHub where this instance lives" do
+    sign_in_running("loop")
+
+    get therapy_path
+
+    # Rails sends strict-origin-when-cross-origin, so without `noreferrer` the
+    # click would carry this server's address to the other site.
+    assert_select "a[href=?][rel~=noopener][rel~=noreferrer]", Diaberry::ISSUES_URL
   end
 
   test "it is not printed" do

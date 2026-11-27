@@ -2273,7 +2273,7 @@ On a **Loop** or **AndroidAPS** sheet, one notice sits under the start box: *"Ca
 - **Under the start box, inside the frame**, so a row opening or a section swapping never takes it away. Once tracking has started the start box is a line (§8.11.6) and the notice sits under that.
 - **Two looks, one rule.** While the start box is on the page it is cool grey with a **Beta** tag: stacked under the warm start box, a second warm box reads as the same box twice. Once tracking has started it is the plain warm box (`.th-start`'s own) with no tag.
 - **Quiet buttons.** The page keeps one green button, and it belongs to starting: **Tell us what's missing** is a plain pill and **Close** is plain text.
-- **Tell us** is a link to `Diaberry::ISSUES_URL`, the one place the app writes the repository's address, in a new tab (`rel="noopener"`, Turbo told to leave it alone). The app never requests it. Issues are public, so the notice does not invite anyone to paste readings into one.
+- **Tell us** is a link to `Diaberry::ISSUES_URL`, the one place the app writes the repository's address, in a new tab (`rel="noopener noreferrer"`, Turbo told to leave it alone: Rails sends `strict-origin-when-cross-origin`, so `noopener` alone would hand GitHub this instance's address with every click). The app never requests it. Issues are public, so the notice does not invite anyone to paste readings into one.
 - **Close** is `DELETE /therapy/beta_notice`, back to where the reader was (`redirect_back_or_to`, never off the site), and idempotent. It is not printed (`data-print="hide"`).
 - **Backups carry it**, so restoring a file does not show it again to someone who has closed it (`Berry::RECORDS`, §8.12).
 
