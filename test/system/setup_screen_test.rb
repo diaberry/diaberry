@@ -102,6 +102,38 @@ class SetupScreenTest < ApplicationSystemTestCase
     end
   end
 
+  # Turbo marks a frame busy while it reloads, and the app dims a busy frame so
+  # that a tap is seen to have been heard (`turbo-frame[aria-busy]`). This frame
+  # reloads itself every three seconds with nobody having tapped anything, so on
+  # a server that answers slowly the whole calendar would step back and forth
+  # forever. A localhost answer is faster than a frame and hides it, so the
+  # answer is held for a third of a second here, the way a small server's is.
+  test "a slow poll does not dim the screen" do
+    with_virtual_authenticator do
+      onboard_in_browser(nightscout: "mia-cgm.example.com")
+      assert_selector ".setup__grid", visible: :all
+
+      page.execute_script(<<~JS)
+        const frame = document.querySelector("#setup-progress")
+        const fetched = window.fetch.bind(window)
+        window.fetch = (...args) => new Promise((done) => setTimeout(() => done(fetched(...args)), 300))
+        window.__busy = 0
+        window.__dimmest = 1
+        new MutationObserver(() => {
+          if (frame.getAttribute("aria-busy") === "true") window.__busy += 1
+        }).observe(frame, { attributes: true, attributeFilter: [ "aria-busy" ] })
+        const look = () => {
+          window.__dimmest = Math.min(window.__dimmest, parseFloat(getComputedStyle(frame).opacity))
+          requestAnimationFrame(look)
+        }
+        look()
+      JS
+
+      Timeout.timeout(15) { sleep 0.2 until page.evaluate_script("window.__busy") >= 2 }
+      assert_equal 1, page.evaluate_script("window.__dimmest"), "two slow polls, and the screen never stepped back"
+    end
+  end
+
   # Two things to choose between, so neither is the footnote: the way on and the
   # way past are the same height and the same size of type.
   test "the two buttons under a stalled screen are the same size" do

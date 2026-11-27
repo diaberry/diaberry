@@ -38,6 +38,10 @@ turbo-frame[aria-busy="true"]{opacity:.55}
    panel unfolds at once and the visit behind it confirms it (`accordion`).
    Dimming then would say "wait" about something that has already happened. */
 turbo-frame.is-ahead[aria-busy="true"]{opacity:1}
+/* And where nobody pressed anything: the setup screen reloads itself every
+   three seconds, and a screen that steps back at each reload is the opposite
+   of the calm it is there for (SPEC §8.1). */
+turbo-frame#setup-progress[aria-busy="true"]{opacity:1}
 /* The report builder lights a preset where it was pressed, so its frame is not
    dimmed for the wait. But Make report and a made report's ✕ send what the page
    last had from the server, not what the press has drawn since: pressed in that
