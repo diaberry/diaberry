@@ -94,16 +94,34 @@ class ProfileTest < ActionDispatch::IntegrationTest
   # storage/updater, for the length of the block. The two files are the real
   # install's, and a test must neither read nor write them. (No minitest/mock
   # under Minitest 6, and no new gem for one override.)
-  def about_status(checked_at:, result: "up_to_date", channel: "stable")
+  #
+  # The backups directory is handed over the same way, as `backup:`:
+  #   nil      nothing to say (the default), so a test of the update lines stays
+  #            a test of the update lines;
+  #   :none    no archive, on a copy an updater reports to (an installer install);
+  #   a time   the newest archive was made then, as a string;
+  #   :read    nothing is handed over: the page reads the backups directory
+  #            itself, for a test that has pointed it somewhere (`with_copies_in`).
+  # Except for :read, the directory it would read is never touched.
+  def about_status(checked_at:, result: "up_to_date", channel: "stable", backup: nil)
     status = Updater::Status.new(
       result: result, detail: "", channel: channel, production: true,
       checked_at: checked_at && Time.zone.parse(checked_at), updated_at: Time.utc(2026, 8, 14, 9, 30)
     )
+    backups = case backup
+    when nil then Backup::Status.new(made_at: nil, updater: false)
+    when :none then Backup::Status.new(made_at: nil, updater: status.updater?)
+    when :read then nil
+    else Backup::Status.new(made_at: Time.zone.parse(backup), updater: status.updater?)
+    end
     original = Updater::Status.method(:read)
+    original_backups = Backup::Status.method(:read)
     Updater::Status.define_singleton_method(:read) { |**| status }
+    Backup::Status.define_singleton_method(:read) { |**| backups } if backups
     yield
   ensure
     Updater::Status.define_singleton_method(:read, original) if original
+    Backup::Status.define_singleton_method(:read, original_backups) if original_backups
   end
 
   # Exactly the lines of the About block: everything the page marks `.meta`
@@ -181,6 +199,208 @@ class ProfileTest < ActionDispatch::IntegrationTest
       get profile_path
 
       assert_equal [ "Stable version #{Diaberry::VERSION}", "Updated 14 August 2026, 9:30 am" ], about_lines
+    end
+  end
+
+  # ---- the backup line (SPEC §8.8 item 7) ---------------------------------
+  # The clock is 21 August 2026, 12:00 UTC, and the account is on UTC.
+
+  test "on a normal night the backup and the check are one line" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: "2026-08-21T03:30:00Z") do
+      get profile_path
+
+      assert_equal [ "Stable version #{Diaberry::VERSION}", "Updated 14 August 2026, 9:30 am",
+                     "Backup made this morning (updates checked this morning)" ], about_lines
+    end
+    about_status(checked_at: "2026-08-20T04:12:00Z", backup: "2026-08-20T03:30:00Z") do
+      get profile_path
+
+      assert_equal "Backup made last night (updates checked last night)", about_lines.last
+      assert_equal 3, about_lines.size, "the combined line takes the Checked line's place"
+    end
+  end
+
+  # The update lines stand as they always did, and the backup gets its own.
+  test "a check that is not fresh leaves its line alone, and the backup follows on its own" do
+    about_status(checked_at: "2026-08-14T04:12:00Z", backup: "2026-08-21T03:30:00Z") do
+      get profile_path
+
+      assert_equal [ "Stable version #{Diaberry::VERSION}", "Updated 14 August 2026, 9:30 am",
+                     "Last checked on 14 August", "Backup made this morning" ], about_lines
+    end
+  end
+
+  test "a failed run keeps its sentence, and the backup follows on its own" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", result: "update_failed", backup: "2026-08-20T03:30:00Z") do
+      get profile_path
+
+      lines = about_lines
+      assert_equal 4, lines.size
+      assert lines[2].start_with?("This morning's update didn't go through."), lines[2]
+      assert_equal "Backup made last night", lines[3]
+    end
+  end
+
+  test "a backup older than three days says when it was made" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: "2026-08-14T03:30:00Z") do
+      get profile_path
+
+      assert_equal [ "Stable version #{Diaberry::VERSION}", "Updated 14 August 2026, 9:30 am",
+                     "Checked this morning", "Last backup made on 14 August" ], about_lines
+    end
+  end
+
+  test "an installer install with no archive is told how to start" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: :none) do
+      get profile_path
+
+      assert_equal [ "Stable version #{Diaberry::VERSION}", "Updated 14 August 2026, 9:30 am",
+                     "Checked this morning",
+                     "No backup yet. Run diaberry-backup on the server to start nightly backups." ], about_lines
+    end
+  end
+
+  # No updater reporting means no diaberry-backup command, and a line that
+  # sends the reader to a command that is not there is worse than none.
+  test "a copy no updater reports to says nothing of backups until it has an archive" do
+    about_status(checked_at: nil, result: nil, channel: nil, backup: :none) do
+      get profile_path
+
+      assert_equal [ "Stable version #{Diaberry::VERSION}", "Updated 14 August 2026, 9:30 am" ], about_lines
+    end
+    about_status(checked_at: nil, result: nil, channel: nil, backup: "2026-08-20T03:30:00Z") do
+      get profile_path
+
+      assert_equal [ "Stable version #{Diaberry::VERSION}", "Updated 14 August 2026, 9:30 am",
+                     "Backup made last night" ], about_lines
+    end
+  end
+
+  # The wiring, end to end: the page reads the real backups directory (here a
+  # temporary one) through Account::Copies, and only names and times.
+  test "About reads the backups directory" do
+    Dir.mktmpdir do |dir|
+      archive = Pathname(dir).join("diaberry-2026-08-21.tar.age").tap { it.write("x") }
+      File.utime(Time.utc(2026, 8, 21, 3, 30), Time.utc(2026, 8, 21, 3, 30), archive)
+
+      with_copies_in(snapshots: Pathname(dir).join("none"), backups: Pathname(dir)) do
+        about_status(checked_at: "2026-08-21T04:12:00Z", backup: :read) do
+          get profile_path
+
+          assert_equal "Backup made this morning (updates checked this morning)", about_lines.last
+          assert_select ".backup-notice", count: 0
+        end
+      end
+    end
+  end
+
+  # ---- the card (SPEC §8.8) ---------------------------------------------
+
+  def card_text = css_select(".backup-notice").first.text.squish
+
+  test "no archive on an installer install puts the card first on the page" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: :none) do
+      get profile_path
+
+      assert_select ".backup-notice", count: 1
+      assert_includes css_select(".view-rise").first.element_children.first["class"], "backup-notice",
+                      "above the identity section, before everything"
+      assert_select ".backup-notice__title", text: "Nightly backups aren't on yet"
+      assert_select ".backup-notice__body",
+                    text: "Run diaberry-backup on the server once. It shows a recovery key a single time."
+      assert_select ".backup-notice[data-print=hide]"
+      assert_select ".backup-notice button", text: "Close"
+      assert_select ".backup-notice a", count: 0
+      assert_no_match(/[—–]/, card_text)
+    end
+  end
+
+  test "an old archive puts the card first on the page, with the date" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: "2026-08-18T03:30:00Z") do
+      get profile_path
+
+      assert_includes css_select(".view-rise").first.element_children.first["class"], "backup-notice"
+      assert_select ".backup-notice__title", text: "Backups have stopped"
+      assert_select ".backup-notice__body",
+                    text: "The last one was made on 18 August. Run diaberry-backup on the server to see why."
+      assert_no_match(/[—–]/, card_text)
+    end
+  end
+
+  test "fresh backups have no card" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: "2026-08-21T03:30:00Z") do
+      get profile_path
+
+      assert_select ".backup-notice", count: 0
+    end
+  end
+
+  # The card points at a command only an installer install has, in the stopped
+  # state too, even though an archive exists.
+  test "with no updater reporting there is no card in either state" do
+    [ :none, "2026-08-10T03:30:00Z" ].each do |backup|
+      about_status(checked_at: nil, result: nil, channel: nil, backup: backup) do
+        get profile_path
+
+        assert_select ".backup-notice", count: 0
+      end
+    end
+  end
+
+  test "the card is Profile's alone" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: :none) do
+      [ diary_path, patterns_path, root_path ].each do |path|
+        get path
+
+        assert_select ".backup-notice", count: 0
+      end
+    end
+  end
+
+  test "Close hides the card for a week, and then it is back" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: :none) do
+      get profile_path
+      assert_select ".backup-notice", count: 1
+
+      delete backup_notice_path, headers: { "HTTP_REFERER" => profile_url }
+
+      assert_redirected_to profile_url
+      cookie = Array(response.headers["Set-Cookie"]).join("\n")
+      assert_match(/^backup_notice=/, cookie)
+      assert_match(/httponly/i, cookie)
+      assert_match(/samesite=lax/i, cookie)
+      follow_redirect!
+      assert_select ".backup-notice", count: 0, message: "closed"
+
+      travel 6.days
+      get profile_path
+      assert_select ".backup-notice", count: 0, message: "still closed on the sixth day"
+
+      travel 2.days
+      get profile_path
+      assert_select ".backup-notice", count: 1, message: "back after the week, and nothing closed it for good"
+
+      delete backup_notice_path
+      get profile_path
+      assert_select ".backup-notice", count: 0, message: "closing it again buys another week"
+      travel 8.days
+      get profile_path
+      assert_select ".backup-notice", count: 1
+    end
+  end
+
+  test "Close with nowhere to go back to lands on the profile" do
+    delete backup_notice_path
+
+    assert_redirected_to profile_path
+  end
+
+  test "a cookie that is not ours to read shows the card" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: :none) do
+      cookies[:backup_notice] = "not a signed value"
+      get profile_path
+
+      assert_select ".backup-notice", count: 1
     end
   end
 

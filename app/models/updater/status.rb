@@ -47,6 +47,11 @@ module Updater
     # run for a few nights. The third line then says when, as a fact and not
     # an alarm: "Last checked on 22 November".
     STALE_AFTER = 3.days
+    # The failure sentence's subject, from `DayWords`' kinds; a date reads
+    # "The update on 12 August" and is built where it is used.
+    SUBJECTS = {
+      this_morning: "This morning's update", today: "Today's update", last_night: "Last night's update"
+    }.freeze
 
     def self.read(root: Rails.root.join("storage"), production: Rails.env.production?)
       status = parse(root.join(FILE))
@@ -111,10 +116,18 @@ module Updater
     # failed run, whose own sentence already says when. A time in the future
     # (a clock that ran ahead) is not stale.
     def checked_line
-      return unless updater? && @checked_at && @result != "update_failed"
+      return unless checked?
 
-      stale = Time.current - @checked_at > STALE_AFTER
-      "#{stale ? 'Last checked' : 'Checked'} #{when_words.first}"
+      "#{stale? ? 'Last checked' : 'Checked'} #{when_words.first}"
+    end
+
+    # What follows "Checked" when the check is recent and the last run did not
+    # fail ("last night"), and nil otherwise: a stale check or a failed run has
+    # its own line, and a copy nothing reports to has none. It is the phrase
+    # the combined backup line borrows, "Backup made last night (updates
+    # checked last night)", so that line only ever says what "Checked" would.
+    def checked_words
+      when_words.first if checked? && !stale?
     end
 
     # The one thing the updater can say that the user has to hear. Every other
@@ -132,23 +145,23 @@ module Updater
 
     private
 
+    # A check there is something to say about: an updater reported, with a
+    # readable time, and the run did not fail (a failed run's own sentence says
+    # when).
+    def checked? = updater? && !@checked_at.nil? && @result != "update_failed"
+
+    # A time in the future (a clock that ran ahead) is not stale.
+    def stale? = Time.current - @checked_at > STALE_AFTER
+
     # Where checked_at falls on the user's own calendar, said two ways from one
-    # decision: the phrase that follows "Checked" ("this morning", "last
-    # night", "on 12 August"), and the subject of the failure sentence. A
+    # decision (`DayWords`): the phrase that follows "Checked" ("this morning",
+    # "last night", "on 12 August"), and the subject of the failure sentence. A
     # missing time has no phrase, only the subject.
     def when_words
       return [ nil, "The latest update" ] if @checked_at.nil?
 
-      local = @checked_at.in_time_zone(Current.zones.zone_at(@checked_at))
-      date = local.to_date
-      if date == Current.today
-        local.hour < 12 ? [ "this morning", "This morning's update" ] : [ "today", "Today's update" ]
-      elsif date == Current.today - 1
-        [ "last night", "Last night's update" ]
-      else
-        on = "on #{date.strftime('%-d %B')}"
-        [ on, "The update #{on}" ]
-      end
+      phrase, kind = DayWords.for(@checked_at)
+      [ phrase, SUBJECTS.fetch(kind) { "The update #{phrase}" } ]
     end
   end
 end

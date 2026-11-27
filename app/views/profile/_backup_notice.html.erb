@@ -1,0 +1,20 @@
+<%# "Nightly backups aren't on yet" / "Backups have stopped" (SPEC §8.8). The
+    loud half of what Profile says about backups; the quiet half is the line in
+    About. A block in the page, first on it, and not a floating card: the fix
+    needs a computer, but knowing needs only a phone, so it shows at every width.
+    Title, one sub line and Close, nothing else: no link, no icon, no animation.
+
+    Close hides it for a week and then it is back, for as long as backups are
+    not working (`Backup::Notice`). It is Profile's alone: the diary, days and
+    patterns answer with an ETag that would have to carry this too. %>
+<% notice = backup_notice %>
+<% if notice.show? %>
+  <div class="backup-notice" data-print="hide">
+    <span class="backup-notice__title"><%= notice.title %></span>
+    <span class="backup-notice__body"><%= notice.body %></span>
+    <div class="backup-notice__row">
+      <%= button_to "Close", backup_notice_path, method: :delete,
+            class: "backup-notice__close", form_class: "backup-notice__form" %>
+    </div>
+  </div>
+<% end %>

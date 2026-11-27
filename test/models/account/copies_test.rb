@@ -29,6 +29,22 @@ class Account::CopiesTest < ActiveSupport::TestCase
     assert_empty (snapshots + archives).select(&:exist?)
   end
 
+  # Profile → About reads the newest of these (Backup::Status); the erase removes
+  # them. What counts as one is decided once, here.
+  test "archives are the regular files named like one, in that directory only" do
+    keep = %w[diaberry-2026-09-01.tar.age diaberry-2026-09-02.tar].map { touch(@backups, it) }
+    touch(@backups, "notes.txt")
+    touch(@backups, "other.tar.age")
+    touch(@backups, "diaberry-2026-09-01.tar.age.partial")
+    (@backups / "diaberry-dir.tar").mkpath
+    (@backups / "older").mkpath
+    touch(@backups / "older", "diaberry-2026-01-01.tar.age")
+    File.symlink(touch(@root, "diaberry-2026-09-03.tar.age"), @backups.join("diaberry-2026-09-03.tar.age"))
+
+    assert_equal keep.sort, Account::Copies.archives(@backups).sort
+    assert_empty Account::Copies.archives(@backups.join("not-here"))
+  end
+
   test "it leaves what it does not know by name, and anything below the directory" do
     keep = [ touch(@snapshots, "README.txt"), touch(@backups, "notes.txt"),
              touch(@backups, "other.tar.age"), touch(@backups, "diaberry-2026-09-01.tar.age.partial") ]

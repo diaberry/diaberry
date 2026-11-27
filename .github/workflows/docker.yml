@@ -107,6 +107,21 @@ jobs:
         run: |
           docker exec diaberry cat storage/updater/status.json | grep -q '"channel":"edge"'
 
+      # This job has no terminal, so the installer cannot show a recovery key
+      # and has to say so (SPEC §13.1, §13.3): a scripted install that
+      # printed nothing here would leave a nightly timer that does nothing and
+      # a person who thinks it works. As with the rest of this job, a change
+      # to it takes effect only once Promote has landed it on main
+      # (`workflow_run`, SPEC §13.4).
+      - name: A scripted install says backups are not on yet, and makes no key
+        run: |
+          grep -q "Nightly backups are not on yet" install.log
+          sudo test -s /etc/diaberry/env
+          if sudo grep -q '^BACKUP_PUBKEY=' /etc/diaberry/env; then
+            echo "a scripted install must not make a backup key"
+            exit 1
+          fi
+
       - name: The updater sees an already-current install
         run: sudo DOCKER_CONFIG="$HOME/.docker" diaberry-update | grep -q "already current"
 

@@ -29,6 +29,22 @@ module Account
         Rails.configuration.x.copies.backups_dir ||
           Rails.root.join(ENV["BACKUP_DIR"].presence || "storage/backups")
       end
+
+      # The backup archives in a directory (the nightly ones, `.tar.age`, and a
+      # plaintext `.tar`), as paths. The erase removes them and Profile → About
+      # reads their dates (`Backup::Status`, SPEC §8.8 item 7), so what counts as
+      # an archive is decided here once. Only names are matched and only names
+      # and times should be read from what comes back, never the contents.
+      def archives(directory = backups_dir) = matching(Pathname(directory), ARCHIVES)
+
+      # Regular files whose names match, in one directory: no recursion and
+      # nothing reached through a symlink. A directory that is not there is
+      # simply empty.
+      def matching(directory, patterns)
+        return [] unless directory.directory?
+
+        patterns.flat_map { directory.glob(it) }.uniq.select { !File.symlink?(it) && File.file?(it) }
+      end
     end
 
     def initialize(snapshots: self.class.snapshots_dir, backups: self.class.backups_dir)
@@ -50,11 +66,7 @@ module Account
 
     private
 
-    def files(directory, patterns)
-      return [] unless directory.directory?
-
-      patterns.flat_map { directory.glob(it) }.uniq.select { !File.symlink?(it) && File.file?(it) }
-    end
+    def files(directory, patterns) = self.class.matching(directory, patterns)
 
     # The file's name and the kind of failure, never anything about what was in
     # it (SPEC §6.4).

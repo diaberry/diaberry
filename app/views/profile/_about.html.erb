@@ -4,6 +4,12 @@
     means nothing reports to this copy, and after a failed run the failure
     sentence takes its place.
 
+    The nightly backup says its piece after them, from the newest archive in the
+    backups directory (`Backup::Status`): on a normal night as one line with the
+    check ("Backup made last night (updates checked last night)"), otherwise on
+    a line of its own. A copy with no archive and no updater reporting says
+    nothing, because the command it would point at is not there.
+
     Under them, the only two links in the app that lead out of it: the docs and
     the issue form (SPEC §8.8 item 7). Plain text links with no icon and no
     separator, in a new tab, and the app never requests either — the reader's
@@ -18,11 +24,8 @@
     <% if status.updated_line %>
       <span class="meta"><%= status.updated_line %></span>
     <% end %>
-    <% if status.checked_line %>
-      <span class="meta"><%= status.checked_line %></span>
-    <% end %>
-    <% if status.failure_line %>
-      <span class="meta"><%= status.failure_line %></span>
+    <% backup_status.about_lines(status).each do |line| %>
+      <span class="meta"><%= line %></span>
     <% end %>
   </div>
   <div class="row row-wrap about-links" data-print="hide">

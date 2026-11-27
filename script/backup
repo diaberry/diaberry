@@ -3,14 +3,36 @@
 # bin/backup. Installed by script/install as /usr/local/bin/diaberry-backup
 # and run nightly by a timer.
 #
-# The first interactive run generates an age keypair inside the
-# container, prints the PRIVATE key exactly once, and keeps only the
+# The first run with a terminal generates an age keypair inside the
+# container, shows the PRIVATE key exactly once, waits for the person to
+# press Enter (their word that it is saved), and only then keeps the
 # public half. Until that has happened, the nightly timer does nothing
 # but say so — bin/backup refuses plaintext, and a key nobody saw is a
-# key nobody can restore with (SPEC §13.3).
+# key nobody can restore with (SPEC §13.3). script/install runs this once
+# at the end of an interactive install, so a new install is not left
+# waiting for someone to remember.
+#
+#   DIABERRY_FROM_INSTALLER=1   the installer is the caller: shorter heading,
+#                               and no closing advice (the installer says it)
+#   DIABERRY_TTY=<path>         stand in for /dev/tty (tests)
 set -euo pipefail
 
+# launchd gives a job /usr/bin:/bin:/usr/sbin:/sbin, and on a Mac docker is in
+# none of those: Homebrew, Docker Desktop and OrbStack each keep theirs
+# elsewhere (SPEC §13.1). These helpers are what the Mac's timers run, so the
+# usual places are appended, and a PATH that already finds docker still wins.
+# It is here and not only in the plist because refresh_helpers copies the
+# helpers out of the image every night, which reaches installs that exist
+# already. Nothing to find, so harmless, on Linux.
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.orbstack/bin:$HOME/.docker/bin"
+
 CONTAINER=diaberry
+
+# The terminal the key is shown on and the Enter is read from. It is a
+# seam because a test run from a developer's terminal inherits a real
+# /dev/tty, so "no terminal" could not be tested, and "wait for Enter"
+# would hang.
+TTY="${DIABERRY_TTY:-/dev/tty}"
 
 find_conf() {
   for dir in /etc/diaberry "$HOME/.config/diaberry"; do
@@ -33,16 +55,18 @@ pubkey="$(sed -n 's/^BACKUP_PUBKEY=//p' "$DIABERRY_ENV_FILE" | head -1)"
 
 if [ -z "$pubkey" ]; then
   # The private key is printed exactly once, so it must land in front
-  # of a person — never in a timer's journal. Existence of /dev/tty is
+  # of a person, never in a timer's journal. Existence of /dev/tty is
   # not enough (the node is always there); only opening it proves a
-  # terminal is attached.
-  if ! { exec 3</dev/tty; } 2>/dev/null; then
-    echo "No backup key yet — run diaberry-backup once by hand to make one."
+  # terminal is attached. It is opened twice: fd 3 to read the person's
+  # Enter, fd 4 to show them the key. The key goes to fd 4 and nowhere
+  # else, not stdout, which a pipe, tee or a log may be holding.
+  if ! { exec 3<"$TTY" && exec 4>>"$TTY"; } 2>/dev/null; then
+    echo "No backup key yet: run diaberry-backup once by hand to make one."
     exit 0
   fi
 
-  keypair="$(docker exec "$CONTAINER" age-keygen 2>/dev/null)"
-  private="$(echo "$keypair" | grep '^AGE-SECRET-KEY-')"
+  keypair="$(docker exec "$CONTAINER" age-keygen 2>/dev/null || true)"
+  private="$(echo "$keypair" | grep '^AGE-SECRET-KEY-' || true)"
   pubkey="$(echo "$keypair" | sed -n 's/^# public key: //p')"
 
   if [ -z "$private" ] || [ -z "$pubkey" ]; then
@@ -51,25 +75,50 @@ if [ -z "$pubkey" ]; then
     exit 1
   fi
 
-  echo ""
-  echo "  Your backup recovery key, shown this once:"
-  echo ""
-  echo "      $private"
-  echo ""
-  echo "  Save it in your password manager — it is not stored here."
-  echo "  Without it, no backup this makes can ever be opened. Only"
-  echo "  the public half stays on this machine."
-  echo ""
+  # Whatever was typed while the install was busy (a stray Enter during the
+  # download) is already waiting on a real terminal, and would answer the
+  # question below before it is asked. Throw it away first.
+  if [ -t 3 ]; then
+    while IFS= read -r -t 1 _ <&3; do :; done
+  fi
+
+  {
+    echo ""
+    if [ -n "${DIABERRY_FROM_INSTALLER:-}" ]; then
+      echo "  One last thing: your backup recovery key."
+    else
+      echo "  Your backup recovery key."
+    fi
+    echo ""
+    echo "  Diaberry backs itself up every night. Each backup is locked, and"
+    echo "  only this key opens it. It is shown once, here, and not stored."
+    echo ""
+    echo "      $private"
+    echo ""
+    echo "  Save it in your password manager, then press Enter."
+  } >&4
+
+  # Nothing is kept until the person says the key is saved: a quit here
+  # (Ctrl-C, a closed terminal) leaves no half-made state, and the next
+  # run makes a fresh key.
+  if ! IFS= read -r _ <&3; then
+    echo "No Enter came, so no key was saved. Run diaberry-backup again to make a new one." >&2
+    exit 1
+  fi
 
   umask 077
   echo "BACKUP_PUBKEY=$pubkey" >> "$DIABERRY_ENV_FILE"
+  exec 3<&- 4>&-
 fi
 
 docker exec -e BACKUP_PUBKEY="$pubkey" "$CONTAINER" bin/backup
 
-echo ""
-echo "  The archive lives inside the Docker volume, on this machine's"
-echo "  disk. Copying it somewhere else is the half that makes it a"
-echo "  backup — rclone, scp and restic all work; the file is"
-echo "  encrypted, so wherever it lands is fine."
-echo ""
+# The installer says this itself, as one bullet, to keep its screen short.
+if [ -z "${DIABERRY_FROM_INSTALLER:-}" ]; then
+  echo ""
+  echo "  The archive lives inside the Docker volume, on this machine's"
+  echo "  disk. Copying it somewhere else is the half that makes it a"
+  echo "  backup — rclone, scp and restic all work; the file is"
+  echo "  encrypted, so wherever it lands is fine."
+  echo ""
+fi

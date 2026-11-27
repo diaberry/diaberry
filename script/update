@@ -27,6 +27,10 @@
 #                                is right from the first minute)
 set -euo pipefail
 
+# The same PATH as diaberry-backup, for the same reason: launchd's own has no
+# docker on a Mac (SPEC §13.1).
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.orbstack/bin:$HOME/.docker/bin"
+
 CONTAINER=diaberry
 
 find_conf() {

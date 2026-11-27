@@ -150,6 +150,10 @@ Rails.application.routes.draw do
   # something (SPEC §7.5); the cadence it writes lives in a cookie, not a row.
   resource :install_banner, only: [ :destroy ], controller: "install_banner"
 
+  # The Close on Profile's backup card (SPEC §8.8): the same cookie mechanism,
+  # except that what it hides comes back after a week.
+  resource :backup_notice, only: [ :destroy ], controller: "backup_notice"
+
   # The write door: in Default mode Diaberry is the Nightscout an AID uploads
   # to, so these are Nightscout's own paths, at the origin root (SPEC §5.10).
   # The `.json` suffix both clients sometimes send is Rails' own `(.:format)`.

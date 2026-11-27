@@ -29,6 +29,9 @@
                     turbo:fetch-request-error->save-failure#unreachable
                     turbo:before-fetch-response->save-failure#answered">
     <div class="view-rise stack stack-8">
+      <%# First on the page, above everything: it is the one thing here that is
+          not a setting but a warning (SPEC §8.8). %>
+      <%= render "profile/backup_notice" %>
       <%= render "profile/identity", user: Current.user %>
       <%= render "profile/install" if show_install_section? %>
       <%# The share panel is rendered inside this section rather than beside it:

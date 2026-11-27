@@ -256,11 +256,15 @@ passkey**, because WebAuthn binds credentials to an origin. Pick the one you
 intend to keep.
 
 The installer then generates your one secret, starts Diaberry, waits for it to
-answer, turns on daily automatic updates and nightly backups, and prints the link
-that opens the six-question wizard. Everything the install *is* lives in three
-places: the container (disposable), the env file (`/etc/diaberry/env`, or
-`~/.config/diaberry/env` on a Mac; your secret), and the Docker volume
-`diaberry_storage` (your data).
+answer, turns on daily automatic updates and installs the nightly backup timer.
+Before it prints the link that opens the six-question wizard, it shows you your
+backup recovery key once and makes the first backup: **nightly backups are on
+once you have saved that key and pressed Enter.** An install with no terminal,
+such as a script, cannot show a key, says so in its output, and leaves backups
+off until you run `diaberry-backup` once yourself. Everything the install *is*
+lives in three places: the container (disposable), the env file
+(`/etc/diaberry/env`, or `~/.config/diaberry/env` on a Mac; your secret), and the
+Docker volume `diaberry_storage` (your data).
 
 <details>
 <summary><b>Why does the installer give me a setup link?</b></summary>
@@ -359,11 +363,13 @@ More: [Sharing](docs/guide/sharing.md).
 
 ## Your data stays yours
 
-- **Backups.** The installer sets up a nightly encrypted backup. Run
-  `diaberry-backup` once to generate the key; it prints the **recovery key a
-  single time**, so save it in your password manager. It is not stored on the
-  server, and no backup can ever be opened without it. Copy the archives off the
-  box (rclone, scp or restic) to make them a real backup.
+- **Backups.** The installer ends by showing you the **recovery key a single
+  time** and making the first encrypted backup, so save the key in your password
+  manager. It is not stored on the server, and no backup can ever be opened
+  without it. Nightly backups are on from then; a scripted install cannot show a
+  key, so it leaves them off until you run `diaberry-backup` once yourself. If
+  backups are not on, or stop, Profile says so. Copy the archives off the box
+  (rclone, scp or restic) to make them a real backup.
 - **Export.** Profile → **Export my data** gives you a zip of spreadsheets, or a
   full backup in one `.berry` file with everything you wrote, set or logged.
 - **Moving house.** A `.berry` takes your whole diary to a new server. Five years
@@ -498,7 +504,7 @@ Diaberry is a small, plain Rails app, on purpose.
 - **Encryption:** Rails' Active Record Encryption for sensitive fields, and
   [age](https://github.com/FiloSottile/age) for backups.
 - **Running it:** one Docker container, with Puma behind Thruster. The installer
-  sets up automatic updates and nightly backups.
+  sets up automatic updates, and nightly backups once you have saved their key.
 - **Quality:** Minitest, plus browser tests that drive a real browser and real
   passkey sign-ins. CI runs RuboCop, Brakeman, bundler-audit, importmap audit,
   ShellCheck and both test suites on every pull request.

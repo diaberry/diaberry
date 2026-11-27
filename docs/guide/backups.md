@@ -5,19 +5,71 @@
 Everything lives in one place: the `diaberry_storage` volume. The
 database, the uploaded avatar, and the backups themselves.
 
-The installer sets up a nightly backup timer. What it needs from you is
-one interactive run, once:
+The installer sets up a nightly backup timer, and ends by giving it the
+one thing it cannot make for itself: a key. It generates an encryption
+keypair, shows you the **recovery key a single time**, and waits for you to
+press Enter once you have saved it in your password manager. The key is not
+stored on the server, and no backup can ever be opened without it. Then it
+makes the first backup, so the install ends with one on disk and not a
+promise of one. From then on the nightly timer takes a consistent SQLite
+snapshot (safe while the app is running), tars it with the uploaded files,
+encrypts it, and keeps 30 days.
+
+A key has to be shown to a person, because a recovery key in a timer's log
+would be stored on the very server it protects. So there is one case the
+installer cannot finish: a **scripted install** (`--yes`, no terminal) says in
+its output that nightly backups are not on yet, and leaves them off. Run this
+once, in a terminal, to do the step it skipped:
 
 ```sh
 diaberry-backup
 ```
 
-The first run generates an encryption keypair and prints the **recovery
-key a single time**. Save it in your password manager; it is not stored
-on the server, and no backup can ever be opened without it. From then on
-the nightly timer takes a consistent SQLite snapshot (safe while the app
-is running), tars it with the uploaded files, encrypts it, and keeps 30
-days.
+It does the same thing the installer would have: shows the key once, waits
+for Enter, then makes the first backup. The installer's maintenance menu
+("Show backup status") offers it too, which is also the way back if you
+pressed Ctrl-C at the key step. Nothing is kept until you press Enter, so a
+quit halfway only means the next run makes a fresh key.
+
+### How Diaberry tells you
+
+Backups that are not happening are easy not to notice, so Profile says so in
+two places.
+
+**Profile → About** has a backup line, under the update lines:
+
+- **"Backup made last night (updates checked last night)"** is a normal night.
+  The newest archive is less than three days old, and the nightly update check
+  has run too, so both facts share one line. When the check has not run, it
+  failed or is old, the update lines stand as they are and **"Backup made last
+  night"** follows on a line of its own.
+- **"Last backup made on 22 November"** means the newest archive is more than
+  three days old. The nightly timer has stopped, or the app was paused, or the
+  disk is full.
+- **"No backup yet. Run diaberry-backup on the server to start nightly
+  backups."** means there is no archive at all.
+
+It says "made", not "backed up", because the archive is still on the same
+disk as your diary until you copy it off (below).
+
+**A card at the top of Profile** appears when backups are not on yet
+("Nightly backups aren't on yet") or have stopped ("Backups have stopped",
+with the date of the last one). **Close** hides it for a week, and then it
+comes back, for as long as backups are not working: closing it is "not
+today", never "never". It is on Profile only, and only for an install the
+installer made, because that is where the `diaberry-backup` command it
+points at exists. A container you started by hand shows neither the card nor
+a "No backup yet" line, though it shows the normal backup line if it has
+archives.
+
+If **Backups have stopped** shows and running `diaberry-backup` by hand works,
+the nightly job is what is failing. On Linux, `systemctl status
+diaberry-backup.service` and `journalctl -u diaberry-backup.service` say why.
+On a Mac, an install made by the current installer has its jobs write to
+`~/Library/Logs/diaberry-backup.log` and `~/Library/Logs/diaberry-update.log`;
+read the first. launchd gives a job a PATH with no `docker` in it, which the
+helpers now allow for, and an install that was already stuck on that has one
+step to take, in [Updating](operating.md#updating).
 
 **Without a key the backup refuses to run.** A backup script whose
 failure mode is a silent, readable copy of your entire medical history is

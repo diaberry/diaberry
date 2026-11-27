@@ -3227,6 +3227,26 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
    in it: a separator would be a third thing on the line (SPEC §8.8 item 7). */
 .about-links{gap:var(--space-6)}
 
+/* The "backups are not on / have stopped" card at the top of Profile (SPEC
+   §8.8): the Therapy beta notice's plain warm box, so the page has one look for
+   a notice. A block in the page, shown at every width. No animation of any kind:
+   the product allows one continuous one per screen and prefers fades to bounces,
+   and a warning that moves is a warning that nags. */
+.backup-notice{
+  display:flex;flex-direction:column;gap:3px;background:var(--paper-band);
+  border:var(--border-1) solid var(--warm-200);border-radius:var(--radius-md);
+  padding:14px 16px;
+}
+.backup-notice__title{font-size:var(--fs-15);font-weight:var(--fw-medium);color:var(--ink-800);line-height:1.35}
+.backup-notice__body{font-size:14px;line-height:1.5;color:var(--ink-500);text-wrap:pretty}
+.backup-notice__row{display:flex;align-items:center;margin-top:2px}
+.backup-notice__form{display:contents}
+.backup-notice__close{
+  appearance:none;cursor:pointer;background:none;border:none;padding:9px 6px;margin-left:-6px;
+  font-family:var(--font-sans);font-size:14px;color:var(--ink-400);
+}
+.backup-notice__close:hover{color:var(--ink-700)}
+
 /* A phone: the name beside the circle, and the chips and Log out across the
    whole card under both, instead of squeezed into the column right of it. Log
    out takes a line of its own at the left, under the chips: beside them it hung

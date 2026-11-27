@@ -79,6 +79,7 @@ for plist in "$HOME"/Library/LaunchAgents/com.diaberry.*.plist; do
   launchctl unload "$plist" 2>/dev/null || true
   rm -f "$plist"
 done
+rm -f "$HOME/Library/Logs/diaberry-update.log" "$HOME/Library/Logs/diaberry-backup.log"
 
 docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 

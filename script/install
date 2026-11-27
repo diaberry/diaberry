@@ -197,6 +197,12 @@ app_origin() {
   sed -n 's/^APP_ORIGIN=//p' "$ENV_FILE" 2>/dev/null | head -1
 }
 
+# Nightly backups are on once the env file holds the public half of a
+# recovery key: until then the timer runs and does nothing (SPEC §13.3).
+backup_key_present() {
+  grep -q '^BACKUP_PUBKEY=.' "$ENV_FILE" 2>/dev/null
+}
+
 wait_up() { # $1 seconds
   waited=0
   while [ "$waited" -lt "$1" ]; do
@@ -280,16 +286,29 @@ maintenance_menu() {
       ;;
     3)
       echo ""
-      if grep -q '^BACKUP_PUBKEY=' "$ENV_FILE" 2>/dev/null; then
+      if backup_key_present; then
         echo "  Backups are set up. The most recent archives:"
         echo ""
         docker exec "$CONTAINER" sh -c \
           'ls -lh storage/backups 2>/dev/null | tail -5' |
           sed 's/^/    /' || echo "    (none yet)"
       else
-        echo "  No backup key yet. Run diaberry-backup once — it prints"
-        echo "  a recovery key a single time; keep it somewhere that is"
-        echo "  not this server."
+        # Also the way back for someone who pressed Ctrl-C at the key
+        # step of the install: the re-run lands here (SPEC §13.1).
+        ask "  No backup key yet. Make one now? [Y/n] " "y"
+        case "$REPLY" in
+          y|Y|yes|Yes)
+            if command -v diaberry-backup >/dev/null 2>&1; then
+              exec diaberry-backup
+            else
+              exec "$BIN_DIR/diaberry-backup"
+            fi
+            ;;
+          *)
+            echo ""
+            echo "  Whenever you are ready, run diaberry-backup in a terminal."
+            ;;
+        esac
       fi
       echo ""
       ;;
@@ -857,7 +876,9 @@ install_timers() {
 
   if [ "$OS" = "Darwin" ]; then
     step "installing the launchd jobs" "launchd would not take the jobs"
-    mkdir -p "$HOME/Library/LaunchAgents"
+    # launchd's output goes nowhere unless the plist says where, so a job
+    # that fails (a docker it cannot find, say) used to fail without a trace.
+    mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
     for job in update backup; do
       if [ "$job" = "update" ] && [ "$AUTO_UPDATE" = false ]; then
         continue
@@ -878,6 +899,8 @@ install_timers() {
   <key>StartCalendarInterval</key>
   <dict><key>Hour</key><integer>$hour</integer>
         <key>Minute</key><integer>$minute</integer></dict>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/diaberry-$job.log</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/diaberry-$job.log</string>
 </dict></plist>
 PLIST
       launchctl unload "$plist" 2>/dev/null || true
@@ -928,6 +951,18 @@ UNIT
     echo "    $OK Automatic updates off, as asked"
     echo "      (turn on any time: diaberry-update --on)"
   fi
+
+  # The backup timer exists but does nothing until there is a key, and a
+  # key has to be shown to a person (SPEC §13.3). With nobody to show it
+  # to, say so here, beside the line it contrasts with.
+  if [ "$INTERACTIVE" = false ] && ! backup_key_present; then
+    say_backups_not_on
+  fi
+}
+
+say_backups_not_on() {
+  echo "    $DOT Nightly backups are not on yet. They need a recovery key, which"
+  echo "      has to be shown to a person: run diaberry-backup in a terminal."
 }
 
 # About reads the channel and the last check from status.json, and only the
@@ -936,6 +971,46 @@ UNIT
 # --no-auto-update (SPEC §13.4). Silent, and never fails the install.
 record_first_check() {
   "$BIN_DIR/diaberry-update" --record >/dev/null 2>&1 || true
+}
+
+# The recovery key, made here because a person is already at the terminal,
+# which is the one thing diaberry-backup asks for (SPEC §13.3, §13.1). The
+# wrapper shows the key on the terminal itself, never on stdout, waits for
+# Enter, and only then keeps the public half and makes the first backup. A
+# failure here never fails the install: the app is up and the setup link is
+# still owed, and `|| true` keeps the ERR trap from calling it "didn't work".
+# Ctrl-C ends the run, and the re-run's menu offers the step again.
+set_up_backups() {
+  # A re-run that already has its key has nothing to do. With no terminal,
+  # install_timers has said that backups are not on.
+  if backup_key_present || [ "$INTERACTIVE" = false ]; then
+    return 0
+  fi
+
+  step "making the backup recovery key" "the backup recovery key could not be made"
+  made=false
+  out=""
+  # stdin is detached: under `curl | bash` it is the rest of this script.
+  if out="$(DIABERRY_FROM_INSTALLER=1 "$BIN_DIR/diaberry-backup" </dev/null)"; then
+    made=true
+  fi
+  echo ""
+
+  if ! backup_key_present; then
+    # Not saved: no Enter came, or the key could not be made.
+    say_backups_not_on
+  elif [ "$made" = true ]; then
+    size="$(echo "$out" | sed -n 's/^Wrote .*(\([^()]*\))$/\1/p' | tail -1)"
+    echo "    $OK Nightly backups are on"
+    if [ -n "$size" ]; then
+      echo "    $OK First backup made ($size)"
+    else
+      echo "    $OK First backup made"
+    fi
+  else
+    echo "    $DOT Your key is saved, but the first backup didn't run. It tries"
+    echo "      again tonight, or run diaberry-backup now."
+  fi
 }
 
 finish() {
@@ -963,9 +1038,15 @@ finish() {
   echo ""
   echo "    · Add a second passkey (Profile → My passkeys). It is"
   echo "      the only way back in if you lose the first device."
-  echo "    · Run \`diaberry-backup\` once. It prints a recovery key"
-  echo "      a single time — keep it somewhere that is not this"
-  echo "      server."
+  if backup_key_present; then
+    echo "    · Copy your backups somewhere off this machine: they sit on"
+    echo "      the same disk as your diary. The Backups page in the guide"
+    echo "      says how (rclone, scp or restic)."
+  else
+    echo "    · Turn on nightly backups: run \`diaberry-backup\` in a"
+    echo "      terminal. It shows a recovery key a single time. Keep it"
+    echo "      somewhere that is not this server."
+  fi
   echo ""
   echo "  Lost this link? It stays in the log until the account"
   echo "  is claimed:  docker logs diaberry"
@@ -1015,4 +1096,5 @@ start_app
 serve_tailnet
 install_timers
 record_first_check
+set_up_backups
 finish

@@ -186,6 +186,48 @@ class Updater::StatusTest < ActiveSupport::TestCase
     end
   end
 
+  # The phrase after "Checked", for the combined backup line ("Backup made last
+  # night (updates checked last night)"). Only a check that is recent and did not
+  # fail has one: a stale check and a failed run have lines of their own.
+  test "checked_words is what follows Checked, when the check is fresh" do
+    travel_to Time.utc(2026, 11, 27, 15, 0) do
+      {
+        "2026-11-27T04:12:00Z" => "this morning",
+        "2026-11-27T13:00:00Z" => "today",
+        "2026-11-26T04:12:00Z" => "last night",
+        "2026-11-25T04:12:00Z" => "on 25 November",
+        "2026-11-24T15:00:00Z" => "on 24 November"
+      }.each do |checked_at, words|
+        with_files(status: checked(checked_at)) do |status|
+          assert_equal words, status.checked_words, checked_at
+          assert_equal "Checked #{words}", status.checked_line, "the same decision as the line"
+        end
+      end
+    end
+  end
+
+  test "checked_words is nil for a stale check, a failed run and a copy nothing reports to" do
+    travel_to Time.utc(2026, 11, 27, 15, 0) do
+      with_files(status: checked("2026-11-24T14:59:59Z")) do |status|
+        assert_nil status.checked_words
+        assert_equal "Last checked on 24 November", status.checked_line, "the line is unchanged"
+      end
+      with_files(status: failed("2026-11-27T04:12:00Z")) do |status|
+        assert_nil status.checked_words
+        assert_predicate status.failure_line, :present?
+      end
+      with_files(status: { result: "up_to_date", channel: "stable" }.to_json) do |status|
+        assert_nil status.checked_words, "no readable time"
+      end
+      with_files(status: { checked_at: "2026-11-27T04:12:00Z", result: "from the future" }.to_json) do |status|
+        assert_nil status.checked_words, "an unknown result is no updater"
+      end
+      with_files do |status|
+        assert_nil status.checked_words
+      end
+    end
+  end
+
   # The third line is the updater's own checked_at, in the same voice as the
   # failure sentence: this morning, today, last night, on a date.
   test "the check is named by when it was" do

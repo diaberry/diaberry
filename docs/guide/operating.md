@@ -15,6 +15,23 @@ anything over the network. If an update fails it says so there too: that
 the update didn't go through, that you are still on the version you
 had, that your data is safe, and that it tries again tonight.
 
+The same place says whether the nightly backup is happening: **"Backup made
+last night"**, on a normal night joined to the check as "Backup made last night
+(updates checked last night)", or **"Last backup made on 22 November"** once the
+newest one is more than three days old, or **"No backup yet"** with how to
+start. If backups are not on yet or have stopped, a card at the top of Profile
+says so as well. [Backups](backups.md#how-diaberry-tells-you) has the details.
+
+On a Mac, one case cannot mend itself. launchd runs the timers with a PATH
+that has no `docker` in it, and the helpers now add the usual places (Homebrew,
+Docker Desktop, OrbStack) to their own. An install whose updater was already
+failing for that reason cannot fetch the fix, because fetching it is the update
+that fails. If About says "Last checked on" with a date more than three days
+back, run `diaberry-update` once yourself from a shell, where `docker` is
+found; from then on the timers work. The installer's own jobs now write to
+`~/Library/Logs/diaberry-update.log` and `diaberry-backup.log`, which is where
+to look first.
+
 The five `diaberry-*` commands below are kept current by the same run. They
 live on the machine rather than in the app, and an updater that predates a
 feature cannot report it, so each run takes the helpers out of the container it
