@@ -18,11 +18,12 @@ import { Controller } from "@hotwired/stimulus"
 // A refusal the app means (a 422, drawn by the page that comes back) is left
 // alone, as is anything that worked.
 //
-// Under the sentence, close to it, is a link to the issue form: the one place
-// the app already knows something is wrong. It is drawn from two data
-// attributes the page carries and never requested: it opens in a new tab, on a
-// click, with `noopener noreferrer` so this server's address goes with it to
-// no one (SPEC §8.8 item 7).
+// Under the second sentence, close to it, is a link to the issue form: that is
+// the app answering with an error, which is a bug to report. The first is a
+// connection that is not there, which is not Diaberry's to report. The link is
+// drawn from two data attributes the page carries and never requested: it opens
+// in a new tab, on a click, with `noopener noreferrer`, so this server's
+// address goes with it to no one (SPEC §8.8 item 7).
 //
 // Forms only. A link or a frame reloading itself is not a press that was meant
 // to save something, and "that was not saved" would be a false thing to say
@@ -50,15 +51,15 @@ export default class extends Controller {
 
     // Turbo's own next step is to draw whatever came back.
     event.preventDefault()
-    this.fail(event.target, this.brokenValue)
+    this.fail(event.target, this.brokenValue, true)
   }
 
-  fail(form, text) {
+  fail(form, text, report = false) {
     if (!(form instanceof HTMLFormElement)) return
 
     this.clear()
     this.putBack(form)
-    this.say(form, text)
+    this.say(form, text, report)
   }
 
   // The hidden radio, the select and the chosen file have all moved by the time
@@ -82,7 +83,7 @@ export default class extends Controller {
   // is looking. The sentence and its link are one block, so the link sits a
   // line under the sentence and not a section's gap away from it, and the one
   // attribute that marks the block is what `clear` and the next morph remove.
-  say(form, text) {
+  say(form, text, report) {
     const line = document.createElement("div")
     line.className = "stack stack-2"
     line.setAttribute(LINE, "")
@@ -93,7 +94,7 @@ export default class extends Controller {
     sentence.textContent = text
     line.append(sentence)
 
-    if (this.hasReportUrlValue && this.reportUrlValue) line.append(this.reportLink())
+    if (report && this.hasReportUrlValue && this.reportUrlValue) line.append(this.reportLink())
 
     const room = form.closest("dialog") || this.element
     const section = form.closest(".stack")

@@ -165,7 +165,8 @@ class ManagingProfileTest < ApplicationSystemTestCase
 
     assert_selector "form:has(#units-mgdl) ~ [data-save-failure-line]",
                     text: "Could not reach Diaberry, so that was not saved."
-    assert_report_link_under_the_sentence
+    # A connection that is not there is not a bug to report, so no link.
+    assert_no_selector "[data-save-failure-line] a"
     assert_no_selector ".notice"
     # Nothing changed, and the chip is back where the server last put it: left
     # on mg/dL, choosing mg/dL again would raise no `change` and send nothing.
@@ -181,9 +182,9 @@ class ManagingProfileTest < ApplicationSystemTestCase
     assert_equal "mgdl", @user.reload.units
   end
 
-  # The link to the issue form rides under the failure sentence, close to it (a
-  # line's gap, not a section's), in a new tab, and goes with the sentence
-  # (SPEC §8.8 item 7). Nothing here requests it: this only reads the element.
+  # The link to the issue form rides under the "ran into a problem" sentence,
+  # close to it (a line's gap, not a section's), in a new tab, and goes with
+  # the sentence (SPEC §8.8 item 7). Nothing here requests it: this only reads the element.
   def assert_report_link_under_the_sentence
     line = find("[data-save-failure-line]")
     link = line.find("a.link-button", text: "Report a problem")
