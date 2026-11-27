@@ -1,0 +1,11 @@
+<%# What `allow_browser` answers with, 406 (SPEC §7.8). Rails' own page is a
+    file with an inline <style>, and this app's CSP allows no inline style, so
+    it came out as black text on white. This one draws from the app's layout,
+    and its look arrives as a linked stylesheet, which `style-src 'self'`
+    allows. Light only, no script of its own. %>
+<% page = ErrorPages.fetch(:unsupported_browser) %>
+<% content_for :title, page.heading %>
+<% content_for :head do %>
+  <%= stylesheet_link_tag "error_pages" %>
+<% end %>
+<%= render "errors/page", page: page %>

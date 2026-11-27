@@ -2,7 +2,11 @@
 // them immutable digests; HTML and data are never cached — health data does
 // not sit on client disk beyond the normal page lifetime (SPEC §7.4).
 
-const ASSET_CACHE = "diaberry-assets-v1";
+// Named for the version of the offline page it holds: a changed /offline.html
+// reaches an installed phone only when this name changes, because the cache is
+// filled when the worker installs and the old one is deleted when the new one
+// activates. v2: the page in the Diaberry look, generated (SPEC §7.8).
+const ASSET_CACHE = "diaberry-assets-v2";
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {

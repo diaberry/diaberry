@@ -3,26 +3,47 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Diaberry</title>
+    <meta name="robots" content="noindex,nofollow">
+    <meta name="theme-color" content="#FBF8F7">
+    <meta name="color-scheme" content="light">
+    <title>No connection | Diaberry</title>
     <style>
-      html,body{margin:0;height:100%;background:#FBF8F7;color:#5F6470;
+      html,body{margin:0}
+      .error-page{
+        box-sizing:border-box;min-height:100vh;min-height:100dvh;padding:24px;
+        display:flex;align-items:center;justify-content:center;text-align:center;
+        background:#FBF8F7;color:#5F6470;
         font-family:"Figtree","Helvetica Neue",Helvetica,Arial,sans-serif;
-        display:flex;align-items:center;justify-content:center;text-align:center}
-      div{max-width:26ch;display:flex;flex-direction:column;gap:14px;padding:24px}
-      strong{font-size:22px;font-weight:600;color:#383B42}
-      p{margin:0;font-size:16px;line-height:1.5}
+      }
+      .error-page__body{
+        max-width:22rem;display:flex;flex-direction:column;align-items:center;gap:14px;
+      }
+      .error-page__title{
+        margin:0;font-size:22px;font-weight:600;line-height:1.3;color:#383B42;text-wrap:balance;
+      }
+      .error-page__sub{margin:0;font-size:16px;line-height:1.5;text-wrap:pretty}
+      .error-page__button{
+        display:inline-block;margin-top:6px;padding:10px 20px;border-radius:999px;
+        background:#6BA076;color:#fff;font-size:14px;font-weight:500;text-decoration:none;
+      }
+      .error-page__link{
+        font-size:14px;color:#407D50;text-decoration:underline;text-underline-offset:3px;
+      }
+      .error-page a:focus-visible{outline:2px solid #407D50;outline-offset:3px}
     </style>
   </head>
   <body>
-    <div>
-      <svg width="56" height="56" viewBox="0 0 36 36" fill="none" role="img" aria-label="Diaberry">
-        <clipPath id="d"><circle cx="18" cy="18" r="14"/></clipPath>
-        <circle cx="18" cy="18" r="14" fill="#6BA076"/>
-        <path clip-path="url(#d)" d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z"
-              fill="#FBF8F7" stroke="#FBF8F7" stroke-width="2.2" stroke-linejoin="round"/>
-      </svg>
-      <strong>No connection</strong>
-      <p>Diaberry needs a connection to your server. Try again in a moment.</p>
-    </div>
+    <main class="error-page">
+      <div class="error-page__body">
+        <svg width="56" height="56" viewBox="0 0 36 36" fill="none" role="img" aria-label="Diaberry">
+          <clipPath id="berry-clip"><circle cx="18" cy="18" r="14"/></clipPath>
+          <circle cx="18" cy="18" r="14" fill="#6BA076"/>
+          <path clip-path="url(#berry-clip)" d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z"
+                fill="#FBF8F7" stroke="#FBF8F7" stroke-width="2.2" stroke-linejoin="round"/>
+        </svg>
+        <h1 class="error-page__title">No connection.</h1>
+        <p class="error-page__sub">Diaberry needs a connection to your server. Try again in a moment.</p>
+      </div>
+    </main>
   </body>
 </html>

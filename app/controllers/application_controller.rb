@@ -3,7 +3,7 @@ class ApplicationController < ActionController::Base
   include SetupAuthorization
   include WindowParams
 
-  allow_browser versions: :modern
+  include ModernBrowsersOnly
 
   before_action :never_store_health_data
 

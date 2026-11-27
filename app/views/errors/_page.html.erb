@@ -1,0 +1,26 @@
+<%# The one drawing of an error page (SPEC §7.8). `ErrorPages` writes it into
+    the five plain files under public/, and the unsupported-browser view renders
+    it inside the app's `plain` layout, so a change here changes all six.
+
+    A title, one line under it, at most one green button and, on the 500 page
+    alone, one link. Never a third line of text. The only external address is
+    the report link's, which the page does not request: the reader's browser
+    does, on a click, in a new tab and without saying where this server is. %>
+<main class="error-page">
+  <div class="error-page__body">
+    <svg width="56" height="56" viewBox="0 0 36 36" fill="none" role="img" aria-label="Diaberry">
+      <clipPath id="berry-clip"><circle cx="18" cy="18" r="14"/></clipPath>
+      <circle cx="18" cy="18" r="14" fill="#6BA076"/>
+      <path clip-path="url(#berry-clip)" d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z"
+            fill="#FBF8F7" stroke="#FBF8F7" stroke-width="2.2" stroke-linejoin="round"/>
+    </svg>
+    <h1 class="error-page__title"><%= page.title %></h1>
+    <p class="error-page__sub"><%= page.sub %></p>
+    <% if page.button %>
+    <a class="error-page__button" href="/"><%= page.button %></a>
+    <% end %>
+    <% if page.report %>
+    <a class="error-page__link" href="<%= Help.report_form_url %>" target="_blank" rel="noopener noreferrer"><%= ErrorPages::REPORT %></a>
+    <% end %>
+  </div>
+</main>

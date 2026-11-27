@@ -15,7 +15,7 @@ module Beacon
   class PageController < ActionController::Base
     layout "plain"
 
-    allow_browser versions: :modern
+    include ModernBrowsersOnly
 
     # A link is a guess away from another link, and there are only so many
     # guesses worth allowing from one address in a minute.
