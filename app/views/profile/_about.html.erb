@@ -1,6 +1,13 @@
 <%# Which edition this is, and when it last changed — read from the two files
     under storage/updater, never from a request (SPEC §8.8, §13.4). Two short
-    lines, kept short on purpose, and a third only when an update failed. %>
+    lines, kept short on purpose, and a third only when an update failed.
+
+    Under them, the only two links in the app that lead out of it: the docs and
+    the issue form (SPEC §8.8 item 7). Plain text links with no icon and no
+    separator, in a new tab, and the app never requests either — the reader's
+    browser does, on a click. `noreferrer` as well as `noopener`: the instance's
+    address is not for GitHub or anyone else to learn from a click. Built by
+    `Help`, which is the one place that says what the form is told. %>
 <% status = Updater::Status.read %>
 <div class="stack stack-4">
   <%= render "shared/section_rule", label: "About this app" %>
@@ -12,5 +19,11 @@
     <% if status.failure_line %>
       <span class="meta"><%= status.failure_line %></span>
     <% end %>
+  </div>
+  <div class="row row-wrap about-links" data-print="hide">
+    <%= link_to "Read the docs", Help.docs_url, class: "link-button",
+          target: "_blank", rel: "noopener noreferrer", data: { turbo: false } %>
+    <%= link_to "Report a problem", Help.report_url(screen: "Profile"), class: "link-button",
+          target: "_blank", rel: "noopener noreferrer", data: { turbo: false } %>
   </div>
 </div>

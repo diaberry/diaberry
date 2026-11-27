@@ -3220,6 +3220,10 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 .profile__identity{flex:1;min-width:0}
 .profile__name span{cursor:text}
 
+/* About's two links out sit side by side with room between them and no mark
+   in it: a separator would be a third thing on the line (SPEC §8.8 item 7). */
+.about-links{gap:var(--space-6)}
+
 /* A phone: the name beside the circle, and the chips and Log out across the
    whole card under both, instead of squeezed into the column right of it. Log
    out takes a line of its own at the left, under the chips: beside them it hung

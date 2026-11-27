@@ -116,6 +116,45 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_not lines.any? { it.include?("Diaberry #{Diaberry::VERSION}.") }
   end
 
+  # SPEC §8.8 item 7: the two links out of the app. Plain text, a new tab, and
+  # nothing about this server in either: the reader's browser requests them on
+  # a click and the app never does.
+  test "About carries two plain links out, in a new tab, that say nothing about this server" do
+    get profile_path
+
+    assert_select ".about-links a.link-button", count: 2
+    assert_equal "Read the docs Report a problem", css_select(".about-links").first.text.squish,
+                 "exact labels, in that order, with nothing between them"
+    assert_select ".about-links[data-print=hide]"
+
+    docs, report = css_select(".about-links a")
+    assert_equal Help.docs_url, docs["href"]
+    assert_equal Help.report_url(screen: "Profile"), report["href"]
+    [ docs, report ].each do |link|
+      assert_equal "_blank", link["target"]
+      assert_equal %w[noopener noreferrer], link["rel"].split.sort
+      assert_equal "false", link["data-turbo"]
+    end
+    assert_select ".about-links svg, .about-links img", count: 0
+  end
+
+  test "those two are the only links on the profile that leave the app" do
+    get profile_path
+
+    outward = css_select("a[href^=http]").map { it["href"] }
+    assert_equal [ Help.docs_url, Help.report_url(screen: "Profile") ].sort, outward.sort
+  end
+
+  test "the issue form is told the version About prints and the screen, and nothing else" do
+    get profile_path
+
+    printed = css_select(".meta").map { it.text.squish }.find { it.match?(/\A(Stable|Edge|Dev) version /) }
+    form = Rack::Utils.parse_query(URI.parse(css_select(".about-links a").last["href"]).query)
+
+    assert_equal printed, form["version"]
+    assert_equal({ "screen" => "Profile", "template" => "bug_report.yml", "version" => printed }, form)
+  end
+
   # The order SPEC §8.8 gives. Asserted as an order rather than
   # as a set, because "where my data comes from sits under my tags" is the part
   # a stray render call would break without failing anything else.
