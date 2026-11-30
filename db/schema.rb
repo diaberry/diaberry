@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_23_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -398,6 +398,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_120000) do
     t.datetime "setup_finished_at"
     t.string "source_mode", default: "sidecar", null: false
     t.string "timezone", default: "UTC", null: false
+    t.datetime "tour_finished_at"
     t.string "units", default: "mmol", null: false
     t.datetime "updated_at", null: false
     t.string "webauthn_id", null: false

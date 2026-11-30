@@ -27,6 +27,9 @@ module InstallHelper
   def show_install_banner?
     return false if controller_name == "profile"
     return false unless install_prompt_wanted?
+    # One card in the corner at a time: the tour's popup is the newcomer's first
+    # question, and this one gets its turn once that is answered (SPEC §8.13).
+    return false if show_tour?
 
     Install::Banner.from_cookie(cookies.signed[:install_banner]).show?
   end

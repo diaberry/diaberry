@@ -10,6 +10,19 @@
 #       enabled: "ON"
 
 en:
+  # The onboarding tour's words (SPEC §8.13): the welcome card, what "I already
+  # know how it works" says, and Profile's way back in. Drawn by the server, so
+  # the controller holds no sentences.
+  tour:
+    label: "Diaberry tour"
+    welcome:
+      title: "Welcome to Diaberry, %{name}."
+      text: "Want a quick tour of how everything works?"
+      start: "Let’s start"
+      skip: "I already know how it works"
+    skipped: "No problem. The tour is in Profile if you ever want it."
+    restart: "Restart the tour"
+
   # Every sentence the Patterns tab says lives here, under `patterns.*`, and
   # nowhere else (SPEC §9). A copy-laws test reads this subtree for the
   # forbidden words — no adjective about the person, and never a grade — so a

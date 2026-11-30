@@ -85,6 +85,9 @@ module Onboarding
         # Nil until the setup screen hands over: that screen is the only thing
         # allowed to decide the first session is finished (SPEC §8.1).
         setup_finished_at: nil,
+        # Someone arriving with a backup has used Diaberry before and knows how
+        # it works; the tour is for the first diary (SPEC §8.13).
+        tour_finished_at: (Time.current if @state.berry_staged?),
         webauthn_id: @state.webauthn_id
       )
     end

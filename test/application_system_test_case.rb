@@ -59,7 +59,15 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # The recovery link is the only sign-in that needs no authenticator. Minted
   # the way the server mints it, so these tests walk the real single-use path
   # instead of a hand-rolled token beside it (SPEC §6.1).
-  def sign_in_through_recovery(user = @user)
+  #
+  # The onboarding tour's popup sits in the corner of every screen of an account
+  # that has finished setup and not been through it (SPEC §8.13), over the
+  # bottom of the right rail and ahead of the install banner and the time zone
+  # card. A test about something else says the tour is over, rather than
+  # clicking a card away it never wanted; the one about the tour passes
+  # `tour: :pending` and sees what a new account sees.
+  def sign_in_through_recovery(user = @user, tour: :over)
+    user.update_columns(tour_finished_at: Time.current) if tour == :over && user.tour_finished_at.nil?
     visit "/recovery/#{Recovery.mint(user)}"
   end
 

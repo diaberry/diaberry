@@ -26,6 +26,12 @@ class ApplicationController < ActionController::Base
   # still had the banner in it (SPEC §7.5, §11.6).
   def install_banner_state = helpers.show_install_banner?
 
+  # The tour's popup is drawn by the layout too, and the one thing that moves it
+  # is a PATCH the page's own rows know nothing about. Without this in the key,
+  # finishing the tour is answered with a 304 and the browser paints the page
+  # that still has the popup in it (SPEC §8.13, §11.6).
+  def tour_state = helpers.show_tour?
+
   # A timestamp in an ETag key, at full precision. `to_s` on a time rounds to
   # the whole second, and Rails builds the key from `to_s` — so two changes
   # inside one second produce the same key. That is not a theoretical window: a

@@ -8,6 +8,8 @@ module TimeZoneCardHelper
   def show_time_zone_card?
     return false if Current.user.nil? || Current.user.setup_finished_at.nil?
     return false if controller_name == "onboarding" || params[:tz].present?
+    # Waits for the tour's popup, which asks first (SPEC §8.13).
+    return false if show_tour?
 
     Current.zones.stretch_at(Time.current).kind == :home
   end

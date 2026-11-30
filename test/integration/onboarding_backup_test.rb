@@ -356,6 +356,19 @@ class OnboardingBackupTest < ActionDispatch::IntegrationTest
     assert_select ".setup__foot button", text: "Go in without history"
   end
 
+  # Someone arriving with a backup has used Diaberry before. The tour is for the
+  # first diary, so it is already over for them (SPEC §8.13).
+  test "an account made from a backup is not offered the tour" do
+    choose
+    walk_to_the_account
+    create_the_account
+    post enter_onboarding_path
+
+    assert_not_nil User.sole_user.tour_finished_at
+    get diary_path
+    assert_select "#tour", count: 0
+  end
+
   test "going in without history keeps the account as it is" do
     choose
     walk_to_the_account

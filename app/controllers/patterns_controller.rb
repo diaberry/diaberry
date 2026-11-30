@@ -40,7 +40,7 @@ class PatternsController < ApplicationController
                                  # is in the key too.
                                  cache_stamp(Therapy::Change.maximum(:updated_at)),
                                  Therapy::Change.count,
-                                 install_banner_state, Current.loop_light.etag,
+                                 install_banner_state, tour_state, Current.loop_light.etag,
                                  Experiment.unseen.count,
                                  seen_on ],
                           public: false)

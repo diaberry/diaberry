@@ -21,7 +21,7 @@ class DiaryController < ApplicationController
                        cache_stamp(DayTag.maximum(:updated_at)),
                        cache_stamp(Current.user.updated_at), Current.user.counts_carbs?,
                        @selected&.date, @period.open?, @backfill,
-                       install_banner_state, Current.loop_light.etag,
+                       install_banner_state, tour_state, Current.loop_light.etag,
                        # The back arrow greys against the first day there is,
                        # and the empty panel names it. A sidecar import walks
                        # that date backwards behind the page (SPEC §5.4).

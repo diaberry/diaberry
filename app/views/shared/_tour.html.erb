@@ -1,0 +1,14 @@
+<%# The onboarding tour's container (SPEC §8.13). In the page for the popup, and on
+    Profile whether or not there is one, so that "Restart the tour" has somewhere
+    to bring the card back to. Permanent: the card and what it is doing survive
+    the page the person goes to next.
+
+    Desktop only, three times over: the server never draws it for a phone, the
+    stylesheet hides it under 860px and on a touch screen (the same rule as
+    the install banner, §7.5), and the controller will not start one on a
+    screen that fails the same test. %>
+<div id="tour" class="tour" data-turbo-permanent data-print="hide"
+     data-controller="tour"
+     data-action="click@document->tour#pressed">
+  <%= render "tour/card" %>
+</div>

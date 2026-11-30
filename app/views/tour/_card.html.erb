@@ -1,0 +1,33 @@
+<%# The welcome card (SPEC §8.13). Always in the container, hidden once the tour is
+    over, so that Profile's "Restart the tour" can bring it back. %>
+<section class="tour-card" role="dialog" aria-label="<%= t("tour.label") %>"
+         data-tour-target="welcome" <%= "hidden" unless show_tour? %>>
+  <div class="tour-card__say">
+    <h2 class="tour-card__title">
+      <svg class="tour-card__heart" width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
+        <defs>
+          <linearGradient id="tourHeartG" x1="0.2" y1="0" x2="0.8" y2="1">
+            <stop offset="0" class="tour-card__heart-top"/>
+            <stop offset="1" class="tour-card__heart-bottom"/>
+          </linearGradient>
+          <radialGradient id="tourHeartL" cx="0.3" cy="0.22" r="0.6">
+            <stop offset="0" stop-color="#fff" stop-opacity=".55"/>
+            <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <path d="M12 21.2c-.5 0-1-.2-1.4-.5C5.1 16.5 2 13.6 2 9.4 2 6.4 4.3 4 7.3 4c1.9 0 3.7.9 4.7 2.6C13 4.9 14.8 4 16.7 4 19.7 4 22 6.4 22 9.4c0 4.2-3.1 7.1-8.6 11.3-.4.3-.9.5-1.4.5z" fill="url(#tourHeartG)"/>
+        <path d="M12 21.2c-.5 0-1-.2-1.4-.5C5.1 16.5 2 13.6 2 9.4 2 6.4 4.3 4 7.3 4c1.9 0 3.7.9 4.7 2.6C13 4.9 14.8 4 16.7 4 19.7 4 22 6.4 22 9.4c0 4.2-3.1 7.1-8.6 11.3-.4.3-.9.5-1.4.5z" fill="url(#tourHeartL)"/>
+      </svg><%= t("tour.welcome.title", name: tour_first_name) %>
+    </h2>
+    <p class="tour-card__text"><%= t("tour.welcome.text") %></p>
+  </div>
+
+  <div class="tour-card__actions">
+    <button type="button" class="pill pill--primary tour-card__start"
+            data-action="tour#start"><%= t("tour.welcome.start") %></button>
+    <%# A form and not a fetch: Turbo makes the request and the answer says what
+        to show next. It works the same with no JavaScript at all. %>
+    <%= button_to t("tour.welcome.skip"), tour_path(note: 1), method: :patch,
+          class: "tour-card__skip", form_class: "tour-card__form" %>
+  </div>
+</section>

@@ -1,0 +1,9 @@
+<%# The container stays — Profile's restart needs somewhere to bring the card back
+    to — and what is inside it changes: the card, now hidden, and for the skip a
+    line that says where the tour lives and takes itself away (SPEC §8.13). %>
+<%= turbo_stream.update "tour" do %>
+  <%= render partial: "tour/card", formats: [ :html ] %>
+  <% if params[:note].present? %>
+    <%= render partial: "tour/note", formats: [ :html ] %>
+  <% end %>
+<% end %>

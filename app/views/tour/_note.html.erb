@@ -1,0 +1,8 @@
+<%# What "I already know how it works" says, in the corner the card was in: where
+    the tour lives, for about three seconds, and then it takes itself away
+    (SPEC §8.13). Nothing to press. `fade-out` is the experiment line's own timer
+    and does the leaving. %>
+<div class="tour-note" role="status" data-controller="fade-out"
+     data-fade-out-after-value="2800" data-fade-out-gone-value="3200">
+  <span class="tour-note__text"><%= t("tour.skipped") %></span>
+</div>

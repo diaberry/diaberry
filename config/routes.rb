@@ -150,6 +150,11 @@ Rails.application.routes.draw do
   # something (SPEC §7.5); the cadence it writes lives in a cookie, not a row.
   resource :install_banner, only: [ :destroy ], controller: "install_banner"
 
+  # The onboarding tour's one write (SPEC §8.13): it is over for this person.
+  # A PATCH that sets `users.tour_finished_at` once and answers the same on every
+  # repeat. Nothing else about the tour ever reaches the server.
+  resource :tour, only: [ :update ], controller: "tour"
+
   # The Close on Profile's backup card (SPEC §8.8): the same cookie mechanism,
   # except that what it hides comes back after a week.
   resource :backup_notice, only: [ :destroy ], controller: "backup_notice"

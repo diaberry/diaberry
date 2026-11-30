@@ -47,6 +47,7 @@ module Berry
         recovery_nonce: "a key",
         authenticated_at: "a key: when this device last proved itself",
         setup_finished_at: "belongs to the server the file lands on",
+        tour_finished_at: "belongs to the account it lands in: whether that person has seen the tour",
         created_at: "belongs to the account it lands in",
         updated_at: "belongs to the account it lands in"
       }

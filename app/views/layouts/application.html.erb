@@ -22,6 +22,9 @@
       <%= yield %>
       <%= render "shared/footer_mark" %>
     </div>
+    <%# The tour's popup asks first. While it is there the install banner and the
+        time zone card wait, and come back when it is answered (SPEC §8.13). %>
+    <%= render "shared/tour" if render_tour? %>
     <%# Before the install banner on purpose: when this one shows, the banner
         waits (a sibling rule in app.css), SPEC §7.6. %>
     <%= render "shared/time_zone_card" if show_time_zone_card? %>

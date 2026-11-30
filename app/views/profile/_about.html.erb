@@ -28,6 +28,13 @@
       <span class="meta"><%= line %></span>
     <% end %>
   </div>
+  <%# Desktop only, like the card it brings back (SPEC §8.13). Drawn for anyone
+      allowed the tour, finished or not: this is the way back to it. %>
+  <% if tour_available? %>
+    <div class="tour-restart" data-print="hide">
+      <button type="button" class="link-button" data-tour-restart><%= t("tour.restart") %></button>
+    </div>
+  <% end %>
   <div class="row row-wrap about-links" data-print="hide">
     <%= link_to "Read the docs", Help.docs_url, class: "link-button",
           target: "_blank", rel: "noopener noreferrer", data: { turbo: false } %>

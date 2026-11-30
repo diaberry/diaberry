@@ -32,9 +32,12 @@ class PasskeySessionTest < ActionDispatch::IntegrationTest
     post enter_onboarding_path
     assert_redirected_to root_path
     assert_not_nil user.reload.setup_finished_at
+    assert_nil user.tour_finished_at, "a new account has not been through the tour"
 
     get diary_path
     assert_response :success
+    # The wizard has just finished, so the Diary offers the tour (SPEC §8.13).
+    assert_select "#tour .tour-card:not([hidden]) .tour-card__title", text: /Welcome to Diaberry, Mia\./
   end
 
   test "a failed passkey leaves no account behind" do
