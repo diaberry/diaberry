@@ -123,7 +123,9 @@ class ScreenMaker
       found = shell.css(selector)
       raise MissingHook, "#{name}: nothing matches #{selector.inspect} for “#{hook}”" if found.empty?
 
-      found.each { it["data-tour"] = hook }
+      # A thing may be known by more than one name (a day's tile is a day, and
+      # sometimes the day the example opens).
+      found.each { it["data-tour"] = [ it["data-tour"], hook ].compact.join(" ") }
     end
   end
 end

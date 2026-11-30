@@ -20,6 +20,8 @@ export default class Stage {
     this.frame = frame
     this.screens = screens
     this.refused = refused
+    // Where a press on a marked thing may lead, by its name: set per step.
+    this.hops = {}
     this.hovered = []
     this.waiting = null
   }
@@ -91,11 +93,11 @@ export default class Stage {
   // ---- finding things ----------------------------------------------------------------------
 
   find(name) {
-    return this.document?.querySelector(`[data-tour="${name}"]`)
+    return this.document?.querySelector(`[data-tour~="${name}"]`)
   }
 
   all(name) {
-    return [ ...(this.document?.querySelectorAll(`[data-tour="${name}"]`) || []) ]
+    return [ ...(this.document?.querySelectorAll(`[data-tour~="${name}"]`) || []) ]
   }
 
   // What a screen carries to copy, with its placeholders filled in from `words`
@@ -134,6 +136,13 @@ export default class Stage {
     return { x: point.x - frame.left, y: point.y - frame.top }
   }
 
+  // The middle of an element (or a point on it, as fractions) in the host page's
+  // coordinates, which is where the cursor goes.
+  centre(element, fx = 0.5, fy = 0.5) {
+    const box = this.box(element)
+    return { x: box.left + box.width * fx, y: box.top + box.height * fy }
+  }
+
   // Whether the cursor has to bring `element` into view before it can point at it.
   offscreen(element) {
     const r = element.getBoundingClientRect()
@@ -152,23 +161,38 @@ export default class Stage {
 
   // A pointer over `element`: the events the page's own code listens for, and
   // the class its `:hover` rules were copied onto, because a script cannot make
-  // the browser hover anything.
+  // the browser hover anything. A browser tells everything the pointer comes
+  // inside of, outermost first, and the pointer then moves over the one it is
+  // on; the readouts listen on the plot's surroundings, so all of it is sent.
   hover(element, point) {
     this.unhover()
     const win = this.window
-    this.hovered = []
+    const chain = []
     for (let node = element; node; node = node.parentElement) {
       node.classList.add("is-tour-hover")
-      this.hovered.push(node)
+      chain.push(node)
     }
-    this.#send(element, [ "pointerover", "pointerenter", "mouseover", "mouseenter", "pointermove", "mousemove" ], point, win)
+    this.hovered = chain
+    for (const node of [ ...chain ].reverse()) this.#send(node, [ "pointerenter", "mouseenter" ], point, win)
+    this.#send(element, [ "pointerover", "mouseover", "pointermove", "mousemove" ], point, win)
   }
 
+  // Leaving tells the one it was on and then everything it was inside of.
   unhover() {
-    const element = this.hovered[0]
-    this.hovered.forEach((node) => node.classList.remove("is-tour-hover"))
+    const chain = this.hovered
     this.hovered = []
-    if (element?.isConnected) this.#send(element, [ "pointerout", "pointerleave", "mouseout", "mouseleave" ], null, this.window)
+    chain.forEach((node) => node.classList.remove("is-tour-hover"))
+    const element = chain[0]
+    if (!element?.isConnected) return
+
+    this.#send(element, [ "pointerout", "mouseout" ], null, this.window)
+    for (const node of chain) this.#send(node, [ "pointerleave", "mouseleave" ], null, this.window)
+  }
+
+  // The pointer moves to another point on what it is already over (the readouts
+  // follow the pointer along a plot).
+  move(element, point) {
+    this.#send(element, [ "pointermove", "mousemove" ], point, this.window)
   }
 
   // A press and a release on `element`, as a hand makes them. A click is `click`.

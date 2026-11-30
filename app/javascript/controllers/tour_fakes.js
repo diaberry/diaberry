@@ -74,10 +74,20 @@ function periodBox(stage) {
 function pressed(stage, event) {
   const target = event.target
   const marked = target.closest?.("[data-tour]")
-  const press = marked && PRESSES[marked.dataset.tour]
+  const names = marked ? marked.dataset.tour.split(" ") : []
+
+  const press = names.map((name) => PRESSES[name]).find(Boolean)
   if (press) {
     stop(event)
     press(stage, marked)
+    return
+  }
+
+  // A link the step lets the example follow (a day opens, back goes back).
+  const hop = names.map((name) => stage.hops[name]).find(Boolean)
+  if (hop) {
+    stop(event)
+    stage.go(hop)
     return
   }
 

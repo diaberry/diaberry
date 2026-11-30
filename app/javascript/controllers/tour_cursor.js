@@ -156,7 +156,7 @@ export default class Cursor {
   }
 
   async #tap(get, o, first) {
-    const where = (target) => (o.pt ? o.pt(target) : this.#centre(target, o.fx, o.fy))
+    const where = (target) => (o.pt ? o.pt(target) : this.stage.centre(target, o.fx, o.fy))
     const target = get()
 
     // Out of the way of the edges: bring it in, and keep aiming as the page moves.
@@ -171,7 +171,8 @@ export default class Cursor {
 
     this.sides = o.side ? [].concat(o.side) : null
     this.clear = o.clear || null
-    if (o.cap != null) this.#say(o.cap)
+    // The label may be worked out when its moment comes, from what the screen says.
+    if (o.cap != null) this.#say(typeof o.cap === "function" ? o.cap() : o.cap)
 
     if (first) {
       if (!(await this.#sleep(60))) return
@@ -211,11 +212,6 @@ export default class Cursor {
   }
 
   // ---- the cursor itself -------------------------------------------------------------------
-
-  #centre(element, fx, fy) {
-    const box = this.stage.box(element)
-    return { x: box.left + box.width * (fx ?? 0.5), y: box.top + box.height * (fy ?? 0.5) }
-  }
 
   // The glide is the stylesheet's, so that it survives the instant jump an
   // arrival uses.

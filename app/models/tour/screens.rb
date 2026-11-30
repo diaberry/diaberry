@@ -13,7 +13,7 @@ module Tour
     #
     # `diary_month` is the Diary after "1 month" and Save in the period box: the
     # server works out what a month looks like, so a copy of it has to be drawn.
-    NAMES = %w[diary diary_month].freeze
+    NAMES = %w[diary diary_month day].freeze
 
     SETS = Glucose::Units::ALL.product(Clock::ALL).map { |units, clock| "#{units}_#{clock}" }.freeze
 
@@ -23,6 +23,11 @@ module Tour
     # raises when one matches nothing, so a changed screen fails the staleness
     # test instead of silently leaving a step with nothing to point at.
     #
+    # The one day the example opens: the Diary's tile for it is the only one that
+    # opens (`day-open`), because a saved copy of a day is one day, and a tile that
+    # opened another day's date would be telling a person something false.
+    DAY_OPENED = Date.new(2026, 8, 17)
+
     # A selector may use `:contains("text")`; the words it asks for are the app's
     # own (`Window::LENGTH_NAMES`), so that a screen that says something else
     # fails the same way a screen that lost an element does.
@@ -30,6 +35,7 @@ module Tour
       "period" => ".period__label",
       "pen" => ".pen-button",
       "day" => ".day-cell:not(.day-cell--filler) .day-cell__open",
+      "day-open" => %(.day-cell[data-day="#{DAY_OPENED.iso8601}"] .day-cell__open),
       # The period box. It is on the page all along, shut; the example opens it.
       "dialog" => ".dialog__panel",
       "month" => %(.dialog__body .chip:contains("#{Window::LENGTH_NAMES.fetch(30)}")),
@@ -41,7 +47,16 @@ module Tour
       "done" => ".paint-panel__foot .pill"
     }.freeze
 
-    HOOKS = { "diary" => DIARY, "diary_month" => DIARY }.freeze
+    # A day, read: the glucose line and the loop's board are plots the pointer
+    # reads, and the temporary targets are the pills under the line.
+    DAY = {
+      "chart-glucose" => ".chart-block[data-chart=glucose] svg.chart",
+      "chart-adjustment" => ".adjust-lane__pill",
+      "chart-board" => ".chart-block[data-chart=onboard] svg.chart",
+      "back" => ".day__back"
+    }.freeze
+
+    HOOKS = { "diary" => DIARY, "diary_month" => DIARY, "day" => DAY }.freeze
 
     # Markup a screen carries for the example to copy, not to show: one real
     # piece of the app's own page with the words that change left as

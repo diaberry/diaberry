@@ -83,8 +83,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
     begin_the_first_step(quickly: true)
     assert_text "Your turn. Feel free to play around or go on.", wait: 5
     assert_no_selector ".tour-shield", visible: true
-    assert_button "Finish" # the only step there is so far
-    assert_no_button "Back"
+    assert_button "Next: A single day"
+    assert_no_button "Back" # nothing before the first step
     look "step-yours"
 
     # The real front end runs on the copy: a day lifts and says how it went.
@@ -117,7 +117,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
 
     assert_selector ".tour-step__hint", text: "Days open up in the next step."
     assert_no_selector ".tour-step__turn:not(.tour-step__hint)", visible: true
-    assert_selector ".tour-step__actions .pill.is-pulse", text: "Finish"
+    assert_selector ".tour-step__actions .pill.is-pulse", text: "Next: A single day"
     assert_no_selector ".tour-aside", visible: true
     look "hint"
   end
@@ -188,6 +188,19 @@ class TakingTheTourTest < ApplicationSystemTestCase
 
   # What it looks like, for the one writing the CSS: `LOOK=<dir>` leaves a picture
   # at each of the cursor's labels. It plays at its own pace, so it takes a while.
+  test "looking at the second step as it plays" do
+    skip "set LOOK=<dir> to take the pictures" unless ENV["LOOK"]
+
+    begin_the_second_step(quickly: false)
+    [ "Open any day", "you dipped to", "You set a temporary target", "insulin and carbs" ].each_with_index do |caption, i|
+      assert_selector ".tour-cap.is-on", text: caption, wait: 20
+      sleep 1.8
+      look "play2-#{i + 1}"
+    end
+    assert_text "Your turn.", wait: 20
+    look "play2-yours"
+  end
+
   test "looking at the first step as it plays" do
     skip "set LOOK=<dir> to take the pictures" unless ENV["LOOK"]
 
@@ -197,6 +210,92 @@ class TakingTheTourTest < ApplicationSystemTestCase
       assert_selector ".tour-cap.is-on", text: caption, wait: 20
       sleep 1.8
       look "play-#{i + 1}"
+    end
+  end
+
+  test "the second step opens a day from the Diary and reads it, and the screen is yours at the end" do
+    requests = []
+    watching = ActiveSupport::Notifications.subscribe("process_action.action_controller") { |*, payload| requests << payload[:method] }
+    begin_the_second_step
+
+    within(".tour-step", visible: true) do
+      assert_text "2 of 7"
+      assert_text "A single day"
+      assert_text "Open a day to see what happened."
+    end
+    assert_text "Your turn. Feel free to play around or go on.", wait: 30
+    assert_button "Back"
+    assert_button "Finish" # the last step there is so far
+    assert_no_selector ".tour-cursor.is-on"
+
+    in_the_stage do
+      assert_equal "/tour/screens/day", page.evaluate_script("window.location.pathname")
+      assert_selector ".day__title", text: /17/
+      assert_selector "svg.chart--glucose circle"
+      assert_selector ".adjust-lane__pill", minimum: 1
+    end
+    assert_equal [ "GET" ], requests.uniq
+  ensure
+    ActiveSupport::Notifications.unsubscribe(watching) if watching
+  end
+
+  test "the second step's label says what the readout says at the lowest point" do
+    begin_the_second_step(quickly: false)
+
+    assert_selector ".tour-cap.is-on", text: "Open any day to see what happened.", wait: 12
+    caption = find(".tour-cap.is-on", text: /you dipped to/, wait: 20).text
+    assert_match(/\AAt \d{1,2}:\d{2}.* you dipped to \d+\.\d mmol\/L\. Hover along the line to read any value\.\z/, caption)
+
+    # The card the pointer has opened is the one the label quotes.
+    in_the_stage do
+      assert_selector "[data-chart=glucose] [data-chart-tip]:not([hidden])", wait: 8
+      time = find("[data-chart=glucose] [data-chart-tip-time]").text
+      value = find("[data-chart=glucose] [data-chart-tip-value]").text
+      assert_includes caption, "At #{time} you dipped to #{value}."
+    end
+    look "day-glucose"
+
+    assert_selector ".tour-cap.is-on", text: "You set a temporary target after this low", wait: 12
+    in_the_stage do
+      assert_selector "[data-adjust-tip]:not([hidden]) [data-adjust-tip-name]", text: "Low treatment", wait: 8
+      assert_selector "[data-adjust-tip-metrics]", text: "1h"
+    end
+    look "day-target"
+
+    assert_selector ".tour-cap.is-on", text: "insulin and carbs still working after lunch", wait: 12
+    in_the_stage do
+      assert_selector "[data-chart=onboard] [data-chart-tip]:not([hidden])", wait: 8
+      assert_selector "[data-chart=onboard] [data-chart-tip-second]", text: /\d+ g/
+    end
+    look "day-board"
+  end
+
+  test "on the day, the screen is yours: read the line, and the way back is the Diary" do
+    begin_the_second_step
+    assert_text "Your turn.", wait: 30
+
+    in_the_stage do
+      plot = find("svg.chart--glucose")
+      page.driver.browser.action.move_to(plot.native, 120, 60).perform
+      assert_selector "[data-chart=glucose] [data-chart-tip]:not([hidden])", wait: 5
+
+      find(".day__back").click
+      assert_selector ".calendar--desktop", wait: 8
+      assert_equal "/tour/screens/diary", page.evaluate_script("window.location.pathname")
+    end
+    assert_no_selector ".tour-aside", visible: true
+
+    # The seventeenth opens again, because this step lets it; it is the one day
+    # the example has, so the others say they are not part of it.
+    in_the_stage do
+      first(".day-cell[data-day='2026-08-16'] .day-cell__open", visible: :all).click
+      assert_equal "/tour/screens/diary", page.evaluate_script("window.location.pathname")
+    end
+    assert_selector ".tour-aside", text: "This one isn’t part of the example."
+
+    in_the_stage do
+      first(".day-cell[data-day='2026-08-17'] .day-cell__open", visible: :all).click
+      assert_selector ".day__title", text: /17/, wait: 8
     end
   end
 
@@ -210,6 +309,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
       find(".day-cell[data-day='2026-08-18']").hover
       first(".day-cell__open", visible: :all).click
     end
+    click_on "Next: A single day"
+    assert_text "Your turn.", wait: 30
     click_on "Finish"
     assert_selector ".tour-screen", text: "That’s it."
 
@@ -252,7 +353,9 @@ class TakingTheTourTest < ApplicationSystemTestCase
   test "finishing shows the closing screen, and its button ends the tour and opens the Diary" do
     visit patterns_path # started from somewhere else, to see where the button leads
     begin_the_first_step(quickly: true)
-    assert_text "Your turn.", wait: 5
+    assert_text "Your turn.", wait: 20
+    click_on "Next: A single day"
+    assert_text "Your turn.", wait: 30
     click_on "Finish"
 
     assert_selector ".tour-screen", text: "That’s it."
@@ -292,6 +395,16 @@ class TakingTheTourTest < ApplicationSystemTestCase
 
   private
 
+  # The second step, reached the quick way through the first. `quickly: false`
+  # gives the second its own pace, so that what it says can be read as it is said.
+  def begin_the_second_step(quickly: true)
+    begin_the_first_step(quickly: true)
+    assert_text "Your turn.", wait: 20
+    slow_down unless quickly
+    click_on "Next: A single day"
+    assert_selector ".tour-step", text: "Open a day to see what happened."
+  end
+
   def begin_the_first_step(quickly: false)
     quicken if quickly
     click_on "Let’s start"
@@ -307,8 +420,14 @@ class TakingTheTourTest < ApplicationSystemTestCase
     page.execute_script(<<~JS, by)
       const by = arguments[0]
       const real = window.setTimeout.bind(window)
+      window.realSetTimeout ||= real
       window.setTimeout = (run, ms, ...rest) => real(run, (ms || 0) / by, ...rest)
     JS
+  end
+
+  # Back to the page's own pace.
+  def slow_down
+    page.execute_script("if (window.realSetTimeout) window.setTimeout = window.realSetTimeout")
   end
 
   def in_the_stage(&block)

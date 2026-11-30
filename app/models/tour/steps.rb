@@ -1,13 +1,18 @@
 module Tour
   # The seven steps, in order (SPEC §8.13). What each one says lives in `en.yml`
-  # under `tour.steps.<key>`, drawn by the server; this is only the order and
-  # the screen each starts on.
+  # under `tour.steps.<key>`, drawn by the server; this is only the order, the
+  # screen each starts on, and where a press on a marked thing may lead: `hops`
+  # maps the name a copy marks (`data-tour`) to the screen it opens, for what the
+  # cursor and a person may follow. Whatever is not listed goes nowhere.
   module Steps
-    Step = Data.define(:key, :screen)
+    Step = Data.define(:key, :screen, :hops) do
+      def initialize(key:, screen:, hops: {}) = super
+    end
 
     ALL = [
       Step.new("diary", "diary"),
-      Step.new("day", "day"),
+      # Starts on the Diary and opens a day; from the day, back is the Diary.
+      Step.new("day", "diary", { "day-open" => "day", "back" => "diary" }),
       Step.new("patterns", "patterns"),
       Step.new("therapy", "therapy"),
       Step.new("appointments", "appointments"),

@@ -84,6 +84,13 @@ en:
         title: "Open a day to see what happened."
         text: "Everything your loop recorded sits on one timeline. Hover over it to read your glucose, see the insulin and carbs still working, and spot every temporary target."
         next: "Next: Patterns"
+        # `%{time}` and `%{value}` are read off the day's own readout, so the label
+        # says what the screen says.
+        say:
+          open: "Open any day to see what happened."
+          low: "At %{time} you dipped to %{value}. Hover along the line to read any value."
+          target: "You set a temporary target after this low, so your loop aimed higher for an hour."
+          board: "And here is the insulin and carbs still working after lunch."
       patterns:
         name: "Patterns"
         title: "Spot a pattern. Try one change."

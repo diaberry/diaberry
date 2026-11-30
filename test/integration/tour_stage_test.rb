@@ -118,6 +118,24 @@ class TourStageTest < ActionDispatch::IntegrationTest
     assert_select "#tour .tour-step[data-key=diary] .tour-step__hint[hidden]", text: I18n.t("tour.steps.diary.hint")
   end
 
+  test "a step says where a press may lead: step 1 lets nothing open, step 2 opens the one day there is" do
+    @user.update!(tour_finished_at: nil)
+    travel_to Time.utc(2026, 8, 21, 12) do
+      get diary_path
+    end
+
+    first_step = css_select("#tour .tour-step[data-key=diary]").first
+    assert_nil first_step["data-hops"]
+
+    second = css_select("#tour .tour-step[data-key=day]").first
+    assert_equal tour_screen_path("diary", length: nil, start: nil), second["data-src"], "it starts on the Diary and opens the day"
+    assert_equal({ "day-open" => "day", "back" => "diary" }, JSON.parse(second["data-hops"]))
+
+    says = JSON.parse(second["data-says"])
+    assert_equal %w[board low open target], says.keys.sort
+    assert_includes says["low"], "%{time}", "the label is filled in from the day's own readout"
+  end
+
   test "every screen the tour names has a copy in every set" do
     Tour::Screens::SETS.product(Tour::Screens::NAMES).each do |set, name|
       assert Tour::Screens.file(set, name).exist?, "#{set}/#{name} is missing"

@@ -13,7 +13,13 @@ require_relative "screen_maker"
 # moved. Nothing under `app/views/tour/screens/` is written by hand.
 class SavedScreensTest < ActionDispatch::IntegrationTest
   # Where the real app draws each screen the tour plays on.
-  PATHS = { "diary" => "/diary", "diary_month" => "/diary?length=30" }.freeze
+  PATHS = {
+    "diary" => "/diary",
+    "diary_month" => "/diary?length=30",
+    # The seventeenth: a night with a dip and a temporary target after it, and a
+    # lunch with insulin and carbs on board.
+    "day" => "/days/#{Tour::Screens::DAY_OPENED.iso8601}"
+  }.freeze
 
   WRITING = ENV["TOUR"] == "write"
 
@@ -51,7 +57,7 @@ class SavedScreensTest < ActionDispatch::IntegrationTest
       assert_includes html, %(<span class="tour-badge" title="#{I18n.t("tour.example_hint")}">), "#{where}: it does not say it is an example"
 
       Tour::Screens::HOOKS.fetch(name, {}).each_key do |hook|
-        assert_includes html, %(data-tour="#{hook}"), "#{where}: the “#{hook}” hook is gone"
+        assert_match(/data-tour="(?:[^"]* )?#{Regexp.escape(hook)}(?: [^"]*)?"/, html, "#{where}: the “#{hook}” hook is gone")
       end
     end
   end

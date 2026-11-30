@@ -169,6 +169,7 @@ export default class extends Controller {
     this.asking = false
     this.nudged = false
     this.hinted = false
+    this.stage.hops = JSON.parse(this.stepTargets[index].dataset.hops || "{}")
 
     this.introTarget.hidden = true
     this.doneTarget.hidden = true
@@ -337,7 +338,7 @@ export default class extends Controller {
   // where days open, answers with where: the card says so and its button
   // beckons. Anything else says it is not part of the example.
   #refused(element) {
-    const day = element?.closest?.("[data-tour=day]")
+    const day = element?.closest?.("[data-tour~=day]")
     if (day && this.phase === "yours" && this.#cardNow()?.querySelector("[data-when=hinted]")) this.#hint()
     else this.#aside()
   }

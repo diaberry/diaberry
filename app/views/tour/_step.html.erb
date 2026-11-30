@@ -13,7 +13,8 @@
 <% hint = I18n.t("tour.steps.#{key}.hint", default: nil) %>
 <section class="tour-card tour-step" role="dialog" aria-label="<%= t("tour.label") %>"
          data-tour-target="step" data-key="<%= key %>" data-src="<%= tour_screen_address(step.screen) %>"
-         <%= tag.attributes(data: { says: says.to_json }) if says.present? %> hidden>
+         <%= tag.attributes(data: { says: says.to_json }) if says.present? %>
+         <%= tag.attributes(data: { hops: step.hops.to_json }) if step.hops.present? %> hidden>
   <div class="tour-step__head" data-show="playing yours">
     <span class="tour-step__count"><%= t("tour.step.count", n: index + 1, total: Tour::Steps.total) %></span>
     <span class="tour-step__name"><%= t("tour.steps.#{key}.name") %></span>
