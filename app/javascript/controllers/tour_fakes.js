@@ -73,7 +73,36 @@ const PRESSES = {
   // "Start experiment": the run begins, as the app answers it. The card shuts, the
   // run's row comes in after the others, and the line the app draws above the
   // card says it has started. Nothing is saved.
-  "exp-save": (stage) => startRun(stage)
+  "exp-save": (stage) => startRun(stage),
+
+  // "Save without monitoring": the change is written down, as the app answers it,
+  // with the new entry first on the timeline.
+  record: (stage) => recordChange(stage)
+}
+
+// A change saved on Therapy. The app's answer is the page with the entry already
+// on it, drawn with the step's own words for the reason; what was typed is what
+// the entry says, and a change saved with nothing typed says what the app says of
+// an entry with no reason (it asks for one), in the words an entry like that has
+// on this very page.
+async function recordChange(stage) {
+  const why = stage.find("why")?.value.trim() ?? ""
+  await stage.go("therapy_saved")
+
+  const entry = stage.find("entry-first")
+  const label = entry?.querySelector("[data-inline-edit-target=label]")
+  const field = entry?.querySelector("input[name=reason]")
+  if (!label || !field) return
+
+  const ask = stage.document.querySelector(".th-entry__ask")
+  if (why) {
+    label.className = "th-entry__why"
+    label.textContent = why
+  } else if (ask) {
+    label.className = ask.className
+    label.textContent = ask.textContent
+  }
+  field.value = why
 }
 
 // What the page answers by itself, with the copy's own front end: a press on one

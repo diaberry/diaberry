@@ -29,8 +29,9 @@ class ApplicationController < ActionController::Base
   # The tour's popup is drawn by the layout too, and the one thing that moves it
   # is a PATCH the page's own rows know nothing about. Without this in the key,
   # finishing the tour is answered with a 304 and the browser paints the page
-  # that still has the popup in it (SPEC §8.13, §11.6).
-  def tour_state = helpers.show_tour?
+  # that still has the popup in it (SPEC §8.13, §11.6). The Therapy step's card
+  # says one more thing until the sheet is started, which starting it moves.
+  def tour_state = helpers.show_tour? ? [ true, helpers.tour_sheet_started? ] : false
 
   # A timestamp in an ETag key, at full precision. `to_s` on a time rounds to
   # the whole second, and Rails builds the key from `to_s` — so two changes

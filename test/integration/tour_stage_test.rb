@@ -177,6 +177,46 @@ class TourStageTest < ActionDispatch::IntegrationTest
     %w[part stress exercise after].each { assert_match(/%\{\w+\}/, says.fetch(it), "#{it} is filled in from the screen") }
   end
 
+  test "step 4 starts on Therapy and lets Devices and one row open, and says what it writes" do
+    @user.update!(tour_finished_at: nil)
+    travel_to Time.utc(2026, 8, 21, 12) do
+      get diary_path
+    end
+
+    step = css_select("#tour .tour-step[data-key=therapy]").first
+    assert_equal tour_screen_path("therapy", length: nil, start: nil), step["data-src"]
+    assert_equal({ "section-open" => "therapy_devices", "section-shut" => "therapy",
+                   "row-open" => "therapy_row", "cancel" => "therapy_devices" },
+                 JSON.parse(step["data-hops"]))
+    assert_equal %w[copy devices row save timeline typed why], JSON.parse(step["data-says"]).keys.sort
+  end
+
+  test "the screen that follows the save shows the reason the cursor types, first on the timeline" do
+    get tour_screen_path("therapy_saved")
+
+    assert_select ".th-log .th-day:first-child [data-tour=entry-first] .th-entry__name", text: "Smooth Glucose Value"
+    assert_select "[data-tour=entry-first] .th-entry__why", text: I18n.t("tour.steps.therapy.say.typed")
+  end
+
+  test "a sheet that would load its own calendar is given it, and told to wait for nothing" do
+    get tour_screen_path("therapy_row")
+
+    assert_select "turbo-frame#therapy-calendar:not([src]) .th-cal__month", text: /August 2026/
+    assert_select "[data-tour=switch]", 1
+    assert_select "button[data-tour=record]", text: "Save without monitoring"
+  end
+
+  test "the Therapy step says one more thing until the sheet is started" do
+    @user.update!(tour_finished_at: nil, aid_app: "trio")
+    get diary_path
+    assert_select "#tour .tour-step[data-key=therapy] .tour-card__text", text: /#{Regexp.escape(I18n.t("tour.steps.therapy.text_start").strip)}/
+    assert_equal 0, Therapy::Sheet.where(aid_app: "trio").count, "drawing the tour makes no sheet"
+
+    Therapy::Sheet.current.update!(started_on: Date.new(2026, 8, 1))
+    get diary_path
+    assert_select "#tour .tour-step[data-key=therapy] .tour-card__text", text: I18n.t("tour.steps.therapy.text")
+  end
+
   test "every screen the tour names has a copy in every set" do
     Tour::Screens::SETS.product(Tour::Screens::NAMES).each do |set, name|
       assert Tour::Screens.file(set, name).exist?, "#{set}/#{name} is missing"

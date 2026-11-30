@@ -122,6 +122,16 @@ en:
         # Added after the text, only when their sheet is not started yet.
         text_start: " You can start today, no readings needed."
         next: "Next: Appointments"
+        # `typed` is the reason the cursor writes, and the one the saved screen's
+        # timeline shows: a test draws that screen with this string.
+        say:
+          devices: "All your loop’s settings live here, in one place."
+          row: "Changed a setting? Open it here."
+          copy: "Copy over what you changed in your loop."
+          why: "Add why you did it. You will be glad you did."
+          typed: "Sensor was noisy at night"
+          save: "Save it. Your loop itself is never touched."
+          timeline: "Months from now, you will still know why you changed it."
       appointments:
         name: "Appointments"
         title: "Go to your visit prepared."

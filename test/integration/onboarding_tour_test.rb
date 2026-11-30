@@ -211,6 +211,23 @@ class OnboardingTourTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an etag taken before the sheet was started does not paint the card that says it can be" do
+    with_the_install_banner_out_of_the_way
+    @user.update_columns(aid_app: "trio")
+    ETAGGED.each do |path|
+      etag = settled_etag(path)
+      assert_select ".tour-step[data-key=therapy] .tour-card__text", text: /You can start today/, message: path
+
+      Therapy::Sheet.current.update_columns(started_on: Date.new(2026, 8, 1))
+
+      get path, headers: { "If-None-Match" => etag }
+      assert_response :success, "#{path} would answer 304 and say the sheet can be started"
+      refute_includes css_select(".tour-step[data-key=therapy] .tour-card__text").first.text, "You can start today", path
+
+      Therapy::Sheet.current.update_columns(started_on: nil)
+    end
+  end
+
   test "so is the real thing, through the PATCH" do
     get diary_path
     etag = response.headers["ETag"]

@@ -23,6 +23,15 @@ module TourHelper
 
   def tour_first_name = Tour.first_name(Current.user)
 
+  # Whether this account's Therapy sheet has been started. The Therapy step has
+  # one more sentence for one that has not (it can start today, no readings
+  # needed). Read, never made: `Therapy::Sheet.current` creates a sheet, and this
+  # is drawn on a GET of the Diary.
+  def tour_sheet_started?
+    app = Current.user&.aid_app
+    app.present? && Therapy::Sheet.where(aid_app: app).where.not(started_on: nil).exists?
+  end
+
   # The tour's own addresses. The page they are drawn on may be looking at a
   # period, and the window it carries would be added to every one of them
   # (SPEC §8.0): the tour has no use for it, and the stage is the same page

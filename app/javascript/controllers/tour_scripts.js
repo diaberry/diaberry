@@ -207,5 +207,26 @@ export default {
     })
 
     a.end()
+  },
+
+  // 4. Therapy: open a setting, write one change down with the reason, and see it
+  // on the timeline.
+  therapy(a, { stage, says }) {
+    const why = () => stage.find("why")
+
+    a.wait(300)
+    a.tap(() => stage.find("section-open"), { fx: 0.3, cap: says.devices, hold: 800 })
+    a.tap(() => stage.find("row-open"), { fx: 0.3, cap: says.row, hold: 900 })
+    a.tap(() => stage.find("switch"), { cap: says.copy, hold: 800 })
+    a.tap(why, { fx: 0.3, cap: says.why, hold: 200 })
+    a.type(says.typed, (text) => stage.fill(why(), text))
+
+    // The app answers with the change on its timeline.
+    a.tap(() => stage.find("record"), { cap: says.save, hold: 900 })
+    a.hide()
+    a.scrollTo(() => stage.find("timeline"), 1400)
+    a.point(() => stage.find("entry-first"), { fx: 0.3, cap: says.timeline, hold: 3200 })
+
+    a.end()
   }
 }

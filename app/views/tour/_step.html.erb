@@ -24,7 +24,7 @@
 
   <div class="tour-card__say" data-show="playing yours">
     <h2 class="tour-card__title"><%= t("tour.steps.#{key}.title") %></h2>
-    <p class="tour-card__text"><%= t("tour.steps.#{key}.text") %></p>
+    <p class="tour-card__text"><%= t("tour.steps.#{key}.text") %><%= t("tour.steps.#{key}.text_start", default: "") unless tour_sheet_started? %></p>
   </div>
 
   <%# The card stays quiet while a step plays; a click on the screen gets this. %>

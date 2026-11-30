@@ -22,7 +22,19 @@ class SavedScreensTest < ActionDispatch::IntegrationTest
     "patterns" => "/patterns",
     # What pressing the first claim answers, and what hiding the stress days does.
     "patterns_open" => "/patterns?open=#{Tour::Screens::PATTERN_OPENED}",
-    "patterns_hide_stress" => "/patterns?hide%5B%5D=Stress"
+    "patterns_hide_stress" => "/patterns?hide%5B%5D=Stress",
+    "therapy" => "/therapy",
+    "therapy_devices" => "/therapy?section=#{Tour::Screens::THERAPY_SECTION}",
+    "therapy_row" => "/therapy?section=#{Tour::Screens::THERAPY_SECTION}&open=#{Tour::Screens::THERAPY_ROW}",
+    # What the app answers to the change the step makes: the switch flipped and a
+    # reason written, saved without watching it. The reason is the step's own
+    # words, so what the cursor types and what the timeline shows are one string.
+    "therapy_saved" => ->(session) {
+      session.patch "/therapy/settings/#{Tour::Screens::THERAPY_ROW}",
+                    params: { section: Tour::Screens::THERAPY_SECTION, value: "true",
+                              reason: I18n.t("tour.steps.therapy.say.typed") }
+      session.follow_redirect!
+    }
   }.freeze
 
   WRITING = ENV["TOUR"] == "write"

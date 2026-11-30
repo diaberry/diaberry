@@ -1,0 +1,696 @@
+<div class="shell " data-print="shell">
+      <div class="app-header" data-print="hide">
+  <div class="app-header__left">
+        <div class="period">
+  <div class="period__pill">
+      <a class="period__step" title="Earlier 2 weeks" rel="prev" href="/therapy?length=14&amp;start=2026-07-23"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.2 5.2 8l4.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</a>
+    <a class="period__label" href="/therapy?length=14&amp;period=1">Last 2 weeks</a>
+  </div>
+</div>
+
+  </div>
+
+  <a class="app-header__mark" title="Your diary" href="/">
+    <span class="berry-mark" title="Diaberry">
+    <svg width="38" height="38" viewBox="0 0 36 36" fill="none" role="img" aria-label="Diaberry">
+      <clipPath id="berry-clip-38"><circle cx="18" cy="18" r="14"></circle></clipPath>
+      <circle cx="18" cy="18" r="14" fill="var(--green-500)"></circle>
+      <path clip-path="url(#berry-clip-38)" d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z" fill="var(--paper)" stroke="var(--paper)" stroke-width="2.2" stroke-linejoin="round"></path>
+    </svg>
+</span>
+
+</a>
+  <div class="app-header__right"><span class="tour-badge" title="The tour shows an example week, not your own days."><span class="tour-badge__text">Example week</span></span>
+      <a class="avatar-button avatar-button--ring" data-loop="green" data-controller="dwell" data-dwell-text-value="Loop ran just now" data-action="mouseenter-&gt;dwell#enter mouseleave-&gt;dwell#leave click-&gt;dwell#leave" aria-label="Loop ran just now." href="/profile">
+        <span class="initials initials--28 who-brown" title="Mia Molvik">MM</span>
+
+          <span class="dwell__pop" data-dwell-target="popover" hidden="">
+            <i class="dot" data-loop="green"></i>Loop ran just now
+          </span>
+</a>  </div>
+</div>
+
+      <div id="experiment_line">
+      </div>
+      
+<div class="layout">
+  <div class="card" data-print="page">
+    <div class="tabs-wrap" data-print="hide">
+  <div class="tabs-scroll" data-controller="tab-strip">
+    <div class="tabs-inner">
+      <nav class="tabs" aria-label="Sections">
+            <a href="/diary?length=14">Diary</a>
+            <a href="/patterns?length=14">Patterns</a>
+            <a aria-current="page">Therapy</a>
+            <a href="/appointment?length=14">Appointments</a>
+            <a href="/reports?length=14">Reports</a>
+      </nav>
+    </div>
+  </div>
+  <span class="tabs-fade" aria-hidden="true"></span>
+  
+</div>
+
+    <div class="card__body view-rise stack stack-6">
+      <span class="page-title">How my Trio is set up right now</span>
+
+      <turbo-frame class="stack stack-6" data-controller="accordion" id="therapy_sheet">
+
+        <div class="th-sheet">
+            <div class="th-section is-open">
+  <a class="th-section__head" data-accordion-closes="devices" href="/therapy?length=14" data-tour="section-shut">
+    <span class="th-section__name">Devices</span>
+    <span class="spacer"></span>
+    <span class="th-caret" data-caret="" aria-hidden="true">
+  <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+    <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg>
+</span>
+
+</a>
+    <div class="th-section__body" data-accordion-key="devices">
+
+        <div class="th-group">
+
+    <div class="th-rows">
+        <div class="th-row">
+    <a class="th-row__tap" href="/therapy?length=14&amp;open=devices%2Fpump&amp;section=devices">
+      <span class="th-row__name">Insulin Pump</span>
+      <span class="th-row__value th-row__value--own">Omnipod DASH</span>
+      <span class="th-row__more" aria-hidden="true">›</span>
+</a></div>
+
+        <div class="th-row">
+    <a class="th-row__tap" href="/therapy?length=14&amp;open=devices%2Fcgm&amp;section=devices">
+      <span class="th-row__name">CGM</span>
+      <span class="th-row__value th-row__value--own">Dexcom G7 / ONE+</span>
+      <span class="th-row__more" aria-hidden="true">›</span>
+</a></div>
+
+        <div class="th-row is-open">
+    <div class="th-sheet-open" data-controller="therapy-editor" data-therapy-editor-dec-value="0" data-therapy-editor-step-value="1" data-therapy-editor-min-value="" data-therapy-editor-max-value="" data-therapy-editor-today-value="2026-08-19" data-therapy-editor-notices-value="{&quot;2026-07-19&quot;:&quot;You changed Basal Rates on 19 July 2026. See what that does before changing more.&quot;,&quot;2026-07-05&quot;:&quot;You changed 2 settings on 5 July 2026. See what that does before changing more.&quot;,&quot;2026-05-30&quot;:&quot;You changed Carb Ratios on 30 May 2026. See what that does before changing more.&quot;,&quot;2026-03-25&quot;:&quot;You changed 2 settings on 25 March 2026. See what that does before changing more.&quot;,&quot;2026-02-25&quot;:&quot;You changed Duration of Insulin Action on 25 February 2026. See what that does before changing more.&quot;}" data-therapy-editor-bundles-value="{}" data-therapy-editor-monitor-label-value="Save and monitor it" data-therapy-editor-bundle-label-value="Save and add to today's experiment" data-therapy-editor-monitor-anyway-value="Save and monitor it anyway">
+  <form data-therapy-editor-target="form" data-action="input-&gt;therapy-editor#refresh change-&gt;therapy-editor#refresh keydown-&gt;therapy-editor#key submit-&gt;therapy-editor#shut" action="/therapy/settings/devices/smooth?length=14" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+    <input type="hidden" name="section" id="section" value="devices">
+
+    <div class="th-open__head">
+      <span class="th-open__name">Smooth Glucose Value</span>
+      <span class="th-open__was">Off</span>
+        <span class="th-open__hint">Trio's default, not yours yet</span>
+    </div>
+
+    <div class="th-open__toggle-row">
+  <input type="checkbox" name="value" id="th-on-devices-smooth" value="true" class="visually-hidden" data-therapy-editor-target="flag">
+  <label class="th-toggle" for="th-on-devices-smooth" data-tour="switch">
+    <span></span>
+  </label>
+  <span class="th-toggle__label">
+    <span class="th-toggle__off">Off</span>
+    <span class="th-toggle__on">On</span>
+  </span>
+</div>
+
+      <input type="text" name="reason" class="th-open__why" placeholder="Because…" data-therapy-editor-target="whenDirty" hidden="" data-tour="why">
+
+      <div class="th-warn" data-therapy-editor-target="warning" hidden="">
+        <span data-therapy-editor-target="warningText"></span>
+      </div>
+
+      <div class="th-date" data-therapy-editor-target="whenDirty" hidden="">
+  <input type="hidden" name="on" data-therapy-editor-target="onDate">
+
+  <span class="th-date__line" data-therapy-editor-target="dateToday">
+    Saved as today's change.
+    <button type="button" class="th-date__link" data-action="therapy-editor#openCalendar">It was earlier</button>
+  </span>
+
+  <span class="th-date__line" data-therapy-editor-target="dateChosen" hidden="">
+    Saved as <span data-therapy-editor-target="dateLabel"></span>.
+    <button type="button" class="th-date__link" data-action="therapy-editor#openCalendar">Pick another day</button>
+  </span>
+
+  <div class="th-cal" data-therapy-editor-target="calendar" hidden="">
+    <turbo-frame id="therapy-calendar">
+  <div class="th-cal__head">
+    <span class="th-cal__month">August 2026</span>
+    <span class="spacer"></span>
+    <a class="month-step" aria-label="Earlier month" href="/therapy/calendar?cal=2026-07&amp;length=14"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.2 5.2 8l4.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</a>
+      <span class="month-step month-step--spent" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.2 10.8 8 6 12.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</span>
+  </div>
+
+  <div class="mini-calendar">
+      <span class="mini-calendar__head">Mo</span>
+      <span class="mini-calendar__head">Tu</span>
+      <span class="mini-calendar__head">We</span>
+      <span class="mini-calendar__head">Th</span>
+      <span class="mini-calendar__head">Fr</span>
+      <span class="mini-calendar__head">Sa</span>
+      <span class="mini-calendar__head">Su</span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-01" data-label="1 August 2026">1</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-02" data-label="2 August 2026">2</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-03" data-label="3 August 2026">3</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-04" data-label="4 August 2026">4</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-05" data-label="5 August 2026">5</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-06" data-label="6 August 2026">6</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-07" data-label="7 August 2026">7</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-08" data-label="8 August 2026">8</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-09" data-label="9 August 2026">9</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-10" data-label="10 August 2026">10</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-11" data-label="11 August 2026">11</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-12" data-label="12 August 2026">12</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-13" data-label="13 August 2026">13</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-14" data-label="14 August 2026">14</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-15" data-label="15 August 2026">15</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-16" data-label="16 August 2026">16</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-17" data-label="17 August 2026">17</button>
+        <button type="button" class="" data-action="therapy-editor#pickDay" data-date="2026-08-18" data-label="18 August 2026">18</button>
+        <button type="button" class="is-today" data-action="therapy-editor#pickDay" data-date="2026-08-19" data-label="19 August 2026">19</button>
+        <button type="button" class="" disabled="">20</button>
+        <button type="button" class="" disabled="">21</button>
+        <button type="button" class="" disabled="">22</button>
+        <button type="button" class="" disabled="">23</button>
+        <button type="button" class="" disabled="">24</button>
+        <button type="button" class="" disabled="">25</button>
+        <button type="button" class="" disabled="">26</button>
+        <button type="button" class="" disabled="">27</button>
+        <button type="button" class="" disabled="">28</button>
+        <button type="button" class="" disabled="">29</button>
+        <button type="button" class="" disabled="">30</button>
+        <button type="button" class="" disabled="">31</button>
+  </div>
+
+  <button type="button" class="th-cal__today" data-action="therapy-editor#pickToday">
+    It was today after all
+  </button>
+</turbo-frame>
+  </div>
+</div>
+
+    <div class="th-open__foot">
+        <button type="submit" name="monitor" value="1" class="th-open__save" data-therapy-editor-target="save" hidden="">
+          <span data-therapy-editor-target="saveLabel">
+            Save and monitor it
+          </span>
+        </button>
+        <button type="submit" name="monitor" value="1" class="th-open__save th-open__save--warn" hidden="" data-therapy-editor-target="saveWarn">
+          <span data-therapy-editor-target="saveWarnLabel">
+            Save and monitor it anyway
+          </span>
+        </button>
+        <button type="button" class="th-open__save th-open__save--idle" disabled="" data-therapy-editor-target="saveIdle">
+          Save and monitor it
+        </button>
+
+        <button type="submit" class="th-open__plain" data-therapy-editor-target="plain" hidden="" data-tour="record">
+          Save without monitoring
+        </button>
+        <button type="button" class="th-open__plain th-open__plain--idle" disabled="" data-therapy-editor-target="plainIdle">
+          Save without monitoring
+        </button>
+
+      <a class="th-open__cancel" data-therapy-editor-target="cancel" data-action="therapy-editor#shut" href="/therapy?length=14&amp;section=devices" data-tour="cancel">Cancel</a>
+
+    </div>
+</form></div>
+
+</div>
+
+        <div class="th-row">
+    <a class="th-row__tap" href="/therapy?length=14&amp;open=devices%2Finsulintype&amp;section=devices">
+      <span class="th-row__name">Insulin Type</span>
+      <span class="th-row__value th-row__value--own">Fiasp</span>
+      <span class="th-row__more" aria-hidden="true">›</span>
+</a></div>
+
+</div></div>
+
+    </div>
+</div>
+
+            <div class="th-section">
+  <a class="th-section__head" href="/therapy?length=14&amp;section=therapy">
+    <span class="th-section__name">Therapy</span>
+    <span class="spacer"></span>
+    <span class="th-caret" data-caret="" aria-hidden="true">
+  <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+    <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg>
+</span>
+
+</a>
+</div>
+
+            <div class="th-section">
+  <a class="th-section__head" href="/therapy?length=14&amp;section=algo">
+    <span class="th-section__name">Algorithm</span>
+    <span class="spacer"></span>
+    <span class="th-caret" data-caret="" aria-hidden="true">
+  <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+    <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg>
+</span>
+
+</a>
+</div>
+
+            <div class="th-section">
+  <a class="th-section__head" href="/therapy?length=14&amp;section=features">
+    <span class="th-section__name">Features</span>
+    <span class="spacer"></span>
+    <span class="th-caret" data-caret="" aria-hidden="true">
+  <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+    <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg>
+</span>
+
+</a>
+</div>
+
+            <div class="th-section">
+  <a class="th-section__head" href="/therapy?length=14&amp;section=adjust">
+    <span class="th-section__name">Adjustments</span>
+    <span class="spacer"></span>
+    <span class="th-caret" data-caret="" aria-hidden="true">
+  <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+    <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg>
+</span>
+
+</a>
+</div>
+
+        </div>
+
+          <span class="th-intro">Every change you make from here is tracked over time.</span>
+
+          <div class="stack stack-3">
+  <div class="section-rule ">
+  <span>Timeline</span><span aria-hidden="true"></span>
+</div>
+
+  <div class="th-log" data-tour="timeline">
+      <div class="th-day th-day--linked">
+        <span class="th-day__mark">
+          <span class="th-dot"></span>
+          <span class="th-day__when">
+            <a class="th-day__date" href="/therapy?edit=date-7&amp;length=14&amp;section=devices">19 Jul</a>
+          </span>
+        </span>
+
+        <div class="th-day__entries">
+            <div class="th-entry" data-tour="entry-first">
+  <span class="th-entry__head">
+    <span class="th-entry__name">Basal Rates</span>
+      <span class="th-entry__delta">2 segments changed</span>
+    <span class="spacer"></span>
+
+        <a class="th-entry__drop x-button x-reveal" title="Remove this change" aria-label="Remove this change" href="/therapy?edit=delete-7&amp;length=14&amp;section=devices"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</a>
+  </span>
+
+    <span class="th-entry__lines">
+        <span class="th-entry__line">06:00 · 0.90 → 0.85 U/hr</span>
+        <span class="th-entry__line">23:00 · 0.80 → 0.75 U/hr</span>
+    </span>
+
+    <span class="th-entry__reason" data-controller="inline-edit">
+        <span class="th-entry__why" data-inline-edit-target="label" data-action="click-&gt;inline-edit#start" tabindex="0">Waking up low too often.</span>
+
+      <form class="th-entry__edit is-hidden" data-inline-edit-target="form editor" action="/therapy/changes/7?length=14&amp;section=devices" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+        <input type="text" name="reason" id="reason" value="Waking up low too often." class="input input--inline" placeholder="Why did you change this?" aria-label="Why did you change this?" data-inline-edit-target="field" data-action="keydown-&gt;inline-edit#key blur-&gt;inline-edit#commit">
+</form>    </span>
+
+</div>
+
+        </div>
+      </div>
+      <div class="th-day th-day--linked">
+        <span class="th-day__mark">
+          <span class="th-dot"></span>
+          <span class="th-day__when">
+            <a class="th-day__date" href="/therapy?edit=date-6&amp;length=14&amp;section=devices">5 Jul</a>
+          </span>
+        </span>
+
+        <div class="th-day__entries">
+            <div class="th-entry">
+  <span class="th-entry__head">
+    <span class="th-entry__name">Max SMB Basal Minutes</span>
+      <span class="th-entry__delta">30 → 90 min</span>
+    <span class="spacer"></span>
+
+        <a class="th-entry__drop x-button x-reveal" title="Remove this change" aria-label="Remove this change" href="/therapy?edit=delete-6&amp;length=14&amp;section=devices"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</a>
+  </span>
+
+    <span class="th-entry__reason" data-controller="inline-edit">
+        <span class="th-entry__why" data-inline-edit-target="label" data-action="click-&gt;inline-edit#start" tabindex="0">SMBs too timid after meals.</span>
+
+      <form class="th-entry__edit is-hidden" data-inline-edit-target="form editor" action="/therapy/changes/6?length=14&amp;section=devices" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+        <input type="text" name="reason" id="reason" value="SMBs too timid after meals." class="input input--inline" placeholder="Why did you change this?" aria-label="Why did you change this?" data-inline-edit-target="field" data-action="keydown-&gt;inline-edit#key blur-&gt;inline-edit#commit">
+</form>    </span>
+
+</div>
+
+            <div class="th-entry">
+  <span class="th-entry__head">
+    <span class="th-entry__name">Autosens Max</span>
+      <span class="th-entry__delta">120 → 130%</span>
+    <span class="spacer"></span>
+
+        <a class="th-entry__drop x-button x-reveal" title="Remove this change" aria-label="Remove this change" href="/therapy?edit=delete-5&amp;length=14&amp;section=devices"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</a>
+  </span>
+
+    <span class="th-entry__reason" data-controller="inline-edit">
+        <span class="th-entry__why" data-inline-edit-target="label" data-action="click-&gt;inline-edit#start" tabindex="0">Letting it lean harder on the same afternoons.</span>
+
+      <form class="th-entry__edit is-hidden" data-inline-edit-target="form editor" action="/therapy/changes/5?length=14&amp;section=devices" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+        <input type="text" name="reason" id="reason" value="Letting it lean harder on the same afternoons." class="input input--inline" placeholder="Why did you change this?" aria-label="Why did you change this?" data-inline-edit-target="field" data-action="keydown-&gt;inline-edit#key blur-&gt;inline-edit#commit">
+</form>    </span>
+
+</div>
+
+        </div>
+      </div>
+      <div class="th-day th-day--linked">
+        <span class="th-day__mark">
+          <span class="th-dot"></span>
+          <span class="th-day__when">
+            <a class="th-day__date" href="/therapy?edit=date-4&amp;length=14&amp;section=devices">30 May</a>
+          </span>
+        </span>
+
+        <div class="th-day__entries">
+            <div class="th-entry">
+  <span class="th-entry__head">
+    <span class="th-entry__name">Carb Ratios</span>
+      <span class="th-entry__delta">00:00 · 11 → 9 g/U</span>
+    <span class="spacer"></span>
+
+        <a class="th-entry__drop x-button x-reveal" title="Remove this change" aria-label="Remove this change" href="/therapy?edit=delete-4&amp;length=14&amp;section=devices"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</a>
+  </span>
+
+    <span class="th-entry__reason" data-controller="inline-edit">
+        <span class="th-entry__ask" data-inline-edit-target="label" data-action="click-&gt;inline-edit#start" tabindex="0">Add a reason</span>
+
+      <form class="th-entry__edit is-hidden" data-inline-edit-target="form editor" action="/therapy/changes/4?length=14&amp;section=devices" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+        <input type="text" name="reason" id="reason" class="input input--inline" placeholder="Why did you change this?" aria-label="Why did you change this?" data-inline-edit-target="field" data-action="keydown-&gt;inline-edit#key blur-&gt;inline-edit#commit">
+</form>    </span>
+
+</div>
+
+        </div>
+      </div>
+      <div class="th-day th-day--linked">
+        <span class="th-day__mark">
+          <span class="th-dot"></span>
+          <span class="th-day__when">
+            <a class="th-day__date" href="/therapy?edit=date-3&amp;length=14&amp;section=devices">25 Mar</a>
+          </span>
+        </span>
+
+        <div class="th-day__entries">
+            <div class="th-entry">
+  <span class="th-entry__head">
+    <span class="th-entry__name">Sigmoid or Logarithmic</span>
+      <span class="th-entry__delta">Logarithmic → Sigmoid</span>
+    <span class="spacer"></span>
+
+        <a class="th-entry__drop x-button x-reveal" title="Remove this change" aria-label="Remove this change" href="/therapy?edit=delete-3&amp;length=14&amp;section=devices"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</a>
+  </span>
+
+    <span class="th-entry__reason" data-controller="inline-edit">
+        <span class="th-entry__why" data-inline-edit-target="label" data-action="click-&gt;inline-edit#start" tabindex="0">Trying sigmoid after the forum thread.</span>
+
+      <form class="th-entry__edit is-hidden" data-inline-edit-target="form editor" action="/therapy/changes/3?length=14&amp;section=devices" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+        <input type="text" name="reason" id="reason" value="Trying sigmoid after the forum thread." class="input input--inline" placeholder="Why did you change this?" aria-label="Why did you change this?" data-inline-edit-target="field" data-action="keydown-&gt;inline-edit#key blur-&gt;inline-edit#commit">
+</form>    </span>
+
+</div>
+
+            <div class="th-entry">
+  <span class="th-entry__head">
+    <span class="th-entry__name">Dynamic ISF</span>
+      <span class="th-entry__delta">Off → On</span>
+    <span class="spacer"></span>
+
+        <a class="th-entry__drop x-button x-reveal" title="Remove this change" aria-label="Remove this change" href="/therapy?edit=delete-2&amp;length=14&amp;section=devices"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</a>
+  </span>
+
+    <span class="th-entry__reason" data-controller="inline-edit">
+        <span class="th-entry__ask" data-inline-edit-target="label" data-action="click-&gt;inline-edit#start" tabindex="0">Add a reason</span>
+
+      <form class="th-entry__edit is-hidden" data-inline-edit-target="form editor" action="/therapy/changes/2?length=14&amp;section=devices" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+        <input type="text" name="reason" id="reason" class="input input--inline" placeholder="Why did you change this?" aria-label="Why did you change this?" data-inline-edit-target="field" data-action="keydown-&gt;inline-edit#key blur-&gt;inline-edit#commit">
+</form>    </span>
+
+</div>
+
+        </div>
+      </div>
+      <div class="th-day th-day--linked">
+        <span class="th-day__mark">
+          <span class="th-dot"></span>
+          <span class="th-day__when">
+            <a class="th-day__date" href="/therapy?edit=date-1&amp;length=14&amp;section=devices">25 Feb</a>
+          </span>
+        </span>
+
+        <div class="th-day__entries">
+            <div class="th-entry">
+  <span class="th-entry__head">
+    <span class="th-entry__name">Duration of Insulin Action</span>
+      <span class="th-entry__delta">6.0 → 7.0 hr</span>
+    <span class="spacer"></span>
+
+        <a class="th-entry__drop x-button x-reveal" title="Remove this change" aria-label="Remove this change" href="/therapy?edit=delete-1&amp;length=14&amp;section=devices"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</a>
+  </span>
+
+    <span class="th-entry__reason" data-controller="inline-edit">
+        <span class="th-entry__why" data-inline-edit-target="label" data-action="click-&gt;inline-edit#start" tabindex="0">Fiasp tail felt longer than six hours.</span>
+
+      <form class="th-entry__edit is-hidden" data-inline-edit-target="form editor" action="/therapy/changes/1?length=14&amp;section=devices" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+        <input type="text" name="reason" id="reason" value="Fiasp tail felt longer than six hours." class="input input--inline" placeholder="Why did you change this?" aria-label="Why did you change this?" data-inline-edit-target="field" data-action="keydown-&gt;inline-edit#key blur-&gt;inline-edit#commit">
+</form>    </span>
+
+</div>
+
+        </div>
+      </div>
+      <div class="th-day">
+        <span class="th-day__mark">
+          <span class="th-dot th-dot--origin"></span>
+          <span class="th-day__when">
+            <a class="th-day__date" href="/therapy?edit=date-8&amp;length=14&amp;section=devices">15 Jul</a>
+              <span class="th-day__year">2025</span>
+          </span>
+        </span>
+
+        <div class="th-day__entries">
+            <div class="th-entry">
+  <span class="th-entry__head">
+    <span class="th-entry__name">You wrote your settings down</span>
+    <span class="spacer"></span>
+
+  </span>
+
+    <span class="th-entry__sub">Anything before this exists only if you remember it.</span>
+</div>
+
+        </div>
+      </div>
+  </div>
+</div>
+
+</turbo-frame>    </div>
+  </div>
+
+  <div class="rail" data-print="hide">
+  <div class="rail-tile rail-tile--tir" data-controller="collapse" data-action="click-&gt;collapse#toggle">
+    <div class="rail-tile__head">
+      <button type="button" class="rail-tile__toggle" aria-expanded="false" data-collapse-target="toggle">
+        Time in range
+        <span class="rail-tile__caret" aria-hidden="true">
+          <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+            <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </span>
+      </button>
+    </div>
+
+    <div class="rail-tile__panels" data-collapse-target="panels">
+      <div class="rail-tile__body rail-tile__body--collapsed" data-collapse-target="collapsed">
+        <div class="rail-tile__big">
+          <b>74</b><span>% in target</span>
+          
+        </div>
+        <span class="bar bar--10">
+  <svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" role="img" aria-label="Time in each range">
+        <rect x="0.0" y="0" width="0.0" height="10" fill="color-mix(in oklab, var(--coral-500) 82%, #3B2A22)"></rect>
+        <rect x="0.0" y="0" width="0.136" height="10" fill="color-mix(in oklab, var(--coral-500) 62%, var(--paper))"></rect>
+        <rect x="0.136" y="0" width="74.24" height="10" fill="var(--green-500)"></rect>
+        <rect x="74.376" y="0" width="20.114" height="10" fill="var(--violet-300)"></rect>
+        <rect x="94.49" y="0" width="5.51" height="10" fill="var(--violet-500)"></rect>
+  </svg>
+</span>
+
+      </div>
+
+      <div class="rail-tile__body rail-tile__body--expanded" data-collapse-target="expanded" hidden="">
+          <div class="tir-row">
+            <span class="tir-row__range">&gt; 13.9</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+    <line x1="0" x2="6.0" y1="5.0" y2="5.0" stroke="var(--violet-500)" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"></line>
+</svg>
+</span>
+            <span class="tir-row__pct tir--vhigh">6</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+          <div class="tir-row">
+            <span class="tir-row__range">10.0–13.9</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+    <line x1="0" x2="20.0" y1="5.0" y2="5.0" stroke="var(--violet-300)" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"></line>
+</svg>
+</span>
+            <span class="tir-row__pct tir--high">20</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+          <div class="tir-row">
+            <span class="tir-row__range">3.9–10.0</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+    <line x1="0" x2="74.0" y1="5.0" y2="5.0" stroke="var(--green-500)" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"></line>
+</svg>
+</span>
+            <span class="tir-row__pct tir--target">74</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+          <div class="tir-row">
+            <span class="tir-row__range">3.0–3.9</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+</svg>
+</span>
+            <span class="tir-row__pct tir--low">0</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+          <div class="tir-row">
+            <span class="tir-row__range">&lt; 3.0</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+</svg>
+</span>
+            <span class="tir-row__pct tir--vlow">0</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+        <span class="meta">mmol/L · target 3.9–10.0</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="rail-tile">
+    <span class="rail-tile__label">Average glucose</span>
+    <span class="rail-tile__value">
+      <span class="rail-tile__number rail-tile__number--green">8.7</span>
+      <span class="rail-tile__unit">mmol/L</span>
+      
+    </span>
+  </div>
+
+  <div class="rail-tile rail-tile--insulin">
+    <div class="rail-tile__head">
+      <span class="rail-tile__label">Average insulin</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number">59.8</span>
+        <span class="rail-tile__unit">U</span>
+        
+      </span>
+    </div>
+    <span class="bar bar--8">
+  <svg class="bar-svg" viewBox="0 0 100 8" preserveAspectRatio="none" height="8" width="100%" role="img" aria-label="Basal against bolus">
+        <rect x="0.0" y="0" width="55.714" height="8" fill="var(--blue-400)"></rect>
+        <rect x="55.714" y="0" width="44.286" height="8" fill="var(--blue-500)"></rect>
+  </svg>
+</span>
+
+    <div class="legend">
+      <span><i class="legend--basal"></i>Basal 33.3 U</span>
+      <span><i class="legend--bolus"></i>Bolus 26.5 U</span>
+    </div>
+  </div>
+
+    <div class="rail-tile">
+      <span class="rail-tile__label">Average carbs</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number rail-tile__number--carb">179</span>
+        <span class="rail-tile__unit">g</span>
+      </span>
+    </div>
+
+    <div class="rail-tile">
+      <span class="rail-tile__label">Time in automated</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number rail-tile__number--blue">76</span>
+        <span class="rail-tile__unit">%</span>
+        
+      </span>
+    </div>
+
+  <div class="rail-tile">
+    <span class="rail-tile__label" title="How much your glucose swings">Variability</span>
+    <span class="rail-tile__value">
+      <span class="rail-tile__number rail-tile__number--green">
+        30</span>
+      <span class="rail-tile__unit">%</span>
+      
+    </span>
+  </div>
+
+  <div class="rail-tile rail-tile--column">
+    <div class="rail-tile__head">
+      <span class="rail-tile__label">Sensor wear</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number ">
+          95</span>
+        <span class="rail-tile__unit">%</span>
+        
+      </span>
+    </div>
+  </div>
+</div>
+
+</div>
+
+      <div class="footer-mark" data-print="hide"><span class="berry-mark" title="Diaberry">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" role="img" aria-label="Diaberry">
+      <clipPath id="berry-clip-34"><circle cx="18" cy="18" r="14"></circle></clipPath>
+      <circle cx="18" cy="18" r="14" fill="var(--green-500)"></circle>
+      <path clip-path="url(#berry-clip-34)" d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z" fill="var(--paper)" stroke="var(--paper)" stroke-width="2.2" stroke-linejoin="round"></path>
+    </svg>
+</span>
+</div>
+
+    </div>

@@ -314,7 +314,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
     end
     assert_text "Your turn. Feel free to play around or go on.", wait: 60
     assert_button "Back"
-    assert_button "Finish"
+    assert_button "Next: Therapy"
     assert_no_selector ".tour-cursor.is-on"
 
     # It ends on the Patterns with the stress days left out, where the figure at
@@ -446,8 +446,126 @@ class TakingTheTourTest < ApplicationSystemTestCase
     look "play3-yours"
   end
 
+  test "the fourth step plays on Therapy: Devices opens, a setting is changed with a reason, and nothing is sent" do
+    requests = []
+    watching = ActiveSupport::Notifications.subscribe("process_action.action_controller") { |*, payload| requests << payload[:method] }
+    watched = [ Tag, DayTag, Question, Experiment, Appointment, Report, Share, Therapy::Sheet, Therapy::Setting, Therapy::Change ]
+    before = watched.map(&:count)
+
+    begin_the_fourth_step
+
+    within(".tour-step", visible: true) do
+      assert_text "4 of 7"
+      assert_text "Therapy"
+      assert_text "Keep track of what you change."
+      assert_text "You can start today, no readings needed."
+    end
+    assert_text "Your turn. Feel free to play around or go on.", wait: 60
+    assert_button "Finish" # the last step there is so far
+    assert_no_selector ".tour-cursor.is-on"
+
+    in_the_stage do
+      assert_equal "/tour/screens/therapy_saved", page.evaluate_script("window.location.pathname")
+      assert_selector "[data-tour=entry-first] .th-entry__name", text: "Smooth Glucose Value"
+      assert_selector "[data-tour=entry-first] .th-entry__why", text: "Sensor was noisy at night"
+    end
+
+    assert_equal [ "GET" ], requests.uniq, "the example asked the server for screens and for nothing else"
+    assert_equal before, watched.map(&:count)
+  ensure
+    ActiveSupport::Notifications.unsubscribe(watching) if watching
+  end
+
+  test "the fourth step's labels go with what is on the screen" do
+    begin_the_fourth_step(quickly: false)
+
+    assert_selector ".tour-cap.is-on", text: "All your loop’s settings live here, in one place.", wait: 12
+    in_the_stage { assert_selector ".th-section.is-open .th-section__head", text: "Devices", wait: 12 }
+
+    assert_selector ".tour-cap.is-on", text: "Changed a setting? Open it here.", wait: 12
+    in_the_stage { assert_selector ".th-sheet-open .th-open__name", text: "Smooth Glucose Value", wait: 12 }
+
+    assert_selector ".tour-cap.is-on", text: "Copy over what you changed in your loop.", wait: 12
+    in_the_stage { assert_selector ".th-sheet-open input.th-open__why:not([hidden])", wait: 12 }
+
+    assert_selector ".tour-cap.is-on", text: "Add why you did it.", wait: 12
+    in_the_stage { assert_field "reason", with: "Sensor was noisy at night", wait: 20 }
+    look "therapy-typed"
+
+    assert_selector ".tour-cap.is-on", text: "Save it. Your loop itself is never touched.", wait: 12
+    assert_selector ".tour-cap.is-on", text: "Months from now, you will still know why you changed it.", wait: 20
+    in_the_stage do
+      assert_equal "/tour/screens/therapy_saved", page.evaluate_script("window.location.pathname")
+      assert_selector ".th-entry__why", text: "Sensor was noisy at night"
+    end
+    look "therapy-saved"
+  end
+
+  test "on Therapy the screen is yours: open Devices and a row, change it, and the timeline says what you wrote" do
+    begin_the_fourth_step
+    assert_text "Your turn.", wait: 60
+
+    # From the start again, through the stage's own doors.
+    show_in_the_stage("therapy")
+    in_the_stage do
+      assert_no_selector ".th-section.is-open"
+      find("[data-tour=section-open]").click
+      assert_selector ".th-section.is-open", text: "Devices", wait: 8
+      assert_equal "/tour/screens/therapy_devices", page.evaluate_script("window.location.pathname")
+
+      find("[data-tour=row-open]").click
+      assert_selector ".th-sheet-open", wait: 8
+      assert_equal "/tour/screens/therapy_row", page.evaluate_script("window.location.pathname")
+
+      # Nothing to save until something is different, and Cancel is the way back.
+      assert_selector "button.th-open__plain--idle[disabled]"
+      find("[data-tour=cancel]").click
+      assert_selector ".th-row__tap", text: "Smooth Glucose Value", wait: 8
+      assert_no_selector ".th-sheet-open"
+
+      find("[data-tour=row-open]").click
+      assert_selector ".th-sheet-open", wait: 8
+      find("[data-tour=switch]").click
+      assert_selector "[data-tour=record]:not([hidden])", wait: 5
+      find("[data-tour=why]").set("Trying it for a week")
+      find("[data-tour=record]").click
+
+      assert_selector "[data-tour=entry-first] .th-entry__why", text: "Trying it for a week", wait: 8
+      assert_equal "/tour/screens/therapy_saved", page.evaluate_script("window.location.pathname")
+      assert_no_selector ".th-entry__why", text: "Sensor was noisy at night"
+    end
+
+    # A change saved with no reason says so, in the timeline's own words.
+    show_in_the_stage("therapy_row")
+    in_the_stage do
+      find("[data-tour=switch]").click
+      find("[data-tour=record]").click
+      assert_selector "[data-tour=entry-first] .th-entry__ask", text: "Add a reason", wait: 8
+      assert_no_selector "[data-tour=entry-first] .th-entry__why"
+    end
+    assert_no_selector ".tour-aside", visible: true
+
+    # What the example does not do says so: another row is not part of it.
+    show_in_the_stage("therapy_devices")
+    in_the_stage { first(".th-row__tap", text: "CGM").click }
+    assert_selector ".tour-aside", text: "This one isn’t part of the example."
+  end
+
+  test "looking at the fourth step as it plays" do
+    skip "set LOOK=<dir> to take the pictures" unless ENV["LOOK"]
+
+    begin_the_fourth_step(quickly: false)
+    [ "All your loop", "Changed a setting", "Copy over", "Add why", "Save it", "Months from now" ].each_with_index do |caption, i|
+      assert_selector ".tour-cap.is-on", text: caption, wait: 30
+      sleep 1.5
+      look "play4-#{i + 1}"
+    end
+    assert_text "Your turn.", wait: 30
+    look "play4-yours"
+  end
+
   test "nothing in the tour writes anything" do
-    watched = [ Tag, DayTag, Question, Experiment, Appointment, Report, Share ]
+    watched = [ Tag, DayTag, Question, Experiment, Appointment, Report, Share, Therapy::Sheet, Therapy::Setting, Therapy::Change ]
     before = watched.map(&:count)
 
     begin_the_first_step(quickly: true)
@@ -466,6 +584,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
       find("[data-tour=exp-save]").click
       assert_selector "#experiments .experiment__text", text: "Walking after dinner", wait: 5
     end
+    click_on "Next: Therapy"
+    assert_text "Your turn.", wait: 40
     click_on "Finish"
     assert_selector ".tour-screen", text: "That’s it."
 
@@ -512,6 +632,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
     click_on "Next: A single day"
     assert_text "Your turn.", wait: 30
     click_on "Next: Patterns"
+    assert_text "Your turn.", wait: 40
+    click_on "Next: Therapy"
     assert_text "Your turn.", wait: 40
     click_on "Finish"
 
@@ -570,6 +692,26 @@ class TakingTheTourTest < ApplicationSystemTestCase
     slow_down unless quickly
     click_on "Next: Patterns"
     assert_selector ".tour-step", text: "Spot a pattern. Try one change."
+  end
+
+  # The fourth step, reached the quick way through the first three.
+  def begin_the_fourth_step(quickly: true)
+    begin_the_third_step(quickly: true)
+    assert_text "Your turn.", wait: 60
+    slow_down unless quickly
+    click_on "Next: Therapy"
+    assert_selector ".tour-step", text: "Keep track of what you change."
+  end
+
+  # Puts one of the screens in the stage, by the stage's own door (the one the
+  # cursor and a press on a link use), so that a test can start from it.
+  def show_in_the_stage(name)
+    page.execute_script(<<~JS, name)
+      const element = document.querySelector("[data-controller~=tour]")
+      window.Stimulus.getControllerForElementAndIdentifier(element, "tour").stage.go(arguments[0])
+    JS
+    in_the_stage { assert_selector "div.shell", wait: 8 }
+    in_the_stage { assert_equal "/tour/screens/#{name}", page.evaluate_script("window.location.pathname") }
   end
 
   def begin_the_first_step(quickly: false)

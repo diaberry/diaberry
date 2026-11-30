@@ -17,7 +17,12 @@ module Tour
     # was worked out from, and `patterns_hide_stress` is Patterns with the stress
     # days left out: each is what the app answers to a press, and the server
     # decides what that is.
-    NAMES = %w[diary diary_month day patterns patterns_open patterns_hide_stress].freeze
+    #
+    # Therapy is the same: `therapy_devices` is the sheet with Devices opened,
+    # `therapy_row` is it with one row's change sheet opened, and `therapy_saved`
+    # is what the app answers when that change is saved with a reason.
+    NAMES = %w[diary diary_month day patterns patterns_open patterns_hide_stress
+               therapy therapy_devices therapy_row therapy_saved].freeze
 
     SETS = Glucose::Units::ALL.product(Clock::ALL).map { |units, clock| "#{units}_#{clock}" }.freeze
 
@@ -98,9 +103,42 @@ module Tour
       "show-stress" => %(.tag-row .link-button:contains("Show these days"), .chip--filter)
     ).freeze
 
+    # The setting the example changes, the section it is in and its key in the
+    # settings tree (`Therapy::Trees`). Every AID app's sheet has a row to show,
+    # and the example uses Trio's: the account is Trio's and the tree is Trio's.
+    THERAPY_SECTION = "devices"
+    THERAPY_ROW = "devices/smooth"
+
+    # Therapy: the sections, the one that opens, the row that opens a change
+    # sheet, its switch, its reason and the save that only writes it down, and
+    # the timeline, where the newest change is first.
+    THERAPY = {
+      "timeline" => ".th-log",
+      "entry-first" => ".th-log .th-day:first-child .th-entry"
+    }.freeze
+
+    THERAPY_CLOSED = THERAPY.merge(
+      "section-open" => %(.th-section__head:contains("Devices"))
+    ).freeze
+
+    THERAPY_DEVICES = THERAPY.merge(
+      "section-shut" => ".th-section.is-open .th-section__head",
+      "row-open" => %(.th-row__tap:contains("Smooth Glucose Value"))
+    ).freeze
+
+    THERAPY_ROW_OPEN = THERAPY.merge(
+      "section-shut" => ".th-section.is-open .th-section__head",
+      "switch" => ".th-sheet-open .th-toggle",
+      "why" => ".th-sheet-open input.th-open__why",
+      "record" => ".th-sheet-open button.th-open__plain:not(.th-open__plain--idle)",
+      "cancel" => ".th-sheet-open .th-open__cancel"
+    ).freeze
+
     HOOKS = {
       "diary" => DIARY, "diary_month" => DIARY, "day" => DAY,
-      "patterns" => PATTERNS_CLOSED, "patterns_open" => PATTERNS_OPENED, "patterns_hide_stress" => PATTERNS_HIDDEN
+      "patterns" => PATTERNS_CLOSED, "patterns_open" => PATTERNS_OPENED, "patterns_hide_stress" => PATTERNS_HIDDEN,
+      "therapy" => THERAPY_CLOSED, "therapy_devices" => THERAPY_DEVICES, "therapy_row" => THERAPY_ROW_OPEN,
+      "therapy_saved" => THERAPY
     }.freeze
 
     # Markup a screen carries for the example to copy, not to show: one real

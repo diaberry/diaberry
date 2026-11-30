@@ -19,15 +19,18 @@ class ScreenMaker
     @session = session
   end
 
-  # `path` is where the real app draws it; `name` is what the tour calls it.
+  # `path` is where the real app draws it; `name` is what the tour calls it. A
+  # screen that is the app's answer to something done (a change saved) has a
+  # proc for a path: it does the thing, through the app's own requests, and the
+  # page it ends on is the screen. What it did is undone, in the database, before
+  # anything else is drawn.
   def make(name, path)
-    @session.get path
-    raise "#{path} answered #{@session.response.status}" unless @session.response.successful?
-
-    shell = Nokogiri::HTML5(@session.response.body).at_css("div.shell")
+    body = draw(path)
+    shell = Nokogiri::HTML5(body).at_css("div.shell")
     raise "#{path} has no shell to keep" if shell.nil?
 
     LEFT_OUT.each { |selector| shell.css(selector).each(&:remove) }
+    fill_lazy_frames(shell)
     label_the_example(shell, name)
     add_templates(shell, name)
     mark_hooks(shell, name)
@@ -41,6 +44,41 @@ class ScreenMaker
   end
 
   private
+
+  def draw(path)
+    unless path.respond_to?(:call)
+      @session.get path
+      raise "#{path} answered #{@session.response.status}" unless @session.response.successful?
+
+      return @session.response.body
+    end
+
+    body = nil
+    ActiveRecord::Base.transaction(requires_new: true) do
+      path.call(@session)
+      raise "the screen ended on a #{@session.response.status}" unless @session.response.successful?
+
+      body = @session.response.body
+      raise ActiveRecord::Rollback
+    end
+    body
+  end
+
+  # A frame that loads itself when it is opened (Therapy's calendar, which stays
+  # out of the way of a half-typed change) would ask the server from a page that
+  # may not: its own answer is put in it, and it is told to wait for nothing.
+  def fill_lazy_frames(shell)
+    shell.css("turbo-frame[src]").each do |frame|
+      @session.get frame["src"]
+      raise "#{frame["src"]} answered #{@session.response.status}" unless @session.response.successful?
+
+      inner = Nokogiri::HTML5(@session.response.body).at_css("turbo-frame##{frame["id"]}")
+      raise MissingHook, "#{frame["src"]} has no frame called #{frame["id"]}" if inner.nil?
+
+      frame.inner_html = inner.inner_html
+      frame.remove_attribute("src")
+    end
+  end
 
   # The one thing a copy has that its screen does not: the label that says it is
   # an example. It goes in the header's right-hand column, beside the avatar, and

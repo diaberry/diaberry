@@ -19,7 +19,12 @@ module Tour
         "pattern-open" => "patterns_open", "pattern-shut" => "patterns",
         "hide-stress" => "patterns_hide_stress", "show-stress" => "patterns"
       }),
-      Step.new("therapy", "therapy"),
+      # Opens Devices and one of its rows, and shuts them again; the change is
+      # recorded by the press that saves it (`tour_fakes`).
+      Step.new("therapy", "therapy", {
+        "section-open" => "therapy_devices", "section-shut" => "therapy",
+        "row-open" => "therapy_row", "cancel" => "therapy_devices"
+      }),
       Step.new("appointments", "appointments"),
       Step.new("reports", "reports"),
       Step.new("sharing", "profile")
