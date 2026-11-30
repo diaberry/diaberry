@@ -28,6 +28,7 @@ class ScreenMaker
     raise "#{path} has no shell to keep" if shell.nil?
 
     LEFT_OUT.each { |selector| shell.css(selector).each(&:remove) }
+    label_the_example(shell, name)
     mark_hooks(shell, name)
 
     html = shell.to_html.gsub(/\n[ \t]*\n(?:[ \t]*\n)+/, "\n\n").strip + "\n"
@@ -39,6 +40,27 @@ class ScreenMaker
   end
 
   private
+
+  # The one thing a copy has that its screen does not: the label that says it is
+  # an example. It goes in the header's right-hand column, beside the avatar, and
+  # in the flow of it, so that it sits on the same line as the avatar and the
+  # period pill and is the pill's own height without a number in a stylesheet
+  # that would have to follow it. Its words are the app's (`tour.example`),
+  # drawn here and kept honest by the staleness test like everything else on a
+  # copy.
+  def label_the_example(shell, name)
+    right = shell.at_css(".app-header__right")
+    raise MissingHook, "#{name}: no header to put the example label in" if right.nil?
+
+    label = Nokogiri::XML::Node.new("span", shell.document)
+    label["class"] = "tour-badge"
+    label["title"] = I18n.t("tour.example_hint")
+    text = Nokogiri::XML::Node.new("span", shell.document)
+    text["class"] = "tour-badge__text"
+    text.content = I18n.t("tour.example")
+    label.add_child(text)
+    right.children.first ? right.children.first.add_previous_sibling(label) : right.add_child(label)
+  end
 
   def mark_hooks(shell, name)
     Tour::Screens::HOOKS.fetch(name, {}).each do |hook, selector|

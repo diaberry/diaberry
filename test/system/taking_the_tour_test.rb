@@ -28,7 +28,6 @@ class TakingTheTourTest < ApplicationSystemTestCase
   test "the first step plays on a saved Diary, locked while it plays, with its card and a label" do
     begin_the_first_step
 
-    assert_selector ".tour-badge", text: "Example week"
     within(".tour-step", visible: true) do
       assert_text "1 of 7"
       assert_text "Diary"
@@ -39,12 +38,33 @@ class TakingTheTourTest < ApplicationSystemTestCase
     in_the_stage do
       assert_selector ".day-cell[data-day]:not(.day-cell--filler)", minimum: 14
       assert_selector ".day-cell[data-day='2026-08-19']"
+      assert_selector ".tour-badge", text: "Example week"
     end
     assert_selector ".tour-shield", visible: true, wait: 0
     look "step-locked"
 
     # The page behind is out of reach, however it is asked.
     assert page.evaluate_script("document.querySelector('.shell').inert")
+  end
+
+  test "the Example week label is the period pill's height and on the avatar's line" do
+    begin_the_first_step
+
+    in_the_stage do
+      box = ->(selector) { page.evaluate_script("(() => { const r = document.querySelector(#{selector.to_json}).getBoundingClientRect(); return { top: r.top, height: r.height, bottom: r.bottom, left: r.left, right: r.right } })()") }
+      label = box.(".tour-badge")
+      pill = box.(".period__pill")
+      avatar = box.(".avatar-button")
+
+      assert_in_delta pill["height"], label["height"], 1, "as tall as the period pill"
+      assert_in_delta pill["top"] + pill["height"] / 2, label["top"] + label["height"] / 2, 1, "on the period pill's line"
+      assert_in_delta avatar["top"] + avatar["height"] / 2, label["top"] + label["height"] / 2, 1, "and the avatar's"
+      assert_operator label["right"], :<, avatar["left"], "beside the avatar and not over it"
+
+      # The berry is left as it is, and takes no click.
+      assert_equal "1", page.evaluate_script("getComputedStyle(document.querySelector('.app-header__mark')).opacity")
+      assert_equal "none", page.evaluate_script("getComputedStyle(document.querySelector('.app-header__mark')).pointerEvents")
+    end
   end
 
   test "a click on the locked screen nudges the card and says why" do

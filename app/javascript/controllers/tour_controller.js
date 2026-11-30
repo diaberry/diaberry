@@ -29,7 +29,7 @@ const NUDGE_MS = 1800
 const ASIDE_MS = 2600
 
 export default class extends Controller {
-  static targets = ["welcome", "frame", "stage", "shield", "cue", "badge", "aside", "intro", "done", "step"]
+  static targets = ["welcome", "frame", "stage", "shield", "cue", "aside", "intro", "done", "step"]
 
   connect() {
     this.phase = "welcome"
@@ -160,7 +160,6 @@ export default class extends Controller {
     this.introTarget.hidden = true
     this.doneTarget.hidden = true
     this.frameTarget.hidden = false
-    this.badgeTarget.hidden = false
     this.#lock()
     this.#show()
 
@@ -262,7 +261,6 @@ export default class extends Controller {
     this.introTarget.hidden = true
     this.doneTarget.hidden = true
     this.frameTarget.hidden = true
-    this.badgeTarget.hidden = true
     this.shieldTarget.hidden = true
     this.cueTarget.hidden = true
     this.asideTarget.hidden = true

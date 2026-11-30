@@ -3504,7 +3504,7 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
    the shield that locks it, the soft light of handing it over, the card, and the
    plain screens that open and close the tour. */
 .tour-frame{position:fixed;inset:0;z-index:200;background:var(--paper)}
-.tour-frame[hidden],.tour-shield[hidden],.tour-cue[hidden],.tour-badge[hidden],
+.tour-frame[hidden],.tour-shield[hidden],.tour-cue[hidden],
 .tour-aside[hidden],.tour-screen[hidden],.tour-step[hidden],.tour-step [hidden]{display:none}
 .tour-frame__page{display:block;width:100%;height:100%;border:0;background:var(--paper)}
 html.is-touring{overflow:hidden}
@@ -3518,13 +3518,6 @@ html.is-touring{overflow:hidden}
 }
 @keyframes tour-cue{0%{opacity:0}24%{opacity:1}100%{opacity:0}}
 
-/* Over the screen's own header, which is empty on its right of the avatar. */
-.tour-badge{
-  position:fixed;top:16px;right:96px;z-index:207;
-  display:inline-flex;align-items:center;white-space:nowrap;
-  background:var(--blob-butter);border-radius:var(--radius-pill);
-  padding:6px 14px;font-size:var(--fs-13);color:var(--ink-700);
-}
 .tour-aside{
   position:fixed;bottom:24px;left:24px;z-index:208;max-width:min(320px,calc(100vw - 48px));
   margin:0;padding:12px 16px;box-sizing:border-box;
@@ -3595,6 +3588,22 @@ html.is-touring{overflow:hidden}
    the screen is, so what is not in the example is plain to see. */
 .tour-stage .tabs a[href],.tour-stage .app-header__right a{
   opacity:.38;pointer-events:none;transition:opacity .2s ease;
+}
+/* The berry goes nowhere either, but it is the app's mark and stays as it is. */
+.tour-stage .app-header__mark{pointer-events:none}
+
+/* The "Example week" label the copy carries in its header, beside the avatar
+   (the generator puts it there, test/tour/screen_maker.rb). Built like the
+   period pill it faces across the header: the same border, the same paddings
+   and the same type, so it is the same height and sits on the same line as the
+   avatar without being told where. */
+.tour-badge{
+  display:inline-flex;align-items:center;flex:none;padding:3px;
+  border:var(--border-1) solid transparent;border-radius:var(--radius-pill);
+  background:var(--blob-butter);
+}
+.tour-badge__text{
+  padding:5px 14px;font-size:var(--fs-13);color:var(--ink-700);white-space:nowrap;
 }
 
 /* The restart row on Profile, with the version and update lines it sits beside. */

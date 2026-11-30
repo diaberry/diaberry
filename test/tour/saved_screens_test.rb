@@ -48,6 +48,8 @@ class SavedScreensTest < ActionDispatch::IntegrationTest
       assert_no_match(/authenticity_token|data-turbo-permanent|live-refresh/, html, "#{where}: that belongs to the real page")
       assert_no_match(%r{(?:src|href|action)="https?://}, html, "#{where}: nothing in a copy points outside")
 
+      assert_includes html, %(<span class="tour-badge" title="#{I18n.t("tour.example_hint")}">), "#{where}: it does not say it is an example"
+
       Tour::Screens::HOOKS.fetch(name, {}).each_key do |hook|
         assert_includes html, %(data-tour="#{hook}"), "#{where}: the “#{hook}” hook is gone"
       end
