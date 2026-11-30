@@ -1,4 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
+import Cursor from "controllers/tour_cursor"
+import scripts from "controllers/tour_scripts"
+import Stage from "controllers/tour_stage"
 
 // The onboarding tour (SPEC §8.13). Every word it shows is drawn by the server
 // and shown or hidden from here; this holds no sentences, reads what it needs
@@ -6,8 +9,9 @@ import { Controller } from "@hotwired/stimulus"
 // Turbo submits, and the screens it plays on are a frame asking for a saved page.
 //
 // What it does: the welcome card's "Let's start", the intro, a step at a time on
-// a saved screen, the lock while a step plays and the unlock after it, the ✕ that
-// asks first, and the closing screen. Whatever ends the tour for good — leaving,
+// a saved screen, the cursor that plays it (`tour_cursor`, `tour_scripts`) with
+// the lock while it does and the unlock after, the ✕ that asks first, and the
+// closing screen. Whatever ends the tour for good — leaving,
 // the closing screen's button, "I already know how it works" — is a form, so it
 // needs nothing from here.
 //
@@ -27,28 +31,35 @@ const SETTLE_MS = 1500
 const GIVE_UP_MS = 150000
 const NUDGE_MS = 1800
 const ASIDE_MS = 2600
+const HINT_MS = 4200
 
 export default class extends Controller {
-  static targets = ["welcome", "frame", "stage", "shield", "cue", "aside", "intro", "done", "step"]
+  static targets = ["welcome", "frame", "stage", "shield", "cue", "aside", "intro", "done", "step", "cursor", "ripple", "caption"]
 
   connect() {
     this.phase = "welcome"
     this.index = null
     this.asking = false
     this.nudged = false
+    this.hinted = false
     this.timers = new Map()
     this.covered = []
     this.leaving = false
+    this.loading = 0
+    this.player = null
 
-    this.loaded = () => this.#installGuards()
-    this.stageTarget.addEventListener("load", this.loaded)
+    // Every screen by name, as the server drew its address; a press the example
+    // does not do comes back as `refused`.
+    this.stage = new Stage(this.stageTarget, {
+      screens: JSON.parse(this.frameTarget.dataset.screens || "{}"),
+      refused: (element) => this.#refused(element)
+    })
     this.shrunk = (event) => { if (!event.matches) this.#reset() }
     this.screen = window.matchMedia(DESKTOP)
     this.screen.addEventListener("change", this.shrunk)
   }
 
   disconnect() {
-    this.stageTarget.removeEventListener("load", this.loaded)
     this.screen.removeEventListener("change", this.shrunk)
     this.#reset()
   }
@@ -151,11 +162,13 @@ export default class extends Controller {
   // ---- inside ------------------------------------------------------------------------------
 
   #go(index) {
-    this.#clear("intro", "unlock", "giveup", "nudge")
+    this.#clear("intro", "unlock", "giveup", "nudge", "hint")
+    this.#stopPlaying()
     this.index = index
     this.phase = "playing"
     this.asking = false
     this.nudged = false
+    this.hinted = false
 
     this.introTarget.hidden = true
     this.doneTarget.hidden = true
@@ -168,7 +181,7 @@ export default class extends Controller {
     const card = this.stepTargets[index]
     if (this.preloaded === card) {
       this.preloaded = null
-      if (this.arrived) this.#settle()
+      if (this.arrived) this.#begin()
     } else {
       this.#load(card)
     }
@@ -180,44 +193,46 @@ export default class extends Controller {
   // The saved screen for a step. The lock waits for it to arrive.
   #load(card) {
     this.arrived = false
-    this.stageTarget.src = card.dataset.src
+    const loading = ++this.loading
+    this.stage.open(card.dataset.src).then(() => {
+      if (loading !== this.loading) return
+
+      this.arrived = true
+      if (this.phase === "playing" && this.preloaded == null) this.#begin()
+    })
   }
 
-  // A step that has nothing to play hands the screen over soon; one that plays
-  // something does it when it is done.
+  // The screen is there: play the step on it, and hand it over when it is done.
+  // A step with nothing to play hands it over soon.
+  #begin() {
+    const card = this.#cardNow()
+    const script = card && scripts[card.dataset.key]
+    if (!script) return this.#settle()
+
+    const says = JSON.parse(card.dataset.says || "{}")
+    const player = new Cursor({
+      cursor: this.cursorTarget, ripple: this.rippleTarget, caption: this.captionTarget, stage: this.stage, avoid: card
+    })
+    this.player = player
+
+    player.play((verbs) => script(verbs, { stage: this.stage, says }))
+      .then((finished) => {
+        if (finished && this.player === player) this.#unlock()
+      })
+      .catch((error) => {
+        // A script that cannot finish must not leave the screen locked.
+        console.error(error)
+        if (this.player === player) this.#unlock()
+      })
+  }
+
   #settle() {
     this.#after("unlock", SETTLE_MS, () => this.#unlock())
   }
 
-  #installGuards() {
-    const doc = this.#document()
-    if (!doc) return
-
-    // Nothing in the example may send anything: a form is refused here and by the
-    // page's own policy, and a link goes nowhere. What the example does not do
-    // says so.
-    doc.addEventListener("submit", (event) => {
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      this.#aside()
-    }, true)
-    doc.addEventListener("click", (event) => {
-      if (!event.target.closest?.("a[href]")) return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      this.#aside()
-    }, true)
-
-    this.arrived = true
-    if (this.phase === "playing" && this.preloaded == null) this.#settle()
-  }
-
-  #document() {
-    try {
-      return this.stageTarget.contentDocument
-    } catch {
-      return null
-    }
+  #stopPlaying() {
+    this.player?.cancel()
+    this.player = null
   }
 
   #lock() {
@@ -229,9 +244,12 @@ export default class extends Controller {
   #unlock() {
     if (this.phase !== "playing") return
 
-    this.#clear("unlock", "giveup", "nudge")
+    this.#clear("unlock", "giveup", "nudge", "hint")
+    // Handed over by the give-up while a script still runs: it stops where it is.
+    this.#stopPlaying()
     this.phase = "yours"
     this.nudged = false
+    this.hinted = false
     this.shieldTarget.hidden = true
     this.stageTarget.removeAttribute("tabindex")
     this.#show()
@@ -239,7 +257,8 @@ export default class extends Controller {
   }
 
   #finish() {
-    this.#clear("unlock", "giveup", "nudge")
+    this.#clear("unlock", "giveup", "nudge", "hint")
+    this.#stopPlaying()
     this.phase = "done"
     this.asking = false
     this.#show()
@@ -252,17 +271,22 @@ export default class extends Controller {
   #reset() {
     this.timers.forEach((timer) => clearTimeout(timer))
     this.timers.clear()
+    this.#stopPlaying()
+    this.stage.close()
+    this.loading++
     this.#uncoverThePage()
     this.phase = "welcome"
     this.index = null
     this.asking = false
     this.nudged = false
+    this.hinted = false
 
     this.introTarget.hidden = true
     this.doneTarget.hidden = true
     this.frameTarget.hidden = true
     this.shieldTarget.hidden = true
     this.cueTarget.hidden = true
+    this.cursorTarget.hidden = true
     this.asideTarget.hidden = true
     this.stepTargets.forEach((card) => (card.hidden = true))
     this.preloaded = null
@@ -280,7 +304,11 @@ export default class extends Controller {
       card.hidden = this.phase === "done" || this.index !== i
       card.querySelectorAll("[data-show]").forEach((part) => {
         const shown = part.dataset.show.split(" ").includes(moment)
-        part.hidden = !shown || (part.dataset.when === "nudged" && !this.nudged)
+        const when = part.dataset.when
+        part.hidden = !shown ||
+          (when === "nudged" && !this.nudged) ||
+          (when === "hinted" && !this.hinted) ||
+          (when === "unhinted" && this.hinted)
       })
     })
   }
@@ -303,6 +331,31 @@ export default class extends Controller {
   #cue() {
     this.cueTarget.hidden = false
     this.cueTarget.addEventListener("animationend", () => (this.cueTarget.hidden = true), { once: true })
+  }
+
+  // Something pressed that the example does not do. A day, in a step that says
+  // where days open, answers with where: the card says so and its button
+  // beckons. Anything else says it is not part of the example.
+  #refused(element) {
+    const day = element?.closest?.("[data-tour=day]")
+    if (day && this.phase === "yours" && this.#cardNow()?.querySelector("[data-when=hinted]")) this.#hint()
+    else this.#aside()
+  }
+
+  #hint() {
+    this.hinted = true
+    this.#show()
+
+    const next = this.#cardNow().querySelector("[data-action~='tour#next']")
+    next.classList.remove("is-pulse")
+    void next.offsetWidth
+    next.classList.add("is-pulse")
+    next.addEventListener("animationend", () => next.classList.remove("is-pulse"), { once: true })
+
+    this.#after("hint", HINT_MS, () => {
+      this.hinted = false
+      this.#show()
+    })
   }
 
   // A button the example does not do.

@@ -5,13 +5,25 @@
 
     The frame has no address until a step begins: nothing is asked of the server
     for a tour nobody takes. %>
-<div class="tour-frame" data-tour-target="frame" hidden>
+<div class="tour-frame" data-tour-target="frame" data-screens="<%= Tour::Screens::NAMES.index_with { tour_screen_address(it) }.to_json %>" hidden>
   <iframe class="tour-frame__page" title="<%= t("tour.stage") %>" data-tour-target="stage"></iframe>
 </div>
 
 <%# Over the frame while a step plays by itself: a click on it gets a nudge and
     a line saying why, and nothing under it is touched. %>
 <div class="tour-shield" data-tour-target="shield" data-action="click->tour#nudge" aria-hidden="true" hidden></div>
+
+<%# The cursor a step plays with, the label beside it, and the ring a press
+    makes. It is above the frame and under the card, takes no click, and is
+    moved by the controller (a transform, never a style in the markup). The
+    words in the label come from the step, drawn into its card. %>
+<div class="tour-cursor" data-tour-target="cursor" aria-hidden="true" hidden>
+  <span class="tour-ripple" data-tour-target="ripple"></span>
+  <span class="tour-cap" data-tour-target="caption" data-side="rd"></span>
+  <svg class="tour-cursor__arrow" width="22" height="24" viewBox="0 0 22 24" fill="none">
+    <path d="M1.5 1.5 V18.2 L6.1 14.1 L9.2 21 L12 19.8 L8.9 13 L15 12.6 Z" fill="var(--ink-800)" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>
+  </svg>
+</div>
 
 <%# The soft light round the screen when it unlocks, once. %>
 <div class="tour-cue" data-tour-target="cue" aria-hidden="true" hidden></div>

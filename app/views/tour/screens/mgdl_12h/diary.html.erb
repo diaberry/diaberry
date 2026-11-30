@@ -61,10 +61,10 @@
 
 </div>
 
-    <div class="paint-panel" data-tag-paint-target="panel" hidden="">
+    <div class="paint-panel" data-tag-paint-target="panel" hidden="" data-tour="paint-panel">
   <div class="paint-panel__pills">
     <div class="row row-wrap">
-        <button type="button" class="chip chip--armable" aria-pressed="false" data-tag-paint-target="arm" data-tag-id="1" data-action="tag-paint#arm">
+        <button type="button" class="chip chip--armable" aria-pressed="false" data-tag-paint-target="arm" data-tag-id="1" data-action="tag-paint#arm" data-tour="sick">
           <span class="chip__dot" aria-hidden="true"></span>Sick
         </button>
         <button type="button" class="chip chip--armable" aria-pressed="false" data-tag-paint-target="arm" data-tag-id="2" data-action="tag-paint#arm">
@@ -86,7 +86,7 @@
   </div>
   <div class="paint-panel__foot">
     <span class="meta" data-tag-paint-target="hint">Pick one or more tags.</span>
-    <button type="button" class="pill" data-action="tag-paint#exit">Done</button>
+    <button type="button" class="pill" data-action="tag-paint#exit" data-tour="done">Done</button>
   </div>
 </div>
 
@@ -1598,10 +1598,10 @@
 
 <dialog class="dialog" data-controller="dialog" data-action="click-&gt;dialog#backdrop">
   <div class="dialog__wrap">
-    <turbo-frame class="dialog__panel" tabindex="-1" autofocus="autofocus" id="period-dialog">
+    <turbo-frame class="dialog__panel" tabindex="-1" autofocus="autofocus" id="period-dialog" data-tour="dialog">
       <div class="dialog__head">
         <span>Which period?</span>
-        <a class="dialog__close" data-turbo-frame="_top" aria-label="Close" href="/?length=14"><svg width="12" height="12" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+        <a class="dialog__close" data-turbo-frame="_top" aria-label="Close" href="/?length=14" data-tour="close"><svg width="12" height="12" viewBox="0 0 9 9" fill="none" aria-hidden="true">
   <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="0.98" stroke-linecap="round"></path>
 </svg>
 </a>
@@ -1610,7 +1610,7 @@
       <div class="dialog__body">
         <div class="row">
             <a class="chip" aria-pressed="true" href="/?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">2 weeks</a>
-            <a class="chip" aria-pressed="false" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">1 month</a>
+            <a class="chip" aria-pressed="false" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1" data-tour="month">1 month</a>
             <a class="chip" aria-pressed="false" href="/?cal=2026-08&amp;draft_length=90&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">3 months</a>
         </div>
 
@@ -1730,8 +1730,8 @@
           <span class="meta">up to today</span>
         </div>
         <div class="row">
-          <a class="pill" data-turbo-frame="_top" href="/?length=14">Cancel</a>
-          <a class="pill pill--primary pill--sm" data-turbo-frame="_top" href="/?length=14">Save</a>
+          <a class="pill" data-turbo-frame="_top" href="/?length=14" data-tour="close">Cancel</a>
+          <a class="pill pill--primary pill--sm" data-turbo-frame="_top" href="/?length=14" data-tour="save">Save</a>
         </div>
       </div>
 </turbo-frame>  </div>
@@ -1746,4 +1746,169 @@
 </span>
 </div>
 
-    </div>
+    <template data-tour-template="tag-block"><div class="day-cell__tags">
+        <span class="tag-chip">
+          <span>__TOUR_TAG__</span>
+          <form class="tag-chip__form" method="post" action="/day_tags?day=__TOUR_DAY__&amp;length=14"><input type="hidden" name="_method" value="delete"><button class="tag-chip__remove" aria-label="Take __TOUR_TAG__ off __TOUR_TITLE__" type="submit"><svg width="9" height="9" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path>
+</svg>
+</button><input type="hidden" name="name" value="__TOUR_TAG__"></form>
+        </span>
+
+      <div class="day-cell__tag-add">
+        <button type="button" class="day-cell__tag-button" data-action="popover#toggle" aria-expanded="false" aria-label="Tag __TOUR_TITLE__">
+          <svg width="9" height="9" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+            <path d="M4.5 1v7M1 4.5h7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+    </div><div class="popover" data-popover-target="panel" hidden="">
+  <span class="popover__title">What was going on?</span>
+  <div class="popover__pills">
+      <form class="popover__pill-form" method="post" action="/day_tags?day=__TOUR_DAY__&amp;length=14"><button class="chip" data-tag-id="1" aria-pressed="false" type="submit">Sick</button><input type="hidden" name="tag_id" value="1"></form>
+      <form class="popover__pill-form" method="post" action="/day_tags?day=__TOUR_DAY__&amp;length=14"><button class="chip" data-tag-id="2" aria-pressed="false" type="submit">Exercise</button><input type="hidden" name="tag_id" value="2"></form>
+      <form class="popover__pill-form" method="post" action="/day_tags?day=__TOUR_DAY__&amp;length=14"><button class="chip" data-tag-id="3" aria-pressed="false" type="submit">Travel</button><input type="hidden" name="tag_id" value="3"></form>
+      <form class="popover__pill-form" method="post" action="/day_tags?day=__TOUR_DAY__&amp;length=14"><button class="chip" data-tag-id="4" aria-pressed="false" type="submit">Hormones</button><input type="hidden" name="tag_id" value="4"></form>
+      <form class="popover__pill-form" method="post" action="/day_tags?day=__TOUR_DAY__&amp;length=14"><input type="hidden" name="_method" value="delete"><button class="chip" data-tag-id="5" aria-pressed="false" type="submit">Stress</button><input type="hidden" name="tag_id" value="5"></form>
+      <form class="popover__pill-form" method="post" action="/day_tags?day=__TOUR_DAY__&amp;length=14"><button class="chip" data-tag-id="6" aria-pressed="false" type="submit">Alcohol</button><input type="hidden" name="tag_id" value="6"></form>
+  </div>
+  <div class="popover__foot">
+    <button type="button" class="pill" data-action="popover#hide">Done</button>
+  </div>
+</div></template><template data-tour-template="period-month">
+      <div class="dialog__head">
+        <span>Which period?</span>
+        <a class="dialog__close" data-turbo-frame="_top" aria-label="Close" href="/?length=14" data-tour="close"><svg width="12" height="12" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="0.98" stroke-linecap="round"></path>
+</svg>
+</a>
+      </div>
+
+      <div class="dialog__body">
+        <div class="row">
+            <a class="chip" aria-pressed="false" href="/?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">2 weeks</a>
+            <a class="chip" aria-pressed="true" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1" data-tour="month">1 month</a>
+            <a class="chip" aria-pressed="false" href="/?cal=2026-08&amp;draft_length=90&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">3 months</a>
+        </div>
+
+        <span class="meta">Tap the first day of the period you want to see</span>
+
+        <div class="row">
+          <div class="menu" data-controller="popover">
+            <button type="button" class="menu__button" data-action="popover#toggle" aria-expanded="false">August<i aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.2 6 8 10.8 12.8 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</i></button>
+            <div class="menu__list" data-popover-target="panel" hidden="">
+                <a aria-current="false" href="/?cal=2026-01&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  January<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/?cal=2026-02&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  February<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/?cal=2026-03&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  March<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/?cal=2026-04&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  April<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/?cal=2026-05&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  May<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/?cal=2026-06&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  June<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/?cal=2026-07&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  July<i aria-hidden="true"></i>
+</a>                <a aria-current="true" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  August<i aria-hidden="true">✓</i>
+</a>                <a aria-current="false" href="/?cal=2026-09&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  September<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/?cal=2026-10&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  October<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/?cal=2026-11&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  November<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/?cal=2026-12&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  December<i aria-hidden="true"></i>
+</a>            </div>
+          </div>
+
+          <div class="menu" data-controller="popover">
+            <button type="button" class="menu__button" data-action="popover#toggle" aria-expanded="false">2026<i aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.2 6 8 10.8 12.8 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</i></button>
+            <div class="menu__list" data-popover-target="panel" hidden="">
+                <a aria-current="true" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  2026<i aria-hidden="true">✓</i>
+</a>                <a aria-current="false" href="/?cal=2025-08&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  2025<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/?cal=2024-08&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  2024<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/?cal=2023-08&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  2023<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/?cal=2022-08&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  2022<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/?cal=2021-08&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  2021<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/?cal=2020-08&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  2020<i aria-hidden="true"></i>
+</a>            </div>
+          </div>
+
+          <span class="spacer"></span>
+          <a class="month-step" aria-label="Earlier month" href="/?cal=2026-07&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.2 5.2 8l4.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</a>
+          <a class="month-step" aria-label="Later month" href="/?cal=2026-09&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.2 10.8 8 6 12.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</a>
+        </div>
+
+        <div class="mini-calendar" data-controller="range-preview" data-range-preview-span-value="30" data-action="pointerover-&gt;range-preview#preview
+                          pointerleave-&gt;range-preview#clear">
+            <span class="mini-calendar__head">Mo</span>
+            <span class="mini-calendar__head">Tu</span>
+            <span class="mini-calendar__head">We</span>
+            <span class="mini-calendar__head">Th</span>
+            <span class="mini-calendar__head">Fr</span>
+            <span class="mini-calendar__head">Sa</span>
+            <span class="mini-calendar__head">Su</span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-01&amp;length=14&amp;period=1">1</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-02&amp;length=14&amp;period=1">2</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-03&amp;length=14&amp;period=1">3</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-04&amp;length=14&amp;period=1">4</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-05&amp;length=14&amp;period=1">5</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">6</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-07&amp;length=14&amp;period=1">7</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-08&amp;length=14&amp;period=1">8</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-09&amp;length=14&amp;period=1">9</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-10&amp;length=14&amp;period=1">10</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-11&amp;length=14&amp;period=1">11</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-12&amp;length=14&amp;period=1">12</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-13&amp;length=14&amp;period=1">13</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-14&amp;length=14&amp;period=1">14</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-15&amp;length=14&amp;period=1">15</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-16&amp;length=14&amp;period=1">16</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-17&amp;length=14&amp;period=1">17</a>
+              <a class="in-draft" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-18&amp;length=14&amp;period=1">18</a>
+              <a class="is-today is-edge" href="/?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-19&amp;length=14&amp;period=1">19</a>
+              <button type="button" class="" disabled="">20</button>
+              <button type="button" class="" disabled="">21</button>
+              <button type="button" class="" disabled="">22</button>
+              <button type="button" class="" disabled="">23</button>
+              <button type="button" class="" disabled="">24</button>
+              <button type="button" class="" disabled="">25</button>
+              <button type="button" class="" disabled="">26</button>
+              <button type="button" class="" disabled="">27</button>
+              <button type="button" class="" disabled="">28</button>
+              <button type="button" class="" disabled="">29</button>
+              <button type="button" class="" disabled="">30</button>
+              <button type="button" class="" disabled="">31</button>
+        </div>
+      </div>
+
+      <div class="dialog__foot">
+        <div class="stack">
+          <span class="dialog__preview">Last month</span>
+          <span class="meta">up to today</span>
+        </div>
+        <div class="row">
+          <a class="pill" data-turbo-frame="_top" href="/?length=14" data-tour="close">Cancel</a>
+          <a class="pill pill--primary pill--sm" data-turbo-frame="_top" href="/?length=30" data-tour="save">Save</a>
+        </div>
+      </div>
+</template></div>

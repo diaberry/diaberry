@@ -75,6 +75,49 @@ class TourStageTest < ActionDispatch::IntegrationTest
                  directives.keys.sort
   end
 
+  test "every screen the tour names is served, the month included" do
+    Tour::Screens::NAMES.each do |name|
+      get tour_screen_path(name)
+
+      assert_response :success, name
+      assert_select "div.shell [data-tour]", minimum: 1
+    end
+    assert_includes Tour::Screens::NAMES, "diary_month"
+  end
+
+  test "a screen carries what the example copies, as markup the real page drew" do
+    get tour_screen_path("diary")
+
+    assert_select "template[data-tour-template=tag-block] .day-cell__tags .tag-chip", text: /__TOUR_TAG__/
+    assert_select "template[data-tour-template=tag-block] .popover [data-tag-id]", minimum: 3
+    assert_select "template[data-tour-template=period-month] [data-tour=save]", 1
+    assert_select "template[data-tour-template=period-month] .chip[aria-pressed=true]", text: "1 month"
+
+    get tour_screen_path("diary_month")
+
+    assert_select "template[data-tour-template=tag-block]", 1
+    assert_select "template[data-tour-template=period-month]", 0
+  end
+
+  test "the page the cursor plays on is told every screen's address, and the cursor has nothing to say for itself" do
+    @user.update!(tour_finished_at: nil)
+    travel_to Time.utc(2026, 8, 21, 12) do
+      get diary_path
+    end
+
+    frame = css_select("#tour .tour-frame").first
+    assert_equal Tour::Screens::NAMES.index_with { tour_screen_path(it, length: nil, start: nil) },
+                 JSON.parse(frame["data-screens"])
+    assert_select "#tour .tour-cursor[aria-hidden=true][hidden] .tour-cap:empty", 1
+    assert_select "#tour .tour-cursor [style]", 0, "no style in the markup, the policy forbids it"
+
+    # The words it shows are the step's, drawn into its card for the script to pick.
+    says = JSON.parse(css_select("#tour .tour-step[data-key=diary]").first["data-says"])
+    assert_equal %w[done hover month pen period pick save tap], says.keys.sort
+    assert_equal I18n.t("tour.steps.diary.say.hover"), says["hover"]
+    assert_select "#tour .tour-step[data-key=diary] .tour-step__hint[hidden]", text: I18n.t("tour.steps.diary.hint")
+  end
+
   test "every screen the tour names has a copy in every set" do
     Tour::Screens::SETS.product(Tour::Screens::NAMES).each do |set, name|
       assert Tour::Screens.file(set, name).exist?, "#{set}/#{name} is missing"

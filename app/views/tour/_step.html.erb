@@ -7,8 +7,13 @@
 <% key = step.key %>
 <% following = Tour::Steps.available[Tour::Steps.available.index(step) + 1] %>
 <% left = Tour::Steps.total - index - 1 %>
+<%# What the cursor says beside itself, if this step has a cursor: drawn here,
+    so that the script holds no sentences. %>
+<% says = I18n.t("tour.steps.#{key}.say", default: {}) %>
+<% hint = I18n.t("tour.steps.#{key}.hint", default: nil) %>
 <section class="tour-card tour-step" role="dialog" aria-label="<%= t("tour.label") %>"
-         data-tour-target="step" data-key="<%= key %>" data-src="<%= tour_screen_address(step.screen) %>" hidden>
+         data-tour-target="step" data-key="<%= key %>" data-src="<%= tour_screen_address(step.screen) %>"
+         <%= tag.attributes(data: { says: says.to_json }) if says.present? %> hidden>
   <div class="tour-step__head" data-show="playing yours">
     <span class="tour-step__count"><%= t("tour.step.count", n: index + 1, total: Tour::Steps.total) %></span>
     <span class="tour-step__name"><%= t("tour.steps.#{key}.name") %></span>
@@ -24,7 +29,11 @@
   <%# The card stays quiet while a step plays; a click on the screen gets this. %>
   <p class="tour-step__watching" role="status" data-show="playing" data-when="nudged"><%= t("tour.step.watching") %></p>
 
-  <p class="tour-step__turn" data-show="yours"><%= t("tour.step.turn") %></p>
+  <%= tag.p t("tour.step.turn"), class: "tour-step__turn", data: { show: "yours", when: ("unhinted" if hint) } %>
+  <%# A day pressed in a step that has days to open: where they open. %>
+  <% if hint %>
+    <p class="tour-step__turn tour-step__hint" role="status" data-show="yours" data-when="hinted" hidden><%= hint %></p>
+  <% end %>
   <div class="tour-step__actions" data-show="yours">
     <button type="button" class="pill pill--primary" data-action="tour#next"><%= following ? t("tour.steps.#{key}.next") : t("tour.step.finish") %></button>
     <% if index.positive? %>

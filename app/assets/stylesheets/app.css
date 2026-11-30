@@ -3527,6 +3527,37 @@ html.is-touring{overflow:hidden}
 }
 .tour-aside.is-showing{animation:om-rise .24s var(--ease-out) both}
 
+/* The cursor a step plays with, and the label that says what it is doing. It is
+   above the screen and below the card, takes no click, and is moved by a
+   transform the controller sets. The glide is here so that it survives the
+   instant jump an arrival uses. */
+.tour-cursor{
+  position:fixed;left:0;top:0;z-index:205;pointer-events:none;
+  opacity:0;transform:translate3d(-80px,-80px,0);
+  transition:transform 1.25s cubic-bezier(.45,0,.2,1),opacity .3s ease;
+  will-change:transform,opacity;
+}
+.tour-cursor[hidden]{display:none}
+.tour-cursor.is-on{opacity:1}
+.tour-cursor__arrow{display:block;filter:drop-shadow(0 2px 3px rgba(60,50,40,.28))}
+.tour-cap{
+  position:absolute;left:20px;top:22px;width:max-content;max-width:280px;
+  white-space:normal;text-wrap:balance;
+  background:var(--surface-card);border:1px solid var(--border-subtle);border-radius:var(--radius-md);
+  padding:8px 14px;font-size:var(--fs-15);line-height:1.4;color:var(--ink-800);
+  box-shadow:0 10px 24px -8px rgba(60,50,40,.30),0 1px 4px rgba(60,50,40,.10);
+  opacity:0;transition:opacity .25s ease;
+}
+.tour-cap.is-on{opacity:1}
+.tour-cap[data-side^="l"]{left:auto;right:40px}
+.tour-cap[data-side$="u"]{top:auto;bottom:26px}
+.tour-ripple{
+  position:absolute;left:-18px;top:-18px;width:36px;height:36px;border-radius:999px;
+  border:2px solid var(--green-500);opacity:0;
+}
+.tour-ripple.go{animation:tour-ripple .6s ease-out}
+@keyframes tour-ripple{0%{opacity:.9;transform:scale(.3)}100%{opacity:0;transform:scale(1.25)}}
+
 /* A step's card: the welcome card's, a little taller, above the shield. */
 .tour-step{z-index:210}
 .tour-step.is-bump-a{animation:tour-bump-a .5s cubic-bezier(.22,.7,.24,1) both}
@@ -3549,6 +3580,13 @@ html.is-touring{overflow:hidden}
   animation:om-rise .24s var(--ease-out) both,tour-turn 1.8s ease-out both;
 }
 @keyframes tour-turn{from{background:color-mix(in oklab,var(--green-500) 24%,var(--surface-card))}to{background:var(--tint-cool)}}
+/* "Days open up in the next step": the card says so, and the button that goes
+   there beckons, twice. */
+.tour-step__actions .pill.is-pulse{animation:tour-pulse .7s ease-in-out 2}
+@keyframes tour-pulse{
+  0%,100%{box-shadow:0 0 0 0 transparent}
+  50%{box-shadow:0 0 0 6px color-mix(in oklab,var(--green-500) 30%,transparent)}
+}
 .tour-step__actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .tour-step__actions .pill{padding:10px 22px;white-space:nowrap}
 

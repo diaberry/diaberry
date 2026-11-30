@@ -1,0 +1,177 @@
+// What the example does when something is pressed on a saved screen (SPEC §8.13).
+//
+// The real front end runs on the copy, so what a screen does by itself (a hover
+// reads, a tray folds, a menu opens) needs nothing here. What it cannot do is
+// write or go anywhere, and that is what this answers: a press on something the
+// example knows how to do *looks* done, by moving or showing markup the copy
+// already holds; a press on anything else is refused, with a line that says so.
+//
+// Installed on each document as it arrives, in the capture phase, so that it is
+// asked before the page's own code is: the tag tray's own handler would send a
+// request, and the page's policy would refuse it, so it must never be reached.
+// The same doors serve the cursor and a person, so what the cursor shows is what
+// a person who tries it gets.
+export function install(stage, doc) {
+  const dragging = { on: false, painted: new Set() }
+
+  doc.addEventListener("click", (event) => pressed(stage, event), true)
+  doc.addEventListener("submit", (event) => {
+    stop(event)
+    stage.refused(event.target)
+  }, true)
+
+  doc.addEventListener("pointerdown", (event) => paintFirst(stage, event, dragging), true)
+  doc.addEventListener("pointerover", (event) => paintMore(stage, event, dragging), true)
+  const release = () => { dragging.on = false; dragging.painted.clear() }
+  doc.addEventListener("pointerup", release, true)
+  doc.addEventListener("pointercancel", release, true)
+}
+
+function stop(event) {
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}
+
+// ---- links and buttons -------------------------------------------------------------------
+
+// What a press on a marked thing does, by its `data-tour` name. A name not here
+// does nothing of its own: a button that works without the server (the pen, a
+// chip) is left to the page, and a link is refused.
+const PRESSES = {
+  // "Last 2 weeks" opens the period box. The real page opens it by asking the
+  // server for the page with the box open; the box is already on the copy, shut.
+  period: (stage) => {
+    const box = periodBox(stage)
+    if (box && !box.open) box.showModal()
+  },
+
+  // "1 month": the app answers with the box as it looks with a month chosen.
+  month: (stage, chip) => {
+    if (chip.getAttribute("aria-pressed") === "true") return
+
+    const panel = stage.find("dialog")
+    const chosen = stage.copy("period-month")
+    if (panel && chosen) panel.replaceChildren(chosen)
+    else stage.refused(chip)
+  },
+
+  // Save is the way to the month; a box saved without a month chosen has
+  // nothing to change.
+  save: (stage) => {
+    const month = stage.find("month")
+    if (month?.getAttribute("aria-pressed") === "true" && stage.name !== "diary_month") stage.go("diary_month")
+    else periodBox(stage)?.close()
+  },
+
+  // The ✕ and Cancel, and Escape and a click beside the box, which use the ✕.
+  close: (stage) => periodBox(stage)?.close()
+}
+
+function periodBox(stage) {
+  return stage.document.querySelector("dialog.dialog")
+}
+
+function pressed(stage, event) {
+  const target = event.target
+  const marked = target.closest?.("[data-tour]")
+  const press = marked && PRESSES[marked.dataset.tour]
+  if (press) {
+    stop(event)
+    press(stage, marked)
+    return
+  }
+
+  const link = target.closest?.("a[href]")
+  if (!link) return
+
+  stop(event)
+  // A day pressed while tagging was already answered by the press itself; its
+  // link following it is not a second thing to say.
+  if (!target.closest(".is-painting")) stage.refused(link)
+}
+
+// ---- tagging several days ----------------------------------------------------------------
+
+// Press a day with a tag armed: the tag goes on, or comes off if the day has it.
+// This is `tag_paint_controller`'s own rule, without its request.
+function paintFirst(stage, event, dragging) {
+  const found = paintable(event)
+  if (!found) return
+
+  stop(event)
+  dragging.on = true
+  dragging.painted = new Set([ found.cell.dataset.day ])
+  tag(stage, found, "toggle")
+}
+
+// Drag across more days: tags go on and never come off, so a slip of the hand
+// cannot strip a fortnight.
+function paintMore(stage, event, dragging) {
+  if (!dragging.on) return
+
+  const found = paintable(event)
+  if (!found || dragging.painted.has(found.cell.dataset.day)) return
+
+  dragging.painted.add(found.cell.dataset.day)
+  tag(stage, found, "add")
+}
+
+// A day, in a Diary whose tray has a tag armed.
+function paintable(event) {
+  const cell = event.target.closest?.("[data-tag-paint-target=cell]")
+  const layout = cell?.closest("[data-controller~=tag-paint]")
+  if (!cell || !cell.dataset.day || !layout?.classList.contains("is-painting")) return null
+
+  const armed = [ ...layout.querySelectorAll("[data-tag-paint-target=arm][aria-pressed=true]") ]
+  return armed.length ? { cell, armed } : null
+}
+
+function tag(stage, { cell, armed }, mode) {
+  const names = armed.map((chip) => chip.textContent.trim())
+  const present = new Set(
+    [ ...cell.querySelectorAll(".day-cell__tags .tag-chip > span:first-child") ].map((name) => name.textContent.trim())
+  )
+  const removing = mode === "toggle" && names.every((name) => present.has(name))
+
+  armed.forEach((chip, i) => {
+    const name = names[i]
+    if (removing) takeOff(cell, chip, name)
+    else if (!present.has(name)) putOn(stage, cell, chip, name)
+  })
+}
+
+// A tagged day has a row of chips, the small picker that goes with it, and
+// nothing else a bare day lacks. Both come from the copy's own template.
+function putOn(stage, cell, chip, name) {
+  const title = cell.querySelector(".day-cell__open")?.getAttribute("aria-label")?.split(",")[0] || ""
+  const piece = stage.copy("tag-block", { TAG: name, DAY: cell.dataset.day, TITLE: title })
+  if (!piece) return
+
+  const row = piece.querySelector(".day-cell__tags")
+  const tags = cell.querySelector(".day-cell__tags")
+  if (tags) {
+    tags.insertBefore(row.querySelector(".tag-chip"), tags.querySelector(".day-cell__tag-add"))
+  } else {
+    cell.querySelector(".day-cell__row").after(row)
+    cell.append(piece.querySelector(".popover"))
+  }
+  pill(cell, chip)?.setAttribute("aria-pressed", "true")
+}
+
+function takeOff(cell, chip, name) {
+  const mine = [ ...cell.querySelectorAll(".day-cell__tags .tag-chip") ]
+    .find((one) => one.firstElementChild?.textContent.trim() === name)
+  mine?.remove()
+  pill(cell, chip)?.setAttribute("aria-pressed", "false")
+
+  // A day with no tag left is a bare day again: no row, no picker.
+  if (!cell.querySelector(".day-cell__tags .tag-chip")) {
+    cell.querySelector(".day-cell__tags")?.remove()
+    cell.querySelector(":scope > .popover")?.remove()
+  }
+}
+
+// The picker's button for this tag, the one the app reads to know a day has it.
+function pill(cell, chip) {
+  return cell.querySelector(`.popover [data-tag-id="${chip.dataset.tagId}"]`)
+}

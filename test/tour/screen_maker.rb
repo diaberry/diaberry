@@ -29,6 +29,7 @@ class ScreenMaker
 
     LEFT_OUT.each { |selector| shell.css(selector).each(&:remove) }
     label_the_example(shell, name)
+    add_templates(shell, name)
     mark_hooks(shell, name)
 
     html = shell.to_html.gsub(/\n[ \t]*\n(?:[ \t]*\n)+/, "\n\n").strip + "\n"
@@ -60,6 +61,61 @@ class ScreenMaker
     text.content = I18n.t("tour.example")
     label.add_child(text)
     right.children.first ? right.children.first.add_previous_sibling(label) : right.add_child(label)
+  end
+
+  # What the example copies instead of inventing (SPEC §8.13): a `<template>`
+  # holding one real piece of the app's own page, the words that change left as
+  # `__TOUR_…__`. Hooks are marked after, so the pieces carry them too.
+  def add_templates(shell, name)
+    Tour::Screens::TEMPLATES.fetch(name, []).each do |template|
+      body =
+        case template
+        when "tag-block" then tag_block(shell, name)
+        when "period-month" then period_month(name)
+        else raise "#{name}: no way to draw the “#{template}” template"
+        end
+
+      shell.add_child(Nokogiri::HTML5.fragment(%(<template data-tour-template="#{template}">#{body}</template>)))
+    end
+  end
+
+  # A day with a tag has two things an untagged one has not: its row of chips,
+  # and the small picker the + opens. Both are copied from the first tagged day
+  # on the page, down to one chip, with its tag, its weekday and its date left
+  # for the example to fill in.
+  def tag_block(shell, name)
+    tags = shell.at_css(".day-cell .day-cell__tags")
+    raise MissingHook, "#{name}: no tagged day to copy a tag’s markup from" if tags.nil?
+
+    cell = tags.parent
+    picker = cell.element_children.find { it["class"].to_s.split.include?("popover") }
+    raise MissingHook, "#{name}: the tagged day has no picker to copy" if picker.nil?
+
+    tag = tags.at_css(".tag-chip > span").text.strip
+    title = cell.at_css(".day-cell__open")["aria-label"].split(",").first
+    day = cell["data-day"]
+
+    row = tags.dup
+    row.css(".tag-chip").drop(1).each(&:remove)
+    picker = picker.dup
+    picker.css("[aria-pressed]").each { it["aria-pressed"] = "false" }
+
+    (row.to_html.gsub(tag, "__TOUR_TAG__") + picker.to_html)
+      .gsub(title, "__TOUR_TITLE__")
+      .gsub(day, "__TOUR_DAY__")
+  end
+
+  # The period box with a month chosen: the app's own answer to pressing
+  # "1 month", which is a different page of text (the preview line, the lit days
+  # of the calendar) and not something to work out in a script.
+  def period_month(name)
+    @session.get "/diary?period=1&draft_length=30"
+    raise "the period box answered #{@session.response.status}" unless @session.response.successful?
+
+    frame = Nokogiri::HTML5(@session.response.body).at_css("turbo-frame#period-dialog")
+    raise MissingHook, "#{name}: the period box has no frame to copy" if frame.nil?
+
+    frame.inner_html
   end
 
   def mark_hooks(shell, name)

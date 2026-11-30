@@ -1,9 +1,13 @@
 require "application_system_test_case"
 
 # Taking the onboarding tour, as far as it is built (SPEC §8.13): the intro, the
-# first step on a saved copy of the Diary, the lock while it plays and the unlock
-# after, the ✕ that asks first, the way out, and the closing screen. What the
-# cursor does inside a step is not here yet.
+# first step on a saved copy of the Diary with its cursor, the lock while it
+# plays and the unlock after, the ✕ that asks first, the way out, and the closing
+# screen.
+#
+# The first step takes half a minute to play, which is the point of it and no
+# reason for every test to sit through it: the tests that are not about the
+# pauses run the page's clock faster (`quicken`).
 class TakingTheTourTest < ApplicationSystemTestCase
   setup do
     @user = create_user(timezone: "UTC", setup_finished_at: Time.current)
@@ -76,7 +80,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
   end
 
   test "it hands the screen over: your turn, the next step, and the screen answers to you" do
-    begin_the_first_step
+    begin_the_first_step(quickly: true)
     assert_text "Your turn. Feel free to play around or go on.", wait: 5
     assert_no_selector ".tour-shield", visible: true
     assert_button "Finish" # the only step there is so far
@@ -91,19 +95,108 @@ class TakingTheTourTest < ApplicationSystemTestCase
   end
 
   test "what the example does not do says so, and goes nowhere" do
-    begin_the_first_step
-    assert_text "Your turn.", wait: 5
+    begin_the_first_step(quickly: true)
+    assert_text "Your turn.", wait: 20
+
+    in_the_stage do
+      find(".period__step[rel=prev]").click
+      assert_equal "/tour/screens/diary_month", page.evaluate_script("window.location.pathname")
+      assert_equal "", page.evaluate_script("window.location.search")
+    end
+    assert_selector ".tour-aside", text: "This one isn’t part of the example."
+  end
+
+  test "a day pressed once the screen is yours says where days open, and Next beckons" do
+    begin_the_first_step(quickly: true)
+    assert_text "Your turn.", wait: 20
 
     in_the_stage do
       first(".day-cell[data-day='2026-08-18'] .day-cell__open", visible: :all).click
-      assert_equal "/tour/screens/diary", page.evaluate_script("window.location.pathname")
+      assert_equal "/tour/screens/diary_month", page.evaluate_script("window.location.pathname")
     end
-    assert_selector ".tour-aside", text: "This one isn’t part of the example."
+
+    assert_selector ".tour-step__hint", text: "Days open up in the next step."
+    assert_no_selector ".tour-step__turn:not(.tour-step__hint)", visible: true
+    assert_selector ".tour-step__actions .pill.is-pulse", text: "Finish"
+    assert_no_selector ".tour-aside", visible: true
+    look "hint"
+  end
+
+  test "the first step begins with a quick look at a day: the cursor, its label, and the day lifts" do
+    begin_the_first_step
+    assert_selector ".tour-cursor.is-on .tour-cap.is-on", text: "Hover over a day for a quick look at how it went.", wait: 8
+
+    # The look is the page's own hover, which a script cannot cause; the example
+    # copies those rules onto a class the cursor sets.
+    in_the_stage do
+      assert_selector ".day-cell[data-day='2026-08-12'] .day-tip", visible: true, wait: 8
+    end
+    look "cursor-quick-look"
+    assert_selector ".tour-shield", visible: true, wait: 0
+  end
+
+  test "the first step plays to its end: a month chosen, a day tagged, and nothing sent" do
+    requests = []
+    watching = ActiveSupport::Notifications.subscribe("process_action.action_controller") { |*, payload| requests << payload[:method] }
+    watched = [ Tag, DayTag, Question, Experiment, Appointment, Report, Share ]
+    before = watched.map(&:count)
+
+    begin_the_first_step(quickly: true)
+    assert_text "Your turn. Feel free to play around or go on.", wait: 20
+
+    in_the_stage do
+      assert_equal "/tour/screens/diary_month", page.evaluate_script("window.location.pathname")
+      assert_selector ".day-cell[data-day]:not(.day-cell--filler)", minimum: 30
+      assert_selector ".day-cell[data-day='2026-08-12'] .tag-chip", text: "Sick"
+      assert_no_selector ".paint-panel", visible: true
+      assert_no_selector "dialog[open]"
+    end
+    assert_no_selector ".tour-cursor.is-on"
+    assert_no_selector ".tour-shield", visible: true
+
+    assert_equal [ "GET" ], requests.uniq, "the example asked the server for screens and for nothing else"
+    assert_equal before, watched.map(&:count)
+  ensure
+    ActiveSupport::Notifications.unsubscribe(watching) if watching
+  end
+
+  test "the screen is yours after the cursor: open the period, tag a day, take it off" do
+    begin_the_first_step(quickly: true)
+    assert_text "Your turn.", wait: 20
 
     in_the_stage do
       find(".period__label").click
-      assert_equal "/tour/screens/diary", page.evaluate_script("window.location.pathname")
-      assert_equal "", page.evaluate_script("window.location.search")
+      assert_selector "dialog[open]", wait: 5
+      find("dialog .dialog__close").click
+      assert_no_selector "dialog[open]"
+
+      find(".pen-button").click
+      assert_selector ".paint-panel", visible: true, wait: 5
+      find(".paint-panel .chip", text: "Stress").click
+      day = ".day-cell[data-day='2026-08-10']"
+      assert_no_selector "#{day} .tag-chip", text: "Stress"
+      find(day).click
+      assert_selector "#{day} .tag-chip", text: "Stress"
+      assert_equal "/tour/screens/diary_month", page.evaluate_script("window.location.pathname")
+
+      find(day).click
+      assert_no_selector "#{day} .tag-chip"
+    end
+    assert_no_selector ".tour-aside", visible: true
+    assert_no_selector ".tour-step__hint", visible: true
+  end
+
+  # What it looks like, for the one writing the CSS: `LOOK=<dir>` leaves a picture
+  # at each of the cursor's labels. It plays at its own pace, so it takes a while.
+  test "looking at the first step as it plays" do
+    skip "set LOOK=<dir> to take the pictures" unless ENV["LOOK"]
+
+    begin_the_first_step
+    [ "Hover over a day", "Want to look further back", "A month, say", "Save it", "Had a rough day",
+      "Pick a tag first", "then tap the day", "Tag as many days" ].each_with_index do |caption, i|
+      assert_selector ".tour-cap.is-on", text: caption, wait: 20
+      sleep 1.8
+      look "play-#{i + 1}"
     end
   end
 
@@ -111,7 +204,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
     watched = [ Tag, DayTag, Question, Experiment, Appointment, Report, Share ]
     before = watched.map(&:count)
 
-    begin_the_first_step
+    begin_the_first_step(quickly: true)
     assert_text "Your turn.", wait: 5
     in_the_stage do
       find(".day-cell[data-day='2026-08-18']").hover
@@ -158,7 +251,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
 
   test "finishing shows the closing screen, and its button ends the tour and opens the Diary" do
     visit patterns_path # started from somewhere else, to see where the button leads
-    begin_the_first_step
+    begin_the_first_step(quickly: true)
     assert_text "Your turn.", wait: 5
     click_on "Finish"
 
@@ -199,11 +292,23 @@ class TakingTheTourTest < ApplicationSystemTestCase
 
   private
 
-  def begin_the_first_step
+  def begin_the_first_step(quickly: false)
+    quicken if quickly
     click_on "Let’s start"
     assert_selector ".tour-frame", visible: true, wait: 8
     assert_selector ".tour-step", text: "Your days, at a glance."
     settle_motion
+  end
+
+  # The page's own timers run `by` times as fast, which is the cursor's pauses and
+  # nothing else (the stylesheet's glides are not timers). For a test that is not
+  # about how long anything takes.
+  def quicken(by = 12)
+    page.execute_script(<<~JS, by)
+      const by = arguments[0]
+      const real = window.setTimeout.bind(window)
+      window.setTimeout = (run, ms, ...rest) => real(run, (ms || 0) / by, ...rest)
+    JS
   end
 
   def in_the_stage(&block)

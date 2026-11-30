@@ -66,6 +66,19 @@ en:
         title: "Your days, at a glance."
         text: "Each tile is one day. Its bar shows how much of it you spent in range: green is in range, purple is high, red is low. You can look back further, and tag days like sick or stressed so you remember why."
         next: "Next: A single day"
+        # What the cursor says beside itself while it plays, in the order it says
+        # it. The script picks the moment; these are the words.
+        say:
+          hover: "Hover over a day for a quick look at how it went."
+          period: "Want to look further back? Change the period."
+          month: "A month, say."
+          save: "Save it, and your Diary shows the whole month."
+          pen: "Had a rough day? Tag it."
+          pick: "Pick a tag first…"
+          tap: "…then tap the day."
+          done: "Tag as many days as you like. Patterns uses them to explain your numbers."
+        # A day pressed once the screen is yours: days open in the next step.
+        hint: "Days open up in the next step."
       day:
         name: "A single day"
         title: "Open a day to see what happened."

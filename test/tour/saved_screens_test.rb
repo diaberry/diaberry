@@ -13,7 +13,7 @@ require_relative "screen_maker"
 # moved. Nothing under `app/views/tour/screens/` is written by hand.
 class SavedScreensTest < ActionDispatch::IntegrationTest
   # Where the real app draws each screen the tour plays on.
-  PATHS = { "diary" => "/diary" }.freeze
+  PATHS = { "diary" => "/diary", "diary_month" => "/diary?length=30" }.freeze
 
   WRITING = ENV["TOUR"] == "write"
 
