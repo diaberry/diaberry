@@ -16,12 +16,13 @@ module Diaberry
   # follows in a new tab; the app itself never requests it.
   ISSUES_URL = "https://github.com/diaberry/diaberry/issues"
 
-  # Where "Read the docs" goes (SPEC §8.8 item 7): the documentation site, and
-  # only that. Nobody answers anyone there, so no label that points at it
-  # promises one. The one place the app writes the site's address, so the one
-  # line to change when it moves; a plain link the reader follows in a new tab,
-  # which the app itself never requests.
-  DOCS_URL = "https://diaberry.org/docs"
+  # Where "Read the handbook" goes (SPEC §8.8 item 6c): the handbook on the
+  # project's site, and only that. Nobody answers anyone there, so no label that
+  # points at it promises one. The one place the app writes the site's address,
+  # so the one line to change when it moves; a plain link the reader follows in
+  # a new tab, which the app itself never requests. (The constant keeps the name
+  # it had when the page was called the docs.)
+  DOCS_URL = "https://diaberry.org/handbook"
 
   # The address this instance answers on, and the one every link and every
   # upload target is built from (SPEC §6.6). Read in three places that must

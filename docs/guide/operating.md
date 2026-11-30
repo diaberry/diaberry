@@ -152,11 +152,11 @@ deletes everything without questions.
 
 ## Reporting a problem
 
-If something in Diaberry is broken, **Profile → About → Report a problem** opens
-the bug form on GitHub with the version already filled in. The "Something went
-wrong" page carries the same link, and so does a save on Profile that the server
-answered with an error. Diaberry never opens it itself: your browser does, only
-when you click.
+If something in Diaberry is broken, **Profile → I need help → Report a
+problem** opens the bug form on GitHub with the version already filled in. The
+"Something went wrong" page carries the same link, and so does a save on Profile
+that the server answered with an error. Diaberry never opens it itself: your
+browser does, only when you click.
 
 - **It is a public bug tracker.** Anyone can read what you post, and it is kept
   by one person who reads it when they can. Nobody is on call and nothing is

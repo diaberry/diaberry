@@ -43,11 +43,12 @@ module Tour
     # What a copy of Profile leaves out, by the first words of each section: what
     # only a real install can say (the phone-install card, where the data comes
     # from, the passkeys, the devices signed in, the version) and what could not be
-    # tried in an example (export, import, the danger zone). The rest of the page is
-    # the app's.
+    # tried in an example (export, import, the danger zone), and the two links out of
+    # the app, which an example has no business sending anyone through. The rest of
+    # the page is the app's.
     PROFILE_LEFT_OUT = [ "Diaberry on your phone", "Where my data comes from", "My passkeys",
                          "Devices signed in", "Export my data", "Import from backup",
-                         "Danger zone", "About this app" ].freeze
+                         "Danger zone", "I need help", "About this app" ].freeze
 
     SETS = Glucose::Units::ALL.product(Clock::ALL).map { |units, clock| "#{units}_#{clock}" }.freeze
 

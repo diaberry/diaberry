@@ -3223,10 +3223,6 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 .profile__identity{flex:1;min-width:0}
 .profile__name span{cursor:text}
 
-/* About's two links out sit side by side with room between them and no mark
-   in it: a separator would be a third thing on the line (SPEC §8.8 item 7). */
-.about-links{gap:var(--space-6)}
-
 /* The "backups are not on / have stopped" card at the top of Profile (SPEC
    §8.8): the Therapy beta notice's plain warm box, so the page has one look for
    a notice. A block in the page, shown at every width. No animation of any kind:

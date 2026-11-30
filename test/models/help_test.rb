@@ -7,9 +7,10 @@ class HelpTest < ActiveSupport::TestCase
 
   def query_of(url) = Rack::Utils.parse_query(URI.parse(url).query)
 
-  test "the docs address is the one constant" do
+  test "the handbook address is the one constant" do
     assert_equal Diaberry::DOCS_URL, Help.docs_url
     assert_equal "https", URI.parse(Help.docs_url).scheme
+    assert_equal "https://diaberry.org/handbook", Help.docs_url
   end
 
   test "the report form is on the repository's issues, over https" do

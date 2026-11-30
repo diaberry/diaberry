@@ -125,9 +125,10 @@ class ProfileTest < ActionDispatch::IntegrationTest
   end
 
   # Exactly the lines of the About block: everything the page marks `.meta`
-  # between the edition and the two links, which is where it prints them.
+  # under its heading, which is where it prints them.
   def about_lines
-    css_select(".about-links").first.parent.css(".stack .meta").map { it.text.squish }
+    css_select(".section-rule").find { it.text.squish == "About this app" }
+                               .parent.css(".stack .meta").map { it.text.squish }
   end
 
   # ---- identity --------------------------------------------------------
@@ -137,7 +138,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     [ "My target range", "The units I use", "My tags", "Where my data comes from",
-      "My passkeys", "Export my data", "About this app", "Danger zone" ].each do |heading|
+      "My passkeys", "Export my data", "I need help", "About this app", "Danger zone" ].each do |heading|
       assert_select ".section-rule span", text: heading
     end
     assert_select ".page-title", text: "Mia Molvik"
@@ -408,23 +409,24 @@ class ProfileTest < ActionDispatch::IntegrationTest
     about_status(checked_at: nil, result: nil, channel: nil) do
       get profile_path
 
-      form = Rack::Utils.parse_query(URI.parse(css_select(".about-links a").last["href"]).query)
+      form = Rack::Utils.parse_query(URI.parse(css_select(".help-links a").last["href"]).query)
       assert_equal "Stable version #{Diaberry::VERSION}", form["version"]
     end
   end
 
-  # SPEC §8.8 item 7: the two links out of the app. Plain text, a new tab, and
-  # nothing about this server in either: the reader's browser requests them on
-  # a click and the app never does.
-  test "About carries two plain links out, in a new tab, that say nothing about this server" do
+  # SPEC §8.8 item 6c: the two links out of the app. Pills like the backup
+  # chooser's, a new tab, and nothing about this server in either: the reader's
+  # browser requests them on a click and the app never does.
+  test "I need help carries two pills out, in a new tab, that say nothing about this server" do
     get profile_path
 
-    assert_select ".about-links a.link-button", count: 2
-    assert_equal "Read the docs Report a problem", css_select(".about-links").first.text.squish,
+    assert_select ".help-links a.pill.pill--sm", count: 2
+    assert_select ".help-links a.link-button", count: 0
+    assert_equal "Read the handbook Report a problem", css_select(".help-links").first.text.squish,
                  "exact labels, in that order, with nothing between them"
-    assert_select ".about-links[data-print=hide]"
+    assert_select "[data-print=hide] > .help-links", 1, "the heading goes unprinted with them"
 
-    docs, report = css_select(".about-links a")
+    docs, report = css_select(".help-links a")
     assert_equal Help.docs_url, docs["href"]
     assert_equal Help.report_url(screen: "Profile"), report["href"]
     [ docs, report ].each do |link|
@@ -432,7 +434,17 @@ class ProfileTest < ActionDispatch::IntegrationTest
       assert_equal %w[noopener noreferrer], link["rel"].split.sort
       assert_equal "false", link["data-turbo"]
     end
-    assert_select ".about-links svg, .about-links img", count: 0
+    assert_select ".help-links svg, .help-links img", count: 0
+  end
+
+  test "the help pills are the same pill as the backup chooser, and About no longer holds the links" do
+    get profile_path
+
+    chooser = css_select("label.pill").find { it.text.squish == "Choose a backup file" }
+    assert_equal chooser["class"].split.sort, css_select(".help-links a").first["class"].split.sort
+
+    about = css_select(".section-rule").find { it.text.squish == "About this app" }.parent
+    assert_empty about.css("a[href^=http]"), "nothing under About leads out of the app"
   end
 
   test "those two are the only links on the profile that leave the app" do
@@ -446,7 +458,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
     get profile_path
 
     printed = css_select(".meta").map { it.text.squish }.find { it.match?(/\A(Stable|Edge|Dev) version /) }
-    form = Rack::Utils.parse_query(URI.parse(css_select(".about-links a").last["href"]).query)
+    form = Rack::Utils.parse_query(URI.parse(css_select(".help-links a").last["href"]).query)
 
     assert_equal printed, form["version"]
     assert_equal({ "screen" => "Profile", "template" => "bug_report.yml", "version" => printed }, form)
@@ -463,7 +475,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_equal [ "Diaberry on your phone", "Who's looking out for me", "My target range", "My tags",
                    "Where my data comes from", "The units I use", "The clock I use", "My time zone",
                    "Carbohydrates", "My passkeys", "Devices signed in", "Export my data",
-                   "Import from backup", "Danger zone", "About this app" ],
+                   "Import from backup", "Danger zone", "I need help", "About this app" ],
                  headings
   end
 
