@@ -35,6 +35,22 @@ class SavedScreensTest < ActionDispatch::IntegrationTest
       session.post "/appointments", params: { length: 14, agreed_text: I18n.t("tour.steps.appointments.say.typed_said") }
       session.follow_redirect!
     },
+    "reports" => "/reports",
+    # The builder with its list of parts showing, and with the Diary switched on:
+    # the addresses the links on the page lead to.
+    "reports_open" => "/reports?open=1",
+    "reports_diary" => "/reports?open=1&sections%5Bident%5D=1&sections%5Bagp%5D=1&sections%5Bbasics%5D=1&sections%5Btrends%5D=1&sections%5Bvisit%5D=1",
+    # The report the builder makes from that, and the builder after it: the app
+    # is asked to make it (a question is waiting, as it would be for a person who
+    # has been writing them down), and the page it answers with is the screen.
+    "report" => ->(session) {
+      ReportsDrawn.make(session)
+      session.follow_redirect!
+    },
+    "reports_made" => ->(session) {
+      ReportsDrawn.make(session)
+      session.get "/reports"
+    },
     # What the app answers to the change the step makes: the switch flipped and a
     # reason written, saved without watching it. The reason is the step's own
     # words, so what the cursor types and what the timeline shows are one string.
@@ -45,6 +61,19 @@ class SavedScreensTest < ActionDispatch::IntegrationTest
       session.follow_redirect!
     }
   }.freeze
+
+  # The report the Reports step makes: the clinic's parts with the Diary added,
+  # over a fortnight, with one question on the list.
+  module ReportsDrawn
+    QUESTION = "Is my overnight basal right?"
+
+    def self.make(session)
+      session.post "/questions", params: { question: { text: QUESTION } }
+      session.post "/reports", params: {
+        length: 14, sections: { ident: 1, agp: 1, basics: 1, trends: 1, visit: 1 }
+      }
+    end
+  end
 
   WRITING = ENV["TOUR"] == "write"
 

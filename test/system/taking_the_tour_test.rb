@@ -578,7 +578,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
       assert_text "Go to your visit prepared."
     end
     assert_text "Your turn. Feel free to play around or go on.", wait: 60
-    assert_button "Finish" # the last step there is so far
+    assert_button "Next: Reports"
     assert_no_selector ".tour-cursor.is-on"
 
     in_the_stage do
@@ -684,6 +684,128 @@ class TakingTheTourTest < ApplicationSystemTestCase
     look "play5-yours"
   end
 
+  test "the sixth step plays on the reports builder: the Diary added, a report made, and the list after it, and nothing is sent" do
+    requests = []
+    watching = ActiveSupport::Notifications.subscribe("process_action.action_controller") { |*, payload| requests << payload[:method] }
+    watched = [ Tag, DayTag, Question, Experiment, Appointment, Report, Share, Therapy::Sheet, Therapy::Setting, Therapy::Change ]
+    before = watched.map(&:count)
+
+    begin_the_sixth_step
+
+    within(".tour-step", visible: true) do
+      assert_text "6 of 7"
+      assert_text "Reports"
+      assert_text "A report for your clinic, in one click."
+    end
+    assert_text "Your turn. Feel free to play around or go on.", wait: 60
+    assert_button "Finish" # the last step there is so far
+    assert_no_selector ".tour-cursor.is-on"
+
+    in_the_stage do
+      assert_equal "/tour/screens/reports_made", page.evaluate_script("window.location.pathname")
+      assert_selector "#report_builder .archive-row", count: 4
+    end
+
+    assert_equal [ "GET" ], requests.uniq, "the example asked the server for screens and for nothing else"
+    assert_equal before, watched.map(&:count)
+  ensure
+    ActiveSupport::Notifications.unsubscribe(watching) if watching
+  end
+
+  test "the sixth step's labels go with what is on the screen" do
+    begin_the_sixth_step(quickly: false)
+
+    assert_selector ".tour-cap.is-on", text: "Make a report in one click…", wait: 12
+    in_the_stage { assert_selector ".preset--on", text: "For my clinic" }
+
+    assert_selector ".tour-cap.is-on", text: "…or choose exactly what goes in it.", wait: 12
+    in_the_stage { assert_selector ".toggle-row", text: "My questions", wait: 8 }
+
+    assert_selector ".tour-cap.is-on", text: "Switch any part on or off. Add your Diary, say.", wait: 12
+    in_the_stage { assert_selector "a.toggle--on[aria-label='Leave out Diary']", wait: 8 }
+    look "reports-diary"
+
+    assert_selector ".tour-cap.is-on", text: "Then make the report.", wait: 12
+    in_the_stage { assert_selector ".report__head", wait: 8 }
+
+    assert_selector ".tour-cap.is-on", text: "Ready. Save it as a PDF, or print it for your visit.", wait: 12
+    look "reports-report"
+
+    assert_selector ".tour-cap.is-on", text: "Back to your reports.", wait: 12
+    in_the_stage { assert_selector "#report_builder .archive-row", count: 4, wait: 8 }
+
+    assert_selector ".tour-cap.is-on", text: "It is kept here with your earlier reports, so you can open it again.", wait: 20
+    look "reports-made"
+  end
+
+  test "on the builder the screen is yours: the parts open and close, the Diary switches, and the report is made from it" do
+    begin_the_sixth_step
+    assert_text "Your turn.", wait: 60
+
+    show_in_the_stage("reports")
+    in_the_stage do
+      # The clinic's own preset has a report to make, but the example has only the one
+      # with the Diary in it.
+      find("[data-tour=make]").click
+      assert_equal "/tour/screens/reports", page.evaluate_script("window.location.pathname")
+    end
+    assert_selector ".tour-aside", text: "This one isn’t part of the example."
+
+    in_the_stage do
+      find("[data-tour=details-open]").click
+      assert_selector "a.toggle[aria-label='Include Diary']", wait: 8
+      find("[data-tour=diary-on]").click
+      assert_selector "a.toggle--on[aria-label='Leave out Diary']", wait: 8
+      find("[data-tour=diary-off]").click
+      assert_selector "a.toggle[aria-label='Include Diary']", wait: 8
+      find("[data-tour=diary-on]").click
+      assert_selector "a.toggle--on[aria-label='Leave out Diary']", wait: 8
+
+      # A part that is not the Diary is not part of the example.
+      find("a.toggle[aria-label='Include Daily charts']").click
+      assert_selector "a.toggle--on[aria-label='Leave out Diary']"
+      assert_no_selector "a.toggle--on[aria-label='Leave out Daily charts']"
+    end
+
+    in_the_stage { find("[data-tour=make]").click }
+    in_the_stage do
+      assert_selector ".report__head", wait: 8
+      assert_equal "/tour/screens/report", page.evaluate_script("window.location.pathname")
+      assert_text "Is my overnight basal right?"
+
+      # The browser's print dialog has no place in a frame of saved screens.
+      page.execute_script("window.__printed = 0; window.print = function() { window.__printed += 1 }")
+      find("[data-tour=pdf]").click
+      find("[data-tour=print]").click
+      assert_equal 0, page.evaluate_script("window.__printed")
+    end
+    assert_selector ".tour-aside", text: "This one isn’t part of the example."
+
+    in_the_stage do
+      find("[data-tour=back]").click
+      assert_selector "#report_builder .archive-row", count: 4, wait: 8
+      assert_equal "/tour/screens/reports_made", page.evaluate_script("window.location.pathname")
+
+      # A report in the list is a page of its own, and not part of the example.
+      first("#report_builder .archive-row__open").click
+      assert_equal "/tour/screens/reports_made", page.evaluate_script("window.location.pathname")
+    end
+  end
+
+  test "looking at the sixth step as it plays" do
+    skip "set LOOK=<dir> to take the pictures" unless ENV["LOOK"]
+
+    begin_the_sixth_step(quickly: false)
+    [ "Make a report in one click", "or choose exactly", "Switch any part", "Then make the report",
+      "Ready. Save it", "Back to your reports", "It is kept here" ].each_with_index do |caption, i|
+      assert_selector ".tour-cap.is-on", text: caption, wait: 30
+      sleep 1.5
+      look "play6-#{i + 1}"
+    end
+    assert_text "Your turn.", wait: 30
+    look "play6-yours"
+  end
+
   test "nothing in the tour writes anything" do
     watched = [ Tag, DayTag, Question, Experiment, Appointment, Report, Share, Therapy::Sheet, Therapy::Setting, Therapy::Change ]
     before = watched.map(&:count)
@@ -707,6 +829,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
     click_on "Next: Therapy"
     assert_text "Your turn.", wait: 40
     click_on "Next: Appointments"
+    assert_text "Your turn.", wait: 40
+    click_on "Next: Reports"
     assert_text "Your turn.", wait: 40
     click_on "Finish"
     assert_selector ".tour-screen", text: "That’s it."
@@ -758,6 +882,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
     click_on "Next: Therapy"
     assert_text "Your turn.", wait: 40
     click_on "Next: Appointments"
+    assert_text "Your turn.", wait: 40
+    click_on "Next: Reports"
     assert_text "Your turn.", wait: 40
     click_on "Finish"
 
@@ -835,6 +961,15 @@ class TakingTheTourTest < ApplicationSystemTestCase
     slow_down unless quickly
     click_on "Next: Appointments"
     assert_selector ".tour-step", text: "Go to your visit prepared."
+  end
+
+  # The sixth step, reached the quick way through the first five.
+  def begin_the_sixth_step(quickly: true)
+    begin_the_fifth_step(quickly: true)
+    assert_text "Your turn.", wait: 60
+    slow_down unless quickly
+    click_on "Next: Reports"
+    assert_selector ".tour-step", text: "A report for your clinic, in one click."
   end
 
   # Puts one of the screens in the stage, by the stage's own door (the one the

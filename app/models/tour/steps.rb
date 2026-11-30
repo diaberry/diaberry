@@ -26,7 +26,13 @@ module Tour
         "row-open" => "therapy_row", "cancel" => "therapy_devices"
       }),
       Step.new("appointments", "appointments"),
-      Step.new("reports", "reports"),
+      # Opens the list of parts and shuts it, switches the Diary on and off; making
+      # the report and going back to the list are the example's own (`tour_fakes`).
+      Step.new("reports", "reports", {
+        "details-open" => "reports_open", "details-shut" => "reports",
+        "diary-on" => "reports_diary", "diary-off" => "reports_open",
+        "back" => "reports_made"
+      }),
       Step.new("sharing", "profile")
     ].freeze
 

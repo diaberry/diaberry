@@ -253,5 +253,32 @@ export default {
     a.point(earlier, { fx: 0.4, cap: says.archive, hold: 2600 })
 
     a.end()
+  },
+
+  // 6. Reports: one click for the clinic, or choose what goes in it (add the
+  // Diary); make it, see it, and back to the list with the new one on it.
+  reports(a, { stage, says }) {
+    const newest = () => stage.all("made")[0]
+
+    a.wait(300)
+    a.point(() => stage.find("preset"), { fx: 0.3, fy: 0.35, cap: says.point, hold: 900 })
+    a.tap(() => stage.find("details-open"), { cap: says.detail, hold: 700 })
+    a.tap(() => stage.find("diary-on"), { cap: says.diary, hold: 1000 })
+
+    // The app answers with the report itself, a page of its own.
+    a.tap(() => stage.find("make"), { cap: says.make, hold: 600 })
+    a.hide()
+    a.run(() => stage.settled())
+    a.scrollToTop(800)
+    a.point(() => stage.find("pdf"), { cap: says.ready, hold: 2600 })
+
+    a.tap(() => stage.find("back"), { cap: says.back, hold: 500 })
+    a.hide()
+    a.run(() => stage.settled())
+    a.wait(500)
+    a.scrollTo(newest, 1300)
+    a.point(newest, { fx: 0.4, cap: says.kept, hold: 2600 })
+
+    a.end()
   }
 }

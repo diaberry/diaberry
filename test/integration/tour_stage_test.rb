@@ -256,6 +256,65 @@ class TourStageTest < ActionDispatch::IntegrationTest
     assert_equal %w[add archive ask keep said test tick typed_question typed_said], JSON.parse(step["data-says"]).keys.sort
   end
 
+  test "the reports builder starts on the clinic preset with the three reports made before it" do
+    get tour_screen_path("reports")
+
+    assert_select ".preset--on .preset__title", text: "For my clinic"
+    assert_select "[data-tour=preset]", 1
+    assert_select "[data-tour=details-open]", text: /Select what is included/
+    assert_select "input[data-tour=make][value='Make report']", 1
+    assert_select "#report_builder .archive-row[data-tour=made]", 3
+    assert_select ".archive-row__date", text: "Clinic visit summary", count: 2
+    assert_select ".archive-row__date", text: "My full record", count: 1
+  end
+
+  test "the builder with its parts showing, and with the Diary on, are the app's own answers to the two presses" do
+    get tour_screen_path("reports_open")
+    assert_select "[data-accordion-key=sections]:not([hidden])", 1
+    assert_select "[data-tour=details-shut]", text: /Hide what is included/
+    assert_select "a.toggle[data-tour=diary-on][aria-label='Include Diary']", 1
+    assert_select ".preset--on", 1
+
+    get tour_screen_path("reports_diary")
+    assert_select "a.toggle--on[data-tour=diary-off][aria-label='Leave out Diary']", 1
+    assert_select ".preset--on", 0, "a clinic summary with the Diary added is no longer the clinic preset"
+    assert_select "input[data-tour=make]", 1
+  end
+
+  test "the report is the clinic's parts with the Diary, and carries the question that was waiting" do
+    get tour_screen_path("report")
+
+    assert_select ".report__head [data-tour=back]", 1
+    assert_select ".report__head [data-tour=pdf]", text: "Save as PDF"
+    assert_select ".report__head [data-tour=print]", text: "Print"
+    assert_select ".report__body", text: /Daily glucose profiles/
+    assert_select ".report__body", text: /Is my overnight basal right\?/
+    assert_select ".report__body", text: /Ambulatory glucose profile/
+  end
+
+  test "the builder after has the new report first, then the three before" do
+    get tour_screen_path("reports_made")
+
+    assert_select "#report_builder .archive-row[data-tour=made]", 4
+    first = css_select("#report_builder .archive-row").first
+    assert_includes first.text, "My details, Glucose profile, Diary, Patterns, and My questions"
+    assert_includes first.text, "made 19 Aug 2026"
+    assert_includes css_select("#report_builder .archive-row").last.text, "made 3 Jun 2026"
+  end
+
+  test "step 6 starts on the builder, and may open and close its parts and switch the Diary" do
+    @user.update!(tour_finished_at: nil)
+    travel_to Time.utc(2026, 8, 21, 12) do
+      get diary_path
+    end
+
+    step = css_select("#tour .tour-step[data-key=reports]").first
+    assert_equal tour_screen_path("reports", length: nil, start: nil), step["data-src"]
+    assert_equal({ "details-open" => "reports_open", "details-shut" => "reports", "diary-on" => "reports_diary",
+                   "diary-off" => "reports_open", "back" => "reports_made" }, JSON.parse(step["data-hops"]))
+    assert_equal %w[back detail diary kept make point ready], JSON.parse(step["data-says"]).keys.sort
+  end
+
   test "every screen the tour names has a copy in every set" do
     Tour::Screens::SETS.product(Tour::Screens::NAMES).each do |set, name|
       assert Tour::Screens.file(set, name).exist?, "#{set}/#{name} is missing"

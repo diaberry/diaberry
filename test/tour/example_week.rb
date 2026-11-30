@@ -34,6 +34,7 @@ class ExampleWeek
     settle_what_the_seed_leaves_unread
     keep_two_experiments
     keep_three_visits
+    keep_three_reports
     self
   end
 
@@ -103,6 +104,28 @@ class ExampleWeek
         visited_on: day, window_start: snapshot.window_start, window_end: snapshot.window_end,
         period_label: snapshot.period_label, stats_snapshot: snapshot.data,
         questions_text: asked, agreed_text: agreed
+      )
+    end
+  end
+
+  # Three reports already made, the way the builder makes them: the clinic's
+  # summary for two of the visits and the full record between, each carrying what
+  # was on the question list for it. Made on the visit's day, so the list says
+  # when. The newest is first, as the app lists them.
+  REPORTS = [
+    [ VISITS[0], "clinic", 90 ],
+    [ VISITS[1], "me", 30 ],
+    [ VISITS[2], "clinic", 90 ]
+  ].freeze
+
+  def keep_three_reports
+    REPORTS.each do |(day, asked, _), preset, days|
+      sections = Report::PRESETS.fetch(preset)
+      Report.create!(
+        title: Report.title_for(sections), preset: preset, sections: sections,
+        period_start: day - (days - 1), period_end: day,
+        questions_snapshot: (sections["visit"] ? asked.split("\n").map { { text: it, done: false } } : []).to_json,
+        created_at: day.in_time_zone(ZONE).change(hour: 9), updated_at: day.in_time_zone(ZONE).change(hour: 9)
       )
     end
   end

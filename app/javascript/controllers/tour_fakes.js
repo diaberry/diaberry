@@ -82,7 +82,18 @@ const PRESSES = {
   // The appointment desk: a question is written down, ticked off, and kept.
   "ask-add": (stage) => addQuestion(stage),
   "ask-check": (stage) => tickQuestion(stage),
-  keep: (stage) => keepVisit(stage)
+  keep: (stage) => keepVisit(stage),
+
+  // Reports: the report is made from what is on the builder. The example has one
+  // report to show, made with the Diary switched on, so that is the only builder
+  // it makes one from; any other would be answered with a report that says what
+  // the builder did not.
+  make: (stage, button) => (stage.name === "reports_diary" ? stage.go("report") : stage.refused(button)),
+
+  // Save as PDF and Print are the browser's print dialog, which has no place in
+  // a frame of saved screens.
+  pdf: (stage, button) => stage.refused(button),
+  print: (stage, button) => stage.refused(button)
 }
 
 // A change saved on Therapy. The app's answer is the page with the entry already

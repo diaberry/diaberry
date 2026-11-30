@@ -24,9 +24,15 @@ module Tour
     # Therapy is the same: `therapy_devices` is the sheet with Devices opened,
     # `therapy_row` is it with one row's change sheet opened, and `therapy_saved`
     # is what the app answers when that change is saved with a reason.
+    #
+    # Reports is the same: `reports_open` is the builder with its list of parts
+    # showing, `reports_diary` is that list with the Diary switched on, `report` is
+    # what the app makes of it, and `reports_made` is the builder after, with the
+    # new report first among the ones made.
     NAMES = %w[diary diary_month day patterns patterns_open patterns_hide_stress
                therapy therapy_devices therapy_row therapy_saved
-               appointments appointments_kept].freeze
+               appointments appointments_kept
+               reports reports_open reports_diary report reports_made].freeze
 
     SETS = Glucose::Units::ALL.product(Clock::ALL).map { |units, clock| "#{units}_#{clock}" }.freeze
 
@@ -160,12 +166,45 @@ module Tour
       "kept-said" => ".last-time__panel .visit-note p"
     ).freeze
 
+    # Reports: the lit preset, the link that opens the list of parts and the one
+    # that closes it, the Diary's switch (named for what pressing it does, because
+    # the app answers one with a different screen than the other), the button that
+    # makes the report, and the reports already made. On the report itself: the two
+    # buttons that print it, and the way back.
+    REPORTS_MADE_LIST = { "made" => ".archive-row" }.freeze
+
+    REPORTS_CLOSED = REPORTS_MADE_LIST.merge(
+      "preset" => ".preset--on",
+      "details-open" => %(.link-button:contains("Select what is included")),
+      "make" => %(input[type=submit][value="Make report"])
+    ).freeze
+
+    REPORTS_OPENED = REPORTS_MADE_LIST.merge(
+      "preset" => ".preset--on",
+      "details-shut" => %(.link-button:contains("Hide what is included")),
+      "diary-on" => %(a.toggle[aria-label="Include Diary"]),
+      "make" => %(input[type=submit][value="Make report"])
+    ).freeze
+
+    REPORTS_WITH_DIARY = REPORTS_MADE_LIST.merge(
+      "diary-off" => %(a.toggle[aria-label="Leave out Diary"]),
+      "make" => %(input[type=submit][value="Make report"])
+    ).freeze
+
+    REPORT = {
+      "pdf" => ".report__head .pill--primary",
+      "print" => ".report__head .pill:not(.pill--primary)",
+      "back" => ".report__head .day__back"
+    }.freeze
+
     HOOKS = {
       "diary" => DIARY, "diary_month" => DIARY, "day" => DAY,
       "patterns" => PATTERNS_CLOSED, "patterns_open" => PATTERNS_OPENED, "patterns_hide_stress" => PATTERNS_HIDDEN,
       "therapy" => THERAPY_CLOSED, "therapy_devices" => THERAPY_DEVICES, "therapy_row" => THERAPY_ROW_OPEN,
       "therapy_saved" => THERAPY,
-      "appointments" => APPOINTMENTS, "appointments_kept" => APPOINTMENTS_KEPT
+      "appointments" => APPOINTMENTS, "appointments_kept" => APPOINTMENTS_KEPT,
+      "reports" => REPORTS_CLOSED, "reports_open" => REPORTS_OPENED, "reports_diary" => REPORTS_WITH_DIARY,
+      "report" => REPORT, "reports_made" => REPORTS_MADE_LIST
     }.freeze
 
     # Markup a screen carries for the example to copy, not to show: one real

@@ -154,6 +154,14 @@ en:
         title: "A report for your clinic, in one click."
         text: "Your numbers, the graphs clinics ask for and your questions, on one clean page. Save it as a PDF or print it."
         next: "Next: Sharing"
+        say:
+          point: "Make a report in one click…"
+          detail: "…or choose exactly what goes in it."
+          diary: "Switch any part on or off. Add your Diary, say."
+          make: "Then make the report."
+          ready: "Ready. Save it as a PDF, or print it for your visit."
+          back: "Back to your reports."
+          kept: "It is kept here with your earlier reports, so you can open it again."
       sharing:
         name: "Sharing"
         title: "Share with the people who worry."
