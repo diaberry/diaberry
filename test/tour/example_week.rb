@@ -33,6 +33,7 @@ class ExampleWeek
     tag_the_week
     settle_what_the_seed_leaves_unread
     keep_two_experiments
+    keep_three_visits
     self
   end
 
@@ -79,6 +80,31 @@ class ExampleWeek
   def keep_two_experiments
     kept = Experiment.kept.running.where(verdict: [ nil, "working" ]).pluck(:id)
     Experiment.kept.running.where.not(id: kept).update_all(state: "closed", outcome: "archived")
+  end
+
+  # Three visits kept on the appointment desk, a few weeks apart, each with what
+  # was asked and what was said, the numbers frozen over the three months before it
+  # as the desk freezes them. The words are the design's. The desk shows the newest
+  # as "Last time" and the other two in the archive.
+  VISITS = [
+    [ Date.new(2026, 6, 3), "Is it normal to feel tired after a high?",
+      "Keep logging for now. We will look at the pattern again in three months." ],
+    [ Date.new(2026, 6, 24), "Are my night lows normal?\nShould I move my sensor site?",
+      "Lower the basal from midnight to 4 am by 10%. Move the sensor to the other arm." ],
+    [ Date.new(2026, 7, 15), "Why do my mornings run high?\nCan we try a lower overnight basal?",
+      "Try taking the breakfast insulin 20 minutes earlier. Keep the overnight basal as it is." ]
+  ].freeze
+
+  def keep_three_visits
+    VISITS.each do |day, asked, agreed|
+      window = Window.new(end_date: day, days: 90, today: day)
+      snapshot = Appointments::Snapshot.new(window, user: @user)
+      Appointment.create!(
+        visited_on: day, window_start: snapshot.window_start, window_end: snapshot.window_end,
+        period_label: snapshot.period_label, stats_snapshot: snapshot.data,
+        questions_text: asked, agreed_text: agreed
+      )
+    end
   end
 
   # The design's week: stress on the three roughest days of the fortnight and

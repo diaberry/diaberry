@@ -217,6 +217,45 @@ class TourStageTest < ActionDispatch::IntegrationTest
     assert_select "#tour .tour-step[data-key=therapy] .tour-card__text", text: I18n.t("tour.steps.therapy.text")
   end
 
+  test "the appointment desk starts with no question and the visits before it, and carries the lists it will swap in" do
+    get tour_screen_path("appointments")
+
+    # The first #questions is the page's own; the others sit in the templates.
+    assert_empty css_select("#questions").first.css(".ask-row")
+    assert_select ".last-time .meta", text: /Saved 15 Jul 2026/
+    assert_select ".archive-row", 2
+    assert_select "[data-tour=ask-input]", 3, "the field, and a copy of it in each list the example swaps in"
+    assert_select "template[data-tour-template=questions-added] .ask-row:not(.ask-row--done) .ask-row__text span", text: "__TOUR_TEXT__"
+    assert_select "template[data-tour-template=questions-added] [data-tour=ask-check]", 1
+    assert_select "template[data-tour-template=questions-asked] .ask-row.ask-row--done [data-tour=ask-check]", 1
+    assert_select "template[data-tour-template=questions-asked] .ask-row--done .ask-row__text span", text: "__TOUR_TEXT__"
+    assert_select "textarea[data-tour=said-input]", 1
+    assert_select "[data-tour=keep]", 1
+    assert_select "[data-tour=test]", text: "Test what they told me"
+  end
+
+  test "the kept visit says what the cursor writes, as the last time, with the visits before it in the archive" do
+    get tour_screen_path("appointments_kept")
+
+    assert_select ".last-time .meta", text: /Saved 19 Aug 2026/
+    assert_select "[data-tour=kept-said]", text: I18n.t("tour.steps.appointments.say.typed_said")
+    assert_select "[data-tour=kept-question]", text: I18n.t("tour.steps.appointments.say.typed_question")
+    assert_select ".archive-row", 3
+    assert_empty css_select("#questions").first.css(".ask-row"), "the list is empty again"
+  end
+
+  test "step 5 starts on the desk and has nowhere to go but the keep, which is the example's own" do
+    @user.update!(tour_finished_at: nil)
+    travel_to Time.utc(2026, 8, 21, 12) do
+      get diary_path
+    end
+
+    step = css_select("#tour .tour-step[data-key=appointments]").first
+    assert_equal tour_screen_path("appointments", length: nil, start: nil), step["data-src"]
+    assert_nil step["data-hops"]
+    assert_equal %w[add archive ask keep said test tick typed_question typed_said], JSON.parse(step["data-says"]).keys.sort
+  end
+
   test "every screen the tour names has a copy in every set" do
     Tour::Screens::SETS.product(Tour::Screens::NAMES).each do |set, name|
       assert Tour::Screens.file(set, name).exist?, "#{set}/#{name} is missing"

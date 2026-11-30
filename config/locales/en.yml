@@ -137,6 +137,18 @@ en:
         title: "Go to your visit prepared."
         text: "Questions come up at random, like on a Tuesday night. Write them down when they do, and bring them along. Afterwards, note what your care team said."
         next: "Next: Reports"
+        # `typed_question` and `typed_said` are what the cursor writes, and what the
+        # kept visit says: a test draws that screen with these strings.
+        say:
+          ask: "Thought of a question? Write it down when it comes up."
+          typed_question: "Why the lows at 4 am?"
+          add: "It waits here until your visit."
+          tick: "Tick it off once you have asked it."
+          said: "Afterwards, note what your care team said."
+          typed_said: "Try dinner an hour earlier, and watch the 4 am lows."
+          test: "You can also turn their advice into an experiment."
+          keep: "Keep the visit, so everything is saved together."
+          archive: "Every past visit stays here, so you can look back any time."
       reports:
         name: "Reports"
         title: "A report for your clinic, in one click."

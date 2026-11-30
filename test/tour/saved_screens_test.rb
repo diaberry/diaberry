@@ -26,6 +26,15 @@ class SavedScreensTest < ActionDispatch::IntegrationTest
     "therapy" => "/therapy",
     "therapy_devices" => "/therapy?section=#{Tour::Screens::THERAPY_SECTION}",
     "therapy_row" => "/therapy?section=#{Tour::Screens::THERAPY_SECTION}&open=#{Tour::Screens::THERAPY_ROW}",
+    "appointments" => "/appointment",
+    # What the desk is after a question is asked, ticked off, and kept with what
+    # the care team said: the step's own words for both, which the cursor types.
+    "appointments_kept" => ->(session) {
+      session.post "/questions", params: { question: { text: I18n.t("tour.steps.appointments.say.typed_question") } }
+      session.patch "/questions/#{Question.order(:id).last.id}", params: { question: { done: true } }
+      session.post "/appointments", params: { length: 14, agreed_text: I18n.t("tour.steps.appointments.say.typed_said") }
+      session.follow_redirect!
+    },
     # What the app answers to the change the step makes: the switch flipped and a
     # reason written, saved without watching it. The reason is the step's own
     # words, so what the cursor types and what the timeline shows are one string.

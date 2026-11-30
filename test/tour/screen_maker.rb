@@ -112,6 +112,8 @@ class ScreenMaker
         when "period-month" then period_month(name)
         when "experiment-row" then started_run(name).fetch(:row)
         when "experiment-line" then started_run(name).fetch(:line)
+        when "questions-added" then question_list(name, asked: false)
+        when "questions-asked" then question_list(name, asked: true)
         else raise "#{name}: no way to draw the “#{template}” template"
         end
 
@@ -181,6 +183,24 @@ class ScreenMaker
     }
   ensure
     Experiment.where(id: run.id).delete_all if run
+  end
+
+  # The desk's list of questions as the app draws it with one on it, and with
+  # that one ticked off: the app is asked to add it and to tick it, and the list
+  # it answers with is read. Then the database is put back, so that no screen is
+  # drawn with it.
+  def question_list(name, asked:)
+    list = nil
+    ActiveRecord::Base.transaction(requires_new: true) do
+      @session.post "/questions", params: { question: { text: "__TOUR_TEXT__" } }
+      @session.patch "/questions/#{Question.order(:id).last.id}", params: { question: { done: true } } if asked
+      @session.get "/appointment"
+      list = Nokogiri::HTML5(@session.response.body).at_css("div#questions")
+      raise ActiveRecord::Rollback
+    end
+    raise MissingHook, "#{name}: the desk draws no list of questions" if list.nil?
+
+    list.to_html
   end
 
   def mark_hooks(shell, name)

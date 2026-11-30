@@ -18,11 +18,15 @@ module Tour
     # days left out: each is what the app answers to a press, and the server
     # decides what that is.
     #
+    # The appointment desk is the same: `appointments_kept` is the desk after a
+    # question has been asked, ticked off and kept with what the care team said.
+    #
     # Therapy is the same: `therapy_devices` is the sheet with Devices opened,
     # `therapy_row` is it with one row's change sheet opened, and `therapy_saved`
     # is what the app answers when that change is saved with a reason.
     NAMES = %w[diary diary_month day patterns patterns_open patterns_hide_stress
-               therapy therapy_devices therapy_row therapy_saved].freeze
+               therapy therapy_devices therapy_row therapy_saved
+               appointments appointments_kept].freeze
 
     SETS = Glucose::Units::ALL.product(Clock::ALL).map { |units, clock| "#{units}_#{clock}" }.freeze
 
@@ -134,11 +138,34 @@ module Tour
       "cancel" => ".th-sheet-open .th-open__cancel"
     ).freeze
 
+    # The appointment desk: the field a question is written in and the button that
+    # adds it, the tick on a question once it is on the list, the box for what was
+    # said, the buttons under it, and the visits before. Hooks on a question's row
+    # are on the copies of the list the example swaps in (templates), not on the
+    # page, which starts with no questions.
+    APPOINTMENTS = {
+      "ask-input" => ".questions__add .input--ask",
+      "ask-add" => ".questions__add input[type=submit]",
+      "ask-check" => ".ask-row__check",
+      "said-input" => "#agreed_text",
+      "test" => "#test-what-they-said",
+      "keep" => "#keep-visit",
+      "archive-row" => ".archive-row"
+    }.freeze
+
+    # What the kept visit says, in the "Last time" panel: what was asked and what
+    # was said, which the example sets to what was written (see `tour_fakes`).
+    APPOINTMENTS_KEPT = APPOINTMENTS.merge(
+      "kept-question" => ".last-time__panel .ask-again__text",
+      "kept-said" => ".last-time__panel .visit-note p"
+    ).freeze
+
     HOOKS = {
       "diary" => DIARY, "diary_month" => DIARY, "day" => DAY,
       "patterns" => PATTERNS_CLOSED, "patterns_open" => PATTERNS_OPENED, "patterns_hide_stress" => PATTERNS_HIDDEN,
       "therapy" => THERAPY_CLOSED, "therapy_devices" => THERAPY_DEVICES, "therapy_row" => THERAPY_ROW_OPEN,
-      "therapy_saved" => THERAPY
+      "therapy_saved" => THERAPY,
+      "appointments" => APPOINTMENTS, "appointments_kept" => APPOINTMENTS_KEPT
     }.freeze
 
     # Markup a screen carries for the example to copy, not to show: one real
@@ -152,12 +179,16 @@ module Tour
     #   experiment-row   the row a run starts as, with the words it is for left
     #                    to fill in
     #   experiment-line  the line the app draws above the card when a run starts
+    #   questions-added  the desk's list of questions with one on it, and
+    #   questions-asked  with that one ticked off, the words left to fill in
     TEMPLATES = {
       "diary" => %w[tag-block period-month],
       "diary_month" => %w[tag-block],
       "patterns" => %w[experiment-row experiment-line],
       "patterns_open" => %w[experiment-row experiment-line],
-      "patterns_hide_stress" => %w[experiment-row experiment-line]
+      "patterns_hide_stress" => %w[experiment-row experiment-line],
+      "appointments" => %w[questions-added questions-asked],
+      "appointments_kept" => %w[questions-added questions-asked]
     }.freeze
 
     class << self

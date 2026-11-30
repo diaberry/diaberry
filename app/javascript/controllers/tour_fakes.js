@@ -77,7 +77,12 @@ const PRESSES = {
 
   // "Save without monitoring": the change is written down, as the app answers it,
   // with the new entry first on the timeline.
-  record: (stage) => recordChange(stage)
+  record: (stage) => recordChange(stage),
+
+  // The appointment desk: a question is written down, ticked off, and kept.
+  "ask-add": (stage) => addQuestion(stage),
+  "ask-check": (stage) => tickQuestion(stage),
+  keep: (stage) => keepVisit(stage)
 }
 
 // A change saved on Therapy. The app's answer is the page with the entry already
@@ -103,6 +108,74 @@ async function recordChange(stage) {
     label.textContent = ask.textContent
   }
   field.value = why
+}
+
+// ---- the appointment desk ----------------------------------------------------------------
+
+const listOfQuestions = (stage) => stage.document.getElementById("questions")
+const questionWritten = (stage) =>
+  stage.document.querySelector("#questions .ask-row__text span")?.textContent.trim() ?? ""
+
+// The app answers a change to the list with the whole list, so the example swaps
+// in the copy it holds of that list (with the question on it, or ticked off) and
+// fills in the words.
+function swapList(stage, template, text) {
+  const fresh = stage.copy(template, { TEXT: text })?.firstElementChild
+  const old = listOfQuestions(stage)
+  if (!fresh || !old) return stage.refused(old)
+
+  old.replaceWith(fresh)
+  fresh.querySelector("[data-tour~=ask-input]")?.focus()
+}
+
+// A question written down. An empty field adds nothing, as the app's does; the
+// example's list holds the one question, so a second is not part of it.
+function addQuestion(stage) {
+  const field = stage.find("ask-input")
+  const text = field?.value.trim() ?? ""
+  if (!field) return stage.refused(null)
+  if (!text) return field.focus()
+  if (questionWritten(stage)) return stage.refused(field)
+
+  swapList(stage, "questions-added", text)
+}
+
+// The tick on the question: asked, or back to still to ask.
+function tickQuestion(stage) {
+  const row = stage.document.querySelector("#questions .ask-row")
+  if (!row) return stage.refused(null)
+
+  swapList(stage, row.classList.contains("ask-row--done") ? "questions-added" : "questions-asked", questionWritten(stage))
+}
+
+// Keeping the visit. The app answers with the desk as it is after: the visit is
+// "Last time", the list is empty. The copy of that desk was drawn with the step's
+// words for the question and what was said; what was written here is what it says,
+// line by line, as the app writes a note. A visit with nothing asked, or nothing
+// said, is one the example has no picture of.
+async function keepVisit(stage) {
+  const said = stage.find("said-input")?.value.trim() ?? ""
+  const asked = questionWritten(stage)
+  if (!said || !asked) return stage.refused(stage.find("keep"))
+
+  await stage.go("appointments_kept")
+
+  const question = stage.find("kept-question")
+  if (question) question.textContent = asked
+
+  const [ first, ...rest ] = stage.all("kept-said")
+  if (!first) return
+
+  rest.forEach((paragraph) => paragraph.remove())
+  const lines = said.split(/\n+/).map((line) => line.trim()).filter(Boolean)
+  first.textContent = lines[0]
+  let last = first
+  for (const line of lines.slice(1)) {
+    const next = first.cloneNode(false)
+    next.textContent = line
+    last.after(next)
+    last = next
+  }
 }
 
 // What the page answers by itself, with the copy's own front end: a press on one

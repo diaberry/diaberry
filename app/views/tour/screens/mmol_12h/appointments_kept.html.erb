@@ -1,0 +1,544 @@
+<div class="shell " data-print="shell">
+      <div class="app-header" data-print="hide">
+  <div class="app-header__left">
+        <div class="period">
+  <div class="period__pill">
+      <a class="period__step" title="Earlier 2 weeks" rel="prev" href="/appointment?length=14&amp;start=2026-07-23"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.2 5.2 8l4.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</a>
+    <a class="period__label" href="/appointment?length=14&amp;period=1">Last 2 weeks</a>
+  </div>
+</div>
+
+  </div>
+
+  <a class="app-header__mark" title="Your diary" href="/">
+    <span class="berry-mark" title="Diaberry">
+    <svg width="38" height="38" viewBox="0 0 36 36" fill="none" role="img" aria-label="Diaberry">
+      <clipPath id="berry-clip-38"><circle cx="18" cy="18" r="14"></circle></clipPath>
+      <circle cx="18" cy="18" r="14" fill="var(--green-500)"></circle>
+      <path clip-path="url(#berry-clip-38)" d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z" fill="var(--paper)" stroke="var(--paper)" stroke-width="2.2" stroke-linejoin="round"></path>
+    </svg>
+</span>
+
+</a>
+  <div class="app-header__right"><span class="tour-badge" title="The tour shows an example week, not your own days."><span class="tour-badge__text">Example week</span></span>
+      <a class="avatar-button avatar-button--ring" data-loop="green" data-controller="dwell" data-dwell-text-value="Loop ran just now" data-action="mouseenter-&gt;dwell#enter mouseleave-&gt;dwell#leave click-&gt;dwell#leave" aria-label="Loop ran just now." href="/profile">
+        <span class="initials initials--28 who-brown" title="Mia Molvik">MM</span>
+
+          <span class="dwell__pop" data-dwell-target="popover" hidden="">
+            <i class="dot" data-loop="green"></i>Loop ran just now
+          </span>
+</a>  </div>
+</div>
+
+        <p class="notice" role="status">Kept. Your questions are cleared for next time.</p>
+
+      <div id="experiment_line">
+      </div>
+      
+<div class="layout">
+  <div class="card" data-print="page">
+    <div class="tabs-wrap" data-print="hide">
+  <div class="tabs-scroll" data-controller="tab-strip">
+    <div class="tabs-inner">
+      <nav class="tabs" aria-label="Sections">
+            <a href="/diary?length=14">Diary</a>
+            <a href="/patterns?length=14">Patterns</a>
+            <a href="/therapy?length=14">Therapy</a>
+            <a aria-current="page">Appointments</a>
+            <a href="/reports?length=14">Reports</a>
+      </nav>
+    </div>
+  </div>
+  <span class="tabs-fade" aria-hidden="true"></span>
+  
+</div>
+
+    <div class="card__body view-rise stack stack-8" data-controller="slide" data-slide-watch-value=".ask-row">
+      <div class="stack stack-4" id="questions">
+  <div class="row">
+    <span class="page-title">What I want to ask</span>
+    <span class="spacer"></span>
+  </div>
+
+  <form class="row field-row questions__add" data-controller="refocus" data-action="submit-&gt;refocus#submitted" action="/questions?length=14" accept-charset="UTF-8" method="post">
+    <span class="ask-field">
+      <input type="text" name="question[text]" id="question_text" class="input input--ask" placeholder=" " autocomplete="off" aria-label="A new question" data-refocus-target="field" data-tour="ask-input">
+      <span class="ask-field__hint ask-field__hint--long" aria-hidden="true">Something you keep meaning to ask your nurse or doctor</span>
+      <span class="ask-field__hint ask-field__hint--short" aria-hidden="true">Something to ask</span>
+    </span>
+    <input type="submit" name="commit" value="Add" class="pill pill--quiet" data-disable-with="Add" data-tour="ask-add">
+</form></div>
+
+      <div class="stack stack-4" id="what-they-told-me">
+  <span class="page-title">What they told me</span>
+
+  <form class="stack stack-3 keep-form" action="/appointments?length=14" accept-charset="UTF-8" method="post">
+    <input type="hidden" name="length" id="length" value="14">
+    <input type="hidden" name="start" id="start">
+    <textarea name="agreed_text" id="agreed_text" class="textarea textarea--filled keep-form__note" placeholder="What did they change, and what do you want to remember they said?" autocomplete="off" aria-label="What they told me" data-tour="said-input"></textarea>
+
+    <div class="row row-wrap keep-form__actions">
+      <input type="submit" value="Keep this visit" id="keep-visit" class="pill pill--keep" data-disable-with="Keep this visit" data-tour="keep">
+
+      <button name="test" type="submit" value="1" id="test-what-they-said" class="keep-form__test" formnovalidate="formnovalidate" data-tour="test">Test what they told me</button>
+    </div>
+</form>
+</div>
+
+        <div class="stack stack-4" id="last-time">
+  <div class="section-rule ">
+  <span>Last time</span><span aria-hidden="true"></span>
+</div>
+
+  <div class="last-time" data-controller="disclosure confirm-twice" data-disclosure-fold-value="true" data-disclosure-open-label-value="See what I noted" data-disclosure-close-label-value="Hide">
+    <div class="last-time__head">
+      <span class="meta">Saved 19 Aug 2026</span>
+      <span class="spacer"></span>
+      <span class="last-time__ask" data-confirm-twice-target="label"></span>
+      <button type="button" class="link-button" data-action="disclosure#toggle" data-disclosure-target="toggle" aria-expanded="false" aria-controls="last-time-panel">See what I noted</button>
+      <form class="ask-row__form" method="post" action="/appointments/4?length=14"><input type="hidden" name="_method" value="delete"><button class="last-time__remove x-button" data-confirm-twice-target="button" data-action="confirm-twice#guard" aria-label="Delete this visit" type="submit"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</button></form>
+    </div>
+
+    <div class="last-time__panel" id="last-time-panel" data-disclosure-target="panel" hidden="">
+        <div class="stack stack-2">
+          <span class="meta">What they told me</span>
+          <div class="visit-note visit-note--compact">
+              <p data-tour="kept-said">Try dinner an hour earlier, and watch the 4 am lows.</p>
+          </div>
+        </div>
+
+        <div class="stack stack-2">
+          <span class="meta">What I asked</span>
+            <div class="ask-again">
+              <span class="ask-again__bullet" aria-hidden="true">•</span>
+              <span class="ask-again__text" data-tour="kept-question">Why the lows at 4 am?</span>
+              <span class="spacer"></span>
+                <form class="ask-row__form" method="post" action="/questions?length=14"><button class="link-button" type="submit">Ask again</button><input type="hidden" name="last_open" value="1"><input type="hidden" name="question[text]" value="Why the lows at 4 am?"></form>
+            </div>
+        </div>
+
+      <a class="link-button" href="/appointments/4?length=14">See the whole visit, with the numbers I brought</a>
+    </div>
+  </div>
+</div>
+
+        <div class="stack stack-4">
+  <div class="section-rule ">
+  <span>Archive</span><span aria-hidden="true"></span>
+</div>
+
+  <div class="stack stack-2">
+      <div class="archive-row" data-controller="confirm-twice" data-tour="archive-row">
+        <a class="archive-row__open" href="/appointments/3?length=14">
+          <span class="archive-row__date">15 Jul 2026</span>
+          <span class="archive-row__period">17 Apr – 15 Jul</span>
+          <span class="archive-row__tir">73% in range</span>
+          <span class="archive-row__ask" data-confirm-twice-target="label"></span>
+</a>        <form class="ask-row__form" method="post" action="/appointments/3?length=14"><input type="hidden" name="_method" value="delete"><button class="archive-row__remove x-button" data-confirm-twice-target="button" data-action="confirm-twice#guard" aria-label="Delete this visit" type="submit"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</button></form>
+      </div>
+      <div class="archive-row" data-controller="confirm-twice" data-tour="archive-row">
+        <a class="archive-row__open" href="/appointments/2?length=14">
+          <span class="archive-row__date">24 Jun 2026</span>
+          <span class="archive-row__period">27 Mar – 24 Jun</span>
+          <span class="archive-row__tir">74% in range</span>
+          <span class="archive-row__ask" data-confirm-twice-target="label"></span>
+</a>        <form class="ask-row__form" method="post" action="/appointments/2?length=14"><input type="hidden" name="_method" value="delete"><button class="archive-row__remove x-button" data-confirm-twice-target="button" data-action="confirm-twice#guard" aria-label="Delete this visit" type="submit"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</button></form>
+      </div>
+      <div class="archive-row" data-controller="confirm-twice" data-tour="archive-row">
+        <a class="archive-row__open" href="/appointments/1?length=14">
+          <span class="archive-row__date">3 Jun 2026</span>
+          <span class="archive-row__period">6 Mar – 3 Jun</span>
+          <span class="archive-row__tir">75% in range</span>
+          <span class="archive-row__ask" data-confirm-twice-target="label"></span>
+</a>        <form class="ask-row__form" method="post" action="/appointments/1?length=14"><input type="hidden" name="_method" value="delete"><button class="archive-row__remove x-button" data-confirm-twice-target="button" data-action="confirm-twice#guard" aria-label="Delete this visit" type="submit"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</button></form>
+      </div>
+  </div>
+</div>
+
+    </div>
+  </div>
+
+  <div class="rail" data-print="hide">
+  <div class="rail-tile rail-tile--tir" data-controller="collapse" data-action="click-&gt;collapse#toggle">
+    <div class="rail-tile__head">
+      <button type="button" class="rail-tile__toggle" aria-expanded="false" data-collapse-target="toggle">
+        Time in range
+        <span class="rail-tile__caret" aria-hidden="true">
+          <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+            <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </span>
+      </button>
+    </div>
+
+    <div class="rail-tile__panels" data-collapse-target="panels">
+      <div class="rail-tile__body rail-tile__body--collapsed" data-collapse-target="collapsed">
+        <div class="rail-tile__big">
+          <b>74</b><span>% in target</span>
+          
+        </div>
+        <span class="bar bar--10">
+  <svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" role="img" aria-label="Time in each range">
+        <rect x="0.0" y="0" width="0.0" height="10" fill="color-mix(in oklab, var(--coral-500) 82%, #3B2A22)"></rect>
+        <rect x="0.0" y="0" width="0.136" height="10" fill="color-mix(in oklab, var(--coral-500) 62%, var(--paper))"></rect>
+        <rect x="0.136" y="0" width="74.24" height="10" fill="var(--green-500)"></rect>
+        <rect x="74.376" y="0" width="20.114" height="10" fill="var(--violet-300)"></rect>
+        <rect x="94.49" y="0" width="5.51" height="10" fill="var(--violet-500)"></rect>
+  </svg>
+</span>
+
+      </div>
+
+      <div class="rail-tile__body rail-tile__body--expanded" data-collapse-target="expanded" hidden="">
+          <div class="tir-row">
+            <span class="tir-row__range">&gt; 13.9</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+    <line x1="0" x2="6.0" y1="5.0" y2="5.0" stroke="var(--violet-500)" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"></line>
+</svg>
+</span>
+            <span class="tir-row__pct tir--vhigh">6</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+          <div class="tir-row">
+            <span class="tir-row__range">10.0–13.9</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+    <line x1="0" x2="20.0" y1="5.0" y2="5.0" stroke="var(--violet-300)" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"></line>
+</svg>
+</span>
+            <span class="tir-row__pct tir--high">20</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+          <div class="tir-row">
+            <span class="tir-row__range">3.9–10.0</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+    <line x1="0" x2="74.0" y1="5.0" y2="5.0" stroke="var(--green-500)" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"></line>
+</svg>
+</span>
+            <span class="tir-row__pct tir--target">74</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+          <div class="tir-row">
+            <span class="tir-row__range">3.0–3.9</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+</svg>
+</span>
+            <span class="tir-row__pct tir--low">0</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+          <div class="tir-row">
+            <span class="tir-row__range">&lt; 3.0</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+</svg>
+</span>
+            <span class="tir-row__pct tir--vlow">0</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+        <span class="meta">mmol/L · target 3.9–10.0</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="rail-tile">
+    <span class="rail-tile__label">Average glucose</span>
+    <span class="rail-tile__value">
+      <span class="rail-tile__number rail-tile__number--green">8.7</span>
+      <span class="rail-tile__unit">mmol/L</span>
+      
+    </span>
+  </div>
+
+  <div class="rail-tile rail-tile--insulin">
+    <div class="rail-tile__head">
+      <span class="rail-tile__label">Average insulin</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number">59.8</span>
+        <span class="rail-tile__unit">U</span>
+        
+      </span>
+    </div>
+    <span class="bar bar--8">
+  <svg class="bar-svg" viewBox="0 0 100 8" preserveAspectRatio="none" height="8" width="100%" role="img" aria-label="Basal against bolus">
+        <rect x="0.0" y="0" width="55.714" height="8" fill="var(--blue-400)"></rect>
+        <rect x="55.714" y="0" width="44.286" height="8" fill="var(--blue-500)"></rect>
+  </svg>
+</span>
+
+    <div class="legend">
+      <span><i class="legend--basal"></i>Basal 33.3 U</span>
+      <span><i class="legend--bolus"></i>Bolus 26.5 U</span>
+    </div>
+  </div>
+
+    <div class="rail-tile">
+      <span class="rail-tile__label">Average carbs</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number rail-tile__number--carb">179</span>
+        <span class="rail-tile__unit">g</span>
+      </span>
+    </div>
+
+    <div class="rail-tile">
+      <span class="rail-tile__label">Time in automated</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number rail-tile__number--blue">76</span>
+        <span class="rail-tile__unit">%</span>
+        
+      </span>
+    </div>
+
+  <div class="rail-tile">
+    <span class="rail-tile__label" title="How much your glucose swings">Variability</span>
+    <span class="rail-tile__value">
+      <span class="rail-tile__number rail-tile__number--green">
+        30</span>
+      <span class="rail-tile__unit">%</span>
+      
+    </span>
+  </div>
+
+  <div class="rail-tile rail-tile--column">
+    <div class="rail-tile__head">
+      <span class="rail-tile__label">Sensor wear</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number ">
+          95</span>
+        <span class="rail-tile__unit">%</span>
+        
+      </span>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<dialog class="dialog" data-controller="dialog" data-action="click-&gt;dialog#backdrop">
+  <div class="dialog__wrap">
+    <turbo-frame class="dialog__panel" tabindex="-1" autofocus="autofocus" id="period-dialog">
+      <div class="dialog__head">
+        <span>Which period?</span>
+        <a class="dialog__close" data-turbo-frame="_top" aria-label="Close" href="/appointment?length=14"><svg width="12" height="12" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="0.98" stroke-linecap="round"></path>
+</svg>
+</a>
+      </div>
+
+      <div class="dialog__body">
+        <div class="row">
+            <a class="chip" aria-pressed="true" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">2 weeks</a>
+            <a class="chip" aria-pressed="false" href="/appointment?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">1 month</a>
+            <a class="chip" aria-pressed="false" href="/appointment?cal=2026-08&amp;draft_length=90&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">3 months</a>
+        </div>
+
+        <span class="meta">Tap the first day of the period you want to see</span>
+
+        <div class="row">
+          <div class="menu" data-controller="popover">
+            <button type="button" class="menu__button" data-action="popover#toggle" aria-expanded="false">August<i aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.2 6 8 10.8 12.8 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</i></button>
+            <div class="menu__list" data-popover-target="panel" hidden="">
+                <a aria-current="false" href="/appointment?cal=2026-01&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  January<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/appointment?cal=2026-02&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  February<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/appointment?cal=2026-03&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  March<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/appointment?cal=2026-04&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  April<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/appointment?cal=2026-05&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  May<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/appointment?cal=2026-06&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  June<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/appointment?cal=2026-07&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  July<i aria-hidden="true"></i>
+</a>                <a aria-current="true" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  August<i aria-hidden="true">✓</i>
+</a>                <a aria-current="false" href="/appointment?cal=2026-09&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  September<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/appointment?cal=2026-10&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  October<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/appointment?cal=2026-11&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  November<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/appointment?cal=2026-12&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  December<i aria-hidden="true"></i>
+</a>            </div>
+          </div>
+
+          <div class="menu" data-controller="popover">
+            <button type="button" class="menu__button" data-action="popover#toggle" aria-expanded="false">2026<i aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.2 6 8 10.8 12.8 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</i></button>
+            <div class="menu__list" data-popover-target="panel" hidden="">
+                <a aria-current="true" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  2026<i aria-hidden="true">✓</i>
+</a>                <a aria-current="false" href="/appointment?cal=2025-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  2025<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/appointment?cal=2024-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  2024<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/appointment?cal=2023-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  2023<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/appointment?cal=2022-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  2022<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/appointment?cal=2021-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  2021<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/appointment?cal=2020-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">
+                  2020<i aria-hidden="true"></i>
+</a>            </div>
+          </div>
+
+          <span class="spacer"></span>
+          <a class="month-step" aria-label="Earlier month" href="/appointment?cal=2026-07&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.2 5.2 8l4.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</a>
+          <a class="month-step" aria-label="Later month" href="/appointment?cal=2026-09&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.2 10.8 8 6 12.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</a>
+        </div>
+
+        <div class="mini-calendar" data-controller="range-preview" data-range-preview-span-value="14" data-action="pointerover-&gt;range-preview#preview
+                          pointerleave-&gt;range-preview#clear">
+            <span class="mini-calendar__head">Mo</span>
+            <span class="mini-calendar__head">Tu</span>
+            <span class="mini-calendar__head">We</span>
+            <span class="mini-calendar__head">Th</span>
+            <span class="mini-calendar__head">Fr</span>
+            <span class="mini-calendar__head">Sa</span>
+            <span class="mini-calendar__head">Su</span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <a class="" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-01&amp;length=14&amp;period=1">1</a>
+              <a class="" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-02&amp;length=14&amp;period=1">2</a>
+              <a class="" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-03&amp;length=14&amp;period=1">3</a>
+              <a class="" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-04&amp;length=14&amp;period=1">4</a>
+              <a class="" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-05&amp;length=14&amp;period=1">5</a>
+              <a class="is-edge" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;period=1">6</a>
+              <a class="in-draft" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-07&amp;length=14&amp;period=1">7</a>
+              <a class="in-draft" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-08&amp;length=14&amp;period=1">8</a>
+              <a class="in-draft" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-09&amp;length=14&amp;period=1">9</a>
+              <a class="in-draft" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-10&amp;length=14&amp;period=1">10</a>
+              <a class="in-draft" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-11&amp;length=14&amp;period=1">11</a>
+              <a class="in-draft" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-12&amp;length=14&amp;period=1">12</a>
+              <a class="in-draft" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-13&amp;length=14&amp;period=1">13</a>
+              <a class="in-draft" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-14&amp;length=14&amp;period=1">14</a>
+              <a class="in-draft" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-15&amp;length=14&amp;period=1">15</a>
+              <a class="in-draft" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-16&amp;length=14&amp;period=1">16</a>
+              <a class="in-draft" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-17&amp;length=14&amp;period=1">17</a>
+              <a class="in-draft" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-18&amp;length=14&amp;period=1">18</a>
+              <a class="is-today is-edge" href="/appointment?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-19&amp;length=14&amp;period=1">19</a>
+              <button type="button" class="" disabled="">20</button>
+              <button type="button" class="" disabled="">21</button>
+              <button type="button" class="" disabled="">22</button>
+              <button type="button" class="" disabled="">23</button>
+              <button type="button" class="" disabled="">24</button>
+              <button type="button" class="" disabled="">25</button>
+              <button type="button" class="" disabled="">26</button>
+              <button type="button" class="" disabled="">27</button>
+              <button type="button" class="" disabled="">28</button>
+              <button type="button" class="" disabled="">29</button>
+              <button type="button" class="" disabled="">30</button>
+              <button type="button" class="" disabled="">31</button>
+        </div>
+      </div>
+
+      <div class="dialog__foot">
+        <div class="stack">
+          <span class="dialog__preview">Last 2 weeks</span>
+          <span class="meta">up to today</span>
+        </div>
+        <div class="row">
+          <a class="pill" data-turbo-frame="_top" href="/appointment?length=14">Cancel</a>
+          <a class="pill pill--primary pill--sm" data-turbo-frame="_top" href="/appointment?length=14">Save</a>
+        </div>
+      </div>
+</turbo-frame>  </div>
+</dialog>
+
+      <div class="footer-mark" data-print="hide"><span class="berry-mark" title="Diaberry">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" role="img" aria-label="Diaberry">
+      <clipPath id="berry-clip-34"><circle cx="18" cy="18" r="14"></circle></clipPath>
+      <circle cx="18" cy="18" r="14" fill="var(--green-500)"></circle>
+      <path clip-path="url(#berry-clip-34)" d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z" fill="var(--paper)" stroke="var(--paper)" stroke-width="2.2" stroke-linejoin="round"></path>
+    </svg>
+</span>
+</div>
+
+    <template data-tour-template="questions-added"><div class="stack stack-4" id="questions">
+  <div class="row">
+    <span class="page-title">What I want to ask</span>
+    <span class="spacer"></span>
+      <span class="meta">1 still to ask</span>
+  </div>
+
+    <div class="stack stack-2">
+      <div id="question-1" class="ask-row">
+        <form class="ask-row__form" method="post" action="/questions/1?length=14"><input type="hidden" name="_method" value="patch"><button class="ask-row__check" aria-label="Mark as asked" type="submit" data-tour="ask-check">
+          <span aria-hidden="true"></span>
+</button><input type="hidden" name="question[done]" value="true"></form>
+        <div class="ask-row__text" data-controller="inline-edit">
+          <span data-inline-edit-target="label" data-action="click-&gt;inline-edit#start" tabindex="0">__TOUR_TEXT__</span>
+          <form class="ask-row__edit is-hidden" data-inline-edit-target="form editor" action="/questions/1?length=14" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+            <input class="input input--inline" data-inline-edit-target="field" data-action="keydown-&gt;inline-edit#key blur-&gt;inline-edit#commit" type="text" value="__TOUR_TEXT__" name="question[text]" id="question_text">
+</form>        </div>
+
+        <form class="ask-row__form" method="post" action="/questions/1?length=14"><input type="hidden" name="_method" value="delete"><button class="ask-row__remove x-button" aria-label="Remove this question" type="submit"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</button></form>
+      </div>
+
+      <span class="questions__export">You'll find these in your clinic report too.</span>
+    </div>
+
+  <form class="row field-row questions__add" data-controller="refocus" data-action="submit-&gt;refocus#submitted" action="/questions?length=14" accept-charset="UTF-8" method="post">
+    <span class="ask-field">
+      <input type="text" name="question[text]" id="question_text" class="input input--ask" placeholder=" " autocomplete="off" aria-label="A new question" data-refocus-target="field" data-tour="ask-input">
+      <span class="ask-field__hint ask-field__hint--long" aria-hidden="true">Something you keep meaning to ask your nurse or doctor</span>
+      <span class="ask-field__hint ask-field__hint--short" aria-hidden="true">Something to ask</span>
+    </span>
+    <input type="submit" name="commit" value="Add" class="pill pill--quiet" data-disable-with="Add" data-tour="ask-add">
+</form></div></template><template data-tour-template="questions-asked"><div class="stack stack-4" id="questions">
+  <div class="row">
+    <span class="page-title">What I want to ask</span>
+    <span class="spacer"></span>
+  </div>
+
+    <div class="stack stack-2">
+      <div id="question-1" class="ask-row ask-row--done">
+        <form class="ask-row__form" method="post" action="/questions/1?length=14"><input type="hidden" name="_method" value="patch"><button class="ask-row__check" aria-label="Mark as still to ask" type="submit" data-tour="ask-check">
+          <span aria-hidden="true">✓</span>
+</button><input type="hidden" name="question[done]" value="false"></form>
+        <div class="ask-row__text" data-controller="inline-edit">
+          <span data-inline-edit-target="label" data-action="click-&gt;inline-edit#start" tabindex="0">__TOUR_TEXT__</span>
+          <form class="ask-row__edit is-hidden" data-inline-edit-target="form editor" action="/questions/1?length=14" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+            <input class="input input--inline" data-inline-edit-target="field" data-action="keydown-&gt;inline-edit#key blur-&gt;inline-edit#commit" type="text" value="__TOUR_TEXT__" name="question[text]" id="question_text">
+</form>        </div>
+
+        <form class="ask-row__form" method="post" action="/questions/1?length=14"><input type="hidden" name="_method" value="delete"><button class="ask-row__remove x-button" aria-label="Remove this question" type="submit"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</button></form>
+      </div>
+
+      <span class="questions__export">You'll find these in your clinic report too.</span>
+    </div>
+
+  <form class="row field-row questions__add" data-controller="refocus" data-action="submit-&gt;refocus#submitted" action="/questions?length=14" accept-charset="UTF-8" method="post">
+    <span class="ask-field">
+      <input type="text" name="question[text]" id="question_text" class="input input--ask" placeholder=" " autocomplete="off" aria-label="A new question" data-refocus-target="field" data-tour="ask-input">
+      <span class="ask-field__hint ask-field__hint--long" aria-hidden="true">Something you keep meaning to ask your nurse or doctor</span>
+      <span class="ask-field__hint ask-field__hint--short" aria-hidden="true">Something to ask</span>
+    </span>
+    <input type="submit" name="commit" value="Add" class="pill pill--quiet" data-disable-with="Add" data-tour="ask-add">
+</form></div></template></div>

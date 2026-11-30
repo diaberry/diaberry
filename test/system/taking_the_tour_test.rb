@@ -461,7 +461,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
       assert_text "You can start today, no readings needed."
     end
     assert_text "Your turn. Feel free to play around or go on.", wait: 60
-    assert_button "Finish" # the last step there is so far
+    assert_button "Next: Appointments"
     assert_no_selector ".tour-cursor.is-on"
 
     in_the_stage do
@@ -564,6 +564,126 @@ class TakingTheTourTest < ApplicationSystemTestCase
     look "play4-yours"
   end
 
+  test "the fifth step plays on the appointment desk: a question, ticked off, kept with what was said, and nothing is sent" do
+    requests = []
+    watching = ActiveSupport::Notifications.subscribe("process_action.action_controller") { |*, payload| requests << payload[:method] }
+    watched = [ Tag, DayTag, Question, Experiment, Appointment, Report, Share, Therapy::Sheet, Therapy::Setting, Therapy::Change ]
+    before = watched.map(&:count)
+
+    begin_the_fifth_step
+
+    within(".tour-step", visible: true) do
+      assert_text "5 of 7"
+      assert_text "Appointments"
+      assert_text "Go to your visit prepared."
+    end
+    assert_text "Your turn. Feel free to play around or go on.", wait: 60
+    assert_button "Finish" # the last step there is so far
+    assert_no_selector ".tour-cursor.is-on"
+
+    in_the_stage do
+      assert_equal "/tour/screens/appointments_kept", page.evaluate_script("window.location.pathname")
+      assert_selector ".last-time .meta", text: /Saved 19 Aug 2026/
+      assert_selector ".archive-row", count: 3
+    end
+
+    assert_equal [ "GET" ], requests.uniq, "the example asked the server for screens and for nothing else"
+    assert_equal before, watched.map(&:count)
+  ensure
+    ActiveSupport::Notifications.unsubscribe(watching) if watching
+  end
+
+  test "the fifth step's labels go with what is on the screen" do
+    begin_the_fifth_step(quickly: false)
+
+    assert_selector ".tour-cap.is-on", text: "Thought of a question?", wait: 12
+    in_the_stage { assert_field "question[text]", with: "Why the lows at 4 am?", wait: 20 }
+
+    assert_selector ".tour-cap.is-on", text: "It waits here until your visit.", wait: 12
+    in_the_stage do
+      assert_selector "#questions .ask-row:not(.ask-row--done) .ask-row__text", text: "Why the lows at 4 am?", wait: 8
+      assert_selector "#questions .meta", text: "1 still to ask"
+    end
+
+    assert_selector ".tour-cap.is-on", text: "Tick it off once you have asked it.", wait: 12
+    in_the_stage do
+      assert_selector "#questions .ask-row.ask-row--done", wait: 8
+      assert_no_selector "#questions .meta", text: "still to ask"
+    end
+
+    assert_selector ".tour-cap.is-on", text: "Afterwards, note what your care team said.", wait: 12
+    in_the_stage { assert_field "agreed_text", with: "Try dinner an hour earlier, and watch the 4 am lows.", wait: 20 }
+    look "appointments-typed"
+
+    assert_selector ".tour-cap.is-on", text: "You can also turn their advice into an experiment.", wait: 12
+    assert_selector ".tour-cap.is-on", text: "Keep the visit, so everything is saved together.", wait: 12
+    in_the_stage do
+      assert_selector ".last-time .meta", text: /Saved 19 Aug 2026/, wait: 8
+      assert_equal "/tour/screens/appointments_kept", page.evaluate_script("window.location.pathname")
+    end
+    assert_selector ".tour-cap.is-on", text: "Every past visit stays here, so you can look back any time.", wait: 20
+    look "appointments-kept"
+  end
+
+  test "on the desk the screen is yours: a question, a tick, and a visit kept with your own words" do
+    begin_the_fifth_step
+    assert_text "Your turn.", wait: 60
+
+    show_in_the_stage("appointments")
+    in_the_stage do
+      # Nothing to add until something is written.
+      find("[data-tour=ask-add]", match: :first).click
+      assert_no_selector "#questions .ask-row"
+
+      fill_in "question[text]", with: "Is my breakfast ratio right?"
+      find("[data-tour=ask-add]", match: :first).click
+      assert_selector "#questions .ask-row .ask-row__text", text: "Is my breakfast ratio right?", wait: 5
+
+      # The example's list holds the one question.
+      fill_in "question[text]", with: "And my basal?"
+      find("[data-tour=ask-add]", match: :first).click
+      assert_no_selector "#questions .ask-row__text", text: "And my basal?"
+    end
+    assert_selector ".tour-aside", text: "This one isn’t part of the example."
+
+    in_the_stage do
+      find("[data-tour=ask-check]").click
+      assert_selector "#questions .ask-row.ask-row--done", wait: 5
+      find("[data-tour=ask-check]").click
+      assert_no_selector "#questions .ask-row--done", wait: 5
+
+      # Kept with nothing said, it is not.
+      find("[data-tour=keep]").click
+      assert_equal "/tour/screens/appointments", page.evaluate_script("window.location.pathname")
+
+      find("[data-tour=said-input]").set("Move the sensor.\nLook again in May.")
+      find("[data-tour=keep]").click
+      assert_selector ".last-time .meta", text: /Saved 19 Aug 2026/, wait: 8
+      assert_equal "/tour/screens/appointments_kept", page.evaluate_script("window.location.pathname")
+
+      find(".last-time [data-action='disclosure#toggle']").click
+      assert_selector ".visit-note p", count: 2, wait: 5
+      assert_selector "[data-tour=kept-said]", text: "Move the sensor."
+      assert_selector ".visit-note p", text: "Look again in May."
+      assert_selector ".ask-again__text", text: "Is my breakfast ratio right?"
+      assert_no_selector ".visit-note p", text: "Try dinner an hour earlier"
+    end
+  end
+
+  test "looking at the fifth step as it plays" do
+    skip "set LOOK=<dir> to take the pictures" unless ENV["LOOK"]
+
+    begin_the_fifth_step(quickly: false)
+    [ "Thought of a question", "It waits here", "Tick it off", "Afterwards, note", "You can also turn",
+      "Keep the visit", "Every past visit" ].each_with_index do |caption, i|
+      assert_selector ".tour-cap.is-on", text: caption, wait: 30
+      sleep 1.5
+      look "play5-#{i + 1}"
+    end
+    assert_text "Your turn.", wait: 30
+    look "play5-yours"
+  end
+
   test "nothing in the tour writes anything" do
     watched = [ Tag, DayTag, Question, Experiment, Appointment, Report, Share, Therapy::Sheet, Therapy::Setting, Therapy::Change ]
     before = watched.map(&:count)
@@ -585,6 +705,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
       assert_selector "#experiments .experiment__text", text: "Walking after dinner", wait: 5
     end
     click_on "Next: Therapy"
+    assert_text "Your turn.", wait: 40
+    click_on "Next: Appointments"
     assert_text "Your turn.", wait: 40
     click_on "Finish"
     assert_selector ".tour-screen", text: "That’s it."
@@ -635,11 +757,14 @@ class TakingTheTourTest < ApplicationSystemTestCase
     assert_text "Your turn.", wait: 40
     click_on "Next: Therapy"
     assert_text "Your turn.", wait: 40
+    click_on "Next: Appointments"
+    assert_text "Your turn.", wait: 40
     click_on "Finish"
 
     assert_selector ".tour-screen", text: "That’s it."
-    assert_text "Now back to your own Diary."
-    assert_text "Your own data is right where you left it."
+    # The second line fades in 2.1 s after the first.
+    assert_text "Now back to your own Diary.", wait: 8
+    assert_text "Your own data is right where you left it.", wait: 8
     look "done"
     click_on "Back to my Diary"
 
@@ -701,6 +826,15 @@ class TakingTheTourTest < ApplicationSystemTestCase
     slow_down unless quickly
     click_on "Next: Therapy"
     assert_selector ".tour-step", text: "Keep track of what you change."
+  end
+
+  # The fifth step, reached the quick way through the first four.
+  def begin_the_fifth_step(quickly: true)
+    begin_the_fourth_step(quickly: true)
+    assert_text "Your turn.", wait: 60
+    slow_down unless quickly
+    click_on "Next: Appointments"
+    assert_selector ".tour-step", text: "Go to your visit prepared."
   end
 
   # Puts one of the screens in the stage, by the stage's own door (the one the

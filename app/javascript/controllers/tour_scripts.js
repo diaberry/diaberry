@@ -228,5 +228,30 @@ export default {
     a.point(() => stage.find("entry-first"), { fx: 0.3, cap: says.timeline, hold: 3200 })
 
     a.end()
+  },
+
+  // 5. Appointments: a question, ticked off, what the care team said, the visit
+  // kept, and the visits before it.
+  appointments(a, { stage, says }) {
+    const asking = () => stage.find("ask-input")
+    const telling = () => stage.find("said-input")
+    const earlier = () => stage.all("archive-row").at(-1)
+
+    a.wait(300)
+    a.tap(asking, { fx: 0.3, cap: says.ask, hold: 200 })
+    a.type(says.typed_question, (text) => stage.fill(asking(), text))
+    a.tap(() => stage.find("ask-add"), { cap: says.add, hold: 1000 })
+    a.tap(() => stage.find("ask-check"), { cap: says.tick, hold: 1100 })
+
+    a.tap(telling, { fx: 0.3, cap: says.said, hold: 200 })
+    a.type(says.typed_said, (text) => stage.fill(telling(), text))
+    a.point(() => stage.find("test"), { cap: says.test, hold: 2800 })
+
+    // The app answers with the visit kept, and the list empty again.
+    a.tap(() => stage.find("keep"), { cap: says.keep, hold: 1400 })
+    a.scrollTo(earlier, 1300)
+    a.point(earlier, { fx: 0.4, cap: says.archive, hold: 2600 })
+
+    a.end()
   }
 }
