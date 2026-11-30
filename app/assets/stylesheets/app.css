@@ -3494,7 +3494,9 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
    intro, whose two lines arrive one after the other, then shows both. */
 @media (prefers-reduced-motion:reduce){
   .tour-screen__lines{height:auto}
-  .tour-line{position:static;opacity:1}
+  /* Two classes, because the second line is made invisible further down this
+     file and a rule of one class would lose to it: it would never appear. */
+  .tour-screen__lines .tour-line{position:static;opacity:1}
   .tour-screen__lines{display:flex;flex-direction:column;gap:18px}
 }
 

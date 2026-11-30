@@ -82,6 +82,11 @@ for.
 reporting. The only outbound requests Diaberry ever makes are to the Nightscout
 address you gave it.
 
+The first-run tour (Profile → *Restart the tour*) adds nothing to this. It is
+played on saved copies of Diaberry's own screens, over made-up days, in a frame
+that the browser is told may not send a form or make a request. Nothing you do in
+it is saved, and the one thing it keeps is that it is over.
+
 Two links in Profile → About lead out, to the docs and to the issue form on
 GitHub. Diaberry never requests them: your browser does, only if you click one,
 in a new tab, and it does not tell the other site where your server is (the

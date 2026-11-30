@@ -927,9 +927,10 @@ class TakingTheTourTest < ApplicationSystemTestCase
 
       # Everything else on Profile changes a setting or an account, and is refused.
       find("#sharing .share-row__remove", match: :first).click
-      assert_no_selector ".share-row__confirm:not([hidden])"
     end
+    # The line says so for a moment only, so it is asked for before anything else.
     assert_selector ".tour-aside", text: "This one isn’t part of the example."
+    in_the_stage { assert_no_selector ".share-row__confirm:not([hidden])" }
   end
 
   test "looking at the seventh step as it plays" do
@@ -944,6 +945,58 @@ class TakingTheTourTest < ApplicationSystemTestCase
     end
     assert_text "Your turn.", wait: 40
     look "play7-yours"
+  end
+
+  test "with Reduced Motion the intro shows both lines at once, the closing lines too, and the cursor jumps instead of gliding" do
+    page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [ { name: "prefers-reduced-motion", value: "reduce" } ])
+
+    click_on "Let’s start"
+    assert_selector ".tour-screen", text: "To show you around, we’ll use an example week.", visible: true
+    assert_selector ".tour-screen", text: "Your data stays where it is.", visible: true, wait: 1
+    assert_selector ".tour-frame", visible: true, wait: 8
+    assert_selector ".tour-step", text: "Your days, at a glance."
+
+    assert_equal "0s", page.evaluate_script("getComputedStyle(document.querySelector('.tour-cursor')).transitionDuration")
+    # The closing screen is not on yet; its two lines, when it is, are both there.
+    %w[first second].each do |which|
+      assert_equal "1", page.evaluate_script("getComputedStyle(document.querySelector('[data-tour-target=done] .tour-line--#{which}')).opacity")
+      assert_equal "static", page.evaluate_script("getComputedStyle(document.querySelector('[data-tour-target=done] .tour-line--#{which}')).position")
+    end
+    assert_equal "none", page.evaluate_script("getComputedStyle(document.querySelector('[data-tour-target=done] .tour-screen__button')).animationName")
+
+    quicken
+    assert_text "Your turn.", wait: 40
+  ensure
+    # The browser outlives the test, and so does what it was told to emulate: every
+    # animation test after this one would find nothing moving.
+    page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [ { name: "prefers-reduced-motion", value: "no-preference" } ])
+  end
+
+  test "the keyboard works in the stage: Enter presses, Escape closes the period box and the share panel, and focus lands where it should" do
+    begin_the_first_step(quickly: true)
+    assert_text "Your turn.", wait: 20
+
+    in_the_stage do
+      find("[data-tour=period]").send_keys(:enter)
+      assert_selector "dialog.dialog[open]", wait: 5
+      find("dialog.dialog[open]").send_keys(:escape)
+      assert_no_selector "dialog.dialog[open]", wait: 5
+    end
+
+    show_in_the_stage("profile")
+    in_the_stage do
+      find("[data-tour=add-person]").send_keys(:enter)
+      assert_selector ".share-composer", wait: 5
+      assert_equal "share-name", page.evaluate_script("document.activeElement.id"), "the form takes focus, so typing goes in it"
+
+      page.send_keys("Kim")
+      page.send_keys(:enter)
+      assert_selector "dialog[open] .share-panel__title", text: "Send Kim an invite", wait: 5
+
+      find("dialog[open] .share-panel").send_keys(:escape)
+      assert_no_selector "dialog[open]", wait: 5
+      assert_selector "#sharing .share-row__name", text: "Kim"
+    end
   end
 
   test "nothing in the tour writes anything" do
@@ -1043,6 +1096,12 @@ class TakingTheTourTest < ApplicationSystemTestCase
     assert_no_selector "#tour"
     assert_no_selector ".tour-screen", visible: true
     assert_not @user.reload.tour_finished_at.nil?
+
+    # The corner is the install banner's again (or the time zone card's, which
+    # this browser's clock may call for first; the banner waits behind it).
+    visit patterns_path
+    assert_no_selector ".tour-card", visible: true
+    assert_selector ".install-banner", visible: true
   end
 
   test "a refresh in the middle puts the popup back, and the tour was never marked" do

@@ -39,8 +39,9 @@ module Tour
     class << self
       def total = ALL.size
 
-      # The steps that have a saved screen to play on. Every step, once all of
-      # them are built; until then the tour ends where the screens do.
+      # The steps that have a saved screen to play on: all seven, and a step added
+      # here before its screen is drawn is left out until it has one, so that the
+      # tour never ends on a step with nothing to show.
       def available = ALL.select { Screens::NAMES.include?(it.screen) }
     end
   end

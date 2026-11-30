@@ -313,6 +313,13 @@ wizard is made for a keyboard: a phone that opens your setup link is asked to
 use a computer instead, and the same link works there. When you are done,
 Diaberry shows you how to put itself on your phone.
 
+After setup, on a computer, a small card in the corner offers a short tour. It
+plays on an example week, not on your own numbers: a cursor walks through the
+Diary, a single day, Patterns, Therapy, Appointments, Reports and Sharing, and
+you can try each screen yourself. Nothing you do in it is saved or sent, and the
+only thing Diaberry keeps is that the tour is over. Skip it any time; Profile →
+*Restart the tour* brings it back.
+
 Diaberry has **no passwords**. The only credential is a passkey, created during
 setup and stored on your device. **Register a second one** (Profile → My
 passkeys → Add a passkey): if your passkeys do not sync, it is the only way back

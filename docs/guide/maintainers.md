@@ -33,6 +33,7 @@ database. It is how the copy gets read over real numbers.
 bin/rails test                  # unit and integration
 bin/rails test:system           # real browser, real WebAuthn ceremonies
 PERF=1 bin/rails test test/performance   # five years of data: render and export budgets
+TOUR=write bin/rails test test/tour      # remake the first-run tour's saved screens
 bin/rubocop && bin/brakeman
 ```
 
@@ -51,6 +52,13 @@ deploy.
 
 `SPEC.md` is the app's specification: schema, glucose math, security model,
 per-screen behavior. Code comments cite it by section (`SPEC §4.1`).
+
+The first-run tour plays on saved copies of the app's own screens
+(`app/views/tour/screens/`, §8.13), made by a test over a fixed example week and
+never edited by hand. When you change a screen the tour shows (the Diary, a
+single day, Patterns, Therapy, Appointments, Reports, Profile's sharing), the
+suite fails with the one command that remakes them; run it, read what moved
+and commit it with the change.
 
 ### Releasing
 
