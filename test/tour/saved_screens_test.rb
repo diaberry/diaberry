@@ -1,10 +1,10 @@
 require "test_helper"
-require_relative "example_week"
+require_relative "example_data"
 require_relative "screen_maker"
 
 # The tour's screens are copies of real ones, kept in the repo and handed over
 # like files (SPEC §8.13). This is what keeps them true: it draws every screen
-# again over the example week, in every set, and fails when a copy no longer
+# again over the example data, in every set, and fails when a copy no longer
 # says what the screen says.
 #
 #   TOUR=write bin/rails test test/tour
@@ -128,15 +128,15 @@ class SavedScreensTest < ActionDispatch::IntegrationTest
   private
 
   # One signed-in session, one world, every set. Everything is drawn with the
-  # clock stopped (ExampleWeek::NOW), so that no word on a screen, from
+  # clock stopped (ExampleData::NOW), so that no word on a screen, from
   # "Yesterday" to "Loop ran just now", depends on when this ran.
   def draw_every_screen
     drawn = {}
-    travel_to ExampleWeek::NOW do
-      week = ExampleWeek.new.build
-      sign_in_as(week.user)
+    travel_to ExampleData::NOW do
+      data = ExampleData.new.build
+      sign_in_as(data.user)
       Glucose::Units::ALL.product(Clock::ALL).each do |units, clock|
-        week.show_in(units: units, clock: clock)
+        data.show_in(units: units, clock: clock)
         set = "#{units}_#{clock}"
         maker = ScreenMaker.new(integration_session)
         Tour::Screens::NAMES.each { |name| drawn[[ set, name ]] = maker.make(name, PATHS.fetch(name)) }

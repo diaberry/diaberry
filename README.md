@@ -314,7 +314,7 @@ use a computer instead, and the same link works there. When you are done,
 Diaberry shows you how to put itself on your phone.
 
 After setup, on a computer, a small card in the corner offers a short tour. It
-plays on an example week, not on your own numbers: a cursor walks through the
+plays on example data, not on your own numbers: a cursor walks through the
 Diary, a single day, Patterns, Therapy, Appointments, Reports and Sharing, and
 you can try each screen yourself. Nothing you do in it is saved or sent, and the
 only thing Diaberry keeps is that the tour is over. Skip it any time; Profile →

@@ -3632,7 +3632,7 @@ html.is-touring{overflow:hidden}
 /* The berry goes nowhere either, but it is the app's mark and stays as it is. */
 .tour-stage .app-header__mark{pointer-events:none}
 
-/* The "Example week" label the copy carries in its header, beside the avatar
+/* The "Example data" label the copy carries in its header, beside the avatar
    (the generator puts it there, test/tour/screen_maker.rb). Built like the
    period pill it faces across the header: the same border, the same paddings
    and the same type, so it is the same height and sits on the same line as the

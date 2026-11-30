@@ -23,15 +23,15 @@ en:
     skipped: "No problem. The tour is in Profile if you ever want it."
     restart: "Restart the tour"
     # The label over the example screens, and what hovering it says.
-    example: "Example week"
-    example_hint: "The tour shows an example week, not your own days."
+    example: "Example data"
+    example_hint: "The tour shows example data, not your own."
     # What the frame is called to someone who cannot see it.
     stage: "An example screen"
     # Said when something in the example is pressed that the example does not do.
     not_in_example: "This one isn’t part of the example."
     intro:
-      label: "An example week"
-      first: "To show you around, we’ll use an example week."
+      label: "Example data"
+      first: "To show you around, we’ll use example data."
       second: "Your data stays where it is."
     done:
       label: "Back to your Diary"

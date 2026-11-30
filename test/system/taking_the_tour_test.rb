@@ -19,7 +19,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
   test "it opens with two lines, one at a time, while the first screen loads behind them" do
     click_on "Let’s start"
 
-    assert_selector ".tour-screen", text: "To show you around, we’ll use an example week.", visible: true
+    assert_selector ".tour-screen", text: "To show you around, we’ll use example data.", visible: true
     assert_no_selector ".tour-card", visible: true
     assert_no_selector ".tour-frame", visible: true
     assert_selector ".tour-screen", text: "Your data stays where it is.", wait: 6
@@ -42,7 +42,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
     in_the_stage do
       assert_selector ".day-cell[data-day]:not(.day-cell--filler)", minimum: 14
       assert_selector ".day-cell[data-day='2026-08-19']"
-      assert_selector ".tour-badge", text: "Example week"
+      assert_selector ".tour-badge", text: "Example data"
     end
     assert_selector ".tour-shield", visible: true, wait: 0
     look "step-locked"
@@ -51,7 +51,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
     assert page.evaluate_script("document.querySelector('.shell').inert")
   end
 
-  test "the Example week label is the period pill's height and on the avatar's line" do
+  test "the Example data label is the period pill's height and on the avatar's line" do
     begin_the_first_step
 
     in_the_stage do
@@ -951,7 +951,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
     page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [ { name: "prefers-reduced-motion", value: "reduce" } ])
 
     click_on "Let’s start"
-    assert_selector ".tour-screen", text: "To show you around, we’ll use an example week.", visible: true
+    assert_selector ".tour-screen", text: "To show you around, we’ll use example data.", visible: true
     assert_selector ".tour-screen", text: "Your data stays where it is.", visible: true, wait: 1
     assert_selector ".tour-frame", visible: true, wait: 8
     assert_selector ".tour-step", text: "Your days, at a glance."

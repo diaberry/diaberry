@@ -1,6 +1,6 @@
 module Tour
   # The saved screens the tour plays on (SPEC §8.13): copies of what the real
-  # screens draw over an example week, kept in `app/views/tour/screens/` and
+  # screens draw over example data, kept in `app/views/tour/screens/` and
   # handed over like files. The app never draws one; a test does, and fails when
   # a screen has changed since (`test/tour/`).
   #
@@ -90,7 +90,7 @@ module Tour
       "back" => ".day__back"
     }.freeze
 
-    # The first of the claims Patterns makes over the example week, the one the
+    # The first of the claims Patterns makes over the example data, the one the
     # example opens. A rule that stops being first fails the staleness test.
     PATTERN_OPENED = "toughest_weekday"
 

@@ -1,6 +1,6 @@
 require "rake"
 
-# The one week every saved tour screen is a picture of (SPEC §8.13).
+# The example data every saved tour screen is a picture of (SPEC §8.13).
 #
 # It is built here, in test code, and never in `app/`: the synthetic days come
 # from the dev seed, and the line in SPEC §14 that keeps synthetic data out of
@@ -8,12 +8,12 @@ require "rake"
 # screens are fixtures that this class lets a test remake; the app only reads
 # them.
 #
-# The week is fixed. The clock is stopped at midday on 19 August 2026 in Oslo, the
+# The data is fixed. The clock is stopped at midday on 19 August 2026 in Oslo, the
 # account lives there, and the seed's own days are pinned by checksum
 # (SPEC §12), so what is drawn is the same on every machine and on every run. A
 # screen that comes out different from the one in the repo is a screen that
-# changed, not a week that moved on.
-class ExampleWeek
+# changed, not data that moved on.
+class ExampleData
   NOW = Time.utc(2026, 8, 19, 10)
   ZONE = "Europe/Oslo"
 

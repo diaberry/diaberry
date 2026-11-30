@@ -1,6 +1,6 @@
 require "nokogiri"
 
-# Draws one real screen over the example week and turns it into what the tour
+# Draws one real screen over the example data and turns it into what the tour
 # keeps of it (SPEC §8.13): the inside of the page's shell, with a `data-tour`
 # name on whatever the cursor will need, and nothing that moves or asks the
 # server for anything.

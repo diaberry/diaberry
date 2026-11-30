@@ -20,13 +20,13 @@ or a phone asking for the desktop site; those get the wizard as it is.
 ## The tour
 
 Once setup is done, and only on a computer, a small card in the corner offers a
-short tour, once. It plays on an example week, not on your own numbers: a cursor
+short tour, once. It plays on example data, not on your own numbers: a cursor
 walks through the Diary, a single day, Patterns, Therapy, Appointments, Reports
 and Sharing, and you can try each screen yourself. Nothing you do in it is saved
 or sent, and the only thing Diaberry keeps is that the tour is over. Skip it any
 time; Profile → *Restart the tour* brings it back.
 
-The example week is a set of saved copies of Diaberry's own screens, filled with
+The example is a set of saved copies of Diaberry's own screens, filled with
 made-up days, so the tour needs no data of yours. Your own server hands the
 screens over like files and the tour sends nothing back; every address and code
 it shows is invented. A phone is never offered the tour, and neither is an

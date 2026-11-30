@@ -54,7 +54,7 @@ deploy.
 per-screen behavior. Code comments cite it by section (`SPEC §4.1`).
 
 The first-run tour plays on saved copies of the app's own screens
-(`app/views/tour/screens/`, §8.13), made by a test over a fixed example week and
+(`app/views/tour/screens/`, §8.13), made by a test over fixed example data and
 never edited by hand. When you change a screen the tour shows (the Diary, a
 single day, Patterns, Therapy, Appointments, Reports, Profile's sharing), the
 suite fails with the one command that remakes them; run it, read what moved
