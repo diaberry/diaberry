@@ -698,7 +698,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
       assert_text "A report for your clinic, in one click."
     end
     assert_text "Your turn. Feel free to play around or go on.", wait: 60
-    assert_button "Finish" # the last step there is so far
+    assert_button "Next: Sharing"
     assert_no_selector ".tour-cursor.is-on"
 
     in_the_stage do
@@ -806,6 +806,146 @@ class TakingTheTourTest < ApplicationSystemTestCase
     look "play6-yours"
   end
 
+  test "the seventh step plays on Profile: a person and a device are added, their links made, and nothing is sent" do
+    requests = []
+    watching = ActiveSupport::Notifications.subscribe("process_action.action_controller") { |*, payload| requests << payload[:method] }
+    watched = [ Tag, DayTag, Question, Experiment, Appointment, Report, Share, RevealLink, Therapy::Sheet, Therapy::Setting, Therapy::Change ]
+    before = watched.map(&:count)
+
+    begin_the_seventh_step
+
+    within(".tour-step", visible: true) do
+      assert_text "7 of 7"
+      assert_text "Sharing"
+      assert_text "Share with the people who worry."
+    end
+    assert_text "Your turn. Feel free to play around or go on.", wait: 90
+    assert_button "Finish"
+    assert_no_selector ".tour-cursor.is-on"
+
+    in_the_stage do
+      assert_equal "/tour/screens/profile", page.evaluate_script("window.location.pathname")
+      assert_selector "#sharing .share-row", count: 4
+      assert_selector "#sharing .share-row__name", text: "Anna"
+      assert_selector "#sharing .share-row__name", text: "Bedroom tablet"
+      assert_selector "#sharing .icon-tile--34[title='A tablet']"
+      assert_no_selector "dialog[open]", wait: 3
+      assert_selector ".sharing__add a", text: "Add a person"
+    end
+
+    assert_equal [ "GET" ], requests.uniq, "the example asked the server for screens and for nothing else"
+    assert_equal before, watched.map(&:count)
+  ensure
+    ActiveSupport::Notifications.unsubscribe(watching) if watching
+  end
+
+  test "the seventh step's labels go with what is on the screen" do
+    begin_the_seventh_step(quickly: false)
+
+    assert_selector ".tour-cap.is-on", text: "Someone worries about you? Add them by name.", wait: 15
+    assert_selector ".tour-cap.is-on", text: "Just a name, so you know whose link is whose.", wait: 15
+    in_the_stage { assert_selector "#sharing .share-composer__title", text: "Add a person", wait: 8 }
+
+    assert_selector ".tour-cap.is-on", text: "Make a private link, just for them.", wait: 20
+    in_the_stage { assert_field "share[name]", with: "Anna", wait: 20 }
+
+    assert_selector ".tour-cap.is-on", text: "Copy it and send it.", wait: 20
+    in_the_stage do
+      assert_selector "dialog[open] .share-panel__title", text: "Send Anna an invite", wait: 8
+      assert_selector "#sharing .share-row__name", text: "Anna"
+    end
+    look "sharing-invite"
+
+    assert_selector ".tour-cap.is-on", text: "Or add a device, like a kitchen display.", wait: 25
+    in_the_stage { assert_no_selector "dialog[open]", wait: 5 }
+    assert_selector ".tour-cap.is-on", text: "A tablet, a watch, a spare phone", wait: 15
+    in_the_stage { assert_selector "#sharing .share-composer__title", text: "Add a device", wait: 8 }
+    assert_selector ".tour-cap.is-on", text: "Give it a name you will recognise.", wait: 15
+    assert_selector ".tour-cap.is-on", text: "Then make its link.", wait: 20
+    in_the_stage { assert_field "share[name]", with: "Bedroom tablet", wait: 20 }
+
+    assert_selector ".tour-cap.is-on", text: "Copy the address into the device…", wait: 20
+    in_the_stage do
+      assert_selector "dialog[open] .share-panel__title", text: "Set up Bedroom tablet", wait: 8
+      assert_selector ".share-field__value", text: "diaberry.example.com/b/"
+    end
+    look "sharing-device"
+
+    assert_selector ".tour-cap.is-on", text: "…or set it up from another device.", wait: 15
+    assert_selector ".tour-cap.is-on", text: "Point its camera at this code.", wait: 15
+    in_the_stage { assert_selector "dialog[open] svg.share-qr", wait: 8 }
+    look "sharing-qr"
+  end
+
+  test "on Profile the screen is yours: people and devices are added, Copy copies nowhere, and every other control is refused" do
+    begin_the_seventh_step
+    assert_text "Your turn.", wait: 90
+
+    show_in_the_stage("profile")
+    in_the_stage do
+      find("[data-tour=add-person]").click
+      assert_selector ".share-composer__title", text: "Add a person", wait: 5
+      find(".share-composer [data-tour=share-cancel]").click
+      assert_no_selector ".share-composer"
+      assert_selector ".sharing__add a", text: "Add a person"
+
+      find("[data-tour=add-person]").click
+      fill_in "share[name]", with: "Sofia Berg"
+      find("[data-tour=make-link]").click
+      assert_selector "dialog[open] .share-panel__title", text: "Send Sofia Berg an invite", wait: 5
+      assert_selector "#sharing .share-row .initials", text: "SB"
+      assert_selector "#sharing .share-row__name", text: "Sofia Berg"
+
+      # Copy says it copied, to a clipboard that is not the person's.
+      assert_equal "undefined", page.evaluate_script("typeof navigator.clipboard.readText")
+      find("dialog [data-tour=copy]").click
+      assert_selector "dialog [data-tour=copy] [data-copy-target=label]", text: "Copied", wait: 5
+      find("dialog [data-tour=share-close]").click
+      assert_no_selector "dialog[open]", wait: 5
+
+      find("[data-tour=add-device]").click
+      find(".icon-tile[title=Watch]").click
+      fill_in "share[name]", with: "My watch"
+      find("[data-tour=make-link]").click
+      assert_selector "dialog[open] .share-panel__title", text: "Set up My watch", wait: 5
+      assert_selector "#sharing .icon-tile--34[title='A watch']"
+      find("dialog [data-tour=setup-open]").click
+      assert_selector "dialog svg.share-qr", wait: 5
+      find("dialog [data-tour=share-close]").click
+
+      # A device is waiting, then a person: the newest first among what is waiting.
+      names = all("#sharing .share-row__name").map(&:text)
+      assert_equal [ "Mum", "Kitchen display" ], names.first(2)
+      assert_equal [ "My watch", "Sofia Berg" ], names.last(2)
+    end
+
+    # A name written with nothing in it makes nothing, as the app's button does.
+    in_the_stage do
+      find("[data-tour=add-person]").click
+      assert find("[data-tour=make-link]", visible: :all).disabled?
+      find(".share-composer [data-tour=share-cancel]").click
+
+      # Everything else on Profile changes a setting or an account, and is refused.
+      find("#sharing .share-row__remove", match: :first).click
+      assert_no_selector ".share-row__confirm:not([hidden])"
+    end
+    assert_selector ".tour-aside", text: "This one isn’t part of the example."
+  end
+
+  test "looking at the seventh step as it plays" do
+    skip "set LOOK=<dir> to take the pictures" unless ENV["LOOK"]
+
+    begin_the_seventh_step(quickly: false)
+    [ "Someone worries", "Just a name", "Make a private link", "Copy it and send", "Or add a device", "A tablet, a watch",
+      "Give it a name", "Then make its link", "Copy the address", "or set it up", "Point its camera" ].each_with_index do |caption, i|
+      assert_selector ".tour-cap.is-on", text: caption, wait: 40
+      sleep 1.5
+      look "play7-#{i + 1}"
+    end
+    assert_text "Your turn.", wait: 40
+    look "play7-yours"
+  end
+
   test "nothing in the tour writes anything" do
     watched = [ Tag, DayTag, Question, Experiment, Appointment, Report, Share, Therapy::Sheet, Therapy::Setting, Therapy::Change ]
     before = watched.map(&:count)
@@ -831,6 +971,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
     click_on "Next: Appointments"
     assert_text "Your turn.", wait: 40
     click_on "Next: Reports"
+    assert_text "Your turn.", wait: 40
+    click_on "Next: Sharing"
     assert_text "Your turn.", wait: 40
     click_on "Finish"
     assert_selector ".tour-screen", text: "That’s it."
@@ -884,6 +1026,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
     click_on "Next: Appointments"
     assert_text "Your turn.", wait: 40
     click_on "Next: Reports"
+    assert_text "Your turn.", wait: 40
+    click_on "Next: Sharing"
     assert_text "Your turn.", wait: 40
     click_on "Finish"
 
@@ -970,6 +1114,15 @@ class TakingTheTourTest < ApplicationSystemTestCase
     slow_down unless quickly
     click_on "Next: Reports"
     assert_selector ".tour-step", text: "A report for your clinic, in one click."
+  end
+
+  # The seventh step, reached the quick way through the first six.
+  def begin_the_seventh_step(quickly: true)
+    begin_the_sixth_step(quickly: true)
+    assert_text "Your turn.", wait: 60
+    slow_down unless quickly
+    click_on "Next: Sharing"
+    assert_selector ".tour-step", text: "Share with the people who worry."
   end
 
   # Puts one of the screens in the stage, by the stage's own door (the one the

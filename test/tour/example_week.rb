@@ -35,6 +35,7 @@ class ExampleWeek
     keep_two_experiments
     keep_three_visits
     keep_three_reports
+    connect_the_kitchen_display
     self
   end
 
@@ -128,6 +129,13 @@ class ExampleWeek
         created_at: day.in_time_zone(ZONE).change(hour: 9), updated_at: day.in_time_zone(ZONE).change(hour: 9)
       )
     end
+  end
+
+  # The seed's Mum has been reading for twelve days and its Kitchen display has
+  # not connected yet. The example's two are both watching, as the design has them.
+  def connect_the_kitchen_display
+    display = Share.all.find { it.name == "Kitchen display" }
+    display.update_columns(first_fetched_at: 9.days.ago, last_fetched_at: 3.minutes.ago)
   end
 
   # The design's week: stress on the three roughest days of the fortnight and

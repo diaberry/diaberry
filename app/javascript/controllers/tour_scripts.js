@@ -280,5 +280,34 @@ export default {
     a.point(newest, { fx: 0.4, cap: says.kept, hold: 2600 })
 
     a.end()
+  },
+
+  // 7. Sharing: add a person, make their link, copy it; then add a device and set
+  // it up from its address or a QR code.
+  sharing(a, { stage, says }) {
+    const name = () => stage.find("share-name")
+    const closePanel = () => a.tap(() => stage.find("share-close"), { cap: "", hold: 500 })
+
+    a.wait(300)
+    a.tap(() => stage.find("add-person"), { cap: says.person, hold: 900 })
+    a.tap(name, { fx: 0.3, cap: says.name, hold: 200 })
+    a.type(says.typed_person, (text) => stage.fill(name(), text))
+    a.tap(() => stage.find("make-link"), { cap: says.link, hold: 1300 })
+    a.tap(() => stage.find("copy"), { cap: says.copy, hold: 1300, clear: "dialog" })
+    closePanel()
+    a.wait(800)
+
+    a.tap(() => stage.find("add-device"), { cap: says.device, hold: 900 })
+    a.tap(() => stage.find("tile-tablet"), { cap: says.tablet, hold: 900 })
+    a.tap(name, { fx: 0.3, cap: says.device_name, hold: 200 })
+    a.type(says.typed_device, (text) => stage.fill(name(), text))
+    a.tap(() => stage.find("make-link"), { cap: says.device_link, hold: 1300 })
+    a.tap(() => stage.find("copy"), { cap: says.device_copy, hold: 1100, clear: "dialog" })
+    a.tap(() => stage.find("setup-open"), { cap: says.setup, hold: 900, clear: "dialog" })
+    a.point(() => stage.find("qr-code"), { fx: 0.9, fy: 0.5, cap: says.qr, hold: 2400, clear: "dialog" })
+    closePanel()
+    a.wait(1000)
+
+    a.end()
   }
 }

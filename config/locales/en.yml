@@ -166,6 +166,22 @@ en:
         name: "Sharing"
         title: "Share with the people who worry."
         text: "Invite your mum or your partner with a private link, or connect a device like a kitchen display. They see your glucose, never your notes, and you can switch it off any time."
+        # `typed_person` and `typed_device` are what the cursor writes, and what the
+        # rows and panels say: the test that draws the templates uses these strings.
+        say:
+          person: "Someone worries about you? Add them by name."
+          name: "Just a name, so you know whose link is whose."
+          typed_person: "Anna"
+          link: "Make a private link, just for them."
+          copy: "Copy it and send it. They will see your glucose, never your notes."
+          device: "Or add a device, like a kitchen display."
+          tablet: "A tablet, a watch, a spare phone: anything that takes a Nightscout address."
+          device_name: "Give it a name you will recognise."
+          typed_device: "Bedroom tablet"
+          device_link: "Then make its link."
+          device_copy: "Copy the address into the device…"
+          setup: "…or set it up from another device."
+          qr: "Point its camera at this code. No typing needed."
 
   # Every sentence the Patterns tab says lives here, under `patterns.*`, and
   # nowhere else (SPEC §9). A copy-laws test reads this subtree for the

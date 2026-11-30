@@ -93,7 +93,16 @@ const PRESSES = {
   // Save as PDF and Print are the browser's print dialog, which has no place in
   // a frame of saved screens.
   pdf: (stage, button) => stage.refused(button),
-  print: (stage, button) => stage.refused(button)
+  print: (stage, button) => stage.refused(button),
+
+  // Sharing: a person or a device is added, its link made, its panel closed, and
+  // the panel set up from another device.
+  "add-person": (stage) => compose(stage, "person"),
+  "add-device": (stage) => compose(stage, "device"),
+  "share-cancel": (stage) => cancelCompose(stage),
+  "make-link": (stage, button) => makeLink(stage, button),
+  "share-close": (stage) => closePanel(stage),
+  "setup-open": (stage, button) => showSetup(stage, button)
 }
 
 // A change saved on Therapy. The app's answer is the page with the entry already
@@ -189,11 +198,102 @@ async function keepVisit(stage) {
   }
 }
 
+// ---- sharing -----------------------------------------------------------------------------
+
+// The two buttons that add, held while the form that takes their place is there,
+// so that Cancel (and Make a link) can put them back.
+const buttons = new WeakMap()
+
+const shareSection = (stage) => stage.document.querySelector("#sharing .sharing")
+
+// "Add a person" and "Add a device": the app answers with the section and the form
+// where the buttons were.
+function compose(stage, kind) {
+  const adding = stage.document.querySelector(".sharing__add")
+  const form = stage.copy(`share-composer-${kind}`)?.firstElementChild
+  if (!adding || !form) return stage.refused(adding)
+
+  buttons.set(stage.document, adding)
+  adding.replaceWith(form)
+  form.querySelector("[data-tour~=share-name]")?.focus()
+}
+
+function cancelCompose(stage) {
+  const form = stage.document.querySelector(".share-composer")
+  const adding = buttons.get(stage.document)
+  if (form && adding) form.replaceWith(adding)
+}
+
+// "Make a link": the app answers with the new row in the list, the form gone and
+// the panel that hands the link over open on top. The row and the panel are the
+// copy's own, with the name written in; a person's avatar is drawn as the form's
+// preview drew it, which is the app's own twenty lines for it. A photo is not
+// made into a row, because the row would say what the form did not.
+function makeLink(stage, button) {
+  const form = button.closest(".share-composer")
+  const field = form?.querySelector("#share-name")
+  const adding = buttons.get(stage.document)
+  const section = shareSection(stage)
+  if (!form || !field || !adding || !section) return stage.refused(button)
+
+  const name = field.value.trim()
+  if (!name) return field.focus()
+  if (form.querySelector("input[type=file]")?.files.length) return stage.refused(button)
+
+  const device = form.querySelector(".share-composer__icons")
+  const icon = form.querySelector("input[name='share[icon]']:checked")?.value
+  const row = stage.copy(device ? `share-row-${icon}` : "share-row-person", { TEXT: name })?.firstElementChild
+  const panel = stage.copy(device ? "share-device" : "share-invite", { TEXT: name })?.firstElementChild
+  if (!row || !panel) return stage.refused(button)
+
+  if (!device) {
+    const preview = form.querySelector("[data-share-composer-target=preview]")
+    const avatar = row.querySelector(".initials")
+    if (preview && avatar) {
+      avatar.textContent = preview.textContent
+      avatar.className = avatar.className.replace(/\bwho-\S+/, "")
+      preview.classList.forEach((tone) => tone.startsWith("who-") && avatar.classList.add(tone))
+    }
+  }
+
+  // Working connections come first, then what still has to be set up, newest
+  // first among those.
+  const rows = [ ...section.querySelectorAll(".share-row") ]
+  const waiting = rows.find((one) => one.querySelector(".dot--waiting"))
+  if (waiting) waiting.before(row)
+  else if (rows.length) rows.at(-1).after(row)
+  else section.querySelector(".stack-2")?.append(row)
+
+  form.replaceWith(adding)
+  section.append(panel)
+}
+
+// The ✕ on the panel (and Escape, and a click beside it, which use it): the
+// section as it is without the panel.
+function closePanel(stage) {
+  const panel = stage.document.querySelector("dialog.dialog--share")
+  if (!panel) return
+
+  panel.close()
+  panel.remove()
+}
+
+// "Set it up from another device": the app answers with the panel showing the
+// code in place of the address and the password.
+function showSetup(stage, button) {
+  const frame = stage.document.getElementById("share_setup")
+  const code = stage.copy("share-setup-qr", { TEXT: stage.document.querySelector(".share-panel__title")?.textContent ?? "" })
+  if (!frame || !code) return stage.refused(button)
+
+  frame.replaceChildren(code)
+}
+
 // What the page answers by itself, with the copy's own front end: a press on one
 // of these is let through to it, and only the link behind it is held back.
 // "Try an experiment" opens the card it already holds, a run's row unfolds the
-// panel it already holds, Cancel folds the card away again.
-const ALONE = new Set([ "try", "exp-row", "exp-cancel" ])
+// panel it already holds, Cancel folds the card away again. Copy copies to a
+// clipboard the stage has stood in for.
+const ALONE = new Set([ "try", "exp-row", "exp-cancel", "copy" ])
 
 // A run, started on the example. It starts the run the card offers and nothing
 // else, so a card whose choices have been changed is one the example does not
@@ -248,6 +348,14 @@ function pressed(stage, event) {
   // The page answers these itself; what it must not do is follow the link.
   if (names.some((name) => ALONE.has(name))) {
     event.preventDefault()
+    return
+  }
+
+  // On Profile only what a step marks answers: anything else there changes a
+  // setting, an account or a device, which an example does not.
+  if (stage.name === "profile" && target.closest?.("button, input[type=submit], summary")) {
+    stop(event)
+    stage.refused(target)
     return
   }
 

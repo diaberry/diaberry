@@ -30,6 +30,7 @@ class ScreenMaker
     raise "#{path} has no shell to keep" if shell.nil?
 
     LEFT_OUT.each { |selector| shell.css(selector).each(&:remove) }
+    leave_out_of_profile(shell) if name == "profile"
     fill_lazy_frames(shell)
     label_the_example(shell, name)
     add_templates(shell, name)
@@ -114,6 +115,7 @@ class ScreenMaker
         when "experiment-line" then started_run(name).fetch(:line)
         when "questions-added" then question_list(name, asked: false)
         when "questions-asked" then question_list(name, asked: true)
+        when /\Ashare-/ then share_pieces(name).fetch(template) { raise "#{name}: no way to draw the “#{template}” template" }
         else raise "#{name}: no way to draw the “#{template}” template"
         end
 
@@ -201,6 +203,122 @@ class ScreenMaker
     raise MissingHook, "#{name}: the desk draws no list of questions" if list.nil?
 
     list.to_html
+  end
+
+  # Profile as the example shows it: what only a real install can say, and what
+  # could not be tried in an example, is left out (`Tour::Screens::PROFILE_LEFT_OUT`).
+  def leave_out_of_profile(shell)
+    sections = shell.css(".view-rise > *")
+    Tour::Screens::PROFILE_LEFT_OUT.each do |first_words|
+      found = sections.select { it.text.strip.start_with?(first_words) }
+      raise MissingHook, "profile: no section starts “#{first_words}”" if found.empty?
+
+      found.each(&:remove)
+    end
+  end
+
+  # The names the cursor writes, which the templates are drawn with so that what
+  # is typed and what the rows say are one string.
+  SHARED_PERSON = I18n.t("tour.steps.sharing.say.typed_person")
+  SHARED_DEVICE = I18n.t("tour.steps.sharing.say.typed_device")
+
+  # What Sharing hands over, as the app draws it, with the secrets made up: the
+  # addresses and tokens in a copy are for no share that exists, and the origin is
+  # a name reserved for examples. A person and a device of each kind are made
+  # through the app's own requests, what the page answers is read, and the
+  # database is put back, so that no screen is drawn with them. The name written
+  # is left for the example to fill in, and the ids, which only the database knows,
+  # are made a word.
+  def share_pieces(name)
+    @share_pieces ||= begin
+      pieces = {}
+      ActiveRecord::Base.transaction(requires_new: true) do
+        with_example_secrets do
+          pieces.merge!(share_composers(name), share_people(name), share_devices(name))
+        end
+        raise ActiveRecord::Rollback
+      end
+      pieces
+    end
+  end
+
+  def with_example_secrets
+    count = 0
+    origin = ENV["APP_ORIGIN"]
+    real = Beacon::Secret.method(:token)
+    ENV["APP_ORIGIN"] = "https://diaberry.example.com"
+    Beacon::Secret.define_singleton_method(:token) { |*| format("example%09d", count += 1) }
+    yield
+  ensure
+    Beacon::Secret.define_singleton_method(:token, real) if real
+    ENV["APP_ORIGIN"] = origin
+  end
+
+  def share_composers(name)
+    Share::KINDS.to_h do |kind|
+      page = share_page("/profile?add=#{kind}", name)
+      composer = page.at_css(".share-composer") or raise MissingHook, "#{name}: no composer for a #{kind}"
+      [ "share-composer-#{kind}", composer.to_html ]
+    end
+  end
+
+  def share_people(name)
+    person = make_share(name: SHARED_PERSON, kind: "person")
+    page = share_page("/profile?panel=#{person.id}", name)
+
+    {
+      "share-row-person" => share_template(share_row(page, person), person, SHARED_PERSON),
+      "share-invite" => share_template(page.at_css("dialog.dialog--share"), person, SHARED_PERSON)
+    }
+  end
+
+  # One row for each kind of device, because the row wears its icon; the panel
+  # and what it shows when it is set up from another device are the tablet's.
+  def share_devices(name)
+    Share::ICONS.each_with_object({}) do |icon, pieces|
+      device = make_share(name: SHARED_DEVICE, kind: "device", icon: icon)
+      page = share_page("/profile?panel=#{device.id}", name)
+      pieces["share-row-#{icon}"] = share_template(share_row(page, device), device, SHARED_DEVICE)
+      next unless icon == "tablet"
+
+      pieces["share-device"] = share_template(page.at_css("dialog.dialog--share"), device, SHARED_DEVICE)
+
+      @session.post "/shares/#{device.id}/setup_link"
+      @session.follow_redirect!
+      frame = Nokogiri::HTML5(@session.response.body).at_css("turbo-frame#share_setup")
+      raise MissingHook, "#{name}: a device set up from another device draws no frame" if frame.nil?
+
+      pieces["share-setup-qr"] = share_template(frame, device, SHARED_DEVICE, inner: true)
+    end
+  end
+
+  # The row of this share and no other: its own address is the one thing that is
+  # not the same on every row (the devices are all called the same thing).
+  def share_row(page, share)
+    page.css(".share-row").find { it.at_css(%(a[href="/profile?panel=#{share.id}"])) }
+  end
+
+  def make_share(**attributes)
+    @session.post "/shares", params: { share: attributes }
+    raise "a share could not be made: #{@session.response.status}" unless @session.response.redirect?
+
+    Share.order(:id).last
+  end
+
+  def share_page(path, name)
+    @session.get path
+    raise "#{path} answered #{@session.response.status}" unless @session.response.successful?
+
+    Nokogiri::HTML5(@session.response.body)
+  end
+
+  def share_template(node, share, written, inner: false)
+    raise MissingHook, "a share has nothing to copy for #{written}" if node.nil?
+
+    (inner ? node.inner_html : node.to_html)
+      .gsub(written, "__TOUR_TEXT__")
+      .gsub("/shares/#{share.id}", "/shares/new")
+      .gsub("panel=#{share.id}", "panel=new")
   end
 
   def mark_hooks(shell, name)

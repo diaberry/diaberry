@@ -1,0 +1,900 @@
+<div class="shell " data-print="shell">
+      <div class="app-header" data-print="hide">
+  <div class="app-header__left">
+        <a class="period__pill period__pill--back" href="/">
+  <span class="period__step" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.2 5.2 8l4.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</span>
+  <span class="period__label">Back to your data</span>
+</a>
+
+  </div>
+
+  <a class="app-header__mark" title="Your diary" href="/">
+    <span class="berry-mark" title="Diaberry">
+    <svg width="38" height="38" viewBox="0 0 36 36" fill="none" role="img" aria-label="Diaberry">
+      <clipPath id="berry-clip-38"><circle cx="18" cy="18" r="14"></circle></clipPath>
+      <circle cx="18" cy="18" r="14" fill="var(--green-500)"></circle>
+      <path clip-path="url(#berry-clip-38)" d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z" fill="var(--paper)" stroke="var(--paper)" stroke-width="2.2" stroke-linejoin="round"></path>
+    </svg>
+</span>
+
+</a>
+  <div class="app-header__right"><span class="tour-badge" title="The tour shows an example week, not your own days."><span class="tour-badge__text">Example week</span></span>
+      <a class="avatar-button avatar-button--ring" data-turbo-action="replace" data-loop="green" data-controller="dwell" data-dwell-text-value="Loop ran just now" data-action="mouseenter-&gt;dwell#enter mouseleave-&gt;dwell#leave click-&gt;dwell#leave" aria-current="page" aria-label="Loop ran just now." href="/profile">
+        <span class="initials initials--28 who-brown" title="Mia Molvik">MM</span>
+
+          <span class="dwell__pop" data-dwell-target="popover" hidden="">
+            <i class="dot" data-loop="green"></i>Loop ran just now
+          </span>
+</a>  </div>
+</div>
+
+      <div id="experiment_line">
+      </div>
+      
+<div class="layout layout--full">
+  <div class="card" data-controller="save-failure" data-save-failure-unreachable-value="Could not reach Diaberry, so that was not saved. Check your connection and try again." data-save-failure-broken-value="Diaberry ran into a problem, so that may not have been saved. Try again in a moment." data-save-failure-report-url-value="https://github.com/diaberry/diaberry/issues/new?screen=Profile&amp;template=bug_report.yml&amp;version=Dev+version+3.0.3" data-save-failure-report-label-value="Report a problem" data-action="turbo:submit-start-&gt;save-failure#clear
+                    turbo:fetch-request-error-&gt;save-failure#unreachable
+                    turbo:before-fetch-response-&gt;save-failure#answered">
+    <div class="view-rise stack stack-8">
+      
+      <div class="stack stack-4">
+  <div class="row row-wrap profile__who">
+    <div class="avatar-field">
+        <form data-controller="auto-submit" enctype="multipart/form-data" action="/profile" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+          <label class="avatar-field__label" title="Add photo">
+            <span class="initials initials--72 who-brown" title="Mia Molvik">MM</span>
+
+            <span class="avatar-field__overlay">Add photo</span>
+            <input accept="image/*" class="visually-hidden" data-action="change-&gt;auto-submit#submit" type="file" name="user[avatar]" id="user_avatar">
+          </label>
+</form>      <span class="avatar-field__hint">Add photo</span>
+    </div>
+
+    <div class="stack stack-2 profile__identity">
+      <form class="profile__name" data-controller="inline-edit" data-inline-edit-target="form" action="/profile" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+        <span class="page-title" data-inline-edit-target="label" data-action="click-&gt;inline-edit#start" tabindex="0">Mia Molvik</span>
+        <span class="is-hidden" data-inline-edit-target="editor">
+          <input class="input input--inline" data-inline-edit-target="field" data-action="keydown-&gt;inline-edit#key blur-&gt;inline-edit#commit" type="text" value="Mia Molvik" name="user[name]" id="user_name">
+        </span>
+</form>
+      <div class="row row-wrap">
+        <div class="chip-editor" data-controller="popover">
+  <button type="button" class="chip chip--quiet" data-action="popover#toggle" aria-expanded="false">
+    25 years old
+  </button>
+
+  <div class="popover popover--left" data-popover-target="panel" hidden="">
+    <span class="popover__title">When were you born?</span>
+    <form class="stack stack-3" action="/profile" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+      <div class="row">
+        <input type="text" name="user[dob_day]" id="user_dob_day" value="14" class="input input--num" placeholder="DD" inputmode="numeric" maxlength="2" aria-label="Day">
+        <input type="text" name="user[dob_month]" id="user_dob_month" value="3" class="input input--num" placeholder="MM" inputmode="numeric" maxlength="2" aria-label="Month">
+        <input type="text" name="user[dob_year]" id="user_dob_year" value="2001" class="input input--year" placeholder="YYYY" inputmode="numeric" maxlength="4" aria-label="Year">
+      </div>
+      <div class="popover__foot">
+        <input type="submit" name="commit" value="Save" class="pill pill--primary pill--sm" data-disable-with="Save">
+      </div>
+</form>  </div>
+</div>
+
+        <div class="chip-editor" data-controller="popover">
+  <button type="button" class="chip chip--quiet" data-action="popover#toggle" aria-expanded="false">
+    diagnosed 12 Aug 2025
+  </button>
+
+  <div class="popover popover--left" data-popover-target="panel" hidden="">
+    <span class="popover__title">When were you diagnosed?</span>
+    <form class="stack stack-3" action="/profile" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+      <div class="row">
+        <input type="text" name="user[dx_day]" id="user_dx_day" value="12" class="input input--num" placeholder="DD" inputmode="numeric" maxlength="2" aria-label="Day">
+        <input type="text" name="user[dx_month]" id="user_dx_month" value="8" class="input input--num" placeholder="MM" inputmode="numeric" maxlength="2" aria-label="Month">
+        <input type="text" name="user[dx_year]" id="user_dx_year" value="2025" class="input input--year" placeholder="YYYY" inputmode="numeric" maxlength="4" aria-label="Year">
+      </div>
+      <div class="popover__foot">
+        <input type="submit" name="commit" value="Save" class="pill pill--primary pill--sm" data-disable-with="Save">
+      </div>
+</form>  </div>
+</div>
+
+          <span class="chip chip--quiet chip--loop" data-loop="green">
+            <i class="dot"></i>Loop ran just now
+          </span>
+        <span class="spacer"></span>
+        <form class="button_to" method="post" action="/session"><input type="hidden" name="_method" value="delete"><button class="pill pill--sm" type="submit">Log out</button></form>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+      <turbo-frame id="sharing" data-tour="sharing">
+<div class="stack stack-4 sharing">
+  <div class="section-rule ">
+  <span>Who's looking out for me</span><span aria-hidden="true"></span>
+</div>
+
+      <div class="stack stack-2">
+        <div class="share-row" data-controller="disclosure">
+  <span class="initials initials--34 who-brown" title="Mum">M</span>
+
+  <div class="share-row__lines">
+    <span class="share-row__name">Mum</span>
+    <span class="row share-row__state">
+      <i class="dot dot--live" aria-hidden="true"></i>
+      <span class="meta">Since 7 Aug 2026</span>
+    </span>
+  </div>
+
+  <span class="spacer"></span>
+
+  <span class="share-row__actions" data-disclosure-target="swap">
+
+      <button type="button" class="share-row__remove x-button" data-disclosure-target="toggle" data-action="disclosure#toggle" aria-expanded="false" aria-label="Turn off Mum"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</button>
+  </span>
+
+    <span class="share-row__confirm" data-disclosure-target="panel" hidden="">
+      Turn this link off?
+      <form class="share-row__form" method="post" action="/shares/1"><input type="hidden" name="_method" value="delete"><button class="pill pill--sm pill--danger" aria-label="Turn off Mum" type="submit">Turn off</button></form>
+      <button type="button" class="link-button" data-action="disclosure#toggle">Cancel</button>
+    </span>
+</div>
+<div class="share-row" data-controller="disclosure">
+  <span class="icon-tile icon-tile--34" title="A display"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+  <rect x="2" y="3.5" width="16" height="10.5" rx="1.6" stroke="currentColor" stroke-width="1.5"></rect>
+  <path d="M7 17h6M10 14v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+</svg>
+</span>
+
+  <div class="share-row__lines">
+    <span class="share-row__name">Kitchen display</span>
+    <span class="row share-row__state">
+      <i class="dot dot--live" aria-hidden="true"></i>
+      <span class="meta">Since 10 Aug 2026</span>
+    </span>
+  </div>
+
+  <span class="spacer"></span>
+
+  <span class="share-row__actions" data-disclosure-target="swap">
+
+      <button type="button" class="share-row__remove x-button" data-disclosure-target="toggle" data-action="disclosure#toggle" aria-expanded="false" aria-label="Turn off Kitchen display"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</button>
+  </span>
+
+    <span class="share-row__confirm" data-disclosure-target="panel" hidden="">
+      Turn this link off?
+      <form class="share-row__form" method="post" action="/shares/2"><input type="hidden" name="_method" value="delete"><button class="pill pill--sm pill--danger" aria-label="Turn off Kitchen display" type="submit">Turn off</button></form>
+      <button type="button" class="link-button" data-action="disclosure#toggle">Cancel</button>
+    </span>
+</div>
+
+      </div>
+
+      <div class="row row-wrap sharing__add sharing__add--after-rows">
+        <a class="pill pill--primary pill--sm" href="/profile?add=person" data-tour="add-person">Add a person</a>
+        <a class="pill pill--sm" href="/profile?add=device" data-tour="add-device">Add a device</a>
+      </div>
+
+</div>
+</turbo-frame>
+      <div class="stack stack-4">
+  <div class="section-rule ">
+  <span>My target range</span><span aria-hidden="true"></span>
+</div>
+
+  <form class="stack stack-4" data-controller="auto-submit" action="/profile" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+    <div class="row row-wrap range-picker">
+      <span>Above</span>
+      <select name="user[low_display]" id="user_low_display" class="menu__button" data-action="change-&gt;auto-submit#submit" aria-label="The bottom of your range"><option value="3.0">3.0 mmol/L</option>
+<option value="3.1">3.1 mmol/L</option>
+<option value="3.2">3.2 mmol/L</option>
+<option value="3.3">3.3 mmol/L</option>
+<option value="3.4">3.4 mmol/L</option>
+<option value="3.5">3.5 mmol/L</option>
+<option value="3.6">3.6 mmol/L</option>
+<option value="3.7">3.7 mmol/L</option>
+<option value="3.8">3.8 mmol/L</option>
+<option selected="selected" value="3.9">3.9 mmol/L</option>
+<option value="4.0">4.0 mmol/L</option>
+<option value="4.1">4.1 mmol/L</option>
+<option value="4.2">4.2 mmol/L</option>
+<option value="4.3">4.3 mmol/L</option>
+<option value="4.4">4.4 mmol/L</option>
+<option value="4.5">4.5 mmol/L</option>
+<option value="4.6">4.6 mmol/L</option>
+<option value="4.7">4.7 mmol/L</option>
+<option value="4.8">4.8 mmol/L</option>
+<option value="4.9">4.9 mmol/L</option>
+<option value="5.0">5.0 mmol/L</option>
+<option value="5.1">5.1 mmol/L</option>
+<option value="5.2">5.2 mmol/L</option>
+<option value="5.3">5.3 mmol/L</option>
+<option value="5.4">5.4 mmol/L</option>
+<option value="5.5">5.5 mmol/L</option>
+<option value="5.6">5.6 mmol/L</option></select>
+      <span>and below</span>
+      <select name="user[high_display]" id="user_high_display" class="menu__button" data-action="change-&gt;auto-submit#submit" aria-label="The top of your range"><option value="7.0">7.0 mmol/L</option>
+<option value="7.1">7.1 mmol/L</option>
+<option value="7.2">7.2 mmol/L</option>
+<option value="7.3">7.3 mmol/L</option>
+<option value="7.4">7.4 mmol/L</option>
+<option value="7.5">7.5 mmol/L</option>
+<option value="7.6">7.6 mmol/L</option>
+<option value="7.7">7.7 mmol/L</option>
+<option value="7.8">7.8 mmol/L</option>
+<option value="7.9">7.9 mmol/L</option>
+<option value="8.0">8.0 mmol/L</option>
+<option value="8.1">8.1 mmol/L</option>
+<option value="8.2">8.2 mmol/L</option>
+<option value="8.3">8.3 mmol/L</option>
+<option value="8.4">8.4 mmol/L</option>
+<option value="8.5">8.5 mmol/L</option>
+<option value="8.6">8.6 mmol/L</option>
+<option value="8.7">8.7 mmol/L</option>
+<option value="8.8">8.8 mmol/L</option>
+<option value="8.9">8.9 mmol/L</option>
+<option value="9.0">9.0 mmol/L</option>
+<option value="9.1">9.1 mmol/L</option>
+<option value="9.2">9.2 mmol/L</option>
+<option value="9.3">9.3 mmol/L</option>
+<option value="9.4">9.4 mmol/L</option>
+<option value="9.5">9.5 mmol/L</option>
+<option value="9.6">9.6 mmol/L</option>
+<option value="9.7">9.7 mmol/L</option>
+<option value="9.8">9.8 mmol/L</option>
+<option value="9.9">9.9 mmol/L</option>
+<option selected="selected" value="10.0">10.0 mmol/L</option>
+<option value="10.1">10.1 mmol/L</option>
+<option value="10.2">10.2 mmol/L</option>
+<option value="10.3">10.3 mmol/L</option>
+<option value="10.4">10.4 mmol/L</option>
+<option value="10.5">10.5 mmol/L</option>
+<option value="10.6">10.6 mmol/L</option>
+<option value="10.7">10.7 mmol/L</option>
+<option value="10.8">10.8 mmol/L</option>
+<option value="10.9">10.9 mmol/L</option>
+<option value="11.0">11.0 mmol/L</option>
+<option value="11.1">11.1 mmol/L</option>
+<option value="11.2">11.2 mmol/L</option>
+<option value="11.3">11.3 mmol/L</option>
+<option value="11.4">11.4 mmol/L</option>
+<option value="11.5">11.5 mmol/L</option>
+<option value="11.6">11.6 mmol/L</option>
+<option value="11.7">11.7 mmol/L</option>
+<option value="11.8">11.8 mmol/L</option>
+<option value="11.9">11.9 mmol/L</option>
+<option value="12.0">12.0 mmol/L</option>
+<option value="12.1">12.1 mmol/L</option>
+<option value="12.2">12.2 mmol/L</option>
+<option value="12.3">12.3 mmol/L</option>
+<option value="12.4">12.4 mmol/L</option>
+<option value="12.5">12.5 mmol/L</option>
+<option value="12.6">12.6 mmol/L</option>
+<option value="12.7">12.7 mmol/L</option>
+<option value="12.8">12.8 mmol/L</option>
+<option value="12.9">12.9 mmol/L</option>
+<option value="13.0">13.0 mmol/L</option>
+<option value="13.1">13.1 mmol/L</option>
+<option value="13.2">13.2 mmol/L</option>
+<option value="13.3">13.3 mmol/L</option>
+<option value="13.4">13.4 mmol/L</option>
+<option value="13.5">13.5 mmol/L</option>
+<option value="13.6">13.6 mmol/L</option>
+<option value="13.7">13.7 mmol/L</option>
+<option value="13.8">13.8 mmol/L</option>
+<option value="13.9">13.9 mmol/L</option></select>
+    </div>
+</form>  
+
+  <div class="range-preview">
+  <svg viewBox="0 0 560 150" role="img" aria-label="A sample day, coloured by your range">
+    <rect x="0" y="6" width="560" height="138" rx="10" fill="var(--tint-cool)"></rect>
+    <rect x="0" y="77.8" width="560" height="54.7" fill="var(--white)"></rect>
+      <circle cx="18.0" cy="116.5" r="3" fill="var(--green-500)"></circle>
+      <circle cx="31.2" cy="116.0" r="3" fill="var(--green-500)"></circle>
+      <circle cx="44.4" cy="112.5" r="3" fill="var(--green-500)"></circle>
+      <circle cx="57.6" cy="113.0" r="3" fill="var(--green-500)"></circle>
+      <circle cx="70.8" cy="112.2" r="3" fill="var(--green-500)"></circle>
+      <circle cx="84.0" cy="113.2" r="3" fill="var(--green-500)"></circle>
+      <circle cx="97.2" cy="112.1" r="3" fill="var(--green-500)"></circle>
+      <circle cx="110.4" cy="107.6" r="3" fill="var(--green-500)"></circle>
+      <circle cx="123.6" cy="100.2" r="3" fill="var(--green-500)"></circle>
+      <circle cx="136.8" cy="88.4" r="3" fill="var(--green-500)"></circle>
+      <circle cx="150.0" cy="76.1" r="3" fill="var(--violet-300)"></circle>
+      <circle cx="163.2" cy="67.8" r="3" fill="var(--violet-300)"></circle>
+      <circle cx="176.4" cy="67.4" r="3" fill="var(--violet-300)"></circle>
+      <circle cx="189.6" cy="71.7" r="3" fill="var(--violet-300)"></circle>
+      <circle cx="202.8" cy="84.1" r="3" fill="var(--green-500)"></circle>
+      <circle cx="216.0" cy="93.6" r="3" fill="var(--green-500)"></circle>
+      <circle cx="229.2" cy="101.5" r="3" fill="var(--green-500)"></circle>
+      <circle cx="242.4" cy="111.9" r="3" fill="var(--green-500)"></circle>
+      <circle cx="255.6" cy="118.4" r="3" fill="var(--green-500)"></circle>
+      <circle cx="268.8" cy="127.8" r="3" fill="var(--green-500)"></circle>
+      <circle cx="282.0" cy="133.3" r="3" fill="color-mix(in oklab, var(--coral-500) 62%, var(--paper))"></circle>
+      <circle cx="295.2" cy="134.0" r="3" fill="color-mix(in oklab, var(--coral-500) 62%, var(--paper))"></circle>
+      <circle cx="308.4" cy="131.0" r="3" fill="var(--green-500)"></circle>
+      <circle cx="321.6" cy="125.7" r="3" fill="var(--green-500)"></circle>
+      <circle cx="334.8" cy="121.0" r="3" fill="var(--green-500)"></circle>
+      <circle cx="348.0" cy="116.2" r="3" fill="var(--green-500)"></circle>
+      <circle cx="361.2" cy="109.6" r="3" fill="var(--green-500)"></circle>
+      <circle cx="374.4" cy="102.2" r="3" fill="var(--green-500)"></circle>
+      <circle cx="387.6" cy="92.7" r="3" fill="var(--green-500)"></circle>
+      <circle cx="400.8" cy="84.3" r="3" fill="var(--green-500)"></circle>
+      <circle cx="414.0" cy="76.6" r="3" fill="var(--violet-300)"></circle>
+      <circle cx="427.2" cy="77.7" r="3" fill="var(--violet-300)"></circle>
+      <circle cx="440.4" cy="84.0" r="3" fill="var(--green-500)"></circle>
+      <circle cx="453.6" cy="89.0" r="3" fill="var(--green-500)"></circle>
+      <circle cx="466.8" cy="100.8" r="3" fill="var(--green-500)"></circle>
+      <circle cx="480.0" cy="108.5" r="3" fill="var(--green-500)"></circle>
+      <circle cx="493.2" cy="116.0" r="3" fill="var(--green-500)"></circle>
+      <circle cx="506.4" cy="123.1" r="3" fill="var(--green-500)"></circle>
+      <circle cx="519.6" cy="122.7" r="3" fill="var(--green-500)"></circle>
+      <circle cx="532.8" cy="123.9" r="3" fill="var(--green-500)"></circle>
+    <text x="10" y="136.5" class="range-preview__tick">3.9</text>
+    <text x="10" y="71.8" class="range-preview__tick">10.0</text>
+  </svg>
+</div>
+
+  <div class="row row-wrap">
+    <form class="button_to" method="post" action="/profile"><input type="hidden" name="_method" value="patch"><button class="link-button" type="submit">Reset to default</button><input type="hidden" name="user[reset_range]" value="1"></form>
+  </div>
+</div>
+
+      <div class="stack stack-4">
+  <div class="section-rule ">
+  <span>My tags</span><span aria-hidden="true"></span>
+</div>
+
+  <div class="row row-wrap">
+      <span class="tag-chip tag-chip--lg" data-controller="confirm-twice">
+        <span data-confirm-twice-target="label">Sick</span>
+        <form class="tag-chip__form" method="post" action="/tags/1"><input type="hidden" name="_method" value="delete"><button class="tag-chip__remove" data-confirm-twice-target="button" data-action="confirm-twice#guard" aria-label="Remove Sick" type="submit"><svg width="9" height="9" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path>
+</svg>
+</button></form>
+      </span>
+      <span class="tag-chip tag-chip--lg" data-controller="confirm-twice">
+        <span data-confirm-twice-target="label">Exercise</span>
+        <form class="tag-chip__form" method="post" action="/tags/2"><input type="hidden" name="_method" value="delete"><button class="tag-chip__remove" data-confirm-twice-target="button" data-action="confirm-twice#guard" aria-label="Remove Exercise" type="submit"><svg width="9" height="9" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path>
+</svg>
+</button></form>
+      </span>
+      <span class="tag-chip tag-chip--lg" data-controller="confirm-twice">
+        <span data-confirm-twice-target="label">Travel</span>
+        <form class="tag-chip__form" method="post" action="/tags/3"><input type="hidden" name="_method" value="delete"><button class="tag-chip__remove" data-confirm-twice-target="button" data-action="confirm-twice#guard" aria-label="Remove Travel" type="submit"><svg width="9" height="9" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path>
+</svg>
+</button></form>
+      </span>
+      <span class="tag-chip tag-chip--lg" data-controller="confirm-twice">
+        <span data-confirm-twice-target="label">Hormones</span>
+        <form class="tag-chip__form" method="post" action="/tags/4"><input type="hidden" name="_method" value="delete"><button class="tag-chip__remove" data-confirm-twice-target="button" data-action="confirm-twice#guard" aria-label="Remove Hormones" type="submit"><svg width="9" height="9" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path>
+</svg>
+</button></form>
+      </span>
+      <span class="tag-chip tag-chip--lg" data-controller="confirm-twice">
+        <span data-confirm-twice-target="label">Stress</span>
+        <form class="tag-chip__form" method="post" action="/tags/5"><input type="hidden" name="_method" value="delete"><button class="tag-chip__remove" data-confirm-twice-target="button" data-action="confirm-twice#guard" aria-label="Remove Stress" type="submit"><svg width="9" height="9" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path>
+</svg>
+</button></form>
+      </span>
+      <span class="tag-chip tag-chip--lg" data-controller="confirm-twice">
+        <span data-confirm-twice-target="label">Alcohol</span>
+        <form class="tag-chip__form" method="post" action="/tags/6"><input type="hidden" name="_method" value="delete"><button class="tag-chip__remove" data-confirm-twice-target="button" data-action="confirm-twice#guard" aria-label="Remove Alcohol" type="submit"><svg width="9" height="9" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path>
+</svg>
+</button></form>
+      </span>
+  </div>
+
+  <form class="row field-row tag-form" action="/tags" accept-charset="UTF-8" method="post">
+    <input class="input" placeholder="Add a tag" maxlength="40" aria-label="New tag" size="40" type="text" name="tag[name]" id="tag_name">
+    <input type="submit" name="commit" value="Add" class="pill" data-disable-with="Add">
+</form>  <span class="meta">Removing a tag takes it off every day it was on.</span>
+</div>
+
+      <div class="stack stack-4">
+  <div class="section-rule ">
+  <span>The units I use</span><span aria-hidden="true"></span>
+</div>
+
+  <form class="row row-wrap" data-controller="auto-submit" action="/profile" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+      <input class="visually-hidden" id="units-mmol" data-action="change-&gt;auto-submit#submit" type="radio" value="mmol" checked="checked" name="user[units]">
+      <label class="chip chip--on" for="units-mmol">
+        mmol/L
+      </label>
+      <input class="visually-hidden" id="units-mgdl" data-action="change-&gt;auto-submit#submit" type="radio" value="mgdl" name="user[units]">
+      <label class="chip " for="units-mgdl">
+        mg/dL
+      </label>
+</form>  
+</div>
+
+      <div class="stack stack-4">
+  <div class="section-rule ">
+  <span>The clock I use</span><span aria-hidden="true"></span>
+</div>
+
+  <form class="row row-wrap" data-controller="auto-submit" action="/profile" accept-charset="UTF-8" method="post"><input type="hidden" name="_method" value="patch">
+      <input class="visually-hidden" id="clock-12h" data-action="change-&gt;auto-submit#submit" type="radio" value="12h" name="user[clock]">
+      <label class="chip " for="clock-12h" title="12-hour clock">
+        1:30 pm
+      </label>
+      <input class="visually-hidden" id="clock-24h" data-action="change-&gt;auto-submit#submit" type="radio" value="24h" checked="checked" name="user[clock]">
+      <label class="chip chip--on" for="clock-24h" title="24-hour clock">
+        13:30
+      </label>
+</form>  
+</div>
+
+      <turbo-frame id="time-zone">
+<div class="stack stack-4 time-zone">
+  <div class="section-rule ">
+  <span>My time zone</span><span aria-hidden="true"></span>
+</div>
+
+  <div class="tz-home">
+    <span class="tz-home__clock" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+        <circle cx="10" cy="10" r="8.3" stroke="currentColor" stroke-width="1.6"></circle>
+        <line x1="10" y1="10" x2="10" y2="5.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" transform="rotate(0.0 10 10)"></line>
+        <line x1="10" y1="10" x2="10" y2="3.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" transform="rotate(0.0 10 10)"></line>
+      </svg>
+    </span>
+    <span class="tz-home__text">
+      <span class="tz-home__city">Oslo</span>
+      <span class="tz-home__line">Your time zone · 12:00</span>
+    </span>
+  </div>
+
+  <div class="row row-wrap tz-buttons">
+    <a class="pill pill--primary pill--sm" href="/profile?tz%5Bmode%5D=new">Change time zone</a>
+  </div>
+
+</div>
+</turbo-frame>
+      <div class="stack stack-4">
+  <div class="section-rule ">
+  <span>Carbohydrates</span><span aria-hidden="true"></span>
+</div>
+
+  <div class="toggle-row">
+    <div class="stack">
+      <span class="toggle-row__title">Count carbohydrates</span>
+      <span class="toggle-row__note">
+        Shows carbs a day in the rail, and carbs on board beside your insulin.
+      </span>
+    </div>
+    <form class="toggle-form" method="post" action="/profile"><input type="hidden" name="_method" value="patch"><button class="toggle toggle--on" aria-pressed="true" aria-label="Stop counting carbohydrates" type="submit">
+      <span></span>
+</button><input type="hidden" name="user[count_carbs]" value="0"></form>  </div>
+  
+</div>
+
+    </div>
+  </div>
+</div>
+
+      <div class="footer-mark" data-print="hide"><span class="berry-mark" title="Diaberry">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" role="img" aria-label="Diaberry">
+      <clipPath id="berry-clip-34"><circle cx="18" cy="18" r="14"></circle></clipPath>
+      <circle cx="18" cy="18" r="14" fill="var(--green-500)"></circle>
+      <path clip-path="url(#berry-clip-34)" d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z" fill="var(--paper)" stroke="var(--paper)" stroke-width="2.2" stroke-linejoin="round"></path>
+    </svg>
+</span>
+</div>
+
+    <template data-tour-template="share-composer-person"><div class="share-composer stack stack-3" data-controller="share-composer">
+  <div class="row share-composer__head">
+    <h3 class="share-composer__title">Add a person</h3>
+    <a class="link-button" href="/profile" data-tour="share-cancel">Cancel</a>
+  </div>
+
+  <form class="stack stack-3" enctype="multipart/form-data" action="/shares" accept-charset="UTF-8" method="post">
+    <input value="person" name="share[kind]" type="hidden" id="kind">
+
+    <label class="share-composer__label" for="share-name">Their name</label>
+
+    <div class="row share-composer__row">
+        <span class="initials initials--34 share-composer__preview" data-share-composer-target="preview" aria-hidden="true"></span>
+        <img class="photo photo--34 share-composer__picture" hidden="" alt="" aria-hidden="true" data-share-composer-target="picture">
+
+      <input name="share[name]" id="share-name" class="input" placeholder="Anna" autocomplete="off" data-share-composer-target="name" data-action="input-&gt;share-composer#named" type="text" data-tour="share-name">
+
+      <input type="submit" name="commit" value="Make a link" class="pill pill--primary" disabled="disabled" data-share-composer-target="submit" data-disable-with="Make a link" data-tour="make-link">
+    </div>
+
+      <div class="row row-wrap">
+        <label class="pill share-composer__photo">
+          Add a photo
+          <input name="share[photo]" accept="image/*" class="visually-hidden" data-share-composer-target="photo" data-action="change-&gt;share-composer#chose" type="file" id="photo">
+        </label>
+        <button type="button" class="link-button" hidden="" data-share-composer-target="clear" data-action="share-composer#clearPhoto">Remove</button>
+      </div>
+
+      <span class="meta share-composer__note" hidden="" role="status" data-share-composer-target="note">Your browser can't show this kind of picture. It is still chosen, and it appears in the circle once you make the link.</span>
+
+      <span class="meta share-composer__note">Only you ever see this name and photo. They are how you tell your links apart later.</span>
+</form></div></template><template data-tour-template="share-composer-device"><div class="share-composer stack stack-3" data-controller="share-composer">
+  <div class="row share-composer__head">
+    <h3 class="share-composer__title">Add a device</h3>
+    <a class="link-button" href="/profile" data-tour="share-cancel">Cancel</a>
+  </div>
+
+  <form class="stack stack-3" enctype="multipart/form-data" action="/shares" accept-charset="UTF-8" method="post">
+    <input value="device" name="share[kind]" type="hidden" id="kind">
+
+    <label class="share-composer__label" for="share-name">Call it</label>
+
+    <div class="row share-composer__row">
+        <span class="row share-composer__icons">
+            <input name="share[icon]" id="icon-display" class="visually-hidden" data-action="share-composer#pickedIcon" data-placeholder="Kitchen display" type="radio" value="display" checked="checked">
+            <label class="icon-tile" for="icon-display" title="Display">
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+  <rect x="2" y="3.5" width="16" height="10.5" rx="1.6" stroke="currentColor" stroke-width="1.5"></rect>
+  <path d="M7 17h6M10 14v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+</svg>
+
+            </label>
+            <input name="share[icon]" id="icon-phone" class="visually-hidden" data-action="share-composer#pickedIcon" data-placeholder="Spare phone" type="radio" value="phone">
+            <label class="icon-tile" for="icon-phone" title="Phone">
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+  <rect x="5.5" y="2" width="9" height="16" rx="2" stroke="currentColor" stroke-width="1.5"></rect>
+  <path d="M8.75 15.25h2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+</svg>
+
+            </label>
+            <input name="share[icon]" id="icon-watch" class="visually-hidden" data-action="share-composer#pickedIcon" data-placeholder="Smartwatch" type="radio" value="watch">
+            <label class="icon-tile" for="icon-watch" title="Watch">
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+  <rect x="5.5" y="5.5" width="9" height="9" rx="2.4" stroke="currentColor" stroke-width="1.5"></rect>
+  <path d="M7.5 5.5V3h5v2.5M7.5 14.5V17h5v-2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+
+            </label>
+            <input name="share[icon]" id="icon-tablet" class="visually-hidden" data-action="share-composer#pickedIcon" data-placeholder="Tablet" type="radio" value="tablet">
+            <label class="icon-tile" for="icon-tablet" title="Tablet" data-tour="tile-tablet">
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+  <rect x="3.5" y="2.5" width="13" height="15" rx="1.8" stroke="currentColor" stroke-width="1.5"></rect>
+  <path d="M8.75 15h2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+</svg>
+
+            </label>
+        </span>
+
+      <input name="share[name]" id="share-name" class="input" placeholder="Kitchen display" autocomplete="off" data-share-composer-target="name" data-action="input-&gt;share-composer#named" type="text" data-tour="share-name">
+
+      <input type="submit" name="commit" value="Make a link" class="pill pill--primary" disabled="disabled" data-share-composer-target="submit" data-disable-with="Make a link" data-tour="make-link">
+    </div>
+
+      <span class="meta share-composer__note">Anything that takes a Nightscout address.</span>
+</form></div></template><template data-tour-template="share-row-person"><div class="share-row" data-controller="disclosure">
+  <span class="initials initials--34 who-brown" title="__TOUR_TEXT__">A</span>
+
+  <div class="share-row__lines">
+    <span class="share-row__name">__TOUR_TEXT__</span>
+    <span class="row share-row__state">
+      <i class="dot dot--waiting" aria-hidden="true"></i>
+      <span class="meta">Invite not opened yet · expires in 7 days</span>
+    </span>
+  </div>
+
+  <span class="spacer"></span>
+
+  <span class="share-row__actions" data-disclosure-target="swap">
+        <a class="pill pill--sm share-row__wide" href="/profile?panel=new">Send the invite again</a>
+
+      <div class="menu share-row__more" data-controller="popover">
+        <button type="button" class="more-button" data-action="popover#toggle" aria-expanded="false" aria-haspopup="menu" aria-label="More for __TOUR_TEXT__"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+  <circle cx="2.5" cy="8" r="1.5"></circle><circle cx="8" cy="8" r="1.5"></circle><circle cx="13.5" cy="8" r="1.5"></circle>
+</svg>
+</button>
+        <div class="menu__list" role="menu" data-popover-target="panel" hidden="">
+            <a class="" role="menuitem" href="/profile?panel=new">Send the invite again</a>
+
+        </div>
+      </div>
+
+      <button type="button" class="share-row__remove x-button" data-disclosure-target="toggle" data-action="disclosure#toggle" aria-expanded="false" aria-label="Turn off __TOUR_TEXT__"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</button>
+  </span>
+
+    <span class="share-row__confirm" data-disclosure-target="panel" hidden="">
+      Turn this link off?
+      <form class="share-row__form" method="post" action="/shares/new"><input type="hidden" name="_method" value="delete"><button class="pill pill--sm pill--danger" aria-label="Turn off __TOUR_TEXT__" type="submit">Turn off</button></form>
+      <button type="button" class="link-button" data-action="disclosure#toggle">Cancel</button>
+    </span>
+</div></template><template data-tour-template="share-row-display"><div class="share-row" data-controller="disclosure">
+  <span class="icon-tile icon-tile--34" title="A display"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+  <rect x="2" y="3.5" width="16" height="10.5" rx="1.6" stroke="currentColor" stroke-width="1.5"></rect>
+  <path d="M7 17h6M10 14v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+</svg>
+</span>
+
+  <div class="share-row__lines">
+    <span class="share-row__name">__TOUR_TEXT__</span>
+    <span class="row share-row__state">
+      <i class="dot dot--waiting" aria-hidden="true"></i>
+      <span class="meta">Not connected yet</span>
+    </span>
+  </div>
+
+  <span class="spacer"></span>
+
+  <span class="share-row__actions" data-disclosure-target="swap">
+        <a class="pill pill--sm share-row__wide" href="/profile?panel=new">See the address again</a>
+
+      <div class="menu share-row__more" data-controller="popover">
+        <button type="button" class="more-button" data-action="popover#toggle" aria-expanded="false" aria-haspopup="menu" aria-label="More for __TOUR_TEXT__"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+  <circle cx="2.5" cy="8" r="1.5"></circle><circle cx="8" cy="8" r="1.5"></circle><circle cx="13.5" cy="8" r="1.5"></circle>
+</svg>
+</button>
+        <div class="menu__list" role="menu" data-popover-target="panel" hidden="">
+            <a class="" role="menuitem" href="/profile?panel=new">See the address again</a>
+
+        </div>
+      </div>
+
+      <button type="button" class="share-row__remove x-button" data-disclosure-target="toggle" data-action="disclosure#toggle" aria-expanded="false" aria-label="Turn off __TOUR_TEXT__"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</button>
+  </span>
+
+    <span class="share-row__confirm" data-disclosure-target="panel" hidden="">
+      Turn this link off?
+      <form class="share-row__form" method="post" action="/shares/new"><input type="hidden" name="_method" value="delete"><button class="pill pill--sm pill--danger" aria-label="Turn off __TOUR_TEXT__" type="submit">Turn off</button></form>
+      <button type="button" class="link-button" data-action="disclosure#toggle">Cancel</button>
+    </span>
+</div></template><template data-tour-template="share-row-phone"><div class="share-row" data-controller="disclosure">
+  <span class="icon-tile icon-tile--34" title="A phone"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+  <rect x="5.5" y="2" width="9" height="16" rx="2" stroke="currentColor" stroke-width="1.5"></rect>
+  <path d="M8.75 15.25h2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+</svg>
+</span>
+
+  <div class="share-row__lines">
+    <span class="share-row__name">__TOUR_TEXT__</span>
+    <span class="row share-row__state">
+      <i class="dot dot--waiting" aria-hidden="true"></i>
+      <span class="meta">Not connected yet</span>
+    </span>
+  </div>
+
+  <span class="spacer"></span>
+
+  <span class="share-row__actions" data-disclosure-target="swap">
+        <a class="pill pill--sm share-row__wide" href="/profile?panel=new">See the address again</a>
+
+      <div class="menu share-row__more" data-controller="popover">
+        <button type="button" class="more-button" data-action="popover#toggle" aria-expanded="false" aria-haspopup="menu" aria-label="More for __TOUR_TEXT__"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+  <circle cx="2.5" cy="8" r="1.5"></circle><circle cx="8" cy="8" r="1.5"></circle><circle cx="13.5" cy="8" r="1.5"></circle>
+</svg>
+</button>
+        <div class="menu__list" role="menu" data-popover-target="panel" hidden="">
+            <a class="" role="menuitem" href="/profile?panel=new">See the address again</a>
+
+        </div>
+      </div>
+
+      <button type="button" class="share-row__remove x-button" data-disclosure-target="toggle" data-action="disclosure#toggle" aria-expanded="false" aria-label="Turn off __TOUR_TEXT__"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</button>
+  </span>
+
+    <span class="share-row__confirm" data-disclosure-target="panel" hidden="">
+      Turn this link off?
+      <form class="share-row__form" method="post" action="/shares/new"><input type="hidden" name="_method" value="delete"><button class="pill pill--sm pill--danger" aria-label="Turn off __TOUR_TEXT__" type="submit">Turn off</button></form>
+      <button type="button" class="link-button" data-action="disclosure#toggle">Cancel</button>
+    </span>
+</div></template><template data-tour-template="share-row-watch"><div class="share-row" data-controller="disclosure">
+  <span class="icon-tile icon-tile--34" title="A watch"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+  <rect x="5.5" y="5.5" width="9" height="9" rx="2.4" stroke="currentColor" stroke-width="1.5"></rect>
+  <path d="M7.5 5.5V3h5v2.5M7.5 14.5V17h5v-2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+</span>
+
+  <div class="share-row__lines">
+    <span class="share-row__name">__TOUR_TEXT__</span>
+    <span class="row share-row__state">
+      <i class="dot dot--waiting" aria-hidden="true"></i>
+      <span class="meta">Not connected yet</span>
+    </span>
+  </div>
+
+  <span class="spacer"></span>
+
+  <span class="share-row__actions" data-disclosure-target="swap">
+        <a class="pill pill--sm share-row__wide" href="/profile?panel=new">See the address again</a>
+
+      <div class="menu share-row__more" data-controller="popover">
+        <button type="button" class="more-button" data-action="popover#toggle" aria-expanded="false" aria-haspopup="menu" aria-label="More for __TOUR_TEXT__"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+  <circle cx="2.5" cy="8" r="1.5"></circle><circle cx="8" cy="8" r="1.5"></circle><circle cx="13.5" cy="8" r="1.5"></circle>
+</svg>
+</button>
+        <div class="menu__list" role="menu" data-popover-target="panel" hidden="">
+            <a class="" role="menuitem" href="/profile?panel=new">See the address again</a>
+
+        </div>
+      </div>
+
+      <button type="button" class="share-row__remove x-button" data-disclosure-target="toggle" data-action="disclosure#toggle" aria-expanded="false" aria-label="Turn off __TOUR_TEXT__"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</button>
+  </span>
+
+    <span class="share-row__confirm" data-disclosure-target="panel" hidden="">
+      Turn this link off?
+      <form class="share-row__form" method="post" action="/shares/new"><input type="hidden" name="_method" value="delete"><button class="pill pill--sm pill--danger" aria-label="Turn off __TOUR_TEXT__" type="submit">Turn off</button></form>
+      <button type="button" class="link-button" data-action="disclosure#toggle">Cancel</button>
+    </span>
+</div></template><template data-tour-template="share-row-tablet"><div class="share-row" data-controller="disclosure">
+  <span class="icon-tile icon-tile--34" title="A tablet"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+  <rect x="3.5" y="2.5" width="13" height="15" rx="1.8" stroke="currentColor" stroke-width="1.5"></rect>
+  <path d="M8.75 15h2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+</svg>
+</span>
+
+  <div class="share-row__lines">
+    <span class="share-row__name">__TOUR_TEXT__</span>
+    <span class="row share-row__state">
+      <i class="dot dot--waiting" aria-hidden="true"></i>
+      <span class="meta">Not connected yet</span>
+    </span>
+  </div>
+
+  <span class="spacer"></span>
+
+  <span class="share-row__actions" data-disclosure-target="swap">
+        <a class="pill pill--sm share-row__wide" href="/profile?panel=new">See the address again</a>
+
+      <div class="menu share-row__more" data-controller="popover">
+        <button type="button" class="more-button" data-action="popover#toggle" aria-expanded="false" aria-haspopup="menu" aria-label="More for __TOUR_TEXT__"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+  <circle cx="2.5" cy="8" r="1.5"></circle><circle cx="8" cy="8" r="1.5"></circle><circle cx="13.5" cy="8" r="1.5"></circle>
+</svg>
+</button>
+        <div class="menu__list" role="menu" data-popover-target="panel" hidden="">
+            <a class="" role="menuitem" href="/profile?panel=new">See the address again</a>
+
+        </div>
+      </div>
+
+      <button type="button" class="share-row__remove x-button" data-disclosure-target="toggle" data-action="disclosure#toggle" aria-expanded="false" aria-label="Turn off __TOUR_TEXT__"><svg width="11" height="11" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="1.06" stroke-linecap="round"></path>
+</svg>
+</button>
+  </span>
+
+    <span class="share-row__confirm" data-disclosure-target="panel" hidden="">
+      Turn this link off?
+      <form class="share-row__form" method="post" action="/shares/new"><input type="hidden" name="_method" value="delete"><button class="pill pill--sm pill--danger" aria-label="Turn off __TOUR_TEXT__" type="submit">Turn off</button></form>
+      <button type="button" class="link-button" data-action="disclosure#toggle">Cancel</button>
+    </span>
+</div></template><template data-tour-template="share-invite"><dialog class="dialog dialog--share" data-controller="dialog" open="" data-action="click-&gt;dialog#backdrop">
+  <div class="dialog__wrap">
+    <div class="dialog__panel share-panel" tabindex="-1" autofocus="" data-tour="dialog">
+      <div class="row share-panel__head">
+        <div class="stack">
+          <span class="share-panel__eyebrow">Diaberry</span>
+          <span class="share-panel__title">
+            Send __TOUR_TEXT__ an invite
+          </span>
+        </div>
+        <span class="spacer"></span>
+        <a class="dialog__close share-panel__close" title="Close" aria-label="Close" href="/profile" data-tour="share-close"><svg width="12" height="12" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="0.98" stroke-linecap="round"></path>
+</svg>
+</a>
+      </div>
+
+        <div class="stack share-panel__invite">
+          <div class="row share-field__row" data-controller="copy" data-copy-text-value="https://diaberry.example.com/i/example000000002">
+            <span class="share-field__value">diaberry.example.com/i/example000000002</span>
+            <button type="button" class="pill pill--primary" data-action="copy#copy" data-tour="copy">
+              <span data-copy-target="label">Copy</span>
+            </button>
+          </div>
+
+          <span class="share-panel__lead">Send this to __TOUR_TEXT__ however you like. Opening it once gives them everything they need to start seeing your glucose. If nobody opens it within a week, the invite turns itself off.</span>
+        </div>
+
+      <div class="share-panel__footer stack stack-2">
+        <span class="meta">They can read your glucose, your insulin and your carbs. Your notes and tags stay yours.</span>
+        <span class="meta">They cannot change anything, and nothing they do can reach your pump. You can disconnect this person whenever you like, and it stops working straight away.</span>
+      </div>
+    </div>
+  </div>
+</dialog></template><template data-tour-template="share-device"><dialog class="dialog dialog--share" data-controller="dialog" open="" data-action="click-&gt;dialog#backdrop">
+  <div class="dialog__wrap">
+    <div class="dialog__panel share-panel" tabindex="-1" autofocus="" data-tour="dialog">
+      <div class="row share-panel__head">
+        <div class="stack">
+          <span class="share-panel__eyebrow">Diaberry</span>
+          <span class="share-panel__title">
+            Set up __TOUR_TEXT__
+          </span>
+        </div>
+        <span class="spacer"></span>
+        <a class="dialog__close share-panel__close" title="Close" aria-label="Close" href="/profile" data-tour="share-close"><svg width="12" height="12" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="0.98" stroke-linecap="round"></path>
+</svg>
+</a>
+      </div>
+
+        <turbo-frame class="share-panel__frame" data-controller="frame-swap" id="share_setup">
+        <div class="stack share-panel__device">
+            <div class="stack stack-2 share-field">
+              <span class="share-field__label">Address</span>
+              <div class="row share-field__row" data-controller="copy" data-copy-text-value="https://diaberry.example.com/b/example000000006">
+                <span class="share-field__value">diaberry.example.com/b/example000000006</span>
+                <button type="button" class="pill pill--primary" data-action="copy#copy" data-tour="copy">
+                  <span data-copy-target="label">Copy</span>
+                </button>
+              </div>
+              <span class="meta">Your device may call this the Nightscout URL.</span>
+            </div>
+
+            <div class="stack stack-2 share-field">
+              <span class="share-field__label">Password</span>
+              <div class="row share-field__row" data-controller="copy" data-copy-text-value="example000000006">
+                <span class="share-field__value">example000000006</span>
+                <button type="button" class="pill" data-action="copy#copy" data-tour="copy">
+                  <span data-copy-target="label">Copy</span>
+                </button>
+              </div>
+              <span class="meta">Paste this in the box called Token. If the app only has an API secret box, use that instead.</span>
+            </div>
+
+          <div class="stack share-panel__setup">
+            <div class="row">
+                <form class="share-panel__form" method="post" action="/shares/new/setup_link"><button class="link-button" type="submit" data-tour="setup-open">Set it up from another device</button></form>
+              <span class="spacer"></span>
+
+            </div>
+
+          </div>
+        </div>
+</turbo-frame>
+      <div class="share-panel__footer stack stack-2">
+        <span class="meta">This device can read your glucose, your insulin and your carbs. Your notes and tags stay yours.</span>
+        <span class="meta">This device cannot change anything, and nothing it does can reach your pump. You can disconnect this device whenever you like, and it stops working straight away.</span>
+      </div>
+    </div>
+  </div>
+</dialog></template><template data-tour-template="share-setup-qr">
+        <div class="stack share-panel__device">
+
+          <div class="stack share-panel__setup">
+            <div class="row">
+                <a class="link-button" href="/profile?panel=new">Hide this</a>
+              <span class="spacer"></span>
+
+                <span class="segmented share-panel__switch">
+                  <a class="segmented__tab segmented__tab--on" href="/profile?panel=new&amp;setup=qr">QR code</a>
+                  <a class="segmented__tab" href="/profile?panel=new&amp;setup=link">Link</a>
+                </span>
+            </div>
+
+              <div class="stack share-panel__qr">
+                <svg class="share-qr" width="150" height="150" viewBox="0 0 41 41" shape-rendering="crispEdges" role="img" aria-label="A QR code that sets up __TOUR_TEXT__" data-tour="qr-code">
+                  <rect width="41" height="41" fill="var(--white)"></rect>
+                  <path d="M4 4h7v1h-7z M12 4h1v1h-1z M15 4h2v1h-2z M20 4h1v1h-1z M23 4h5v1h-5z M30 4h7v1h-7z M4 5h1v1h-1z M10 5h1v1h-1z M12 5h3v1h-3z M16 5h1v1h-1z M18 5h1v1h-1z M20 5h2v1h-2z M27 5h2v1h-2z M30 5h1v1h-1z M36 5h1v1h-1z M4 6h1v1h-1z M6 6h3v1h-3z M10 6h1v1h-1z M13 6h2v1h-2z M16 6h4v1h-4z M22 6h3v1h-3z M26 6h1v1h-1z M28 6h1v1h-1z M30 6h1v1h-1z M32 6h3v1h-3z M36 6h1v1h-1z M4 7h1v1h-1z M6 7h3v1h-3z M10 7h1v1h-1z M12 7h4v1h-4z M22 7h2v1h-2z M30 7h1v1h-1z M32 7h3v1h-3z M36 7h1v1h-1z M4 8h1v1h-1z M6 8h3v1h-3z M10 8h1v1h-1z M13 8h2v1h-2z M20 8h3v1h-3z M26 8h1v1h-1z M30 8h1v1h-1z M32 8h3v1h-3z M36 8h1v1h-1z M4 9h1v1h-1z M10 9h1v1h-1z M13 9h1v1h-1z M15 9h6v1h-6z M25 9h2v1h-2z M30 9h1v1h-1z M36 9h1v1h-1z M4 10h7v1h-7z M12 10h1v1h-1z M14 10h1v1h-1z M16 10h1v1h-1z M18 10h1v1h-1z M20 10h1v1h-1z M22 10h1v1h-1z M24 10h1v1h-1z M26 10h1v1h-1z M28 10h1v1h-1z M30 10h7v1h-7z M12 11h1v1h-1z M14 11h1v1h-1z M16 11h1v1h-1z M18 11h4v1h-4z M23 11h1v1h-1z M27 11h1v1h-1z M4 12h1v1h-1z M6 12h2v1h-2z M9 12h3v1h-3z M14 12h1v1h-1z M16 12h1v1h-1z M19 12h4v1h-4z M25 12h1v1h-1z M30 12h1v1h-1z M33 12h1v1h-1z M35 12h2v1h-2z M4 13h2v1h-2z M8 13h1v1h-1z M11 13h2v1h-2z M14 13h2v1h-2z M17 13h1v1h-1z M21 13h7v1h-7z M30 13h2v1h-2z M33 13h2v1h-2z M36 13h1v1h-1z M4 14h3v1h-3z M10 14h1v1h-1z M12 14h4v1h-4z M17 14h1v1h-1z M20 14h1v1h-1z M22 14h1v1h-1z M27 14h1v1h-1z M30 14h4v1h-4z M35 14h2v1h-2z M5 15h1v1h-1z M12 15h1v1h-1z M14 15h1v1h-1z M16 15h1v1h-1z M21 15h1v1h-1z M23 15h1v1h-1z M26 15h2v1h-2z M29 15h1v1h-1z M31 15h1v1h-1z M33 15h1v1h-1z M35 15h1v1h-1z M5 16h2v1h-2z M10 16h5v1h-5z M18 16h1v1h-1z M20 16h1v1h-1z M24 16h1v1h-1z M32 16h2v1h-2z M36 16h1v1h-1z M4 17h2v1h-2z M7 17h1v1h-1z M11 17h2v1h-2z M14 17h1v1h-1z M16 17h3v1h-3z M24 17h1v1h-1z M26 17h1v1h-1z M29 17h1v1h-1z M33 17h1v1h-1z M35 17h1v1h-1z M4 18h1v1h-1z M6 18h2v1h-2z M10 18h1v1h-1z M14 18h2v1h-2z M22 18h5v1h-5z M30 18h4v1h-4z M4 19h1v1h-1z M7 19h1v1h-1z M9 19h1v1h-1z M13 19h2v1h-2z M16 19h4v1h-4z M22 19h1v1h-1z M25 19h1v1h-1z M28 19h3v1h-3z M33 19h2v1h-2z M8 20h1v1h-1z M10 20h1v1h-1z M14 20h2v1h-2z M17 20h2v1h-2z M22 20h1v1h-1z M24 20h4v1h-4z M29 20h2v1h-2z M32 20h3v1h-3z M4 21h1v1h-1z M7 21h2v1h-2z M15 21h2v1h-2z M19 21h1v1h-1z M24 21h1v1h-1z M27 21h4v1h-4z M32 21h2v1h-2z M36 21h1v1h-1z M5 22h2v1h-2z M8 22h3v1h-3z M12 22h2v1h-2z M17 22h1v1h-1z M19 22h2v1h-2z M22 22h1v1h-1z M26 22h1v1h-1z M31 22h2v1h-2z M34 22h2v1h-2z M4 23h2v1h-2z M7 23h3v1h-3z M11 23h1v1h-1z M13 23h2v1h-2z M18 23h5v1h-5z M24 23h1v1h-1z M26 23h2v1h-2z M30 23h1v1h-1z M32 23h1v1h-1z M35 23h2v1h-2z M5 24h4v1h-4z M10 24h1v1h-1z M12 24h1v1h-1z M14 24h1v1h-1z M16 24h5v1h-5z M26 24h1v1h-1z M28 24h2v1h-2z M33 24h2v1h-2z M4 25h3v1h-3z M11 25h4v1h-4z M18 25h3v1h-3z M24 25h1v1h-1z M27 25h4v1h-4z M33 25h1v1h-1z M36 25h1v1h-1z M7 26h2v1h-2z M10 26h2v1h-2z M13 26h1v1h-1z M16 26h1v1h-1z M18 26h2v1h-2z M21 26h4v1h-4z M27 26h1v1h-1z M29 26h2v1h-2z M35 26h2v1h-2z M5 27h2v1h-2z M8 27h2v1h-2z M11 27h1v1h-1z M13 27h2v1h-2z M19 27h1v1h-1z M22 27h1v1h-1z M24 27h1v1h-1z M29 27h1v1h-1z M31 27h1v1h-1z M33 27h1v1h-1z M36 27h1v1h-1z M4 28h1v1h-1z M10 28h1v1h-1z M12 28h2v1h-2z M15 28h1v1h-1z M21 28h4v1h-4z M28 28h6v1h-6z M35 28h2v1h-2z M12 29h1v1h-1z M14 29h2v1h-2z M18 29h3v1h-3z M23 29h1v1h-1z M25 29h1v1h-1z M27 29h2v1h-2z M32 29h2v1h-2z M4 30h7v1h-7z M12 30h2v1h-2z M16 30h2v1h-2z M21 30h5v1h-5z M27 30h2v1h-2z M30 30h1v1h-1z M32 30h1v1h-1z M4 31h1v1h-1z M10 31h1v1h-1z M12 31h1v1h-1z M15 31h2v1h-2z M21 31h2v1h-2z M24 31h1v1h-1z M27 31h2v1h-2z M32 31h5v1h-5z M4 32h1v1h-1z M6 32h3v1h-3z M10 32h1v1h-1z M15 32h1v1h-1z M20 32h3v1h-3z M26 32h7v1h-7z M34 32h2v1h-2z M4 33h1v1h-1z M6 33h3v1h-3z M10 33h1v1h-1z M12 33h6v1h-6z M20 33h2v1h-2z M23 33h1v1h-1z M25 33h3v1h-3z M31 33h1v1h-1z M35 33h2v1h-2z M4 34h1v1h-1z M6 34h3v1h-3z M10 34h1v1h-1z M12 34h5v1h-5z M18 34h4v1h-4z M24 34h1v1h-1z M26 34h1v1h-1z M30 34h2v1h-2z M34 34h1v1h-1z M4 35h1v1h-1z M10 35h1v1h-1z M13 35h2v1h-2z M21 35h1v1h-1z M24 35h1v1h-1z M28 35h1v1h-1z M30 35h3v1h-3z M36 35h1v1h-1z M4 36h7v1h-7z M12 36h2v1h-2z M15 36h1v1h-1z M17 36h1v1h-1z M20 36h4v1h-4z M25 36h1v1h-1z M29 36h1v1h-1z M32 36h1v1h-1z M34 36h1v1h-1z" fill="var(--ink-800)"></path>
+                </svg>
+                <span class="meta share-panel__scan">Point the other device's camera at this. It carries the address and the password together.</span>
+              </div>
+          </div>
+        </div>
+</template></div>

@@ -88,6 +88,7 @@ export default class Stage {
 
     mirrorHover(doc)
     install(this, doc)
+    stubClipboard(doc.defaultView)
   }
 
   // ---- finding things ----------------------------------------------------------------------
@@ -265,4 +266,14 @@ function mirrored(rules) {
     }
   }
   return css
+}
+
+// A Copy in the example says it copied, and puts nothing on the person's clipboard:
+// an address that belongs to no share is not something to leave there.
+function stubClipboard(win) {
+  try {
+    Object.defineProperty(win.navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.resolve() } })
+  } catch {
+    // no clipboard to stand in for
+  }
 }

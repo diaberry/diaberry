@@ -29,10 +29,25 @@ module Tour
     # showing, `reports_diary` is that list with the Diary switched on, `report` is
     # what the app makes of it, and `reports_made` is the builder after, with the
     # new report first among the ones made.
+    #
+    # Profile is one screen, and what a press does there is in its templates:
+    # the composer a person or a device is added in, the row that joins the list,
+    # and the panel that hands over the link are each the app's own markup, kept
+    # in the copy and filled in with the name that was written.
     NAMES = %w[diary diary_month day patterns patterns_open patterns_hide_stress
                therapy therapy_devices therapy_row therapy_saved
                appointments appointments_kept
-               reports reports_open reports_diary report reports_made].freeze
+               reports reports_open reports_diary report reports_made
+               profile].freeze
+
+    # What a copy of Profile leaves out, by the first words of each section: what
+    # only a real install can say (the phone-install card, where the data comes
+    # from, the passkeys, the devices signed in, the version) and what could not be
+    # tried in an example (export, import, the danger zone). The rest of the page is
+    # the app's.
+    PROFILE_LEFT_OUT = [ "Diaberry on your phone", "Where my data comes from", "My passkeys",
+                         "Devices signed in", "Export my data", "Import from backup",
+                         "Danger zone", "About this app" ].freeze
 
     SETS = Glucose::Units::ALL.product(Clock::ALL).map { |units, clock| "#{units}_#{clock}" }.freeze
 
@@ -197,6 +212,24 @@ module Tour
       "back" => ".report__head .day__back"
     }.freeze
 
+    # Profile, at Who's looking out for me: the two ways to add, and what each opens.
+    # The composer, the panel and the rows are on the copy as templates, so these
+    # are found in them too.
+    PROFILE = {
+      "sharing" => "#sharing",
+      "add-person" => %(.sharing__add a:contains("Add a person")),
+      "add-device" => %(.sharing__add a:contains("Add a device")),
+      "share-name" => "#share-name",
+      "make-link" => %(.share-composer input[type=submit]),
+      "share-cancel" => ".share-composer__head .link-button",
+      "tile-tablet" => %(.icon-tile[title="Tablet"]),
+      "dialog" => ".dialog--share .dialog__panel",
+      "copy" => %([data-action="copy#copy"]),
+      "share-close" => ".share-panel__close",
+      "setup-open" => %(.share-panel__setup button:contains("Set it up from another device")),
+      "qr-code" => ".share-qr"
+    }.freeze
+
     HOOKS = {
       "diary" => DIARY, "diary_month" => DIARY, "day" => DAY,
       "patterns" => PATTERNS_CLOSED, "patterns_open" => PATTERNS_OPENED, "patterns_hide_stress" => PATTERNS_HIDDEN,
@@ -204,7 +237,8 @@ module Tour
       "therapy_saved" => THERAPY,
       "appointments" => APPOINTMENTS, "appointments_kept" => APPOINTMENTS_KEPT,
       "reports" => REPORTS_CLOSED, "reports_open" => REPORTS_OPENED, "reports_diary" => REPORTS_WITH_DIARY,
-      "report" => REPORT, "reports_made" => REPORTS_MADE_LIST
+      "report" => REPORT, "reports_made" => REPORTS_MADE_LIST,
+      "profile" => PROFILE
     }.freeze
 
     # Markup a screen carries for the example to copy, not to show: one real
@@ -220,6 +254,13 @@ module Tour
     #   experiment-line  the line the app draws above the card when a run starts
     #   questions-added  the desk's list of questions with one on it, and
     #   questions-asked  with that one ticked off, the words left to fill in
+    #   share-composer-person, share-composer-device  the form a person or a
+    #                    device is added in
+    #   share-row-person, share-row-<icon>  the row a new link starts as, waiting,
+    #                    with the name left to fill in
+    #   share-invite     the panel that hands a person their invite
+    #   share-device     the panel that hands a device its address and password
+    #   share-setup-qr   what that panel shows once it is set up from another device
     TEMPLATES = {
       "diary" => %w[tag-block period-month],
       "diary_month" => %w[tag-block],
@@ -227,7 +268,10 @@ module Tour
       "patterns_open" => %w[experiment-row experiment-line],
       "patterns_hide_stress" => %w[experiment-row experiment-line],
       "appointments" => %w[questions-added questions-asked],
-      "appointments_kept" => %w[questions-added questions-asked]
+      "appointments_kept" => %w[questions-added questions-asked],
+      "profile" => %w[share-composer-person share-composer-device
+                      share-row-person share-row-display share-row-phone share-row-watch share-row-tablet
+                      share-invite share-device share-setup-qr]
     }.freeze
 
     class << self

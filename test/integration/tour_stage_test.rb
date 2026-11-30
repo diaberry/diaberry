@@ -315,6 +315,60 @@ class TourStageTest < ActionDispatch::IntegrationTest
     assert_equal %w[back detail diary kept make point ready], JSON.parse(step["data-says"]).keys.sort
   end
 
+  test "Profile in the example keeps what the app says of sharing and leaves out what only a real install could" do
+    get tour_screen_path("profile")
+
+    assert_select "#sharing .share-row .share-row__name", text: "Mum"
+    assert_select "#sharing .share-row .share-row__name", text: "Kitchen display"
+    assert_select "#sharing .share-row", 2
+    assert_select "#sharing .dot--live", 2, "both are watching"
+    assert_select "#sharing .dot--waiting", 0
+    assert_select ".sharing__add a[data-tour=add-person]", text: "Add a person"
+    assert_select ".sharing__add a[data-tour=add-device]", text: "Add a device"
+    assert_select "#sharing dialog", 0, "the panel is a template until the example makes a link"
+    Tour::Screens::PROFILE_LEFT_OUT.each do |first_words|
+      assert_no_match(/#{Regexp.escape(first_words)}/, response.body, "“#{first_words}” belongs to a real install")
+    end
+    assert_select "[data-controller~=webauthn]", 0
+  end
+
+  test "the sharing templates are the app's own markup with the name left to fill in, and carry no secret" do
+    get tour_screen_path("profile")
+
+    Tour::Screens::TEMPLATES.fetch("profile").each do |template|
+      assert_select "template[data-tour-template=#{template}]", 1, "#{template} is missing"
+    end
+    %w[display phone watch tablet].each do |icon|
+      assert_select "template[data-tour-template=share-row-#{icon}] .share-row__name", text: "__TOUR_TEXT__"
+      assert_select "template[data-tour-template=share-row-#{icon}] .icon-tile[title='A #{icon}']", 1
+    end
+    assert_select "template[data-tour-template=share-row-person] .initials", 1
+    assert_select "template[data-tour-template=share-invite] .share-panel__title", text: /Send __TOUR_TEXT__ an invite/
+    assert_select "template[data-tour-template=share-device] .share-panel__title", text: /Set up __TOUR_TEXT__/
+    assert_select "template[data-tour-template=share-setup-qr] svg.share-qr[data-tour=qr-code]", 1
+    assert_select "template[data-tour-template=share-composer-device] .icon-tile[title=Tablet][data-tour=tile-tablet]", 1
+
+    assert_match %r{https://diaberry\.example\.com/(?:i|b|d)/example\d{9}}, response.body
+    assert_no_match(/localhost|127\.0\.0\.1/, response.body, "an address that is for no one")
+    templates = css_select("template[data-tour-template^=share-]").map(&:to_html).join
+    assert_no_match(%r{/shares/\d|panel=\d}, templates, "ids are the database's, and a template has none")
+    assert_no_match(/#{Regexp.escape(I18n.t("tour.steps.sharing.say.typed_person"))}|#{Regexp.escape(I18n.t("tour.steps.sharing.say.typed_device"))}/,
+                    response.body.sub(/placeholder="Anna"/, ""), "the names are filled in from what is written")
+  end
+
+  test "step 7 starts on Profile with no hops of its own: every press is the example's" do
+    @user.update!(tour_finished_at: nil)
+    travel_to Time.utc(2026, 8, 21, 12) do
+      get diary_path
+    end
+
+    step = css_select("#tour .tour-step[data-key=sharing]").first
+    assert_equal tour_screen_path("profile", length: nil, start: nil), step["data-src"]
+    assert_nil step["data-hops"]
+    assert_equal %w[copy device device_copy device_link device_name link name person qr setup tablet typed_device typed_person],
+                 JSON.parse(step["data-says"]).keys.sort
+  end
+
   test "every screen the tour names has a copy in every set" do
     Tour::Screens::SETS.product(Tour::Screens::NAMES).each do |set, name|
       assert Tour::Screens.file(set, name).exist?, "#{set}/#{name} is missing"

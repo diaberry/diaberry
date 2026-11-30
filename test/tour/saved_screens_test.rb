@@ -35,6 +35,8 @@ class SavedScreensTest < ActionDispatch::IntegrationTest
       session.post "/appointments", params: { length: 14, agreed_text: I18n.t("tour.steps.appointments.say.typed_said") }
       session.follow_redirect!
     },
+    # Who's looking out for me, with two people and devices already watching.
+    "profile" => "/profile",
     "reports" => "/reports",
     # The builder with its list of parts showing, and with the Diary switched on:
     # the addresses the links on the page lead to.
