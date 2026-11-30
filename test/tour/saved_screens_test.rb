@@ -1,0 +1,83 @@
+require "test_helper"
+require_relative "example_week"
+require_relative "screen_maker"
+
+# The tour's screens are copies of real ones, kept in the repo and handed over
+# like files (SPEC §8.13). This is what keeps them true: it draws every screen
+# again over the example week, in every set, and fails when a copy no longer
+# says what the screen says.
+#
+#   TOUR=write bin/rails test test/tour
+#
+# remakes them. Run it after changing a screen the tour shows, and commit what
+# moved. Nothing under `app/views/tour/screens/` is written by hand.
+class SavedScreensTest < ActionDispatch::IntegrationTest
+  # Where the real app draws each screen the tour plays on.
+  PATHS = { "diary" => "/diary" }.freeze
+
+  WRITING = ENV["TOUR"] == "write"
+
+  test "every screen is in the repo for every set, and says what the real screen says" do
+    assert_equal Tour::Screens::NAMES.sort, PATHS.keys.sort, "a screen the tour plays on has no real address here"
+
+    drawn = draw_every_screen
+    stale = []
+
+    drawn.each do |(set, name), html|
+      file = Tour::Screens.file(set, name)
+      if WRITING
+        file.dirname.mkpath
+        file.write(html)
+      elsif !file.exist? || file.read != html
+        stale << file.relative_path_from(Rails.root).to_s
+      end
+    end
+
+    assert_empty stale, "These saved screens no longer match the real ones.\n" \
+                        "Run `TOUR=write bin/rails test test/tour` and commit what moved:\n  #{stale.join("\n  ")}"
+  end
+
+  test "a saved screen carries nothing the stage's policy would refuse, and nothing that acts on its own" do
+    Tour::Screens::SETS.product(Tour::Screens::NAMES).each do |set, name|
+      html = Tour::Screens.file(set, name).read
+      where = "#{set}/#{name}"
+
+      assert_no_match(/\sstyle=/, html, "#{where}: a style attribute is refused by style-src")
+      assert_no_match(/<script|<iframe|<object|<embed|<link|<meta/i, html, "#{where}: nothing in a copy loads or runs")
+      assert_no_match(/\son[a-z]+=/i, html, "#{where}: an inline handler is refused by script-src")
+      assert_no_match(/authenticity_token|data-turbo-permanent|live-refresh/, html, "#{where}: that belongs to the real page")
+      assert_no_match(%r{(?:src|href|action)="https?://}, html, "#{where}: nothing in a copy points outside")
+
+      Tour::Screens::HOOKS.fetch(name, {}).each_key do |hook|
+        assert_includes html, %(data-tour="#{hook}"), "#{where}: the “#{hook}” hook is gone"
+      end
+    end
+  end
+
+  test "there is nothing in the folder that is not drawn" do
+    expected = Tour::Screens::SETS.product(Tour::Screens::NAMES).map { |set, name| Tour::Screens.file(set, name).to_s }
+    found = Dir[Tour::Screens.directory.join("*/*.html.erb")]
+
+    assert_empty found - expected, "a saved screen that nothing draws any more; delete it"
+  end
+
+  private
+
+  # One signed-in session, one world, every set. Everything is drawn with the
+  # clock stopped (ExampleWeek::NOW), so that no word on a screen, from
+  # "Yesterday" to "Loop ran just now", depends on when this ran.
+  def draw_every_screen
+    drawn = {}
+    travel_to ExampleWeek::NOW do
+      week = ExampleWeek.new.build
+      sign_in_as(week.user)
+      Glucose::Units::ALL.product(Clock::ALL).each do |units, clock|
+        week.show_in(units: units, clock: clock)
+        set = "#{units}_#{clock}"
+        maker = ScreenMaker.new(integration_session)
+        Tour::Screens::NAMES.each { |name| drawn[[ set, name ]] = maker.make(name, PATHS.fetch(name)) }
+      end
+    end
+    drawn
+  end
+end

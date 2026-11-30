@@ -155,6 +155,10 @@ Rails.application.routes.draw do
   # repeat. Nothing else about the tour ever reaches the server.
   resource :tour, only: [ :update ], controller: "tour"
 
+  # The saved screens the tour plays on, handed over like files (SPEC §8.13).
+  get "tour/screens/:name" => "tour_screens#show", as: :tour_screen,
+      constraints: { name: Regexp.union(Tour::Screens::NAMES) }
+
   # The Close on Profile's backup card (SPEC §8.8): the same cookie mechanism,
   # except that what it hides comes back after a week.
   resource :backup_notice, only: [ :destroy ], controller: "backup_notice"

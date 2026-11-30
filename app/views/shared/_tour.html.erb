@@ -6,9 +6,21 @@
     Desktop only, three times over: the server never draws it for a phone, the
     stylesheet hides it under 860px and on a touch screen (the same rule as
     the install banner, §7.5), and the controller will not start one on a
-    screen that fails the same test. %>
-<div id="tour" class="tour" data-turbo-permanent data-print="hide"
+    screen that fails the same test.
+
+    Everything the tour says is drawn here, hidden, and the controller shows and
+    hides it: the controller holds no sentences. `note` is the line that says where
+    the tour lives, drawn only for the answer to leaving it.
+
+    `permanent: false` is for that answer too. Turbo will not let a stream replace
+    a permanent element with another permanent one: it puts the old one back,
+    which here would be the tour still playing. The container that replaces it
+    is a plain one until the next page draws a permanent one again. %>
+<div id="tour" class="tour" <%= "data-turbo-permanent" if local_assigns.fetch(:permanent, true) %> data-print="hide"
      data-controller="tour"
-     data-action="click@document->tour#pressed">
+     data-action="click@document->tour#pressed turbo:visit@document->tour#visited
+                  turbo:render@document->tour#rendered submit->tour#submitted">
   <%= render "tour/card" %>
+  <%= render "tour/stage" %>
+  <%= render "tour/note" if local_assigns[:note] %>
 </div>

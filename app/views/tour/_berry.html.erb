@@ -1,0 +1,10 @@
+<%# The mark on the intro and the closing screen. `id` keeps the two apart: a page
+    may not have two clip paths with the same name. %>
+<span class="tour-screen__berry" title="Diaberry">
+  <svg width="60" height="60" viewBox="17 17 42 42" fill="none" role="img" aria-label="Diaberry">
+    <clipPath id="tour-disc-<%= id %>"><circle cx="38" cy="38" r="17"/></clipPath>
+    <circle cx="38" cy="38" r="17" fill="var(--green-500)"/>
+    <path clip-path="url(#tour-disc-<%= id %>)" d="M 44.6 27.4 L 48.1 36.2 L 57.6 36.8 L 50.3 42.9 L 52.6 52.1 L 44.6 47.0 L 36.6 52.1 L 38.9 42.9 L 31.6 36.8 L 41.1 36.2 Z"
+          fill="var(--paper)" stroke="var(--paper)" stroke-width="2.6" stroke-linejoin="round"/>
+  </svg>
+</span>

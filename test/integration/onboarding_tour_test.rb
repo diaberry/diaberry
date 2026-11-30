@@ -33,7 +33,7 @@ class OnboardingTourTest < ActionDispatch::IntegrationTest
     get diary_path
 
     assert_select "#tour button.tour-card__start", text: "Let’s start"
-    assert_select "#tour form[action=?] button", tour_path(note: 1), text: "I already know how it works"
+    assert_select "#tour form[action=?] button", tour_path(note: 1, length: nil, start: nil), text: "I already know how it works"
     assert_select "#tour form input[name=_method][value=patch]"
     assert_select "#tour a", count: 0
   end
@@ -87,13 +87,16 @@ class OnboardingTourTest < ActionDispatch::IntegrationTest
     assert_equal first, @user.reload.tour_finished_at, "the first answer stands"
   end
 
-  test "the skip answers a Turbo Stream that hides the card and says where the tour lives" do
+  test "the skip answers a Turbo Stream that puts the container back, hidden, with where the tour lives" do
     patch tour_path(note: 1), as: :turbo_stream
 
     assert_response :success
     assert_equal "text/vnd.turbo-stream.html", response.media_type
-    assert_select "turbo-stream[action=update][target=tour]", 1
-    assert_select "turbo-stream template .tour-card[hidden]", 1
+    # Replaced and not updated, so the stage and whatever the controller was
+    # holding go with the element.
+    assert_select "turbo-stream[action=replace][target=tour]", 1
+    assert_select "turbo-stream template #tour[data-controller=tour]", 1
+    assert_select "turbo-stream template .tour-card[data-tour-target=welcome][hidden]", 1
     assert_select "turbo-stream template .tour-note[data-controller=fade-out]",
                   text: /No problem\. The tour is in Profile if you ever want it\./
   end
@@ -101,8 +104,16 @@ class OnboardingTourTest < ActionDispatch::IntegrationTest
   test "leaving it any other way says nothing" do
     patch tour_path, as: :turbo_stream
 
-    assert_select "turbo-stream template .tour-card[hidden]", 1
+    assert_select "turbo-stream template .tour-card[data-tour-target=welcome][hidden]", 1
     assert_select "turbo-stream template .tour-note", count: 0
+  end
+
+  test "the closing screen's button ends it and goes to the Diary, from wherever it was started" do
+    patch tour_path(to: "diary"), headers: { "HTTP_REFERER" => profile_url }
+
+    assert_redirected_to root_path
+    assert_response :see_other
+    assert_not_nil @user.reload.tour_finished_at
   end
 
   test "without Turbo it goes back where it was" do
@@ -135,7 +146,7 @@ class OnboardingTourTest < ActionDispatch::IntegrationTest
     patch tour_path
     get profile_path
 
-    assert_select "#tour .tour-card[hidden]", 1
+    assert_select "#tour .tour-card[data-tour-target=welcome][hidden]", 1
     assert_select ".tour-restart button[data-tour-restart]", text: "Restart the tour"
     assert_select "#about, .stack", text: /About this app/
   end

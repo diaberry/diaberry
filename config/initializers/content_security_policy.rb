@@ -16,6 +16,9 @@ Rails.application.configure do
     policy.worker_src  :self
     policy.form_action :self
     policy.frame_ancestors :none
+    # The tour's stage is a page of our own in a frame (SPEC §8.13). It is the
+    # only page that says it may be framed, and by us alone.
+    policy.frame_src :self
     policy.report_uri "/csp-violation-report" if false
   end
 

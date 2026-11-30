@@ -22,4 +22,12 @@ module TourHelper
   end
 
   def tour_first_name = Tour.first_name(Current.user)
+
+  # The tour's own addresses. The page they are drawn on may be looking at a
+  # period, and the window it carries would be added to every one of them
+  # (SPEC §8.0): the tour has no use for it, and the stage is the same page
+  # whatever the period.
+  def tour_screen_address(name) = tour_screen_path(name, length: nil, start: nil)
+
+  def tour_end_path(**options) = tour_path(length: nil, start: nil, **options)
 end

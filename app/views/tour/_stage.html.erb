@@ -1,0 +1,59 @@
+<%# Everything that exists only while the tour plays (SPEC §8.13): the frame the
+    saved screens are shown in, the shield that locks it, the cards, the
+    intro and the way out. All of it is hidden until "Let’s start", and the
+    controller does the showing and hiding.
+
+    The frame has no address until a step begins: nothing is asked of the server
+    for a tour nobody takes. %>
+<div class="tour-frame" data-tour-target="frame" hidden>
+  <iframe class="tour-frame__page" title="<%= t("tour.stage") %>" data-tour-target="stage"></iframe>
+</div>
+
+<%# Over the frame while a step plays by itself: a click on it gets a nudge and
+    a line saying why, and nothing under it is touched. %>
+<div class="tour-shield" data-tour-target="shield" data-action="click->tour#nudge" aria-hidden="true" hidden></div>
+
+<%# The soft light round the screen when it unlocks, once. %>
+<div class="tour-cue" data-tour-target="cue" aria-hidden="true" hidden></div>
+
+<span class="tour-badge" data-tour-target="badge" title="<%= t("tour.example_hint") %>" hidden><%= t("tour.example") %></span>
+
+<%# What a button the example does not do says. %>
+<p class="tour-aside" role="status" data-tour-target="aside" hidden><%= t("tour.not_in_example") %></p>
+
+<% Tour::Steps.available.each do |step| %>
+  <%= render "tour/step", step: step, index: Tour::Steps::ALL.index(step) %>
+<% end %>
+
+<section class="tour-screen" role="dialog" aria-label="<%= t("tour.intro.label") %>"
+         data-tour-target="intro" hidden>
+  <div class="tour-screen__column">
+    <%= render "tour/berry", id: "intro" %>
+    <div class="tour-screen__card">
+      <div class="tour-screen__lines">
+        <p class="tour-line tour-line--first"><span class="tour-line__title"><%= t("tour.intro.first") %></span></p>
+        <p class="tour-line tour-line--second"><span class="tour-line__title"><%= t("tour.intro.second") %></span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="tour-screen" role="dialog" aria-label="<%= t("tour.done.label") %>"
+         data-tour-target="done" hidden>
+  <div class="tour-screen__column">
+    <%= render "tour/berry", id: "done" %>
+    <div class="tour-screen__card">
+      <div class="tour-screen__lines">
+        <p class="tour-line tour-line--first"><span class="tour-line__title"><%= t("tour.done.first") %></span></p>
+        <p class="tour-line tour-line--second">
+          <span class="tour-line__title"><%= t("tour.done.second") %></span>
+          <span class="tour-line__sub"><%= t("tour.done.sub") %></span>
+        </p>
+      </div>
+    </div>
+    <%# Ends the tour for good and goes to the Diary: the answer is a redirect, so
+        it works whichever page the tour was started from. %>
+    <%= button_to t("tour.done.button"), tour_end_path(to: "diary"), method: :patch,
+          class: "pill pill--primary tour-screen__button", form_class: "tour-screen__form" %>
+  </div>
+</section>

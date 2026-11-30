@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <%= render "shared/head" %>
+    <meta name="turbo-visit-control" content="reload">
+  </head>
+  <%# The page inside the tour's frame (SPEC §8.13). What is drawn is a saved copy of
+      a real screen's shell, so this is only what the app layout wraps around one:
+      the same body, with Turbo switched off so that no link or form in it is
+      handled as a visit or a submission. No app header, no banner, no live
+      refresh: nothing here ever asks the server for anything. %>
+  <body class="tour-stage" data-print="root" data-controller="hold-still" data-turbo="false">
+    <%= yield %>
+  </body>
+</html>

@@ -27,7 +27,7 @@
             data-action="tour#start"><%= t("tour.welcome.start") %></button>
     <%# A form and not a fetch: Turbo makes the request and the answer says what
         to show next. It works the same with no JavaScript at all. %>
-    <%= button_to t("tour.welcome.skip"), tour_path(note: 1), method: :patch,
+    <%= button_to t("tour.welcome.skip"), tour_end_path(note: 1), method: :patch,
           class: "tour-card__skip", form_class: "tour-card__form" %>
   </div>
 </section>

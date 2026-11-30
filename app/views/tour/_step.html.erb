@@ -1,0 +1,46 @@
+<%# One step's card (SPEC §8.13): what it says while the screen plays, in "Your
+    turn", and when the ✕ asks first. The controller shows the parts that belong
+    to the moment (`data-show`) and holds no words of its own.
+
+    The step after this one is whichever has a saved screen to play on; the last
+    one finishes instead. %>
+<% key = step.key %>
+<% following = Tour::Steps.available[Tour::Steps.available.index(step) + 1] %>
+<% left = Tour::Steps.total - index - 1 %>
+<section class="tour-card tour-step" role="dialog" aria-label="<%= t("tour.label") %>"
+         data-tour-target="step" data-key="<%= key %>" data-src="<%= tour_screen_address(step.screen) %>" hidden>
+  <div class="tour-step__head" data-show="playing yours">
+    <span class="tour-step__count"><%= t("tour.step.count", n: index + 1, total: Tour::Steps.total) %></span>
+    <span class="tour-step__name"><%= t("tour.steps.#{key}.name") %></span>
+    <button type="button" class="tour-step__close" data-action="tour#ask"
+            aria-label="<%= t("tour.step.close") %>" title="<%= t("tour.step.close") %>">✕</button>
+  </div>
+
+  <div class="tour-card__say" data-show="playing yours">
+    <h2 class="tour-card__title"><%= t("tour.steps.#{key}.title") %></h2>
+    <p class="tour-card__text"><%= t("tour.steps.#{key}.text") %></p>
+  </div>
+
+  <%# The card stays quiet while a step plays; a click on the screen gets this. %>
+  <p class="tour-step__watching" role="status" data-show="playing" data-when="nudged"><%= t("tour.step.watching") %></p>
+
+  <p class="tour-step__turn" data-show="yours"><%= t("tour.step.turn") %></p>
+  <div class="tour-step__actions" data-show="yours">
+    <button type="button" class="pill pill--primary" data-action="tour#next"><%= following ? t("tour.steps.#{key}.next") : t("tour.step.finish") %></button>
+    <% if index.positive? %>
+      <button type="button" class="pill" data-action="tour#back"><%= t("tour.step.back") %></button>
+    <% end %>
+  </div>
+
+  <div class="tour-card__say" data-show="asking">
+    <h2 class="tour-card__title"><%= t("tour.step.ask.title") %></h2>
+    <p class="tour-card__text"><%= t("tour.step.ask.left", count: left) if left.positive? %><%= t("tour.step.ask.restart") %></p>
+  </div>
+  <div class="tour-step__actions" data-show="asking">
+    <button type="button" class="pill pill--primary" data-action="tour#keepGoing"><%= t("tour.step.ask.keep") %></button>
+    <%# Leaving is the same answer as "I already know how it works": the tour is
+        over, and a note says where it lives. A form, like that one. %>
+    <%= button_to t("tour.step.ask.leave"), tour_end_path(note: 1), method: :patch,
+          class: "pill", form_class: "tour-card__form" %>
+  </div>
+</section>
