@@ -207,6 +207,13 @@ export default class Stage {
     if (element.matches?.("input, textarea")) element.focus()
   }
 
+  // Text in a field, as typing leaves it: the value, and the event the page's own
+  // code hears it by (the create card's hint goes when the field has words).
+  fill(element, text) {
+    element.value = text
+    element.dispatchEvent(new this.window.InputEvent("input", { bubbles: true, data: text }))
+  }
+
   #send(element, names, point, win, buttons = 0) {
     for (const name of names) {
       const Event = name.startsWith("pointer") ? win.PointerEvent : win.MouseEvent

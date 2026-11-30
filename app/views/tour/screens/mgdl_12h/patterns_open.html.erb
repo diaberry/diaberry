@@ -1,0 +1,1253 @@
+<div class="shell " data-print="shell">
+      <div class="app-header" data-print="hide">
+  <div class="app-header__left">
+        <div class="period">
+  <div class="period__pill">
+      <a class="period__step" title="Earlier 2 weeks" rel="prev" href="/patterns?length=14&amp;start=2026-07-23"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.2 5.2 8l4.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</a>
+    <a class="period__label" href="/patterns?length=14&amp;period=1">Last 2 weeks</a>
+  </div>
+</div>
+
+  </div>
+
+  <a class="app-header__mark" title="Your diary" href="/">
+    <span class="berry-mark" title="Diaberry">
+    <svg width="38" height="38" viewBox="0 0 36 36" fill="none" role="img" aria-label="Diaberry">
+      <clipPath id="berry-clip-38"><circle cx="18" cy="18" r="14"></circle></clipPath>
+      <circle cx="18" cy="18" r="14" fill="var(--green-500)"></circle>
+      <path clip-path="url(#berry-clip-38)" d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z" fill="var(--paper)" stroke="var(--paper)" stroke-width="2.2" stroke-linejoin="round"></path>
+    </svg>
+</span>
+
+</a>
+  <div class="app-header__right"><span class="tour-badge" title="The tour shows an example week, not your own days."><span class="tour-badge__text">Example week</span></span>
+      <a class="avatar-button avatar-button--ring" data-loop="green" data-controller="dwell" data-dwell-text-value="Loop ran just now" data-action="mouseenter-&gt;dwell#enter mouseleave-&gt;dwell#leave click-&gt;dwell#leave" aria-label="Loop ran just now." href="/profile">
+        <span class="initials initials--28 who-brown" title="Mia Molvik">MM</span>
+
+          <span class="dwell__pop" data-dwell-target="popover" hidden="">
+            <i class="dot" data-loop="green"></i>Loop ran just now
+          </span>
+</a>  </div>
+</div>
+
+      <div id="experiment_line">
+      </div>
+      
+<div class="layout">
+  <div class="card" data-print="page">
+    <div class="tabs-wrap" data-print="hide">
+  <div class="tabs-scroll" data-controller="tab-strip">
+    <div class="tabs-inner">
+      <nav class="tabs" aria-label="Sections">
+            <a href="/diary?length=14">Diary</a>
+            <a aria-current="page">Patterns</a>
+            <a href="/therapy?length=14">Therapy</a>
+            <a href="/appointment?length=14">Appointments</a>
+            <a href="/reports?length=14">Reports</a>
+      </nav>
+    </div>
+  </div>
+  <span class="tabs-fade" aria-hidden="true"></span>
+  
+</div>
+
+    <div class="card__body view-rise">
+      <turbo-frame class="stack stack-8" data-controller="accordion" id="patterns">
+
+        <div class="tldr tldr--stable tldr--goal" data-tour="top">
+  <div class="tldr__body">
+    <div class="tldr__seal">
+  <svg class="tldr__seal-svg" viewBox="0 0 96 96" role="img" aria-label="Stable, and at the usual goals">
+    <defs>
+      <clipPath id="tldr-seal-logo"><circle cx="18" cy="18" r="14"></circle></clipPath>
+      <radialGradient id="tldr-seal-gloss" cx="0.34" cy="0.26" r="0.72">
+        <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.38"></stop>
+        <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"></stop>
+      </radialGradient>
+      <filter id="tldr-seal-drop" x="-40%" y="-40%" width="180%" height="180%">
+        <fedropshadow dx="0" dy="3" stdDeviation="4" flood-color="#3C3228" flood-opacity="0.16"></fedropshadow>
+      </filter>
+    </defs>
+    <path class="tldr__seal-blob" d="M48 8 C70 8 86 24 86 45 C86 66 70 82 48 82 C26 82 10 66 10 45 C10 24 26 8 48 8 Z" fill="var(--white)" opacity="0.9"></path>
+    <g filter="url(#tldr-seal-drop)" transform="translate(48,44) scale(1.7857) translate(-18,-18)">
+      <circle cx="18" cy="18" r="14" fill="var(--green-500)"></circle>
+      <path clip-path="url(#tldr-seal-logo)" d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z" fill="var(--paper)" stroke="var(--paper)" stroke-width="2.2" stroke-linejoin="round"></path>
+    </g>
+    <ellipse cx="48" cy="44" rx="25" ry="25" fill="url(#tldr-seal-gloss)"></ellipse>
+  </svg>
+
+    <span class="tldr__pill">Stable</span>
+</div>
+
+    <div class="tldr__say">
+      <div class="tldr__text">
+        <span class="tldr__headline">About the same as the 2 weeks before, in range about&nbsp;18&nbsp;hours a day.</span>
+          <span class="tldr__facts"><span class="s">The one low day was between 5 pm and 12 am.</span></span>
+      </div>
+
+      <div class="tldr__day"><span class="bar bar--10">
+  <svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" role="img" aria-label="An average day: 74% in range, 26% high, &lt;1% low">
+        <rect x="0.0" y="0" width="0.136" height="10" fill="color-mix(in oklab, var(--coral-500) 62%, var(--paper))"></rect>
+        <rect x="0.136" y="0" width="74.24" height="10" fill="var(--green-500)"></rect>
+        <rect x="74.376" y="0" width="25.624" height="10" fill="var(--violet-300)"></rect>
+  </svg>
+</span>
+</div>
+
+      <div class="tldr__numbers">
+          <span class="tldr-part">
+            <svg class="tldr-part__key" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true">
+              <rect width="9" height="9" rx="3" fill="var(--green-500)"></rect>
+            </svg>
+            <b class="tldr-part__value" data-tour="figure">74%</b>
+            <span class="tldr-part__label">in range</span>
+              <span class="tldr-change tldr-change--good" role="img" aria-label="up 1, better than before">
+                <svg class="tldr-change__arrow" width="9" height="11" viewBox="0 0 18 22" fill="none" aria-hidden="true">
+    <path d="M9 20V4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"></path>
+    <path d="M3 9.5l6-6.5 6 6.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+
+                1
+              </span>
+          </span>
+          <span class="tldr-part">
+            <svg class="tldr-part__key" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true">
+              <rect width="9" height="9" rx="3" fill="var(--violet-300)"></rect>
+            </svg>
+            <b class="tldr-part__value" data-tour="figure">26%</b>
+            <span class="tldr-part__label">high</span>
+          </span>
+          <span class="tldr-part">
+            <svg class="tldr-part__key" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true">
+              <rect width="9" height="9" rx="3" fill="color-mix(in oklab, var(--coral-500) 62%, var(--paper))"></rect>
+            </svg>
+            <b class="tldr-part__value" data-tour="figure">&lt;1%</b>
+            <span class="tldr-part__label">low</span>
+          </span>
+      </div>
+    </div>
+  </div>
+</div>
+
+        <div class="section-rule ">
+  <span>What's true right now</span><span aria-hidden="true"></span>
+</div>
+
+          <div class="patterns-panel" data-tour="panel">
+      <div id="pattern-toughest_weekday" class="pattern is-open">
+
+        <a class="pattern__row" href="/patterns?length=14" data-accordion-closes="pattern-toughest_weekday" data-tour="pattern-shut">
+          <span class="pattern__dot pattern__dot--note" aria-hidden="true"></span>
+          <span class="pattern__say">
+            <span class="pattern__title">Thursdays ran 62% in range against 77% on your other days.</span>
+            <span class="pattern__body">Your other days averaged 77%.</span>
+          </span>
+            <span class="pattern__caret" data-caret="" aria-hidden="true">
+              <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+                <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </span>
+</a>
+          
+<div class="pattern__sources" data-accordion-key="pattern-toughest_weekday">
+  <span class="pattern__lead">Every Thursday in this period</span>
+
+    <a class="source-row" data-turbo-frame="_top" href="/days/2026-08-13?length=14">
+      <span class="source-row__label">Thu 13 Aug</span>
+      <svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true">
+  <rect x="0" y="13.5" width="100" height="8.0" fill="var(--green-200)" opacity="0.55"></rect>
+    <path d="M0.0 13.0 L2.1 14.2 L4.2 14.5 L6.3 15.3 L8.3 14.9 L10.4 14.7 L12.5 14.6 L14.6 14.9 L16.7 14.7 L18.8 14.4 L20.8 14.0 L28.1 13.7 L30.2 12.9 L32.3 10.9 L34.4 7.9 L36.5 5.8 L38.5 4.8 L40.6 7.3 L42.7 9.7 L44.8 11.5 L46.9 12.9 L49.0 12.9 L51.0 13.4 L53.1 12.2 L55.2 9.5 L57.3 7.9 L59.4 7.7 L61.5 8.2 L63.5 10.3 L65.6 12.6 L67.7 13.5 L69.8 13.7 L71.9 14.2 L74.0 14.7 L76.0 14.8 L78.1 12.3 L80.2 7.9 L82.3 5.3 L84.4 4.8 L86.5 7.5 L88.5 11.2 L90.6 12.7 L92.7 14.0 L94.8 15.2 L96.9 16.8 L99.0 17.9" fill="none" stroke="var(--ink-500)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>
+</svg>
+
+      <span class="source-row__say">
+        <span class="source-row__note">45% in range.</span>
+        <span class="source-row__meta">mostly above range</span>
+      </span>
+</a>    <a class="source-row" data-turbo-frame="_top" href="/days/2026-08-06?length=14">
+      <span class="source-row__label">Thu 6 Aug</span>
+      <svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true">
+  <rect x="0" y="10.8" width="100" height="10.7" fill="var(--green-200)" opacity="0.55"></rect>
+    <path d="M0.0 14.8 L2.1 16.3 L4.2 17.1 L6.3 17.3 L8.3 17.7 L10.4 17.5 L12.5 18.0 L14.6 17.9 L16.7 17.8 L22.9 16.7 L25.0 16.5 L27.1 15.9 L29.2 15.7 L31.3 14.7 L33.3 10.9 L35.4 7.1 L37.5 4.7 L39.6 5.8 L41.7 9.3 L43.8 12.6 L45.8 13.7 L47.9 14.6 L50.0 15.5 L52.1 15.2 L54.2 12.6 L56.3 9.5 L58.3 8.1 L60.4 9.5 L62.5 11.5 L64.6 13.4 L66.7 15.4 L68.8 16.2 L70.8 16.4 L72.9 16.4 L75.0 16.9 L77.1 15.5 L79.2 12.7 L81.3 9.7 L83.3 8.2 L85.4 9.6 L87.5 13.0 L89.6 15.1 L91.7 16.0 L93.8 15.9 L95.8 15.3 L97.9 16.3" fill="none" stroke="var(--ink-500)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>
+</svg>
+
+      <span class="source-row__say">
+        <span class="source-row__note">78% in range.</span>
+        <span class="source-row__meta">no lows, no highs</span>
+      </span>
+</a>
+
+  <div class="pattern__actions">
+        <form data-turbo="false" class="pattern__action-form" method="post" action="/questions?length=14"><button class="pattern__action pattern__action--ask" type="submit">Ask my clinic</button><input type="hidden" name="after" value="appointments"><input type="hidden" name="question[text]" value="Thursdays are my hardest day (62% in range against 77% otherwise). What could explain that?"></form>
+
+    <a class="experiment__action experiment__action--go" href="/patterns?experiment=new&amp;length=14&amp;rule=toughest_weekday&amp;window=all">Try an experiment</a>
+
+    <form class="pattern__action-form" method="post" action="/pattern_mutes?length=14"><button class="pattern__action pattern__action--ignore" type="submit">Ignore</button><input type="hidden" name="length" value="14"><input type="hidden" name="rule" value="toughest_weekday"><input type="hidden" name="subject" value="thursday"></form>
+  </div>
+</div>
+
+      </div>
+      <div id="pattern-time_of_day_highs" class="pattern pattern--ruled">
+
+        <a class="pattern__row" href="/patterns?length=14&amp;open=time_of_day_highs">
+          <span class="pattern__dot pattern__dot--high" aria-hidden="true"></span>
+          <span class="pattern__say">
+            <span class="pattern__title">13 of 14 mornings ran above range, 6 am to 11 am.</span>
+            <span class="pattern__body">At the peak the loop still had 2.8 U or more of insulin on its way on 13 of those mornings.</span>
+          </span>
+            <span class="pattern__caret" data-caret="" aria-hidden="true">
+              <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+                <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </span>
+</a>
+      </div>
+      <div id="pattern-dawn_climb" class="pattern pattern--ruled">
+
+        <a class="pattern__row" href="/patterns?length=14&amp;open=dawn_climb">
+          <span class="pattern__dot pattern__dot--high" aria-hidden="true"></span>
+          <span class="pattern__say">
+            <span class="pattern__title">Your glucose climbs from 124 at 4 am to 193 by 8 am, most mornings.</span>
+            <span class="pattern__body">Zero mornings did not climb.</span>
+          </span>
+            <span class="pattern__caret" data-caret="" aria-hidden="true">
+              <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+                <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </span>
+</a>
+      </div>
+  </div>
+
+      <div class="stack stack-4" id="experiments">
+  <div class="section-rule ">
+  <span>What I'm trying</span><span aria-hidden="true"></span>
+</div>
+
+  <div class="experiments" data-controller="create-card">
+      <div id="experiment-2" class="experiment">
+  <a class="experiment__row" data-accordion-opens="experiment-2" href="/patterns?experiment=2&amp;length=14" data-tour="exp-row">
+    <span class="experiment__mark experiment__mark--working">
+        <svg width="22" height="18" viewBox="0 0 22 18" fill="none" aria-hidden="true">
+    <path d="M2 9.5l6 6L20 2.5" stroke="var(--white)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg>
+
+    </span>
+
+    <span class="experiment__say">
+      <span class="experiment__badge experiment__badge--working">It worked</span>
+      <span class="experiment__text">pre-bolusing 20 minutes at breakfast</span>
+      <span class="experiment__meta">Time in range in your mornings went from 71% to 84% over two weeks.</span>
+    </span>
+
+      <span class="experiment__bars">
+          <span class="experiment__bar">
+            <svg class="experiment__bar-fill" width="26" height="26" aria-hidden="true">
+              <rect width="100%" height="100%" rx="2" fill="var(--warm-200)"></rect>
+            </svg>
+            <span class="experiment__bar-label experiment__bar-label--quiet">
+              71%<br>before
+            </span>
+          </span>
+          <span class="experiment__bar">
+            <svg class="experiment__bar-fill" width="26" height="30" aria-hidden="true">
+              <rect width="100%" height="100%" rx="2" fill="var(--green-500)"></rect>
+            </svg>
+            <span class="experiment__bar-label experiment__bar-label--good">
+              84%<br>since
+            </span>
+          </span>
+      </span>
+
+    <span class="experiment__caret" data-caret="" aria-hidden="true">
+      <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+        <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </span>
+</a>
+  <div class="experiment__open" hidden="hidden" data-accordion-key="experiment-2">
+
+      <span class="experiment__actions">
+            <form class="experiment__action-form" method="post" action="/experiments/2/archive?length=14"><button class="experiment__action experiment__action--go" type="submit">Archive it</button><input type="hidden" name="length" value="14"></form>
+            <form class="experiment__action-form" method="post" action="/experiments/2/extend?length=14"><button class="experiment__action experiment__action--quiet" type="submit">Test for longer</button><input type="hidden" name="length" value="14"></form>
+      </span>
+</div></div>
+
+      <div id="experiment-1" class="experiment experiment--ruled">
+  <a class="experiment__row" data-accordion-opens="experiment-1" href="/patterns?experiment=1&amp;length=14" data-tour="exp-row">
+    <span class="experiment__mark experiment__mark--running">
+      
+        <svg class="experiment__ring" width="52" height="52" viewBox="0 0 52 52" aria-hidden="true">
+          <circle cx="26" cy="26" r="22" fill="none" stroke="var(--white)" stroke-width="4" opacity="0.7"></circle>
+          <circle cx="26" cy="26" r="22" fill="none" stroke="var(--green-400)" stroke-width="4" stroke-linecap="round" stroke-dasharray="138.2" stroke-dashoffset="79.0"></circle>
+        </svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" class="atom" aria-hidden="true">
+  <g transform="rotate(-30 12 12)">
+    <ellipse cx="12" cy="12" rx="10" ry="4.2" stroke="currentColor" stroke-width="1.4" opacity="0.5"></ellipse>
+    <circle r="1.7" fill="currentColor">
+      <animateMotion dur="2.6s" repeatCount="indefinite" fill="freeze" path="M2,12 a10,4.2 0 1,0 20,0 a10,4.2 0 1,0 -20,0"></animateMotion>
+    </circle>
+  </g>
+  <g transform="rotate(30 12 12)">
+    <ellipse cx="12" cy="12" rx="10" ry="4.2" stroke="currentColor" stroke-width="1.4" opacity="0.5"></ellipse>
+    <circle r="1.7" fill="currentColor">
+      <animateMotion dur="3.75s" repeatCount="indefinite" fill="freeze" keyPoints="1;0" keyTimes="0;1" calcMode="linear" path="M2,12 a10,4.2 0 1,0 20,0 a10,4.2 0 1,0 -20,0"></animateMotion>
+    </circle>
+  </g>
+  <circle cx="12" cy="12" r="2.2" fill="currentColor"></circle>
+</svg>
+
+    </span>
+
+    <span class="experiment__say">
+      <span class="experiment__badge experiment__badge--running">Experiment running</span>
+      <span class="experiment__text">splitting the dinner bolus 60/40</span>
+      <span class="experiment__meta">Day 6 of 14 · watching your evenings until 28 August.</span>
+    </span>
+
+    <span class="experiment__caret" data-caret="" aria-hidden="true">
+      <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+        <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </span>
+</a>
+  <div class="experiment__open" hidden="hidden" data-accordion-key="experiment-1">
+      <span class="experiment__note">Why: the afternoons were the worst part of the day</span>
+
+      <span class="experiment__actions">
+            <a class="experiment__action experiment__action--go" href="/patterns?edit=1&amp;experiment=1&amp;length=14">Edit it</a>
+            <form class="experiment__action-form" method="post" action="/experiments/1/stop?length=14"><button class="experiment__action experiment__action--quiet" type="submit">Stop watching</button><input type="hidden" name="length" value="14"></form>
+      </span>
+</div></div>
+
+        <div class="exp-slim" data-create-card-target="invite">
+          <a class="pill pill--primary" data-action="create-card#open" data-turbo-prefetch="false" href="/patterns?experiment=new&amp;length=14" data-tour="try">Try an experiment</a>
+            <a class="exp-history__toggle" title="Past experiments" aria-label="Past experiments" href="/patterns?history=1&amp;length=14">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M3.2 12a8.8 8.8 0 1 0 2.9-6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+      <path d="M3 3.6v3.9h3.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+      <path d="M12 7.6V12l3 1.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+    </svg>
+</a>
+        </div>
+
+        <div class="exp-form__slot exp-form__slot--ruled" hidden="" data-accordion-key="experiment-form" data-create-card-target="card">
+          <form class="exp-form" action="/experiments?length=14" accept-charset="UTF-8" method="post">
+    <input type="hidden" name="length" value="14">
+
+    <input value="manual" type="hidden" name="experiment[source]" id="experiment_source">
+    <input type="hidden" name="experiment[pattern_rule]" id="experiment_pattern_rule">
+
+  <span class="exp-form__label">What do you want to test?</span>
+
+  <span class="exp-form__field" data-controller="cycle-placeholder" data-cycle-placeholder-ideas-value="[&quot;pre-bolusing 20 minutes at breakfast&quot;,&quot;no alcohol on weeknights&quot;,&quot;a walk after dinner&quot;,&quot;splitting the dinner bolus 60/40&quot;,&quot;protein before carbs at lunch&quot;,&quot;lowering my overnight basal&quot;,&quot;wearing the sensor on my arm&quot;,&quot;no snacking after nine&quot;,&quot;weighing my breakfast carbs&quot;,&quot;coffee after breakfast instead of before&quot;,&quot;dinner before seven&quot;,&quot;ten minutes of cycling before bed&quot;,&quot;bolusing for milky coffee&quot;,&quot;a lower carb ratio at lunch&quot;,&quot;an exercise target before the gym&quot;,&quot;half a banana instead of juice for lows&quot;,&quot;rotating injection sites weekly&quot;]" data-cycle-placeholder-every-value="2800">
+    <input value="" class="input exp-form__input" autocomplete="off" data-cycle-placeholder-target="input" data-action="input-&gt;cycle-placeholder#typed" type="text" name="experiment[text]" id="experiment_text" data-tour="exp-input">
+    <span class="exp-form__hint" data-cycle-placeholder-target="hint" aria-hidden="true"></span>
+  </span>
+
+  <div class="exp-form__chips">
+    <span class="exp-form__chip-label">watch</span>
+      <label class="exp-chip is-on">
+        <input class="visually-hidden" id="window-all" type="radio" value="all" checked="checked" name="experiment[window]">
+        <span>the whole day</span>
+      </label>
+      <label class="exp-chip">
+        <input class="visually-hidden" id="window-mornings" type="radio" value="mornings" name="experiment[window]">
+        <span>mornings</span>
+      </label>
+      <label class="exp-chip">
+        <input class="visually-hidden" id="window-afternoons" type="radio" value="afternoons" name="experiment[window]">
+        <span>afternoons</span>
+      </label>
+      <label class="exp-chip">
+        <input class="visually-hidden" id="window-evenings" type="radio" value="evenings" name="experiment[window]">
+        <span>evenings</span>
+      </label>
+      <label class="exp-chip">
+        <input class="visually-hidden" id="window-nights" type="radio" value="nights" name="experiment[window]">
+        <span>nights</span>
+      </label>
+  </div>
+
+  <div class="exp-form__chips">
+    <span class="exp-form__chip-label">for</span>
+      <label class="exp-chip">
+        <input class="visually-hidden" id="days-7" type="radio" value="7" name="experiment[days]">
+        <span>1 week</span>
+      </label>
+      <label class="exp-chip is-on">
+        <input class="visually-hidden" id="days-14" type="radio" value="14" checked="checked" name="experiment[days]">
+        <span>2 weeks</span>
+      </label>
+      <label class="exp-chip">
+        <input class="visually-hidden" id="days-30" type="radio" value="30" name="experiment[days]">
+        <span>1 month</span>
+      </label>
+      <label class="exp-chip">
+        <input class="visually-hidden" id="days-90" type="radio" value="90" name="experiment[days]">
+        <span>3 months</span>
+      </label>
+  </div>
+
+  <input value="" class="input exp-form__input" placeholder="What made you try this? (optional)" aria-label="What made you try this? (optional)" type="text" name="experiment[note]" id="experiment_note">
+
+  <div class="exp-form__buttons">
+    <input type="submit" name="commit" value="Start experiment" class="pill pill--primary exp-form__save" data-accordion-closes="experiment-form" data-disable-with="Start experiment" data-tour="exp-save">
+      <a class="exp-form__cancel" data-action="create-card#cancel" href="/patterns?length=14" data-tour="exp-cancel">Cancel</a>
+  </div>
+
+  <span class="exp-form__promise">We will leave it alone until 2 September, then tell you what it did.</span>
+</form>
+        </div>
+
+</div></div>
+
+        <div class="stack stack-4">
+  <div class="section-rule ">
+  <span>Your day, in four parts</span><span aria-hidden="true"></span>
+</div>
+
+  <div class="part-grid">
+      <div class="part-tile " data-tour="part">
+        <span class="part-tile__label">Night</span>
+        <span class="part-tile__hours">12 am – 6 am</span>
+        <b class="part-tile__tir tir--target">
+          100%
+        </b>
+        <span class="part-tile__note">mostly in range</span>
+      </div>
+      <div class="part-tile part-tile--off" data-tour="part">
+        <span class="part-tile__label">Morning</span>
+        <span class="part-tile__hours">6 am – 11 am</span>
+        <b class="part-tile__tir tir--high">
+          54%
+        </b>
+        <span class="part-tile__note">runs high</span>
+      </div>
+      <div class="part-tile part-tile--off" data-tour="part">
+        <span class="part-tile__label">Afternoon</span>
+        <span class="part-tile__hours">11 am – 5 pm</span>
+        <b class="part-tile__tir tir--high">
+          59%
+        </b>
+        <span class="part-tile__note">runs high</span>
+      </div>
+      <div class="part-tile " data-tour="part">
+        <span class="part-tile__label">Evening</span>
+        <span class="part-tile__hours">5 pm – 12 am</span>
+        <b class="part-tile__tir tir--target">
+          78%
+        </b>
+        <span class="part-tile__note">mostly in range</span>
+      </div>
+  </div>
+</div>
+
+        <div class="stack stack-4">
+  <div class="section-rule ">
+  <span>Your week</span><span aria-hidden="true"></span>
+</div>
+
+  <div class="week">
+      <div class="week__day">
+        <span class="week__pct">80%</span>
+        <span class="week__track">
+          <svg class="week__fill week__fill--target" width="100%" height="77" aria-hidden="true">
+            <rect width="100%" height="100%" rx="8" fill="currentColor"></rect>
+          </svg>
+        </span>
+        <span class="week__label" title="Monday: 80% in range across 2 days">Mon</span>
+      </div>
+      <div class="week__day">
+        <span class="week__pct">77%</span>
+        <span class="week__track">
+          <svg class="week__fill week__fill--target" width="100%" height="74" aria-hidden="true">
+            <rect width="100%" height="100%" rx="8" fill="currentColor"></rect>
+          </svg>
+        </span>
+        <span class="week__label" title="Tuesday: 77% in range across 2 days">Tue</span>
+      </div>
+      <div class="week__day">
+        <span class="week__pct">88%</span>
+        <span class="week__track">
+          <svg class="week__fill week__fill--target" width="100%" height="84" aria-hidden="true">
+            <rect width="100%" height="100%" rx="8" fill="currentColor"></rect>
+          </svg>
+        </span>
+        <span class="week__label" title="Wednesday: 88% in range across 2 days">Wed</span>
+      </div>
+      <div class="week__day">
+        <span class="week__pct">62%</span>
+        <span class="week__track">
+          <svg class="week__fill week__fill--high" width="100%" height="60" aria-hidden="true">
+            <rect width="100%" height="100%" rx="8" fill="currentColor"></rect>
+          </svg>
+        </span>
+        <span class="week__label" title="Thursday: 62% in range across 2 days">Thu</span>
+      </div>
+      <div class="week__day">
+        <span class="week__pct">77%</span>
+        <span class="week__track">
+          <svg class="week__fill week__fill--target" width="100%" height="74" aria-hidden="true">
+            <rect width="100%" height="100%" rx="8" fill="currentColor"></rect>
+          </svg>
+        </span>
+        <span class="week__label" title="Friday: 77% in range across 2 days">Fri</span>
+      </div>
+      <div class="week__day">
+        <span class="week__pct">66%</span>
+        <span class="week__track">
+          <svg class="week__fill week__fill--high" width="100%" height="63" aria-hidden="true">
+            <rect width="100%" height="100%" rx="8" fill="currentColor"></rect>
+          </svg>
+        </span>
+        <span class="week__label" title="Saturday: 66% in range across 2 days">Sat</span>
+      </div>
+      <div class="week__day">
+        <span class="week__pct">73%</span>
+        <span class="week__track">
+          <svg class="week__fill week__fill--target" width="100%" height="70" aria-hidden="true">
+            <rect width="100%" height="100%" rx="8" fill="currentColor"></rect>
+          </svg>
+        </span>
+        <span class="week__label" title="Sunday: 73% in range across 2 days">Sun</span>
+      </div>
+  </div>
+</div>
+
+        <div class="stack stack-4">
+  <div class="section-rule ">
+  <span>What your tags explain</span><span aria-hidden="true"></span>
+</div>
+
+    <div class="stack stack-3">
+        <div class="tag-row">
+          <span class="tag-chip tag-chip--lg"><span>Exercise</span></span>
+          <span class="tag-row__days">2 days</span>
+          <span class="spacer"></span>
+            <b class="tag-row__tir tir--target">
+              90%
+            </b>
+            <span class="tag-row__other">on tagged days, 72% on the other days</span>
+            <a class="link-button" data-turbo-frame="_top" href="/patterns?hide%5B%5D=Exercise&amp;length=14" data-tour="hide-exercise">Hide these days</a>
+        </div>
+        <div class="tag-row">
+          <span class="tag-chip tag-chip--lg"><span>Stress</span></span>
+          <span class="tag-row__days">3 days</span>
+          <span class="spacer"></span>
+            <b class="tag-row__tir tag-row__tir--worse">
+              50%
+            </b>
+            <span class="tag-row__other">on tagged days, 81% on the other days</span>
+            <a class="link-button" data-turbo-frame="_top" href="/patterns?hide%5B%5D=Stress&amp;length=14" data-tour="hide-stress">Hide these days</a>
+        </div>
+    </div>
+</div>
+
+        <turbo-frame id="hour-by-hour">
+<div class="stack stack-4" data-controller="hour-tooltip" data-hour-tooltip-unit-value="mg/dL" data-hour-tooltip-mmol-value="false" data-hour-tooltip-full-value="false" data-hour-tooltip-clock-value="12h">
+  <div class="chart-block__head">
+    <div class="section-rule ">
+  <span>Hour by hour</span><span aria-hidden="true"></span>
+</div>
+
+  </div>
+
+  <div class="row row-wrap">
+      <a class="chip" aria-pressed="true" href="/patterns?length=14&amp;mode=usual">Usual range</a>
+      <a class="chip" aria-pressed="false" href="/patterns?length=14&amp;mode=full">Full range</a>
+    <span class="spacer"></span>
+    <div class="row chart-days">
+        <a class="chip chip--soft chip--day" aria-pressed="true" title="Mon" href="/patterns?dows%5B%5D=1&amp;dows%5B%5D=2&amp;dows%5B%5D=3&amp;dows%5B%5D=4&amp;dows%5B%5D=5&amp;dows%5B%5D=6&amp;length=14">M</a>
+        <a class="chip chip--soft chip--day" aria-pressed="true" title="Tue" href="/patterns?dows%5B%5D=0&amp;dows%5B%5D=2&amp;dows%5B%5D=3&amp;dows%5B%5D=4&amp;dows%5B%5D=5&amp;dows%5B%5D=6&amp;length=14">Tu</a>
+        <a class="chip chip--soft chip--day" aria-pressed="true" title="Wed" href="/patterns?dows%5B%5D=0&amp;dows%5B%5D=1&amp;dows%5B%5D=3&amp;dows%5B%5D=4&amp;dows%5B%5D=5&amp;dows%5B%5D=6&amp;length=14">W</a>
+        <a class="chip chip--soft chip--day" aria-pressed="true" title="Thu" href="/patterns?dows%5B%5D=0&amp;dows%5B%5D=1&amp;dows%5B%5D=2&amp;dows%5B%5D=4&amp;dows%5B%5D=5&amp;dows%5B%5D=6&amp;length=14">Th</a>
+        <a class="chip chip--soft chip--day" aria-pressed="true" title="Fri" href="/patterns?dows%5B%5D=0&amp;dows%5B%5D=1&amp;dows%5B%5D=2&amp;dows%5B%5D=3&amp;dows%5B%5D=5&amp;dows%5B%5D=6&amp;length=14">F</a>
+        <a class="chip chip--soft chip--day" aria-pressed="true" title="Sat" href="/patterns?dows%5B%5D=0&amp;dows%5B%5D=1&amp;dows%5B%5D=2&amp;dows%5B%5D=3&amp;dows%5B%5D=4&amp;dows%5B%5D=6&amp;length=14">Sa</a>
+        <a class="chip chip--soft chip--day" aria-pressed="true" title="Sun" href="/patterns?dows%5B%5D=0&amp;dows%5B%5D=1&amp;dows%5B%5D=2&amp;dows%5B%5D=3&amp;dows%5B%5D=4&amp;dows%5B%5D=5&amp;length=14">Su</a>
+    </div>
+  </div>
+
+    <div class="hour-chart" data-action="touchstart-&gt;hour-tooltip#scrub touchmove-&gt;hour-tooltip#scrub
+                      touchend-&gt;hour-tooltip#hide touchcancel-&gt;hour-tooltip#hide">
+      <svg class="chart" viewBox="0 0 1000 360" preserveAspectRatio="none" role="img" aria-label="Glucose by time of day, median and spread">
+        <rect x="46" y="8" width="954" height="336" fill="var(--tint-cool)"></rect>
+        <rect x="46" y="182.8" width="954" height="133.2" fill="var(--white)"></rect>
+
+          <line x1="46.0" y1="8" x2="46.0" y2="344" stroke="var(--border-hairline)" stroke-width="1"></line>
+          <line x1="165.3" y1="8" x2="165.3" y2="344" stroke="var(--border-hairline)" stroke-width="1"></line>
+          <line x1="284.5" y1="8" x2="284.5" y2="344" stroke="var(--border-hairline)" stroke-width="1"></line>
+          <line x1="403.8" y1="8" x2="403.8" y2="344" stroke="var(--border-hairline)" stroke-width="1"></line>
+          <line x1="523.0" y1="8" x2="523.0" y2="344" stroke="var(--border-hairline)" stroke-width="1"></line>
+          <line x1="642.3" y1="8" x2="642.3" y2="344" stroke="var(--border-hairline)" stroke-width="1"></line>
+          <line x1="761.5" y1="8" x2="761.5" y2="344" stroke="var(--border-hairline)" stroke-width="1"></line>
+          <line x1="880.8" y1="8" x2="880.8" y2="344" stroke="var(--border-hairline)" stroke-width="1"></line>
+
+          <line x1="46" y1="316.0" x2="1000" y2="316.0" stroke="var(--green-200)" stroke-width="1" stroke-dasharray="2 4"></line>
+          <text x="40" y="320.0" class="chart__axis">70</text>
+          <line x1="46" y1="182.8" x2="1000" y2="182.8" stroke="var(--green-200)" stroke-width="1" stroke-dasharray="2 4"></line>
+          <text x="40" y="186.8" class="chart__axis">180</text>
+          <line x1="46" y1="98.0" x2="1000" y2="98.0" stroke="var(--green-200)" stroke-width="1" stroke-dasharray="2 4"></line>
+          <text x="40" y="102.0" class="chart__axis">250</text>
+
+        <line class="chart-crosshair" data-hour-tooltip-target="crosshair" x1="0" x2="0" y1="8" y2="344" stroke="var(--ink-300)" stroke-width="1" hidden=""></line>
+
+          <g data-hour-tooltip-target="slot" data-from="0" data-to="30" data-median="130" data-p10="112" data-p90="173" data-p0="106" data-p100="187">
+              <rect x="48.8" y="191.2" width="14.3" height="73.5" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="48.8" y="233.3" width="14.3" height="24.8" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="47.6" y="239.8" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="30" data-to="60" data-median="123" data-p10="108" data-p90="164" data-p0="101" data-p100="174">
+              <rect x="68.7" y="201.7" width="14.3" height="68.3" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="68.7" y="237.9" width="14.3" height="27.2" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="67.5" y="248.9" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="60" data-to="90" data-median="120" data-p10="106" data-p90="161" data-p0="100" data-p100="166">
+              <rect x="88.6" y="205.7" width="14.3" height="66.7" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="88.6" y="245.4" width="14.3" height="20.9" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="87.4" y="251.9" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="90" data-to="120" data-median="119" data-p10="106" data-p90="161" data-p0="99" data-p100="165">
+              <rect x="108.4" y="205.3" width="14.3" height="66.7" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="108.4" y="243.0" width="14.3" height="23.6" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="107.2" y="253.1" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="120" data-to="150" data-median="118" data-p10="105" data-p90="163" data-p0="98" data-p100="169">
+              <rect x="128.3" y="203.4" width="14.3" height="70.2" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="128.3" y="242.1" width="14.3" height="27.9" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="127.1" y="254.3" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="150" data-to="180" data-median="119" data-p10="104" data-p90="162" data-p0="98" data-p100="172">
+              <rect x="148.2" y="204.9" width="14.3" height="69.9" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="148.2" y="241.5" width="14.3" height="28.5" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="147.0" y="253.1" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="180" data-to="210" data-median="121" data-p10="101" data-p90="164" data-p0="94" data-p100="175">
+              <rect x="168.1" y="202.5" width="14.3" height="75.6" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="168.1" y="237.0" width="14.3" height="33.3" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="166.9" y="251.3" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="210" data-to="240" data-median="123" data-p10="95" data-p90="160" data-p0="80" data-p100="174">
+              <rect x="187.9" y="207.0" width="14.3" height="78.3" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="187.9" y="236.0" width="14.3" height="32.7" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="186.7" y="248.3" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="240" data-to="270" data-median="124" data-p10="87" data-p90="167" data-p0="79" data-p100="173">
+              <rect x="207.8" y="198.5" width="14.3" height="97.1" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="207.8" y="235.4" width="14.3" height="33.9" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="206.6" y="247.1" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="270" data-to="300" data-median="130" data-p10="84" data-p90="168" data-p0="79" data-p100="175">
+              <rect x="227.7" y="197.8" width="14.3" height="101.2" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="227.7" y="236.0" width="14.3" height="34.0" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="226.5" y="239.8" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="300" data-to="330" data-median="131" data-p10="87" data-p90="171" data-p0="75" data-p100="175">
+              <rect x="247.6" y="193.7" width="14.3" height="102.3" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="247.6" y="231.2" width="14.3" height="26.0" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="246.4" y="238.6" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="330" data-to="360" data-median="129" data-p10="97" data-p90="154" data-p0="81" data-p100="173">
+              <rect x="267.4" y="213.9" width="14.3" height="69.2" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="267.4" y="232.4" width="14.3" height="26.0" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="266.2" y="241.6" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="360" data-to="390" data-median="131" data-p10="106" data-p90="152" data-p0="89" data-p100="179">
+              <rect x="287.3" y="216.3" width="14.3" height="56.4" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="287.3" y="231.5" width="14.3" height="25.7" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="286.1" y="238.6" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="390" data-to="420" data-median="132" data-p10="112" data-p90="177" data-p0="98" data-p100="182">
+              <rect x="307.2" y="186.9" width="14.3" height="78.1" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="307.2" y="231.2" width="14.3" height="24.2" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="306.0" y="237.4" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="420" data-to="450" data-median="132" data-p10="117" data-p90="178" data-p0="104" data-p100="194">
+              <rect x="327.1" y="184.8" width="14.3" height="74.3" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="327.1" y="227.3" width="14.3" height="22.1" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="325.9" y="237.4" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="450" data-to="480" data-median="156" data-p10="136" data-p90="207" data-p0="123" data-p100="230">
+              <rect x="346.9" y="149.7" width="14.3" height="86.5" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="346.9" y="179.1" width="14.3" height="45.4" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="345.7" y="208.3" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="480" data-to="510" data-median="193" data-p10="166" data-p90="264" data-p0="144" data-p100="290">
+              <rect x="366.8" y="81.3" width="14.3" height="118.2" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="366.8" y="108.9" width="14.3" height="76.3" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="365.6" y="163.5" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="510" data-to="540" data-median="216" data-p10="196" data-p90="300" data-p0="179" data-p100="313">
+              <rect x="386.7" y="37.5" width="14.3" height="125.9" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="386.7" y="56.8" width="14.3" height="97.5" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="385.5" y="135.7" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="540" data-to="570" data-median="217" data-p10="200" data-p90="302" data-p0="192" data-p100="311">
+              <rect x="406.6" y="34.6" width="14.3" height="123.5" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="406.6" y="49.6" width="14.3" height="94.4" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="405.4" y="134.5" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="570" data-to="600" data-median="203" data-p10="183" data-p90="275" data-p0="168" data-p100="295">
+              <rect x="426.4" y="67.9" width="14.3" height="111.2" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="426.4" y="114.7" width="14.3" height="57.2" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="425.2" y="152.0" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="600" data-to="630" data-median="176" data-p10="161" data-p90="240" data-p0="153" data-p100="257">
+              <rect x="446.3" y="110.1" width="14.3" height="96.3" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="446.3" y="135.2" width="14.3" height="61.5" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="445.1" y="184.1" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="630" data-to="660" data-median="158" data-p10="143" data-p90="212" data-p0="131" data-p100="225">
+              <rect x="466.2" y="144.6" width="14.3" height="83.0" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="466.2" y="161.9" width="14.3" height="58.4" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="465.0" y="205.9" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="660" data-to="690" data-median="150" data-p10="134" data-p90="196" data-p0="127" data-p100="206">
+              <rect x="486.1" y="162.9" width="14.3" height="76.1" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="486.1" y="182.8" width="14.3" height="48.4" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="484.9" y="215.6" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="690" data-to="720" data-median="143" data-p10="129" data-p90="186" data-p0="124" data-p100="193">
+              <rect x="505.9" y="175.5" width="14.3" height="69.0" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="505.9" y="207.3" width="14.3" height="31.5" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="504.7" y="224.1" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="720" data-to="750" data-median="139" data-p10="124" data-p90="182" data-p0="117" data-p100="187">
+              <rect x="525.8" y="180.3" width="14.3" height="70.6" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="525.8" y="198.8" width="14.3" height="44.5" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="524.6" y="229.5" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="750" data-to="780" data-median="152" data-p10="134" data-p90="199" data-p0="121" data-p100="217">
+              <rect x="545.7" y="159.9" width="14.3" height="78.4" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="545.7" y="180.0" width="14.3" height="50.0" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="544.5" y="213.8" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="780" data-to="810" data-median="179" data-p10="158" data-p90="241" data-p0="146" data-p100="266">
+              <rect x="565.6" y="108.9" width="14.3" height="101.1" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="565.6" y="132.8" width="14.3" height="66.0" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="564.4" y="180.5" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="810" data-to="840" data-median="203" data-p10="182" data-p90="279" data-p0="174" data-p100="298">
+              <rect x="585.4" y="63.4" width="14.3" height="117.3" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="585.4" y="88.6" width="14.3" height="83.0" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="584.2" y="152.0" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="840" data-to="870" data-median="208" data-p10="190" data-p90="289" data-p0="180" data-p100="306">
+              <rect x="605.3" y="51.3" width="14.3" height="119.7" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="605.3" y="84.7" width="14.3" height="77.2" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="604.1" y="146.0" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="870" data-to="900" data-median="197" data-p10="173" data-p90="262" data-p0="160" data-p100="288">
+              <rect x="625.2" y="83.1" width="14.3" height="107.7" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="625.2" y="108.0" width="14.3" height="72.0" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="624.0" y="159.3" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="900" data-to="930" data-median="172" data-p10="147" data-p90="230" data-p0="124" data-p100="251">
+              <rect x="645.1" y="122.7" width="14.3" height="100.0" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="645.1" y="148.6" width="14.3" height="61.7" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="643.9" y="189.6" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="930" data-to="960" data-median="150" data-p10="125" data-p90="197" data-p0="98" data-p100="217">
+              <rect x="664.9" y="162.8" width="14.3" height="86.9" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="664.9" y="186.4" width="14.3" height="50.9" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="663.7" y="215.6" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="960" data-to="990" data-median="136" data-p10="105" data-p90="180" data-p0="84" data-p100="194">
+              <rect x="684.8" y="183.3" width="14.3" height="90.0" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="684.8" y="208.8" width="14.3" height="46.6" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="683.6" y="232.5" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="990" data-to="1020" data-median="131" data-p10="88" data-p90="176" data-p0="75" data-p100="185">
+              <rect x="704.7" y="187.2" width="14.3" height="107.3" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="704.7" y="223.3" width="14.3" height="37.0" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="703.5" y="239.2" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="1020" data-to="1050" data-median="129" data-p10="87" data-p90="170" data-p0="78" data-p100="174">
+              <rect x="724.6" y="194.9" width="14.3" height="100.8" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="724.6" y="228.2" width="14.3" height="33.0" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="723.4" y="241.0" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="1050" data-to="1080" data-median="127" data-p10="90" data-p90="163" data-p0="83" data-p100="173">
+              <rect x="744.4" y="203.0" width="14.3" height="88.7" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="744.4" y="223.0" width="14.3" height="43.3" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="743.2" y="244.0" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="1080" data-to="1110" data-median="124" data-p10="98" data-p90="161" data-p0="90" data-p100="167">
+              <rect x="764.3" y="206.3" width="14.3" height="76.1" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="764.3" y="223.0" width="14.3" height="45.4" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="763.1" y="247.7" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="1110" data-to="1140" data-median="139" data-p10="116" data-p90="186" data-p0="107" data-p100="215">
+              <rect x="784.2" y="175.3" width="14.3" height="85.0" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="784.2" y="195.5" width="14.3" height="53.6" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="783.0" y="228.9" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="1140" data-to="1170" data-median="171" data-p10="143" data-p90="235" data-p0="132" data-p100="275">
+              <rect x="804.1" y="116.3" width="14.3" height="111.6" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="804.1" y="144.9" width="14.3" height="70.6" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="802.9" y="190.2" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="1170" data-to="1200" data-median="201" data-p10="167" data-p90="285" data-p0="155" data-p100="301">
+              <rect x="823.9" y="55.6" width="14.3" height="143.4" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="823.9" y="100.4" width="14.3" height="89.6" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="822.7" y="153.8" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="1200" data-to="1230" data-median="206" data-p10="174" data-p90="289" data-p0="158" data-p100="304">
+              <rect x="843.8" y="50.3" width="14.3" height="140.0" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="843.8" y="79.8" width="14.3" height="105.4" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="842.6" y="147.8" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="1230" data-to="1260" data-median="186" data-p10="155" data-p90="261" data-p0="132" data-p100="284">
+              <rect x="863.7" y="85.2" width="14.3" height="128.3" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="863.7" y="119.8" width="14.3" height="82.3" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="862.5" y="172.0" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="1260" data-to="1290" data-median="156" data-p10="127" data-p90="211" data-p0="105" data-p100="237">
+              <rect x="883.6" y="145.2" width="14.3" height="102.3" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="883.6" y="171.3" width="14.3" height="62.6" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="882.4" y="208.3" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="1290" data-to="1320" data-median="133" data-p10="111" data-p90="186" data-p0="96" data-p100="200">
+              <rect x="903.4" y="175.5" width="14.3" height="91.2" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="903.4" y="196.4" width="14.3" height="63.6" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="902.2" y="236.2" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="1320" data-to="1350" data-median="127" data-p10="101" data-p90="174" data-p0="94" data-p100="191">
+              <rect x="923.3" y="190.0" width="14.3" height="88.4" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="923.3" y="209.4" width="14.3" height="56.9" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="922.1" y="244.0" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="1350" data-to="1380" data-median="128" data-p10="101" data-p90="163" data-p0="96" data-p100="195">
+              <rect x="943.2" y="203.8" width="14.3" height="74.6" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="943.2" y="219.7" width="14.3" height="52.1" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="942.0" y="242.2" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="1380" data-to="1410" data-median="116" data-p10="96" data-p90="153" data-p0="76" data-p100="188">
+              <rect x="963.1" y="215.7" width="14.3" height="68.7" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="963.1" y="242.1" width="14.3" height="36.3" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="961.9" y="257.4" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+          <g data-hour-tooltip-target="slot" data-from="1410" data-to="1440" data-median="108" data-p10="91" data-p90="148" data-p0="59" data-p100="174">
+              <rect x="982.9" y="221.3" width="14.3" height="68.8" rx="2" fill="var(--green-200)" opacity="0.7"></rect>
+              <rect x="982.9" y="254.8" width="14.3" height="24.8" rx="2" fill="var(--green-400)" opacity="0.55"></rect>
+            <rect x="981.7" y="266.5" width="16.7" height="3.5" rx="2" fill="var(--green-500)"></rect>
+          </g>
+      </svg>
+
+      <div class="chart-tip chart-tip--slot" data-hour-tooltip-target="tip" hidden="">
+        <span class="chart-tip__time" data-hour-tooltip-target="span"></span>
+        <span class="chart-tip__value" data-hour-tooltip-target="median"></span>
+        <span class="chart-tip__spread" data-hour-tooltip-target="spread"></span>
+      </div>
+      <span class="chart-hint">Drag across the chart to read a time.</span>
+    </div>
+
+    <div class="chart-hours">
+    <span>12 am</span>
+    <span>3 am</span>
+    <span>6 am</span>
+    <span>9 am</span>
+    <span>12 pm</span>
+    <span>3 pm</span>
+    <span>6 pm</span>
+    <span>9 pm</span>
+</div>
+
+    <span class="meta">Last 2 weeks in view</span>
+</div>
+</turbo-frame>
+</turbo-frame>    </div>
+  </div>
+
+  <div class="rail" data-print="hide">
+  <div class="rail-tile rail-tile--tir" data-controller="collapse" data-action="click-&gt;collapse#toggle">
+    <div class="rail-tile__head">
+      <button type="button" class="rail-tile__toggle" aria-expanded="false" data-collapse-target="toggle">
+        Time in range
+        <span class="rail-tile__caret" aria-hidden="true">
+          <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+            <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </span>
+      </button>
+    </div>
+
+    <div class="rail-tile__panels" data-collapse-target="panels">
+      <div class="rail-tile__body rail-tile__body--collapsed" data-collapse-target="collapsed">
+        <div class="rail-tile__big">
+          <b>74</b><span>% in target</span>
+            <span class="rail-chip" data-controller="popover">
+    <button type="button" class="rail-chip__pill rail-chip__pill--neutral" data-action="popover#toggle mouseenter-&gt;popover#show mouseleave-&gt;popover#hide" aria-expanded="false">±0</button>
+    <span class="rail-chip__tip" data-popover-target="panel" hidden="">About the same as the period before, when it was 73%. Aim for 70% or more.</span>
+  </span>
+
+        </div>
+        <span class="bar bar--10">
+  <svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" role="img" aria-label="Time in each range">
+        <rect x="0.0" y="0" width="0.0" height="10" fill="color-mix(in oklab, var(--coral-500) 82%, #3B2A22)"></rect>
+        <rect x="0.0" y="0" width="0.136" height="10" fill="color-mix(in oklab, var(--coral-500) 62%, var(--paper))"></rect>
+        <rect x="0.136" y="0" width="74.24" height="10" fill="var(--green-500)"></rect>
+        <rect x="74.376" y="0" width="20.114" height="10" fill="var(--violet-300)"></rect>
+        <rect x="94.49" y="0" width="5.51" height="10" fill="var(--violet-500)"></rect>
+  </svg>
+</span>
+
+      </div>
+
+      <div class="rail-tile__body rail-tile__body--expanded" data-collapse-target="expanded" hidden="">
+          <div class="tir-row">
+            <span class="tir-row__range">&gt; 250</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+    <line x1="0" x2="6.0" y1="5.0" y2="5.0" stroke="var(--violet-500)" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"></line>
+</svg>
+</span>
+            <span class="tir-row__pct tir--vhigh">6</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+          <div class="tir-row">
+            <span class="tir-row__range">180–250</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+    <line x1="0" x2="20.0" y1="5.0" y2="5.0" stroke="var(--violet-300)" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"></line>
+</svg>
+</span>
+            <span class="tir-row__pct tir--high">20</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+          <div class="tir-row">
+            <span class="tir-row__range">70–180</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+    <line x1="0" x2="74.0" y1="5.0" y2="5.0" stroke="var(--green-500)" stroke-width="10" stroke-linecap="round" vector-effect="non-scaling-stroke"></line>
+</svg>
+</span>
+            <span class="tir-row__pct tir--target">74</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+          <div class="tir-row">
+            <span class="tir-row__range">54–70</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+</svg>
+</span>
+            <span class="tir-row__pct tir--low">0</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+          <div class="tir-row">
+            <span class="tir-row__range">&lt; 54</span>
+            <span class="tir-row__track"><svg class="bar-svg" viewBox="0 0 100 10" preserveAspectRatio="none" height="10" width="100%" aria-hidden="true">
+</svg>
+</span>
+            <span class="tir-row__pct tir--vlow">0</span>
+            <span class="tir-row__sign">%</span>
+          </div>
+        <span class="meta">mg/dL · target 70–180</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="rail-tile">
+    <span class="rail-tile__label">Average glucose</span>
+    <span class="rail-tile__value">
+      <span class="rail-tile__number rail-tile__number--green">156</span>
+      <span class="rail-tile__unit">mg/dL</span>
+        <span class="rail-chip" data-controller="popover">
+    <button type="button" class="rail-chip__pill rail-chip__pill--neutral" data-action="popover#toggle mouseenter-&gt;popover#show mouseleave-&gt;popover#hide" aria-expanded="false">−4.0</button>
+    <span class="rail-chip__tip" data-popover-target="panel" hidden="">−4.0 against the period before, when it was 160.0. No fixed target. Your time in range matters more.</span>
+  </span>
+
+    </span>
+  </div>
+
+  <div class="rail-tile rail-tile--insulin">
+    <div class="rail-tile__head">
+      <span class="rail-tile__label">Average insulin</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number">59.8</span>
+        <span class="rail-tile__unit">U</span>
+          <span class="rail-chip" data-controller="popover">
+    <button type="button" class="rail-chip__pill rail-chip__pill--neutral" data-action="popover#toggle mouseenter-&gt;popover#show mouseleave-&gt;popover#hide" aria-expanded="false">−2.4</button>
+    <span class="rail-chip__tip" data-popover-target="panel" hidden="">−2.4 against the period before, when it was 62.2 U. No recommendation here. Your dose is your own.</span>
+  </span>
+
+      </span>
+    </div>
+    <span class="bar bar--8">
+  <svg class="bar-svg" viewBox="0 0 100 8" preserveAspectRatio="none" height="8" width="100%" role="img" aria-label="Basal against bolus">
+        <rect x="0.0" y="0" width="55.714" height="8" fill="var(--blue-400)"></rect>
+        <rect x="55.714" y="0" width="44.286" height="8" fill="var(--blue-500)"></rect>
+  </svg>
+</span>
+
+    <div class="legend">
+      <span><i class="legend--basal"></i>Basal 33.3 U</span>
+      <span><i class="legend--bolus"></i>Bolus 26.5 U</span>
+    </div>
+  </div>
+
+    <div class="rail-tile">
+      <span class="rail-tile__label">Average carbs</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number rail-tile__number--carb">179</span>
+        <span class="rail-tile__unit">g</span>
+      </span>
+    </div>
+
+    <div class="rail-tile">
+      <span class="rail-tile__label">Time in automated</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number rail-tile__number--blue">76</span>
+        <span class="rail-tile__unit">%</span>
+          <span class="rail-chip" data-controller="popover">
+    <button type="button" class="rail-chip__pill rail-chip__pill--worse" data-action="popover#toggle mouseenter-&gt;popover#show mouseleave-&gt;popover#hide" aria-expanded="false">−4</button>
+    <span class="rail-chip__tip" data-popover-target="panel" hidden="">−4 against the period before, when it was 80%. Worse. The more time in automated, the better.</span>
+  </span>
+
+      </span>
+    </div>
+
+  <div class="rail-tile">
+    <span class="rail-tile__label" title="How much your glucose swings">Variability</span>
+    <span class="rail-tile__value">
+      <span class="rail-tile__number rail-tile__number--green">
+        30</span>
+      <span class="rail-tile__unit">%</span>
+        <span class="rail-chip" data-controller="popover">
+    <button type="button" class="rail-chip__pill rail-chip__pill--neutral" data-action="popover#toggle mouseenter-&gt;popover#show mouseleave-&gt;popover#hide" aria-expanded="false">±0</button>
+    <span class="rail-chip__tip" data-popover-target="panel" hidden="">About the same as the period before, when it was 31%. Aim for 36% or less.</span>
+  </span>
+
+    </span>
+  </div>
+
+  <div class="rail-tile rail-tile--column">
+    <div class="rail-tile__head">
+      <span class="rail-tile__label">Sensor wear</span>
+      <span class="rail-tile__value">
+        <span class="rail-tile__number ">
+          95</span>
+        <span class="rail-tile__unit">%</span>
+          <span class="rail-chip" data-controller="popover">
+    <button type="button" class="rail-chip__pill rail-chip__pill--neutral" data-action="popover#toggle mouseenter-&gt;popover#show mouseleave-&gt;popover#hide" aria-expanded="false">±0</button>
+    <span class="rail-chip__tip" data-popover-target="panel" hidden="">About the same as the period before, when it was 95%. Below 70% and these numbers get unreliable.</span>
+  </span>
+
+      </span>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<dialog class="dialog" data-controller="dialog" data-action="click-&gt;dialog#backdrop">
+  <div class="dialog__wrap">
+    <turbo-frame class="dialog__panel" tabindex="-1" autofocus="autofocus" id="period-dialog">
+      <div class="dialog__head">
+        <span>Which period?</span>
+        <a class="dialog__close" data-turbo-frame="_top" aria-label="Close" href="/patterns?length=14"><svg width="12" height="12" viewBox="0 0 9 9" fill="none" aria-hidden="true">
+  <path d="M1.6 1.6l5.8 5.8M7.4 1.6l-5.8 5.8" stroke="currentColor" stroke-width="0.98" stroke-linecap="round"></path>
+</svg>
+</a>
+      </div>
+
+      <div class="dialog__body">
+        <div class="row">
+            <a class="chip" aria-pressed="true" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">2 weeks</a>
+            <a class="chip" aria-pressed="false" href="/patterns?cal=2026-08&amp;draft_length=30&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">1 month</a>
+            <a class="chip" aria-pressed="false" href="/patterns?cal=2026-08&amp;draft_length=90&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">3 months</a>
+        </div>
+
+        <span class="meta">Tap the first day of the period you want to see</span>
+
+        <div class="row">
+          <div class="menu" data-controller="popover">
+            <button type="button" class="menu__button" data-action="popover#toggle" aria-expanded="false">August<i aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.2 6 8 10.8 12.8 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</i></button>
+            <div class="menu__list" data-popover-target="panel" hidden="">
+                <a aria-current="false" href="/patterns?cal=2026-01&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  January<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/patterns?cal=2026-02&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  February<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/patterns?cal=2026-03&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  March<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/patterns?cal=2026-04&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  April<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/patterns?cal=2026-05&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  May<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/patterns?cal=2026-06&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  June<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/patterns?cal=2026-07&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  July<i aria-hidden="true"></i>
+</a>                <a aria-current="true" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  August<i aria-hidden="true">✓</i>
+</a>                <a aria-current="false" href="/patterns?cal=2026-09&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  September<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/patterns?cal=2026-10&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  October<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/patterns?cal=2026-11&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  November<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/patterns?cal=2026-12&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  December<i aria-hidden="true"></i>
+</a>            </div>
+          </div>
+
+          <div class="menu" data-controller="popover">
+            <button type="button" class="menu__button" data-action="popover#toggle" aria-expanded="false">2026<i aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.2 6 8 10.8 12.8 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</i></button>
+            <div class="menu__list" data-popover-target="panel" hidden="">
+                <a aria-current="true" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  2026<i aria-hidden="true">✓</i>
+</a>                <a aria-current="false" href="/patterns?cal=2025-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  2025<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/patterns?cal=2024-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  2024<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/patterns?cal=2023-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  2023<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/patterns?cal=2022-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  2022<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/patterns?cal=2021-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  2021<i aria-hidden="true"></i>
+</a>                <a aria-current="false" href="/patterns?cal=2020-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">
+                  2020<i aria-hidden="true"></i>
+</a>            </div>
+          </div>
+
+          <span class="spacer"></span>
+          <a class="month-step" aria-label="Earlier month" href="/patterns?cal=2026-07&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.2 5.2 8l4.8 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</a>
+          <a class="month-step" aria-label="Later month" href="/patterns?cal=2026-09&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.2 10.8 8 6 12.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</a>
+        </div>
+
+        <div class="mini-calendar" data-controller="range-preview" data-range-preview-span-value="14" data-action="pointerover-&gt;range-preview#preview
+                          pointerleave-&gt;range-preview#clear">
+            <span class="mini-calendar__head">Mo</span>
+            <span class="mini-calendar__head">Tu</span>
+            <span class="mini-calendar__head">We</span>
+            <span class="mini-calendar__head">Th</span>
+            <span class="mini-calendar__head">Fr</span>
+            <span class="mini-calendar__head">Sa</span>
+            <span class="mini-calendar__head">Su</span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <a class="" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-01&amp;length=14&amp;open=toughest_weekday&amp;period=1">1</a>
+              <a class="" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-02&amp;length=14&amp;open=toughest_weekday&amp;period=1">2</a>
+              <a class="" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-03&amp;length=14&amp;open=toughest_weekday&amp;period=1">3</a>
+              <a class="" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-04&amp;length=14&amp;open=toughest_weekday&amp;period=1">4</a>
+              <a class="" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-05&amp;length=14&amp;open=toughest_weekday&amp;period=1">5</a>
+              <a class="is-edge" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-06&amp;length=14&amp;open=toughest_weekday&amp;period=1">6</a>
+              <a class="in-draft" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-07&amp;length=14&amp;open=toughest_weekday&amp;period=1">7</a>
+              <a class="in-draft" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-08&amp;length=14&amp;open=toughest_weekday&amp;period=1">8</a>
+              <a class="in-draft" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-09&amp;length=14&amp;open=toughest_weekday&amp;period=1">9</a>
+              <a class="in-draft" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-10&amp;length=14&amp;open=toughest_weekday&amp;period=1">10</a>
+              <a class="in-draft" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-11&amp;length=14&amp;open=toughest_weekday&amp;period=1">11</a>
+              <a class="in-draft" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-12&amp;length=14&amp;open=toughest_weekday&amp;period=1">12</a>
+              <a class="in-draft" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-13&amp;length=14&amp;open=toughest_weekday&amp;period=1">13</a>
+              <a class="in-draft" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-14&amp;length=14&amp;open=toughest_weekday&amp;period=1">14</a>
+              <a class="in-draft" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-15&amp;length=14&amp;open=toughest_weekday&amp;period=1">15</a>
+              <a class="in-draft" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-16&amp;length=14&amp;open=toughest_weekday&amp;period=1">16</a>
+              <a class="in-draft" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-17&amp;length=14&amp;open=toughest_weekday&amp;period=1">17</a>
+              <a class="in-draft" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-18&amp;length=14&amp;open=toughest_weekday&amp;period=1">18</a>
+              <a class="is-today is-edge" href="/patterns?cal=2026-08&amp;draft_length=14&amp;draft_start=2026-08-19&amp;length=14&amp;open=toughest_weekday&amp;period=1">19</a>
+              <button type="button" class="" disabled="">20</button>
+              <button type="button" class="" disabled="">21</button>
+              <button type="button" class="" disabled="">22</button>
+              <button type="button" class="" disabled="">23</button>
+              <button type="button" class="" disabled="">24</button>
+              <button type="button" class="" disabled="">25</button>
+              <button type="button" class="" disabled="">26</button>
+              <button type="button" class="" disabled="">27</button>
+              <button type="button" class="" disabled="">28</button>
+              <button type="button" class="" disabled="">29</button>
+              <button type="button" class="" disabled="">30</button>
+              <button type="button" class="" disabled="">31</button>
+        </div>
+      </div>
+
+      <div class="dialog__foot">
+        <div class="stack">
+          <span class="dialog__preview">Last 2 weeks</span>
+          <span class="meta">up to today</span>
+        </div>
+        <div class="row">
+          <a class="pill" data-turbo-frame="_top" href="/patterns?length=14">Cancel</a>
+          <a class="pill pill--primary pill--sm" data-turbo-frame="_top" href="/patterns?length=14">Save</a>
+        </div>
+      </div>
+</turbo-frame>  </div>
+</dialog>
+
+      <div class="footer-mark" data-print="hide"><span class="berry-mark" title="Diaberry">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" role="img" aria-label="Diaberry">
+      <clipPath id="berry-clip-34"><circle cx="18" cy="18" r="14"></circle></clipPath>
+      <circle cx="18" cy="18" r="14" fill="var(--green-500)"></circle>
+      <path clip-path="url(#berry-clip-34)" d="M 23.4 9.4 L 26.3 16.6 L 34.1 17.1 L 28.1 22.1 L 30.0 29.7 L 23.4 25.5 L 16.8 29.7 L 18.7 22.1 L 12.7 17.1 L 20.5 16.6 Z" fill="var(--paper)" stroke="var(--paper)" stroke-width="2.2" stroke-linejoin="round"></path>
+    </svg>
+</span>
+</div>
+
+    <template data-tour-template="experiment-row"><div id="experiment-new" class="experiment experiment--ruled">
+  <a class="experiment__row" data-accordion-opens="experiment-new" href="/patterns?experiment=new&amp;length=14" data-tour="exp-row">
+    <span class="experiment__mark experiment__mark--running">
+      
+        <svg class="experiment__ring" width="52" height="52" viewBox="0 0 52 52" aria-hidden="true">
+          <circle cx="26" cy="26" r="22" fill="none" stroke="var(--white)" stroke-width="4" opacity="0.7"></circle>
+          <circle cx="26" cy="26" r="22" fill="none" stroke="var(--green-400)" stroke-width="4" stroke-linecap="round" stroke-dasharray="138.2" stroke-dashoffset="128.3"></circle>
+        </svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" class="atom" aria-hidden="true">
+  <g transform="rotate(-30 12 12)">
+    <ellipse cx="12" cy="12" rx="10" ry="4.2" stroke="currentColor" stroke-width="1.4" opacity="0.5"></ellipse>
+    <circle r="1.7" fill="currentColor">
+      <animateMotion dur="2.6s" repeatCount="indefinite" fill="freeze" path="M2,12 a10,4.2 0 1,0 20,0 a10,4.2 0 1,0 -20,0"></animateMotion>
+    </circle>
+  </g>
+  <g transform="rotate(30 12 12)">
+    <ellipse cx="12" cy="12" rx="10" ry="4.2" stroke="currentColor" stroke-width="1.4" opacity="0.5"></ellipse>
+    <circle r="1.7" fill="currentColor">
+      <animateMotion dur="3.75s" repeatCount="indefinite" fill="freeze" keyPoints="1;0" keyTimes="0;1" calcMode="linear" path="M2,12 a10,4.2 0 1,0 20,0 a10,4.2 0 1,0 -20,0"></animateMotion>
+    </circle>
+  </g>
+  <circle cx="12" cy="12" r="2.2" fill="currentColor"></circle>
+</svg>
+
+    </span>
+
+    <span class="experiment__say">
+      <span class="experiment__badge experiment__badge--running">Experiment running</span>
+      <span class="experiment__text">__TOUR_TEXT__</span>
+      <span class="experiment__meta">Day 1 of 14 · watching your whole day until 2 September.</span>
+    </span>
+
+    <span class="experiment__caret" data-caret="" aria-hidden="true">
+      <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+        <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </span>
+</a>
+  <div class="experiment__open" hidden="hidden" data-accordion-key="experiment-new">
+
+      <span class="experiment__actions">
+            <a class="experiment__action experiment__action--go" href="/patterns?edit=new&amp;experiment=new&amp;length=14">Edit it</a>
+            <form class="experiment__action-form" method="post" action="/experiments/new/stop?length=14"><button class="experiment__action experiment__action--quiet" type="submit">Stop watching</button><input type="hidden" name="length" value="14"></form>
+      </span>
+</div></div></template><template data-tour-template="experiment-line"><div class="experiment-line" data-controller="fade-out" data-fade-out-after-value="4600" data-fade-out-gone-value="4980">
+  <span class="experiment-line__mark"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" class="atom" aria-hidden="true">
+  <g transform="rotate(-30 12 12)">
+    <ellipse cx="12" cy="12" rx="10" ry="4.2" stroke="currentColor" stroke-width="1.4" opacity="0.75"></ellipse>
+    <circle r="1.7" fill="currentColor">
+      <animateMotion dur="2.6s" repeatCount="6" fill="freeze" path="M2,12 a10,4.2 0 1,0 20,0 a10,4.2 0 1,0 -20,0"></animateMotion>
+    </circle>
+  </g>
+  <g transform="rotate(30 12 12)">
+    <ellipse cx="12" cy="12" rx="10" ry="4.2" stroke="currentColor" stroke-width="1.4" opacity="0.75"></ellipse>
+    <circle r="1.7" fill="currentColor">
+      <animateMotion dur="3.75s" repeatCount="4" fill="freeze" keyPoints="1;0" keyTimes="0;1" calcMode="linear" path="M2,12 a10,4.2 0 1,0 20,0 a10,4.2 0 1,0 -20,0"></animateMotion>
+    </circle>
+  </g>
+  <circle cx="12" cy="12" r="2.2" fill="currentColor"></circle>
+</svg>
+</span>
+  <span class="experiment-line__text">
+    Experiment started. We are watching your time in range and will give you the verdict on 2 September.
+  </span>
+</div></template></div>

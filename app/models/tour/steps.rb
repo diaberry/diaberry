@@ -13,7 +13,12 @@ module Tour
       Step.new("diary", "diary"),
       # Starts on the Diary and opens a day; from the day, back is the Diary.
       Step.new("day", "diary", { "day-open" => "day", "back" => "diary" }),
-      Step.new("patterns", "patterns"),
+      # Opens the first claim and shuts it again; hides the stress days and shows
+      # them again.
+      Step.new("patterns", "patterns", {
+        "pattern-open" => "patterns_open", "pattern-shut" => "patterns",
+        "hide-stress" => "patterns_hide_stress", "show-stress" => "patterns"
+      }),
       Step.new("therapy", "therapy"),
       Step.new("appointments", "appointments"),
       Step.new("reports", "reports"),

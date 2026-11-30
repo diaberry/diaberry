@@ -18,7 +18,11 @@ class SavedScreensTest < ActionDispatch::IntegrationTest
     "diary_month" => "/diary?length=30",
     # The seventeenth: a night with a dip and a temporary target after it, and a
     # lunch with insulin and carbs on board.
-    "day" => "/days/#{Tour::Screens::DAY_OPENED.iso8601}"
+    "day" => "/days/#{Tour::Screens::DAY_OPENED.iso8601}",
+    "patterns" => "/patterns",
+    # What pressing the first claim answers, and what hiding the stress days does.
+    "patterns_open" => "/patterns?open=#{Tour::Screens::PATTERN_OPENED}",
+    "patterns_hide_stress" => "/patterns?hide%5B%5D=Stress"
   }.freeze
 
   WRITING = ENV["TOUR"] == "write"

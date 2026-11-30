@@ -15,9 +15,13 @@ export function install(stage, doc) {
   const dragging = { on: false, painted: new Set() }
 
   doc.addEventListener("click", (event) => pressed(stage, event), true)
+  // A form is never sent. One that Enter submits is answered as its button is.
   doc.addEventListener("submit", (event) => {
     stop(event)
-    stage.refused(event.target)
+    const marked = event.submitter?.closest?.("[data-tour]")
+    const press = namesOf(marked).map((name) => PRESSES[name]).find(Boolean)
+    if (press) press(stage, marked)
+    else stage.refused(event.target)
   }, true)
 
   doc.addEventListener("pointerdown", (event) => paintFirst(stage, event, dragging), true)
@@ -64,17 +68,54 @@ const PRESSES = {
   },
 
   // The ✕ and Cancel, and Escape and a click beside the box, which use the ✕.
-  close: (stage) => periodBox(stage)?.close()
+  close: (stage) => periodBox(stage)?.close(),
+
+  // "Start experiment": the run begins, as the app answers it. The card shuts, the
+  // run's row comes in after the others, and the line the app draws above the
+  // card says it has started. Nothing is saved.
+  "exp-save": (stage) => startRun(stage)
+}
+
+// What the page answers by itself, with the copy's own front end: a press on one
+// of these is let through to it, and only the link behind it is held back.
+// "Try an experiment" opens the card it already holds, a run's row unfolds the
+// panel it already holds, Cancel folds the card away again.
+const ALONE = new Set([ "try", "exp-row", "exp-cancel" ])
+
+// A run, started on the example. It starts the run the card offers and nothing
+// else, so a card whose choices have been changed is one the example does not
+// start; an empty card is one the app would not either.
+function startRun(stage) {
+  const field = stage.find("exp-input")
+  const form = field?.form
+  if (!form) return stage.refused(field)
+
+  const text = field.value.trim()
+  if (!text) return field.focus()
+
+  const changed = [ ...form.querySelectorAll("input[type=radio]") ].some((radio) => radio.checked !== radio.defaultChecked)
+  const rows = stage.document.querySelectorAll("#experiments .experiment")
+  const row = stage.copy("experiment-row", { TEXT: text })
+  const line = stage.copy("experiment-line")
+  if (changed || !rows.length || !row || !line) return stage.refused(form)
+
+  rows[rows.length - 1].after(row)
+  stage.document.getElementById("experiment_line")?.replaceChildren(line)
+  stage.find("exp-cancel")?.click()
 }
 
 function periodBox(stage) {
   return stage.document.querySelector("dialog.dialog")
 }
 
+function namesOf(marked) {
+  return marked ? marked.dataset.tour.split(" ") : []
+}
+
 function pressed(stage, event) {
   const target = event.target
   const marked = target.closest?.("[data-tour]")
-  const names = marked ? marked.dataset.tour.split(" ") : []
+  const names = namesOf(marked)
 
   const press = names.map((name) => PRESSES[name]).find(Boolean)
   if (press) {
@@ -88,6 +129,12 @@ function pressed(stage, event) {
   if (hop) {
     stop(event)
     stage.go(hop)
+    return
+  }
+
+  // The page answers these itself; what it must not do is follow the link.
+  if (names.some((name) => ALONE.has(name))) {
+    event.preventDefault()
     return
   }
 

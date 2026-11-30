@@ -32,6 +32,7 @@ class ExampleWeek
     Current.user = @user
     tag_the_week
     settle_what_the_seed_leaves_unread
+    keep_two_experiments
     self
   end
 
@@ -67,6 +68,17 @@ class ExampleWeek
   # person who has looked.
   def settle_what_the_seed_leaves_unread
     Experiment.where(seen_at: nil).update_all(seen_at: Time.current)
+  end
+
+  # The seed leaves one run going and five answers nobody has archived, and the
+  # app counts every one of those as running: the create card warns that three
+  # experiments are already running, over a list that shows one. The example is a
+  # person who tidies up. One answer is kept, because what a finished run looks
+  # like is part of the step, and the rest are archived, where the app puts them
+  # (the history behind "Past experiments").
+  def keep_two_experiments
+    kept = Experiment.kept.running.where(verdict: [ nil, "working" ]).pluck(:id)
+    Experiment.kept.running.where.not(id: kept).update_all(state: "closed", outcome: "archived")
   end
 
   # The design's week: stress on the three roughest days of the fortnight and

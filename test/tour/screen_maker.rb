@@ -72,6 +72,8 @@ class ScreenMaker
         case template
         when "tag-block" then tag_block(shell, name)
         when "period-month" then period_month(name)
+        when "experiment-row" then started_run(name).fetch(:row)
+        when "experiment-line" then started_run(name).fetch(:line)
         else raise "#{name}: no way to draw the “#{template}” template"
         end
 
@@ -116,6 +118,31 @@ class ScreenMaker
     raise MissingHook, "#{name}: the period box has no frame to copy" if frame.nil?
 
     frame.inner_html
+  end
+
+  # What the app draws when a run starts, as it draws it: one is started through
+  # the card's own request, the page that answers is read, and the run is taken
+  # away again, so that no screen is drawn with it. The row is the new run's, with
+  # the words it was started with left for the example to fill in; the line is
+  # the one that rides in above the card. A run has an id, which only the
+  # database knows, so it is made a name the copy can have more than one of.
+  def started_run(name)
+    @session.post "/experiments", params: { length: 14, experiment: { text: "__TOUR_TEXT__", window: "all", days: 14, source: "manual" } }
+    @session.follow_redirect!
+
+    run = Experiment.order(:id).last
+    page = Nokogiri::HTML5(@session.response.body)
+    row = page.at_css("#experiment-#{run.id}")
+    line = page.at_css("#experiment_line .experiment-line")
+    raise MissingHook, "#{name}: a started run draws no row" if row.nil?
+    raise MissingHook, "#{name}: a started run says nothing above the card" if line.nil?
+
+    {
+      row: row.to_html.gsub("experiment-#{run.id}", "experiment-new").gsub(/(experiment|edit)=#{run.id}\b/, '\\1=new').gsub("experiments/#{run.id}/", "experiments/new/"),
+      line: line.to_html
+    }
+  ensure
+    Experiment.where(id: run.id).delete_all if run
   end
 
   def mark_hooks(shell, name)

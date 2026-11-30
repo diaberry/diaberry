@@ -96,6 +96,25 @@ en:
         title: "Spot a pattern. Try one change."
         text: "Diaberry points out what stands out in your days, like lows at night or a rough Friday, and what your tags explain. Try a change, and it tells you later whether it helped."
         next: "Next: Therapy"
+        # `%{part}` is the part of the day with the lowest time in range, `%{tagged}`
+        # and `%{other}` a tag's time in range on its days and on the rest, and
+        # `%{now}` and `%{before}` the figure at the top with the stress days left
+        # out and with them in: all read off the screen, so the label says what it says.
+        # `typed` is what the cursor writes in the card.
+        say:
+          top: "Start here: how you are doing, and whether things are improving."
+          panel: "Below it, what Diaberry has noticed in your days, in plain words."
+          open: "Open any of these to see the days behind it."
+          try: "Spotted something to improve? Try one change."
+          write: "Say what you would like to try, in your own words."
+          typed: "Dinner an hour earlier"
+          start: "Start watching, and Diaberry tells you later whether it helped."
+          finished: "When one finishes, you see whether it worked. Then archive it or test it for longer."
+          part: "Which part of the day is hardest for you? Here, it’s the %{part}."
+          stress: "On stress days you were %{tagged} in range, on your other days %{other}."
+          exercise: "On exercise days you were %{tagged} in range. Worth repeating."
+          hide: "Hide the stress days to see how you do the rest of the time."
+          after: "Without those days you are at %{now} in range, up from %{before}."
       therapy:
         name: "Therapy"
         title: "Keep track of what you change."

@@ -136,6 +136,47 @@ class TourStageTest < ActionDispatch::IntegrationTest
     assert_includes says["low"], "%{time}", "the label is filled in from the day's own readout"
   end
 
+  test "Patterns carries the new run's row and the line above the card, as the app drew them" do
+    Tour::Screens::NAMES.grep(/\Apatterns/).each do |name|
+      get tour_screen_path(name)
+
+      assert_select "template[data-tour-template=experiment-row] .experiment__text", text: "__TOUR_TEXT__", message: name
+      assert_select "template[data-tour-template=experiment-row] .experiment__badge", text: "Experiment running"
+      assert_select "template[data-tour-template=experiment-row] .experiment__row[data-tour=exp-row]", 1
+      assert_select "template[data-tour-template=experiment-row] [data-accordion-key=experiment-new][hidden]", 1
+      assert_select "template[data-tour-template=experiment-line] .experiment-line__text", text: /Experiment started/
+      # What the page already has to open the card with and put it away again.
+      assert_select ".exp-slim [data-tour=try][data-action='create-card#open']", 1
+      assert_select "[data-create-card-target=card] [data-tour=exp-input]", 1
+      assert_select "[data-create-card-target=card] [data-tour=exp-cancel]", 1
+    end
+  end
+
+  test "the card's warning does not say three runs are going over a list that shows one" do
+    get tour_screen_path("patterns")
+
+    assert_select ".exp-form__warning", 0
+    assert_select "#experiments .experiment__badge", count: 2
+  end
+
+  test "step 3 starts on Patterns and lets a claim open, the stress days hide and come back" do
+    @user.update!(tour_finished_at: nil)
+    travel_to Time.utc(2026, 8, 21, 12) do
+      get diary_path
+    end
+
+    step = css_select("#tour .tour-step[data-key=patterns]").first
+    assert_equal tour_screen_path("patterns", length: nil, start: nil), step["data-src"]
+    assert_equal({ "pattern-open" => "patterns_open", "pattern-shut" => "patterns",
+                   "hide-stress" => "patterns_hide_stress", "show-stress" => "patterns" },
+                 JSON.parse(step["data-hops"]))
+
+    says = JSON.parse(step["data-says"])
+    assert_equal %w[after exercise finished hide open panel part start stress top try typed write], says.keys.sort
+    assert_equal "Dinner an hour earlier", says["typed"]
+    %w[part stress exercise after].each { assert_match(/%\{\w+\}/, says.fetch(it), "#{it} is filled in from the screen") }
+  end
+
   test "every screen the tour names has a copy in every set" do
     Tour::Screens::SETS.product(Tour::Screens::NAMES).each do |set, name|
       assert Tour::Screens.file(set, name).exist?, "#{set}/#{name} is missing"

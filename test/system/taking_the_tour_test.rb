@@ -225,7 +225,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
     end
     assert_text "Your turn. Feel free to play around or go on.", wait: 30
     assert_button "Back"
-    assert_button "Finish" # the last step there is so far
+    assert_button "Next: Patterns"
     assert_no_selector ".tour-cursor.is-on"
 
     in_the_stage do
@@ -299,6 +299,153 @@ class TakingTheTourTest < ApplicationSystemTestCase
     end
   end
 
+  test "the third step plays on Patterns: a claim opens, a run starts, the stress days go, and nothing is sent" do
+    requests = []
+    watching = ActiveSupport::Notifications.subscribe("process_action.action_controller") { |*, payload| requests << payload[:method] }
+    watched = [ Tag, DayTag, Question, Experiment, Appointment, Report, Share, PatternMute ]
+    before = watched.map(&:count)
+
+    begin_the_third_step
+
+    within(".tour-step", visible: true) do
+      assert_text "3 of 7"
+      assert_text "Patterns"
+      assert_text "Spot a pattern. Try one change."
+    end
+    assert_text "Your turn. Feel free to play around or go on.", wait: 60
+    assert_button "Back"
+    assert_button "Finish"
+    assert_no_selector ".tour-cursor.is-on"
+
+    # It ends on the Patterns with the stress days left out, where the figure at
+    # the top has gone up.
+    in_the_stage do
+      assert_equal "/tour/screens/patterns_hide_stress", page.evaluate_script("window.location.pathname")
+      assert_selector ".chip--filter", text: "Stress days hidden"
+      assert_selector ".tldr-part__value", text: "81%"
+    end
+
+    assert_equal [ "GET" ], requests.uniq, "the example asked the server for screens and for nothing else"
+    assert_equal before, watched.map(&:count)
+  ensure
+    ActiveSupport::Notifications.unsubscribe(watching) if watching
+  end
+
+  test "the third step's labels say what the screen says" do
+    begin_the_third_step(quickly: false)
+
+    assert_selector ".tour-cap.is-on", text: "Start here: how you are doing", wait: 12
+    assert_selector ".tour-cap.is-on", text: "what Diaberry has noticed in your days", wait: 12
+    assert_selector ".tour-cap.is-on", text: "Open any of these to see the days behind it.", wait: 12
+    in_the_stage do
+      assert_selector "#pattern-toughest_weekday .pattern__sources .source-row", minimum: 1, wait: 12
+      assert_equal "/tour/screens/patterns_open", page.evaluate_script("window.location.pathname")
+    end
+
+    assert_selector ".tour-cap.is-on", text: "Spotted something to improve?", wait: 20
+    in_the_stage { assert_selector "[data-create-card-target=card]:not([hidden])", wait: 5 }
+    assert_selector ".tour-cap.is-on", text: "Say what you would like to try", wait: 12
+    in_the_stage { assert_field "experiment[text]", with: "Dinner an hour earlier", wait: 12 }
+    assert_selector ".tour-cap.is-on", text: "Start watching, and Diaberry tells you later", wait: 12
+    in_the_stage do
+      assert_selector "#experiments .experiment__text", text: "Dinner an hour earlier", wait: 5
+      assert_selector "#experiments .experiment__badge", text: /experiment running/i, count: 2
+      assert_selector ".experiment-line__text", text: "Experiment started"
+      assert_no_selector "[data-create-card-target=card]:not([hidden])", wait: 5
+    end
+    look "patterns-started"
+
+    assert_selector ".tour-cap.is-on", text: "When one finishes, you see whether it worked.", wait: 20
+    in_the_stage do
+      assert_selector "[data-accordion-key^=experiment-]:not([hidden]) .experiment__action", text: "Archive it", wait: 5
+    end
+
+    # The part of the day, and the two tags, are quoted off the page.
+    caption = find(".tour-cap.is-on", text: /Which part of the day is hardest/, wait: 20).text
+    in_the_stage do
+      weakest = all(".part-tile").min_by { it.find(".part-tile__tir").text.to_i }
+      assert_equal "Which part of the day is hardest for you? Here, it’s the #{weakest.find(".part-tile__label").text.downcase}.", caption
+    end
+
+    caption = find(".tour-cap.is-on", text: /On stress days you were/, wait: 20).text
+    in_the_stage do
+      row = find(".tag-row", text: "Stress")
+      other = row.find(".tag-row__other").text[/\d+%/]
+      assert_equal "On stress days you were #{row.find(".tag-row__tir").text} in range, on your other days #{other}.", caption
+    end
+    assert_selector ".tour-cap.is-on", text: /On exercise days you were \d+% in range\. Worth repeating\./, wait: 12
+
+    assert_selector ".tour-cap.is-on", text: "Hide the stress days", wait: 12
+    caption = find(".tour-cap.is-on", text: /Without those days you are at/, wait: 20).text
+    assert_equal "Without those days you are at 81% in range, up from 74%.", caption
+    look "patterns-without-stress"
+  end
+
+  test "on Patterns the screen is yours: a card that will not start empty, a run, a claim and the stress days" do
+    begin_the_third_step
+    assert_text "Your turn.", wait: 60
+
+    in_the_stage do
+      # Back to the Patterns as it was drawn, and the days put back.
+      find("[data-tour=show-stress]", match: :first).click
+      assert_selector ".tag-row", text: "Stress", wait: 8
+      assert_equal "/tour/screens/patterns", page.evaluate_script("window.location.pathname")
+      assert_no_selector ".chip--filter"
+
+      # An empty card does not start a run; it waits for words.
+      find("[data-tour=try]").click
+      assert_selector "[data-create-card-target=card]:not([hidden])", wait: 5
+      find("[data-tour=exp-save]").click
+      assert_no_selector "#experiments .experiment__text", text: "__TOUR_TEXT__"
+      assert_selector "#experiments .experiment", count: 2
+
+      # Enter starts it the way the button does.
+      find("[data-tour=exp-input]").set("Walking after dinner").send_keys(:enter)
+      assert_selector "#experiments .experiment", count: 3, wait: 5
+      assert_selector "#experiments .experiment__text", text: "Walking after dinner"
+      assert_selector ".experiment-line", text: "Experiment started"
+
+      # The new row opens by itself, onto what can be done with it.
+      all("#experiments .experiment").last.find("[data-tour=exp-row]").click
+      assert_selector "#experiment-new .experiment__open:not([hidden]) .experiment__action", text: "Edit it", wait: 5
+    end
+    assert_no_selector ".tour-aside", visible: true
+
+    # A button the example does not do says so, and goes nowhere.
+    in_the_stage do
+      find("#experiment-new .experiment__action", text: "Stop watching").click
+      assert_equal "/tour/screens/patterns", page.evaluate_script("window.location.pathname")
+    end
+    assert_selector ".tour-aside", text: "This one isn’t part of the example."
+
+    in_the_stage do
+      find("#pattern-toughest_weekday .pattern__row").click
+      assert_selector "#pattern-toughest_weekday .source-row", minimum: 1, wait: 8
+      find("#pattern-toughest_weekday .pattern__row").click
+      assert_no_selector "#pattern-toughest_weekday .source-row", wait: 8
+      assert_equal "/tour/screens/patterns", page.evaluate_script("window.location.pathname")
+
+      # The other claims are not part of the example.
+      find("#pattern-dawn_climb .pattern__row").click
+      assert_no_selector "#pattern-dawn_climb .source-row"
+    end
+  end
+
+  test "looking at the third step as it plays" do
+    skip "set LOOK=<dir> to take the pictures" unless ENV["LOOK"]
+
+    begin_the_third_step(quickly: false)
+    [ "Start here", "what Diaberry has noticed", "Open any of these", "Spotted something", "Say what you would like",
+      "Start watching", "When one finishes", "Which part of the day", "On stress days", "On exercise days",
+      "Hide the stress days", "Without those days" ].each_with_index do |caption, i|
+      assert_selector ".tour-cap.is-on", text: caption, wait: 30
+      sleep 1.5
+      look "play3-#{i + 1}"
+    end
+    assert_text "Your turn.", wait: 30
+    look "play3-yours"
+  end
+
   test "nothing in the tour writes anything" do
     watched = [ Tag, DayTag, Question, Experiment, Appointment, Report, Share ]
     before = watched.map(&:count)
@@ -311,6 +458,14 @@ class TakingTheTourTest < ApplicationSystemTestCase
     end
     click_on "Next: A single day"
     assert_text "Your turn.", wait: 30
+    click_on "Next: Patterns"
+    assert_text "Your turn.", wait: 40
+    in_the_stage do
+      find("[data-tour=try]").click
+      find("[data-tour=exp-input]").set("Walking after dinner")
+      find("[data-tour=exp-save]").click
+      assert_selector "#experiments .experiment__text", text: "Walking after dinner", wait: 5
+    end
     click_on "Finish"
     assert_selector ".tour-screen", text: "That’s it."
 
@@ -356,6 +511,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
     assert_text "Your turn.", wait: 20
     click_on "Next: A single day"
     assert_text "Your turn.", wait: 30
+    click_on "Next: Patterns"
+    assert_text "Your turn.", wait: 40
     click_on "Finish"
 
     assert_selector ".tour-screen", text: "That’s it."
@@ -403,6 +560,16 @@ class TakingTheTourTest < ApplicationSystemTestCase
     slow_down unless quickly
     click_on "Next: A single day"
     assert_selector ".tour-step", text: "Open a day to see what happened."
+  end
+
+  # The third step, reached the quick way through the first two. `quickly: false`
+  # gives it its own pace.
+  def begin_the_third_step(quickly: true)
+    begin_the_second_step(quickly: true)
+    assert_text "Your turn.", wait: 30
+    slow_down unless quickly
+    click_on "Next: Patterns"
+    assert_selector ".tour-step", text: "Spot a pattern. Try one change."
   end
 
   def begin_the_first_step(quickly: false)

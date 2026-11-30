@@ -65,6 +65,31 @@ function afterLunch(stage) {
   return (lunch ? lunch[0] : 780) + 30
 }
 
+// ---- reading Patterns --------------------------------------------------------------------
+
+// The part of the day with the lowest time in range, which is the one the label
+// names. A part with no readings says "—" and is not in the running.
+function weakest(stage) {
+  let low = null
+  for (const tile of stage.all("part")) {
+    const share = parseInt(tile.querySelector(".part-tile__tir")?.textContent, 10)
+    if (!Number.isNaN(share) && (!low || share < low.share)) low = { tile, share }
+  }
+  return low?.tile
+}
+
+// A tag's row: found by the link that hides its days.
+const tagRow = (stage, hook) => stage.find(hook)?.closest(".tag-row")
+
+// What a tag's row says: time in range on its days, and on the rest.
+function readTag(row) {
+  const other = row?.querySelector(".tag-row__other")?.textContent.match(/\d+%/)
+  return { tagged: row?.querySelector(".tag-row__tir")?.textContent.trim() ?? "", other: other?.[0] ?? "" }
+}
+
+// The figure at the top: time in range for the days the page counts.
+const figure = (stage) => stage.find("figure")?.textContent.trim() ?? ""
+
 const say = (text, words) => text.replace(/%\{(\w+)\}/g, (all, key) => words[key] ?? all)
 
 export default {
@@ -129,6 +154,56 @@ export default {
     a.point(target, { hold: 3200, side: [ "ld", "ru", "lu" ], cap: says.target, ...reading })
     a.point(board, {
       pt: (plot) => onPlot(stage, plot, afterLunch(stage)), hold: 3400, cap: says.board, ...reading
+    })
+
+    a.end()
+  },
+
+  // 3. Patterns: what stands out, one change to try, the day in four parts, what
+  // the tags explain, and the stress days left out.
+  patterns(a, { stage, says }) {
+    const first = () => stage.all("exp-row")[0]
+    const field = () => stage.find("exp-input")
+    const stress = () => tagRow(stage, "hide-stress")
+    const exercise = () => tagRow(stage, "hide-exercise")
+    let before = ""
+
+    a.wait(300)
+    a.point(() => stage.find("top"), { fx: 0.2, cap: says.top, hold: 2000 })
+    a.point(() => stage.find("panel"), { fx: 0.3, fy: 0.25, cap: says.panel, hold: 2000 })
+
+    // The app answers with the claim open on the days it was worked out from.
+    a.tap(() => stage.find("pattern-open"), { fx: 0.35, cap: says.open, hold: 2600 })
+
+    a.scrollTo(() => stage.find("try"), 1300)
+    a.tap(() => stage.find("try"), { cap: says.try, hold: 1200 })
+    a.tap(field, { fx: 0.3, cap: says.write, hold: 200 })
+    a.type(says.typed, (text) => stage.fill(field(), text))
+    a.tap(() => stage.find("exp-save"), { cap: says.start, hold: 1500 })
+
+    // A finished run opens onto how it went, and what can be done with it.
+    a.scrollTo(first, 1200)
+    a.tap(first, { fx: 0.3, cap: says.finished, hold: 3400 })
+
+    a.scrollTo(() => stage.find("part")?.parentElement, 1300)
+    a.point(() => weakest(stage), {
+      fx: 0.4, hold: 2800,
+      cap: () => say(says.part, { part: weakest(stage)?.querySelector(".part-tile__label").textContent.trim().toLowerCase() })
+    })
+
+    a.scrollTo(() => stress()?.parentElement, 1300)
+    a.point(stress, { fx: 0.45, hold: 2200, cap: () => say(says.stress, readTag(stress())) })
+    a.point(exercise, { fx: 0.45, hold: 1800, cap: () => say(says.exercise, readTag(exercise())) })
+
+    // Hiding the days is a visit, and the app answers with the figure again.
+    a.run(() => { before = figure(stage) })
+    a.tap(() => stage.find("hide-stress"), { hold: 1000, cap: says.hide })
+    a.hide()
+    a.scrollToTop(1000)
+    a.wait(600)
+    a.point(() => stage.find("figure"), {
+      hold: 3200,
+      cap: () => (parseInt(figure(stage), 10) > parseInt(before, 10) ? say(says.after, { now: figure(stage), before }) : "")
     })
 
     a.end()

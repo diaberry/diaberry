@@ -13,7 +13,11 @@ module Tour
     #
     # `diary_month` is the Diary after "1 month" and Save in the period box: the
     # server works out what a month looks like, so a copy of it has to be drawn.
-    NAMES = %w[diary diary_month day].freeze
+    # `patterns_open` is Patterns with its first claim opened onto the days it
+    # was worked out from, and `patterns_hide_stress` is Patterns with the stress
+    # days left out: each is what the app answers to a press, and the server
+    # decides what that is.
+    NAMES = %w[diary diary_month day patterns patterns_open patterns_hide_stress].freeze
 
     SETS = Glucose::Units::ALL.product(Clock::ALL).map { |units, clock| "#{units}_#{clock}" }.freeze
 
@@ -56,7 +60,48 @@ module Tour
       "back" => ".day__back"
     }.freeze
 
-    HOOKS = { "diary" => DIARY, "diary_month" => DIARY, "day" => DAY }.freeze
+    # The first of the claims Patterns makes over the example week, the one the
+    # example opens. A rule that stops being first fails the staleness test.
+    PATTERN_OPENED = "toughest_weekday"
+
+    # Patterns: the card at the top, what the app has noticed, the experiments
+    # (the button that opens the card, the card, a finished run's row), the four
+    # parts of the day, and what the tags explain. A tag is named by the link
+    # that hides its days, which is how the app itself says which tag a row is.
+    PATTERNS = {
+      "top" => ".tldr",
+      "figure" => ".tldr-part__value",
+      "panel" => ".patterns-panel",
+      "try" => ".exp-slim .pill--primary",
+      "exp-input" => %(.exp-form__input[name="experiment[text]"]),
+      "exp-save" => ".exp-form__save",
+      "exp-cancel" => ".exp-form__cancel",
+      # Not under `#experiments`: the row the example adds is marked as well, and it
+      # is kept outside the page's own in a template.
+      "exp-row" => ".experiment__row",
+      "part" => ".part-tile",
+      "hide-stress" => %(.tag-row .link-button[href*="Stress"]),
+      "hide-exercise" => %(.tag-row .link-button[href*="Exercise"])
+    }.freeze
+
+    PATTERNS_CLOSED = PATTERNS.merge(
+      "pattern-open" => "#pattern-#{PATTERN_OPENED} .pattern__row"
+    ).freeze
+
+    PATTERNS_OPENED = PATTERNS.merge(
+      "pattern-shut" => "#pattern-#{PATTERN_OPENED} .pattern__row"
+    ).freeze
+
+    # With the stress days hidden the same link says "Show these days", and a
+    # chip at the top says so as well; both put them back.
+    PATTERNS_HIDDEN = PATTERNS.except("hide-stress").merge(
+      "show-stress" => %(.tag-row .link-button:contains("Show these days"), .chip--filter)
+    ).freeze
+
+    HOOKS = {
+      "diary" => DIARY, "diary_month" => DIARY, "day" => DAY,
+      "patterns" => PATTERNS_CLOSED, "patterns_open" => PATTERNS_OPENED, "patterns_hide_stress" => PATTERNS_HIDDEN
+    }.freeze
 
     # Markup a screen carries for the example to copy, not to show: one real
     # piece of the app's own page with the words that change left as
@@ -66,9 +111,15 @@ module Tour
     #   tag-block     what a day gains when it is tagged: its row of chips and the
     #                 small picker that goes with it
     #   period-month  the period box as the app draws it with "1 month" chosen
+    #   experiment-row   the row a run starts as, with the words it is for left
+    #                    to fill in
+    #   experiment-line  the line the app draws above the card when a run starts
     TEMPLATES = {
       "diary" => %w[tag-block period-month],
-      "diary_month" => %w[tag-block]
+      "diary_month" => %w[tag-block],
+      "patterns" => %w[experiment-row experiment-line],
+      "patterns_open" => %w[experiment-row experiment-line],
+      "patterns_hide_stress" => %w[experiment-row experiment-line]
     }.freeze
 
     class << self
