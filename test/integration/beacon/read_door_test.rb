@@ -173,6 +173,17 @@ class Beacon::ReadDoorTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  # The count lives in the cache store, a plain table in production, and the
+  # token is the permission to read: only its digest may be the key (SPEC §6.6).
+  test "the rate limit counts under the token's digest, never the token" do
+    fetch "/api/v1/entries.json"
+
+    counted = ->(by) { Rails.cache.read("rate-limit:beacon/read_door:#{by}") }
+
+    assert_nil counted.call(@token), "the token itself must not be a cache key"
+    assert_equal 1, counted.call(Beacon::Secret.digest(@token))
+  end
+
   # ---- the handshake a real follower makes first (SPEC §5.13) -----------
 
   test "the v2 handshake answers Nightscout's five keys for a valid share" do

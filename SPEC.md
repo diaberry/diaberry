@@ -899,7 +899,7 @@ Default mode only. `Beacon::ReadDoorController` shares `Beacon::ServesCollection
 > independent attempt rather than a gate: the app's HTTP path is the one that
 > works (`lib/reference/BEACON-DATA.md`, "GlucoseBar").
 
-**Every refusal is `404`.** A removed share, a dormant one, a device that never connected, an owner in Sidecar, and a token that never existed are all the same answer, so nothing here can be used to find out which tokens are real. Failures feed the same counter as the write door's. Only `GET` and `HEAD`; a known collection asked with the wrong verb is `405`, an unknown path is `404`. `rate_limit` 120/minute **per share** rather than per address, so a household behind one router cannot lock each other out.
+**Every refusal is `404`.** A removed share, a dormant one, a device that never connected, an owner in Sidecar, and a token that never existed are all the same answer, so nothing here can be used to find out which tokens are real. Failures feed the same counter as the write door's. Only `GET` and `HEAD`; a known collection asked with the wrong verb is `405`, an unknown path is `404`. `rate_limit` 120/minute **per share** rather than per address, so a household behind one router cannot lock each other out. The count is keyed on the token's SHA-256 digest, never the token: the cache store is a plain table, and the token is the permission to read.
 
 **Read only, and only what the loop itself produced.** Diaberry's own half — the diary's tags, the day notes, the questions for a clinic visit — is not served, and there is no route that could serve it. That is the promise the invite page makes, kept by there being nothing to serve rather than by a filter someone could get wrong.
 

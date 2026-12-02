@@ -24,7 +24,12 @@ module Beacon
 
     # Per share rather than per address: a household behind one router should
     # not lock each other out, and a runaway app should not lock out the rest.
-    rate_limit to: 120, within: 1.minute, by: -> { params[:share_token].to_s },
+    #
+    # Keyed on the token's digest, never the token: the count lives in the cache
+    # store, which is a plain table, and the token is the permission to read
+    # (SPEC §6.6). The digest also keeps the key one fixed length however long
+    # an address someone sends.
+    rate_limit to: 120, within: 1.minute, by: -> { Beacon::Secret.digest(params[:share_token].to_s) },
                with: -> { render_status(429, "Too Many Requests") }
 
     # ---- API v3 (SPEC §5.15) ---------------------------------------------
