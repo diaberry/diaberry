@@ -179,6 +179,123 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
     assert User.exists?
   end
 
+  # ---- the password an AID uploads with -----------------------------------
+  # A new password is a new way to read the whole archive, from anywhere, and it
+  # outlives the session that asked for it: signing that device out afterwards
+  # takes nothing back. So every route that ends with one on the page asks for
+  # the device in your hand, the export's own reason (SPEC §6.1).
+
+  def password_in_use
+    _credential, password = UploadCredential.mint!(claimed: true)
+    @user.update!(source_mode: "default", aid_app: "trio")
+    password
+  end
+
+  def door_opens_for?(password) = UploadCredential.authenticate(Digest::SHA1.hexdigest(password)).present?
+
+  test "a new password needs the device in your hand, and changes nothing without it" do
+    old = password_in_use
+
+    patch upload_credential_path, params: { self: "qr" }
+
+    assert_redirected_to profile_path(manage: 1, self: "qr")
+    assert_match(/needs your passkey/, flash[:source_note])
+    assert door_opens_for?(old), "the old password still opens the door"
+    assert_nil UploadCredential.sole.rotated_at
+    assert_nil RevealLink.find_by(kind: "upload_setup"), "no link was minted to carry a new one"
+  end
+
+  test "a passkey that is not registered here says so, in the panel, and changes nothing" do
+    old = password_in_use
+
+    patch upload_credential_path, params: { credential: stranger_assertion }
+
+    assert_redirected_to profile_path(manage: 1)
+    assert_match(/not registered here/, flash[:source_note])
+    assert door_opens_for?(old)
+  end
+
+  test "with the device in your hand the password is changed" do
+    old = password_in_use
+
+    patch upload_credential_path, params: { credential: passkey_proof }
+
+    assert_redirected_to profile_path(manage: 1)
+    assert_not door_opens_for?(old)
+    assert_not_nil UploadCredential.sole.rotated_at
+  end
+
+  test "the first password cannot be minted on a session alone" do
+    post upload_credential_path
+
+    assert_redirected_to profile_path(manage: 1)
+    assert_match(/needs your passkey/, flash[:source_note])
+    assert_not UploadCredential.exists?
+  end
+
+  test "switching to Default would mint the first password, so it needs the device in your hand" do
+    patch source_mode_path, params: { source_mode: "default" }
+
+    assert_redirected_to profile_path(manage: 1)
+    assert_match(/needs your passkey/, flash[:source_note])
+    assert_predicate @user.reload, :sidecar?
+    assert_not UploadCredential.exists?, "nothing was minted, so nothing can be shown"
+    assert_nil flash[:upload_password]
+
+    patch source_mode_path, params: { source_mode: "default", credential: passkey_proof }
+
+    assert_predicate @user.reload, :default_mode?
+    assert UploadCredential.exists?
+    assert flash[:upload_password].present?
+  end
+
+  test "switching to Default when a password already exists mints nothing, so asks for nothing" do
+    UploadCredential.mint!(claimed: true)
+
+    patch source_mode_path, params: { source_mode: "default" }
+
+    assert_predicate @user.reload, :default_mode?
+    assert_nil flash[:upload_password]
+  end
+
+  test "switching back to Sidecar asks for nothing" do
+    password_in_use
+
+    patch source_mode_path, params: { source_mode: "sidecar" }
+
+    assert_predicate @user.reload, :sidecar?
+  end
+
+  test "the buttons that end in a new password carry the passkey ceremony" do
+    password_in_use
+
+    get profile_path(manage: 1)
+    assert_select "[data-controller=webauthn][data-webauthn-kind-value=get] form[action=?]", upload_credential_path do
+      assert_select "input[name=credential][data-webauthn-target=credential]"
+      assert_select "button[data-action='webauthn#start']", text: "Replace"
+    end
+
+    get profile_path(manage: 1, self: "qr")
+    assert_select "[data-controller=webauthn] form[action=?]", upload_credential_path do
+      assert_select "input[name=self][value=qr]"
+      assert_select "button", text: "Make a new password"
+    end
+  end
+
+  test "the switch to Default asks for the passkey only while there is no password to reuse" do
+    get profile_path
+    assert_select "[data-controller=webauthn] form[action=?]", source_mode_path do
+      assert_select "input[name=source_mode][value=default]"
+      assert_select "button", text: "Connect your AID app directly to Diaberry"
+    end
+
+    UploadCredential.mint!(claimed: true)
+    get profile_path
+
+    assert_select "[data-controller=webauthn] form[action=?]", source_mode_path, count: 0
+    assert_select "form[action=?] button", source_mode_path, text: "Connect your AID app directly to Diaberry"
+  end
+
   # Every one of these is a session away from a stranger: the routing gate
   # answers first, so nobody is ever asked to prove whose device it is.
   test "with no session at all the gate answers, not the passkey check" do

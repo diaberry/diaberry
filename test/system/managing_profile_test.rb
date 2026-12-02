@@ -22,6 +22,19 @@ class ManagingProfileTest < ApplicationSystemTestCase
                            sign_count: 0, nickname: "Mac")
   end
 
+  # The buttons that make a new password ask for the device in your hand, so the
+  # browser's own authenticator has to hold a passkey this account knows. The one
+  # above is a fake client's, which no browser can answer with: this one is
+  # registered the way a person does it, from the page (SPEC §6.1).
+  def with_a_passkey_in_the_browser
+    with_virtual_authenticator do |authenticator|
+      visit profile_path
+      click_on "Add a passkey"
+      assert_selector ".passkey-row", count: 2
+      yield authenticator
+    end
+  end
+
   def seed_a_day
     date = Current.today - 1
     midnight = date.in_time_zone("UTC").beginning_of_day
@@ -574,66 +587,70 @@ class ManagingProfileTest < ApplicationSystemTestCase
   # were doing was to scroll down and press Manage again (user report: "please dont
   # scroll up cause there i need to go again down > manage.. bad!").
   test "the panel stays open and the page stays put through its own actions" do
-    default_mode
+    with_a_passkey_in_the_browser do
+      default_mode
 
-    visit profile_path(manage: 1)
-    scroll_to find(".source__apps")
-    before = page.evaluate_script("Math.round(window.scrollY)")
-    assert_operator before, :>, 200, "the panel should be well down the page"
+      visit profile_path(manage: 1)
+      scroll_to find(".source__apps")
+      before = page.evaluate_script("Math.round(window.scrollY)")
+      assert_operator before, :>, 200, "the panel should be well down the page"
 
-    # Each of these changes the panel's own height — a line of text arrives, or
-    # the whole shape of it does — and the browser's scroll anchoring shifts a
-    # few pixels to hold the content steady, which is the behaviour we want.
-    # What is being guarded against is a move of about 1,250: the top of the
-    # page, which is where every one of these used to land.
-    settled = 24
+      # Each of these changes the panel's own height — a line of text arrives, or
+      # the whole shape of it does — and the browser's scroll anchoring shifts a
+      # few pixels to hold the content steady, which is the behaviour we want.
+      # What is being guarded against is a move of about 1,250: the top of the
+      # page, which is where every one of these used to land.
+      settled = 24
 
-    within(".source__apps") { click_on "Loop" }
+      within(".source__apps") { click_on "Loop" }
 
-    assert_text "Now set up for Loop."
-    assert_selector ".source__panel", visible: true
-    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), settled,
-                    "changing the AID moved the page"
+      assert_text "Now set up for Loop."
+      assert_selector ".source__panel", visible: true
+      assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), settled,
+                      "changing the AID moved the page"
 
-    find("button[title='Give me a new password']").click
-    within(".source-field__confirm") { click_on "Replace" }
+      find("button[title='Give me a new password']").click
+      within(".source-field__confirm") { click_on "Replace" }
 
-    assert_text "This is a new password."
-    assert_selector ".source__panel", visible: true
-    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), settled,
-                    "a new password moved the page"
+      assert_text "This is a new password."
+      assert_selector ".source__panel", visible: true
+      assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), settled,
+                      "a new password moved the page"
 
-    click_on "Read from a Nightscout instead"
+      click_on "Read from a Nightscout instead"
 
-    assert_selector ".source__switch", text: "Connect Loop directly to Diaberry"
-    assert_selector ".source__panel", visible: true
-    assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), settled,
-                    "switching mode moved the page"
+      assert_selector ".source__switch", text: "Connect Loop directly to Diaberry"
+      assert_selector ".source__panel", visible: true
+      assert_in_delta before, page.evaluate_script("Math.round(window.scrollY)"), settled,
+                      "switching mode moved the page"
+    end
   end
 
   # A new phone: the wizard's other-device panel, from the Manage panel, for the
   # person who already has an AID connected and otherwise had to message the
   # address and the password to themselves (2026-09-11).
   test "the Manage panel sets a replacement phone up with a code" do
-    default_mode
+    with_a_passkey_in_the_browser do
+      default_mode
 
-    visit profile_path(manage: 1)
-    click_on "Set it up from another device"
+      visit profile_path(manage: 1)
+      click_on "Set it up from another device"
 
-    assert_selector ".selflink--ask", text: /makes a new one/
-    assert_no_selector ".source-field__label", text: "Password"
-    click_on "Make a new password"
+      assert_selector ".selflink--ask", text: /makes a new one/
+      assert_no_selector ".source-field__label", text: "Password"
+      click_on "Make a new password"
 
-    assert_selector "svg.connect-qr"
-    assert_text "This carries a new password."
-    assert_selector ".source__panel", visible: true
+      assert_selector "svg.connect-qr"
+      assert_text "This carries a new password."
+      assert_selector ".source__panel", visible: true
 
-    choose "Send a link", allow_label_click: true
-    assert_selector ".selflink__pane[data-pane='link'] .connect-field__value", visible: true, text: %r{/s/}
+      choose "Send a link", allow_label_click: true
+      assert_selector ".selflink__pane[data-pane='link'] .connect-field__value", visible: true, text: %r{/s/}
 
-    click_on "Hide this"
-    assert_selector ".source-field__label", text: "Password"
-    assert_no_selector ".selflink"
+      click_on "Hide this"
+      assert_selector ".source-field__label", text: "Password"
+      assert_no_selector ".selflink"
+    end
   end
 
   # The same expansion as the Therapy sheet and the desk's last visit
@@ -768,29 +785,31 @@ class ManagingProfileTest < ApplicationSystemTestCase
   # again"). It asks the way a share row asks now — the question in place of the
   # button, with the way out beside it.
   test "the new password asks the way a share row asks, and Cancel takes it back" do
-    default_mode
-    visit profile_path(manage: 1)
+    with_a_passkey_in_the_browser do
+      default_mode
+      visit profile_path(manage: 1)
 
-    assert_no_selector ".source-field__confirm", visible: true
+      assert_no_selector ".source-field__confirm", visible: true
 
-    find("button[title='Give me a new password']").click
+      find("button[title='Give me a new password']").click
 
-    assert_selector ".source-field__confirm", visible: true, text: "Replace it?"
-    assert_selector ".source-field__confirm button", text: "Replace"
-    # One question at a time: the glyph steps aside while it is up.
-    assert_no_selector ".source-field__rotate [data-disclosure-target=swap]", visible: true
-    assert_no_text "This is a new password."
+      assert_selector ".source-field__confirm", visible: true, text: "Replace it?"
+      assert_selector ".source-field__confirm button", text: "Replace"
+      # One question at a time: the glyph steps aside while it is up.
+      assert_no_selector ".source-field__rotate [data-disclosure-target=swap]", visible: true
+      assert_no_text "This is a new password."
 
-    click_on "Cancel"
+      click_on "Cancel"
 
-    assert_no_selector ".source-field__confirm", visible: true
-    assert_selector "button[title='Give me a new password']", visible: true
+      assert_no_selector ".source-field__confirm", visible: true
+      assert_selector "button[title='Give me a new password']", visible: true
 
-    find("button[title='Give me a new password']").click
-    within(".source-field__confirm") { click_on "Replace" }
+      find("button[title='Give me a new password']").click
+      within(".source-field__confirm") { click_on "Replace" }
 
-    assert_text "This is a new password. Nothing uploads until it is in your app."
-    assert_no_selector ".source-field__confirm", visible: true
+      assert_text "This is a new password. Nothing uploads until it is in your app."
+      assert_no_selector ".source-field__confirm", visible: true
+    end
   end
 
   # A pill transitions its background, so the first frame after the click is
@@ -835,27 +854,29 @@ class ManagingProfileTest < ApplicationSystemTestCase
   end
 
   test "the eye shows the new password for six seconds" do
-    default_mode
+    with_a_passkey_in_the_browser do
+      default_mode
 
-    visit profile_path(manage: 1)
-    # Rotating asks first, like every other destructive button here.
-    find("button[title='Give me a new password']").click
-    within(".source-field__confirm") { click_on "Replace" }
+      visit profile_path(manage: 1)
+      # Rotating asks first, like every other destructive button here.
+      find("button[title='Give me a new password']").click
+      within(".source-field__confirm") { click_on "Replace" }
 
-    assert_text "This is a new password. Nothing uploads until it is in your app."
-    password = find("[data-reveal-target=plain]", visible: :all).text(:all)
-    assert_match(/\A[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}\z/, password)
-    # It starts masked, and the twelve bullets are what is on screen.
-    assert_no_text password
+      assert_text "This is a new password. Nothing uploads until it is in your app."
+      password = find("[data-reveal-target=plain]", visible: :all).text(:all)
+      assert_match(/\A[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}\z/, password)
+      # It starts masked, and the twelve bullets are what is on screen.
+      assert_no_text password
 
-    # The real wait is six seconds; the controller takes it as a value, so the
-    # test does not have to spend them.
-    page.execute_script("document.querySelector('[data-controller=reveal]').dataset.revealMsValue = '400'")
-    find("button[title='Show the password']").click
+      # The real wait is six seconds; the controller takes it as a value, so the
+      # test does not have to spend them.
+      page.execute_script("document.querySelector('[data-controller=reveal]').dataset.revealMsValue = '400'")
+      find("button[title='Show the password']").click
 
-    assert_text password
-    # And re-masks itself without being asked.
-    assert_no_text password
+      assert_text password
+      # And re-masks itself without being asked.
+      assert_no_text password
+    end
   end
 
   private

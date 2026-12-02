@@ -59,9 +59,9 @@
       </div>
       <div class="tint-panel selflink selflink--ask">
         <span class="meta">Your password isn't kept here, so this makes a new one and puts it in the code. The phone that has the old one stops uploading until the new password is in it — fine if that phone is the one you're replacing.</span>
-        <%= button_to "Make a new password", upload_credential_path, method: :patch,
-              params: { self: setup_view }, class: "pill pill--sm pill--danger",
-              form_class: "selflink__form" %>
+        <%= render "profile/passkey_button", path: upload_credential_path, method: :patch,
+              params: { self: setup_view }, label: "Make a new password",
+              button_class: "pill pill--sm pill--danger", form_class: "selflink__form" %>
       </div>
     <% else %>
     <%# Each credential is one shape, the wizard's own (`connect-field`): the label
@@ -140,9 +140,9 @@
 
       <span class="row source-field__confirm" data-disclosure-target="panel" hidden>
         <span class="source-field__ask">Replace it?</span>
-        <%= button_to "Replace", upload_credential_path, method: :patch,
-              class: "pill pill--sm pill--danger", form_class: "source-field__form",
-              aria: { label: "Give me a new password" } %>
+        <%= render "profile/passkey_button", path: upload_credential_path, method: :patch,
+              label: "Replace", button_class: "pill pill--sm pill--danger",
+              form_class: "source-field__form", aria_label: "Give me a new password" %>
         <button type="button" class="link-button"
                 data-action="disclosure#toggle">Cancel</button>
       </span>
@@ -250,10 +250,19 @@
       <span class="meta">No readings stored yet.</span>
     <% end %>
 
+    <%# Making the first password is making a new way to read everything, so it
+        asks for the device in your hand; reusing one that exists mints nothing
+        and asks for nothing (SPEC §6.1). %>
     <div class="source__switch">
-      <%= button_to "Connect #{Current.user.aid_label || 'your AID app'} directly to Diaberry",
-            source_mode_path, method: :patch, params: { source_mode: "default" },
-            class: "link-button", form_class: "source__switch-form" %>
+      <% label = "Connect #{Current.user.aid_label || 'your AID app'} directly to Diaberry" %>
+      <% if credential.present? %>
+        <%= button_to label, source_mode_path, method: :patch, params: { source_mode: "default" },
+              class: "link-button", form_class: "source__switch-form" %>
+      <% else %>
+        <%= render "profile/passkey_button", path: source_mode_path, method: :patch,
+              params: { source_mode: "default" }, label: label,
+              button_class: "link-button", form_class: "source__switch-form" %>
+      <% end %>
     </div>
   <% end %>
 </div>

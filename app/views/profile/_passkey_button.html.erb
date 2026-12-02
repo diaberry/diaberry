@@ -1,0 +1,24 @@
+<%# A button that does something only after the device in your hand has said yes:
+    the ceremony the downloads use (profile/_download), wrapped round any form.
+    The controller behind `path` asks for the assertion with
+    `require_fresh_passkey` (SPEC §6.1), so a button that skipped this would be
+    refused rather than trusted.
+
+    `form_class` keeps the layout hook a `button_to` form had. The browser's own
+    "that was cancelled" lands in the span after it. %>
+<span data-controller="webauthn"
+      data-webauthn-options-url-value="<%= options_session_path %>"
+      data-webauthn-kind-value="get"
+      data-webauthn-pending-value="Waiting for your device…">
+  <%= form_with url: path, method: method, class: local_assigns[:form_class],
+        data: { webauthn_target: "form" } do %>
+    <%= hidden_field_tag "credential", nil, id: nil, data: { webauthn_target: "credential" } %>
+    <% local_assigns.fetch(:params, {}).each do |name, value| %>
+      <%= hidden_field_tag name, value, id: nil %>
+    <% end %>
+    <%= button_tag label, type: "button", class: local_assigns[:button_class],
+          aria: { label: local_assigns[:aria_label] }.compact,
+          data: { webauthn_target: "button", action: "webauthn#start" } %>
+  <% end %>
+  <span class="field-error" hidden data-webauthn-target="error" role="alert"></span>
+</span>

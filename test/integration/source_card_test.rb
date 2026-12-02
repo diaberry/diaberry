@@ -80,7 +80,7 @@ class SourceCardTest < ActionDispatch::IntegrationTest
     default_mode
     credential = UploadCredential.sole
 
-    patch upload_credential_path
+    patch upload_credential_path, params: { credential: passkey_proof }
     follow_redirect!
 
     password = credential.reload.attributes && flash_password
@@ -98,7 +98,7 @@ class SourceCardTest < ActionDispatch::IntegrationTest
   test "the password can be copied only while it is on the page" do
     default_mode
 
-    patch upload_credential_path
+    patch upload_credential_path, params: { credential: passkey_proof }
     follow_redirect!
 
     assert_select ".source-field", text: /Password/ do
@@ -161,7 +161,7 @@ class SourceCardTest < ActionDispatch::IntegrationTest
   test "making the new password comes back with the code, which opens on the new password" do
     old = default_mode
 
-    patch upload_credential_path, params: { self: "qr" }
+    patch upload_credential_path, params: { self: "qr", credential: passkey_proof }
     assert_redirected_to profile_path(manage: 1, self: "qr")
     follow_redirect!
 
@@ -176,7 +176,7 @@ class SourceCardTest < ActionDispatch::IntegrationTest
 
   test "a link nobody has opened is shown again without another password" do
     default_mode
-    patch upload_credential_path, params: { self: "qr" }
+    patch upload_credential_path, params: { self: "qr", credential: passkey_proof }
     follow_redirect!
     link = RevealLink.find_by(kind: "upload_setup")
 
@@ -191,11 +191,11 @@ class SourceCardTest < ActionDispatch::IntegrationTest
 
   test "rotating the password retires every setup link that carried the old one" do
     default_mode
-    patch upload_credential_path, params: { self: "qr" }
+    patch upload_credential_path, params: { self: "qr", credential: passkey_proof }
     follow_redirect!
     stale = RevealLink.find_by(kind: "upload_setup")
 
-    patch upload_credential_path
+    patch upload_credential_path, params: { credential: passkey_proof }
     follow_redirect!
 
     assert_nil RevealLink.find_by(id: stale.id)
@@ -215,7 +215,7 @@ class SourceCardTest < ActionDispatch::IntegrationTest
   test "rotating refuses the old password at the model" do
     old = default_mode
 
-    patch upload_credential_path
+    patch upload_credential_path, params: { credential: passkey_proof }
 
     assert_nil UploadCredential.authenticate(Digest::SHA1.hexdigest(old))
     assert_not_nil UploadCredential.sole.rotated_at
@@ -261,7 +261,7 @@ class SourceCardTest < ActionDispatch::IntegrationTest
   # ---- switching modes -------------------------------------------------
 
   test "switching to Default shows the password once and the AID picker" do
-    patch source_mode_path, params: { source_mode: "default" }
+    patch source_mode_path, params: { source_mode: "default", credential: passkey_proof }
     follow_redirect!
 
     assert_predicate @user.reload, :default_mode?
