@@ -302,6 +302,18 @@ Rails.application.routes.draw do
   post ":prefix/_/reveal", to: "beacon/setup_links#reveal", as: :reveal_setup_link,
        constraints: { prefix: /[sd]/ }
 
+  # Active Storage's two routes that take bytes in. Its controllers do not
+  # inherit ApplicationController, so no gate stands in front of them, and
+  # nothing here uploads straight to storage (SPEC §6.5): both stay shut. This
+  # file loads before the engine's, so its match wins, and the reads (the proxy
+  # route a photo is served through) are left alone.
+  # test/integration/active_storage_routes_test.rb fails if that order changes.
+  scope ActiveStorage.routes_prefix do
+    shut = ->(_env) { [ 404, { "content-type" => "text/plain" }, [ "Not Found" ] ] }
+    match "direct_uploads", to: shut, via: :all
+    match "disk/:encoded_token", to: shut, via: :all
+  end
+
   # PWA
   get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
   get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
