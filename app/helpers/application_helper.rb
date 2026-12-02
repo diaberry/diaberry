@@ -79,7 +79,9 @@ module ApplicationHelper
   # chances to land on the one that fails. The keys come from the window itself
   # so this cannot drift from what `default_url_options` puts in.
   def photo_at(attachment_or_blob, size)
-    subject = Avatar.resizes? ? attachment_or_blob.variant(resize_to_fill: [ size * 2, size * 2 ]) : attachment_or_blob
+    # `variable?` as well as `resizes?`: a photo of a type with no variant (stored
+    # before the upload checks asked) is drawn as it is rather than raising.
+    subject = Avatar.resizes? && attachment_or_blob.variable? ? attachment_or_blob.variant(resize_to_fill: [ size * 2, size * 2 ]) : attachment_or_blob
     polymorphic_path(subject, **window_params.keys.index_with(nil).symbolize_keys)
   end
 

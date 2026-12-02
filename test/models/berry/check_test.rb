@@ -230,6 +230,8 @@ class Berry::CheckTest < ActiveSupport::TestCase
   hostile("a home in a zone that does not exist", :invalid, type: "zone_period") { first(it, "zone_period")["zone"] = "Nowhere/Town" }
   hostile("a photo that is not base64", :invalid, type: "avatar") { first(it, "avatar")["data"] = "not base64!!" }
   hostile("a photo that is not an image", :invalid, type: "avatar") { first(it, "avatar")["content_type"] = "text/html" }
+  # An image the page cannot draw: asking for its variant raises, on every page it is on.
+  hostile("a photo that is an SVG", :invalid, type: "avatar") { first(it, "avatar")["content_type"] = "image/svg+xml" }
 
   # What a table that is written again whole insists on.
   hostile("two rows with one id", :invalid, type: "tag") { it.insert(it.index(first(it, "tag")) + 1, first(it, "tag").dup) }

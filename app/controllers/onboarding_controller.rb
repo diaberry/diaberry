@@ -357,7 +357,7 @@ class OnboardingController < ApplicationController
   def attach_photo
     file = field(:photo)
     return true if file.blank?
-    unless file.respond_to?(:open) && file.content_type.to_s.start_with?("image/")
+    unless file.respond_to?(:open) && Avatar.acceptable_type?(file.content_type)
       return refuse_photo("That does not look like a photo. A JPG or PNG works.")
     end
     if file.size > Avatar::MAX_UPLOAD_BYTES

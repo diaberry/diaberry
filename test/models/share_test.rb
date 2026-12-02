@@ -156,6 +156,17 @@ class ShareTest < ActiveSupport::TestCase
     assert_predicate share, :valid?
   end
 
+  # Not "image/anything": an SVG has no variant, and the page asks for one.
+  test "an SVG is not a photo" do
+    share, = Share.mint!(name: "Mum", kind: "person")
+
+    share.photo.attach(io: StringIO.new("<svg xmlns='http://www.w3.org/2000/svg'/>"),
+                       filename: "m.svg", content_type: "image/svg+xml")
+
+    assert_not share.valid?
+    assert_predicate share.errors[:photo], :any?
+  end
+
   test "fetched! writes once a minute" do
     share, = Share.mint!(name: "Mum", kind: "person")
 

@@ -20,6 +20,14 @@ module Avatar
   MAX_UPLOAD_BYTES = 25.megabytes
 
   class << self
+    # Whether a photo of this type can be shown. The answer is "can Active
+    # Storage resize it", not "does it start with `image/`": the page asks for a
+    # variant of every photo it draws, and a type that has none (an SVG, say, or
+    # anything a browser calls an image that vips does not) made that call raise,
+    # which is a 500 on every page with the owner's picture on it. The same list
+    # keeps an SVG, which can carry script, out of a place that serves it back.
+    def acceptable_type?(content_type) = ActiveStorage.variable_content_types.include?(content_type.to_s)
+
     # The bytes worth keeping: the photo squared down to STORED_PX and stripped.
     # Returns nil when this machine cannot resize, and the caller stores the
     # original instead — the Docker image ships libvips, a laptop may not.

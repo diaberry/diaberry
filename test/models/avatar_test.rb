@@ -3,6 +3,19 @@ require "test_helper"
 class AvatarTest < ActiveSupport::TestCase
   ICON = Rails.root.join("app/assets/images/icon-192.png")
 
+  # "Starts with image/" let through everything a browser calls an image,
+  # including types Active Storage cannot make a variant of, and the page asks
+  # for a variant of every photo it draws.
+  test "a photo is a type Active Storage can resize, not anything called image" do
+    %w[image/jpeg image/png image/gif image/webp].each do |type|
+      assert Avatar.acceptable_type?(type), "#{type} is a photo"
+    end
+
+    [ "image/svg+xml", "image/x-unknown", "text/html", "application/pdf", "", nil ].each do |type|
+      assert_not Avatar.acceptable_type?(type), "#{type.inspect} is not"
+    end
+  end
+
   # One sample image proves nothing here. The first version of this pipeline
   # flattened unconditionally, which is a band-count mismatch on an image with
   # no alpha — so plain RGB, the commonest photo there is, raised and was

@@ -192,7 +192,7 @@ class Share < ApplicationRecord
   def photo_is_a_reasonable_image
     return unless photo.attached?
 
-    errors.add(:photo, "needs to be an image") unless photo.content_type.to_s.start_with?("image/")
+    errors.add(:photo, "needs to be an image") unless Avatar.acceptable_type?(photo.content_type)
     errors.add(:photo, "is larger than 5 MB") if photo.byte_size > 5.megabytes
   end
 end

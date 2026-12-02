@@ -123,7 +123,7 @@ module Berry
       sound = (data.bytesize % 4).zero? && data.match?(%r{\A[A-Za-z0-9+/]*={0,2}\z}) &&
               data.bytesize <= Avatar::MAX_UPLOAD_BYTES * 4 / 3 + 4
       raise Refused.new(:invalid, detail: :data) unless sound
-      raise Refused.new(:invalid, detail: :content_type) unless attributes[:content_type].start_with?("image/")
+      raise Refused.new(:invalid, detail: :content_type) unless Avatar.acceptable_type?(attributes[:content_type])
     end
 
     # What `ZonePeriod` validates that needs no other row: a real zone, a
