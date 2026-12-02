@@ -253,6 +253,13 @@ class SecurityTest < ActionDispatch::IntegrationTest
       "agreed_text" => "what the clinic said",
       "questions_text" => "what I asked",
       "questions_snapshot" => "frozen questions",
+      "url" => "mia.example.com",
+      "nightscout_url" => "https://mia.example.com",
+      "dx_day" => "3", "dx_month" => "9", "dx_year" => "2011",
+      "diagnosed_on" => "2011-09-03",
+      "photo" => "Mia Molvik at the beach.jpg",
+      "avatar" => "mia.jpg",
+      "berry" => "mia.berry",
       # and the things that are fine to log
       "length" => "14",
       "span" => "90"
@@ -265,6 +272,15 @@ class SecurityTest < ActionDispatch::IntegrationTest
     end
     assert_equal "14", filtered["length"]
     assert_equal "90", filtered["span"]
+  end
+
+  # `berry_import[file]` is the backup's upload, logged by its file name.
+  test "a backup's file name is redacted" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+
+    filtered = filter.filter("berry_import" => { "file" => "mia.berry" })
+
+    assert_no_match(/mia/, filtered.to_s)
   end
 
   test "a Nightscout secret does not appear in the log when it is saved" do
@@ -286,6 +302,7 @@ class SecurityTest < ActionDispatch::IntegrationTest
                                              api_secret: "supersecretvalue" } }
 
     assert_no_match(/supersecretvalue/, log.string)
+    assert_no_match(/logged\.example\.com/, log.string, "the address is a 🔒 column too")
   ensure
     Rails.logger = original
   end

@@ -25,5 +25,16 @@ Rails.application.config.filter_parameters += [
   :value, :reason, :why, :steps, :lo, :hi,
 
   # Where someone was, and when they moved (SPEC §3.23).
-  :city, :zone
+  :city, :zone,
+
+  # Two more 🔒 columns that arrive as form fields: the Nightscout address
+  # (`url`, `nightscout_url`) and the diagnosis date, which comes in three boxes
+  # (`dx_day`, `dx_month`, `dx_year`). Encrypted at rest is no use if the request
+  # log has them in the clear.
+  :url, :dx_, :diagnosed_on,
+
+  # A picture or a backup is logged by its file name, and a file name is what
+  # people put their own name in. `berry` also covers the whole `berry_import`
+  # hash, whose only field is the file.
+  :photo, :avatar, :berry
 ]
