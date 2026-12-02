@@ -179,6 +179,18 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
     assert User.exists?
   end
 
+  # The options ask for user verification, so the server checks it happened: a
+  # passkey that only noticed a touch has not shown it is you (SPEC §6.1).
+  test "an assertion the authenticator did not verify proves nothing" do
+    post options_session_path
+    unverified = fake_authenticator.get(challenge: response.parsed_body["challenge"], user_verified: false)
+
+    post csv_export_path(span: "14"), params: { credential: unverified.to_json }
+
+    assert_redirected_to profile_path(span: "14", anchor: "export")
+    assert_match(/needs your passkey/, flash[:export_error])
+  end
+
   # ---- adding a passkey ------------------------------------------------------
   # A passkey is a way in, and one added by a stranger on a signed-in device
   # survives revoking every device and removing the old passkeys: it also passes
@@ -234,6 +246,18 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
     post passkeys_path, params: { credential: a_new_passkey, proof: proof }
 
     assert_match(/not registered here/, flash[:alert])
+    assert_equal 1, @user.passkeys.count
+  end
+
+  test "a new passkey the authenticator did not verify is not registered" do
+    proof = adding_proof
+    post options_passkeys_path
+    credential = WebAuthn::FakeClient.new(origin).create(challenge: response.parsed_body["challenge"],
+                                                          user_verified: false)
+
+    post passkeys_path, params: { credential: credential.to_json, proof: proof }
+
+    assert_match(/could not be added/, flash[:alert])
     assert_equal 1, @user.passkeys.count
   end
 

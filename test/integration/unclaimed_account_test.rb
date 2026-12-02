@@ -46,6 +46,18 @@ class UnclaimedAccountTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "a passkey the authenticator did not verify cannot claim the account" do
+    user = create_user
+
+    post claim_options_path
+    credential = fake_authenticator.create(challenge: response.parsed_body["challenge"], user_verified: false)
+    post claim_path, params: { credential: credential.to_json }
+
+    assert_redirected_to new_session_path
+    assert_equal 0, user.passkeys.count
+    assert Account.unclaimed?
+  end
+
   test "a claimed account goes back to asking for the passkey" do
     create_user
     post claim_options_path

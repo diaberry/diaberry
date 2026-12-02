@@ -45,7 +45,7 @@ class PasskeysController < ApplicationController
     challenge = stashed_challenge
     return redirect_back_with("That did not complete. Try again.") if credential.nil? || challenge.blank?
 
-    credential.verify(challenge)
+    credential.verify(challenge, user_verification: true)
     Current.user.passkeys.create!(
       external_id: credential.id,
       public_key: credential.public_key,

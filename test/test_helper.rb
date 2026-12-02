@@ -5,6 +5,16 @@ require "webmock/minitest"
 require "webauthn/fake_client"
 require "zip"
 
+# The ceremonies ask for user verification and the server checks it (SPEC §6.1),
+# so the fake authenticator is one that verifies, as every real one that answers
+# a `required` request does. The gem's own default is the opposite, which would
+# make every test below it a test of an authenticator Diaberry refuses. A test
+# about a refusal says `user_verified: false`.
+WebAuthn::FakeClient.prepend(Module.new do
+  def create(**options) = super(**{ user_verified: true }.merge(options))
+  def get(**options) = super(**{ user_verified: true }.merge(options))
+end)
+
 # Diaberry never talks to the outside world in tests. Nightscout is stubbed
 # per test; anything unstubbed is a bug worth failing on.
 WebMock.disable_net_connect!(allow_localhost: true)

@@ -21,7 +21,7 @@ class ClaimsController < ApplicationController
     challenge = stashed_challenge
     return refuse("That did not complete. Try again.") if credential.nil? || challenge.blank?
 
-    credential.verify(challenge)
+    credential.verify(challenge, user_verification: true)
     passkey = user.passkeys.create!(
       external_id: credential.id,
       public_key: credential.public_key,

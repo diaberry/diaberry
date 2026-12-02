@@ -216,6 +216,20 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_equal "required", options.dig("authenticatorSelection", "residentKey")
   end
 
+  test "a passkey the authenticator did not verify does not finish the wizard" do
+    patch onboarding_path(step: "treatment"), params: { onboarding: { treatment: "aid" } }
+    patch onboarding_path(step: "aid"), params: { onboarding: { source_mode: "sidecar" } }
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia" } }
+
+    post options_passkeys_path
+    credential = fake_authenticator.create(challenge: response.parsed_body["challenge"], user_verified: false)
+    patch onboarding_path(step: "account"),
+          params: { action_name: "create", credential: credential.to_json }
+
+    assert_response :unprocessable_entity
+    assert_equal 0, User.count
+  end
+
   # The server only accepts passkeys made at APP_ORIGIN. A browser on any
   # other address (a tailnet name while the server still thought localhost)
   # gets a refusal that names the cause, not one that suggests trying again.

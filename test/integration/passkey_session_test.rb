@@ -152,6 +152,22 @@ class PasskeySessionTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
+  # The options ask for it, so the server has to check that it happened: a
+  # passkey on an authenticator that only noticed a touch is not the person
+  # (SPEC §6.1).
+  test "a sign-in the authenticator did not verify is refused" do
+    onboard!
+    delete session_path
+
+    post options_session_path
+    assertion = fake_authenticator.get(challenge: response.parsed_body["challenge"], user_verified: false)
+    post session_path, params: { credential: assertion.to_json }
+
+    assert_response :unprocessable_entity
+    get diary_path
+    assert_redirected_to new_session_path
+  end
+
   test "the only passkey cannot be removed" do
     onboard!
 

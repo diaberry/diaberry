@@ -1,5 +1,11 @@
 # Shared plumbing for the two WebAuthn ceremonies. The gem does the
 # cryptography; this only stashes the challenge and hands back plain JSON.
+#
+# Both ceremonies ask the browser for user verification (`required`), and every
+# `verify` that answers one passes `user_verification: true`: asking is not
+# checking, and the gem only looks at the flag when it is told to. A passkey
+# on an authenticator that noticed a touch but not the person is refused
+# (SPEC §6.1).
 module WebauthnCeremony
   extend ActiveSupport::Concern
 

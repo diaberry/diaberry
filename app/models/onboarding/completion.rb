@@ -30,7 +30,7 @@ module Onboarding
       backup = @state.berry_blob
       return Result.new(error: BACKUP_GONE) if @state.berry_staged? && backup.nil?
 
-      @credential.verify(@challenge)
+      @credential.verify(@challenge, user_verification: true)
 
       user = nil
       passkey = nil

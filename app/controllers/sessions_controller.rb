@@ -31,7 +31,8 @@ class SessionsController < ApplicationController
     passkey = Passkey.find_by(external_id: assertion.id)
     return reject("That passkey is not registered here.") if passkey.nil?
 
-    assertion.verify(challenge, public_key: passkey.public_key, sign_count: passkey.sign_count)
+    assertion.verify(challenge, public_key: passkey.public_key, sign_count: passkey.sign_count,
+                     user_verification: true)
     passkey.update!(sign_count: assertion.sign_count, last_used_at: Time.current)
     sign_in(passkey.user, passkey: passkey)
     redirect_to root_path

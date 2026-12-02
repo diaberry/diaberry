@@ -143,7 +143,7 @@ class Onboarding::CompletionTest < ActiveSupport::TestCase
 
   def fake_credential
     Struct.new(:id, :public_key, :sign_count) do
-      def verify(_challenge) = true
+      def verify(_challenge, **_options) = true
     end.new(SecureRandom.hex(8), "key", 0)
   end
 end

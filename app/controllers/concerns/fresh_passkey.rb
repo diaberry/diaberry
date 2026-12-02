@@ -54,7 +54,8 @@ module FreshPasskey
       return false
     end
 
-    assertion.verify(challenge, public_key: passkey.public_key, sign_count: passkey.sign_count)
+    assertion.verify(challenge, public_key: passkey.public_key, sign_count: passkey.sign_count,
+                     user_verification: true)
     passkey.update!(sign_count: assertion.sign_count, last_used_at: Time.current)
     true
   rescue WebAuthn::Error => e

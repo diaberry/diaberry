@@ -1059,6 +1059,8 @@ end
 2. Stimulus `webauthn` controller calls `navigator.credentials.create()`, POSTs the result to `POST /passkeys`.
 3. Server verifies, stores `Passkey` (external_id, public_key, sign_count), nickname defaults to browser/OS family parsed from the user agent ("iPhone", "Mac").
 
+**Asking for user verification is not the same as checking it.** Both ceremonies ask the browser for `user_verification: "required"`, and every server-side `verify` that answers one (this registration, the claim, the wizard's, the login below, and the fresh-passkey proofs of §6.1) passes `user_verification: true`: the gem only looks at the authenticator's UV flag when told to, so without it a passkey on an authenticator that noticed a touch but not the person was accepted all the same. An authenticator that does not report verification is refused, in each place, by the same `WebAuthn::Error` path as any other bad assertion. `test/test_helper.rb` makes the fake authenticator a verifying one by default, and the tests of the refusal say `user_verified: false`.
+
 **Login (`/session/new`):**
 1. `POST /session/options` → `options_for_get(user_verification: "required")` — discoverable-credential flow, no username field on the login screen: one button, *"Sign in with your passkey"*.
 2. `navigator.credentials.get()` → `POST /session` → verify signature + sign_count against the stored `Passkey` → open a `Device` for this sign-in and put its token in the cookie, `last_used_at` touched.
