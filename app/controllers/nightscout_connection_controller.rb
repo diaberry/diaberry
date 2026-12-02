@@ -1,6 +1,12 @@
 class NightscoutConnectionController < ApplicationController
   include ProfilePage
 
+  # Said when the address was changed, the secret field left blank, and the new
+  # address turned it away: it did not get the saved one, so "the secret is
+  # wrong" would blame something nobody typed.
+  WANTS_A_SECRET = "That address asks for a secret. Type it in — the saved one only ever goes " \
+                   "to the address it was saved for.".freeze
+
   # Saving a Nightscout site re-runs the connect probe (SPEC §5.3), so a wrong
   # address or secret is reported here rather than left to the poll to discover
   # quietly.
@@ -8,9 +14,15 @@ class NightscoutConnectionController < ApplicationController
     @connection = Current.user.nightscout_connection || Current.user.build_nightscout_connection
     @connection.url = connection_params[:url]
     # A blank secret field means "leave it alone", so the stored secret never
-    # has to be rendered back into the page to survive an edit.
+    # has to be rendered back into the page to survive an edit. Alone for the
+    # same site only: the secret was typed for one address, and sent to another
+    # it would hand that Nightscout's admin credential to whoever runs the new
+    # one. A new address starts without it, and the probe says if it wants one.
     if connection_params[:api_secret].present?
       @connection.api_secret = connection_params[:api_secret]
+    elsif !@connection.same_site_as_saved?
+      secret_left_behind = @connection.api_secret_in_database.present?
+      @connection.api_secret = nil
     end
 
     if @connection.url.blank?
@@ -22,7 +34,11 @@ class NightscoutConnectionController < ApplicationController
     end
 
     result = Nightscout::Probe.run(url: @connection.url, secret: @connection.api_secret)
-    return reject(result.error) unless result.ok?
+    unless result.ok?
+      return reject(WANTS_A_SECRET) if secret_left_behind && result.status == "unauthorized"
+
+      return reject(result.error)
+    end
 
     first_connection = @connection.new_record?
     @connection.assign_attributes(

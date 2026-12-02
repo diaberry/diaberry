@@ -2,6 +2,7 @@ require "test_helper"
 
 class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
   URL = "https://mia-cgm.example.com".freeze
+  OTHER = "https://other-cgm.example.com".freeze
 
   setup do
     @user = create_user_with_passkey(timezone: "UTC")
@@ -104,6 +105,99 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to profile_path(manage: 1)
     assert_equal "keepme", @user.reload.nightscout_connection.api_secret
+  end
+
+  # ---- a secret goes only to the address it was saved for ----------------
+  # A blank secret field says "unchanged", which is only true of the same site:
+  # sent to a different address it would hand the admin credential of the old
+  # Nightscout to whoever runs the new one (SPEC §6.5).
+
+  test "changing the address never sends the saved secret to the new one" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: URL, api_secret: "keepme" } }
+    stub_nightscout(url: OTHER)
+
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: OTHER, api_secret: "" } }
+
+    sent = requests_to("other-cgm.example.com")
+    assert_not_empty sent, "the new address was never asked"
+    sent.each do |request|
+      assert_nil request.headers.to_h.transform_keys(&:downcase)["api-secret"], request.uri.to_s
+      assert_no_match(/token=/, request.uri.query.to_s)
+    end
+  end
+
+  test "an address that needs no secret connects, and the old secret is let go" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: URL, api_secret: "keepme" } }
+    stub_nightscout(url: OTHER)
+
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: OTHER, api_secret: "" } }
+
+    assert_redirected_to profile_path(manage: 1)
+    connection = @user.reload.nightscout_connection
+    assert_equal OTHER, connection.url
+    assert_nil connection.api_secret
+  end
+
+  test "an address that asks for a secret says so, and the old one stays as it was" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: URL, api_secret: "keepme" } }
+    stub_request(:get, %r{#{OTHER}/api/v1/status.json}).to_return(status: 401)
+
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: OTHER, api_secret: "" } }
+
+    assert_response :unprocessable_entity
+    assert_select ".field-error", text: /asks for a secret/
+    connection = @user.reload.nightscout_connection
+    assert_equal URL, connection.url
+    assert_equal "keepme", connection.api_secret
+  end
+
+  test "a secret typed with the new address is the one that is used" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: URL, api_secret: "keepme" } }
+    stub_nightscout(url: OTHER)
+
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: OTHER, api_secret: "fresh-one" } }
+
+    assert_equal "fresh-one", @user.reload.nightscout_connection.api_secret
+    assert requests_to("other-cgm.example.com").any? { it.headers.to_h.transform_keys(&:downcase)["api-secret"] },
+           "the typed secret was not sent"
+  end
+
+  test "the same site written another way keeps its secret" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: URL, api_secret: "keepme" } }
+
+    [ "#{URL}/", "mia-cgm.example.com", " #{URL}// " ].each do |written|
+      patch nightscout_connection_path,
+            params: { nightscout_connection: { url: written, api_secret: "" } }
+
+      assert_equal "keepme", @user.reload.nightscout_connection.api_secret, written
+    end
+  end
+
+  test "a site moved from https to http does not take its secret along" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: URL, api_secret: "keepme" } }
+    stub_nightscout(url: URL.sub("https", "http"))
+
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: URL.sub("https", "http"), api_secret: "" } }
+
+    assert requests_to("mia-cgm.example.com").select { it.uri.scheme == "http" }.none? { it.headers.to_h.transform_keys(&:downcase)["api-secret"] },
+           "the secret went over plain http"
   end
 
   test "an instance with no readings yet says come back later" do
@@ -262,13 +356,18 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
 
   private
 
-  def stub_nightscout(entries: [ { "_id" => "a", "date" => 1_755_000_000_000, "sgv" => 120 } ])
+  def stub_nightscout(entries: [ { "_id" => "a", "date" => 1_755_000_000_000, "sgv" => 120 } ], url: URL)
     json = { "Content-Type" => "application/json" }
-    stub_request(:get, %r{#{URL}/api/v1/status.json}).to_return(body: '{"status":"ok"}', headers: json)
-    stub_request(:get, %r{#{URL}/api/v1/profile.json})
+    stub_request(:get, %r{#{url}/api/v1/status.json}).to_return(body: '{"status":"ok"}', headers: json)
+    stub_request(:get, %r{#{url}/api/v1/profile.json})
       .to_return(body: [ { "store" => { "D" => { "timezone" => "Europe/Oslo" } } } ].to_json, headers: json)
-    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: entries.to_json, headers: json)
-    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{url}/api/v1/entries}).to_return(body: entries.to_json, headers: json)
+    stub_request(:get, %r{#{url}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+  end
+
+  # What the app actually put on the wire to one host, as WebMock saw it.
+  def requests_to(host)
+    WebMock::RequestRegistry.instance.requested_signatures.hash.keys.select { it.uri.host == host }
   end
   # config/recurring.yml polls every 5 minutes; the screen should say so rather
   # than leaving you to guess.

@@ -30,6 +30,17 @@ class NightscoutConnection < ApplicationRecord
     nil
   end
 
+  # Whether the address held now is the site the saved one named: the same
+  # scheme, host and port, however either was written. The secret was typed for
+  # that site and goes to that site only, so a blank secret field means
+  # "unchanged" only while this is true (SPEC §6.5). A different scheme counts as
+  # a different site: a secret saved for https must not follow the address to
+  # plain http.
+  def same_site_as_saved?
+    saved = site_of(url_in_database)
+    saved.present? && saved == site_of(url)
+  end
+
   # The one-line status the profile page and diary empty state show.
   def status_line
     case status
@@ -49,13 +60,26 @@ class NightscoutConnection < ApplicationRecord
 
   def normalize_url
     return if url.blank?
-    value = url.strip
-    value = "https://#{value}" unless value.match?(%r{\Ahttps?://}i)
-    value = value.sub(%r{/+\z}, "")
+    value = normalized(url)
     # Assigning an encrypted attribute marks it dirty even when the plaintext
     # is identical — which would re-encrypt on every save and make url_changed?
     # useless as a signal (the capabilities cache hangs off it).
     self.url = value unless url == value
+  end
+
+  def normalized(value)
+    value = value.strip
+    value = "https://#{value}" unless value.match?(%r{\Ahttps?://}i)
+    value.sub(%r{/+\z}, "")
+  end
+
+  def site_of(value)
+    return if value.blank?
+
+    uri = URI.parse(normalized(value))
+    [ uri.scheme.downcase, uri.host.downcase, uri.port ] if uri.host.present?
+  rescue URI::InvalidURIError
+    nil
   end
 
   def url_is_http
