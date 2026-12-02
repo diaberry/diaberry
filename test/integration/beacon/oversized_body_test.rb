@@ -23,6 +23,21 @@ class Beacon::OversizedBodyTest < ActionDispatch::IntegrationTest
     assert_empty reached, "the body was handed to #{reached.first}, which parses it before it can refuse"
   end
 
+  # Through the whole stack, where the address is the one the controllers see.
+  test "the refusal leaves one line saying who and how much" do
+    log = StringIO.new
+    original = Rails.logger
+    Rails.logger = ActiveSupport::Logger.new(log)
+
+    post "/api/v1/entries.json", params: "x" * OVERSIZE, env: { "REMOTE_ADDR" => "203.0.113.9" }
+
+    assert_response :content_too_large
+    assert_equal 1, log.string.lines.size, log.string
+    assert_includes log.string, "203.0.113.9"
+  ensure
+    Rails.logger = original
+  end
+
   test "the same goes for the read door and a form body" do
     reached = []
     watch = ->(*, payload) { reached << payload[:controller] }
