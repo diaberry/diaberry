@@ -362,7 +362,8 @@ Sharing needs a **public HTTPS address**, or everyone involved on the same
 tailnet. If someone depends on this link at night, run Diaberry somewhere that
 stays up. And if you put a reverse proxy in front of it, turn its access log off
 or filter `/b/` paths out of it. Nginx, Caddy and Cloudflare all log the full
-request path by default, and the path contains the token.
+request path by default, and the path contains the token. (Diaberry's own image
+turns off the access log of the web server inside it for the same reason.)
 
 More: [Sharing](docs/guide/sharing.md).
 

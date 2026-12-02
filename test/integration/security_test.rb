@@ -212,6 +212,15 @@ class SecurityTest < ActionDispatch::IntegrationTest
     assert_match(/chmod 0600/, entrypoint, "files written before the umask must be tightened too")
   end
 
+  # Thruster logs the path and query of every request it relays, and unlike
+  # Rails it has no filter: a share link, an upload password in a handshake path
+  # and `?token=` would all reach the container's stdout (SPEC §6.5).
+  test "the container does not run Thruster's access log" do
+    dockerfile = Rails.root.join("Dockerfile").read
+
+    assert_match(/^ENV LOG_REQUESTS="0"$/, dockerfile)
+  end
+
   # ---- rate limiting ---------------------------------------------------
 
   test "sign-in attempts are rate limited" do

@@ -39,6 +39,13 @@ ENV RAILS_ENV="production" \
 ENV HTTP_READ_TIMEOUT="600" \
     HTTP_WRITE_TIMEOUT="600"
 
+# Thruster's own access log writes the address of every request as it arrives:
+# the share token in `/b/<token>/...`, the upload password in a v2 handshake path,
+# and `?token=` / `?secret=` on the query. Rails scrubs all of those before it
+# logs (SPEC §6.6), but Thruster sits in front of Rails and has no filter, so the
+# only safe setting is off. Rails still logs every request, filtered.
+ENV LOG_REQUESTS="0"
+
 # Throw-away build stage to reduce size of final image
 FROM base AS build
 

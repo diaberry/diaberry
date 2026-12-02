@@ -21,12 +21,14 @@ bundle install
 export SECRET_KEY_BASE=$(openssl rand -hex 64)   # keep a copy off this machine
 RAILS_ENV=production bin/rails db:prepare assets:precompile
 RAILS_ENV=production SOLID_QUEUE_IN_PUMA=true APP_ORIGIN=https://your.domain \
-  HTTP_READ_TIMEOUT=600 HTTP_WRITE_TIMEOUT=600 bin/thrust bin/rails server
+  HTTP_READ_TIMEOUT=600 HTTP_WRITE_TIMEOUT=600 LOG_REQUESTS=0 bin/thrust bin/rails server
 ```
 
 The two timeouts are for backups. A backup is read whole inside one request, and
 Thruster's default of 30 seconds to send it and 30 to be answered cut off a 70 MB
-file sent at 12 Mbit/s. The Docker image already sets them.
+file sent at 12 Mbit/s. `LOG_REQUESTS=0` turns off Thruster's own access log, which
+writes the address of every request, share links and `?token=` included, and cannot
+filter them; Diaberry's own log can, and does. The Docker image already sets all three.
 
 The wizard is gated here too, so print the link before you open the app:
 
@@ -51,6 +53,7 @@ Environment=SOLID_QUEUE_IN_PUMA=true
 Environment=APP_ORIGIN=https://diaberry.example.com
 Environment=HTTP_READ_TIMEOUT=600
 Environment=HTTP_WRITE_TIMEOUT=600
+Environment=LOG_REQUESTS=0
 EnvironmentFile=/srv/diaberry/.env      # SECRET_KEY_BASE lives here, mode 0600
 ExecStart=/srv/diaberry/bin/thrust /srv/diaberry/bin/rails server
 Restart=on-failure
