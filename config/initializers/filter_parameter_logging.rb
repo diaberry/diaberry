@@ -6,7 +6,7 @@ Rails.application.config.filter_parameters += [
 
   # Diaberry's own: the Nightscout credential, the WebAuthn payloads, and every
   # 🔒 column from SPEC §3
-  :api_secret, :credential, :public_key, :challenge,
+  :api_secret, :credential, :proof, :public_key, :challenge,
 
   # the credentials of Default mode: the upload password and the forms a client
   # sends it in, and the tokens that are themselves an address (SPEC §6.6)

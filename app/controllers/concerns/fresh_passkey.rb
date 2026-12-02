@@ -43,9 +43,9 @@ module FreshPasskey
   # one that exists may be the passkey added a minute ago, and refusing it would
   # leave the very flow this protects (a device is gone, get back in and remove
   # its passkey) with no way through.
-  def proved_by_passkey?
-    assertion = submitted_assertion
-    challenge = stashed_challenge
+  def proved_by_passkey?(from: :credential, challenge_key: WebauthnCeremony::CHALLENGE_KEY)
+    assertion = submitted_assertion(from)
+    challenge = stashed_challenge(challenge_key)
     return false if assertion.nil? || challenge.blank?
 
     passkey = Current.user.passkeys.find_by(external_id: assertion.id)

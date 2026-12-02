@@ -398,6 +398,39 @@ class ManagingProfileTest < ApplicationSystemTestCase
     end
   end
 
+  # A new way in is vouched for by one already here (SPEC §6.1). On a device a
+  # passkey opened that is two taps, each its own ceremony and its own click: the
+  # first proves it is you and the button says what comes next, the second
+  # registers. A recovery link's device, with nothing to prove with, is one tap
+  # (every other test here). The second tap is on another authenticator because a
+  # device that already holds a passkey for the account refuses a second, by design.
+  test "adding a passkey from a device a passkey opened takes two taps, the first to prove it" do
+    with_virtual_authenticator do
+      visit profile_path
+      click_on "Add a passkey"
+      assert_selector ".passkey-row", count: 2
+
+      page.driver.browser.manage.delete_all_cookies
+      visit new_session_path
+      click_on "Sign in with your passkey"
+      assert_no_current_path new_session_path
+      visit profile_path
+
+      click_on "Add a passkey"
+
+      assert_selector "button", text: "Now add the new passkey"
+      assert_selector ".passkey-row", count: 2, wait: 0
+    end
+
+    with_virtual_authenticator do
+      click_on "Now add the new passkey"
+
+      assert_selector ".passkey-row", count: 3
+      assert_text "That device can open Diaberry now."
+      assert_selector "button", text: "Add a passkey"
+    end
+  end
+
   # The buttons are far down a long page. A refusal used to arrive as a banner at
   # the very top, a long scroll from the button that was pressed.
   test "a wrong passkey is said under the download buttons, and the page stays down there" do

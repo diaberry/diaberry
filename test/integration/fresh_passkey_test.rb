@@ -179,6 +179,138 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
     assert User.exists?
   end
 
+  # ---- adding a passkey ------------------------------------------------------
+  # A passkey is a way in, and one added by a stranger on a signed-in device
+  # survives revoking every device and removing the old passkeys: it also passes
+  # every check above. So registering one is proved by one already here, in the
+  # same request: one assertion in `proof`, the new credential in `credential`,
+  # each against its own challenge (SPEC §6.1).
+  #
+  # The one exception is a device a recovery link opened, which may have nothing
+  # it can prove with: the old passkey is on the phone that was lost.
+
+  def origin = WebAuthn.configuration.allowed_origins.first
+
+  # What the page does: the proof's options first, then the registration's.
+  def adding_proof(client = fake_authenticator)
+    post proof_options_passkeys_path
+    client.get(challenge: response.parsed_body["challenge"]).to_json
+  end
+
+  def a_new_passkey
+    post options_passkeys_path
+    WebAuthn::FakeClient.new(origin).create(challenge: response.parsed_body["challenge"]).to_json
+  end
+
+  def sign_in_by_recovery_link
+    delete session_path
+    get recovery_path(Recovery.mint(@user))
+  end
+
+  test "adding a passkey needs one you already have, and adds nothing without it" do
+    post passkeys_path, params: { credential: a_new_passkey }
+
+    assert_redirected_to profile_path
+    assert_match(/needs your passkey/, flash[:alert])
+    assert_equal 1, @user.passkeys.count
+  end
+
+  test "with one you already have, a new passkey is added" do
+    proof = adding_proof
+    credential = a_new_passkey
+
+    post passkeys_path, params: { credential: credential, proof: proof }
+
+    assert_redirected_to profile_path
+    assert_equal 2, @user.passkeys.count
+  end
+
+  test "a passkey that is not registered here cannot vouch for a new one" do
+    stranger = WebAuthn::FakeClient.new(origin)
+    post options_passkeys_path
+    stranger.create(challenge: response.parsed_body["challenge"])
+    proof = adding_proof(stranger)
+
+    post passkeys_path, params: { credential: a_new_passkey, proof: proof }
+
+    assert_match(/not registered here/, flash[:alert])
+    assert_equal 1, @user.passkeys.count
+  end
+
+  test "a proof is spent on use: it cannot vouch for a second passkey" do
+    proof = adding_proof
+    post passkeys_path, params: { credential: a_new_passkey, proof: proof }
+    assert_equal 2, @user.passkeys.count
+
+    post passkeys_path, params: { credential: a_new_passkey, proof: proof }
+
+    assert_match(/needs your passkey/, flash[:alert])
+    assert_equal 2, @user.passkeys.count
+  end
+
+  test "the registration's own challenge is not the proof's: one cannot stand in for the other" do
+    post options_passkeys_path
+    credential = WebAuthn::FakeClient.new(origin).create(challenge: response.parsed_body["challenge"])
+    proof = fake_authenticator.get(challenge: response.parsed_body["challenge"]).to_json
+
+    post passkeys_path, params: { credential: credential.to_json, proof: proof }
+
+    assert_match(/needs your passkey/, flash[:alert])
+    assert_equal 1, @user.passkeys.count
+  end
+
+  test "the proof's options are for a signed-in account only" do
+    delete session_path
+
+    post proof_options_passkeys_path
+
+    assert_not_equal 200, response.status
+  end
+
+  test "a device a recovery link opened can add a passkey with nothing to prove" do
+    sign_in_by_recovery_link
+
+    post passkeys_path, params: { credential: a_new_passkey }
+
+    assert_redirected_to profile_path
+    assert_equal 2, @user.passkeys.count
+  end
+
+  test "but only for a little while, and it is told what to do when that has run out" do
+    sign_in_by_recovery_link
+
+    travel 31.minutes do
+      post passkeys_path, params: { credential: a_new_passkey }
+
+      assert_match(/recovery/i, flash[:alert])
+      assert_equal 1, @user.passkeys.count
+    end
+  end
+
+  test "a device that was detached from its passkey long ago is not a recovery device" do
+    @user.devices.update_all(passkey_id: nil, authenticated_at: 2.hours.ago)
+
+    post passkeys_path, params: { credential: a_new_passkey }
+
+    assert_equal 1, @user.passkeys.count
+  end
+
+  test "the add button runs the proof first on a device with a passkey behind it, and not on a recovery one" do
+    get profile_path
+
+    assert_select "[data-controller=webauthn][data-webauthn-proof-url-value=?]", proof_options_passkeys_path do
+      assert_select "input[name=proof][data-webauthn-target=proof]"
+      assert_select "input[name=credential][data-webauthn-target=credential]"
+    end
+
+    sign_in_by_recovery_link
+    get profile_path
+
+    assert_select "[data-controller=webauthn] form[action=?]", passkeys_path
+    assert_select "[data-webauthn-proof-url-value]", count: 0
+    assert_select "input[name=proof]", count: 0
+  end
+
   # ---- the password an AID uploads with -----------------------------------
   # A new password is a new way to read the whole archive, from anywhere, and it
   # outlives the session that asked for it: signing that device out afterwards

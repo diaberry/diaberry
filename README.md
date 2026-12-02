@@ -422,9 +422,9 @@ More: [Updating and everyday operation](docs/guide/operating.md).
   - Put together, a stolen copy of the database is a long list of glucose
     numbers, without your name, your date of birth or your notes next to them.
 - **Signing in:** passkeys only, so there is no password to phish or reuse. Every
-  signed-in device is listed and can be revoked. Downloading your data, removing
-  a passkey, deleting your account and making a new upload password ask for
-  your passkey again.
+  signed-in device is listed and can be revoked. Downloading your data, adding
+  or removing a passkey, deleting your account and making a new upload password
+  ask for your passkey again.
 - **Nothing is sent anywhere.** No analytics, no CDNs, no telemetry, no error
   reporting. The only outbound requests Diaberry makes are to the Nightscout
   address you gave it. Two links in Profile → I need help lead out, to the

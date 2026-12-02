@@ -18,6 +18,8 @@ Rails.application.routes.draw do
 
   resources :passkeys, only: [ :create, :update, :destroy ] do
     post :options, on: :collection
+    # The assertion a registration has to be vouched for with (SPEC §6.1).
+    post :proof_options, on: :collection
   end
 
   # The devices signed in, and signing one — or all the others — out. Not

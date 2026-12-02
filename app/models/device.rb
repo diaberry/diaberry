@@ -52,6 +52,19 @@ class Device < ApplicationRecord
 
   def expired? = authenticated_at < MAX_AGE.ago
 
+  # How long after a recovery link opens a device it may add a passkey with
+  # nothing to prove.
+  RECOVERY_WINDOW = 30.minutes
+
+  # A recovery link opens a device with no passkey behind it (SPEC §3.2), and
+  # the person on it may have none that works: the old one was on the phone that
+  # was lost. So for a little while it can register a new one without proving
+  # itself with one it has. The link was minted over SSH, which is the stronger
+  # proof, and it is spent on use. The window is what keeps a device whose
+  # passkey was removed long ago, or a cookie that outlived the sitting, from
+  # being one (SPEC §6.1).
+  def recovering? = passkey_id.nil? && authenticated_at > RECOVERY_WINDOW.ago
+
   # Only when it would say something new.
   def seen!
     return if last_seen_at > SEEN_EVERY.ago

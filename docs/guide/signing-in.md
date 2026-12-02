@@ -46,7 +46,11 @@ setup and stored on your device.
 passkeys sync (iCloud Keychain, Google Password Manager), the one you have is
 already on your other devices, and a second is insurance against losing the
 account they sync through. If they do not sync, it is the only way back in
-short of a recovery link over SSH.
+short of a recovery link over SSH. Adding one takes two taps: the first asks
+for a passkey you already have, to show it is you, and the button then says
+*Now add the new passkey* for the second. Without that, anyone holding your
+unlocked, signed-in laptop could add a passkey of their own, which would still
+work after you signed the laptop out.
 
 On a desktop browser Diaberry offers to put itself on your phone: a small card
 in the bottom-left corner, and the same thing permanently in Profile. Scanning
@@ -69,5 +73,6 @@ docker exec diaberry bin/rails diaberry:recovery
 It prints a link that is good for fifteen minutes and **works exactly once**.
 Opening it spends it, and running the task again cancels any older link still
 sitting in your scrollback. It signs you in as you, so add a passkey straight
-away. There is deliberately no way to do this from the web; the task needs SSH,
+away: that device has half an hour to add one without a passkey to show, which
+is the one time Diaberry does not ask (after that, run the task again). There is deliberately no way to do this from the web; the task needs SSH,
 which is already total access to the machine, so it widens nothing.

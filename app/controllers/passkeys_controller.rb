@@ -6,7 +6,7 @@ class PasskeysController < ApplicationController
   allow_without_account only: :options
   before_action :require_registration_context, only: :options
 
-  rate_limit to: 10, within: 1.minute, only: [ :options, :create ],
+  rate_limit to: 10, within: 1.minute, only: [ :options, :proof_options, :create ],
              with: -> { head :too_many_requests }
 
   # Removing a way in needs the device in your hand: it is the one action here
@@ -26,7 +26,21 @@ class PasskeysController < ApplicationController
     end
   end
 
+  # The assertion a registration has to be vouched for with: the sign-in's own
+  # ceremony, in a challenge slot of its own so the registration's, asked for a
+  # moment later, does not overwrite it (SPEC §6.1).
+  def proof_options
+    render json: request_options(key: PROOF_KEY)
+  end
+
+  # A passkey is a way in, and one added from a signed-in device survives
+  # revoking every device and removing the old passkeys: it would pass every
+  # other check here as well. So it is registered with a passkey already here
+  # vouching for it, in the same request, unless the device was opened by a
+  # recovery link and has none that works (Device#recovering?).
   def create
+    return refuse_adding unless may_add_a_passkey?
+
     credential = submitted_credential
     challenge = stashed_challenge
     return redirect_back_with("That did not complete. Try again.") if credential.nil? || challenge.blank?
@@ -68,6 +82,21 @@ class PasskeysController < ApplicationController
   end
 
   private
+
+  def may_add_a_passkey?
+    Current.device&.recovering? || proved_by_passkey?(from: :proof, challenge_key: PROOF_KEY)
+  end
+
+  # A device with no passkey behind it that is no longer within the recovery
+  # window has nothing to vouch with and is told what to do, rather than "use
+  # your passkey" when the one it had is on a phone that was lost.
+  def refuse_adding
+    ran_out = Current.device&.passkey_id.nil? && !@unknown_passkey
+    redirect_to profile_path, alert: ran_out ? RECOVERY_RAN_OUT : passkey_refusal
+  end
+
+  RECOVERY_RAN_OUT = "That needs your passkey, and a sign-in from a recovery link only lasts half an hour. " \
+                     "Run the recovery task again and add the new passkey straight away."
 
   def destroyed_notice(signed_out)
     return "That passkey is gone." if signed_out.zero?

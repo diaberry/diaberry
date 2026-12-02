@@ -5,9 +5,13 @@ import { Controller } from "@hotwired/stimulus"
 // authenticator and a hidden form field, then submits the form so Rails keeps
 // its CSRF token and Turbo redirect.
 export default class extends Controller {
-  static targets = ["button", "error", "form", "credential"]
+  static targets = ["button", "error", "form", "credential", "proof"]
   static values = {
     optionsUrl: String,
+    // A registration that a passkey already here has to vouch for: the options of
+    // that proof's own ceremony, and what the button says between the two taps.
+    proofUrl: String,
+    then: { type: String, default: "Now add the new passkey" },
     kind: { type: String, default: "create" },
     pending: { type: String, default: "One moment…" },
     // A form whose answer is a file, not a page (the export). See finishDownload.
@@ -30,6 +34,22 @@ export default class extends Controller {
     if (this.hasErrorTarget) this.errorTarget.hidden = true
 
     try {
+      // The first tap proves it is you, with a passkey already here, and stops:
+      // a browser starts a ceremony from a tap, and a second one chained behind
+      // the first's fingerprint check would not have one. The button says what
+      // the second tap is for, and that one registers.
+      if (this.needsProof()) {
+        const proof = await navigator.credentials.get({
+          publicKey: this.decodeGet(await this.fetchOptions(this.proofUrlValue))
+        })
+        if (!proof) throw new Error("empty")
+
+        this.proofTarget.value = JSON.stringify(this.encode(proof))
+        this.busy(false)
+        this.buttonTarget.textContent = this.thenValue
+        return
+      }
+
       const options = await this.fetchOptions()
       const credential = this.kindValue === "create"
         ? await navigator.credentials.create({ publicKey: this.decodeCreate(options) })
@@ -46,8 +66,12 @@ export default class extends Controller {
     }
   }
 
-  async fetchOptions() {
-    const response = await fetch(this.optionsUrlValue, {
+  needsProof() {
+    return this.hasProofUrlValue && this.proofUrlValue !== "" && this.hasProofTarget && this.proofTarget.value === ""
+  }
+
+  async fetchOptions(url = this.optionsUrlValue) {
+    const response = await fetch(url, {
       method: "POST",
       headers: {
         "Accept": "application/json",

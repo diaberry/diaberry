@@ -64,12 +64,15 @@ here first, then erase it or remove it from your Apple ID**. The second step is
 the only one that takes the synced passkey away, and Diaberry cannot do it for
 you.
 
-**Four things ask for your passkey again**, even on a device that is already
-signed in: downloading your data, removing a passkey, deleting your account,
-and making a new upload password (the one your AID app uploads with, which
-can also read everything back). Someone holding your unlocked phone can look at
-your glucose; they cannot walk off with five years of it, lock you out, wipe
-you, or give themselves a password that reads it from anywhere.
+**Five things ask for your passkey again**, even on a device that is already
+signed in: downloading your data, adding or removing a passkey, deleting your
+account, and making a new upload password (the one your AID app uploads with,
+which can also read everything back). Someone holding your unlocked phone can
+look at your glucose; they cannot walk off with five years of it, add a passkey
+of their own that stays after you sign them out, lock you out, wipe you, or give
+themselves a password that reads it from anywhere. The one exception is a
+recovery link, whose device may have no working passkey to ask: see
+[signing in](signing-in.md).
 
 Rate limits on every sign-in and passkey endpoint, and the setup wizard needs a
 link minted over SSH before it will open at all.

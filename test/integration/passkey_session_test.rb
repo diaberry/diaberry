@@ -132,10 +132,14 @@ class PasskeySessionTest < ActionDispatch::IntegrationTest
   test "a second passkey can be added and used" do
     onboard!
 
+    # A new way in is vouched for by one already here (SPEC §6.1): the proof's
+    # options first, then the registration's, as the page asks for them.
     second = WebAuthn::FakeClient.new(WebAuthn.configuration.allowed_origins.first)
+    post proof_options_passkeys_path
+    proof = fake_authenticator.get(challenge: response.parsed_body["challenge"])
     post options_passkeys_path
     credential = second.create(challenge: response.parsed_body["challenge"])
-    post passkeys_path, params: { credential: credential.to_json }
+    post passkeys_path, params: { credential: credential.to_json, proof: proof.to_json }
 
     assert_redirected_to profile_path
     assert_equal 2, Passkey.count

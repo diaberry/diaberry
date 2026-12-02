@@ -1,9 +1,18 @@
+<%# A new way in is vouched for by one already here (SPEC §6.1): two taps, the
+    first to prove it is you, the button then saying what comes next, and the
+    second to register. A device a recovery link opened may have no passkey that
+    works, so it is asked for one tap only. %>
+<% proving = !Current.device&.recovering? %>
 <div data-controller="webauthn"
      data-webauthn-options-url-value="<%= options_passkeys_path %>"
      data-webauthn-kind-value="create"
+     <% if proving %>data-webauthn-proof-url-value="<%= proof_options_passkeys_path %>"<% end %>
      data-webauthn-pending-value="Waiting for your device…">
   <%= form_with url: passkeys_path, method: :post, data: { webauthn_target: "form" } do %>
     <%= hidden_field_tag "credential", nil, data: { webauthn_target: "credential" } %>
+    <% if proving %>
+      <%= hidden_field_tag "proof", nil, data: { webauthn_target: "proof" } %>
+    <% end %>
     <%= button_tag "Add a passkey", type: "button", class: "pill pill--sm",
           data: { webauthn_target: "button", action: "webauthn#start" } %>
   <% end %>

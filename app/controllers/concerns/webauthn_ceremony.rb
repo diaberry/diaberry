@@ -5,6 +5,11 @@ module WebauthnCeremony
 
   CHALLENGE_KEY = :webauthn_challenge
 
+  # A registration that has to be vouched for runs two ceremonies side by side,
+  # and the second must not overwrite the first's challenge: the proof's own
+  # lives here (PasskeysController, SPEC §6.1).
+  PROOF_KEY = :webauthn_proof_challenge
+
   private
 
   def creation_options(handle:, name:, exclude: [])
@@ -17,9 +22,9 @@ module WebauthnCeremony
     options
   end
 
-  def request_options
+  def request_options(key: CHALLENGE_KEY)
     options = WebAuthn::Credential.options_for_get(user_verification: "required")
-    session[CHALLENGE_KEY] = options.challenge
+    session[key] = options.challenge
     options
   end
 
@@ -31,13 +36,13 @@ module WebauthnCeremony
     nil
   end
 
-  def submitted_assertion
-    payload = params[:credential]
+  def submitted_assertion(param = :credential)
+    payload = params[param]
     return nil if payload.blank?
     WebAuthn::Credential.from_get(JSON.parse(payload))
   rescue JSON::ParserError, TypeError
     nil
   end
 
-  def stashed_challenge = session.delete(CHALLENGE_KEY)
+  def stashed_challenge(key = CHALLENGE_KEY) = session.delete(key)
 end
