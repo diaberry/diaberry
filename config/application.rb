@@ -16,6 +16,7 @@ require "rails/test_unit/railtie"
 
 # A middleware, so it is built before `lib/` is autoloadable.
 require_relative "../lib/beacon/token_to_query"
+require_relative "../lib/beacon/body_limit"
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
@@ -47,6 +48,11 @@ module Diaberry
     # second ahead of its network draws the photo from its own cache instead of
     # failing (SPEC §6.5).
     config.active_storage.resolve_model_to_route = :rails_storage_proxy
+
+    # The doors refuse a body over two megabytes before anything reads it:
+    # first in the stack, ahead of the middleware that would parse a form
+    # body and the logger that would parse a JSON one (SPEC §5.10).
+    config.middleware.insert_before 0, Beacon::BodyLimit
 
     # A share token is a password that lives in the path, and Rails filters
     # query parameters rather than path segments. Inserted *before* the request

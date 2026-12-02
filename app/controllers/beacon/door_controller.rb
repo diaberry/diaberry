@@ -8,13 +8,13 @@ module Beacon
   class DoorController < ActionController::API
     include ActionController::RateLimiting
 
-    # Loop's first connect can be a dozen thousand-document POSTs plus a delete
-    # per document, so this is high enough not to bite a real client and low
-    # enough to stop a loop that has lost its mind.
-    MAX_BODY_BYTES = 2.megabytes
-
+    # There is no body-size filter here: a filter runs after Rails has parsed
+    # the body for its log line, so it cannot save the work it refuses.
+    # `Beacon::BodyLimit` answers 413 from the header, in front of the whole
+    # stack. Its two megabytes are high enough not to bite a real client (Loop's
+    # first connect can be a dozen thousand-document POSTs plus a delete per
+    # document) and low enough to stop a loop that has lost its mind.
     before_action :refuse_a_flood
-    before_action :refuse_an_oversized_body
     after_action :no_store
 
     rescue_from JSON::ParserError, ActionController::ParameterMissing do
@@ -38,12 +38,6 @@ module Beacon
       return unless FailureCounter.locked_out?(request.remote_ip)
 
       render_status(429, "Too Many Requests")
-    end
-
-    def refuse_an_oversized_body
-      return if request.content_length.to_i <= MAX_BODY_BYTES
-
-      render_status(413, "Payload Too Large")
     end
 
     # The body as the client sent it, never through strong parameters: what
