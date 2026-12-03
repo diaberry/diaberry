@@ -31,4 +31,14 @@
       <button type="button" class="link-button" data-tour-restart><%= t("tour.restart") %></button>
     </div>
   <% end %>
+  <%# The last thing on Profile, on purpose: what Diaberry is not, and whose
+      names it uses (SPEC §8.8 item 7). The full text, for anyone who looks; the
+      one line people are asked to confirm is under the Create button in setup.
+      No links: nothing under About leads out of the app. Not `.meta`: the
+      lines above are what that class counts, and these are not lines of
+      them. %>
+  <div class="stack about-notice">
+    <span class="about-notice__text"><%= t("notices.health") %></span>
+    <span class="about-notice__text"><%= t("notices.names") %></span>
+  </div>
 </div>

@@ -48,6 +48,14 @@ leaves it unless you choose to share, and there is nobody else's data on it.
 > to read. Pens are not supported and are not planned, and there is no waitlist.
 > The code is open, so you are welcome to add support yourself.
 
+> **Please read this.** Diaberry is not a medical device and not medical advice.
+> It shows what your loop recorded and points out patterns. Do not change your
+> therapy because of something you see here without talking to your care team. It
+> comes as it is, with no promise that it is complete or right.
+>
+> Diaberry works with Nightscout, Loop, Trio and AndroidAPS. They are the work of
+> other creators, and none of them made Diaberry or are involved in it.
+
 ---
 
 ## What you get
@@ -495,6 +503,9 @@ and to host it yourself, but you may not use it to offer a competing hosted,
 managed or SaaS service whose main value is the software itself. The full text
 is in [`LICENSE`](LICENSE), and the notice for the vendored Figtree font is in
 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+
+Diaberry comes as it is, with no warranty of any kind, in the words of the
+license. It is not a medical device.
 
 ## Contributing and security reports
 

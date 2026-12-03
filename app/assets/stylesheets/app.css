@@ -1106,6 +1106,11 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .onboard__foot{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4)}
 .onboard--welcome .onboard__foot{justify-content:center}
 .onboard__foot-right{display:flex;align-items:center;gap:var(--space-4)}
+/* The line of fine print under the Create button (SPEC §8.1 item 15). The card's
+   own gap is for the step above it; this belongs to the button, so it pulls in. */
+.onboard__fineprint{margin:-10px 0 0;line-height:var(--lh-relaxed);text-wrap:pretty}
+/* What Diaberry is not, at the foot of Profile's About block (SPEC §8.8 item 7). */
+.about-notice__text{font-size:var(--fs-13);color:var(--ink-400);max-width:60ch;line-height:var(--lh-relaxed);text-wrap:pretty}
 .onboard__hero{display:flex;flex-direction:column;align-items:center;gap:22px;padding-top:4px}
 .onboard__hero-lines{display:flex;flex-direction:column;align-items:center;gap:2px}
 .onboard__hero-lines span{

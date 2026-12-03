@@ -447,6 +447,19 @@ class ProfileTest < ActionDispatch::IntegrationTest
     assert_empty about.css("a[href^=http]"), "nothing under About leads out of the app"
   end
 
+  # SPEC §8.8 item 7: the full text, last on the page, and not a link in it.
+  test "About ends with what Diaberry is not, and whose names it uses" do
+    get profile_path
+
+    about = css_select(".section-rule").find { it.text.squish == "About this app" }.parent
+    notice = about.element_children.last
+
+    assert_includes notice["class"], "about-notice"
+    assert_equal [ I18n.t("notices.health"), I18n.t("notices.names") ],
+                 notice.css(".about-notice__text").map { it.text.squish }
+    assert_empty notice.css("a")
+  end
+
   test "those two are the only links on the profile that leave the app" do
     get profile_path
 

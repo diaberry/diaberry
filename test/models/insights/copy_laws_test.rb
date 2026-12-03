@@ -43,6 +43,39 @@ class Insights::CopyLawsTest < ActiveSupport::TestCase
     end
   end
 
+  # What Diaberry is not (`notices.*`, SPEC §9) is read by the same law. The
+  # sentence everybody reaches for, "you should talk to your care team", is
+  # exactly the one it forbids, and the notices are the place a person reads
+  # most carefully.
+  def notices = leaves(I18n.t("notices"), "notices")
+
+  test "the notices are there to be read" do
+    assert_equal %w[notices.health notices.names notices.setup], notices.map(&:first).sort
+  end
+
+  test "no notice grades the person or tells them what they should do" do
+    notices.each do |key, string|
+      FORBIDDEN.each do |word|
+        assert_no_match word, string, "#{key} says something the copy laws forbid"
+      end
+    end
+  end
+
+  test "no notice carries an em dash" do
+    notices.each do |key, string|
+      assert_not_includes string, "—", "#{key} has an em dash: the UI has one dash and it is not here"
+    end
+  end
+
+  # The README says the same words by hand, and a notice that drifts from it is
+  # two different promises.
+  test "the README carries the health and names notices word for word" do
+    readme = Rails.root.join("README.md").read.gsub(/^> ?/, "").squish
+    %w[notices.health notices.names].each do |key|
+      assert_includes readme, I18n.t(key).squish, "README.md no longer says #{key}"
+    end
+  end
+
   def one_sentence?(string) = string.count(".?!") == 1 && string.match?(/[.?!]\z/)
 
   test "every rule title is one sentence, and it ends there" do

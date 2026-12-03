@@ -45,6 +45,14 @@
       </div>
 
       <%= render "onboarding/footer", state: @state, step: @step %>
+
+      <%# Fine print under the Create button, on the one step where the account
+          is made: pressing the button is the person saying they have read it.
+          Said nowhere else in the wizard, and nothing is recorded (SPEC §8.1
+          item 15). %>
+      <% if @step == "account" %>
+        <p class="meta onboard__fineprint"><%= t("notices.setup") %></p>
+      <% end %>
     </div>
 
   </div>

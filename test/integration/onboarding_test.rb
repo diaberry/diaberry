@@ -904,6 +904,27 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_select "button", text: "Back", count: 0
   end
 
+  # SPEC §8.1 item 15: the one place anyone is asked to confirm it, and it is
+  # the account step's own button that confirms.
+  test "the account step says under its button that Diaberry is not a medical device" do
+    walk_to_the_questions
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia" } }
+
+    get onboarding_path(step: "account")
+
+    assert_select ".onboard__card > .onboard__foot + .onboard__fineprint", text: I18n.t("notices.setup")
+    assert_match(/not a medical device/, response.body)
+  end
+
+  test "no other step carries the line" do
+    walk_to_the_questions
+
+    get onboarding_path(step: "name")
+
+    assert_select ".onboard__fineprint", count: 0
+    assert_select ".about-notice", count: 0
+  end
+
   # ---- the connect step (SPEC §8.1) ------------------------------------
 
   test "the connect step mints one pending credential and shows its password once per session" do
