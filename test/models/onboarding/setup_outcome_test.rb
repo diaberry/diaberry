@@ -8,6 +8,12 @@ class Onboarding::SetupOutcomeTest < ActiveSupport::TestCase
   NOW = Time.utc(2026, 8, 21, 12, 0)
 
   setup do
+    # The outcome is handed its own `now`, but the progress line is read as the
+    # real clock sees it: a line that says "running" and was last touched a
+    # quarter of an hour ago belongs to a walk that is gone and is not shown
+    # (Nightscout::Backfill::STALLED_AFTER, SPEC §5.4). The lines below are stamped
+    # in NOW's terms, so the clock stands there too.
+    travel_to NOW
     @user = create_user(timezone: "UTC", source_mode: "default", aid_app: "trio")
     Current.user = @user
     Nightscout::Backfill.clear_progress

@@ -497,6 +497,90 @@ class NightscoutJobsTest < ActiveJob::TestCase
     assert_requested :get, %r{#{URL}/api/v1/entries}, at_least_times: 1
   end
 
+  # ---- a walk whose process was killed is found, and finished (SPEC §5.4) ----
+  #
+  # Found while measuring the one-process layout: after a kill in the middle of
+  # a walk, its line said "running" for six hours. The sync stood aside for it,
+  # so no new reading arrived, and the history buttons did nothing. The sync is
+  # the check that was standing aside, so it is the one that notices.
+
+  test "the sync takes down the line of a walk that was killed, and queues the rest of it" do
+    walk_that_stops_at_the_fifth_window
+    BackfillJob.perform_now(target_days: 70)
+    enqueued_jobs.clear
+    killed_while_running(target: 70)
+    serve_history(url: URL, anchor: ANCHOR)
+
+    travel 20.minutes do
+      SyncNightscoutJob.perform_now
+
+      assert_requested :get, %r{#{URL}/api/v1/entries}, at_least_times: 1
+      assert_equal [ 70 ], queued_resume_arguments.map { it[:target_days] }
+      assert_equal [ 1 ], queued_resume_arguments.map { it[:resume] }, "it is the rest of a walk, not a new one"
+      assert_nil Nightscout::Backfill.progress, "the line that said running is down"
+
+      arguments = queued_resume_arguments.last
+      enqueued_jobs.clear
+      serve_history(url: URL, anchor: ANCHOR)
+      BackfillJob.perform_now(**arguments)
+    end
+
+    # It went on from the place the killed walk had saved: what came in since
+    # (a window of the twenty minutes, not of a week), then windows 4 to 9, and
+    # none of the four that were in.
+    bridge, *older = windows_asked
+    assert_equal [ ANCHOR - 1.minute, ANCHOR + 20.minutes ], bridge
+    assert_equal 6, older.size, "windows 4 to 9, and no more"
+    assert older.all? { |_, to| to <= ANCHOR - 28.days + 1.minute }
+    assert_equal "done", Nightscout::Backfill.progress[:state]
+  end
+
+  test "a walk that was killed before it saved a place is taken down and not started again from today" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok", last_synced_at: 1.hour.ago)
+    killed_while_running(target: 70)
+    stub_all(entries: [])
+
+    travel 20.minutes do
+      SyncNightscoutJob.perform_now
+
+      assert_requested :get, %r{#{URL}/api/v1/entries}, at_least_times: 1
+      assert_equal [ 1 ], queued_resume_arguments.map { it[:resume] }
+      assert_nil Nightscout::Backfill.progress, "the line that said running is down"
+
+      # What the queued job finds is no place to carry on from, and a walk from
+      # today would be a second one: it ends there, saying nothing.
+      arguments = queued_resume_arguments.last
+      enqueued_jobs.clear
+      assert_no_enqueued_jobs only: BackfillJob do
+        BackfillJob.perform_now(**arguments)
+      end
+      assert_nil Nightscout::Backfill.progress
+    end
+  end
+
+  test "the sync still stands aside for a walk that is going, however slow the instance" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok")
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "running", days: 14, target: 70, updated_at: NOW - 10.minutes })
+    stub_all(entries: [])
+
+    assert_no_enqueued_jobs only: BackfillJob do
+      SyncNightscoutJob.perform_now
+    end
+
+    assert_not_requested :get, %r{#{URL}/api/v1/entries}
+    assert_equal "running", Nightscout::Backfill.progress[:state]
+  end
+
+  test "a sync with no walk anywhere queues none" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok", last_synced_at: 1.hour.ago)
+    stub_all(entries: [])
+
+    assert_no_enqueued_jobs only: BackfillJob do
+      SyncNightscoutJob.perform_now
+    end
+  end
+
   private
 
   # These jobs build their own client, so the capability probe runs for real.
@@ -546,5 +630,13 @@ class NightscoutJobsTest < ActiveJob::TestCase
 
   def queued_resume_arguments
     enqueued_jobs.select { it[:job] == BackfillJob }.map { ActiveJob::Arguments.deserialize(it[:args]).first }
+  end
+
+  # What a kill leaves behind: the line of a walk that said "running" with the
+  # last window it finished, and nobody to say it stopped. It was last touched
+  # at NOW; the tests then let the clock move on.
+  def killed_while_running(target:)
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "running", days: 28, target: target, updated_at: NOW })
   end
 end

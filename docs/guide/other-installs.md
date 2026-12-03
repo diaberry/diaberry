@@ -122,12 +122,12 @@ Raspberry Pi, so read these as the direction and not as promises:
   a kill of the web server's worker, the bigger of the two, leaves the import
   running and the pages are back in a couple of seconds. With one process the
   import goes down with it. Docker starts the app again at once and nothing in
-  your diary is lost, but the import does not carry on by itself, and for up to six
-  hours the app goes on treating it as running: the history action in Profile does
-  nothing and the five-minute check waits. The default layout does the same if
-  it is the job process that gets killed; one process makes that case likelier,
-  not new. Stopping on purpose (an update, a restart of the machine) is the same
-  on both: the import carries on where it was.
+  your diary is lost. The app notices that the import stopped about a quarter of
+  an hour later, and the next regular check carries it on from where it stopped
+  (in one test run: going again 17 minutes after the kill, finished at 20); until then new
+  readings and the history button wait. The default layout does the same if it is
+  the job process that gets killed. Stopping on purpose (an update, a restart of
+  the machine) is the same on both: the import carries on where it was.
 
 **Turning it on.** In an install made by the install script, add the line to the
 env file (`/etc/diaberry/env`; on a Mac `~/.config/diaberry/env`), then make the

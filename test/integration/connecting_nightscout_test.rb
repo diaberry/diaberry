@@ -294,6 +294,27 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
     Nightscout::Backfill.clear_progress
   end
 
+  # A killed process leaves its line saying "running" (SPEC §5.4). Once nothing
+  # has touched it for a quarter of an hour it is no walk, and the button that
+  # said "still bringing history across" for six hours starts one.
+  test "a walk that was killed is not still bringing history across, and the button starts it again" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "running", days: 7, target: 90, updated_at: 20.minutes.ago })
+
+    assert_enqueued_with job: BackfillJob do
+      post history_nightscout_connection_path, params: { range: "all", manage: 1 }
+    end
+    assert_no_match(/Still bringing history across/, flash[:source_note])
+
+    get profile_path(manage: 1)
+    assert_select "span", text: /7 of 90 days so far/, count: 0
+  ensure
+    Nightscout::Backfill.clear_progress
+  end
+
   # The walk is waiting to try again, which is more of the same walk, not an
   # idle one: a second would only queue behind the first and repeat its work.
   test "a walk waiting to try again is not doubled either, and the panel says what is happening" do

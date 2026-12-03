@@ -440,6 +440,68 @@ class Nightscout::BackfillTest < ActiveSupport::TestCase
     assert_equal "failed", Nightscout::Backfill.progress[:state]
   end
 
+  # ---- a walk whose process was killed (SPEC §5.4) ----
+  #
+  # A killed process cannot say it stopped, so the line it left says "running"
+  # and nothing takes it down for the six hours it lasts: the live sync stands
+  # aside for it and the history buttons say "still bringing history across".
+  # A walk touches its line with every window it finishes, so one that has not
+  # been touched for a quarter of an hour (what the lock the two jobs share
+  # lets a holder go after) belongs to a walk that is gone.
+
+  test "a running line nobody has touched for a quarter of an hour is a walk that is gone" do
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY, { state: "running", days: 28, target: 70, updated_at: NOW })
+
+    travel 14.minutes do
+      assert Nightscout::Backfill.running?, "a slow instance is not a dead walk"
+      assert_not Nightscout::Backfill.abandoned?
+      assert_equal "running", Nightscout::Backfill.progress[:state]
+    end
+    travel 16.minutes do
+      assert Nightscout::Backfill.abandoned?
+      assert_not Nightscout::Backfill.running?, "so the sync is not held off by it"
+      assert_nil Nightscout::Backfill.progress, "and no screen goes on saying it is under way"
+    end
+  end
+
+  test "only a running line can be a walk that is gone" do
+    key = Nightscout::Backfill::PROGRESS_KEY
+    [ { state: "waiting", resume_at: NOW + 12.hours }, { state: "failed", error: "x" }, { state: "done" } ].each do |line|
+      Rails.cache.write(key, { days: 28, target: 70, updated_at: NOW }.merge(line), expires_in: 2.days)
+
+      travel 5.hours do
+        assert_not Nightscout::Backfill.abandoned?, "#{line[:state]} is not a walk under way, so it cannot have been left"
+        assert_equal line[:state], Nightscout::Backfill.progress[:state]
+      end
+    end
+  end
+
+  test "a line with no time on it is never taken for a walk that is gone" do
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY, { state: "running", days: 14 })
+
+    travel 1.day do
+      assert Nightscout::Backfill.running?
+      assert_not Nightscout::Backfill.abandoned?
+    end
+  end
+
+  test "taking down a walk that is gone returns what it was asked for, and only then" do
+    assert_nil Nightscout::Backfill.take_down_abandoned, "nothing to take down"
+
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY, { state: "running", days: 28, target: 70, updated_at: NOW })
+    travel 5.minutes do
+      assert_nil Nightscout::Backfill.take_down_abandoned, "a walk that is going is left alone"
+      assert Nightscout::Backfill.running?
+    end
+    travel 20.minutes do
+      line = Nightscout::Backfill.take_down_abandoned
+
+      assert_equal 70, line[:target]
+      assert_nil Rails.cache.read(Nightscout::Backfill::PROGRESS_KEY), "the line itself is gone"
+      assert_nil Nightscout::Backfill.take_down_abandoned, "and a second look finds nothing"
+    end
+  end
+
   test "with no resume to offer, the same stop is a failure, as it always was" do
     serve_history(url: URL, anchor: ANCHOR, down: [ 4 ])
     walk = Nightscout::Backfill.new(@connection, capabilities: standard, target_days: 70)

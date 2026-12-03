@@ -30,6 +30,14 @@ module Nightscout
     PROGRESS_KEY = "diaberry:backfill:progress".freeze
     PROGRESS_TTL = 6.hours
 
+    # A walk touches its line (`updated_at`) with every window it finishes, which
+    # is seconds apart, so a line that says "running" and has not been touched
+    # for this long belongs to a walk that is gone: its process was killed, and a
+    # killed process cannot say so (SPEC §5.4). A quarter of an hour is what the
+    # lock `BackfillJob` and `SyncNightscoutJob` share lets a holder go after, so
+    # it already outlasts anything a live walk does between two windows.
+    STALLED_AFTER = 15.minutes
+
     # The stretch of history a walk has already brought across: everything from
     # `older` to `newer`, as of `saved_at` (SPEC §3.3, §5.4). The walk goes
     # backwards from now, so `older` is how far it has got and `newer` is where
@@ -65,9 +73,35 @@ module Nightscout
       end
     end
 
-    def self.progress = Rails.cache.read(PROGRESS_KEY)
+    # The line the screens draw. One left by a walk that is gone is not shown:
+    # nothing is under way, and saying so for six hours is what this replaces.
+    def self.progress
+      noted = Rails.cache.read(PROGRESS_KEY)
+      noted unless abandoned?(noted)
+    end
 
     def self.running? = progress.present? && progress[:state] == "running"
+
+    # Does the line say a walk is under way that nothing has touched for
+    # `STALLED_AFTER`? Only "running" can be left like that: a walk that is
+    # waiting has a try queued and a line made to outlast the wait, and the
+    # others are finished. A line with no time on it (not one this class writes)
+    # is believed.
+    def self.abandoned?(noted = Rails.cache.read(PROGRESS_KEY))
+      noted.present? && noted[:state] == "running" &&
+        noted[:updated_at].present? && noted[:updated_at] < STALLED_AFTER.ago
+    end
+
+    # Takes down the line of a walk that is gone, and hands it back so that the
+    # caller can queue the rest (what the walk was asked for is on it). Nil when
+    # there is no such line, which is nearly always.
+    def self.take_down_abandoned
+      noted = Rails.cache.read(PROGRESS_KEY)
+      return unless abandoned?(noted)
+
+      clear_progress
+      noted
+    end
 
     # Stopped for want of an answer, with a try queued to pick it up again. Not
     # a walk that is under way (the live sync is not held off) and not a failed

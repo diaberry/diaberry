@@ -38,6 +38,8 @@ class SyncNightscoutJob < ApplicationJob
     # goes without another fetch - there is nothing left to fetch it for.
     return connection.destroy if past_deadline?(connection)
 
+    resume_walk_that_was_killed
+
     # A backfill is already walking the whole history; syncing on top of it
     # would just duplicate the requests.
     return if Nightscout::Backfill.running?
@@ -60,6 +62,20 @@ class SyncNightscoutJob < ApplicationJob
   end
 
   private
+
+  # A walk whose process was killed leaves its line saying "running", and this
+  # job stands aside for that line, so no new reading would arrive until the
+  # line was forgotten six hours later and the history buttons would say "still
+  # bringing history across" all that time (SPEC §5.4). The line is touched with
+  # every window, so one that has not been for a quarter of an hour is nobody's;
+  # this is the check that was standing aside, so it takes the line down and
+  # queues the rest of the walk. `resume: 1` is a walk that carries on from the
+  # place it saved and starts nothing from today when there is none.
+  def resume_walk_that_was_killed
+    gone = Nightscout::Backfill.take_down_abandoned or return
+
+    BackfillJob.perform_later(target_days: gone[:target] || Nightscout::Backfill::TARGET_DAYS, resume: 1)
+  end
 
   def chase!
     due = Nightscout::Chase.plan!
