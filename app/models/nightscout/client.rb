@@ -122,7 +122,7 @@ module Nightscout
       when Net::HTTPRedirection
         follow(response, uri, redirects_left)
       when Net::HTTPNotFound
-        raise BadResponse, "Nightscout does not answer at #{uri.path}."
+        raise NotFound, "Nightscout does not answer at #{uri.path}."
       else
         raise BadResponse, "Nightscout answered #{response.code}."
       end

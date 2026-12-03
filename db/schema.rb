@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -184,6 +184,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.string "last_error"
     t.datetime "last_synced_at"
     t.datetime "oldest_data_at"
+    t.datetime "on_board_synced_at"
     t.datetime "read_until"
     t.string "status", default: "unverified", null: false
     t.string "timezone"

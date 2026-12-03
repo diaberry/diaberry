@@ -22,6 +22,13 @@ module Nightscout
     FAST_OVERLAP = 15.minutes
     FIRST_RUN_REACH = 2.days
 
+    # How far back a poll will reach to catch the loop's numbers up after the
+    # instance failed to answer for devicestatus (SPEC §5.5). Three days is
+    # about 1,700 documents, two pages: a catch-up, not a walk. A stretch older
+    # than this is one a re-import of the history can still fetch (SPEC §5.4,
+    # the instance keeps about a month); the poll will not.
+    ON_BOARD_CATCH_UP = 3.days
+
     DEPTHS = %i[fast deep].freeze
 
     # Deep is what a caller gets by asking for nothing: the full run is the
@@ -38,12 +45,14 @@ module Nightscout
     def fast? = @depth == :fast
 
     def run
+      started = Time.current
       from = window_start
-      to = Time.current + 1.hour
+      to = started + 1.hour
+      known = on_board_known_until
 
       @importer.import_entries(from: from, to: to)
       @importer.import_treatments(from: from, to: to)
-      @importer.import_on_board(from: from, to: to)
+      @importer.import_on_board(from: on_board_window_start(from, known), to: to)
       # A basal profile moves when a person edits one, a few times a year. The
       # sweep refreshing it four times a day is plenty; the poll asking too
       # would be 288 requests a day for a document that did not change.
@@ -52,7 +61,8 @@ module Nightscout
 
       @connection.update!(status: "ok", auth_kind: @importer.auth_kind,
                           last_synced_at: Time.current, last_checked_at: Time.current,
-                          consecutive_failures: 0, last_error: nil)
+                          consecutive_failures: 0, last_error: nil,
+                          on_board_synced_at: on_board_mark(started, known, from))
       true
     rescue Unauthorized => e
       record_failure("unauthorized", e)
@@ -71,7 +81,36 @@ module Nightscout
       last_synced_at = @connection.last_synced_at
       return FIRST_RUN_REACH.ago - OVERLAP if last_synced_at.nil?
 
-      last_synced_at - (fast? ? FAST_OVERLAP : OVERLAP)
+      last_synced_at - overlap
+    end
+
+    def overlap = fast? ? FAST_OVERLAP : OVERLAP
+
+    # The loop's numbers are the one collection whose failure does not fail the
+    # sync (SPEC §5.8), so `last_synced_at` moves on whether they arrived or
+    # not, and the next window would start after the hole. This is the mark that
+    # stays behind instead: the moment up to which devicestatus is known to be
+    # complete. A connection from before the mark existed has none, and is owed
+    # no more than `last_synced_at`.
+    def on_board_known_until
+      @connection.on_board_synced_at || @connection.last_synced_at
+    end
+
+    # The normal window, or further back when a run left a hole: from the last
+    # good answer, less the same overlap, but never past `ON_BOARD_CATCH_UP`.
+    def on_board_window_start(from, known)
+      return from if known.nil?
+
+      [ from, [ known - overlap, ON_BOARD_CATCH_UP.ago ].max ].min
+    end
+
+    # Where the mark stands after this run. An answer — even an empty one, even
+    # a 404 — carries it to the moment the run began (not to when it ended,
+    # which would skip what arrived while it was reading). No answer leaves it
+    # where it was; and a first run, with nothing known, pins it to the start of
+    # the window it could not read, so the next poll goes back for all of it.
+    def on_board_mark(started, known, from)
+      @importer.on_board_failed? ? (known || from) : started
     end
 
     # A failed sync never reaches the user as an error page: the profile page

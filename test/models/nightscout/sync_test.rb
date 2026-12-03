@@ -318,6 +318,145 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
     assert_equal "ok", @connection.reload.status
   end
 
+  # ---- a window the loop's numbers were not fetched for is not left behind ----
+  #
+  # IOB and COB are the loop's own and are never computed here, so a window
+  # whose devicestatus failed is a hole nothing else can fill. The sync still
+  # counts as a success — glucose must not stall on it — but it keeps a mark of
+  # how far devicestatus is known to be complete, and the next window starts
+  # there (SPEC §5.5). The audit that found this reproduced 11 hours of failing
+  # devicestatus with every poll reporting ok and 222 of 1,730 samples gone.
+
+  test "a failed devicestatus leaves the on-board mark where it was" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(status: 500)
+    synced_before = @connection.last_synced_at
+
+    travel_to Time.utc(2026, 8, 18, 14) do
+      assert Nightscout::Sync.new(@connection, depth: :fast, capabilities: standard).run
+    end
+
+    @connection.reload
+    assert_equal "ok", @connection.status
+    assert_equal Time.utc(2026, 8, 18, 14), @connection.last_synced_at
+    assert_equal synced_before, @connection.on_board_synced_at
+  end
+
+  test "an answer, even an empty one, carries the on-board mark to the start of the run" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+
+    travel_to Time.utc(2026, 8, 18, 14) do
+      Nightscout::Sync.new(@connection, depth: :fast, capabilities: standard).run
+    end
+
+    assert_equal Time.utc(2026, 8, 18, 14), @connection.reload.on_board_synced_at
+  end
+
+  test "a 404 is an answer: an instance without devicestatus is not forever behind" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(status: 404)
+
+    travel_to Time.utc(2026, 8, 18, 14) do
+      Nightscout::Sync.new(@connection, depth: :fast, capabilities: standard).run
+    end
+
+    assert_equal Time.utc(2026, 8, 18, 14), @connection.reload.on_board_synced_at
+  end
+
+  test "after a failure the next poll asks for devicestatus from the last good answer" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    known_until = @connection.last_synced_at
+    asked_from = []
+    failing = true
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return do |request|
+      asked_from << Time.parse(lower_bound(request))
+      failing ? { status: 500 } : { body: "[]", headers: json }
+    end
+
+    travel_to(known_until + 1.hour) do
+      Nightscout::Sync.new(@connection, depth: :fast, capabilities: standard).run
+    end
+    failing = false
+    travel_to(known_until + 1.hour + 5.minutes) do
+      Nightscout::Sync.new(@connection.reload, depth: :fast, capabilities: standard).run
+    end
+
+    # The second poll's own window would start at 12:45 (the first poll's
+    # last_synced_at, 13:00, less fifteen minutes). It reaches back to 11:45
+    # instead: the last good answer, 12:00, less the same fifteen.
+    assert_in_delta (known_until - Nightscout::Sync::FAST_OVERLAP).to_f, asked_from.last.to_f, 1
+    assert asked_from.last < known_until + 1.hour - Nightscout::Sync::FAST_OVERLAP
+    assert_equal known_until + 1.hour + 5.minutes, @connection.on_board_synced_at
+  end
+
+  # The scenario the audit reproduced, end to end: devicestatus down for hours
+  # of five-minute polls (longer than the fast poll's overlap, so the old code
+  # lost the middle), then back. Every document the instance held is imported.
+  test "an outage longer than the poll's overlap loses no on-board sample" do
+    start = Time.utc(2026, 8, 18, 12)
+    documents = (0..150).map { |n| status_doc(start + n * 5.minutes, n / 10.0, "d#{n}") }
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    outage = (start + 1.hour)..(start + 4.hours)
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return do |request|
+      if outage.cover?(Time.current)
+        { status: 502 }
+      else
+        query = CGI.parse(request.uri.query)
+        from = Time.parse(query["find[created_at][$gte]"].first)
+        before = Time.parse(query["find[created_at][$lt]"].first)
+        inside = documents.select { Time.parse(it["created_at"]).between?(from, before - 0.001) }
+        { body: inside.to_json, headers: json }
+      end
+    end
+
+    without_pause do
+      (1..150).each do |n|
+        travel_to(start + n * 5.minutes) do
+          assert Nightscout::Sync.new(@connection.reload, depth: :fast, capabilities: standard).run
+        end
+      end
+    end
+
+    assert_equal "ok", @connection.reload.status
+    assert_equal documents.length, OnBoardSample.count
+  end
+
+  test "the catch-up never reaches back further than three days" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    @connection.update!(on_board_synced_at: @connection.last_synced_at - 20.days)
+    asked_from = nil
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return do |request|
+      asked_from ||= Time.parse(lower_bound(request))
+      { body: "[]", headers: json }
+    end
+
+    now = @connection.last_synced_at + 10.minutes
+    travel_to(now) do
+      Nightscout::Sync.new(@connection, depth: :fast, capabilities: standard).run
+    end
+
+    assert_in_delta (now - Nightscout::Sync::ON_BOARD_CATCH_UP).to_f, asked_from.to_f, 1
+  end
+
+  test "a first run whose devicestatus fails goes back for all of its window next time" do
+    @connection.update!(last_synced_at: nil)
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_timeout
+    now = Time.utc(2026, 8, 18, 14)
+
+    travel_to(now) { Nightscout::Sync.new(@connection, depth: :fast, capabilities: standard).run }
+
+    first_window_start = now - Nightscout::Sync::FIRST_RUN_REACH - Nightscout::Sync::OVERLAP
+    assert_equal first_window_start, @connection.reload.on_board_synced_at
+  end
+
   # The bulk path exists for servers that ignore date filters (SPEC §5.4). A
   # cgm-remote-monitor asked for a page with no window answers with the last
   # four days and calls it success (lib/reference/NIGHTSCOUT-DATA.md §9), so the
@@ -356,6 +495,16 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
   end
 
   def json = { "Content-Type" => "application/json" }
+
+  # The importer's courtesy pause between pages (SPEC §5.4) is for the real
+  # instance; a test that runs a hundred polls does not need to wait it out.
+  def without_pause
+    pause = Nightscout::Importer::PAUSE
+    silence_warnings { Nightscout::Importer.const_set(:PAUSE, 0) }
+    yield
+  ensure
+    silence_warnings { Nightscout::Importer.const_set(:PAUSE, pause) }
+  end
 
   def entry(at, sgv, id)
     { "_id" => id, "date" => (at.to_f * 1000).round, "sgv" => sgv }

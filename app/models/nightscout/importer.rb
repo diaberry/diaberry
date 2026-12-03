@@ -60,6 +60,12 @@ module Nightscout
                 :samples_imported, :entries_seen, :treatments_seen, :samples_seen,
                 :capabilities
 
+    # Did the last `import_on_board` fail to get an answer? A 404 is an answer
+    # (the collection is switched off); a timeout, a 5xx, a refused secret or
+    # an unreadable body is not. The sync reads this to decide whether it may
+    # move its on-board mark past the window it just asked for (SPEC §5.5).
+    def on_board_failed? = @on_board_failed
+
     def initialize(connection, client: nil, user: User.sole_user, capabilities: nil)
       @connection = connection
       @user = user
@@ -78,6 +84,7 @@ module Nightscout
       @entries_seen = 0
       @treatments_seen = 0
       @samples_seen = 0
+      @on_board_failed = false
     end
 
     # Returns how many documents fell inside the window, which is what tells
@@ -133,7 +140,14 @@ module Nightscout
     # give. Not cached anywhere either — a poll's window is ~8 documents, which
     # is cheap enough to ask for every five minutes, and a transient error must
     # not switch the feature off for good.
+    #
+    # Survivable is not the same as forgotten. The loop's IOB and COB are never
+    # computed here (AGENTS.md), so a window that was not fetched is a hole
+    # nothing else can fill. `on_board_failed?` says whether this call got an
+    # answer, and the sync only moves its on-board mark when it did, so the next
+    # poll asks again from where the last good answer ended.
     def import_on_board(from:, to:)
+      @on_board_failed = false
       documents = fetch_paged(from: from, to: to, overlap: ON_BOARD_OVERLAP,
                               counter: :@samples_seen) { |cursor|
         Array(@client.devicestatus(from: from, to: cursor))
@@ -164,7 +178,13 @@ module Nightscout
       end
 
       rows.length
+    rescue NotFound => e
+      # An answer, if not a useful one: this instance does not serve the
+      # collection, so no window of it is ever waiting to be caught up on.
+      Rails.logger.info("Nightscout devicestatus unavailable: #{e.message}")
+      0
     rescue Error => e
+      @on_board_failed = true
       Rails.logger.info("Nightscout devicestatus unavailable: #{e.message}")
       0
     end

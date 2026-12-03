@@ -180,6 +180,23 @@ class Nightscout::ClientTest < ActiveSupport::TestCase
     assert_raises(Nightscout::BadResponse) { Nightscout::Client.new(url: URL).status }
   end
 
+  # A 404 is a bad response like any other to every caller that only asks "did
+  # it work", but it is the one that says the path is not served at all, which
+  # for a collection an instance has switched off is the answer, not a fault.
+  test "a 404 is a not-found, which is still a bad response" do
+    stub_request(:get, %r{#{URL}}).to_return(status: 404)
+
+    error = assert_raises(Nightscout::NotFound) { Nightscout::Client.new(url: URL).status }
+    assert_kind_of Nightscout::BadResponse, error
+  end
+
+  test "a 500 is a bad response, and not a not-found" do
+    stub_request(:get, %r{#{URL}}).to_return(status: 500)
+
+    error = assert_raises(Nightscout::BadResponse) { Nightscout::Client.new(url: URL).status }
+    assert_not_kind_of Nightscout::NotFound, error
+  end
+
   test "a 500 is a bad response" do
     stub_request(:get, %r{#{URL}}).to_return(status: 500)
 

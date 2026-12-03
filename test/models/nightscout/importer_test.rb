@@ -108,6 +108,48 @@ class Nightscout::ImporterTest < ActiveSupport::TestCase
     assert_empty subject.touched_days
   end
 
+  # The sync moves its on-board mark only past a window the instance answered
+  # for (SPEC §5.5), so the importer has to say which kind of "no documents"
+  # it got: nothing there, or nothing heard.
+  test "an answer, empty or not, is not a failure" do
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(body: "[]", headers: json)
+    subject = importer
+
+    assert_equal 0, subject.import_on_board(from: FROM, to: TO)
+    assert_not subject.on_board_failed?
+  end
+
+  test "a 404 is an answer: the instance does not serve devicestatus" do
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(status: 404)
+    subject = importer
+
+    assert_equal 0, subject.import_on_board(from: FROM, to: TO)
+    assert_not subject.on_board_failed?
+  end
+
+  test "a timeout, a 5xx and a refused secret are not answers" do
+    [ -> { stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_timeout },
+      -> { stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(status: 503) },
+      -> { stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(status: 401) } ].each do |arrange|
+      arrange.call
+      subject = importer
+
+      assert_equal 0, subject.import_on_board(from: FROM, to: TO)
+      assert subject.on_board_failed?
+    end
+  end
+
+  test "the flag is about the last call, not the first one that failed" do
+    stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return({ status: 500 }, { body: "[]", headers: json })
+    subject = importer
+
+    subject.import_on_board(from: FROM, to: TO)
+    assert subject.on_board_failed?
+
+    subject.import_on_board(from: FROM, to: TO)
+    assert_not subject.on_board_failed?
+  end
+
   private
 
   def importer
