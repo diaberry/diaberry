@@ -3,7 +3,7 @@
 #
 #   BACKUP_PUBKEY=age1... bin/backup
 #
-# Writes storage/backups/diaberry-YYYY-MM-DD.tar.age and keeps 30 days. The
+# Writes storage/backups/diaberry-YYYY-MM-DD.tar.age and keeps a week. The
 # archive is encrypted to your age public key, so the backup is safe to copy
 # anywhere — but it cannot be read without the matching private key, and it
 # does NOT contain your boot secret (SECRET_KEY_BASE). Keep that, and the age
@@ -18,7 +18,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 storage="${root}/storage"
 database="${DATABASE_PATH:-${storage}/production.sqlite3}"
 destination="${BACKUP_DIR:-${storage}/backups}"
-keep_days="${BACKUP_KEEP_DAYS:-30}"
+keep_days="${BACKUP_KEEP_DAYS:-7}"
 stamp="$(date +%F)"
 
 if [ ! -f "$database" ]; then

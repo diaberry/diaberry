@@ -10,7 +10,7 @@ detail, for when you need it.
 | [Where the data comes from](data-sources.md) | Default and Sidecar in full: switching between them, what turning Nightscout off turns off, and how Sidecar polls. |
 | [Sharing](sharing.md) | Follower links for people and devices, what a share can and cannot do, reachability, and what a reverse proxy sees. |
 | [Backups, export and moving house](backups.md) | Nightly encrypted backups and restoring them, the CSV and full-backup downloads, moving to a new server, and deleting your account. |
-| [Updating and everyday operation](operating.md) | Automatic updates and rollback, the `diaberry-*` commands, pausing, uninstalling, and reporting a problem. |
+| [Updating and everyday operation](operating.md) | What the machine needs, automatic updates and rollback, the `diaberry-*` commands, pausing, uninstalling, and reporting a problem. |
 | [Other ways to install](other-installs.md) | Building your own image, and running without Docker (systemd and nginx). |
 | [Security: what is actually true](security.md) | What is encrypted and what is not, who can read your data, and why there is no end-to-end encryption. |
 | [Maintainer's guide](maintainers.md) | Development, the branch and release flow, design tokens, and the home-screen icon. |

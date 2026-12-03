@@ -142,8 +142,8 @@ else's machine.
 
 The encrypted off-box backups are the one control that still holds against the
 last row. If you want to remove that row entirely, run Diaberry on hardware you
-physically own (it needs 512 MB of RAM, so a mini PC or a Raspberry Pi behind
-your own router will do) and reach it over Tailscale or WireGuard instead of a
+physically own (it needs 1 GB of RAM or more, so a mini PC or a Raspberry Pi with
+that much memory, behind your own router, will do) and reach it over Tailscale or WireGuard instead of a
 public domain. Then there is no provider, and no public certificate announcing
 the hostname either.
 

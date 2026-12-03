@@ -13,7 +13,7 @@ stored on the server, and no backup can ever be opened without it. Then it
 makes the first backup, so the install ends with one on disk and not a
 promise of one. From then on the nightly timer takes a consistent SQLite
 snapshot (safe while the app is running), tars it with the uploaded files,
-encrypts it, and keeps 30 days.
+encrypts it, and keeps the last week (`BACKUP_KEEP_DAYS` changes how long).
 
 A key has to be shown to a person, because a recovery key in a timer's log
 would be stored on the very server it protects. So there is one case the
@@ -80,6 +80,15 @@ loud:
 ```sh
 docker exec -e BACKUP_ALLOW_PLAINTEXT=1 diaberry bin/backup
 ```
+
+**What a nightly archive is for.** Each one is a *complete* copy of your diary,
+so the newest always holds everything up to last night and keeping fewer of
+them never loses data. The older ones are for going back in time: if something
+goes wrong and you only notice days later, one from before it is still there. A
+week is plenty for that. A five-year diary makes archives of roughly 300 MB
+each, and thirty of them would sit on the same disk as the diary. For taking
+your whole diary with you, rely on the `.berry` further down instead: anyone
+can open it on any server, and it does not need this server's secret.
 
 The archives land inside the volume, on the same disk as the database.
 Copying them off the box is the half that makes them a backup (rclone,

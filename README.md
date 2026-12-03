@@ -221,7 +221,8 @@ More: [Where the data comes from](docs/guide/data-sources.md).
 
 ### Requirements
 
-- A small VPS or home server. 512 MB of RAM is enough. A Mac works too.
+- A small VPS or home server with **1 GB of RAM or more** (2 GB is comfortable).
+  A machine with 512 MB runs out of memory. A Mac works too.
 - A domain name pointing at it, **or** Tailscale, or neither, on localhost.
 - Docker. The installer offers to install it for you, on Linux with Docker's own
   script and on a Mac with Homebrew (OrbStack). If it is merely not running, it
@@ -447,7 +448,8 @@ stolen disk and against leaked backups, but not against whoever runs the server:
 | Your hosting provider | **Yes** |
 
 To take that last row away, run Diaberry on hardware you physically own (a mini PC
-or a Raspberry Pi behind your own router will do) and reach it over Tailscale.
+or a Raspberry Pi with 1 GB of RAM or more, behind your own router, will do) and reach it
+over Tailscale.
 If you need a provider who genuinely cannot read your data, you need a different
 architecture than this one.
 

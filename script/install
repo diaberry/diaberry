@@ -171,6 +171,20 @@ else
   BIN_DIR="$HOME/.local/bin"
 fi
 
+# What Linux reports on a "1 GB" machine is a little under that (a Pi 3 shows
+# about 925 MB, a 1 GB VPS about 970), so the line is drawn under both.
+MIN_MEMORY_MB=900
+
+# Megabytes of RAM in this machine; nothing at all if it won't say, in which
+# case there is nothing to warn about.
+machine_memory_mb() {
+  if [ "$OS" = "Darwin" ]; then
+    sysctl -n hw.memsize 2>/dev/null | awk '{ printf "%d", $1 / 1048576 }'
+  else
+    awk '/^MemTotal:/ { printf "%d", $2 / 1024 }' /proc/meminfo 2>/dev/null
+  fi
+}
+
 image_ref() {
   case "${IMAGE##*/}" in
     *:*) echo "$IMAGE" ;;
@@ -373,6 +387,18 @@ preflight() {
     exit 1
   fi
   echo "    $OK $OS_NAME, $ARCH"
+
+  # A warning and not a stop: with swap and patience a smaller machine can
+  # limp, and it is the person's to try. But the default install runs out of
+  # memory on ordinary pages below about a gigabyte, and that is better said
+  # now than found out later. Unattended installs print it and carry on.
+  memory_mb="$(machine_memory_mb)"
+  if [ -n "$memory_mb" ] && [ "$memory_mb" -lt "$MIN_MEMORY_MB" ]; then
+    echo "    $DOT This machine has about $memory_mb MB of memory. Diaberry"
+    echo "      wants 1 GB or more: with less, the app can run out of"
+    echo "      memory while you use it. It will install, but it may not"
+    echo "      run well."
+  fi
 
   if ! command -v docker >/dev/null 2>&1; then
     if [ "$OS" = "Darwin" ]; then
