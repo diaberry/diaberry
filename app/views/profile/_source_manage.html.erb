@@ -216,6 +216,18 @@
         <span class="meta">Fetching your readings — <%= backfill[:days].to_i %> of
           <%= backfill[:target].to_i %> days so far.</span>
       <% end %>
+    <% elsif backfill.present? && backfill[:state] == "waiting" %>
+      <%# Stopped for want of an answer, with a try queued (SPEC §5.4). The same
+          walk, not an idle one: the buttons below would start a second. %>
+      <span class="meta">Your Nightscout did not answer. Diaberry will try again on its own —
+        <% if backfill[:target].to_i >= Nightscout::Backfill::EVERYTHING %>
+          <%= backfill[:days].to_i %> days are in so far.
+        <% else %>
+          <%= backfill[:days].to_i %> of <%= backfill[:target].to_i %> days are in so far.
+        <% end %>
+      </span>
+      <%= button_to "Try now", try_now_nightscout_connection_path, class: "pill pill--sm",
+            params: { manage: 1 }, data: { turbo_submits_with: "Trying…" } %>
     <% elsif connection.persisted? %>
       <%# The way past the first walk. Onboarding asks how far back once; an
           account that answered two weeks, or was set up before it was asked,

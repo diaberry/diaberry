@@ -18,5 +18,18 @@
                       [ [ progress[:target].to_i - progress[:days].to_i, 0 ].max, "transparent" ] ],
                     height: 10, label: "Import progress" %>
   <% end %>
-  <span class="meta">You can leave this page. It keeps going without you.</span>
+  <%# A walk that could not get an answer has a try queued (SPEC §5.4). It has
+      not failed, so the panel does not say so, and it is not moving, so it
+      does not say that it is. %>
+  <% if progress[:state] == "waiting" %>
+    <span class="meta">Your Nightscout did not answer. Diaberry will try again on its own.</span>
+    <%# For the person who has just put it right, and would rather not wait
+        for the next try. %>
+    <div class="row">
+      <%= button_to "Try now", try_now_nightscout_connection_path, class: "pill pill--sm",
+            data: { turbo_submits_with: "Trying…" } %>
+    </div>
+  <% else %>
+    <span class="meta">You can leave this page. It keeps going without you.</span>
+  <% end %>
 </div>

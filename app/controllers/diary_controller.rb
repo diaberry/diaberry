@@ -40,9 +40,10 @@ class DiaryController < ApplicationController
 
   def selected_date = Window.parse_date(params[:selected])
 
-  # The first import is still running and there is nothing to show yet.
+  # The first import is still running, or waiting to try again, and there is
+  # nothing to show yet.
   def importing?
-    @backfill.present? && @backfill[:state] == "running" && !@calendar.any_data?
+    @backfill.present? && @backfill[:state].in?(%w[running waiting]) && !@calendar.any_data?
   end
   helper_method :importing?
 end

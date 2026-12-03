@@ -294,6 +294,97 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
     Nightscout::Backfill.clear_progress
   end
 
+  # The walk is waiting to try again, which is more of the same walk, not an
+  # idle one: a second would only queue behind the first and repeat its work.
+  test "a walk waiting to try again is not doubled either, and the panel says what is happening" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "waiting", days: 28, target: 90, updated_at: Time.current,
+                        resume_at: 5.minutes.from_now })
+
+    assert_no_enqueued_jobs only: BackfillJob do
+      post history_nightscout_connection_path, params: { range: "all", manage: 1 }
+    end
+    assert_match(/Still bringing history across/, flash[:source_note])
+
+    get profile_path(manage: 1)
+    assert_select "span.meta", text: /Your Nightscout did not answer.*try again on its own.*28 of 90 days/m
+    assert_select ".source__history", count: 0
+    assert_select "form[action=?] button", try_now_nightscout_connection_path, text: "Try now"
+  ensure
+    Nightscout::Backfill.clear_progress
+  end
+
+  # "Try now" (SPEC §5.4): a person who has fixed their Nightscout should not
+  # have to wait out the pause, and nothing they were told to press may start
+  # a second chain.
+  test "Try now starts the walk at once, from where it stopped, and says so in the panel" do
+    waiting_walk(target: 90, days: 28)
+
+    assert_enqueued_with(job: BackfillJob, args: [ { target_days: 90 } ]) do
+      post try_now_nightscout_connection_path, params: { manage: 1 }
+    end
+
+    assert_redirected_to profile_path(manage: 1)
+    assert_match(/Trying again now/, flash[:source_note])
+    assert_equal "running", Nightscout::Backfill.progress[:state]
+    assert_equal 28, Nightscout::Backfill.progress[:days]
+    assert_equal 0, @user.reload.nightscout_connection.consecutive_failures
+  ensure
+    Nightscout::Backfill.clear_progress
+  end
+
+  test "pressing Try now twice starts one walk" do
+    waiting_walk(target: 90, days: 28)
+
+    assert_enqueued_jobs 1, only: BackfillJob do
+      post try_now_nightscout_connection_path, params: { manage: 1 }
+      post try_now_nightscout_connection_path, params: { manage: 1 }
+    end
+  ensure
+    Nightscout::Backfill.clear_progress
+  end
+
+  test "Try now with no walk waiting does nothing" do
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+    clear_enqueued_jobs
+
+    assert_no_enqueued_jobs only: BackfillJob do
+      post try_now_nightscout_connection_path, params: { manage: 1 }
+    end
+    assert_redirected_to profile_path(manage: 1)
+  end
+
+  test "Try now from the diary or the setup screen goes back to where it was pressed" do
+    waiting_walk(target: 14, days: 0)
+
+    post try_now_nightscout_connection_path, headers: { "HTTP_REFERER" => onboarding_url }
+
+    assert_redirected_to onboarding_url
+    assert_enqueued_jobs 1, only: BackfillJob
+  ensure
+    Nightscout::Backfill.clear_progress
+  end
+
+  # "Refresh now" and "Check again" both enqueue a walk when the connection is
+  # not ok, and a waiting walk leaves it unreachable. They would have started
+  # a second chain beside the one that is waiting.
+  test "Refresh now and Check again on a waiting walk are Try now, not a second chain" do
+    waiting_walk(target: 90, days: 28)
+
+    assert_enqueued_jobs 1, only: BackfillJob do
+      post refresh_nightscout_connection_path, params: { manage: 1 }
+      post refresh_nightscout_connection_path, params: { manage: 1 }
+    end
+    assert_equal "running", Nightscout::Backfill.progress[:state]
+  ensure
+    Nightscout::Backfill.clear_progress
+  end
+
   test "an unknown range and a missing site are both refused with a sentence" do
     post history_nightscout_connection_path, params: { range: "3m", manage: 1 }
     assert_redirected_to profile_path(manage: 1)
@@ -355,6 +446,17 @@ class ConnectingNightscoutTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def waiting_walk(target:, days:)
+    stub_nightscout
+    patch nightscout_connection_path,
+          params: { nightscout_connection: { url: "mia-cgm.example.com", api_secret: "secret" } }
+    clear_enqueued_jobs
+    @user.nightscout_connection.update!(status: "unreachable", consecutive_failures: 3)
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "waiting", days: days, target: target, updated_at: Time.current,
+                        resume_at: 5.minutes.from_now })
+  end
 
   def stub_nightscout(entries: [ { "_id" => "a", "date" => 1_755_000_000_000, "sgv" => 120 } ], url: URL)
     json = { "Content-Type" => "application/json" }

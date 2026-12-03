@@ -87,6 +87,7 @@ module Onboarding
         elapsed = now - started_at
 
         return nightscout_failed if backfill && backfill[:state] == "failed"
+        return import_paused if backfill && backfill[:state] == "waiting"
         return refused(user) if user.default_mode? && !heard && refused_since?(started_at)
         return running(user, backfill, heard, now, restored) if importing && backfill && backfill[:state] == "running"
         # Queued and not yet heard from is the first second of every import,
@@ -173,6 +174,21 @@ module Onboarding
                            method: :get, primary: true),
                 Action.new(label: "Go in without history", path: "/onboarding/enter", method: :post)
               ])
+      end
+
+      # The walk could not get an answer and has a try queued, so nothing has
+      # given up and nothing may say it could not reach Nightscout. Not a
+      # refusal and not a failure, and nothing is moving, so nothing breathes
+      # and the door is offered rather than opened. Tries follow for three days
+      # (`BackfillJob::RESUME_AFTER`); this is what the screen says until they
+      # are used up, and then it is `nightscout-failed`.
+      def import_paused
+        build("import-paused", title: "Your Nightscout is not answering.", stalled: true,
+              sub: "Diaberry will try again on its own. Go in now and your history will appear as it lands.",
+              actions: [ Action.new(label: "Enter Diaberry", path: "/onboarding/enter",
+                                    method: :post, primary: true),
+                         Action.new(label: "Try now", path: "/nightscout_connection/try_now",
+                                    method: :post) ])
       end
 
       def waiting(user)

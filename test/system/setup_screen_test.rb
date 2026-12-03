@@ -102,6 +102,29 @@ class SetupScreenTest < ApplicationSystemTestCase
     end
   end
 
+  # The walk could not get an answer and has a try queued (SPEC §5.4). Nothing
+  # has given up, so the screen does not say it could not reach Nightscout; and
+  # nothing is moving, so nothing on it moves.
+  test "a walk waiting to try again stands still, says so, and offers the door" do
+    with_virtual_authenticator do
+      onboard_in_browser(nightscout: "mia-cgm.example.com")
+      assert_selector ".setup__grid", visible: :all
+
+      Rails.cache.write(PROGRESS, { state: "waiting", days: 0, target: 14, error: "Nightscout answered 502.",
+                                    resume_at: 5.minutes.from_now, updated_at: Time.current })
+
+      assert_selector ".setup[data-setup-state=import-paused][data-setup-stalled=true][data-setup-pulse=false]", wait: 12
+      assert_selector ".setup__title", text: "Your Nightscout is not answering."
+      assert_selector ".setup__sub", text: "Diaberry will try again on its own. Go in now and your history will appear as it lands."
+      assert_no_text "could not reach"
+      assert_equal [ "none" ], animation_names(".setup-tile[data-state=waiting]").uniq
+      assert_no_selector ".setup__dots", visible: :all
+      assert_selector ".setup__foot a, .setup__foot button", text: "Enter Diaberry", count: 1
+      assert_selector ".setup__foot button", text: "Try now", count: 1
+      assert_current_path onboarding_path, ignore_query: true
+    end
+  end
+
   # Turbo marks a frame busy while it reloads, and the app dims a busy frame so
   # that a tap is seen to have been heard (`turbo-frame[aria-busy]`). This frame
   # reloads itself every three seconds with nobody having tapped anything, so on

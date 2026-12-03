@@ -59,7 +59,11 @@ module Diary
     # `Nightscout::Backfill` writes the failure to the connection row before it
     # gives up, so the row's status is the durable answer — the progress cache
     # entry expires six hours later, and the question outlives it.
-    def settled? = connection.nil? || connection.status == "ok"
+    #
+    # And a walk that is waiting to try again is half-walked in just that way,
+    # whatever the status row says: the live sync may have got through since,
+    # and left it "ok" while the history is still short of where it will be.
+    def settled? = connection.nil? || (connection.status == "ok" && !Nightscout::Backfill.waiting?)
 
     def connection = @user&.nightscout_connection
 

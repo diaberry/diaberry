@@ -120,6 +120,8 @@ Rails.application.routes.draw do
     # "Last 3 months" / "Everything I have" in the Manage panel: a longer walk
     # for a Sidecar account that was set up with two weeks (SPEC §8.8.4).
     post :history
+    # "Try now" on a history walk that is waiting to try again (SPEC §5.4).
+    post :try_now
   end
   # The two halves of "Where my data comes from": which door the data arrives
   # through, and the password it arrives with (SPEC §8.8.4).

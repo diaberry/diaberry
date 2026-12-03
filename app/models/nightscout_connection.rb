@@ -13,8 +13,15 @@ class NightscoutConnection < ApplicationRecord
 
   before_validation :normalize_url
   # The cached probe conclusions describe one instance; a new address or
-  # secret may be a different one, so the next import probes afresh.
-  before_save { self.capabilities = nil if url_changed? || api_secret_changed? }
+  # secret may be a different one, so the next import probes afresh. So does
+  # the place an interrupted history import got to: it is a place in *that*
+  # instance's history.
+  before_save do
+    if url_changed? || api_secret_changed?
+      self.capabilities = nil
+      self.backfill_span = nil
+    end
+  end
 
   def ok? = status == "ok"
 

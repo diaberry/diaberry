@@ -1,6 +1,9 @@
 require "test_helper"
+require_relative "../support/nightscout_history"
 
 class NightscoutJobsTest < ActiveJob::TestCase
+  include NightscoutHistory
+
   URL = "https://mia-cgm.example.com".freeze
 
   # Same reason as Nightscout::BackfillTest: the backfill windows off
@@ -8,6 +11,9 @@ class NightscoutJobsTest < ActiveJob::TestCase
   # slides the one off the other until the imported document falls outside
   # every window and the count quietly reads zero.
   NOW = Time.utc(2026, 8, 19, 9).freeze
+
+  # Where the first window of a walk begun at NOW ends (a day past the present).
+  ANCHOR = (NOW + 1.day).freeze
 
   setup do
     travel_to NOW
@@ -33,6 +39,7 @@ class NightscoutJobsTest < ActiveJob::TestCase
       SyncNightscoutJob.perform_now("deep")
       SyncNightscoutJob.perform_now("chase")
       BackfillJob.perform_now
+      BackfillJob.perform_now(target_days: 70, resume: 2)
       RecomputeDayStatsJob.perform_now
       RefileDaysJob.perform_now("2026-08-01T00:00:00Z", "2026-08-02T00:00:00Z")
       ExperimentVerdictJob.perform_now
@@ -268,6 +275,228 @@ class NightscoutJobsTest < ActiveJob::TestCase
     assert_empty DayStat.stale_for(100.0, 200.0)
   end
 
+  # ---- the history walk resumes by itself, a little at a time (SPEC §5.4) ----
+
+  test "a walk that could not reach Nightscout queues itself again, in five minutes" do
+    walk_that_stops_at_the_fifth_window
+
+    BackfillJob.perform_now(target_days: 70)
+
+    assert_equal 4, GlucoseReading.count
+    assert_equal [ [ 5.minutes, 1 ] ], queued_resumes
+    assert_equal "waiting", Nightscout::Backfill.progress[:state]
+    assert_equal 70, queued_resume_arguments.first[:target_days], "it carries what it was asked for"
+  end
+
+  test "the resume carries on from where it stopped and asks for none of what is in" do
+    walk_that_stops_at_the_fifth_window
+    BackfillJob.perform_now(target_days: 70)
+    serve_history(url: URL, anchor: ANCHOR)
+
+    assert_no_enqueued_jobs(only: BackfillJob) do
+      travel 5.minutes do
+        BackfillJob.perform_now(target_days: 70, resume: 1)
+      end
+    end
+
+    # The walk went on for five minutes after it began, and what came in since
+    # is a window of five minutes, not of a week. Then windows 4 to 9.
+    bridge, *older = windows_asked
+    assert_equal [ ANCHOR - 1.minute, ANCHOR + 5.minutes ], bridge
+    assert_equal 6, older.size, "windows 4 to 9, and no more"
+    assert older.all? { |_, to| to <= ANCHOR - 28.days + 1.minute }
+    assert_equal 11, GlucoseReading.count, "the ten windows, and the one reading the bridge window found"
+    assert_equal "done", Nightscout::Backfill.progress[:state]
+    assert_not @connection.reload.empty_source
+  end
+
+  # It keeps at it for three days, because the people it is for will not know
+  # there is anything to press: five minutes, fifteen, forty-five, two hours,
+  # six, and then twelve hours at a time, as long as the try falls inside the
+  # three days. Then it says so.
+  test "it goes on trying for about three days, waiting longer as it goes, and then says it failed" do
+    walk_that_stops_at_the_fifth_window
+    BackfillJob.perform_now(target_days: 70)
+    assert_equal "waiting", Nightscout::Backfill.progress[:state]
+
+    waited = let_every_resume_come_due
+
+    assert_equal [ 5.minutes, 15.minutes, 45.minutes, 2.hours, 6.hours ] + [ 12.hours ] * 5, waited
+    assert_operator Time.current, :<=, NOW + 3.days, "the last try is inside the three days"
+    assert_operator Time.current, :>, NOW + 2.days, "and it is a long way into them"
+    assert_empty queued_resumes, "the last failure queues nothing"
+    assert_equal "failed", Nightscout::Backfill.progress[:state]
+    assert_equal "unreachable", @connection.reload.status
+    assert_empty GlucoseReading.where("measured_at < ?", ANCHOR - 28.days), "nothing past the stop was imported"
+  end
+
+  test "it stays waiting, on every screen, through the twelve-hour pauses" do
+    walk_that_stops_at_the_fifth_window
+    BackfillJob.perform_now(target_days: 70)
+
+    waited = let_every_resume_come_due do
+      next unless queued_resumes.last&.first == 12.hours
+
+      travel 11.hours do
+        assert Nightscout::Backfill.waiting?, "a pause of twelve hours outlasts an ordinary progress line"
+      end
+    end
+
+    assert_equal 12.hours, waited.last
+  end
+
+  test "a try that would fall after the three days is not queued" do
+    walk_that_stops_at_the_fifth_window
+    BackfillJob.perform_now(target_days: 70)
+    enqueued_jobs.clear
+
+    BackfillJob.perform_now(target_days: 70, resume: 7, give_up_at: NOW + 6.hours)
+
+    assert_empty queued_resumes
+    assert_equal "failed", Nightscout::Backfill.progress[:state]
+  end
+
+  test "after the last resume a restart by hand carries on from the saved place too" do
+    walk_that_stops_at_the_fifth_window
+    BackfillJob.perform_now(target_days: 70)
+    let_every_resume_come_due
+    assert_equal "failed", Nightscout::Backfill.progress[:state]
+    enqueued_jobs.clear
+
+    serve_history(url: URL, anchor: ANCHOR)
+    BackfillJob.perform_now(target_days: 70)
+
+    assert_equal "done", Nightscout::Backfill.progress[:state]
+    assert windows_asked.any? && windows_asked.all? { |_, to| to <= ANCHOR - 28.days + 1.minute },
+           "only windows past the stop: none of the first four again, and nothing to bridge, the last try having done it"
+    assert_empty queued_resumes
+  end
+
+  test "a restart by hand after three days of trying is given three days of its own" do
+    walk_that_stops_at_the_fifth_window
+    BackfillJob.perform_now(target_days: 70)
+    let_every_resume_come_due
+    enqueued_jobs.clear
+
+    BackfillJob.perform_now(target_days: 70)
+
+    assert_equal [ [ 5.minutes, 1 ] ], queued_resumes
+  end
+
+  test "a walk that stops inside its very first window is resumed too" do
+    walk_that_stops_at_the_fifth_window
+    serve_history(url: URL, anchor: ANCHOR, down: [ 0 ])
+
+    BackfillJob.perform_now(target_days: 70)
+
+    assert_equal [ [ 5.minutes, 1 ] ], queued_resumes
+    assert_equal "waiting", Nightscout::Backfill.progress[:state]
+
+    enqueued_jobs.clear
+    serve_history(url: URL, anchor: ANCHOR)
+    BackfillJob.perform_now(target_days: 70, resume: 1)
+
+    assert_equal "done", Nightscout::Backfill.progress[:state]
+    assert_equal 10, GlucoseReading.count
+    assert_empty queued_resumes
+  end
+
+  test "a wrong secret queues nothing" do
+    walk_that_stops_at_the_fifth_window(failure: { status: 401 })
+
+    BackfillJob.perform_now(target_days: 70)
+
+    assert_empty queued_resumes
+    assert_equal "failed", Nightscout::Backfill.progress[:state]
+  end
+
+  test "a path that is not there queues nothing" do
+    walk_that_stops_at_the_fifth_window(failure: { status: 404 })
+
+    BackfillJob.perform_now(target_days: 70)
+
+    assert_empty queued_resumes
+  end
+
+  # A walk can finish, or be started over from the address, between the
+  # moment a resume is queued and the moment it comes due.
+  test "a resume with nothing to resume does nothing" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok")
+    stub_all(entries: [])
+
+    BackfillJob.perform_now(target_days: 70, resume: 1)
+
+    assert_not_requested :get, %r{#{URL}/api/v1/entries}
+    assert_nil Nightscout::Backfill.progress
+    assert_empty queued_resumes
+  end
+
+  test "a resume that was queued before the connection was changed does nothing" do
+    walk_that_stops_at_the_fifth_window
+    BackfillJob.perform_now(target_days: 70)
+    @connection.update!(url: "https://another.example.com")
+    serve_history(url: "https://another.example.com", anchor: ANCHOR)
+
+    BackfillJob.perform_now(target_days: 70, resume: 1)
+
+    assert_empty windows_asked
+  end
+
+  # Someone pressed "Try now" while a resume was queued. That press started a
+  # walk of its own, and the queued one is now a second chain: left alone it
+  # would run a try of its own whenever it came due, and every press would add
+  # one more.
+  test "a try that was queued before someone pressed Try now does nothing when it comes due" do
+    walk_that_stops_at_the_fifth_window
+    BackfillJob.perform_now(target_days: 70)
+    queued_before = queued_resume_arguments.last
+    enqueued_jobs.clear
+
+    travel 1.minute
+    Nightscout::Backfill.begin_again
+    BackfillJob.perform_now(target_days: 70)
+    assert_equal [ [ 5.minutes, 1 ] ], queued_resumes, "the press started a chain of its own"
+    enqueued_jobs.clear
+
+    serve_history(url: URL, anchor: ANCHOR)
+    travel 4.minutes
+    BackfillJob.perform_now(**queued_before)
+
+    assert_empty windows_asked, "the old try asked for nothing"
+    assert_equal "waiting", Nightscout::Backfill.progress[:state], "and the new chain's line stands"
+    assert_empty queued_resumes, "and queued nothing"
+  end
+
+  test "a try that comes due while a walk is under way leaves it to that walk" do
+    walk_that_stops_at_the_fifth_window
+    BackfillJob.perform_now(target_days: 70)
+    queued_before = queued_resume_arguments.last
+    enqueued_jobs.clear
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "running", days: 28, target: 70, updated_at: Time.current })
+    serve_history(url: URL, anchor: ANCHOR)
+
+    travel 5.minutes
+    BackfillJob.perform_now(**queued_before)
+
+    assert_empty windows_asked
+    assert_equal "running", Nightscout::Backfill.progress[:state]
+    assert_empty queued_resumes
+  end
+
+  # What arrives live is worth having the moment the instance is back, and the
+  # two share a lock, so they take turns rather than overlap.
+  test "the sync is not held off while a resume is waiting" do
+    @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok", last_synced_at: 1.hour.ago)
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "waiting", days: 28, target: 70, resume_at: NOW + 5.minutes })
+    stub_all(entries: [])
+
+    SyncNightscoutJob.perform_now
+
+    assert_requested :get, %r{#{URL}/api/v1/entries}, at_least_times: 1
+  end
+
   private
 
   # These jobs build their own client, so the capability probe runs for real.
@@ -279,5 +508,43 @@ class NightscoutJobsTest < ActiveJob::TestCase
     stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
     stub_request(:get, %r{#{URL}/api/v1/devicestatus.json}).to_return(body: "[]", headers: json)
     stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(body: entries.to_json, headers: json)
+  end
+
+  # A seventy-day walk (ten windows) against an instance that will not answer
+  # for the fifth. The capabilities are known, as they are after the connect
+  # probe, so the walk goes straight to the windows.
+  def walk_that_stops_at_the_fifth_window(failure: { status: 500 })
+    @connection = @user.create_nightscout_connection!(url: URL, api_secret: "s", status: "ok")
+    @connection.update_column(:capabilities, Nightscout::Capabilities.assuming.to_h)
+    stub_all(entries: [])
+    serve_history(url: URL, anchor: ANCHOR, down: [ 4 ], failure: failure)
+  end
+
+  # What the job left in the queue for a later try: [how long from now, which
+  # try it will be].
+  def queued_resumes
+    queued_resume_arguments.zip(enqueued_jobs.select { it[:job] == BackfillJob }).map do |arguments, job|
+      [ (Time.at(job[:at]) - Time.current).round.seconds, arguments[:resume] ]
+    end
+  end
+
+  # Lets each resume the job queued for itself come due in turn, with the clock
+  # moved on by the wait, until it queues none. What is waited, in order. A
+  # block is given each wait before the time passes.
+  def let_every_resume_come_due
+    waited = []
+    while (wait, = queued_resumes.last)
+      yield if block_given?
+      arguments = queued_resume_arguments.last
+      waited << wait
+      enqueued_jobs.clear
+      travel wait
+      BackfillJob.perform_now(**arguments)
+    end
+    waited
+  end
+
+  def queued_resume_arguments
+    enqueued_jobs.select { it[:job] == BackfillJob }.map { ActiveJob::Arguments.deserialize(it[:args]).first }
   end
 end

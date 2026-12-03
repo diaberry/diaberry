@@ -77,6 +77,21 @@ answer, then goes straight back to five minutes. The six-hourly sweep keeps
 trying either way, and so does **Refresh now**. Diaberry never writes to
 Nightscout.
 
+A long history import ("Everything I have" is well over a thousand requests)
+does not start again from today when one of them fails. A request that gets no
+answer, or an error from the server, is asked again twice, after two seconds and
+after six. If your Nightscout still cannot be reached the import waits and
+picks itself up from where it stopped, without anyone pressing anything: after
+five minutes, then fifteen, forty-five, two hours, six, and then every twelve
+hours, for up to three days. Meanwhile the screens say it is waiting rather than
+failed. A wrong secret is not tried again on its own; nor is an address that
+does not exist. If you have just put your Nightscout right, **Try now** (on the
+setup screen, on the Diary while it waits, and in Profile) starts the next try
+at once instead of waiting for it. When the three days are used up it says it
+could not reach your Nightscout, and **Bring older history across** in Profile carries on from where
+it got to, for up to a week, rather than from today. Changing the address or the
+secret forgets that place, because it belongs to one Nightscout.
+
 Your loop's status is the one thing that first import cannot reach far back
 into: Nightscout keeps it for about a month, where it keeps readings and
 treatments for much longer. Diaberry holds on to every sample it has ever

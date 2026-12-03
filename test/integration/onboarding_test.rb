@@ -1252,6 +1252,23 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_select ".setup__foot [data-turbo-frame=_top]", 2, "both buttons leave the frame"
   end
 
+  test "a walk waiting to try again stands still and says so in one sentence, without calling it a failure" do
+    finish_the_wizard(import: true)
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "waiting", days: 0, target: 90, error: "nope", updated_at: Time.current,
+                        resume_at: 5.minutes.from_now })
+
+    get setup_progress_onboarding_path
+
+    assert_select ".setup[data-setup-state=import-paused][data-setup-stalled=true]"
+    assert_select "h1", text: "Your Nightscout is not answering."
+    assert_select ".setup__sub", text: "Diaberry will try again on its own. Go in now and your history will appear as it lands."
+    assert_select ".setup__foot button", text: "Enter Diaberry"
+    assert_select ".setup__foot form[action=?] button", try_now_nightscout_connection_path, text: "Try now"
+    assert_select ".setup__note", count: 0, message: "a title, one sentence, buttons: never a third text"
+    assert_no_match(/could not reach/i, response.body)
+  end
+
   test "when the door is open the frame says so, carries its ending, and stops the poll" do
     user = finish_the_wizard(import: true)
     Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,

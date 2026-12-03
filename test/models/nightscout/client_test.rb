@@ -300,7 +300,111 @@ class Nightscout::ClientTest < ActiveSupport::TestCase
     assert_requested request
   end
 
+  # ---- asking again (SPEC §5.1): the history import only ----
+
+  test "the policy is two retries, two seconds and then six" do
+    assert_equal [ 2, 6 ], Nightscout::Client::RETRY_PAUSES
+  end
+
+  # The five-minute poll and the deep sweep build their client without asking
+  # for retries: their timing is tuned, and asking again would stretch a poll
+  # that failed.
+  test "a client that was not asked to retry asks once" do
+    request = stub_request(:get, %r{#{URL}}).to_return(status: 500)
+
+    assert_raises(Nightscout::Unavailable) { Nightscout::Client.new(url: URL).status }
+
+    assert_requested request, times: 1
+    assert_empty retry_pauses_taken
+  end
+
+  test "a request that fails twice and then answers is answered, after pauses of two and six seconds" do
+    stub_request(:get, "#{URL}/api/v1/status.json")
+      .to_return({ status: 500 }, { status: 502 }, { body: '{"status":"ok"}', headers: json })
+
+    answer = patient.status
+
+    assert_equal({ "status" => "ok" }, answer)
+    assert_requested :get, "#{URL}/api/v1/status.json", times: 3
+    assert_equal [ 2, 6 ], retry_pauses_taken
+  end
+
+  test "a request that fails three times is given up on, as the error it was" do
+    stub_request(:get, %r{#{URL}}).to_return(status: 503)
+
+    assert_raises(Nightscout::Unavailable) { patient.status }
+
+    assert_requested :get, "#{URL}/api/v1/status.json", times: 3
+    assert_equal [ 2, 6 ], retry_pauses_taken
+  end
+
+  test "a request that never got an answer is asked again" do
+    stub_request(:get, "#{URL}/api/v1/status.json")
+      .to_raise(Errno::ECONNRESET).then.to_timeout.then
+      .to_return(body: "{}", headers: json)
+
+    assert_equal({}, patient.status)
+
+    assert_equal [ 2, 6 ], retry_pauses_taken
+  end
+
+  test "a 429 is the server asking for a pause, and is asked again" do
+    stub_request(:get, "#{URL}/api/v1/status.json")
+      .to_return({ status: 429 }, { body: "{}", headers: json })
+
+    assert_equal({}, patient.status)
+
+    assert_equal [ 2 ], retry_pauses_taken
+  end
+
+  test "a body that is not JSON is not an answer, and is asked again" do
+    stub_request(:get, "#{URL}/api/v1/status.json")
+      .to_return({ body: "<html>Bad gateway</html>", headers: json }, { body: "{}", headers: json })
+
+    assert_equal({}, patient.status)
+
+    assert_equal [ 2 ], retry_pauses_taken
+  end
+
+  # Asking again cannot make a wrong secret right, a missing path present or a
+  # malformed request well formed.
+  test "a refused secret, a missing path and any other 4xx are asked once" do
+    { 401 => Nightscout::Unauthorized, 403 => Nightscout::Unauthorized,
+      404 => Nightscout::NotFound, 400 => Nightscout::BadResponse,
+      410 => Nightscout::BadResponse }.each do |status, error|
+      WebMock.reset!
+      retry_pauses_taken.clear
+      request = stub_request(:get, %r{#{URL}}).to_return(status: status)
+
+      assert_raises(error, "#{status}") { patient.status }
+
+      assert_requested request, times: 1
+      assert_empty retry_pauses_taken, "#{status} must not pause"
+    end
+  end
+
+  # An answer that is not the error, or an error that is not about the wire.
+  test "the other ways a request can be refused are asked once" do
+    stub_request(:get, %r{#{URL}}).to_return(status: 304)
+
+    assert_raises(Nightscout::BadResponse) { patient.status }
+
+    assert_requested :get, "#{URL}/api/v1/status.json", times: 1
+    assert_empty retry_pauses_taken
+  end
+
+  test "the errors worth asking again are the ones that say so" do
+    assert Nightscout::Unreachable.new.is_a?(Nightscout::Transient)
+    assert Nightscout::Unavailable.new.is_a?(Nightscout::Transient)
+    assert_not Nightscout::Unauthorized.new.is_a?(Nightscout::Transient)
+    assert_not Nightscout::NotFound.new.is_a?(Nightscout::Transient)
+    assert_kind_of Nightscout::BadResponse, Nightscout::Unavailable.new
+    assert_not_kind_of Nightscout::Unavailable, Nightscout::NotFound.new
+  end
+
   private
+
+  def patient = Nightscout::Client.new(url: URL, retry_pauses: Nightscout::Client::RETRY_PAUSES)
 
   def json = { "Content-Type" => "application/json" }
 end

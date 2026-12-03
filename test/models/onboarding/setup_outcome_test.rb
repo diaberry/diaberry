@@ -29,6 +29,37 @@ class Onboarding::SetupOutcomeTest < ActiveSupport::TestCase
     assert_nil outcome.ending, "an ending is for a door that is open"
   end
 
+  # The walk stopped because Nightscout did not answer, and has a try queued.
+  # Nothing has given up, so nothing may say it could not reach it.
+  test "a walk waiting to try again does not say it failed, and offers the door" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "unreachable")
+    publish(state: "waiting", days: 28, target: 90)
+
+    outcome = subject
+
+    assert_equal "import-paused", outcome.outcome
+    assert_equal "Your Nightscout is not answering.", outcome.title
+    assert_equal "Diaberry will try again on its own. Go in now and your history will appear as it lands.",
+                 outcome.sub
+    assert outcome.stalled?
+    assert_not outcome.pulse?, "nothing is moving, so nothing breathes"
+    assert_not outcome.enter?, "offered, not opened"
+    assert_equal [ "Enter Diaberry", "Try now" ], outcome.actions.map(&:label)
+    try_now = outcome.actions.last
+    assert_equal "/nightscout_connection/try_now", try_now.path
+    assert_equal :post, try_now.method
+    assert_not try_now.primary, "the door is the first offer; trying now is the second"
+    assert_no_match(/could not reach/i, [ outcome.title, outcome.sub ].join(" "))
+  end
+
+  test "the same in Default, where the import borrowed an address" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "unreachable",
+                                        forget_after_import: true)
+    publish(state: "waiting", days: 0, target: 14)
+
+    assert_equal "import-paused", subject.outcome
+  end
+
   test "nothing to import and a reading already in lets you straight through" do
     UploadCredential.mint!(claimed: true).first.saw_upload!(device: "Trio")
 
@@ -349,7 +380,8 @@ class Onboarding::SetupOutcomeTest < ActiveSupport::TestCase
 
   def publish(state:, days:, target:, updated_at: NOW)
     Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
-                      { state: state, days: days, target: target, updated_at: updated_at })
+                      { state: state, days: days, target: target, updated_at: updated_at,
+                        resume_at: (NOW + 5.minutes if state == "waiting") }.compact)
   end
 
   def day_with_readings(date)

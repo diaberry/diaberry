@@ -30,14 +30,25 @@ module Nightscout
     # sync starts failing (lib/reference/NIGHTSCOUT-DATA.md §1).
     TOKEN_SHAPE = /\A(?:[a-z0-9_.-]+-[0-9a-f]{8,}|noc_[a-z0-9_-]{16,})\z/i
 
+    # How a client that was asked to retry (`retry_pauses:`) waits between
+    # tries: two retries, after two seconds and after six, so three tries in
+    # all and eight seconds of waiting at the most (SPEC §5.4). Only the history
+    # import asks for it. The poll and the sweep do not: their timing is tuned
+    # (SPEC §5.5), and asking again would stretch a poll that failed.
+    RETRY_PAUSES = [ 2, 6 ].freeze
+
+    # How a pause is taken. A seam, so that no test has to wait for real.
+    class_attribute :pause, instance_writer: false, default: ->(seconds) { sleep(seconds) }
+
     attr_reader :auth_kind
     attr_accessor :entries_path
 
-    def initialize(url:, secret: nil, auth_kind: nil, entries_path: ENTRIES_PATH)
+    def initialize(url:, secret: nil, auth_kind: nil, entries_path: ENTRIES_PATH, retry_pauses: [])
       @url = url.to_s.sub(%r{/+\z}, "")
       @secret = secret.presence
       @auth_kind = auth_kind.presence || guess_auth_kind
       @entries_path = entries_path
+      @retry_pauses = retry_pauses
     end
 
     def status = get("/api/v1/status.json")
@@ -101,7 +112,22 @@ module Nightscout
     end
 
     def get(path, query = {}, redirects_left: MAX_REDIRECTS)
-      fetch(build_uri(path, query), redirects_left:)
+      uri = build_uri(path, query)
+      asking_again { fetch(uri, redirects_left:) }
+    end
+
+    # Only for what is `Transient`: a request that got no answer, or an answer
+    # that says the server could not just then. Every other error is raised at
+    # once, because asking again cannot change it.
+    def asking_again
+      pauses = @retry_pauses.dup
+      begin
+        yield
+      rescue Transient
+        pause = pauses.shift or raise
+        self.class.pause.call(pause)
+        retry
+      end
     end
 
     def fetch(uri, redirects_left:)
@@ -123,6 +149,8 @@ module Nightscout
         follow(response, uri, redirects_left)
       when Net::HTTPNotFound
         raise NotFound, "Nightscout does not answer at #{uri.path}."
+      when Net::HTTPServerError, Net::HTTPTooManyRequests
+        raise Unavailable, "Nightscout answered #{response.code}."
       else
         raise BadResponse, "Nightscout answered #{response.code}."
       end
@@ -192,7 +220,7 @@ module Nightscout
       return [] if body.blank?
       JSON.parse(body)
     rescue JSON::ParserError
-      raise BadResponse, "Nightscout sent something that is not JSON."
+      raise Unavailable, "Nightscout sent something that is not JSON."
     end
 
     def ms(time) = (time.to_f * 1000).round

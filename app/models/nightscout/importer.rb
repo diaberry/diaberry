@@ -66,14 +66,17 @@ module Nightscout
     # move its on-board mark past the window it just asked for (SPEC §5.5).
     def on_board_failed? = @on_board_failed
 
-    def initialize(connection, client: nil, user: User.sole_user, capabilities: nil)
+    # `retry_pauses:` is for the history import alone (SPEC §5.4): a walk of
+    # hundreds of requests cannot afford to be undone by one that failed, and
+    # the poll and the sweep, which can, keep asking once.
+    def initialize(connection, client: nil, user: User.sole_user, capabilities: nil, retry_pauses: [])
       @connection = connection
       @user = user
       # Which day each row is filed under (SPEC §3.4, §4.4): the whole
       # timeline, once for the run, because a backfill crosses every trip.
       @zones = Zones::Timeline.for(user)
       @client = client || Client.new(url: connection.url, secret: connection.api_secret,
-                                     auth_kind: connection.auth_kind)
+                                     auth_kind: connection.auth_kind, retry_pauses: retry_pauses)
       @capabilities = capabilities || Capabilities.for(connection, @client)
       @client.entries_path = @capabilities.entries_path
       @touched_days = Set.new

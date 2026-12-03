@@ -40,6 +40,13 @@ module ActiveSupport
     # not inherit either from the test before.
     setup { Rails.cache.clear }
 
+    # A client that retries pauses between tries (Nightscout::Client::RETRY_PAUSES:
+    # two seconds, then six). Nothing in the suite may really wait, so the pause
+    # is recorded instead and a test reads what was asked for.
+    setup { Nightscout::Client.pause = ->(seconds) { retry_pauses_taken << seconds } }
+
+    def retry_pauses_taken = (@retry_pauses_taken ||= [])
+
     # The one account, built the way onboarding builds it.
     def create_user(**overrides)
       User.create!({

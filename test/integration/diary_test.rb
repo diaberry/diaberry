@@ -253,6 +253,48 @@ class DiaryTest < ActionDispatch::IntegrationTest
     assert_select ".meta", text: "7 of 14 days so far."
   end
 
+  # The walk stopped because Nightscout did not answer, and a try is queued.
+  # The empty diary has a panel for a walk and one for nothing; this is the
+  # first, because the walk is not over, and it says what is happening.
+  test "an import waiting to try again is still the progress panel, and says why it is quiet" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "unreachable",
+                                        last_error: "That address didn't answer.")
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "waiting", days: 7, target: 14, resume_at: 5.minutes.from_now })
+
+    get diary_path
+
+    assert_select ".empty-panel .page-title", text: "Bringing your history across."
+    assert_select ".meta", text: "7 of 14 days so far."
+    assert_select ".meta", text: "Your Nightscout did not answer. Diaberry will try again on its own."
+    assert_select ".meta", text: /It keeps going without you/, count: 0
+    assert_select ".empty-panel", text: /Check again/, count: 0
+    assert_select ".empty-panel form[action^=?] button", try_now_nightscout_connection_path, text: "Try now"
+  end
+
+  test "an import that is moving has no Try now to press" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok")
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY, { state: "running", days: 7, target: 14 })
+
+    get diary_path
+
+    assert_select ".meta", text: "You can leave this page. It keeps going without you."
+    assert_select ".empty-panel button", text: "Try now", count: 0
+  end
+
+  # While it waits, the live sync may have got through and left the connection
+  # "ok"; the first day on the diary is still the one the walk has reached.
+  test "an import waiting to try again never claims a start date" do
+    @user.create_nightscout_connection!(url: "https://a.example.com", status: "ok")
+    Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,
+                      { state: "waiting", days: 7, target: 90, resume_at: 5.minutes.from_now })
+    (0..5).each { |back| seed_day(Current.today - 20 - back, Array.new(20) { 120 }) }
+
+    get diary_path(length: 14, start: (Current.today - 60).iso8601)
+
+    assert_no_match(/Your diary starts on/, response.body)
+  end
+
   # "Everything I have" has no total to count towards, so the line counts up.
   test "an import of everything counts up rather than towards a total" do
     Rails.cache.write(Nightscout::Backfill::PROGRESS_KEY,

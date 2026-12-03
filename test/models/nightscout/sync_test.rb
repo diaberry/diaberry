@@ -52,6 +52,22 @@ class Nightscout::SyncTest < ActiveSupport::TestCase
     assert_in_delta expected, asked_from, 1000
   end
 
+  # The history import asks again for a request that failed (SPEC §5.4). The
+  # poll and the sweep do not: their timing is tuned (§5.5), and asking again
+  # would stretch a poll that failed. A poll that failed is five minutes from
+  # the next one.
+  test "a poll or a sweep whose request fails asks once, and pauses for nothing" do
+    stub_request(:get, %r{#{URL}/api/v1/entries}).to_return(status: 503)
+    stub_request(:get, %r{#{URL}/api/v1/treatments.json}).to_return(body: "[]", headers: json)
+
+    %i[fast deep].each do |depth|
+      assert_not Nightscout::Sync.new(@connection, depth: depth, capabilities: standard).run
+    end
+
+    assert_requested :get, %r{#{URL}/api/v1/entries}, times: 2
+    assert_empty retry_pauses_taken
+  end
+
   # A basal profile changes when a person edits it, which is a few times a
   # year. The sweep refreshes it four times a day; the poll asking as well
   # would be 288 requests a day for a document that did not move.

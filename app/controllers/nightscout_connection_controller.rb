@@ -82,7 +82,12 @@ class NightscoutConnectionController < ApplicationController
 
     connection.update!(consecutive_failures: 0)
 
-    if connection.empty_source? || connection.status != "ok"
+    # A walk that is waiting to try again is the walk to start, and one that is
+    # under way is the walk that is there: the connection either has left
+    # behind is not "ok", which would start a second one beside it.
+    if try_waiting_walk_now || Nightscout::Backfill.running?
+      # nothing more to enqueue
+    elsif connection.empty_source? || connection.status != "ok"
       BackfillJob.perform_later
     else
       SyncNightscoutJob.perform_later("deep")
@@ -96,6 +101,29 @@ class NightscoutConnectionController < ApplicationController
     end
 
     redirect_back fallback_location: profile_path, notice: "Looking for new readings now."
+  end
+
+  # "Try now" on a history walk that stopped for want of an answer and is
+  # waiting to try again (SPEC §5.4): on the setup screen, on the diary's
+  # progress panel and in the Manage panel. It starts a walk at once, which
+  # carries on from the saved place and has three days of tries of its own,
+  # like any walk started by hand. Pressed too late, or twice, it finds no
+  # walk waiting and does nothing.
+  def try_now
+    connection = Current.user.nightscout_connection
+    if connection.nil?
+      return redirect_to profile_path(manage: 1),
+                         flash: { source_note: "There is no Nightscout site to try yet." }
+    end
+
+    connection.update!(consecutive_failures: 0)
+    try_waiting_walk_now
+
+    # The screen they pressed it on shows a walk under way, which is its own
+    # answer; only the panel, which has no line for that, gets a sentence.
+    return redirect_to profile_path(manage: 1), flash: { source_note: "Trying again now." } if params[:manage].present?
+
+    redirect_back fallback_location: diary_path
   end
 
   # "Last 3 months" and "Everything I have" in the Manage panel. Nothing after
@@ -120,8 +148,9 @@ class NightscoutConnectionController < ApplicationController
     end
 
     # One walk at a time: the two jobs share a semaphore, so a second one would
-    # only queue behind the first and then repeat its work.
-    if Nightscout::Backfill.running?
+    # only queue behind the first and then repeat its work. A walk that is
+    # waiting to try again is still that walk (SPEC §5.4).
+    if Nightscout::Backfill.running? || Nightscout::Backfill.waiting?
       return redirect_to profile_path(manage: 1),
                          flash: { source_note: "Still bringing history across. Give it a minute." }
     end
@@ -136,6 +165,15 @@ class NightscoutConnectionController < ApplicationController
   end
 
   private
+
+  # The walk that was waiting, started now. Whether there was one.
+  def try_waiting_walk_now
+    target = Nightscout::Backfill.begin_again
+    return false if target.nil?
+
+    BackfillJob.perform_later(target_days: target)
+    true
+  end
 
   # The empty diary's "Check again" has a page to say this on; the panel does
   # not (§8.8.4).
