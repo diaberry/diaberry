@@ -24,14 +24,24 @@ class ApplicationController < ActionController::Base
   # neither of which any of those etags would otherwise notice. Without this,
   # dismissing it is answered with a 304 and the browser paints the page that
   # still had the banner in it (SPEC §7.5, §11.6).
-  def install_banner_state = helpers.show_install_banner?
+  #
+  # Both this and `tour_state` ask a view of their own, `view_context`, and not
+  # `helpers`: that one is kept on the controller for good, and it keeps a copy
+  # of every variable the controller held on the day it was first asked for.
+  # Asked for inside an ETag key, that is after the day summaries are loaded, so
+  # the copy pinned them for as long as anything pointed at the controller (the
+  # audit's F8, SPEC §12). A view of their own is the caller's to drop.
+  def install_banner_state = view_context.show_install_banner?
 
   # The tour's popup is drawn by the layout too, and the one thing that moves it
   # is a PATCH the page's own rows know nothing about. Without this in the key,
   # finishing the tour is answered with a 304 and the browser paints the page
   # that still has the popup in it (SPEC §8.13, §11.6). The Therapy step's card
   # says one more thing until the sheet is started, which starting it moves.
-  def tour_state = helpers.show_tour? ? [ true, helpers.tour_sheet_started? ] : false
+  def tour_state
+    view = view_context
+    view.show_tour? ? [ true, view.tour_sheet_started? ] : false
+  end
 
   # A timestamp in an ETag key, at full precision. `to_s` on a time rounds to
   # the whole second, and Rails builds the key from `to_s` — so two changes

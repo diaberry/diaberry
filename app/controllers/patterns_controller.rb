@@ -1,4 +1,7 @@
 class PatternsController < ApplicationController
+  # Above the filters, so that what they build is put away as well.
+  include ReleasesWorkingData
+
   before_action :load_window
   before_action :load_period
 

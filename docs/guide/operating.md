@@ -6,14 +6,19 @@
 
 - **Memory: 1 GB of RAM or more; 2 GB is comfortable.** In a test with a
   five-year diary the app took about 230 MB idle (it is six processes that share
-  most of it), up to about 470 MB while being used, and about 730 MB with eight
-  clients at once on the heaviest screens. A whole machine with 1 GB ran all of
-  that. **A machine with 512 MB does not work:** there the system killed the app
-  again and again, and every page failed.
+  most of it), and at most about 730 MB with eight clients at once on the
+  heaviest screens (taken before Patterns stopped holding on to what it had
+  built, and not repeated since). Opening the 90-day Patterns screen twelve times
+  in a row, in a test with a one-year diary, took the main process to about
+  290 MB and no further. A whole machine with 1 GB ran all of that. **A machine
+  with 512 MB does not work:** there the system killed the app again and again,
+  and every page failed.
 - **The heavy moments.** The first import of your history (a few minutes, about
   200 to 250 MB of its own) and the 90-day Patterns screen, which makes the app
-  about 40 MB bigger each time it is opened. On a 1 GB machine, leave Patterns
-  alone while the first import is running.
+  about 100 MB bigger over its first handful of visits and then stops growing. On
+  a 1 GB machine, leave Patterns alone while the first import is running; that
+  advice comes from a test made before Patterns stopped holding on to what it
+  builds, and has not been repeated.
 - **Swap** keeps a small machine alive but writes a great deal. On an SD card it
   is slow and wears the card, so do not plan around it.
 - **CPU:** any 64-bit machine; the image is published for amd64 and arm64. On a
