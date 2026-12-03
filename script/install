@@ -730,9 +730,13 @@ write_env() {
   mkdir -p "$CONF_DIR"
   secret=""
   pubkey=""
+  lowmem=""
   if [ -f "$ENV_FILE" ]; then
     secret="$(sed -n 's/^SECRET_KEY_BASE=//p' "$ENV_FILE" | head -1)"
     pubkey="$(sed -n 's/^BACKUP_PUBKEY=//p' "$ENV_FILE" | head -1)"
+    # Not something the installer decides: a person who added it to run on
+    # one process (SPEC §12) keeps it across a re-run, as written.
+    lowmem="$(sed -n 's/^DIABERRY_LOW_MEMORY=//p' "$ENV_FILE" | head -1)"
   fi
   if [ -n "$secret" ]; then
     echo "    $OK Found your encryption secret from last time"
@@ -758,6 +762,9 @@ write_env() {
     fi
     if [ -n "$pubkey" ]; then
       echo "BACKUP_PUBKEY=$pubkey"
+    fi
+    if [ -n "$lowmem" ]; then
+      echo "DIABERRY_LOW_MEMORY=$lowmem"
     fi
   } > "$ENV_FILE"
   chmod 0600 "$ENV_FILE"

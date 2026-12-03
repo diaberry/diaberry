@@ -222,7 +222,10 @@ More: [Where the data comes from](docs/guide/data-sources.md).
 ### Requirements
 
 - A small VPS or home server with **1 GB of RAM or more** (2 GB is comfortable).
-  A machine with 512 MB runs out of memory. A Mac works too.
+  A machine with 512 MB runs out of memory. A Mac works too. Tight on memory? An
+  opt-in setting runs Diaberry as one process instead of six, about 120 to 160 MB
+  lighter, at a price in the first import: see the
+  [low-memory layout](docs/guide/other-installs.md#low-memory-layout-one-process-instead-of-six).
 - A domain name pointing at it, **or** Tailscale, or neither, on localhost.
 - Docker. The installer offers to install it for you, on Linux with Docker's own
   script and on a Mac with Homebrew (OrbStack). If it is merely not running, it

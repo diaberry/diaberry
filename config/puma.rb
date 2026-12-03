@@ -37,6 +37,25 @@ plugin :tmp_restart
 # Run the Solid Queue supervisor inside of Puma for single-server deployments.
 plugin :solid_queue if ENV["SOLID_QUEUE_IN_PUMA"]
 
+# One process instead of six, for a machine that is short of memory (SPEC §12,
+# §13.1). Off unless asked for: with DIABERRY_LOW_MEMORY unset, or set to
+# anything but a plain yes, this file is exactly what it was without these
+# lines, and nobody who does not choose it is touched.
+#
+# `workers 0` is Puma's single mode, and it wins over WEB_CONCURRENCY=1, which
+# the installer writes: Puma reads the environment for its default and the file
+# for what it was told. Solid Queue's own supervisor then runs in Puma's
+# process, as threads, instead of as its own forked processes. It is defined
+# only once the plugin is loaded, hence the same condition as above.
+#
+# Only a clear yes turns it on. Puma's own PUMA_FIBER_PER_REQUEST turns on for
+# any non-empty string, "0" and "false" included, and a switch for a thing
+# nobody notices until it is slow must not do that.
+if %w[1 true yes on].include?(ENV["DIABERRY_LOW_MEMORY"].to_s.strip.downcase)
+  workers 0
+  solid_queue_mode :async if ENV["SOLID_QUEUE_IN_PUMA"]
+end
+
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
 pidfile ENV["PIDFILE"] if ENV["PIDFILE"]

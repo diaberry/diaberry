@@ -77,3 +77,75 @@ location / {
 `config.assume_ssl` is on, so the proxy must set `X-Forwarded-Proto`. The last
 three lines are for photos and backups: nginx refuses any upload over 1 MB unless
 told otherwise, and gives up on a slow one after a minute.
+
+## Low-memory layout: one process instead of six
+
+Out of the box Diaberry runs as six Ruby processes: the web server's manager and
+its one worker, and four for the background work (the five-minute Nightscout
+check, the history import, the nightly clean-up). On a machine that is short of
+memory you can ask for one process that does all of it:
+
+```
+DIABERRY_LOW_MEMORY=1
+```
+
+**It is off unless you turn it on.** The installer never turns it on, an update
+never does, and only `1`, `true`, `yes` or `on` count: `0`, `false` and an empty
+value leave everything as it was.
+
+**What it is for:** stretching a 1 GB machine. With a five-year diary (1,800 days),
+the app's real memory use at rest went from about 280 MB to about 160 MB, and after
+the screens had been opened a while from about 520 MB to about 360 MB. Pages were
+as fast as before: opening the 90-day Patterns screen took the same time to within
+the spread between runs (about 0.7 seconds either way), and so did every other
+screen.
+
+**What it is not:** a fix for 512 MB. A machine that small has no room for the
+operating system and the screens either way (see "What it needs" in the
+[operating guide](operating.md)).
+
+**What it costs.** It was measured on a laptop-sized virtual machine, not on a
+Raspberry Pi, so read these as the direction and not as promises:
+
+- *The first import of your history gets slower while the app is in use.* The
+  pages and the import now share one processor core instead of two. With one
+  person browsing during a 1,800-day import it took 4 minutes 10 seconds instead
+  of 3 minutes 45, and the slowest 90-day Patterns pages were about a quarter
+  slower. With four people pressing the heaviest screens without stopping it
+  took 13 minutes instead of 3.5, while the pages stayed within 17 % of
+  their speed. Nothing breaks; leave the app alone for the few minutes the first
+  import takes.
+- *The five-minute check runs a little later when the app is busy:* about 3 seconds
+  after its time during a heavy spell (once 16 seconds), instead of about 1. It
+  never missed one in a 40-minute test.
+- *If the system kills the app, it kills everything at once.* On the default layout
+  a kill of the web server's worker, the bigger of the two, leaves the import
+  running and the pages are back in a couple of seconds. With one process the
+  import goes down with it. Docker starts the app again at once and nothing in
+  your diary is lost, but the import does not carry on by itself, and for up to six
+  hours the app goes on treating it as running: the history action in Profile does
+  nothing and the five-minute check waits. The default layout does the same if
+  it is the job process that gets killed; one process makes that case likelier,
+  not new. Stopping on purpose (an update, a restart of the machine) is the same
+  on both: the import carries on where it was.
+
+**Turning it on.** In an install made by the install script, add the line to the
+env file (`/etc/diaberry/env`; on a Mac `~/.config/diaberry/env`), then make the
+container read it again. The next update that brings a new version does this by
+itself. To do it now, remove the container with `docker rm -f diaberry` (your
+diary lives in the Docker volume and is not touched) and run the install command
+again: it keeps the line, and your secret, as written. Without Docker, set the
+variable beside `SOLID_QUEUE_IN_PUMA` (in the systemd unit above, a line
+`Environment=DIABERRY_LOW_MEMORY=1`) and restart. It only takes effect together
+with `SOLID_QUEUE_IN_PUMA=true`; without that, it makes the web server a single
+process and leaves the background work where you run it.
+
+**Seeing that it took.** `docker logs diaberry | grep "Puma starting"` says
+`Puma starting in single mode` (the default says `cluster mode`), and the line
+`Started Supervisor(async)` replaces `Supervisor(fork)`. To go back, remove the
+line and recreate the container the same way.
+
+**Not tried:** a real Raspberry Pi (its slower processor and SD card), a 2 GB
+machine, eight or more people at once while an import runs, the first import plus
+heavy browsing on a whole 1 GB machine with this layout, and Default mode (your
+phone uploading straight to Diaberry).

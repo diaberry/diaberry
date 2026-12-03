@@ -19,6 +19,13 @@
   a 1 GB machine, leave Patterns alone while the first import is running; that
   advice comes from a test made before Patterns stopped holding on to what it
   builds, and has not been repeated.
+- **A smaller footprint, if you ask for it.** An opt-in setting runs Diaberry as
+  one process instead of six, which in the same test took about 120 to 160 MB less
+  real memory and showed pages just as fast. It is off by default because it has
+  costs (the first import slows down while the app is in use, and a kill by the
+  system takes everything down at once). See
+  [Low-memory layout](other-installs.md#low-memory-layout-one-process-instead-of-six).
+  It stretches a 1 GB machine a little; it does not make 512 MB work.
 - **Swap** keeps a small machine alive but writes a great deal. On an SD card it
   is slow and wears the card, so do not plan around it.
 - **CPU:** any 64-bit machine; the image is published for amd64 and arm64. On a
