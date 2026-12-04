@@ -94,6 +94,13 @@ jobs:
           path=$(bundle exec ruby -rselenium-webdriver -e 'puts Selenium::WebDriver::SeleniumManager.binary_paths("--browser", "chrome", "--browser-version", "157")["browser_path"]')
           test -x "$path"
           echo "SE_BROWSER_PATH=$path" >> "$GITHUB_ENV"
+          # Ubuntu 23.10 and later refuse the user namespaces Chrome's sandbox needs to
+          # any program without an AppArmor profile. The apt package of Chrome ships one;
+          # a Chrome for Testing under ~/.cache does not, and exits as it starts.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # Start it once here, so that a browser that cannot run fails this step in
+          # seconds with Chrome's own words, not 500 tests later.
+          "$path" --headless=new --dump-dom about:blank
       - name: Run system tests
         run: bin/rails db:test:prepare test:system
       - name: Keep screenshots from failed system tests
