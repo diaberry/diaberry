@@ -159,8 +159,16 @@ export default class extends Controller {
 
   // The tour is being ended by a form (leaving, or the closing screen's button),
   // and what follows is the answer to it, not someone walking away.
+  //
+  // It also stops being permanent, because the closing screen's answer is a
+  // redirect to the Diary, and from the Diary that is a refresh of the page it is
+  // on: Turbo morphs it, and a morph keeps a permanent element the new page does
+  // not draw. The closing screen stayed up over a page that was out of reach, and
+  // its button seemed to do nothing. Not permanent, the morph takes the tour away
+  // with the rest of what the new page does not have.
   submitted() {
     this.leaving = true
+    this.element.removeAttribute("data-turbo-permanent")
   }
 
   // A page refresh morphs the page behind the tour and, in doing so, gives

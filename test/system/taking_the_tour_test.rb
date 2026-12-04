@@ -855,6 +855,34 @@ class TakingTheTourTest < ApplicationSystemTestCase
     assert_selector ".install-banner", visible: true
   end
 
+  # The usual way in: setup ends on the Diary, the tour is offered there, and the
+  # button's redirect leads to the page the person is already on. Turbo treats that
+  # as a refresh of the page and morphs it, and a morph keeps a permanent element
+  # the new page does not draw: the closing screen stayed up, over a page that was
+  # now out of reach, and the button did nothing. The test above starts from
+  # Patterns, a different address, and cannot see this.
+  test "the closing screen's button works when the tour was started on the Diary itself" do
+    visit root_path # where setup ends, and where the button leads
+    assert_current_path "/"
+    begin_the_first_step(quickly: true)
+    walk_to_the_closing_screen
+
+    assert_selector ".tour-screen", text: "That’s it."
+    assert_text "Your own data is right where you left it.", wait: 8
+    assert_selector ".tour-screen__card .tour-screen__button", text: "Back to my Diary"
+    click_on "Back to my Diary"
+
+    assert_no_selector "#tour", wait: 8
+    assert_no_selector ".tour-screen", visible: true
+    assert_not @user.reload.tour_finished_at.nil?
+    assert_not page.evaluate_script("document.querySelector('.shell').inert")
+    assert_not page.evaluate_script("document.documentElement.classList.contains('is-touring')")
+
+    # The page is theirs: it takes a click.
+    click_on "Patterns"
+    assert_current_path(/patterns/)
+  end
+
   test "a refresh in the middle puts the popup back, and the tour was never marked" do
     begin_the_first_step
     page.refresh
@@ -878,6 +906,17 @@ class TakingTheTourTest < ApplicationSystemTestCase
   end
 
   private
+
+  # From the first step, already begun, to the closing screen, each step played
+  # out and gone on from.
+  def walk_to_the_closing_screen
+    [ "A single day", "Patterns", "Therapy", "Appointments", "Reports", "Sharing" ].each do |name|
+      assert_played(wait: 40)
+      click_on "Next: #{name}"
+    end
+    assert_played(wait: 40)
+    click_on "Finish"
+  end
 
   # The second step, reached the quick way through the first. `quickly: false`
   # gives the second its own pace, so that what it says can be read as it is said.
