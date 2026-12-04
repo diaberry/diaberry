@@ -3478,15 +3478,16 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
    three seconds. The fade-out controller adds `is-leaving` and then hides it. */
 .tour-note{
   position:fixed;bottom:24px;right:24px;z-index:56;
-  width:min(380px,calc(100vw - 32px));box-sizing:border-box;padding:18px 22px;
-  display:flex;align-items:center;
+  width:min(440px,calc(100vw - 32px));box-sizing:border-box;padding:20px 26px;
+  display:flex;align-items:center;gap:14px;
   background:var(--surface-card);border:var(--border-1) solid var(--border-subtle);
   border-radius:var(--radius-card);
   box-shadow:0 22px 56px -14px rgba(60,50,40,.30),0 2px 10px rgba(60,50,40,.08);
   animation:om-rise .24s var(--ease-out) both;
 }
 .tour-note.is-leaving{animation:tour-note-out .4s var(--ease-out) both}
-.tour-note__text{flex:1;font-size:var(--fs-15);color:var(--ink-800);line-height:1.5;text-wrap:pretty}
+.tour-note__heart{flex:none;color:var(--green-500)}
+.tour-note__text{flex:1;font-size:var(--fs-15);color:var(--ink-800);line-height:1.5;text-wrap:balance}
 @keyframes tour-note-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(2px)}}
 
 /* The tour is the one place the calm-motion rule is waived, because it has to
