@@ -32,8 +32,11 @@ gem "thruster", require: false
 # 2.x for GHSA-jm85-wxjw-3vv5 and GHSA-v99p-m5vm-fqqc (code and command execution
 # through operation names). 2.x no longer pulls in a backend, so the one this app
 # uses, libvips, is named on the next line; it was already in the bundle.
+# `require: false`: loading ruby-vips needs the libvips library on the machine, and
+# a laptop or a CI job that has only run `bundle install` has none. Avatar and
+# image_processing load it when a photo is actually resized (see Avatar.resizes?).
 gem "image_processing", "~> 2.2"
-gem "ruby-vips", "~> 2.3"
+gem "ruby-vips", "~> 2.3", require: false
 
 # Passkeys are the only way into Diaberry — no passwords exist anywhere (SPEC §6.1)
 gem "webauthn", "~> 3.4"
