@@ -55,6 +55,8 @@ en:
       watching: "Just watch for now. You’ll try it yourself in your own Diary."
       # When the step has played.
       watched: "That’s how it works. Go on when you’re ready."
+      # The link in the card's head that plays the step again, once it has played.
+      replay: "Watch again"
       back: "Back"
       # What the button after the last step reads.
       finish: "Finish"

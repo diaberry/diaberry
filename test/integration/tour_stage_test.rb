@@ -115,6 +115,16 @@ class TourStageTest < ActionDispatch::IntegrationTest
     says = JSON.parse(css_select("#tour .tour-step[data-key=diary]").first["data-says"])
     assert_equal %w[done hover month pen period pick save tap], says.keys.sort
     assert_equal I18n.t("tour.steps.diary.say.hover"), says["hover"]
+
+    # The card's status lines, and the link that plays the step again: drawn
+    # hidden, shown by the controller once the step has played.
+    assert_select "#tour .tour-step[data-key=diary] .tour-step__watching", text: I18n.t("tour.step.watching")
+    assert_select "#tour .tour-step[data-key=diary] .tour-step__watched", text: I18n.t("tour.step.watched")
+    assert_select "#tour .tour-step[data-key=diary] .tour-step__head button.tour-step__replay[hidden][data-show=watched][data-action~='tour#replay']",
+                  text: /\A\s*#{Regexp.escape(I18n.t("tour.step.replay"))}\s*\z/ do |replay|
+      assert_equal I18n.t("tour.step.replay"), replay.first["aria-label"]
+      assert_equal I18n.t("tour.step.replay"), replay.first["title"]
+    end
   end
 
   test "a step says where a press may lead: step 1 lets nothing open, step 2 opens the one day there is" do

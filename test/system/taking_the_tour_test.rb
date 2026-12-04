@@ -722,6 +722,67 @@ class TakingTheTourTest < ApplicationSystemTestCase
     assert_selector ".tour-step", text: "Open a day to see what happened."
   end
 
+  test "Watch again plays the step again from its start" do
+    begin_the_fourth_step
+    assert_played(wait: 60)
+    in_the_stage do
+      assert_equal "/tour/screens/therapy_saved", page.evaluate_script("window.location.pathname")
+    end
+    assert_button "Watch again"
+    assert_button "Next: Appointments"
+    look "step-watched-again"
+
+    slow_down # so that the step is still at its start when it is looked at
+    click_on "Watch again"
+
+    # The keyboard is not left with nothing: the link hid itself, so the card has it.
+    assert page.evaluate_script("document.activeElement.classList.contains('tour-step')")
+    assert_no_button "Watch again"
+    assert_no_button "Next: Appointments"
+    assert_selector ".tour-shield", visible: true, wait: 0
+    in_the_stage do
+      assert_selector "div.shell", wait: 8
+      assert_equal "/tour/screens/therapy", page.evaluate_script("window.location.pathname")
+      assert_no_selector ".th-section.is-open"
+      assert_no_selector "[data-tour=entry-first] .th-entry__why", text: "Sensor was noisy at night"
+    end
+    assert_selector ".tour-cursor.is-on", wait: 8
+
+    quicken
+    assert_played(wait: 60)
+    assert_button "Watch again"
+    assert_button "Next: Appointments"
+    assert_no_selector ".tour-cursor.is-on"
+    in_the_stage do
+      assert_equal "/tour/screens/therapy_saved", page.evaluate_script("window.location.pathname")
+      assert_selector "[data-tour=entry-first] .th-entry__why", text: "Sensor was noisy at night"
+    end
+    assert_selector ".tour-shield", visible: true, wait: 0
+  end
+
+  test "Watch again on a step that ends where it began starts the screen over" do
+    begin_the_seventh_step
+    assert_played(wait: 90)
+    in_the_stage do
+      assert_equal "/tour/screens/profile", page.evaluate_script("window.location.pathname")
+      assert_selector "#sharing .share-row", count: 4
+    end
+
+    slow_down
+    click_on "Watch again"
+
+    in_the_stage do
+      assert_selector "#sharing .share-row", count: 2, wait: 8
+      assert_no_selector "#sharing .share-row__name", text: "Anna"
+    end
+    assert_no_button "Watch again"
+
+    quicken
+    assert_played(wait: 90)
+    assert_button "Finish"
+    in_the_stage { assert_selector "#sharing .share-row", count: 4 }
+  end
+
   test "the ✕ asks first, and keeping going changes nothing" do
     begin_the_first_step
     find(".tour-step__close").click

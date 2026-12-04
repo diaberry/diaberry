@@ -121,6 +121,16 @@ export default class extends Controller {
     this.#cardNow()?.querySelector("[data-action~='tour#ask']")?.focus()
   }
 
+  // "Watch again": the step's screen goes back to its start and the cursor plays
+  // it again, as if the step had just begun. The link has just hidden itself, so
+  // the keyboard is put on the card rather than left with nothing.
+  replay() {
+    if (this.phase !== "watched") return
+
+    this.#go(this.index)
+    this.#cardNow()?.focus()
+  }
+
   // A click on the shield, while a step plays or after: the card gives a nudge and
   // says that the screen is only for watching.
   nudge() {

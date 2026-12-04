@@ -3559,6 +3559,19 @@ html.is-touring{overflow:hidden}
   background:transparent;border:none;color:var(--ink-400);font-size:14px;line-height:1;
 }
 .tour-step__close:hover{color:var(--ink-800)}
+/* "Watch again", in the head between the name and the ✕: a quiet link, not a pill. */
+.tour-step__replay{
+  appearance:none;cursor:pointer;margin-left:auto;flex:none;padding:4px 2px;
+  display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  background:transparent;border:none;border-radius:var(--radius-sm);
+  font-family:var(--font-sans);font-size:var(--fs-13);line-height:1;color:var(--ink-600);
+}
+.tour-step__replay:hover{color:var(--ink-800)}
+.tour-step__replay:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+/* The ✕ takes the right edge itself when the link is not there. */
+.tour-step__replay:not([hidden]) + .tour-step__close{margin-left:0}
+/* The card takes the keyboard's focus after "Watch again", and shows no ring for it. */
+.tour-step:focus{outline:none}
 .tour-step__watching{margin:0;font-size:var(--fs-15);line-height:1.4;color:var(--ink-800);text-wrap:pretty}
 /* What the card says once the step has played. */
 .tour-step__watched{

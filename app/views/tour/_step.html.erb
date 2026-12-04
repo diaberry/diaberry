@@ -11,12 +11,25 @@
     so that the script holds no sentences. %>
 <% says = I18n.t("tour.steps.#{key}.say", default: {}) %>
 <section class="tour-card tour-step" role="dialog" aria-label="<%= t("tour.label") %>"
-         data-tour-target="step" data-key="<%= key %>" data-src="<%= tour_screen_address(step.screen) %>"
+         tabindex="-1" data-tour-target="step" data-key="<%= key %>" data-src="<%= tour_screen_address(step.screen) %>"
          <%= tag.attributes(data: { says: says.to_json }) if says.present? %>
          <%= tag.attributes(data: { hops: step.hops.to_json }) if step.hops.present? %> hidden>
   <div class="tour-step__head" data-show="playing watched">
     <span class="tour-step__count"><%= t("tour.step.count", n: index + 1, total: Tour::Steps.total) %></span>
     <span class="tour-step__name"><%= t("tour.steps.#{key}.name") %></span>
+    <%# Once the step has played, and not before: the screen is for watching, and
+        this puts it back to its start and plays the cursor again. A link, not a
+        third pill beside Next and Back. The glyph is a drawing, because the font
+        has no ↻. %>
+    <button type="button" class="tour-step__replay" data-show="watched" data-action="tour#replay"
+            aria-label="<%= t("tour.step.replay") %>" title="<%= t("tour.step.replay") %>" hidden>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M23 4v6h-6" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg><%= t("tour.step.replay") %>
+    </button>
     <button type="button" class="tour-step__close" data-action="tour#ask"
             aria-label="<%= t("tour.step.close") %>" title="<%= t("tour.step.close") %>">✕</button>
   </div>
