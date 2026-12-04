@@ -53,12 +53,12 @@ class ImportingABackupTest < ApplicationSystemTestCase
 
       # The device asks first and the word is checked after, as the delete dialog
       # does: the sentence is said where the button is.
-      click_on "Replace with this backup"
+      click_replace
       assert_selector ".field-error", text: "Type REPLACE to confirm."
       assert_equal "Newcomer Nilsen", @user.reload.name
 
       fill_in "confirm", with: "REPLACE"
-      click_on "Replace with this backup"
+      click_replace
 
       assert_text "Bringing your history across."
       perform_enqueued_jobs(only: BerryRestoreJob)
@@ -124,5 +124,18 @@ class ImportingABackupTest < ApplicationSystemTestCase
     assert_selector ".import__who", text: "Mia Molvik"
     assert_button "Replace with this backup"
     assert_not page.evaluate_script("document.documentElement.scrollWidth > window.innerWidth"), "the page scrolls sideways"
+  end
+
+  private
+
+  # The button is at the foot of the page, at the left, and the install banner
+  # floats at the foot of the window, at the left. The page cannot scroll further,
+  # so in a window of some heights the banner is over the button and gets the
+  # click. This test is about the import, not the banner: a person would close
+  # it, and the test takes it out of the way the same way, without a request, so
+  # the file that has been chosen stays chosen.
+  def click_replace
+    page.execute_script("document.querySelectorAll('.install-banner').forEach(banner => banner.remove())")
+    click_on "Replace with this backup"
   end
 end
