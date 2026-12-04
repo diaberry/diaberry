@@ -916,6 +916,23 @@ class OnboardingTest < ActionDispatch::IntegrationTest
     assert_match(/not a medical device/, response.body)
   end
 
+  # SPEC §8.1 item 15: one column on one left edge. The three reasons are a list,
+  # and the card says so, so that the button is the card's width on this step
+  # and no other.
+  test "the account step is a ticked list of three reasons, in a card that is marked as the account's" do
+    walk_to_the_questions
+    patch onboarding_path(step: "name"), params: { onboarding: { name: "Mia" } }
+
+    get onboarding_path(step: "account")
+
+    assert_select ".onboard__card.onboard__card--account .tint-panel ul.onboard__points li", count: 3
+    assert_select ".onboard__points li svg.onboard__tick", count: 3
+    assert_select ".onboard__card--account .onboard__foot .pill", text: "Create account with a passkey"
+
+    get onboarding_path(step: "name")
+    assert_select ".onboard__card--account", count: 0
+  end
+
   test "no other step carries the line" do
     walk_to_the_questions
 

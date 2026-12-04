@@ -23,7 +23,7 @@
             setup: @step == "setup") %>
     <% end %>
 
-    <div class="onboard__card <%= "onboard__card--plain" if %w[welcome intro].include?(@step) %>">
+    <div class="onboard__card <%= "onboard__card--plain" if %w[welcome intro].include?(@step) %> <%= "onboard__card--account" if @step == "account" %>">
       <div class="onboard__step <%= "onboard__step--plain" if %w[welcome intro].include?(@step) %>">
         <%= render "shared/flash" %>
 

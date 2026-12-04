@@ -1109,6 +1109,20 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 /* The line of fine print under the Create button (SPEC §8.1 item 15). The card's
    own gap is for the step above it; this belongs to the button, so it pulls in. */
 .onboard__fineprint{margin:-10px 0 0;line-height:var(--lh-relaxed);text-wrap:pretty}
+/* The account step (SPEC §8.1 item 15) is one column on one left edge: the three
+   reasons as a ticked list, the one button the width of the card (it is the only
+   thing to press, and there is no Back beside it), and the fine print under it,
+   left like everything above. The foot is a block here, not a row, so the empty
+   span that holds Back's place does not add a gap to the button's line. */
+.onboard__card--account .onboard__head p{text-wrap:balance}
+.onboard__points{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.onboard__points li{display:flex;align-items:flex-start;gap:12px;font-size:var(--fs-15);line-height:1.45;color:var(--ink-600)}
+.onboard__tick{flex:none;margin-top:1px;color:var(--green-600)}
+.onboard__tick-disc{fill:var(--green-100)}
+.onboard__card--account .onboard__foot{display:block}
+.onboard__card--account .onboard__foot-right > div{flex:1}
+.onboard__card--account .onboard__foot-right .pill{width:100%;justify-content:center;padding:14px 24px;font-size:var(--fs-16)}
+.onboard__card--account .onboard__fineprint{font-size:var(--fs-13)}
 /* What Diaberry is not, at the foot of Profile's About block (SPEC §8.8 item 7). */
 .about-notice__text{font-size:var(--fs-13);color:var(--ink-400);max-width:60ch;line-height:var(--lh-relaxed);text-wrap:pretty}
 .onboard__hero{display:flex;flex-direction:column;align-items:center;gap:22px;padding-top:4px}
