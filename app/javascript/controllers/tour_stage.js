@@ -2,8 +2,8 @@ import { install } from "controllers/tour_fakes"
 
 // The tour's screen (SPEC §8.13): everything that touches the saved copy inside
 // the frame. The cursor and the cards live on the host page; this is the one
-// place that reaches across, so that what the cursor does to the copy, and what
-// a person does to it afterwards, go through the same few doors.
+// place that reaches across, so that what the cursor does to the copy goes
+// through a few doors. Nobody else touches the copy: the screen stays locked.
 //
 // A copy is a real page run by the app's own front end, so the example works the
 // way the app does: a hover reads, a dialog opens, a tray folds. What it must
@@ -15,7 +15,8 @@ import { install } from "controllers/tour_fakes"
 // `<template data-tour-template="…">`.
 export default class Stage {
   // `screens` is every screen's address by name, as the server drew them;
-  // `refused` is told when something the example does not do is pressed.
+  // `refused` is told when the cursor presses something the example does not do
+  // (the tour gives it nothing to say: that is a script's bug, not a person's).
   constructor(frame, { screens, refused }) {
     this.frame = frame
     this.screens = screens

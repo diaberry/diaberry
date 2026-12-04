@@ -1,19 +1,19 @@
-// What the example does when something is pressed on a saved screen (SPEC §8.13).
+// What the example does when the cursor presses something on a saved screen
+// (SPEC §8.13).
 //
 // The real front end runs on the copy, so what a screen does by itself (a hover
 // reads, a tray folds, a menu opens) needs nothing here. What it cannot do is
 // write or go anywhere, and that is what this answers: a press on something the
 // example knows how to do *looks* done, by moving or showing markup the copy
-// already holds; a press on anything else is refused, with a line that says so.
+// already holds; a press on anything else is stopped and goes nowhere.
 //
 // Installed on each document as it arrives, in the capture phase, so that it is
 // asked before the page's own code is: the tag tray's own handler would send a
 // request, and the page's policy would refuse it, so it must never be reached.
-// The same doors serve the cursor and a person, so what the cursor shows is what
-// a person who tries it gets.
+// These doors are the cursor's: the tour is for watching, so nobody else presses
+// the copy (the screen stays locked, SPEC §8.13). They stay as the guard that
+// nothing inside the frame can ever navigate or submit, whatever the page does.
 export function install(stage, doc) {
-  const dragging = { on: false, painted: new Set() }
-
   doc.addEventListener("click", (event) => pressed(stage, event), true)
   // A form is never sent. One that Enter submits is answered as its button is.
   doc.addEventListener("submit", (event) => {
@@ -24,11 +24,7 @@ export function install(stage, doc) {
     else stage.refused(event.target)
   }, true)
 
-  doc.addEventListener("pointerdown", (event) => paintFirst(stage, event, dragging), true)
-  doc.addEventListener("pointerover", (event) => paintMore(stage, event, dragging), true)
-  const release = () => { dragging.on = false; dragging.painted.clear() }
-  doc.addEventListener("pointerup", release, true)
-  doc.addEventListener("pointercancel", release, true)
+  doc.addEventListener("pointerdown", (event) => paintFirst(stage, event), true)
 }
 
 function stop(event) {
@@ -40,7 +36,7 @@ function stop(event) {
 
 // What a press on a marked thing does, by its `data-tour` name. A name not here
 // does nothing of its own: a button that works without the server (the pen, a
-// chip) is left to the page, and a link is refused.
+// chip) is left to the page, and a link is stopped.
 const PRESSES = {
   // "Last 2 weeks" opens the period box. The real page opens it by asking the
   // server for the page with the box open; the box is already on the copy, shut.
@@ -368,30 +364,17 @@ function pressed(stage, event) {
   if (!target.closest(".is-painting")) stage.refused(link)
 }
 
-// ---- tagging several days ----------------------------------------------------------------
+// ---- tagging a day -----------------------------------------------------------------------
 
 // Press a day with a tag armed: the tag goes on, or comes off if the day has it.
-// This is `tag_paint_controller`'s own rule, without its request.
-function paintFirst(stage, event, dragging) {
+// This is `tag_paint_controller`'s own rule, without its request. (The real tray
+// also tags the days a drag crosses; no script drags, so the example does not.)
+function paintFirst(stage, event) {
   const found = paintable(event)
   if (!found) return
 
   stop(event)
-  dragging.on = true
-  dragging.painted = new Set([ found.cell.dataset.day ])
-  tag(stage, found, "toggle")
-}
-
-// Drag across more days: tags go on and never come off, so a slip of the hand
-// cannot strip a fortnight.
-function paintMore(stage, event, dragging) {
-  if (!dragging.on) return
-
-  const found = paintable(event)
-  if (!found || dragging.painted.has(found.cell.dataset.day)) return
-
-  dragging.painted.add(found.cell.dataset.day)
-  tag(stage, found, "add")
+  tag(stage, found)
 }
 
 // A day, in a Diary whose tray has a tag armed.
@@ -404,12 +387,12 @@ function paintable(event) {
   return armed.length ? { cell, armed } : null
 }
 
-function tag(stage, { cell, armed }, mode) {
+function tag(stage, { cell, armed }) {
   const names = armed.map((chip) => chip.textContent.trim())
   const present = new Set(
     [ ...cell.querySelectorAll(".day-cell__tags .tag-chip > span:first-child") ].map((name) => name.textContent.trim())
   )
-  const removing = mode === "toggle" && names.every((name) => present.has(name))
+  const removing = names.every((name) => present.has(name))
 
   armed.forEach((chip, i) => {
     const name = names[i]

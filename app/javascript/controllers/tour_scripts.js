@@ -3,8 +3,10 @@
 // the server (`says`), and what it points at is found by the names the saved
 // screens carry (`data-tour`), when its moment arrives.
 //
-// Everything a script presses is pressed the way a person would press it, and
-// answered by `tour_fakes` the way it answers a person.
+// Everything a script presses is pressed the way a hand would press it, and
+// answered by `tour_fakes`, which is the only thing that answers a press on the
+// copy: the screen stays locked, so only the cursor presses it.
+
 // ---- reading a day's plots ---------------------------------------------------------------
 //
 // A day's charts are drawn to a thousand-unit width with the day across all of
