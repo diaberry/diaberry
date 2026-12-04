@@ -1,9 +1,10 @@
 require "application_system_test_case"
 
-# Taking the onboarding tour, as far as it is built (SPEC §8.13): the intro, the
-# first step on a saved copy of the Diary with its cursor, the lock while it
-# plays and the unlock after, the ✕ that asks first, the way out, and the closing
-# screen.
+# Taking the onboarding tour (SPEC §8.13): the intro, each step on a saved copy of
+# a screen with its cursor, the lock that stays on while it plays and after, the
+# ✕ that asks first, the way out, and the closing screen. The tour is for
+# watching: what the cursor does is tested here, and nothing a person could do to
+# the saved screen, because nothing reaches it.
 #
 # The first step takes half a minute to play, which is the point of it and no
 # reason for every test to sit through it: the tests that are not about the
@@ -37,7 +38,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
       assert_text "Diary"
       assert_text "Your days, at a glance."
       assert_text "Each tile is one day."
-      assert_no_text "Your turn"
+      assert_no_text "That’s how it works."
     end
     in_the_stage do
       assert_selector ".day-cell[data-day]:not(.day-cell--filler)", minimum: 14
@@ -75,51 +76,35 @@ class TakingTheTourTest < ApplicationSystemTestCase
     begin_the_first_step
     find(".tour-shield").click
 
-    assert_selector ".tour-step__watching", text: "Hold on, you can click around in a moment."
+    assert_selector ".tour-step__watching", text: "Just watch for now. You’ll try it yourself in your own Diary."
     assert_selector ".tour-step.is-bump-a, .tour-step.is-bump-b"
   end
 
-  test "it hands the screen over: your turn, the next step, and the screen answers to you" do
+  test "when the step has played, the card says so, Next shows, and the screen stays locked" do
     begin_the_first_step(quickly: true)
-    assert_text "Your turn. Feel free to play around or go on.", wait: 5
-    assert_no_selector ".tour-shield", visible: true
+    assert_played(wait: 20)
     assert_button "Next: A single day"
     assert_no_button "Back" # nothing before the first step
-    look "step-yours"
+    assert_no_selector ".tour-cursor.is-on"
+    look "step-watched"
 
-    # The real front end runs on the copy: a day lifts and says how it went.
+    # Nothing is handed over: the shield stays, so the saved screen answers no one.
+    assert_selector ".tour-shield", visible: true, wait: 0
     in_the_stage do
-      find(".day-cell[data-day='2026-08-18']").hover
-      assert_selector ".day-cell[data-day='2026-08-18'] .day-tip", visible: true
-    end
-  end
-
-  test "what the example does not do says so, and goes nowhere" do
-    begin_the_first_step(quickly: true)
-    assert_text "Your turn.", wait: 20
-
-    in_the_stage do
-      find(".period__step[rel=prev]").click
-      assert_equal "/tour/screens/diary_month", page.evaluate_script("window.location.pathname")
-      assert_equal "", page.evaluate_script("window.location.search")
-    end
-    assert_selector ".tour-aside", text: "This one isn’t part of the example."
-  end
-
-  test "a day pressed once the screen is yours says where days open, and Next beckons" do
-    begin_the_first_step(quickly: true)
-    assert_text "Your turn.", wait: 20
-
-    in_the_stage do
-      first(".day-cell[data-day='2026-08-18'] .day-cell__open", visible: :all).click
-      assert_equal "/tour/screens/diary_month", page.evaluate_script("window.location.pathname")
+      find(".day-cell[data-day='2026-08-18']", visible: :all).hover
+      assert_no_selector ".day-cell[data-day='2026-08-18'] .day-tip", visible: true
     end
 
-    assert_selector ".tour-step__hint", text: "Days open up in the next step."
-    assert_no_selector ".tour-step__turn:not(.tour-step__hint)", visible: true
-    assert_selector ".tour-step__actions .pill.is-pulse", text: "Next: A single day"
-    assert_no_selector ".tour-aside", visible: true
-    look "hint"
+    # A click on it nudges the card, and the card keeps one status line: the
+    # watching line takes the done line's place, and gives it back.
+    slow_down
+    find(".tour-shield").click
+    assert_selector ".tour-step__watching", text: "Just watch for now. You’ll try it yourself in your own Diary."
+    assert_no_selector ".tour-step__watched", visible: true
+    assert_selector ".tour-step.is-bump-a, .tour-step.is-bump-b"
+    assert_selector ".tour-step__watched", text: "That’s how it works. Go on when you’re ready.", wait: 5
+    assert_no_selector ".tour-step__watching", visible: true
+    assert_selector ".tour-shield", visible: true, wait: 0
   end
 
   test "the first step begins with a quick look at a day: the cursor, its label, and the day lifts" do
@@ -142,7 +127,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
     before = watched.map(&:count)
 
     begin_the_first_step(quickly: true)
-    assert_text "Your turn. Feel free to play around or go on.", wait: 20
+    assert_played(wait: 20)
 
     in_the_stage do
       assert_equal "/tour/screens/diary_month", page.evaluate_script("window.location.pathname")
@@ -152,38 +137,12 @@ class TakingTheTourTest < ApplicationSystemTestCase
       assert_no_selector "dialog[open]"
     end
     assert_no_selector ".tour-cursor.is-on"
-    assert_no_selector ".tour-shield", visible: true
+    assert_selector ".tour-shield", visible: true, wait: 0
 
     assert_equal [ "GET" ], requests.uniq, "the example asked the server for screens and for nothing else"
     assert_equal before, watched.map(&:count)
   ensure
     ActiveSupport::Notifications.unsubscribe(watching) if watching
-  end
-
-  test "the screen is yours after the cursor: open the period, tag a day, take it off" do
-    begin_the_first_step(quickly: true)
-    assert_text "Your turn.", wait: 20
-
-    in_the_stage do
-      find(".period__label").click
-      assert_selector "dialog[open]", wait: 5
-      find("dialog .dialog__close").click
-      assert_no_selector "dialog[open]"
-
-      find(".pen-button").click
-      assert_selector ".paint-panel", visible: true, wait: 5
-      find(".paint-panel .chip", text: "Stress").click
-      day = ".day-cell[data-day='2026-08-10']"
-      assert_no_selector "#{day} .tag-chip", text: "Stress"
-      find(day).click
-      assert_selector "#{day} .tag-chip", text: "Stress"
-      assert_equal "/tour/screens/diary_month", page.evaluate_script("window.location.pathname")
-
-      find(day).click
-      assert_no_selector "#{day} .tag-chip"
-    end
-    assert_no_selector ".tour-aside", visible: true
-    assert_no_selector ".tour-step__hint", visible: true
   end
 
   # What it looks like, for the one writing the CSS: `LOOK=<dir>` leaves a picture
@@ -197,8 +156,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
       sleep 1.8
       look "play2-#{i + 1}"
     end
-    assert_text "Your turn.", wait: 20
-    look "play2-yours"
+    assert_played(wait: 20)
+    look "play2-watched"
   end
 
   test "looking at the first step as it plays" do
@@ -213,7 +172,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
     end
   end
 
-  test "the second step opens a day from the Diary and reads it, and the screen is yours at the end" do
+  test "the second step opens a day from the Diary and reads it, and the screen stays locked at the end" do
     requests = []
     watching = ActiveSupport::Notifications.subscribe("process_action.action_controller") { |*, payload| requests << payload[:method] }
     begin_the_second_step
@@ -223,10 +182,11 @@ class TakingTheTourTest < ApplicationSystemTestCase
       assert_text "A single day"
       assert_text "Open a day to see what happened."
     end
-    assert_text "Your turn. Feel free to play around or go on.", wait: 30
+    assert_played(wait: 30)
     assert_button "Back"
     assert_button "Next: Patterns"
     assert_no_selector ".tour-cursor.is-on"
+    assert_selector ".tour-shield", visible: true, wait: 0
 
     in_the_stage do
       assert_equal "/tour/screens/day", page.evaluate_script("window.location.pathname")
@@ -270,35 +230,6 @@ class TakingTheTourTest < ApplicationSystemTestCase
     look "day-board"
   end
 
-  test "on the day, the screen is yours: read the line, and the way back is the Diary" do
-    begin_the_second_step
-    assert_text "Your turn.", wait: 30
-
-    in_the_stage do
-      plot = find("svg.chart--glucose")
-      page.driver.browser.action.move_to(plot.native, 120, 60).perform
-      assert_selector "[data-chart=glucose] [data-chart-tip]:not([hidden])", wait: 5
-
-      find(".day__back").click
-      assert_selector ".calendar--desktop", wait: 8
-      assert_equal "/tour/screens/diary", page.evaluate_script("window.location.pathname")
-    end
-    assert_no_selector ".tour-aside", visible: true
-
-    # The seventeenth opens again, because this step lets it; it is the one day
-    # the example has, so the others say they are not part of it.
-    in_the_stage do
-      first(".day-cell[data-day='2026-08-16'] .day-cell__open", visible: :all).click
-      assert_equal "/tour/screens/diary", page.evaluate_script("window.location.pathname")
-    end
-    assert_selector ".tour-aside", text: "This one isn’t part of the example."
-
-    in_the_stage do
-      first(".day-cell[data-day='2026-08-17'] .day-cell__open", visible: :all).click
-      assert_selector ".day__title", text: /17/, wait: 8
-    end
-  end
-
   test "the third step plays on Patterns: a claim opens, a run starts, the stress days go, and nothing is sent" do
     requests = []
     watching = ActiveSupport::Notifications.subscribe("process_action.action_controller") { |*, payload| requests << payload[:method] }
@@ -312,7 +243,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
       assert_text "Patterns"
       assert_text "Spot a pattern. Try one change."
     end
-    assert_text "Your turn. Feel free to play around or go on.", wait: 60
+    assert_played(wait: 60)
     assert_button "Back"
     assert_button "Next: Therapy"
     assert_no_selector ".tour-cursor.is-on"
@@ -381,56 +312,6 @@ class TakingTheTourTest < ApplicationSystemTestCase
     look "patterns-without-stress"
   end
 
-  test "on Patterns the screen is yours: a card that will not start empty, a run, a claim and the stress days" do
-    begin_the_third_step
-    assert_text "Your turn.", wait: 60
-
-    in_the_stage do
-      # Back to the Patterns as it was drawn, and the days put back.
-      find("[data-tour=show-stress]", match: :first).click
-      assert_selector ".tag-row", text: "Stress", wait: 8
-      assert_equal "/tour/screens/patterns", page.evaluate_script("window.location.pathname")
-      assert_no_selector ".chip--filter"
-
-      # An empty card does not start a run; it waits for words.
-      find("[data-tour=try]").click
-      assert_selector "[data-create-card-target=card]:not([hidden])", wait: 5
-      find("[data-tour=exp-save]").click
-      assert_no_selector "#experiments .experiment__text", text: "__TOUR_TEXT__"
-      assert_selector "#experiments .experiment", count: 2
-
-      # Enter starts it the way the button does.
-      find("[data-tour=exp-input]").set("Walking after dinner").send_keys(:enter)
-      assert_selector "#experiments .experiment", count: 3, wait: 5
-      assert_selector "#experiments .experiment__text", text: "Walking after dinner"
-      assert_selector ".experiment-line", text: "Experiment started"
-
-      # The new row opens by itself, onto what can be done with it.
-      all("#experiments .experiment").last.find("[data-tour=exp-row]").click
-      assert_selector "#experiment-new .experiment__open:not([hidden]) .experiment__action", text: "Edit it", wait: 5
-    end
-    assert_no_selector ".tour-aside", visible: true
-
-    # A button the example does not do says so, and goes nowhere.
-    in_the_stage do
-      find("#experiment-new .experiment__action", text: "Stop watching").click
-      assert_equal "/tour/screens/patterns", page.evaluate_script("window.location.pathname")
-    end
-    assert_selector ".tour-aside", text: "This one isn’t part of the example."
-
-    in_the_stage do
-      find("#pattern-toughest_weekday .pattern__row").click
-      assert_selector "#pattern-toughest_weekday .source-row", minimum: 1, wait: 8
-      find("#pattern-toughest_weekday .pattern__row").click
-      assert_no_selector "#pattern-toughest_weekday .source-row", wait: 8
-      assert_equal "/tour/screens/patterns", page.evaluate_script("window.location.pathname")
-
-      # The other claims are not part of the example.
-      find("#pattern-dawn_climb .pattern__row").click
-      assert_no_selector "#pattern-dawn_climb .source-row"
-    end
-  end
-
   test "looking at the third step as it plays" do
     skip "set LOOK=<dir> to take the pictures" unless ENV["LOOK"]
 
@@ -442,8 +323,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
       sleep 1.5
       look "play3-#{i + 1}"
     end
-    assert_text "Your turn.", wait: 30
-    look "play3-yours"
+    assert_played(wait: 30)
+    look "play3-watched"
   end
 
   test "the fourth step plays on Therapy: Devices opens, a setting is changed with a reason, and nothing is sent" do
@@ -460,7 +341,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
       assert_text "Keep track of what you change."
       assert_text "You can start today, no readings needed."
     end
-    assert_text "Your turn. Feel free to play around or go on.", wait: 60
+    assert_played(wait: 60)
     assert_button "Next: Appointments"
     assert_no_selector ".tour-cursor.is-on"
 
@@ -501,56 +382,6 @@ class TakingTheTourTest < ApplicationSystemTestCase
     look "therapy-saved"
   end
 
-  test "on Therapy the screen is yours: open Devices and a row, change it, and the timeline says what you wrote" do
-    begin_the_fourth_step
-    assert_text "Your turn.", wait: 60
-
-    # From the start again, through the stage's own doors.
-    show_in_the_stage("therapy")
-    in_the_stage do
-      assert_no_selector ".th-section.is-open"
-      find("[data-tour=section-open]").click
-      assert_selector ".th-section.is-open", text: "Devices", wait: 8
-      assert_equal "/tour/screens/therapy_devices", page.evaluate_script("window.location.pathname")
-
-      find("[data-tour=row-open]").click
-      assert_selector ".th-sheet-open", wait: 8
-      assert_equal "/tour/screens/therapy_row", page.evaluate_script("window.location.pathname")
-
-      # Nothing to save until something is different, and Cancel is the way back.
-      assert_selector "button.th-open__plain--idle[disabled]"
-      find("[data-tour=cancel]").click
-      assert_selector ".th-row__tap", text: "Smooth Glucose Value", wait: 8
-      assert_no_selector ".th-sheet-open"
-
-      find("[data-tour=row-open]").click
-      assert_selector ".th-sheet-open", wait: 8
-      find("[data-tour=switch]").click
-      assert_selector "[data-tour=record]:not([hidden])", wait: 5
-      find("[data-tour=why]").set("Trying it for a week")
-      find("[data-tour=record]").click
-
-      assert_selector "[data-tour=entry-first] .th-entry__why", text: "Trying it for a week", wait: 8
-      assert_equal "/tour/screens/therapy_saved", page.evaluate_script("window.location.pathname")
-      assert_no_selector ".th-entry__why", text: "Sensor was noisy at night"
-    end
-
-    # A change saved with no reason says so, in the timeline's own words.
-    show_in_the_stage("therapy_row")
-    in_the_stage do
-      find("[data-tour=switch]").click
-      find("[data-tour=record]").click
-      assert_selector "[data-tour=entry-first] .th-entry__ask", text: "Add a reason", wait: 8
-      assert_no_selector "[data-tour=entry-first] .th-entry__why"
-    end
-    assert_no_selector ".tour-aside", visible: true
-
-    # What the example does not do says so: another row is not part of it.
-    show_in_the_stage("therapy_devices")
-    in_the_stage { first(".th-row__tap", text: "CGM").click }
-    assert_selector ".tour-aside", text: "This one isn’t part of the example."
-  end
-
   test "looking at the fourth step as it plays" do
     skip "set LOOK=<dir> to take the pictures" unless ENV["LOOK"]
 
@@ -560,8 +391,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
       sleep 1.5
       look "play4-#{i + 1}"
     end
-    assert_text "Your turn.", wait: 30
-    look "play4-yours"
+    assert_played(wait: 30)
+    look "play4-watched"
   end
 
   test "the fifth step plays on the appointment desk: a question, ticked off, kept with what was said, and nothing is sent" do
@@ -577,7 +408,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
       assert_text "Appointments"
       assert_text "Go to your visit prepared."
     end
-    assert_text "Your turn. Feel free to play around or go on.", wait: 60
+    assert_played(wait: 60)
     assert_button "Next: Reports"
     assert_no_selector ".tour-cursor.is-on"
 
@@ -625,51 +456,6 @@ class TakingTheTourTest < ApplicationSystemTestCase
     look "appointments-kept"
   end
 
-  test "on the desk the screen is yours: a question, a tick, and a visit kept with your own words" do
-    begin_the_fifth_step
-    assert_text "Your turn.", wait: 60
-
-    show_in_the_stage("appointments")
-    in_the_stage do
-      # Nothing to add until something is written.
-      find("[data-tour=ask-add]", match: :first).click
-      assert_no_selector "#questions .ask-row"
-
-      fill_in "question[text]", with: "Is my breakfast ratio right?"
-      find("[data-tour=ask-add]", match: :first).click
-      assert_selector "#questions .ask-row .ask-row__text", text: "Is my breakfast ratio right?", wait: 5
-
-      # The example's list holds the one question.
-      fill_in "question[text]", with: "And my basal?"
-      find("[data-tour=ask-add]", match: :first).click
-      assert_no_selector "#questions .ask-row__text", text: "And my basal?"
-    end
-    assert_selector ".tour-aside", text: "This one isn’t part of the example."
-
-    in_the_stage do
-      find("[data-tour=ask-check]").click
-      assert_selector "#questions .ask-row.ask-row--done", wait: 5
-      find("[data-tour=ask-check]").click
-      assert_no_selector "#questions .ask-row--done", wait: 5
-
-      # Kept with nothing said, it is not.
-      find("[data-tour=keep]").click
-      assert_equal "/tour/screens/appointments", page.evaluate_script("window.location.pathname")
-
-      find("[data-tour=said-input]").set("Move the sensor.\nLook again in May.")
-      find("[data-tour=keep]").click
-      assert_selector ".last-time .meta", text: /Saved 19 Aug 2026/, wait: 8
-      assert_equal "/tour/screens/appointments_kept", page.evaluate_script("window.location.pathname")
-
-      find(".last-time [data-action='disclosure#toggle']").click
-      assert_selector ".visit-note p", count: 2, wait: 5
-      assert_selector "[data-tour=kept-said]", text: "Move the sensor."
-      assert_selector ".visit-note p", text: "Look again in May."
-      assert_selector ".ask-again__text", text: "Is my breakfast ratio right?"
-      assert_no_selector ".visit-note p", text: "Try dinner an hour earlier"
-    end
-  end
-
   test "looking at the fifth step as it plays" do
     skip "set LOOK=<dir> to take the pictures" unless ENV["LOOK"]
 
@@ -680,8 +466,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
       sleep 1.5
       look "play5-#{i + 1}"
     end
-    assert_text "Your turn.", wait: 30
-    look "play5-yours"
+    assert_played(wait: 30)
+    look "play5-watched"
   end
 
   test "the sixth step plays on the reports builder: the Diary added, a report made, and the list after it, and nothing is sent" do
@@ -697,7 +483,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
       assert_text "Reports"
       assert_text "A report for your clinic, in one click."
     end
-    assert_text "Your turn. Feel free to play around or go on.", wait: 60
+    assert_played(wait: 60)
     assert_button "Next: Sharing"
     assert_no_selector ".tour-cursor.is-on"
 
@@ -738,60 +524,6 @@ class TakingTheTourTest < ApplicationSystemTestCase
     look "reports-made"
   end
 
-  test "on the builder the screen is yours: the parts open and close, the Diary switches, and the report is made from it" do
-    begin_the_sixth_step
-    assert_text "Your turn.", wait: 60
-
-    show_in_the_stage("reports")
-    in_the_stage do
-      # The clinic's own preset has a report to make, but the example has only the one
-      # with the Diary in it.
-      find("[data-tour=make]").click
-      assert_equal "/tour/screens/reports", page.evaluate_script("window.location.pathname")
-    end
-    assert_selector ".tour-aside", text: "This one isn’t part of the example."
-
-    in_the_stage do
-      find("[data-tour=details-open]").click
-      assert_selector "a.toggle[aria-label='Include Diary']", wait: 8
-      find("[data-tour=diary-on]").click
-      assert_selector "a.toggle--on[aria-label='Leave out Diary']", wait: 8
-      find("[data-tour=diary-off]").click
-      assert_selector "a.toggle[aria-label='Include Diary']", wait: 8
-      find("[data-tour=diary-on]").click
-      assert_selector "a.toggle--on[aria-label='Leave out Diary']", wait: 8
-
-      # A part that is not the Diary is not part of the example.
-      find("a.toggle[aria-label='Include Daily charts']").click
-      assert_selector "a.toggle--on[aria-label='Leave out Diary']"
-      assert_no_selector "a.toggle--on[aria-label='Leave out Daily charts']"
-    end
-
-    in_the_stage { find("[data-tour=make]").click }
-    in_the_stage do
-      assert_selector ".report__head", wait: 8
-      assert_equal "/tour/screens/report", page.evaluate_script("window.location.pathname")
-      assert_text "Is my overnight basal right?"
-
-      # The browser's print dialog has no place in a frame of saved screens.
-      page.execute_script("window.__printed = 0; window.print = function() { window.__printed += 1 }")
-      find("[data-tour=pdf]").click
-      find("[data-tour=print]").click
-      assert_equal 0, page.evaluate_script("window.__printed")
-    end
-    assert_selector ".tour-aside", text: "This one isn’t part of the example."
-
-    in_the_stage do
-      find("[data-tour=back]").click
-      assert_selector "#report_builder .archive-row", count: 4, wait: 8
-      assert_equal "/tour/screens/reports_made", page.evaluate_script("window.location.pathname")
-
-      # A report in the list is a page of its own, and not part of the example.
-      first("#report_builder .archive-row__open").click
-      assert_equal "/tour/screens/reports_made", page.evaluate_script("window.location.pathname")
-    end
-  end
-
   test "looking at the sixth step as it plays" do
     skip "set LOOK=<dir> to take the pictures" unless ENV["LOOK"]
 
@@ -802,8 +534,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
       sleep 1.5
       look "play6-#{i + 1}"
     end
-    assert_text "Your turn.", wait: 30
-    look "play6-yours"
+    assert_played(wait: 30)
+    look "play6-watched"
   end
 
   test "the seventh step plays on Profile: a person and a device are added, their links made, and nothing is sent" do
@@ -819,7 +551,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
       assert_text "Sharing"
       assert_text "Share with the people who worry."
     end
-    assert_text "Your turn. Feel free to play around or go on.", wait: 90
+    assert_played(wait: 90)
     assert_button "Finish"
     assert_no_selector ".tour-cursor.is-on"
 
@@ -877,62 +609,6 @@ class TakingTheTourTest < ApplicationSystemTestCase
     look "sharing-qr"
   end
 
-  test "on Profile the screen is yours: people and devices are added, Copy copies nowhere, and every other control is refused" do
-    begin_the_seventh_step
-    assert_text "Your turn.", wait: 90
-
-    show_in_the_stage("profile")
-    in_the_stage do
-      find("[data-tour=add-person]").click
-      assert_selector ".share-composer__title", text: "Add a person", wait: 5
-      find(".share-composer [data-tour=share-cancel]").click
-      assert_no_selector ".share-composer"
-      assert_selector ".sharing__add a", text: "Add a person"
-
-      find("[data-tour=add-person]").click
-      fill_in "share[name]", with: "Sofia Berg"
-      find("[data-tour=make-link]").click
-      assert_selector "dialog[open] .share-panel__title", text: "Send Sofia Berg an invite", wait: 5
-      assert_selector "#sharing .share-row .initials", text: "SB"
-      assert_selector "#sharing .share-row__name", text: "Sofia Berg"
-
-      # Copy says it copied, to a clipboard that is not the person's.
-      assert_equal "undefined", page.evaluate_script("typeof navigator.clipboard.readText")
-      find("dialog [data-tour=copy]").click
-      assert_selector "dialog [data-tour=copy] [data-copy-target=label]", text: "Copied", wait: 5
-      find("dialog [data-tour=share-close]").click
-      assert_no_selector "dialog[open]", wait: 5
-
-      find("[data-tour=add-device]").click
-      find(".icon-tile[title=Watch]").click
-      fill_in "share[name]", with: "My watch"
-      find("[data-tour=make-link]").click
-      assert_selector "dialog[open] .share-panel__title", text: "Set up My watch", wait: 5
-      assert_selector "#sharing .icon-tile--34[title='A watch']"
-      find("dialog [data-tour=setup-open]").click
-      assert_selector "dialog svg.share-qr", wait: 5
-      find("dialog [data-tour=share-close]").click
-
-      # A device is waiting, then a person: the newest first among what is waiting.
-      names = all("#sharing .share-row__name").map(&:text)
-      assert_equal [ "Mum", "Kitchen display" ], names.first(2)
-      assert_equal [ "My watch", "Sofia Berg" ], names.last(2)
-    end
-
-    # A name written with nothing in it makes nothing, as the app's button does.
-    in_the_stage do
-      find("[data-tour=add-person]").click
-      assert find("[data-tour=make-link]", visible: :all).disabled?
-      find(".share-composer [data-tour=share-cancel]").click
-
-      # Everything else on Profile changes a setting or an account, and is refused.
-      find("#sharing .share-row__remove", match: :first).click
-    end
-    # The line says so for a moment only, so it is asked for before anything else.
-    assert_selector ".tour-aside", text: "This one isn’t part of the example."
-    in_the_stage { assert_no_selector ".share-row__confirm:not([hidden])" }
-  end
-
   test "looking at the seventh step as it plays" do
     skip "set LOOK=<dir> to take the pictures" unless ENV["LOOK"]
 
@@ -943,8 +619,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
       sleep 1.5
       look "play7-#{i + 1}"
     end
-    assert_text "Your turn.", wait: 40
-    look "play7-yours"
+    assert_played(wait: 40)
+    look "play7-watched"
   end
 
   test "with Reduced Motion the intro shows both lines at once, the closing lines too, and the cursor jumps instead of gliding" do
@@ -965,73 +641,85 @@ class TakingTheTourTest < ApplicationSystemTestCase
     assert_equal "none", page.evaluate_script("getComputedStyle(document.querySelector('[data-tour-target=done] .tour-screen__button')).animationName")
 
     quicken
-    assert_text "Your turn.", wait: 40
+    assert_played(wait: 40)
   ensure
     # The browser outlives the test, and so does what it was told to emulate: every
     # animation test after this one would find nothing moving.
     page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [ { name: "prefers-reduced-motion", value: "no-preference" } ])
   end
 
-  test "the keyboard works in the stage: Enter presses, Escape closes the period box and the share panel, and focus lands where it should" do
+  test "the keyboard never reaches the stage: Tab moves between the card's controls only, and the frame is out of the tab order while a step is on screen" do
     begin_the_first_step(quickly: true)
-    assert_text "Your turn.", wait: 20
+    assert_played(wait: 20)
 
-    in_the_stage do
-      find("[data-tour=period]").send_keys(:enter)
-      assert_selector "dialog.dialog[open]", wait: 5
-      find("dialog.dialog[open]").send_keys(:escape)
-      assert_no_selector "dialog.dialog[open]", wait: 5
+    assert_equal "-1", page.evaluate_script("document.querySelector('.tour-frame__page').getAttribute('tabindex')")
+
+    # Round the whole ring and a little more: the focus is only ever on the card
+    # (or nowhere, where the page's own ring ends), never in the frame.
+    visited = Array.new(8) do
+      page.send_keys(:tab)
+      page.evaluate_script(<<~JS)
+        (() => {
+          const now = document.activeElement
+          return { frame: now.tagName === "IFRAME", card: !!now.closest(".tour-step"), label: now.getAttribute("aria-label") || now.textContent.trim() }
+        })()
+      JS
     end
-
-    show_in_the_stage("profile")
-    in_the_stage do
-      find("[data-tour=add-person]").send_keys(:enter)
-      assert_selector ".share-composer", wait: 5
-      assert_equal "share-name", page.evaluate_script("document.activeElement.id"), "the form takes focus, so typing goes in it"
-
-      page.send_keys("Kim")
-      page.send_keys(:enter)
-      assert_selector "dialog[open] .share-panel__title", text: "Send Kim an invite", wait: 5
-
-      find("dialog[open] .share-panel").send_keys(:escape)
-      assert_no_selector "dialog[open]", wait: 5
-      assert_selector "#sharing .share-row__name", text: "Kim"
-    end
+    assert visited.none? { it["frame"] }, "the focus never goes into the frame: #{visited}"
+    assert visited.any? { it["card"] && it["label"] == "Skip the tour" }, "the ✕ is on the ring: #{visited}"
+    assert visited.any? { it["card"] && it["label"] == "Next: A single day" }, "Next is on the ring: #{visited}"
   end
 
   test "nothing in the tour writes anything" do
     watched = [ Tag, DayTag, Question, Experiment, Appointment, Report, Share, Therapy::Sheet, Therapy::Setting, Therapy::Change ]
     before = watched.map(&:count)
 
+    # The cursor presses a good deal in the seven steps (it starts an experiment,
+    # keeps a visit, makes a report, adds a person); none of it is written.
     begin_the_first_step(quickly: true)
-    assert_text "Your turn.", wait: 5
-    in_the_stage do
-      find(".day-cell[data-day='2026-08-18']").hover
-      first(".day-cell__open", visible: :all).click
-    end
+    assert_played(wait: 20)
     click_on "Next: A single day"
-    assert_text "Your turn.", wait: 30
+    assert_played(wait: 30)
     click_on "Next: Patterns"
-    assert_text "Your turn.", wait: 40
-    in_the_stage do
-      find("[data-tour=try]").click
-      find("[data-tour=exp-input]").set("Walking after dinner")
-      find("[data-tour=exp-save]").click
-      assert_selector "#experiments .experiment__text", text: "Walking after dinner", wait: 5
-    end
+    assert_played(wait: 60)
     click_on "Next: Therapy"
-    assert_text "Your turn.", wait: 40
+    assert_played(wait: 40)
     click_on "Next: Appointments"
-    assert_text "Your turn.", wait: 40
+    assert_played(wait: 40)
     click_on "Next: Reports"
-    assert_text "Your turn.", wait: 40
+    assert_played(wait: 40)
     click_on "Next: Sharing"
-    assert_text "Your turn.", wait: 40
+    assert_played(wait: 40)
     click_on "Finish"
     assert_selector ".tour-screen", text: "That’s it."
 
     assert_equal before, watched.map(&:count)
     assert_nil @user.reload.tour_finished_at, "only leaving or finishing for good says it is over"
+  end
+
+  test "Back from a played step goes to the step before and plays it again from its start" do
+    begin_the_second_step
+    assert_played(wait: 30)
+    assert_no_selector ".tour-cursor.is-on"
+
+    slow_down # so that the first step is still at its start when it is looked at
+    click_on "Back"
+
+    assert_selector ".tour-step", text: "Your days, at a glance."
+    assert_no_selector ".tour-step", text: "Open a day to see what happened.", visible: true
+    assert_no_button "Next: A single day"
+    assert_selector ".tour-shield", visible: true, wait: 0
+    in_the_stage do
+      assert_selector "div.shell", wait: 8
+      assert_equal "/tour/screens/diary", page.evaluate_script("window.location.pathname")
+    end
+    assert_selector ".tour-cursor.is-on", wait: 8
+
+    quicken
+    assert_played(wait: 30)
+    assert_no_button "Back"
+    click_on "Next: A single day"
+    assert_selector ".tour-step", text: "Open a day to see what happened."
   end
 
   test "the ✕ asks first, and keeping going changes nothing" do
@@ -1069,19 +757,19 @@ class TakingTheTourTest < ApplicationSystemTestCase
   test "finishing shows the closing screen, and its button ends the tour and opens the Diary" do
     visit patterns_path # started from somewhere else, to see where the button leads
     begin_the_first_step(quickly: true)
-    assert_text "Your turn.", wait: 20
+    assert_played(wait: 20)
     click_on "Next: A single day"
-    assert_text "Your turn.", wait: 30
+    assert_played(wait: 30)
     click_on "Next: Patterns"
-    assert_text "Your turn.", wait: 40
+    assert_played(wait: 40)
     click_on "Next: Therapy"
-    assert_text "Your turn.", wait: 40
+    assert_played(wait: 40)
     click_on "Next: Appointments"
-    assert_text "Your turn.", wait: 40
+    assert_played(wait: 40)
     click_on "Next: Reports"
-    assert_text "Your turn.", wait: 40
+    assert_played(wait: 40)
     click_on "Next: Sharing"
-    assert_text "Your turn.", wait: 40
+    assert_played(wait: 40)
     click_on "Finish"
 
     assert_selector ".tour-screen", text: "That’s it."
@@ -1132,7 +820,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
   # gives the second its own pace, so that what it says can be read as it is said.
   def begin_the_second_step(quickly: true)
     begin_the_first_step(quickly: true)
-    assert_text "Your turn.", wait: 20
+    assert_played(wait: 20)
     slow_down unless quickly
     click_on "Next: A single day"
     assert_selector ".tour-step", text: "Open a day to see what happened."
@@ -1142,7 +830,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
   # gives it its own pace.
   def begin_the_third_step(quickly: true)
     begin_the_second_step(quickly: true)
-    assert_text "Your turn.", wait: 30
+    assert_played(wait: 30)
     slow_down unless quickly
     click_on "Next: Patterns"
     assert_selector ".tour-step", text: "Spot a pattern. Try one change."
@@ -1151,7 +839,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
   # The fourth step, reached the quick way through the first three.
   def begin_the_fourth_step(quickly: true)
     begin_the_third_step(quickly: true)
-    assert_text "Your turn.", wait: 60
+    assert_played(wait: 60)
     slow_down unless quickly
     click_on "Next: Therapy"
     assert_selector ".tour-step", text: "Keep track of what you change."
@@ -1160,7 +848,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
   # The fifth step, reached the quick way through the first four.
   def begin_the_fifth_step(quickly: true)
     begin_the_fourth_step(quickly: true)
-    assert_text "Your turn.", wait: 60
+    assert_played(wait: 60)
     slow_down unless quickly
     click_on "Next: Appointments"
     assert_selector ".tour-step", text: "Go to your visit prepared."
@@ -1169,7 +857,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
   # The sixth step, reached the quick way through the first five.
   def begin_the_sixth_step(quickly: true)
     begin_the_fifth_step(quickly: true)
-    assert_text "Your turn.", wait: 60
+    assert_played(wait: 60)
     slow_down unless quickly
     click_on "Next: Reports"
     assert_selector ".tour-step", text: "A report for your clinic, in one click."
@@ -1178,21 +866,15 @@ class TakingTheTourTest < ApplicationSystemTestCase
   # The seventh step, reached the quick way through the first six.
   def begin_the_seventh_step(quickly: true)
     begin_the_sixth_step(quickly: true)
-    assert_text "Your turn.", wait: 60
+    assert_played(wait: 60)
     slow_down unless quickly
     click_on "Next: Sharing"
     assert_selector ".tour-step", text: "Share with the people who worry."
   end
 
-  # Puts one of the screens in the stage, by the stage's own door (the one the
-  # cursor and a press on a link use), so that a test can start from it.
-  def show_in_the_stage(name)
-    page.execute_script(<<~JS, name)
-      const element = document.querySelector("[data-controller~=tour]")
-      window.Stimulus.getControllerForElementAndIdentifier(element, "tour").stage.go(arguments[0])
-    JS
-    in_the_stage { assert_selector "div.shell", wait: 8 }
-    in_the_stage { assert_equal "/tour/screens/#{name}", page.evaluate_script("window.location.pathname") }
+  # The card's line once a step has played, which is also when Next shows.
+  def assert_played(wait: 20)
+    assert_text "That’s how it works. Go on when you’re ready.", wait: wait
   end
 
   def begin_the_first_step(quickly: false)

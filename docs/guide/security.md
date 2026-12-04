@@ -89,8 +89,8 @@ address you gave it.
 
 The first-run tour (Profile → *Restart the tour*) adds nothing to this. It is
 played on saved copies of Diaberry's own screens, over made-up days, in a frame
-that the browser is told may not send a form or make a request. Nothing you do in
-it is saved, and the one thing it keeps is that it is over.
+that the browser is told may not send a form or make a request. Nothing in it is
+saved, and the one thing it keeps is that it is over.
 
 Two links in Profile → I need help lead out, to the handbook and to the issue
 form on GitHub. Diaberry never requests them: your browser does, only if you

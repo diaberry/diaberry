@@ -115,7 +115,6 @@ class TourStageTest < ActionDispatch::IntegrationTest
     says = JSON.parse(css_select("#tour .tour-step[data-key=diary]").first["data-says"])
     assert_equal %w[done hover month pen period pick save tap], says.keys.sort
     assert_equal I18n.t("tour.steps.diary.say.hover"), says["hover"]
-    assert_select "#tour .tour-step[data-key=diary] .tour-step__hint[hidden]", text: I18n.t("tour.steps.diary.hint")
   end
 
   test "a step says where a press may lead: step 1 lets nothing open, step 2 opens the one day there is" do

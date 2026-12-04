@@ -38,8 +38,6 @@ en:
     example_hint: "The tour shows example data, not your own."
     # What the frame is called to someone who cannot see it.
     stage: "An example screen"
-    # Said when something in the example is pressed that the example does not do.
-    not_in_example: "This one isn’t part of the example."
     intro:
       label: "Example data"
       first: "To show you around, we’ll use example data."
@@ -53,9 +51,10 @@ en:
     step:
       count: "%{n} of %{total}"
       close: "Skip the tour"
-      # A click on the screen while it plays by itself.
-      watching: "Hold on, you can click around in a moment."
-      turn: "Your turn. Feel free to play around or go on."
+      # A click on the screen: it is only for watching, and says where to try it.
+      watching: "Just watch for now. You’ll try it yourself in your own Diary."
+      # When the step has played.
+      watched: "That’s how it works. Go on when you’re ready."
       back: "Back"
       # What the button after the last step reads.
       finish: "Finish"
@@ -88,8 +87,6 @@ en:
           pick: "Pick a tag first…"
           tap: "…then tap the day."
           done: "Tag as many days as you like. Patterns uses them to explain your numbers."
-        # A day pressed once the screen is yours: days open in the next step.
-        hint: "Days open up in the next step."
       day:
         name: "A single day"
         title: "Open a day to see what happened."

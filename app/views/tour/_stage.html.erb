@@ -9,8 +9,9 @@
   <iframe class="tour-frame__page" title="<%= t("tour.stage") %>" data-tour-target="stage"></iframe>
 </div>
 
-<%# Over the frame while a step plays by itself: a click on it gets a nudge and
-    a line saying why, and nothing under it is touched. %>
+<%# Over the frame the whole time a step is on screen, while it plays and after:
+    the tour is for watching, so a click on it gets a nudge and a line saying so,
+    and nothing under it is touched. %>
 <div class="tour-shield" data-tour-target="shield" data-action="click->tour#nudge" aria-hidden="true" hidden></div>
 
 <%# The cursor a step plays with, the label beside it, and the ring a press
@@ -24,12 +25,6 @@
     <path d="M1.5 1.5 V18.2 L6.1 14.1 L9.2 21 L12 19.8 L8.9 13 L15 12.6 Z" fill="var(--ink-800)" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>
   </svg>
 </div>
-
-<%# The soft light round the screen when it unlocks, once. %>
-<div class="tour-cue" data-tour-target="cue" aria-hidden="true" hidden></div>
-
-<%# What a button the example does not do says. %>
-<p class="tour-aside" role="status" data-tour-target="aside" hidden><%= t("tour.not_in_example") %></p>
 
 <% Tour::Steps.available.each do |step| %>
   <%= render "tour/step", step: step, index: Tour::Steps::ALL.index(step) %>

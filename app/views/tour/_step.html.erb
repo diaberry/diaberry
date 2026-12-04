@@ -1,5 +1,5 @@
-<%# One step's card (SPEC §8.13): what it says while the screen plays, in "Your
-    turn", and when the ✕ asks first. The controller shows the parts that belong
+<%# One step's card (SPEC §8.13): what it says while the screen plays, once it has
+    played, and when the ✕ asks first. The controller shows the parts that belong
     to the moment (`data-show`) and holds no words of its own.
 
     The step after this one is whichever has a saved screen to play on; the last
@@ -10,32 +10,28 @@
 <%# What the cursor says beside itself, if this step has a cursor: drawn here,
     so that the script holds no sentences. %>
 <% says = I18n.t("tour.steps.#{key}.say", default: {}) %>
-<% hint = I18n.t("tour.steps.#{key}.hint", default: nil) %>
 <section class="tour-card tour-step" role="dialog" aria-label="<%= t("tour.label") %>"
          data-tour-target="step" data-key="<%= key %>" data-src="<%= tour_screen_address(step.screen) %>"
          <%= tag.attributes(data: { says: says.to_json }) if says.present? %>
          <%= tag.attributes(data: { hops: step.hops.to_json }) if step.hops.present? %> hidden>
-  <div class="tour-step__head" data-show="playing yours">
+  <div class="tour-step__head" data-show="playing watched">
     <span class="tour-step__count"><%= t("tour.step.count", n: index + 1, total: Tour::Steps.total) %></span>
     <span class="tour-step__name"><%= t("tour.steps.#{key}.name") %></span>
     <button type="button" class="tour-step__close" data-action="tour#ask"
             aria-label="<%= t("tour.step.close") %>" title="<%= t("tour.step.close") %>">✕</button>
   </div>
 
-  <div class="tour-card__say" data-show="playing yours">
+  <div class="tour-card__say" data-show="playing watched">
     <h2 class="tour-card__title"><%= t("tour.steps.#{key}.title") %></h2>
     <p class="tour-card__text"><%= t("tour.steps.#{key}.text") %><%= t("tour.steps.#{key}.text_start", default: "") unless tour_sheet_started? %></p>
   </div>
 
-  <%# The card stays quiet while a step plays; a click on the screen gets this. %>
-  <p class="tour-step__watching" role="status" data-show="playing" data-when="nudged"><%= t("tour.step.watching") %></p>
-
-  <%= tag.p t("tour.step.turn"), class: "tour-step__turn", data: { show: "yours", when: ("unhinted" if hint) } %>
-  <%# A day pressed in a step that has days to open: where they open. %>
-  <% if hint %>
-    <p class="tour-step__turn tour-step__hint" role="status" data-show="yours" data-when="hinted" hidden><%= hint %></p>
-  <% end %>
-  <div class="tour-step__actions" data-show="yours">
+  <%# The card keeps one line of status. While a step plays it is quiet, and once
+      the step has played it says so; a click on the screen, either way, gets the
+      watching line in its place for a moment. %>
+  <p class="tour-step__watching" role="status" data-show="playing watched" data-when="nudged"><%= t("tour.step.watching") %></p>
+  <p class="tour-step__watched" data-show="watched" data-when="unnudged"><%= t("tour.step.watched") %></p>
+  <div class="tour-step__actions" data-show="watched">
     <button type="button" class="pill pill--primary" data-action="tour#next"><%= following ? t("tour.steps.#{key}.next") : t("tour.step.finish") %></button>
     <% if index.positive? %>
       <button type="button" class="pill" data-action="tour#back"><%= t("tour.step.back") %></button>

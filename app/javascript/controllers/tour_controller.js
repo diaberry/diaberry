@@ -9,11 +9,12 @@ import Stage from "controllers/tour_stage"
 // Turbo submits, and the screens it plays on are a frame asking for a saved page.
 //
 // What it does: the welcome card's "Let's start", the intro, a step at a time on
-// a saved screen, the cursor that plays it (`tour_cursor`, `tour_scripts`) with
-// the lock while it does and the unlock after, the ✕ that asks first, and the
-// closing screen. Whatever ends the tour for good — leaving,
-// the closing screen's button, "I already know how it works" — is a form, so it
-// needs nothing from here.
+// a saved screen, the cursor that plays it (`tour_cursor`, `tour_scripts`), the
+// ✕ that asks first, and the closing screen. The tour is for watching: the screen
+// is locked from the moment a step begins and stays locked after the cursor has
+// finished, and trying things happens in the person's own Diary afterwards.
+// Whatever ends the tour for good — leaving, the closing screen's button, "I
+// already know how it works" — is a form, so it needs nothing from here.
 //
 // Desktop only (SPEC §7.5): the server leaves the whole thing out for a phone
 // and the stylesheet hides it under 860px and on a touch screen. This is the
@@ -23,36 +24,34 @@ import Stage from "controllers/tour_stage"
 const DESKTOP = "(min-width: 860px) and (pointer: fine)"
 
 // The design's own timings: the two intro lines, one at a time, and how long a
-// step that plays nothing keeps the screen locked before it hands it over. A
-// step that does play something unlocks when it has finished; the long one is
-// what makes sure a step never leaves the page locked (SPEC §8.13).
+// step that plays nothing takes to count as played. A step that does play
+// something counts as played when it has finished; the long one is what makes
+// sure a step can never leave Next hidden for good (SPEC §8.13).
 const INTRO_MS = 4600
 const SETTLE_MS = 1500
 const GIVE_UP_MS = 150000
 const NUDGE_MS = 1800
-const ASIDE_MS = 2600
-const HINT_MS = 4200
 
 export default class extends Controller {
-  static targets = ["welcome", "frame", "stage", "shield", "cue", "aside", "intro", "done", "step", "cursor", "ripple", "caption"]
+  static targets = ["welcome", "frame", "stage", "shield", "intro", "done", "step", "cursor", "ripple", "caption"]
 
   connect() {
     this.phase = "welcome"
     this.index = null
     this.asking = false
     this.nudged = false
-    this.hinted = false
     this.timers = new Map()
     this.covered = []
     this.leaving = false
     this.loading = 0
     this.player = null
 
-    // Every screen by name, as the server drew its address; a press the example
-    // does not do comes back as `refused`.
+    // Every screen by name, as the server drew its address. The cursor never
+    // presses something the example refuses (a script that did would be a bug the
+    // system tests catch), so there is nothing here to say to a person about it.
     this.stage = new Stage(this.stageTarget, {
       screens: JSON.parse(this.frameTarget.dataset.screens || "{}"),
-      refused: (element) => this.#refused(element)
+      refused: () => {}
     })
     this.shrunk = (event) => { if (!event.matches) this.#reset() }
     this.screen = window.matchMedia(DESKTOP)
@@ -122,7 +121,8 @@ export default class extends Controller {
     this.#cardNow()?.querySelector("[data-action~='tour#ask']")?.focus()
   }
 
-  // A click on the shield while a step plays: the card gives a nudge and says why.
+  // A click on the shield, while a step plays or after: the card gives a nudge and
+  // says that the screen is only for watching.
   nudge() {
     this.nudged = true
     this.#show()
@@ -162,13 +162,12 @@ export default class extends Controller {
   // ---- inside ------------------------------------------------------------------------------
 
   #go(index) {
-    this.#clear("intro", "unlock", "giveup", "nudge", "hint")
+    this.#clear("intro", "settle", "giveup", "nudge")
     this.#stopPlaying()
     this.index = index
     this.phase = "playing"
     this.asking = false
     this.nudged = false
-    this.hinted = false
     this.stage.hops = JSON.parse(this.stepTargets[index].dataset.hops || "{}")
 
     this.introTarget.hidden = true
@@ -187,8 +186,8 @@ export default class extends Controller {
       this.#load(card)
     }
 
-    // Whatever happens, a step never leaves the page locked.
-    this.#after("giveup", GIVE_UP_MS, () => this.#unlock())
+    // Whatever happens, a step counts as played in the end.
+    this.#after("giveup", GIVE_UP_MS, () => this.#watched())
   }
 
   // The saved screen for a step. The lock waits for it to arrive.
@@ -203,8 +202,8 @@ export default class extends Controller {
     })
   }
 
-  // The screen is there: play the step on it, and hand it over when it is done.
-  // A step with nothing to play hands it over soon.
+  // The screen is there: play the step on it. When it is done the step counts as
+  // played; a step with nothing to play counts as played soon.
   #begin() {
     const card = this.#cardNow()
     const script = card && scripts[card.dataset.key]
@@ -218,17 +217,17 @@ export default class extends Controller {
 
     player.play((verbs) => script(verbs, { stage: this.stage, says }))
       .then((finished) => {
-        if (finished && this.player === player) this.#unlock()
+        if (finished && this.player === player) this.#watched()
       })
       .catch((error) => {
-        // A script that cannot finish must not leave the screen locked.
+        // A script that cannot finish must not keep Next from showing.
         console.error(error)
-        if (this.player === player) this.#unlock()
+        if (this.player === player) this.#watched()
       })
   }
 
   #settle() {
-    this.#after("unlock", SETTLE_MS, () => this.#unlock())
+    this.#after("settle", SETTLE_MS, () => this.#watched())
   }
 
   #stopPlaying() {
@@ -242,23 +241,26 @@ export default class extends Controller {
     this.stageTarget.blur()
   }
 
-  #unlock() {
+  // The step has played: the card says so and shows Next. The screen stays locked
+  // (the shield and the frame's place out of the tab order are left as they are),
+  // because nothing on a saved copy answers a person.
+  #watched() {
     if (this.phase !== "playing") return
 
-    this.#clear("unlock", "giveup", "nudge", "hint")
-    // Handed over by the give-up while a script still runs: it stops where it is.
+    this.#clear("settle", "giveup", "nudge")
+    // Counted as played by the give-up while a script still runs: it stops where it is.
     this.#stopPlaying()
-    this.phase = "yours"
+    this.phase = "watched"
     this.nudged = false
-    this.hinted = false
-    this.shieldTarget.hidden = true
-    this.stageTarget.removeAttribute("tabindex")
+    // The cursor's own presses can leave the keyboard's focus inside the frame (a
+    // dialog it opened takes it), and from there Tab would walk the copy. Take it
+    // out: the keyboard reaches the card and nothing else.
+    this.stageTarget.blur()
     this.#show()
-    this.#cue()
   }
 
   #finish() {
-    this.#clear("unlock", "giveup", "nudge", "hint")
+    this.#clear("settle", "giveup", "nudge")
     this.#stopPlaying()
     this.phase = "done"
     this.asking = false
@@ -280,15 +282,12 @@ export default class extends Controller {
     this.index = null
     this.asking = false
     this.nudged = false
-    this.hinted = false
 
     this.introTarget.hidden = true
     this.doneTarget.hidden = true
     this.frameTarget.hidden = true
     this.shieldTarget.hidden = true
-    this.cueTarget.hidden = true
     this.cursorTarget.hidden = true
-    this.asideTarget.hidden = true
     this.stepTargets.forEach((card) => (card.hidden = true))
     this.preloaded = null
     this.arrived = false
@@ -298,7 +297,7 @@ export default class extends Controller {
   }
 
   // Which card shows, and which of its parts: the head and the words while a
-  // step plays or waits for you, the question while the ✕ asks.
+  // step plays and after it has, the question while the ✕ asks.
   #show() {
     const moment = this.asking ? "asking" : this.phase
     this.stepTargets.forEach((card, i) => {
@@ -308,8 +307,7 @@ export default class extends Controller {
         const when = part.dataset.when
         part.hidden = !shown ||
           (when === "nudged" && !this.nudged) ||
-          (when === "hinted" && !this.hinted) ||
-          (when === "unhinted" && this.hinted)
+          (when === "unnudged" && this.nudged)
       })
     })
   }
@@ -326,46 +324,6 @@ export default class extends Controller {
     card.classList.remove("is-bump-a", "is-bump-b")
     void card.offsetWidth
     card.classList.add(this.bumps % 2 ? "is-bump-a" : "is-bump-b")
-  }
-
-  // The screen lights once as it is handed over.
-  #cue() {
-    this.cueTarget.hidden = false
-    this.cueTarget.addEventListener("animationend", () => (this.cueTarget.hidden = true), { once: true })
-  }
-
-  // Something pressed that the example does not do. A day, in a step that says
-  // where days open, answers with where: the card says so and its button
-  // beckons. Anything else says it is not part of the example.
-  #refused(element) {
-    const day = element?.closest?.("[data-tour~=day]")
-    if (day && this.phase === "yours" && this.#cardNow()?.querySelector("[data-when=hinted]")) this.#hint()
-    else this.#aside()
-  }
-
-  #hint() {
-    this.hinted = true
-    this.#show()
-
-    const next = this.#cardNow().querySelector("[data-action~='tour#next']")
-    next.classList.remove("is-pulse")
-    void next.offsetWidth
-    next.classList.add("is-pulse")
-    next.addEventListener("animationend", () => next.classList.remove("is-pulse"), { once: true })
-
-    this.#after("hint", HINT_MS, () => {
-      this.hinted = false
-      this.#show()
-    })
-  }
-
-  // A button the example does not do.
-  #aside() {
-    this.asideTarget.hidden = false
-    this.asideTarget.classList.remove("is-showing")
-    void this.asideTarget.offsetWidth
-    this.asideTarget.classList.add("is-showing")
-    this.#after("aside", ASIDE_MS, () => (this.asideTarget.hidden = true))
   }
 
   // The page behind the tour cannot be reached while it plays: not with the
