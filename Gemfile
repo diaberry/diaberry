@@ -29,7 +29,11 @@ gem "bootsnap", require: false
 gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.14"
+# 2.x for GHSA-jm85-wxjw-3vv5 and GHSA-v99p-m5vm-fqqc (code and command execution
+# through operation names). 2.x no longer pulls in a backend, so the one this app
+# uses, libvips, is named on the next line; it was already in the bundle.
+gem "image_processing", "~> 2.2"
+gem "ruby-vips", "~> 2.3"
 
 # Passkeys are the only way into Diaberry — no passwords exist anywhere (SPEC §6.1)
 gem "webauthn", "~> 3.4"
