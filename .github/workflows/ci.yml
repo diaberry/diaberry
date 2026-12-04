@@ -91,16 +91,21 @@ jobs:
       # the selenium-webdriver gem, fetches it; SE_BROWSER_PATH makes the tests use it.
       - name: Fetch Chrome 157 for the system tests
         run: |
-          path=$(bundle exec ruby -rselenium-webdriver -e 'puts Selenium::WebDriver::SeleniumManager.binary_paths("--browser", "chrome", "--browser-version", "157")["browser_path"]')
-          test -x "$path"
-          echo "SE_BROWSER_PATH=$path" >> "$GITHUB_ENV"
+          # The runner image ships its own chromedriver, a 158, and Selenium Manager
+          # takes one it finds on PATH even when it warns that it does not match the
+          # browser. Remove it, and the manager fetches the driver that does.
+          sudo rm -f /usr/bin/chromedriver
           # Ubuntu 23.10 and later refuse the user namespaces Chrome's sandbox needs to
           # any program without an AppArmor profile. The apt package of Chrome ships one;
           # a Chrome for Testing under ~/.cache does not, and exits as it starts.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          # Start it once here, so that a browser that cannot run fails this step in
-          # seconds with Chrome's own words, not 500 tests later.
-          "$path" --headless=new --dump-dom about:blank
+          path=$(bundle exec ruby -rselenium-webdriver -e 'puts Selenium::WebDriver::SeleniumManager.binary_paths("--browser", "chrome", "--browser-version", "157")["browser_path"]')
+          test -x "$path"
+          echo "SE_BROWSER_PATH=$path" >> "$GITHUB_ENV"
+          # Open and close one session the way the tests will, so that a browser and
+          # driver that do not work together fail this step in seconds, with their own
+          # message, and not 500 tests later.
+          SE_BROWSER_PATH="$path" bundle exec ruby -rselenium-webdriver -e 'd = Selenium::WebDriver.for(:chrome, options: Selenium::WebDriver::Chrome::Options.new(args: %w[--headless=new])); puts "Chrome #{d.capabilities.browser_version} with ChromeDriver #{d.capabilities["chrome"]["chromedriverVersion"]}"; d.quit'
       - name: Run system tests
         run: bin/rails db:test:prepare test:system
       - name: Keep screenshots from failed system tests
