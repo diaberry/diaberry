@@ -120,7 +120,7 @@ en:
           typed: "Dinner an hour earlier"
           start: "Start watching, and Diaberry tells you later whether it helped."
           finished: "When one finishes, you see whether it worked. Then archive it or test it for longer."
-          part: "Which part of the day is hardest for you? Here, it’s the %{part}."
+          part: "Now let’s check which part of the day is hardest for you. Here, it’s the %{part}."
           stress: "On stress days you were %{tagged} in range, on your other days %{other}."
           exercise: "On exercise days you were %{tagged} in range. Worth repeating."
           hide: "Hide the stress days to see how you do the rest of the time."

@@ -292,10 +292,10 @@ class TakingTheTourTest < ApplicationSystemTestCase
     end
 
     # The part of the day, and the two tags, are quoted off the page.
-    caption = find(".tour-cap.is-on", text: /Which part of the day is hardest/, wait: 20).text
+    caption = find(".tour-cap.is-on", text: /which part of the day is hardest/, wait: 20).text
     in_the_stage do
       weakest = all(".part-tile").min_by { it.find(".part-tile__tir").text.to_i }
-      assert_equal "Which part of the day is hardest for you? Here, it’s the #{weakest.find(".part-tile__label").text.downcase}.", caption
+      assert_equal "Now let’s check which part of the day is hardest for you. Here, it’s the #{weakest.find(".part-tile__label").text.downcase}.", caption
     end
 
     caption = find(".tour-cap.is-on", text: /On stress days you were/, wait: 20).text
@@ -317,7 +317,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
 
     begin_the_third_step(quickly: false)
     [ "Start here", "what Diaberry has noticed", "Open any of these", "Spotted something", "Say what you would like",
-      "Start watching", "When one finishes", "Which part of the day", "On stress days", "On exercise days",
+      "Start watching", "When one finishes", "Now let’s check which part", "On stress days", "On exercise days",
       "Hide the stress days", "Without those days" ].each_with_index do |caption, i|
       assert_selector ".tour-cap.is-on", text: caption, wait: 30
       sleep 1.5
