@@ -52,7 +52,7 @@ en:
       count: "%{n} of %{total}"
       close: "Skip the tour"
       # A click on the screen: it is only for watching, and says where to try it.
-      watching: "Just watch for now. You’ll try it yourself in your own Diary."
+      watching: "This is a preview, so clicks don’t do anything here. The real thing is waiting in your own Diary after the demo finishes."
       # When the step has played.
       watched: "That’s how it works. Go on when you’re ready."
       # The link in the card's head that plays the step again, once it has played.

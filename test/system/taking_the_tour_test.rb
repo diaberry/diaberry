@@ -76,7 +76,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
     begin_the_first_step
     find(".tour-shield").click
 
-    assert_selector ".tour-step__watching", text: "Just watch for now. You’ll try it yourself in your own Diary."
+    assert_selector ".tour-step__watching", text: "This is a preview, so clicks don’t do anything here. The real thing is waiting in your own Diary after the demo finishes."
     assert_selector ".tour-step.is-bump-a, .tour-step.is-bump-b"
   end
 
@@ -99,10 +99,10 @@ class TakingTheTourTest < ApplicationSystemTestCase
     # watching line takes the done line's place, and gives it back.
     slow_down
     find(".tour-shield").click
-    assert_selector ".tour-step__watching", text: "Just watch for now. You’ll try it yourself in your own Diary."
+    assert_selector ".tour-step__watching", text: "This is a preview, so clicks don’t do anything here. The real thing is waiting in your own Diary after the demo finishes."
     assert_no_selector ".tour-step__watched", visible: true
     assert_selector ".tour-step.is-bump-a, .tour-step.is-bump-b"
-    assert_selector ".tour-step__watched", text: "That’s how it works. Go on when you’re ready.", wait: 5
+    assert_selector ".tour-step__watched", text: "That’s how it works. Go on when you’re ready.", wait: 8
     assert_no_selector ".tour-step__watching", visible: true
     assert_selector ".tour-shield", visible: true, wait: 0
   end

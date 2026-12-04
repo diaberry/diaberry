@@ -30,7 +30,7 @@ const DESKTOP = "(min-width: 860px) and (pointer: fine)"
 const INTRO_MS = 4600
 const SETTLE_MS = 1500
 const GIVE_UP_MS = 150000
-const NUDGE_MS = 1800
+const NUDGE_MS = 4500 // long enough to read the watching line, two sentences
 
 export default class extends Controller {
   static targets = ["welcome", "frame", "stage", "shield", "intro", "done", "step", "cursor", "ripple", "caption"]
