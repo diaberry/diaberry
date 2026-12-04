@@ -3601,7 +3601,10 @@ html.is-touring{overflow:hidden}
   background:var(--surface-card);border-radius:var(--radius-page);box-shadow:var(--shadow-card);
 }
 .tour-screen__lines{position:relative;height:172px;display:flex;align-items:center;justify-content:center}
+/* The closing card has the button inside it, so its words need less room above it. */
+.tour-screen__lines--closing{height:140px}
 .tour-screen__form{display:contents}
+.tour-screen__actions{display:flex;justify-content:center;margin-top:6px}
 .tour-screen__button{padding:12px 26px;font-size:var(--fs-16);white-space:nowrap;animation:tour-line-keep .8s ease 2.7s 1 both}
 /* One line at a time, in, hold, out; the last one stays. */
 .tour-line{

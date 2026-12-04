@@ -48,17 +48,20 @@
   <div class="tour-screen__column">
     <%= render "tour/berry", id: "done" %>
     <div class="tour-screen__card">
-      <div class="tour-screen__lines">
+      <div class="tour-screen__lines tour-screen__lines--closing">
         <p class="tour-line tour-line--first"><span class="tour-line__title"><%= t("tour.done.first") %></span></p>
         <p class="tour-line tour-line--second">
           <span class="tour-line__title"><%= t("tour.done.second") %></span>
           <span class="tour-line__sub"><%= t("tour.done.sub") %></span>
         </p>
       </div>
+      <%# Ends the tour for good and goes to the Diary: the answer is a redirect, so
+          it works whichever page the tour was started from. It is in the card, with
+          the words it answers, not under it. %>
+      <div class="tour-screen__actions">
+        <%= button_to t("tour.done.button"), tour_end_path(to: "diary"), method: :patch,
+              class: "pill pill--primary tour-screen__button", form_class: "tour-screen__form" %>
+      </div>
     </div>
-    <%# Ends the tour for good and goes to the Diary: the answer is a redirect, so
-        it works whichever page the tour was started from. %>
-    <%= button_to t("tour.done.button"), tour_end_path(to: "diary"), method: :patch,
-          class: "pill pill--primary tour-screen__button", form_class: "tour-screen__form" %>
   </div>
 </section>

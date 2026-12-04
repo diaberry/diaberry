@@ -837,6 +837,8 @@ class TakingTheTourTest < ApplicationSystemTestCase
     # The second line fades in 2.1 s after the first.
     assert_text "Now back to your own Diary.", wait: 8
     assert_text "Your own data is right where you left it.", wait: 8
+    # The button is in the card, with the words it answers, not under it.
+    assert_selector ".tour-screen__card .tour-screen__button", text: "Back to my Diary"
     look "done"
     click_on "Back to my Diary"
 
