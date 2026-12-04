@@ -31,7 +31,7 @@ en:
       text: "Want a quick tour of how everything works?"
       start: "Let’s start"
       skip: "I already know how it works"
-    skipped: "No problem. The tour is in Profile if you ever want it."
+    skipped: "The tour will be waiting in Profile whenever you want it."
     restart: "Restart the tour"
     # The label over the example screens, and what hovering it says.
     example: "Example data"

@@ -58,12 +58,12 @@ class BeingOfferedTheTourTest < ApplicationSystemTestCase
     visit diary_path
     click_on "I already know how it works"
 
-    assert_text "No problem. The tour is in Profile if you ever want it."
+    assert_text "The tour will be waiting in Profile whenever you want it."
     assert_no_selector ".tour-card", visible: true
     assert_not_nil @user.reload.tour_finished_at
 
     # The line takes itself away.
-    assert_no_text "No problem. The tour is in Profile", wait: 8
+    assert_no_text "The tour will be waiting in Profile", wait: 8
 
     # One corner card at a time: this browser is on another clock than UTC, so
     # the time zone card takes the first turn and the banner waits behind it.

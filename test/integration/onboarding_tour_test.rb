@@ -98,7 +98,7 @@ class OnboardingTourTest < ActionDispatch::IntegrationTest
     assert_select "turbo-stream template #tour[data-controller=tour]", 1
     assert_select "turbo-stream template .tour-card[data-tour-target=welcome][hidden]", 1
     assert_select "turbo-stream template .tour-note[data-controller=fade-out]",
-                  text: /No problem\. The tour is in Profile if you ever want it\./
+                  text: /The tour will be waiting in Profile whenever you want it\./
   end
 
   test "leaving it any other way says nothing" do

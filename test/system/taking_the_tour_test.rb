@@ -803,7 +803,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
     find(".tour-step__close").click
     click_on "Leave the tour"
 
-    assert_selector ".tour-note", text: "No problem. The tour is in Profile if you ever want it."
+    assert_selector ".tour-note", text: "The tour will be waiting in Profile whenever you want it."
     assert_no_selector ".tour-frame", visible: true
     assert_no_selector ".tour-step", visible: true
     assert_not @user.reload.tour_finished_at.nil?
