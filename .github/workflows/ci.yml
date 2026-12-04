@@ -84,6 +84,16 @@ jobs:
         with:
           ruby-version: .ruby-version
           bundler-cache: true
+      # Capybara 3.40.0 (still the newest release) resets a browser with
+      # `Storage.clearDataForOrigin` and `origin: '*'`, which Chrome 158 rejects, so
+      # on 158 every system test errors in teardown. Use Chrome 157 until a Capybara
+      # release fixes it, then delete this step. Selenium Manager, which ships in
+      # the selenium-webdriver gem, fetches it; SE_BROWSER_PATH makes the tests use it.
+      - name: Fetch Chrome 157 for the system tests
+        run: |
+          path=$(bundle exec ruby -rselenium-webdriver -e 'puts Selenium::WebDriver::SeleniumManager.binary_paths("--browser", "chrome", "--browser-version", "157")["browser_path"]')
+          test -x "$path"
+          echo "SE_BROWSER_PATH=$path" >> "$GITHUB_ENV"
       - name: Run system tests
         run: bin/rails db:test:prepare test:system
       - name: Keep screenshots from failed system tests
