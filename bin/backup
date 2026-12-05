@@ -46,12 +46,19 @@ if [ -n "${BACKUP_PUBKEY:-}" ]; then
     echo "age is not installed, and BACKUP_PUBKEY is set. Refusing to write a plaintext backup." >&2
     exit 1
   fi
-  # A half-written .age file is worse than no file: it looks like a backup.
-  if ! tar -C "$work" -cf - . | age -r "$BACKUP_PUBKEY" > "${archive}.age"; then
-    rm -f "${archive}.age"
+  # A half-written .age file is worse than no file: it looks like a backup. So
+  # the archive is written under a name no listing or restore looks for, and
+  # moved into place only once it is whole. Writing to the final name and
+  # deleting it on failure also deleted a good archive made earlier the same
+  # day, which is the one thing a failing backup must not do.
+  partial="${destination}/.diaberry-${stamp}.partial"
+  trap 'rm -rf "$work" "$partial"' EXIT
+  if ! tar -C "$work" -cf - . | age -r "$BACKUP_PUBKEY" > "$partial"; then
+    rm -f "$partial"
     echo "Encryption failed. No archive was written." >&2
     exit 1
   fi
+  mv -f "$partial" "${archive}.age"
   written="${archive}.age"
 elif [ "${BACKUP_ALLOW_PLAINTEXT:-}" = "1" ]; then
   echo "BACKUP_ALLOW_PLAINTEXT=1: writing an UNENCRYPTED backup of health data." >&2
