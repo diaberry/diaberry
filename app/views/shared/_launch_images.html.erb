@@ -1,0 +1,9 @@
+<%# What an iPhone draws while a home-screen Diaberry is opening (SPEC §7.4).
+    iOS reads no colour or icon from the manifest for this, as Android does: it
+    looks for the link whose media query is its own screen, to the pixel, and
+    with none it shows a blank screen for as long as the server takes to answer.
+    One link per screen size, written from `LaunchScreens`, which also draws the
+    pictures. A browser that is not an iPhone fetches none of them. %>
+<% LaunchScreens.screens.each do |screen| %>
+<%= tag.link rel: "apple-touch-startup-image", href: asset_path(screen.file), media: screen.media %>
+<% end %>

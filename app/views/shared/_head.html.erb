@@ -35,6 +35,7 @@
     Plain apple-touch-icon, not -precomposed: precomposed opts out of the very
     effects this is here to get. %>
 <link rel="apple-touch-icon" sizes="180x180" href="<%= asset_path("apple-touch-icon.png") %>">
+<%= render "shared/launch_images" %>
 
 <%# tokens.css first: it defines every variable app.css leans on. It is the
     seven token files concatenated by `bin/rails tokens:bundle`, because seven
