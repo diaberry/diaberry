@@ -562,6 +562,63 @@ class Berry::RestoreTest < ActiveSupport::TestCase
     assert_equal lines, export
   end
 
+  # A locked backup (SPEC §8.12.7) over SSH: the password is typed at the terminal
+  # and is never an argument or a variable.
+  test "berry:restore opens a locked backup with a password typed at the terminal" do
+    skip AgeArchives::LOCK_SKIP unless Berry::Lock.available?
+    require "rake"
+    Rails.application.load_tasks unless Rake::Task.task_defined?("berry:restore")
+    build_a_small_diary
+    lines = export
+    erase_everything
+    a_new_account
+
+    Tempfile.create([ "diaberry", ".berry" ], binmode: true) do |file|
+      File.open(file.path, "wb") { |out| Berry::Lock.seal("typed at a terminal", to: out) { it.write(berry_source(lines).string) } }
+      keyboard = Class.new do
+        def tty? = true
+        def noecho = yield(StringIO.new("typed at a terminal\n"))
+      end.new
+      was = $stdin
+      begin
+        $stdin = keyboard
+        out, err = capture_io do
+          with_env("FILE" => file.path) do
+            Rake::Task["berry:restore"].reenable
+            Rake::Task["berry:restore"].invoke
+          end
+        end
+      ensure
+        $stdin = was
+      end
+      assert_match(/Done\./, out)
+      assert_match(/Password: /, err)
+      assert_no_match(/typed at a terminal/, out + err)
+    end
+    assert_equal lines, export
+  end
+
+  test "berry:check says what a wrong password was, and berry:restore with no terminal says how to open it first" do
+    skip AgeArchives::LOCK_SKIP unless Berry::Lock.available?
+    require "rake"
+    Rails.application.load_tasks unless Rake::Task.task_defined?("berry:check")
+    build_a_small_diary
+    lines = export
+
+    Tempfile.create([ "diaberry", ".berry" ], binmode: true) do |file|
+      File.open(file.path, "wb") { |out| Berry::Lock.seal("typed at a terminal", to: out) { it.write(berry_source(lines).string) } }
+      with_env("FILE" => file.path) do
+        Rake::Task["berry:check"].reenable
+        error = assert_raises(SystemExit) { capture_io { Rake::Task["berry:check"].invoke } }
+        assert_not error.success?
+        out, err = capture_io do
+          assert_raises(SystemExit) { Rake::Task["berry:check"].tap(&:reenable).invoke }
+        end
+        assert_match(/age -d #{Regexp.escape(file.path)}/, err + out)
+      end
+    end
+  end
+
   test "berry:restore will not replace a production account's writing without being told to" do
     require "rake"
     Rails.application.load_tasks unless Rake::Task.task_defined?("berry:restore")

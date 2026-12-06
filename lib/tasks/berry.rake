@@ -1,3 +1,24 @@
+# A backup that is locked (SPEC §8.12.7) is opened with a password typed at the
+# terminal, which does not show it. There is no way to put it in a variable or an
+# argument, on purpose: those are readable by every other process of the same
+# user. Without a terminal, `age -d FILE > plain.berry` opens it first. Yields the
+# path of a file that is not locked, or the plain copy of one that was, which
+# is deleted when the block is over.
+with_berry = lambda do |path, &block|
+  next block.call(path) unless Berry::Lock.locked?(path)
+
+  unless $stdin.tty?
+    abort "That backup is locked, and there is no terminal to ask for its password. " \
+          "Open it with age first: age -d #{path} > plain.berry"
+  end
+
+  require "io/console"
+  $stderr.print "Password: "
+  password = $stdin.noecho(&:gets).to_s.chomp
+  $stderr.puts
+  Berry::Lock.unlock(path, password: password) { |plain| block.call(plain) }
+end
+
 namespace :berry do
   desc "Read a .berry file and say what is in it, or why it cannot be taken in. Writes nothing: bin/rails berry:check FILE=path"
   task check: :environment do
@@ -5,7 +26,7 @@ namespace :berry do
     abort "No such file: #{path}" unless File.file?(path)
 
     begin
-      summary = Berry::Check.call(path)
+      summary = with_berry.call(path) { |file| Berry::Check.call(file) }
     rescue Berry::Refused => refused
       abort "Refused (#{refused.where}): #{refused.message}"
     end
@@ -32,7 +53,7 @@ namespace :berry do
     end
 
     begin
-      result = Berry::Restore.new(path, user: user, observer: observer).run
+      result = with_berry.call(path) { |file| Berry::Restore.new(file, user: user, observer: observer).run }
     rescue Berry::Refused => refused
       abort "Refused (#{refused.where}): #{refused.message}"
     rescue Berry::Restore::Failed => failed
