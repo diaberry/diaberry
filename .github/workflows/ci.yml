@@ -65,6 +65,18 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install packages
         run: sudo apt-get update --yes && sudo apt-get install --yes build-essential git libyaml-dev pkg-config libvips
+      # The backup tests run the real bin/backup and bin/restore with a real age,
+      # and Ubuntu's own cannot make a post-quantum key. This is the age the image
+      # ships (SPEC §13.3), read from the Dockerfile's own pins and checked against
+      # its checksum, so the tests and the image cannot be on different versions.
+      - name: Install the age that the image ships
+        run: |
+          version=$(sed -n 's/^ARG AGE_VERSION=//p' Dockerfile)
+          sha256=$(sed -n 's/^ARG AGE_SHA256_AMD64=//p' Dockerfile)
+          curl -fsSL --retry 3 -o /tmp/age.tar.gz "https://github.com/FiloSottile/age/releases/download/v${version}/age-v${version}-linux-amd64.tar.gz"
+          echo "${sha256}  /tmp/age.tar.gz" | sha256sum -c -
+          sudo tar -xzf /tmp/age.tar.gz -C /usr/local/bin --strip-components=1 age/age age/age-keygen
+          age --version
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: .ruby-version
