@@ -1064,8 +1064,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
   test "the .berry carries no shares: they are credentials, not the record" do
     Share.mint!(name: "Mum", kind: "person")
 
-    post berry_export_path, params: { credential: passkey_proof }
-    text = berry_text(response.body)
+    text = berry_text(berry_download)
 
     assert_not_includes text, "shares"
     assert_no_match(/Mum/, text)
@@ -1088,12 +1087,11 @@ class ProfileTest < ActionDispatch::IntegrationTest
         device: "Trio", source_uid: "ds-1" }
     ])
 
-    post berry_export_path, params: { credential: passkey_proof }
+    body = berry_download
 
-    assert_response :success
     assert_equal "application/octet-stream", response.media_type
-    text = berry_text(response.body)
-    lines = berry_lines(response.body)
+    text = berry_text(body)
+    lines = berry_lines(body)
 
     assert_equal "Mia Molvik", berry_records("profile", lines).sole["name"]
     readings = berry_records("reading", lines)

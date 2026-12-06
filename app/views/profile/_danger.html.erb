@@ -11,7 +11,7 @@
 
     <%# A refusal comes back with the dialog open and the sentence in it: the
         typed word was wrong, or the passkey was not one of ours (SPEC §8.8 item 9). %>
-    <dialog class="dialog" data-dialog-target="panel" data-action="click->dialog#backdrop"<%= " open" if flash[:danger_error].present? %>>
+    <dialog class="dialog" data-dialog-target="panel" data-action="click->dialog#backdrop"<%= " open" if flash[:danger_error].present? || (flash[:lock_error].present? && flash[:lock_from] == "danger") %>>
       <div class="dialog__wrap">
         <div class="dialog__panel" tabindex="-1" autofocus>
           <div class="dialog__head">
@@ -32,10 +32,7 @@
                 the server comes back to this dialog through `from` (SPEC §8.8 item 9). %>
             <div class="stack stack-2">
               <span class="meta">Want a backup of your Diaberry data (just in case)?</span>
-              <div class="row row-wrap">
-                <%= render "profile/download", label: "a full backup",
-                      path: berry_export_path(from: "danger"), error: false %>
-              </div>
+              <%= render "profile/backup_download", scope: "danger", path: berry_export_path(from: "danger") %>
             </div>
 
             <%# The word says you meant it; the passkey says it is you (SPEC §6.1). %>

@@ -4,6 +4,7 @@ require "rails/test_help"
 require "webmock/minitest"
 require "webauthn/fake_client"
 require "zip"
+require_relative "support/age_archives"
 
 # The ceremonies ask for user verification and the server checks it (SPEC §6.1),
 # so the fake authenticator is one that verifies, as every real one that answers
@@ -317,13 +318,36 @@ module ActionDispatch
       files
     end
 
-    # The .berry download (SPEC §8.12). Posts it with a fresh passkey proof and
-    # returns its lines parsed, read with Zlib and JSON alone: a test judges
-    # the file the way `gunzip -c` would show it, not through the writer.
-    def berry_export
-      post berry_export_path, params: { credential: passkey_proof }
-      berry_lines(response.body)
+    # What a person types to lock a backup (SPEC §8.12.7).
+    BERRY_PASSWORD = "a sensible password for the tests".freeze
+
+    def lock_params(password = BERRY_PASSWORD) = { lock: { password: password, password_confirmation: password } }
+
+    # The .berry download (SPEC §8.12, §8.12.7). Posts it with a fresh passkey proof
+    # and the password it is locked with, and returns the file as it is once it is
+    # opened: the gzip a .berry always was. It needs the real age, which opens what
+    # age made, and skips where there is none. The response is left in place for the
+    # assertions on its headers.
+    def berry_download(password: BERRY_PASSWORD, **path_params)
+      skip AgeArchives::LOCK_SKIP unless Berry::Lock.available?
+
+      post berry_export_path(**path_params), params: { credential: passkey_proof }.merge(lock_params(password))
+      assert_response :success
+      open_locked_berry(response.body, password)
     end
+
+    # What age made, opened with the one age anyone has.
+    def open_locked_berry(body, password = BERRY_PASSWORD)
+      Tempfile.create("downloaded", binmode: true) do |file|
+        file.write(body)
+        file.flush
+        Berry::Lock.unlock(file.path, password: password, &:read)
+      end
+    end
+
+    # The whole of it, parsed, read with Zlib and JSON alone: a test judges the
+    # file the way `age -d` and `gunzip -c` would show it, not through the writer.
+    def berry_export = berry_lines(berry_download)
 
     # The records of one type, in the order the file has them.
     def berry_records(type, lines = berry_export) = lines.select { it["t"] == type }

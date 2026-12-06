@@ -7,6 +7,9 @@ class ExportController < ApplicationController
   # The archive is the one thing here that can be carried off, so it is asked
   # for with the device in your hand (SPEC §6.1).
   before_action :require_fresh_passkey
+  # After the passkey, which is the door: a request that cannot prove who it is
+  # learns nothing about what a password has to be.
+  before_action :require_a_good_lock, only: :berry
 
   SPANS = { "14" => "2 weeks", "30" => "1 month", "90" => "3 months",
             "180" => "6 months", "365" => "12 months", "all" => "Everything" }.freeze
@@ -33,14 +36,15 @@ class ExportController < ApplicationController
   end
 
   # Everything a person wrote, set or logged, as one file a new Diaberry can
-  # take in (SPEC §8.12). It ignores the span chips: reports redraw from the
-  # readings, so a short span would bring them back hollow.
+  # take in (SPEC §8.12), **locked with the password it was asked for** (§8.12.7):
+  # the .berry is written into age, and age's output is what is sent. It ignores
+  # the span chips: reports redraw from the readings, so a short span would bring
+  # them back hollow.
   #
-  # The body is already gzip, so it is sent as a plain binary download and
-  # never with a Content-Encoding: that header would make the browser undo the
-  # only layer and save readable text under a .berry name. no-transform is what
-  # keeps Rack::Deflater from adding a second layer, and it rides in `extras`
-  # with no-store for the reason `zip_stream` gives.
+  # The body is a standard age file, so it is sent as a plain binary download and
+  # never with a Content-Encoding. no-transform is what keeps Rack::Deflater from
+  # compressing what is already random, and it rides in `extras` with no-store for
+  # the reason `zip_stream` gives.
   def berry
     response.content_type = Berry::MEDIA_TYPE
     response.headers["Content-Disposition"] =
@@ -51,30 +55,61 @@ class ExportController < ApplicationController
 
     # An Enumerator body: Rack pulls one chunk at a time, so memory stays flat
     # whether this is a fortnight or five years. ActionController::Live would
-    # run the action in its own thread, which this does not need.
+    # run the action in its own thread, which this does not need. The password
+    # is held by this block until age has it, which is when the body is first
+    # asked for, and by nothing else: not the session, not the flash, not a log
+    # (`password` is a filtered parameter).
     user = Current.user
+    password = lock_params[:password]
     self.response_body = Enumerator.new do |chunks|
-      Berry::Writer.new(user: user, io: Berry::Sink.new(chunks)).write
+      Berry::Lock.seal(password, to: Berry::Sink.new(chunks)) do |sealed|
+        Berry::Writer.new(user: user, io: sealed).write
+      end
     end
   end
 
   private
+
+  # The two boxes of the card (`profile/_backup_download`). Only what is asked
+  # for, and only as text.
+  def lock_params
+    given = params[:lock]
+    given.respond_to?(:permit) ? given.permit(:password, :password_confirmation) : {}
+  end
+
+  # The browser has already said the same: this is for a request that did not
+  # go through the card. Nothing is downloaded, and the card comes back drawn
+  # open with the sentence in it. No password goes into the flash or anywhere
+  # else on the way back; there is a new suggestion, and nothing was used.
+  def require_a_good_lock
+    problem = Berry::Password.problem(lock_params[:password], lock_params[:password_confirmation])
+    return refuse_lock(Berry::Password.message(problem)) if problem
+
+    refuse_lock(I18n.t("berry.lock.unavailable")) unless Berry::Lock.available?
+  end
+
+  def refuse_lock(message)
+    if params[:from] == "danger"
+      redirect_to profile_path(anchor: "danger"), flash: { lock_error: message, lock_from: "danger" }
+    else
+      redirect_to profile_path(span: span, anchor: "export"), flash: { lock_error: message, lock_from: "export" }
+    end
+  end
 
   # The buttons are far down a long page, and a sentence at the top would be a
   # scroll away from the thing that was pressed. Back to the section, on the
   # span that was picked, with the sentence under the buttons: a section-scoped
   # flash, the way the source panel speaks in its own place (SPEC §8.8).
   #
-  # The copy offered in the delete dialog says `from=danger`, and its refusal goes
-  # back to that dialog, open, with the sentence in its one error line
-  # (SPEC §8.8 item 9): sending someone out of a dialog they are leaving their
-  # data in would lose the dialog.
+  # **The full backup says it inside its own card**, which comes back open
+  # (`refuse_lock`): that is where the person is, and where the second try is.
+  # So does a refusal from the delete dialog's copy, which goes back to that
+  # dialog, open (SPEC §8.8 item 9): sending someone out of a dialog they are
+  # leaving their data in would lose the dialog.
   def refuse_without_passkey
-    if params[:from] == "danger"
-      redirect_to profile_path(anchor: "danger"), flash: { danger_error: passkey_refusal }
-    else
-      redirect_to profile_path(span: span, anchor: "export"), flash: { export_error: passkey_refusal }
-    end
+    return refuse_lock(passkey_refusal) if action_name == "berry"
+
+    redirect_to profile_path(span: span, anchor: "export"), flash: { export_error: passkey_refusal }
   end
 
   # The same streaming, for a zip: zip_kit hands the block a Streamer and sends

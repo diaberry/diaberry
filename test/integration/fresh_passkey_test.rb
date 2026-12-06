@@ -40,19 +40,23 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
     assert_match(/needs your passkey/, flash[:export_error])
     assert_nil flash[:alert], "not in the page's flash at the top"
 
+    # The full backup says it in its own card, which is where its password is.
     post berry_export_path(span: "all")
     assert_redirected_to profile_path(span: "all", anchor: "export")
-    assert_match(/needs your passkey/, flash[:export_error])
+    assert_match(/needs your passkey/, flash[:lock_error])
+    assert_equal "export", flash[:lock_from]
   end
 
-  # One sentence under the row both downloads sit in, whichever was pressed.
-  test "a refused full backup is said under the same buttons, on the chip that was picked" do
+  # The card comes back open with the sentence in it, because that is where the
+  # person is and where the next try is made, on the chip that was picked.
+  test "a refused full backup is said inside its card, which comes back open, on the chip that was picked" do
     post berry_export_path(span: "30"), params: { credential: stranger_assertion }
     assert_redirected_to profile_path(span: "30", anchor: "export")
     follow_redirect!
 
-    assert_select ".export__downloads + .field-error[role=alert]",
+    assert_select "#lock-export:not([hidden]) .field-error[role=alert]:not([hidden])",
                   text: "That passkey is not registered here. Use the one you signed in with."
+    assert_select ".export__downloads + .field-error", count: 0
     assert_select ".chip[aria-pressed=true]", text: "1 month"
   end
 
@@ -97,7 +101,7 @@ class FreshPasskeyTest < ActionDispatch::IntegrationTest
 
     get profile_path
     assert_select "#danger dialog[open]", count: 0
-    assert_select "#danger dialog .field-error[hidden]", count: 1
+    assert_select "#danger dialog form[action=?] .field-error[hidden]", account_path, count: 1
   end
 
   # The copy offered inside the delete dialog must not throw the dialog away

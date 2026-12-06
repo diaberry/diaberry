@@ -30,17 +30,12 @@
     </div>
   </div>
 
-  <div class="row row-wrap export__downloads">
-    <% { "CSV files" => csv_export_path(span: export_span),
-         "a full backup" => berry_export_path(span: export_span) }.each do |label, path| %>
-      <%= render "profile/download", label: label, path: path %>
-    <% end %>
-  </div>
-  <%# The only sentence here, and only when a download was refused: the passkey
-      was not one of this account's. Right under the buttons because the page
-      was sent back to this section, not to the top (SPEC §8.8.6). %>
-  <% if flash[:export_error].present? %>
-    <span class="field-error" role="alert"><%= flash[:export_error] %></span>
-  <% end %>
+  <%# The spreadsheets are a button of their own. The full backup is a button that
+      opens the card where its password is chosen (SPEC §8.12.7), and the one line
+      about the spreadsheets sits between the two, where it is read with them. %>
+  <%= render "profile/backup_download", scope: "export", path: berry_export_path(span: export_span),
+        beside: render("profile/download", label: "CSV files", path: csv_export_path(span: export_span)),
+        note: safe_join([ (tag.span(flash[:export_error], class: "field-error", role: "alert") if flash[:export_error].present?),
+                          tag.span(t("berry.lock.not_locked"), class: "meta") ]) %>
 </div>
 <% end %>

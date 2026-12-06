@@ -708,7 +708,7 @@ en:
       submit: "Lock and download"
       cancel: "Cancel"
       unavailable: "This server cannot lock a backup because age is missing from it. Nothing was downloaded."
-      not_locked: "Not locked, so keep these somewhere safe."
+      not_locked: "The CSV files are not locked."
       problems:
         mismatch: "The two passwords are not the same."
         too_short: "Use at least %{minimum} characters, or keep the suggested password."

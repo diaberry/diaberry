@@ -3294,6 +3294,24 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
   .export__downloads .pill{width:100%;justify-content:center}
 }
 
+/* The card that locks a full backup with a password (SPEC §8.12.7): a title, one
+   sub line, the two boxes and the buttons. It opens under the download's own
+   button, on the same tint the import's receipt panel has. The suggestion is a
+   run of 24 characters in a box that has to hold it on a phone, set in the
+   monospace face the tokens have for what is read off a screen and typed. */
+.lock__card{
+  background:var(--tint-cool);border-radius:var(--radius-card);
+  padding:16px 18px;max-width:34rem;
+}
+.lock__title{font-size:var(--fs-16);color:var(--ink-800);font-weight:var(--fw-medium)}
+.lock__suggestion{display:flex;align-items:center;gap:10px}
+.lock__password{flex:1 1 auto;min-width:0;font-family:var(--font-mono);font-size:var(--fs-16);letter-spacing:.02em}
+.lock__card .input{background:var(--white)}
+@media (max-width:559px){
+  .lock__suggestion{flex-wrap:wrap}
+  .lock__password{flex-basis:100%}
+}
+
 .chip-editor{position:relative;display:inline-flex}
 /* The chips are the height of the Log out pill beside them, not a step smaller,
    on a phone and on a desktop alike. The loop's chip is a span, which takes the

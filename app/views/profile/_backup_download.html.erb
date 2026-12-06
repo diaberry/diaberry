@@ -1,0 +1,85 @@
+<%# Download a full backup, and the password it is locked with before anything
+    leaves (SPEC §8.12.7). The button opens a card, and the card's own button is
+    the one that asks for the passkey. Used by the export section and by the
+    delete dialog's offer of a copy, so `scope` is what keeps the two cards' ids
+    apart on the one page.
+
+    The card is a title, one sub line and buttons, and nothing else: what a lost
+    password means is the sub line, and every other sentence only appears when
+    something is wrong (the one error line, or the server's refusal drawn open).
+    The first box holds the suggestion, in the clear, so it can be copied into a
+    password manager, and is the password unless it is typed over; the second is
+    typed or pasted, which is what proves the one in the first was read. %>
+<%
+  suggestion = Berry::Password.suggest
+  refused = flash[:lock_error].present? && flash[:lock_from] == scope
+  card = "lock-#{scope}"
+%>
+<div class="stack stack-3 lock" data-controller="lock"
+     data-lock-minimum-value="<%= Berry::Password::MINIMUM %>"
+     data-lock-distinct-value="<%= Berry::Password::DISTINCT %>"
+     data-lock-mismatch-value="<%= Berry::Password.message(:mismatch) %>"
+     data-lock-short-value="<%= Berry::Password.message(:too_short) %>"
+     data-lock-plain-value="<%= Berry::Password.message(:too_plain) %>"
+     data-lock-copied-value="<%= t("berry.lock.copied") %>">
+  <div class="row row-wrap export__downloads">
+    <%= local_assigns[:beside] %>
+    <%= button_tag type: "button", class: "pill pill--sm export__download",
+          aria: { expanded: refused, controls: card },
+          data: { lock_target: "toggle", action: "lock#toggle" } do %>
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+        <path d="M8 2.5v8M4.5 7l3.5 3.5L11.5 7M3 13.5h10" stroke="currentColor"
+              stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      Download a full backup
+    <% end %>
+  </div>
+  <%= local_assigns[:note] %>
+
+  <div class="lock__card stack stack-3" id="<%= card %>" data-lock-target="panel"<%= " hidden" unless refused %>>
+    <div class="stack stack-2">
+      <span class="lock__title"><%= t("berry.lock.title") %></span>
+      <span class="meta"><%= t("berry.lock.sub") %></span>
+    </div>
+
+    <%# The same wrapper every download has: a passkey assertion rides with the
+        request (SPEC §6.1), and the form is plain so the browser takes the file. %>
+    <div data-controller="webauthn" class="stack stack-3"
+         data-webauthn-options-url-value="<%= options_session_path %>"
+         data-webauthn-kind-value="get"
+         data-webauthn-download-value="true"
+         data-webauthn-pending-value="Waiting for your device…">
+      <%= form_with url: path, method: :post, class: "stack stack-2",
+            data: { webauthn_target: "form", turbo: false, action: "submit->lock#sent" } do %>
+        <div class="lock__suggestion">
+          <%# Text, so that it can be read and copied; off, so that a browser does not
+              offer a saved password for a site that has none. %>
+          <%= text_field_tag "lock[password]", suggestion, class: "input lock__password",
+                autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: false,
+                aria: { label: t("berry.lock.password") },
+                data: { lock_target: "password" } %>
+          <button type="button" class="pill pill--sm" data-action="lock#copy">
+            <span data-lock-target="copyLabel"><%= t("berry.lock.copy") %></span>
+          </button>
+        </div>
+        <%= password_field_tag "lock[password_confirmation]", nil, class: "input",
+              placeholder: t("berry.lock.confirmation"), autocomplete: "new-password",
+              autocapitalize: "off", autocorrect: "off", spellcheck: false,
+              aria: { label: t("berry.lock.confirmation") },
+              data: { lock_target: "confirmation" } %>
+        <%= hidden_field_tag "credential", nil, id: nil, data: { webauthn_target: "credential" } %>
+      <% end %>
+
+      <div class="row row-wrap">
+        <%= button_tag t("berry.lock.submit"), type: "button", class: "pill pill--primary",
+              data: { webauthn_target: "button", action: "lock#check webauthn#start" } %>
+        <%= button_tag t("berry.lock.cancel"), type: "button", class: "link-button",
+              data: { action: "lock#close" } %>
+      </div>
+
+      <%# One slot for every voice: this card's own check, the browser's "that was
+          cancelled", and the server's refusal when it was sent anyway. %>
+      <p class="field-error" role="alert" data-webauthn-target="error" data-lock-target="error"<%= " hidden" unless refused %>><%= flash[:lock_error] if refused %></p>
+    </div>
+  </div>
+</div>
