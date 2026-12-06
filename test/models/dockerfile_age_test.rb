@@ -62,10 +62,21 @@ class DockerfileAgeTest < ActiveSupport::TestCase
     assert_includes age_stage, "age-keygen -pq"
   end
 
+  # A locked backup (SPEC §8.12.7) is made with `age -e -j batchpass`, which
+  # starts age-plugin-batchpass from PATH. Without the plugin beside age the
+  # download would fail on every install.
+  test "the plugin that reads a passphrase from a pipe is unpacked, proved, and shipped" do
+    assert_includes age_stage, "age/age age/age-keygen age/age-plugin-batchpass"
+    assert_includes age_stage, "age -e -j batchpass"
+    assert_includes age_stage, "age -d -j batchpass"
+    assert_includes DOCKERFILE[/^FROM base$.*/m], "/usr/local/bin/age-plugin-batchpass"
+    assert_includes CI, "age/age age/age-keygen age/age-plugin-batchpass"
+  end
+
   test "only the binaries and the licence reach the final image" do
     final = DOCKERFILE[/^FROM base$.*/m]
 
-    assert_includes final, "COPY --from=age /usr/local/bin/age /usr/local/bin/age-keygen /usr/local/bin/"
+    assert_includes final, "COPY --from=age /usr/local/bin/age /usr/local/bin/age-keygen /usr/local/bin/age-plugin-batchpass /usr/local/bin/"
     assert_includes final, "COPY --from=age /usr/share/doc/age /usr/share/doc/age"
     assert_equal 2, final.scan("--from=age").size
   end

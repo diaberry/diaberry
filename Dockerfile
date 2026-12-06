@@ -45,7 +45,8 @@ ENV HTTP_READ_TIMEOUT="600" \
 # only safe setting is off. Rails still logs every request, filtered.
 ENV LOG_REQUESTS="0"
 
-# age, which bin/backup encrypts with: without it the script cannot encrypt, and
+# age, which bin/backup encrypts with and which locks a downloaded backup with a
+# password (SPEC §8.12.7): without it the script cannot encrypt, and
 # an unencrypted archive of health data is not a backup anyone should be offered
 # (SPEC §6.3, §13.3). It is the project's own release binary at an exact version,
 # checked against a SHA-256 written here before anything is unpacked, and not
@@ -76,12 +77,16 @@ RUN set -eu; \
     esac; \
     curl -fsSL --retry 3 -o /tmp/age.tar.gz "https://github.com/FiloSottile/age/releases/download/v${AGE_VERSION}/age-v${AGE_VERSION}-linux-${arch}.tar.gz"; \
     echo "${sha256}  /tmp/age.tar.gz" | sha256sum -c -; \
-    tar -xzf /tmp/age.tar.gz --no-same-owner -C /usr/local/bin --strip-components=1 age/age age/age-keygen; \
+    tar -xzf /tmp/age.tar.gz --no-same-owner -C /usr/local/bin --strip-components=1 age/age age/age-keygen age/age-plugin-batchpass; \
     mkdir -p /usr/share/doc/age; \
     tar -xzf /tmp/age.tar.gz --no-same-owner -C /usr/share/doc/age --strip-components=1 age/LICENSE; \
     rm /tmp/age.tar.gz; \
     test "$(age --version)" = "v${AGE_VERSION}"; \
-    age-keygen -pq > /dev/null 2>&1
+    age-keygen -pq > /dev/null 2>&1; \
+    printf 'build-proof' > /tmp/passphrase; \
+    echo ok | AGE_PASSPHRASE_WORK_FACTOR=10 AGE_PASSPHRASE_FD=3 age -e -j batchpass 3< /tmp/passphrase \
+      | AGE_PASSPHRASE_FD=3 age -d -j batchpass 3< /tmp/passphrase | grep -qx ok; \
+    rm /tmp/passphrase
 
 # Throw-away build stage to reduce size of final image
 FROM base AS build
@@ -120,8 +125,10 @@ RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
 # Final stage for app image
 FROM base
 
-# age and age-keygen, and the licence that asks to travel with them.
-COPY --from=age /usr/local/bin/age /usr/local/bin/age-keygen /usr/local/bin/
+# age, age-keygen and age-plugin-batchpass, and the licence that asks to travel
+# with them. The plugin is how a locked backup is made and opened without a
+# terminal (SPEC §8.12.7): age's own way to read a passphrase from a pipe.
+COPY --from=age /usr/local/bin/age /usr/local/bin/age-keygen /usr/local/bin/age-plugin-batchpass /usr/local/bin/
 COPY --from=age /usr/share/doc/age /usr/share/doc/age
 
 # Run and own only the runtime files as a non-root user for security

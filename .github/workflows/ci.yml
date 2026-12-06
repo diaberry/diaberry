@@ -75,7 +75,7 @@ jobs:
           sha256=$(sed -n 's/^ARG AGE_SHA256_AMD64=//p' Dockerfile)
           curl -fsSL --retry 3 -o /tmp/age.tar.gz "https://github.com/FiloSottile/age/releases/download/v${version}/age-v${version}-linux-amd64.tar.gz"
           echo "${sha256}  /tmp/age.tar.gz" | sha256sum -c -
-          sudo tar -xzf /tmp/age.tar.gz -C /usr/local/bin --strip-components=1 age/age age/age-keygen
+          sudo tar -xzf /tmp/age.tar.gz -C /usr/local/bin --strip-components=1 age/age age/age-keygen age/age-plugin-batchpass
           age --version
       - uses: ruby/setup-ruby@v1
         with:
