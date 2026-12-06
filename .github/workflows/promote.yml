@@ -4,6 +4,14 @@
 # ran on edge as :<VERSION> and :stable — never a rebuild, so stable is
 # byte for byte what was tested — and publishes the GitHub Release. Bump the VERSION file in the last commit you
 # want shipped; this workflow refuses to ship a version twice.
+#
+# It also refuses an :edge that is not sealed (SPEC §13.5): the digest has to
+# carry a valid signature from the project's key, script/cosign.pub, before a
+# tag is made or main moves. The signature is on the digest, so the retag below
+# carries it to :<VERSION> and :stable, and both are read back afterwards. The
+# first release after sealing is introduced cannot pass this itself, because it
+# was built by the workflows that came before it: docs/guide/maintainers.md
+# ("Sealing releases") says how that one is shipped.
 name: Promote
 
 on:
@@ -18,6 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       IMAGE: ghcr.io/${{ github.repository }}
+      # The signature checker, pinned by digest: the same line as in
+      # script/install, script/update and docker.yml, and a test keeps them equal.
+      COSIGN_IMAGE: ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769
     steps:
       # While main is unprotected (rulesets are not enforced on a free-plan
       # private repo), the default token pushes the fast-forward just fine.
@@ -65,6 +76,30 @@ jobs:
             exit 1
           fi
 
+          # Sealed, or not at all. Before the tag, before main, before the
+          # retag: nothing below happens for an image no install would accept.
+          if ! grep -q "BEGIN PUBLIC KEY" script/cosign.pub 2>/dev/null || grep -q "PRIVATE" script/cosign.pub; then
+            echo "Refusing: script/cosign.pub, the project's public key, is missing from edge HEAD." >&2
+            echo "Releases are sealed. Set the key up as docs/guide/maintainers.md ('Sealing releases') says." >&2
+            exit 1
+          fi
+          COSIGN_PUBLIC_KEY="$(cat script/cosign.pub)"
+          export COSIGN_PUBLIC_KEY
+          test -f "$HOME/.docker/config.json"
+          verify_sealed() { # image reference, by digest or by tag
+            docker run --rm --user "$(id -u):$(id -g)" \
+              -v "$HOME/.docker/config.json:/seal-docker/config.json:ro" -e DOCKER_CONFIG=/seal-docker \
+              -e COSIGN_PUBLIC_KEY \
+              "$COSIGN_IMAGE" verify --key env://COSIGN_PUBLIC_KEY --insecure-ignore-tlog=true "$1" >/dev/null
+          }
+          if ! verify_sealed "$IMAGE@$digest"; then
+            echo "Refusing: :edge ($digest) carries no valid signature from the project's key." >&2
+            echo "The Docker workflow seals every image it builds; if it did not, it failed or has not run" >&2
+            echo "from the workflow files on main yet. Push to edge, let it finish green, then promote." >&2
+            exit 1
+          fi
+          echo ":edge is sealed ($digest)."
+
           # Re-running after a partial failure is fine; shipping the same
           # version from a different commit is not.
           if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
@@ -97,8 +132,23 @@ jobs:
             -t "$IMAGE:stable" \
             "$IMAGE@$digest"
 
+          # A retag is the same digest under new names, and the signature is on
+          # the digest. That is what the line above claims, so check it: both
+          # tags must resolve to the sealed digest and must read back as sealed.
+          for tag in "$version" stable; do
+            got=$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{json .Manifest}}' | jq -r '.digest')
+            if [ "$got" != "$digest" ]; then
+              echo "ALARM: $IMAGE:$tag is at $got, not at the sealed $digest." >&2
+              exit 1
+            fi
+            if ! verify_sealed "$IMAGE:$tag"; then
+              echo "ALARM: $IMAGE:$tag does not read back as sealed." >&2
+              exit 1
+            fi
+          done
+
           echo "Shipped: $IMAGE:$version and :stable now point at $digest," \
-               "main is at $head_sha (v$version)."
+               "main is at $head_sha (v$version), sealed."
 
       # The tag is the release; this is the page for it. Notes are generated
       # from the commits since the previous tag, and the newest ship is what

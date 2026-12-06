@@ -2,6 +2,15 @@
 # own install follows edge, so by the time a digest is promoted to :stable it
 # has already run against real data for days. Versions and :stable are never
 # built here — promote.yml retags the tested digest, byte for byte.
+#
+# Every image is sealed (SPEC §13.5): signed with the project's own key, which
+# is a pair made with cosign, the private half and its password kept as the
+# secrets COSIGN_PRIVATE_KEY and COSIGN_PASSWORD, the public half committed as
+# script/cosign.pub. The image is built by digest, signed, and only then does
+# :edge move to it, so :edge never points at an image the installs would refuse.
+# No keyless signing and no transparency log: both would write this repository's
+# identity into a public record, and this job has no permission to ask for either
+# (there is no `id-token` below, and a test fails if one appears).
 
 name: Docker
 
@@ -24,10 +33,37 @@ jobs:
     permissions:
       contents: read
       packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      # The signature checker, from its own official image, pinned by digest: the
+      # same line as in script/install, script/update and promote.yml, and a test
+      # fails if they drift apart. The same bits sign here and check on every host.
+      COSIGN_IMAGE: ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+
+      # First, before anything is built or pushed: an image that could not be
+      # signed is not published at all, because every install would refuse it.
+      # A red job with the reason in it beats an :edge nobody can install.
+      - name: Refuse to build without the signing key
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=""
+          [ -n "$COSIGN_PRIVATE_KEY" ] || missing="$missing COSIGN_PRIVATE_KEY"
+          [ -n "$COSIGN_PASSWORD" ] || missing="$missing COSIGN_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error title=Releases are sealed, and the signing key is not set up::The repository secret(s)$missing are missing, so this image would be published unsigned and every install would refuse it. Nothing was built. Set the key up as docs/guide/maintainers.md ('Sealing releases') says, then re-run this job."
+            exit 1
+          fi
+          if ! grep -q "BEGIN PUBLIC KEY" script/cosign.pub 2>/dev/null || grep -q "PRIVATE" script/cosign.pub; then
+            echo "::error title=Releases are sealed, and the public key is not committed::script/cosign.pub is missing or is not a public key, so no install could check this image. Nothing was built. Commit the public half of the signing key there as docs/guide/maintainers.md ('Sealing releases') says, then re-run this job."
+            exit 1
+          fi
 
       - uses: docker/setup-qemu-action@v3
 
@@ -41,15 +77,16 @@ jobs:
 
       # provenance is off so the pushed artifact is a plain manifest list —
       # promote.yml reads the revision label out of it to prove :edge was
-      # built from the commit being promoted.
-      - name: Build and push :edge (amd64 + arm64)
+      # built from the commit being promoted. Pushed by digest, with no tag:
+      # the tag moves only after the image has been sealed (below).
+      - name: Build and push by digest (amd64 + arm64)
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: true
           provenance: false
-          tags: ghcr.io/${{ github.repository }}:edge
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           labels: |
             org.opencontainers.image.title=Diaberry
             org.opencontainers.image.licenses=LicenseRef-OSaasy
@@ -57,6 +94,57 @@ jobs:
             org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Sign the manifest list's digest, then read the signature straight back
+      # with the committed public key: a key pair that does not match, the
+      # likeliest mistake in setting this up, fails here and not on a host.
+      # --tlog-upload=false and --use-signing-config=false are what keep this
+      # off Sigstore's public log; cosign 3 refuses the first without the second.
+      - name: Seal the image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          case "$DIGEST" in sha256:*) ;; *) echo "::error::The build reported no image digest to sign."; exit 1 ;; esac
+          test -f "$HOME/.docker/config.json"
+          COSIGN_PUBLIC_KEY="$(cat script/cosign.pub)"
+          export COSIGN_PUBLIC_KEY
+
+          cosign() {
+            docker run --rm --user "$(id -u):$(id -g)" \
+              -v "$HOME/.docker/config.json:/seal-docker/config.json:ro" -e DOCKER_CONFIG=/seal-docker \
+              -e COSIGN_PRIVATE_KEY -e COSIGN_PASSWORD -e COSIGN_PUBLIC_KEY \
+              "$COSIGN_IMAGE" "$@"
+          }
+
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY \
+            --use-signing-config=false --tlog-upload=false "$IMAGE@$DIGEST"
+
+          for _ in 1 2 3; do
+            if cosign verify --key env://COSIGN_PUBLIC_KEY --insecure-ignore-tlog=true "$IMAGE@$DIGEST" >/dev/null; then
+              echo "Sealed: $IMAGE@$DIGEST reads back with script/cosign.pub."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error title=The seal does not read back::The image was signed, but script/cosign.pub does not verify it. The committed public key is probably not the pair of the COSIGN_PRIVATE_KEY secret. :edge was not moved."
+          exit 1
+
+      # Only now does the tag move, to a digest that is sealed.
+      - name: Point :edge at the sealed image
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create -t "$IMAGE:edge" "$IMAGE@$DIGEST"
+          got=$(docker buildx imagetools inspect "$IMAGE:edge" --format '{{json .Manifest}}' | jq -r '.digest')
+          if [ "$got" != "$DIGEST" ]; then
+            echo "::error::$IMAGE:edge is at $got, not at the sealed $DIGEST."
+            exit 1
+          fi
+          echo "$IMAGE:edge is at $DIGEST, sealed."
 
   # The installer, taken at its word: localhost mode, non-interactive,
   # against the :edge that was just pushed. It must say Hooray, serve
@@ -88,6 +176,15 @@ jobs:
           sudo DOCKER_CONFIG="$HOME/.docker" script/install \
             --mode=local --port=3000 --yes --channel=edge | tee install.log
           grep -q "Hooray" install.log
+
+      # The installer, run from this checkout, checked the seal with the key
+      # committed beside it, against the real registry, from the real checker
+      # image. This is the one place the host's path is run end to end.
+      - name: The installer checked the seal
+        run: grep -q "Signature checked" install.log
+
+      - name: The updater says the same, about what is running
+        run: sudo DOCKER_CONFIG="$HOME/.docker" diaberry-update --seal | grep -q "^Sealed"
 
       - name: The app answers, and so does the setup link
         run: |
