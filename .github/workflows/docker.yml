@@ -122,6 +122,16 @@ jobs:
             exit 1
           fi
 
+      # Post-quantum key exchange is on by default in the image's OpenSSL and in
+      # Thruster, and nothing else would notice an older one taking it away
+      # (SPEC §6.2). This does a real TLS 1.3 handshake each way, restricted to
+      # X25519MLKEM768, inside the image that was just built, and insists that the
+      # classical groups still work. It contacts nothing outside the container.
+      # As with the rest of this job, a change to it takes effect only once
+      # Promote has landed it on main (`workflow_run`, SPEC §13.4).
+      - name: The image still offers post-quantum key exchange
+        run: docker exec diaberry bin/check-pq-tls
+
       - name: The updater sees an already-current install
         run: sudo DOCKER_CONFIG="$HOME/.docker" diaberry-update | grep -q "already current"
 
