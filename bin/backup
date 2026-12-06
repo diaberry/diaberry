@@ -9,6 +9,14 @@
 # does NOT contain your boot secret (SECRET_KEY_BASE). Keep that, and the age
 # private key, somewhere that is not the server.
 #
+# The key is one of two kinds, and age takes either in -r without being told
+# which. A new one is post-quantum (age-keygen -pq: a public key of about 1,950
+# characters starting age1pq1, a private key starting AGE-SECRET-KEY-PQ-1), so
+# a copy of an archive stays private against a future quantum computer. An
+# older install holds a classical key (age1, 62 characters), which still works
+# and which age 1.4 and later warns about on stderr every time it is used.
+# `diaberry-backup --new-key` swaps one for the other (SPEC §13.3).
+#
 # Without BACKUP_PUBKEY this refuses to run. A silent plaintext copy of every
 # reading and every note is the one failure mode a backup script must not
 # have, so the escape hatch is deliberate and loud: BACKUP_ALLOW_PLAINTEXT=1.
@@ -71,8 +79,8 @@ BACKUP_PUBKEY is not set.
 Writing the backup anyway would leave a readable copy of every reading, every
 note and your date of birth sitting on the disk. Refusing.
 
-  age-keygen -o ~/diaberry-backup.key    # keep this OFF the server
-  export BACKUP_PUBKEY=age1...           # the public half
+  age-keygen -pq -o ~/diaberry-backup.key   # keep this OFF the server
+  export BACKUP_PUBKEY=age1pq1...           # the public half: the "# public key:" line
 
 If you genuinely want a plaintext archive, set BACKUP_ALLOW_PLAINTEXT=1.
 MSG

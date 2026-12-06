@@ -5,6 +5,10 @@
 #
 # Stop the app first. This replaces the database and the uploaded files, and it
 # will refuse to run if it cannot read the archive.
+#
+# BACKUP_IDENTITY is a file of age private keys, one AGE-SECRET-KEY line each.
+# age tries every key in it, so a file holding both the old (classical) key and
+# a newer post-quantum one opens archives made with either (SPEC §13.3).
 set -euo pipefail
 
 archive="${1:-}"
@@ -26,7 +30,21 @@ case "$archive" in
       echo "Set BACKUP_IDENTITY to the age private key file that matches this archive." >&2
       exit 1
     fi
-    age -d -i "$BACKUP_IDENTITY" "$archive" | tar -C "$work" -xf -
+    if ! age -d -i "$BACKUP_IDENTITY" "$archive" | tar -C "$work" -xf -; then
+      cat >&2 <<'MSG'
+
+That archive could not be opened with the key in BACKUP_IDENTITY.
+
+  - It may have been locked with a different key. If you made a new key with
+    diaberry-backup --new-key, backups made before that still need the OLD one.
+    One key file can hold both: each AGE-SECRET-KEY line on a line of its own.
+  - An archive made with a post-quantum key needs age 1.3 or newer. Check with
+    age --version.
+
+Nothing was changed.
+MSG
+      exit 1
+    fi
     ;;
   *) tar -C "$work" -xf "$archive" ;;
 esac

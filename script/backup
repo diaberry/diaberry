@@ -12,6 +12,17 @@
 # at the end of an interactive install, so a new install is not left
 # waiting for someone to remember.
 #
+# The key is a post-quantum one (age-keygen -pq: ML-KEM-768 with X25519), so a
+# copy of a backup stays private against a future quantum computer. An install
+# made before that holds a classical key, which keeps working; it is never
+# swapped on its own, because the new private key can only be shown to a person
+# at a terminal. `diaberry-backup --new-key` is the person's way to swap it:
+# the same show-once-and-wait flow, and the old key keeps opening the archives
+# it already locked.
+#
+#   diaberry-backup             back up now (and make the first key, if none)
+#   diaberry-backup --new-key   make a post-quantum key to replace a classical one
+#
 #   DIABERRY_FROM_INSTALLER=1   the installer is the caller: shorter heading,
 #                               and no closing advice (the installer says it)
 #   DIABERRY_TTY=<path>         stand in for /dev/tty (tests)
@@ -51,27 +62,85 @@ find_conf
 . "$CONF_DIR/install.conf"
 : "${DIABERRY_ENV_FILE:?install.conf is missing DIABERRY_ENV_FILE}"
 
-pubkey="$(sed -n 's/^BACKUP_PUBKEY=//p' "$DIABERRY_ENV_FILE" | head -1)"
+new_key=false
+swapped=false
+case "$#:${1:-}" in
+  0:) ;;
+  1:--new-key) new_key=true ;;
+  *)
+    echo "Usage: diaberry-backup [--new-key]" >&2
+    exit 2
+    ;;
+esac
 
-if [ -z "$pubkey" ]; then
-  # The private key is printed exactly once, so it must land in front
-  # of a person, never in a timer's journal. Existence of /dev/tty is
-  # not enough (the node is always there); only opening it proves a
-  # terminal is attached. It is opened twice: fd 3 to read the person's
-  # Enter, fd 4 to show them the key. The key goes to fd 4 and nowhere
-  # else, not stdout, which a pipe, tee or a log may be holding.
+# A post-quantum recipient starts age1pq1. A classical one is age1 and 58
+# characters of bech32, which has no "1" in it, so one cannot be mistaken for
+# the other. Anything else (a plugin's recipient, a key someone wrote in by
+# hand) is neither, and is left alone.
+is_post_quantum() { [[ "$1" == age1pq1* ]]; }
+is_classical() { [[ "$1" =~ ^age1[023456789acdefghjklmnpqrstuvwxyz]{58}$ ]]; }
+
+# The env file holds the boot secret as well as the key, so it is never
+# written half-way: a copy is made (with its owner and mode), changed, and moved
+# over it. A first key is only added to the end.
+keep_pubkey() {
+  umask 077
+  if grep -q '^BACKUP_PUBKEY=' "$DIABERRY_ENV_FILE"; then
+    tmp="$(mktemp "${DIABERRY_ENV_FILE}.XXXXXX")" || return 1
+    if cp -p "$DIABERRY_ENV_FILE" "$tmp" &&
+       { grep -v '^BACKUP_PUBKEY=' "$DIABERRY_ENV_FILE" || true; echo "BACKUP_PUBKEY=$1"; } > "$tmp" &&
+       mv -f "$tmp" "$DIABERRY_ENV_FILE"; then
+      return 0
+    fi
+    rm -f "$tmp"
+    return 1
+  fi
+  # A hand-edited file may not end in a newline, and the key would join its last line.
+  if [ -s "$DIABERRY_ENV_FILE" ] && [ -n "$(tail -c1 "$DIABERRY_ENV_FILE")" ]; then
+    echo >> "$DIABERRY_ENV_FILE"
+  fi
+  echo "BACKUP_PUBKEY=$1" >> "$DIABERRY_ENV_FILE"
+}
+
+# Makes a key, shows it, waits for Enter, keeps the public half: a first key
+# when there is none, a replacement under --new-key. The private key is printed
+# exactly once, so it must land in front of a person, never in a timer's
+# journal. Existence of /dev/tty is not enough (the node is always there); only
+# opening it proves a terminal is attached. It is opened twice: fd 3 to read
+# the person's Enter, fd 4 to show them the key. The key goes to fd 4 and
+# nowhere else, not stdout, which a pipe, tee or a log may be holding.
+make_key() {
+  # With a key in the env file this is a swap, and what is shown says the old
+  # key is still needed; without one it is the first key, and says nothing of
+  # the kind. (`--new-key` on an install with no key yet is the first key.)
+  replacing=false
+  if [ -n "$pubkey" ]; then
+    replacing=true
+  fi
+
   if ! { exec 3<"$TTY" && exec 4>>"$TTY"; } 2>/dev/null; then
+    if [ "$new_key" = true ]; then
+      echo "The new key has to be shown to you, so run diaberry-backup --new-key in a terminal." >&2
+      echo "Nothing was changed." >&2
+      exit 1
+    fi
     echo "No backup key yet: run diaberry-backup once by hand to make one."
     exit 0
   fi
 
-  keypair="$(docker exec "$CONTAINER" age-keygen 2>/dev/null || true)"
+  keypair="$(docker exec "$CONTAINER" age-keygen -pq 2>/dev/null || true)"
   private="$(echo "$keypair" | grep '^AGE-SECRET-KEY-' || true)"
   pubkey="$(echo "$keypair" | sed -n 's/^# public key: //p')"
 
   if [ -z "$private" ] || [ -z "$pubkey" ]; then
     echo "Could not generate a backup key inside the container." >&2
-    echo "Is Diaberry running? docker logs $CONTAINER" >&2
+    echo "Is Diaberry running, and up to date? docker logs $CONTAINER" >&2
+    echo "A post-quantum key needs the age that comes with a recent update: diaberry-update" >&2
+    exit 1
+  fi
+  if ! is_post_quantum "$pubkey"; then
+    echo "The container made a key that is not a post-quantum one, so it was not used." >&2
+    echo "Run diaberry-update to get the newer age, then try again." >&2
     exit 1
   fi
 
@@ -82,33 +151,71 @@ if [ -z "$pubkey" ]; then
     while IFS= read -r -t 1 _ <&3; do :; done
   fi
 
-  {
-    echo ""
-    if [ -n "${DIABERRY_FROM_INSTALLER:-}" ]; then
-      echo "  One last thing: your backup recovery key."
-    else
-      echo "  Your backup recovery key."
-    fi
-    echo ""
-    echo "  Diaberry backs itself up every night. Each backup is locked, and"
-    echo "  only this key opens it. It is shown once, here, and not stored."
-    echo ""
-    echo "      $private"
-    echo ""
-    echo "  Save it in your password manager, then press Enter."
-  } >&4
+  if [ "$replacing" = true ]; then
+    {
+      echo ""
+      echo "  A new backup recovery key."
+      echo ""
+      echo "  It is the post-quantum kind: a backup locked with it stays private"
+      echo "  even against a future quantum computer. Like the first one, it is"
+      echo "  shown once, here, and not stored."
+      echo ""
+      echo "      $private"
+      echo ""
+      echo "  Your OLD key still opens the backups made until now, so keep it too."
+      echo "  Do not throw it away yet."
+      echo ""
+      echo "  Save the new key in your password manager, then press Enter."
+    } >&4
+  else
+    {
+      echo ""
+      if [ -n "${DIABERRY_FROM_INSTALLER:-}" ]; then
+        echo "  One last thing: your backup recovery key."
+      else
+        echo "  Your backup recovery key."
+      fi
+      echo ""
+      echo "  Diaberry backs itself up every night. Each backup is locked, and"
+      echo "  only this key opens it. It is shown once, here, and not stored."
+      echo ""
+      echo "      $private"
+      echo ""
+      echo "  Save it in your password manager, then press Enter."
+    } >&4
+  fi
 
   # Nothing is kept until the person says the key is saved: a quit here
   # (Ctrl-C, a closed terminal) leaves no half-made state, and the next
   # run makes a fresh key.
   if ! IFS= read -r _ <&3; then
-    echo "No Enter came, so no key was saved. Run diaberry-backup again to make a new one." >&2
+    if [ "$replacing" = true ]; then
+      echo "No Enter came, so nothing was changed. Your old key is still the one in use." >&2
+      echo "Run diaberry-backup --new-key again to make a new one." >&2
+    else
+      echo "No Enter came, so no key was saved. Run diaberry-backup again to make a new one." >&2
+    fi
     exit 1
   fi
 
-  umask 077
-  echo "BACKUP_PUBKEY=$pubkey" >> "$DIABERRY_ENV_FILE"
+  if ! keep_pubkey "$pubkey"; then
+    echo "Could not write the key to $DIABERRY_ENV_FILE." >&2
+    echo "Nothing was changed." >&2
+    exit 1
+  fi
   exec 3<&- 4>&-
+  swapped="$replacing"
+}
+
+pubkey="$(sed -n 's/^BACKUP_PUBKEY=//p' "$DIABERRY_ENV_FILE" | head -1)"
+
+if [ "$new_key" = true ] && is_post_quantum "$pubkey"; then
+  echo "Your backup key is already the post-quantum kind. There is nothing to change."
+  exit 0
+fi
+
+if [ -z "$pubkey" ] || [ "$new_key" = true ]; then
+  make_key
 fi
 
 docker exec -e BACKUP_PUBKEY="$pubkey" "$CONTAINER" bin/backup
@@ -121,4 +228,14 @@ if [ -z "${DIABERRY_FROM_INSTALLER:-}" ]; then
   echo "  backup — rclone, scp and restic all work; the file is"
   echo "  encrypted, so wherever it lands is fine."
   echo ""
+  if [ "$swapped" = true ]; then
+    echo "  From now on every backup is locked with the new key. The ones made"
+    echo "  before are removed as they age out, a week by default. Until they"
+    echo "  are gone, and for any copy you made elsewhere, the old key opens them."
+    echo ""
+  elif is_classical "$pubkey"; then
+    echo "  Your backup key is the older kind. diaberry-backup --new-key makes a"
+    echo "  post-quantum one, which keeps copies of your backups private for longer."
+    echo ""
+  fi
 fi
