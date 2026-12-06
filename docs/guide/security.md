@@ -35,7 +35,12 @@ Someone who gets a copy of a backup sees nothing at all without your recovery ke
 **On the wire.** TLS everywhere, `force_ssl` with HSTS. A Content Security Policy
 of `default-src 'none'` with no external hosts and no `unsafe-inline` anywhere:
 fonts and JavaScript are vendored, and chart geometry lives in SVG attributes so
-that no inline styles are needed.
+that no inline styles are needed. Where the other end can do it, the connection
+also uses the newer "post-quantum" way of agreeing its key, in public mode and
+when Diaberry calls your Nightscout, so that what is recorded today cannot be read
+by a quantum computer later; every release is tested to still do so, and an older
+phone or uploader that cannot is let in the usual way, on purpose, because an
+upload that stops is the worse failure.
 
 **Two more credentials, in Default mode.** The **upload password** your app
 uses is never stored; what is kept is a hash of the two forms an app can send
