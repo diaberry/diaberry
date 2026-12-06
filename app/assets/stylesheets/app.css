@@ -3296,21 +3296,42 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 
 /* The card that locks a full backup with a password (SPEC §8.12.7): a title, one
    sub line, the two boxes and the buttons. It opens under the download's own
-   button, on the same tint the import's receipt panel has. The suggestion is a
-   run of 24 characters in a box that has to hold it on a phone, set in the
-   monospace face the tokens have for what is read off a screen and typed. */
+   button, on the same tint the import's receipt panel has. Its boxes are the
+   setup link's (`connect-field__box--on-tint`, white on the tint, the Copy
+   inside the first), set the height of a field (`.input`) so that the two are
+   one width and one height; the suggestion is 24 characters in the monospace
+   face the tokens have for what is read off a screen and typed. */
 .lock__card{
   background:var(--tint-cool);border-radius:var(--radius-card);
   padding:16px 18px;max-width:34rem;
 }
-.lock__title{font-size:var(--fs-16);color:var(--ink-800);font-weight:var(--fw-medium)}
-.lock__suggestion{display:flex;align-items:center;gap:10px}
-.lock__password{flex:1 1 auto;min-width:0;font-family:var(--font-mono);font-size:var(--fs-16);letter-spacing:.02em}
-.lock__card .input{background:var(--white)}
-@media (max-width:559px){
-  .lock__suggestion{flex-wrap:wrap}
-  .lock__password{flex-basis:100%}
+.lock__title{font-size:var(--fs-15);color:var(--ink-800);font-weight:var(--fw-medium)}
+.lock__field{padding:8px 8px 8px 16px;min-height:50px}
+.lock__input{
+  flex:1;min-width:0;border:none;background:none;padding:0;outline:none;
+  font-family:var(--font-sans);font-size:var(--fs-15);color:var(--ink-800);
 }
+.lock__field--suggestion .lock__input{font-family:var(--font-mono);letter-spacing:.02em}
+/* The ring goes round the box, not round the bare text inside it, and only for
+   the text: the Copy has the pill's own. */
+.lock__input:focus-visible{box-shadow:none}
+.lock__field:has(.lock__input:focus-visible){box-shadow:var(--shadow-focus)}
+/* A phone has no room for 24 characters and a button in one line: the whole
+   password has to be there to be read, so the Copy takes the line under it, inside
+   the same box. */
+@media (max-width:559px){
+  .lock__field--suggestion{flex-wrap:wrap;padding-top:12px}
+  .lock__field--suggestion .lock__input{flex-basis:100%}
+}
+/* In the delete dialog the card is the dialog's whole content while it is open:
+   the dialog is already a card, so no second box inside it, and the boxes are the
+   tint a field is on white. What the dialog was asking goes while the password
+   is chosen, and comes back with Cancel or the download. */
+.dialog .lock__card{background:none;padding:0;max-width:none}
+.dialog .lock__field{background:var(--tint-cool)}
+.dialog__body:has(.lock__card:not([hidden])) > :not(.lock-offer),
+.lock-offer:has(.lock__card:not([hidden])) > .meta,
+.lock-offer:has(.lock__card:not([hidden])) .lock__ask{display:none}
 
 .chip-editor{position:relative;display:inline-flex}
 /* The chips are the height of the Log out pill beside them, not a step smaller,

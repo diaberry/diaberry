@@ -259,8 +259,29 @@ class BerryExportTest < ActionDispatch::IntegrationTest
     assert_select "#lock-export .field-error[hidden]", count: 1, text: ""
     texts = card.xpath(".//text()[normalize-space()]").map { it.text.strip } - [ "" ]
     assert_equal [ "Lock this backup with a password", "If you forget it, nobody can open the file, not even Diaberry.",
-                   "Copy password", "Lock and download", "Cancel" ], texts
+                   "Copy", "Lock and download", "Cancel" ], texts
     assert_select "#lock-export[hidden]", 1, "closed until it is asked for"
+  end
+
+  # The two boxes are the setup link's white box, the Copy inside the first, and
+  # the buttons are a pair of one size: the look is the app's own classes.
+  test "the card's boxes are the setup link's, with the Copy inside the first, and its buttons are a pair" do
+    get profile_path
+
+    assert_select "#lock-export .connect-field__box.connect-field__box--on-tint.lock__field", count: 2
+    assert_select "#lock-export .lock__field--suggestion input[name='lock[password]'] ~ button.pill.pill--sm", text: "Copy"
+    assert_select "#lock-export .lock__field input[name='lock[password_confirmation]']"
+    assert_select "#lock-export .row button.pill.pill--primary.pill--sm", text: "Lock and download"
+    assert_select "#lock-export .row button.pill.pill--sm:not(.pill--primary)", text: "Cancel"
+    assert_select "#lock-export .link-button", count: 0
+    assert_select "#lock-export form .field-error[role=alert]", 1, "the error is under the boxes it is about"
+  end
+
+  test "the delete dialog's offer is one block the card can take over" do
+    get profile_path
+
+    assert_select "#danger dialog .dialog__body > .lock-offer .lock__card#lock-danger"
+    assert_select "#danger dialog .dialog__body > .lock-offer > .meta", text: "Want a backup of your Diaberry data (just in case)?"
   end
 
   test "the card suggests a hundred bits, in the first box, and has a second box to type it into" do

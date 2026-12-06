@@ -30,7 +30,7 @@
                 leaving. It downloads without closing the dialog, and has no error line of
                 its own: a cancelled prompt just gives the button back, and a refusal from
                 the server comes back to this dialog through `from` (SPEC §8.8 item 9). %>
-            <div class="stack stack-2">
+            <div class="stack stack-2 lock-offer">
               <span class="meta">Want a backup of your Diaberry data (just in case)?</span>
               <%= render "profile/backup_download", scope: "danger", path: berry_export_path(from: "danger") %>
             </div>

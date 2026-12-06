@@ -25,6 +25,17 @@ export default class extends Controller {
     copied: String
   }
 
+  // In the delete dialog the card is the dialog's whole content while it is open,
+  // so a dialog shut with the card open would open again as the card and without
+  // its question. The card goes back to closed with the dialog. Only a dialog that
+  // is shut: `dialog` shuts and re-shows one the server drew open, to make it
+  // modal, and its close event arrives after the dialog is open again.
+  connect() {
+    this.dialog = this.element.closest("dialog")
+    this.dialogClosed = () => { if (!this.dialog.open) this.shut() }
+    this.dialog?.addEventListener("close", this.dialogClosed)
+  }
+
   toggle(event) {
     event?.preventDefault()
     this.panelTarget.hidden ? this.open() : this.close()
@@ -38,10 +49,14 @@ export default class extends Controller {
 
   close(event) {
     event?.preventDefault()
+    this.shut()
+    this.toggleTarget.focus({ preventScroll: true })
+  }
+
+  shut() {
     this.reset()
     this.panelTarget.hidden = true
     this.toggleTarget.setAttribute("aria-expanded", "false")
-    this.toggleTarget.focus({ preventScroll: true })
   }
 
   // What is in the first box, whether it is the suggestion or something typed
@@ -108,5 +123,6 @@ export default class extends Controller {
 
   disconnect() {
     clearTimeout(this.timer)
+    this.dialog?.removeEventListener("close", this.dialogClosed)
   }
 }

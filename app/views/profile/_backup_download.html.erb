@@ -2,14 +2,19 @@
     leaves (SPEC §8.12.7). The button opens a card, and the card's own button is
     the one that asks for the passkey. Used by the export section and by the
     delete dialog's offer of a copy, so `scope` is what keeps the two cards' ids
-    apart on the one page.
+    apart on the one page. In the dialog the card takes the whole dialog over
+    while it is open (CSS, `:has`), so there is one thing to look at and one way
+    back: Cancel, or the download itself.
 
     The card is a title, one sub line and buttons, and nothing else: what a lost
     password means is the sub line, and every other sentence only appears when
     something is wrong (the one error line, or the server's refusal drawn open).
     The first box holds the suggestion, in the clear, so it can be copied into a
     password manager, and is the password unless it is typed over; the second is
-    typed or pasted, which is what proves the one in the first was read. %>
+    typed or pasted, which is what proves the one in the first was read. Both are
+    the white box the setup link has on its tinted panel, the Copy inside the
+    first as it is there, so the two are one width and one height. The buttons
+    are one pair of one size, as the time zone card's are. %>
 <%
   suggestion = Berry::Password.suggest
   refused = flash[:lock_error].present? && flash[:lock_from] == scope
@@ -22,7 +27,7 @@
      data-lock-short-value="<%= Berry::Password.message(:too_short) %>"
      data-lock-plain-value="<%= Berry::Password.message(:too_plain) %>"
      data-lock-copied-value="<%= t("berry.lock.copied") %>">
-  <div class="row row-wrap export__downloads">
+  <div class="row row-wrap export__downloads lock__ask">
     <%= local_assigns[:beside] %>
     <%= button_tag type: "button", class: "pill pill--sm export__download",
           aria: { expanded: refused, controls: card },
@@ -51,10 +56,10 @@
          data-webauthn-pending-value="Waiting for your device…">
       <%= form_with url: path, method: :post, class: "stack stack-2",
             data: { webauthn_target: "form", turbo: false, action: "submit->lock#sent" } do %>
-        <div class="lock__suggestion">
-          <%# Text, so that it can be read and copied; off, so that a browser does not
-              offer a saved password for a site that has none. %>
-          <%= text_field_tag "lock[password]", suggestion, class: "input lock__password",
+        <%# Text, so that it can be read and copied; off, so that a browser does not
+            offer a saved password for a site that has none. %>
+        <div class="connect-field__box connect-field__box--on-tint lock__field lock__field--suggestion">
+          <%= text_field_tag "lock[password]", suggestion, class: "lock__input",
                 autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: false,
                 aria: { label: t("berry.lock.password") },
                 data: { lock_target: "password" } %>
@@ -62,24 +67,26 @@
             <span data-lock-target="copyLabel"><%= t("berry.lock.copy") %></span>
           </button>
         </div>
-        <%= password_field_tag "lock[password_confirmation]", nil, class: "input",
-              placeholder: t("berry.lock.confirmation"), autocomplete: "new-password",
-              autocapitalize: "off", autocorrect: "off", spellcheck: false,
-              aria: { label: t("berry.lock.confirmation") },
-              data: { lock_target: "confirmation" } %>
+        <div class="connect-field__box connect-field__box--on-tint lock__field">
+          <%= password_field_tag "lock[password_confirmation]", nil, class: "lock__input",
+                placeholder: t("berry.lock.confirmation"), autocomplete: "new-password",
+                autocapitalize: "off", autocorrect: "off", spellcheck: false,
+                aria: { label: t("berry.lock.confirmation") },
+                data: { lock_target: "confirmation" } %>
+        </div>
+        <%# One slot for every voice, under the boxes it is about, as the tag field's
+            and the share composer's are: this card's own check, the browser's "that
+            was cancelled", and the server's refusal when it was sent anyway. %>
+        <span class="field-error" role="alert" data-webauthn-target="error" data-lock-target="error"<%= " hidden" unless refused %>><%= flash[:lock_error] if refused %></span>
         <%= hidden_field_tag "credential", nil, id: nil, data: { webauthn_target: "credential" } %>
       <% end %>
 
       <div class="row row-wrap">
-        <%= button_tag t("berry.lock.submit"), type: "button", class: "pill pill--primary",
+        <%= button_tag t("berry.lock.submit"), type: "button", class: "pill pill--primary pill--sm",
               data: { webauthn_target: "button", action: "lock#check webauthn#start" } %>
-        <%= button_tag t("berry.lock.cancel"), type: "button", class: "link-button",
+        <%= button_tag t("berry.lock.cancel"), type: "button", class: "pill pill--sm",
               data: { action: "lock#close" } %>
       </div>
-
-      <%# One slot for every voice: this card's own check, the browser's "that was
-          cancelled", and the server's refusal when it was sent anyway. %>
-      <p class="field-error" role="alert" data-webauthn-target="error" data-lock-target="error"<%= " hidden" unless refused %>><%= flash[:lock_error] if refused %></p>
     </div>
   </div>
 </div>

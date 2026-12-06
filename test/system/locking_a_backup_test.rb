@@ -63,7 +63,7 @@ class LockingABackupTest < ApplicationSystemTestCase
         suggestion = find(:css, "input[name='lock[password]']").value
         assert_match(/\A\w{4}(-\w{4}){4}\z/, suggestion, "twenty characters in groups of four, readable aloud")
         assert_equal "", find(:css, "input[name='lock[password_confirmation]']").value
-        assert_button "Copy password"
+        assert_button "Copy"
         assert_button "Lock and download"
         assert_button "Cancel"
       end
@@ -174,5 +174,41 @@ class LockingABackupTest < ApplicationSystemTestCase
     assert_button "Lock and download"
     assert_button "Cancel"
     assert_not page.evaluate_script("document.documentElement.scrollWidth > window.innerWidth"), "the page scrolls sideways"
+    assert_not clipped?(PASSWORD_BOX), "the whole password has to be there to be read"
+  end
+
+  # The first box carries its Copy, and the two boxes are one shape (the setup
+  # link's white box, a field tall): one width, one height, and the two buttons
+  # are one pair of one size, not a pill beside an underlined link.
+  test "the two boxes are one width and one height, and the two buttons are a pair" do
+    visit profile_path
+    open_the_card
+
+    boxes = rects("#lock-export .lock__field")
+    assert_equal 2, boxes.size
+    assert_in_delta boxes[0]["width"], boxes[1]["width"], 1
+    assert_in_delta boxes[0]["height"], boxes[1]["height"], 1
+
+    copy = rects("#lock-export .lock__field--suggestion .pill").first
+    assert_operator copy["right"], :<=, boxes[0]["right"], "the Copy is inside the box, not beside it"
+    assert_not clipped?(PASSWORD_BOX), "the whole password has to be there to be read"
+
+    buttons = rects("#lock-export .row .pill")
+    assert_equal [ "Lock and download", "Cancel" ], all("#lock-export .row .pill").map(&:text)
+    assert_in_delta buttons[0]["height"], buttons[1]["height"], 1
+  end
+
+  def rects(selector)
+    page.evaluate_script(<<~JS)
+      [...document.querySelectorAll(#{selector.to_json})].map((el) => {
+        const box = el.getBoundingClientRect()
+        return { left: box.left, right: box.right, width: box.width, height: box.height }
+      })
+    JS
+  end
+
+  # Whether a field is showing less of its text than it holds.
+  def clipped?(selector)
+    page.evaluate_script("(() => { const el = document.querySelector(#{selector.to_json}); return el.scrollWidth > el.clientWidth })()")
   end
 end

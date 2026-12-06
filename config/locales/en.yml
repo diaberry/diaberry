@@ -703,7 +703,7 @@ en:
       sub: "If you forget it, nobody can open the file, not even Diaberry."
       password: "Password"
       confirmation: "Type it again"
-      copy: "Copy password"
+      copy: "Copy"
       copied: "Copied"
       submit: "Lock and download"
       cancel: "Cancel"

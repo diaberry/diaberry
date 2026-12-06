@@ -548,6 +548,50 @@ class ManagingProfileTest < ApplicationSystemTestCase
     end
   end
 
+  # One thing at a time: while the password card is open it is the dialog's whole
+  # content, with room for the whole password and one Cancel, and Cancel gives the
+  # question back (SPEC §8.8 item 9).
+  test "the password card takes the delete dialog over, and Cancel gives the question back" do
+    skip AgeArchives::LOCK_SKIP unless Berry::Lock.available?
+
+    visit profile_path
+    click_on "Delete your account"
+    assert_selector "dialog[open] .dialog__head span", text: "Delete everything?"
+    assert_field "confirm"
+    assert_button "Delete everything"
+
+    within("dialog[open]") { click_on "Download a full backup" }
+    assert_selector "dialog[open] #lock-danger", visible: :visible
+
+    assert_no_field "confirm"
+    assert_no_button "Delete everything"
+    assert_no_text "Want a backup of your Diaberry data (just in case)?"
+    assert_no_selector "dialog[open] button", text: "Download a full backup"
+    assert_selector "dialog[open] button", text: "Cancel", count: 1
+    suggestion = "dialog[open] #lock-danger input[name='lock[password]']"
+    assert_not page.evaluate_script("(() => { const el = document.querySelector(#{suggestion.to_json}); return el.scrollWidth > el.clientWidth })()"),
+               "the whole password has to be there to be read"
+
+    within("dialog[open]") { click_on "Cancel" }
+    assert_no_selector "dialog[open] #lock-danger", visible: :visible
+    assert_field "confirm"
+    assert_button "Delete everything"
+    assert_text "Want a backup of your Diaberry data (just in case)?"
+    assert_selector "dialog[open] button", text: "Download a full backup"
+    assert_equal "lock-danger", page.evaluate_script("document.activeElement.getAttribute('aria-controls')"),
+                 "the way back puts the focus on the button that opened the card"
+
+    # Shut with the card open, the dialog opens again as the question, not the card.
+    within("dialog[open]") { click_on "Download a full backup" }
+    assert_selector "dialog[open] #lock-danger", visible: :visible
+    find("dialog[open] .dialog__close").click
+    assert_no_selector "dialog[open]"
+    click_on "Delete your account"
+    assert_selector "dialog[open] .dialog__head span", text: "Delete everything?"
+    assert_field "confirm"
+    assert_no_selector "dialog[open] #lock-danger", visible: :visible
+  end
+
   # The passkey is asked for after the word is typed, so a wrong passkey with the
   # right word is the dialog's other refusal, and it is said in the same place.
   test "a wrong passkey in the delete dialog is said inside it, and nothing is deleted" do
@@ -565,6 +609,35 @@ class ManagingProfileTest < ApplicationSystemTestCase
       assert_on_top_of_the_page
       assert_no_selector ".notice--alert"
       assert_equal 1, User.count
+    end
+  end
+
+  # The server's refusal of a backup comes back to the dialog with the card open
+  # and the sentence in it (SPEC §8.8 item 9), and the card stays: it is the
+  # dialog's whole content while it is open, and its line is the thing to read.
+  test "a refused backup from the delete dialog comes back as the open card with its sentence" do
+    skip AgeArchives::LOCK_SKIP unless Berry::Lock.available?
+
+    with_virtual_authenticator do
+      visit profile_path
+      click_on "Add a passkey"
+      assert_selector ".passkey-row", count: 2
+      Passkey.order(:id).last.destroy!
+
+      click_on "Delete your account"
+      within("dialog[open]") { click_on "Download a full backup" }
+      suggestion = find("dialog[open] #lock-danger input[name='lock[password]']").value
+      find("dialog[open] #lock-danger input[name='lock[password_confirmation]']").set(suggestion)
+      within("dialog[open]") { click_on "Lock and download" }
+
+      assert_selector "dialog[open] #lock-danger .field-error", text: "That passkey is not registered here. Use the one you signed in with."
+      assert_no_field "confirm"
+      sleep 0.5
+      assert_selector "dialog[open] #lock-danger .field-error", text: "That passkey is not registered here.", wait: 1
+      assert_equal 1, User.count
+
+      within("dialog[open]") { click_on "Cancel" }
+      assert_field "confirm"
     end
   end
 
