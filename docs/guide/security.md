@@ -42,6 +42,19 @@ by a quantum computer later; every release is tested to still do so, and an olde
 phone or uploader that cannot is let in the usual way, on purpose, because an
 upload that stops is the worse failure.
 
+**Sealed releases.** From the first sealed release on, every image the project
+publishes is signed in its build with a key only the maintainer holds, and the
+installer and the updater check that signature before they run anything new, so
+an image that was swapped in the registry, or a tag moved to something else, is
+refused and your running Diaberry is left alone; until that release the check
+only reports. It uses the project's own key and no public log, so it records
+nothing about you or the maintainer. It shows who
+built an image, not that the code is free of bugs, and the signing key sits in
+the project's GitHub secrets. The checker itself is a small container pulled
+from the same registry (ghcr.io) as the app, pinned to one exact version; that
+is one more thing the *machine* asks the internet for, never the app. More in
+[Updating](operating.md#sealed-releases).
+
 **Two more credentials, in Default mode.** The **upload password** your app
 uses is never stored; what is kept is a hash of the two forms an app can send
 it in, so a stolen database cannot be replayed as a login. Rotating it takes

@@ -38,8 +38,10 @@
 ## Updating
 
 Installs made by the install script update themselves: a daily timer
-pulls the release channel, and on a new version takes a consistent
-pre-update snapshot **first** (no snapshot, no update), then swaps the
+pulls the release channel, checks that the new version carries the
+project's signature ([sealed releases](#sealed-releases)), and on a new
+version takes a consistent pre-update snapshot **first** (no snapshot, no
+update), then swaps the
 container, waits for it to answer, and puts the old version back by
 itself if the new one does not. You do nothing, and Profile → About
 says which channel you are on, when the app last changed and when it was
@@ -65,7 +67,7 @@ found; from then on the timers work. The installer's own jobs now write to
 `~/Library/Logs/diaberry-update.log` and `diaberry-backup.log`, which is where
 to look first.
 
-The five `diaberry-*` commands below are kept current by the same run. They
+The `diaberry-*` commands below are kept current by the same run. They
 live on the machine rather than in the app, and an updater that predates a
 feature cannot report it, so each run takes the helpers out of the container it
 just checked, replacing only the ones already installed and keeping the
@@ -77,6 +79,7 @@ diaberry-update --status      # what happened last, and when it runs
 diaberry-update               # check and apply right now
 diaberry-update --off         # opt out of automatic updates (--on undoes it)
 diaberry-update --rollback    # yesterday's version and data, after a confirm
+diaberry-update --seal        # is what is running carrying the project's signature?
 diaberry-update --channel     # stable (the default) or edge
 ```
 
@@ -87,6 +90,69 @@ run on boot. There is no update button in the app, on purpose.
 Switching channel happens in two steps. `diaberry-update --channel edge` changes
 the setting and the channel Profile → About shows at once; the app itself moves
 to the other image on the next update run, tonight's or `diaberry-update` now.
+
+### Sealed releases
+
+Every Diaberry the project publishes is signed in its build with a key only
+the maintainer holds, and your machine checks that signature **before it runs
+anything new**: the installer before the first start, the updater before it
+takes a snapshot or touches the running container. If the signature is not the
+project's, nothing happens: the Diaberry you have keeps running, untouched, and
+your data is not read, copied or moved. The check needs the internet (it asks
+ghcr.io, where the signature is kept, and pulls a small signature checker from
+there, pinned to one exact version) and uses no account of yours. It records
+nothing about you.
+
+What you may see, and what to do:
+
+- **"Signature checked: this is the project's own build."** All as it should
+  be. Nothing to do.
+- **"Note: the new Diaberry has no valid signature from the project … for now
+  this is only a note and the update goes ahead."** Signing was only just
+  introduced, and until the first signed release the check reports and does not
+  refuse. Nothing to do. Once it refuses, this line is replaced by the next two.
+- **"Not updating: the new Diaberry is not signed by the project, so I can't
+  tell it is the real one."** The image the registry gave the machine has no
+  signature from the project's key. You lose nothing: the current version keeps
+  running and the updater tries again tonight. Most often this is a release
+  that is only half published, and the next night fixes it. If it is still
+  there after a day or two, ask on the issue tracker (Profile → *I need help*
+  has the link) before doing anything else, and **do not switch the check off
+  to get past it**: it is the one thing that says the update came from the
+  project.
+- **"Not updating: I couldn't check the new Diaberry's signature: …"** The
+  check itself could not run, so nothing is known either way, and the update
+  waits. The reason follows the colon. *Docker could not start the signature
+  checker* usually means no connection to ghcr.io or a Docker that needs a
+  sign-in it does not have; *the project's public key is missing* means
+  `cosign.pub` is not beside `install.conf` (`/etc/diaberry` on Linux,
+  `~/.config/diaberry` on a Mac). The updater takes it from the Diaberry that
+  is running here the next time it can, so this mends itself on a normal
+  machine; if it does not, copy the file `script/cosign.pub` from the
+  project's page on GitHub to that place under the name `cosign.pub`. Run
+  `diaberry-update` by hand to watch it and see the reason fresh.
+- **The same refusal at install time ("Not installing …").** Nothing was
+  started. The reasons are the same; run the same command again once the
+  connection is back.
+
+`diaberry-update --seal` asks the same question of what is running right now,
+without updating anything, and exits non-zero when the answer is not "sealed",
+which makes it usable from a script.
+
+**If you built the image yourself** (see
+[Other ways to install](other-installs.md#from-source-forks)), it carries no
+signature of the project's and never will, and you opt out on purpose: run the
+installer with `--allow-unsigned`, or put `DIABERRY_ALLOW_UNSIGNED=1` in
+`install.conf` (the installer writes it for you when you pass the flag). Every
+run then prints, loudly, that it is not checking who built the image. It is a
+decision to take nobody's word for it, so use it only for an image whose
+origin you know. It also applies to a copy someone gave you on a USB stick:
+there is no signature on that either.
+
+**On a Mac with a private image** the check cannot use a login that Docker
+keeps in the Keychain from inside its own checker, so the check of a *private*
+registry image can say it could not check. The project's own image is public
+and is not affected; for a private one of your own, use the opt-out above.
 
 ### Two ways to end up with an install that looks fine and is not
 

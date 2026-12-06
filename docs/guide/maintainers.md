@@ -102,7 +102,11 @@ To ship:
    main, and retags the very digest that ran on edge as `:<VERSION>` and
    `:stable` (a retag, never a rebuild, so stable is byte for byte what
    was tested). It then publishes the GitHub Release for the tag, notes
-   generated from the commits since the last one, marked Latest.
+   generated from the commits since the last one, marked Latest. Once images
+   are sealed it also refuses an `:edge` that does not verify, and reads both
+   new tags back afterwards; the order for switching that on, and the key you
+   make first, are under [Sealing releases](#sealing-releases) — **read it
+   before the first Promote that follows this change**.
 
 One GitHub quirk to know: the image build is triggered *by CI finishing*,
 and GitHub reads the rules for that kind of trigger from the default
@@ -134,6 +138,163 @@ for the token, mint a new one and update the secret.
 The image is also ONCE-compatible (port 80, `/up`, data in the mounted
 storage volume, boots from an injected `SECRET_KEY_BASE`, backup and
 restore hooks), if you already run ONCE.
+
+### Sealing releases
+
+Every image CI builds is signed with a key only you hold, and every install
+checks that signature before it runs anything new (SPEC §13.5). The key is made
+by you, once, and never lives in the repository except its public half. Until
+you have done the steps below, **the Docker workflow fails on purpose, in its
+first step, with a message that says what is missing**: nothing unsigned gets
+published as `:edge` by accident.
+
+What it is, in one breath: [cosign](https://docs.sigstore.dev/) signs the
+image's digest with your key; the signature is stored next to the image in
+ghcr.io; hosts and Promote check it with the public key. It is *key-based and
+leaves no public record*: no keyless (OIDC) signing and no Sigstore
+transparency log, because both would write this repository's identity into a
+log that is public for ever. No workflow has an `id-token` permission, and a
+test fails if one gets it.
+
+#### What you do, once (about ten minutes)
+
+Do this on your own machine, in an empty folder, with Docker running.
+
+1. **Make the key pair.** It asks for a password twice; choose a long one and
+   keep it in your password manager. This uses the same checker image the hosts
+   use, so nothing needs installing (`brew install cosign` and running
+   `cosign generate-key-pair` is the same thing):
+
+   ```sh
+   mkdir sealing-keys && cd sealing-keys
+   docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/keys" -w /keys \
+     ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769 \
+     generate-key-pair
+   ```
+
+   You now have `cosign.key` (the **private** key, encrypted with your
+   password: never commit it, never paste it anywhere but step 2) and
+   `cosign.pub` (the public key, which is meant to be public). The pair is
+   P-256, the only kind `generate-key-pair` makes.
+
+2. **Give GitHub the private half.** Both are repository secrets, set from
+   inside a clone of the repository:
+
+   ```sh
+   gh secret set COSIGN_PRIVATE_KEY < cosign.key
+   gh secret set COSIGN_PASSWORD
+   ```
+
+   The second command asks for the password, so it never touches your shell
+   history. These are the only two secrets signing uses.
+
+3. **Commit the public half, at the path the scripts expect:**
+
+   ```sh
+   cp cosign.pub /path/to/diaberry/script/cosign.pub
+   ```
+
+   Commit it on `dev` like any other change and take it to `edge` the usual
+   way. It ships inside the image, which is how an install later picks up a new
+   key (below).
+
+4. **Put the private key and the password somewhere that is not this
+   machine** (the password manager holds both), then delete the folder:
+   `rm -r sealing-keys`. GitHub keeps the working copy; you keep the one that
+   survives a lost laptop. If both are lost, see *Lost or leaked key* below.
+
+That is all. The next push to `edge` that turns CI green builds the image, signs
+it, reads the signature back with `script/cosign.pub`, and only then moves
+`:edge`. A key that does not match its public half fails there, in the Docker
+workflow, in plain words, and `:edge` stays where it was.
+
+#### The first two releases (read this before the first Promote)
+
+The Docker workflow runs from `main`, not from the branch you pushed (see the
+quirk under *Releasing*), and so does Promote when it is run from `main`. So
+the signing steps only start working once a Promote has put them on `main`.
+That gives a fixed order, and it is why signing cannot be switched on in one
+step without risking every install:
+
+1. **Release one (say 3.6.0) is the last unsigned release.** Do the four steps
+   above, bump `VERSION`, take it through `edge` as usual (CI builds `:edge`
+   with the *old* workflow: it is unsigned), and run **Promote from `main`,
+   the default** (do *not* pick `edge` in the branch box: that would use the
+   new Promote, which correctly refuses an unsigned `:edge`). This puts the new
+   workflows, the new host scripts and the key on `main`. Hosts update to it as
+   usual. Its scripts check the signature and *only report what they find* (the
+   line `SEAL_REQUIRED_DEFAULT=0` at the top of the seal section in
+   `script/update` and `script/install`), so no install refuses an image that was
+   never signed.
+2. **Prove it once, before refusing anything.** Push any small commit to `edge`.
+   The new Docker workflow now runs: watch it go green, then on your own
+   (edge-channel) machine run `diaberry-update` and then
+   `diaberry-update --seal`. It must say *Sealed: the Diaberry running here
+   carries the project's signature.* If you want to see a refusal, put
+   `DIABERRY_REQUIRE_SEAL=1` in `/etc/diaberry/install.conf` (a Mac:
+   `~/.config/diaberry/install.conf`) and update again; take the line out when
+   you are done.
+3. **Release two is the first sealed release, and the one that turns refusal
+   on.** In the same commit as its `VERSION` bump, change `SEAL_REQUIRED_DEFAULT=0`
+   to `1` in **both** `script/update` and `script/install` (a test checks they
+   agree), and take the "From the first sealed release on" and "Until then the check
+   only reports" clauses out of the README's *Security, in short* and out of the
+   *Sealed releases* paragraph of `docs/guide/security.md`, and the "for now this
+   is only a note" bullet out of `docs/guide/operating.md` (*Sealed releases*). Take it through
+   `edge`, and run Promote from `main`: it now verifies `:edge` first and refuses
+   to promote anything that is not sealed. Installs that updated to release one
+   check release two with the checking updater, pass it, and from then on refuse
+   anything unsigned.
+
+The shortcut, if you would rather do one release: make `edge` the default
+branch for the length of one Promote (the same one-time trick as under
+*Releasing*), so the new workflows apply at once, and ship with the flag already
+at `1`. It is shorter and it skips step 2's proof that signing works end to
+end, which is why it is not the recommended order.
+
+#### What to expect from then on
+
+Nothing changes in your routine: push to `edge`, let CI go green, Promote. If a
+secret is missing or the key does not match, the Docker workflow's first step or
+its read-back step says so and `:edge` does not move. If Promote refuses, it
+says whether the digest is unsigned or the tag it just made does not read back
+as the same image.
+
+**Rotating the key.** Installs trust the public key they hold, and only take a
+new one from an image the *old* key had already signed (the updater replaces
+`cosign.pub` after, and only after, a check that passed). So a rotation is a
+*transition release signed with both keys*: make the new pair, commit the new
+`script/cosign.pub`, add a second `cosign sign` step with the old private key
+to the Docker workflow for one release (cosign puts both signatures on the same
+digest, and a host passes if either matches its key), ship it, wait until
+installs have taken it, then drop the old key. This is not automated, because
+it should happen about never.
+
+**Lost or leaked key.** If you lose the private key, nothing already installed
+breaks: images stay valid, and the updater keeps checking with the public key
+it holds, so the *next* signed release is the problem. Make a new pair and
+commit its public half. Installs will refuse the new image, because it is not
+signed with a key they hold; the fix for each is to replace `cosign.pub` beside
+`install.conf` (`/etc/diaberry`, or `~/.config/diaberry` on a Mac) with the new
+public key by hand, taken from the repository's `script/cosign.pub` and not from
+the image, or to install again from scratch with the current installer, which
+does the same. If the key was *leaked*, assume someone can sign as you: do the
+same, tell users plainly, and delete the old secret from GitHub.
+
+**If ghcr.io ever refuses the signature on push**, cosign 3 stores a newer
+bundle format and a registry that does not accept it gives an error at the
+sign step. The fallback cosign documents is `--new-bundle-format=false` on that
+one `cosign sign` call, and on the `verify` calls too if the read-back then
+fails. Nothing else changes. Whether any of that is needed has not been seen on
+ghcr.io: no signed build has been made yet, and the first one is the test.
+
+**What it does not do.** A signature says "the project's CI built and signed
+this", not "this has no bugs", and the key sits in GitHub's secrets, so someone
+who takes over the repository or the CI account can sign as the project. It
+protects the path *between* your CI and a host: a replaced image in the
+registry, a tampered mirror, a retagged `:stable`. P-256 is not
+post-quantum; cosign does not offer ML-DSA keys yet, and when it does the key
+is replaced the way *Rotating the key* describes.
 
 ### Design tokens
 

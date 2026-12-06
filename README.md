@@ -442,6 +442,11 @@ More: [Updating and everyday operation](docs/guide/operating.md).
   signed-in device is listed and can be revoked. Downloading your data, adding
   or removing a passkey, deleting your account and making a new upload password
   ask for your passkey again.
+- **Releases are sealed.** From the first sealed release on, every image is
+  signed in the project's build, and your machine checks the signature before
+  it runs anything new: an update that is not the project's own is refused and
+  your running Diaberry is left alone. Until then the check only reports. (An
+  image you build yourself says so with `--allow-unsigned`.)
 - **Nothing is sent anywhere.** No analytics, no CDNs, no telemetry, no error
   reporting. The only outbound requests Diaberry makes are to the Nightscout
   address you gave it. Two links in Profile → I need help lead out, to the

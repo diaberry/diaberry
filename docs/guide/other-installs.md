@@ -9,8 +9,17 @@ then follows *your* image:
 
 ```sh
 docker build -t you/diaberry:latest .
-sudo script/install --image=you/diaberry:latest
+sudo script/install --image=you/diaberry:latest --allow-unsigned
 ```
+
+**`--allow-unsigned` is needed, on purpose.** The project's own images are
+signed, and the installer and the updater refuse an image that is not signed by
+the project ([sealed releases](operating.md#sealed-releases)). An image you
+built yourself cannot carry that signature, so you say so once. The installer
+records it in `install.conf` as `DIABERRY_ALLOW_UNSIGNED=1`, the updater honours
+it, and each run says out loud that it is not checking who built the image,
+the same way `BACKUP_ALLOW_PLAINTEXT` is loud. Leave it off for anything you
+did not build.
 
 ## Without Docker
 
