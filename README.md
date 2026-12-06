@@ -386,10 +386,12 @@ More: [Sharing](docs/guide/sharing.md).
 - **Backups.** The installer ends by showing you the **recovery key a single
   time** and making the first encrypted backup, so save the key in your password
   manager. It is not stored on the server, and no backup can ever be opened
-  without it. Nightly backups are on from then; a scripted install cannot show a
-  key, so it leaves them off until you run `diaberry-backup` once yourself. If
-  backups are not on, or stop, Profile says so. Copy the archives off the box
-  (rclone, scp or restic) to make them a real backup.
+  without it. The key is post-quantum, so a copy of a backup stays private even
+  against a future quantum computer. Nightly backups are on from then; a
+  scripted install cannot show a key, so it leaves them off until you run
+  `diaberry-backup` once yourself. If backups are not on, or stop, Profile says
+  so. Copy the archives off the box (rclone, scp or restic) to make them a real
+  backup.
 - **Export.** Profile → **Export my data** gives you a zip of spreadsheets, or a
   full backup in one `.berry` file with everything you wrote, set or logged.
 - **Moving house.** A `.berry` takes your whole diary to a new server. Five years

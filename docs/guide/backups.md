@@ -8,7 +8,9 @@ database, the uploaded avatar, and the backups themselves.
 The installer sets up a nightly backup timer, and ends by giving it the
 one thing it cannot make for itself: a key. It generates an encryption
 keypair, shows you the **recovery key a single time**, and waits for you to
-press Enter once you have saved it in your password manager. The key is not
+press Enter once you have saved it in your password manager. The key is a
+post-quantum one, so a copy of a backup that you keep somewhere else stays
+private even against a future quantum computer. The key is not
 stored on the server, and no backup can ever be opened without it. Then it
 makes the first backup, so the install ends with one on disk and not a
 promise of one. From then on the nightly timer takes a consistent SQLite
@@ -30,6 +32,22 @@ for Enter, then makes the first backup. The installer's maintenance menu
 ("Show backup status") offers it too, which is also the way back if you
 pressed Ctrl-C at the key step. Nothing is kept until you press Enter, so a
 quit halfway only means the next run makes a fresh key.
+
+### Moving an older install to a post-quantum key
+
+An install made before post-quantum keys has a classical key. It still works,
+and Diaberry never swaps it on its own, because the new private key has to be
+shown to a person. When you are ready, run this on the server, in a terminal:
+
+```sh
+diaberry-backup --new-key
+```
+
+It shows the new key once, waits for Enter, then makes a backup with it. **Keep
+your old key.** Backups made until now, and any copy you made elsewhere, still
+open only with that one. The ones on the server are removed after a week; a copy
+you made yourself stays locked with the old key for as long as it exists. The
+server needs Diaberry's current version for this (`diaberry-update`).
 
 ### How Diaberry tells you
 
@@ -54,7 +72,9 @@ disk as your diary until you copy it off (below).
 
 **A card at the top of Profile** appears when backups are not on yet
 ("Nightly backups aren't on yet") or have stopped ("Backups have stopped",
-with the date of the last one). **Close** hides it for a week, and then it
+with the date of the last one). While backups work, it also appears once if the
+newest one was locked with a classical key ("Your backups can be made safer for
+the future"), with the command above. **Close** hides it for a week, and then it
 comes back, for as long as backups are not working: closing it is "not
 today", never "never". It is on Profile only, and only for an install the
 installer made, because that is where the `diaberry-backup` command it
@@ -101,7 +121,9 @@ docker cp diaberry:/rails/storage/backups ./diaberry-backups
 ## Restoring
 
 Put the recovery key you saved into a file first: one
-`AGE-SECRET-KEY-…` line, here called `~/diaberry-backup.key`. Then stop
+`AGE-SECRET-KEY-…` line, here called `~/diaberry-backup.key`. If you moved to
+a new key, the file can hold both, one on each line, and the restore tries each:
+backups made before the move open only with the old one. Then stop
 the app, run the restore against the volume, and start it again:
 
 ```sh
@@ -114,6 +136,9 @@ docker run --rm \
   ghcr.io/diaberry/diaberry:stable storage/backups/diaberry-2026-08-21.tar.age
 docker start diaberry
 ```
+
+To open an archive yourself, outside Diaberry, you need age 1.3 or newer: an
+older one cannot read a post-quantum key. The Diaberry image carries one.
 
 The archive does **not** contain your `SECRET_KEY_BASE`. Without that secret
 the restored database is unreadable: your name, date of birth and Nightscout
