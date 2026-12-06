@@ -691,6 +691,36 @@ en:
       damaged: "This backup is damaged or incomplete. Download it again and try once more."
       too_large: "This file is too large to take in."
       invalid: "This backup has something Diaberry cannot use in it (%{record}, line %{line})."
+      locked: "This backup is locked. Type its password to open it."
+      wrong_password: "That is not the password for this backup. Nothing was changed."
+      cannot_unlock: "This file is locked, but not with a password, so Diaberry cannot open it."
+      unavailable: "This server cannot open locked backups because age is missing from it."
+    # A backup is locked with a password before it leaves (SPEC §8.12.7). The
+    # card is a title and one sub line, nothing more; the problems are what the
+    # one error line under it can say, and nothing else is ever said there.
+    lock:
+      title: "Lock this backup with a password"
+      sub: "If you forget it, nobody can open the file, not even Diaberry."
+      password: "Password"
+      confirmation: "Type it again"
+      copy: "Copy password"
+      copied: "Copied"
+      submit: "Lock and download"
+      cancel: "Cancel"
+      unavailable: "This server cannot lock a backup because age is missing from it. Nothing was downloaded."
+      not_locked: "Not locked, so keep these somewhere safe."
+      problems:
+        mismatch: "The two passwords are not the same."
+        too_short: "Use at least %{minimum} characters, or keep the suggested password."
+        too_long: "Use at most %{maximum} characters."
+        too_plain: "That is too easy to guess. Use more different characters."
+        line_break: "A password cannot have a line break in it."
+        encoding: "That password has a character Diaberry cannot read."
+      unlock:
+        title: "This backup is locked"
+        sub: "Type the password you chose when you downloaded it."
+        field: "Password"
+        submit: "Unlock"
     restore:
       failed: "Bringing your history across did not finish. It is safe to try again."
     import:

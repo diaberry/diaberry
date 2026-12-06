@@ -30,6 +30,9 @@ module AgeArchives
 
   def self.post_quantum_capable? = !version.nil? && version >= MINIMUM
 
+  LOCK_SKIP = "needs age #{MINIMUM} or newer with age-plugin-batchpass beside it on PATH (the image ships both; " \
+              "a release tarball from github.com/FiloSottile/age has them)".freeze
+
   SKIP = "needs age #{MINIMUM} or newer on PATH for `age-keygen -pq` (the image ships the one in the " \
          "Dockerfile; on a Mac, `brew install age`)".freeze
 end

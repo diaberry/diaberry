@@ -7,7 +7,7 @@ module Berry
   # error message. `detail` is the name of one of our own columns, from the
   # registry, never the file's own word for anything.
   class Refused < StandardError
-    REASONS = %i[not_a_berry newer damaged too_large invalid].freeze
+    REASONS = %i[not_a_berry newer damaged too_large invalid locked wrong_password cannot_unlock unavailable].freeze
 
     attr_reader :reason, :type, :line, :detail
 
