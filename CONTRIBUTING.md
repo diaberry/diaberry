@@ -14,7 +14,7 @@ Issues are public. Never paste readings, screenshots of your data, or your serve
 
 ## Setting up
 
-You need Ruby 3.4 (see `.ruby-version`; mise or rbenv both work), SQLite, and, for the browser tests, Google Chrome. libvips is needed for the profile photo features; without it a few tests skip.
+You need Ruby 3.4 (see `.ruby-version`; mise or rbenv both work), SQLite, and, for the browser tests, Google Chrome. libvips is needed for the profile photo features; without it a few tests skip. The backup tests that run the real scripts need age 1.3 or newer (`brew install age`; the image ships the version pinned in the `Dockerfile`) and skip, saying so, without it.
 
 ```sh
 bin/setup                                  # installs gems, prepares the database, starts the server

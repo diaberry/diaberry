@@ -76,9 +76,9 @@ RUN set -eu; \
     esac; \
     curl -fsSL --retry 3 -o /tmp/age.tar.gz "https://github.com/FiloSottile/age/releases/download/v${AGE_VERSION}/age-v${AGE_VERSION}-linux-${arch}.tar.gz"; \
     echo "${sha256}  /tmp/age.tar.gz" | sha256sum -c -; \
-    tar -xzf /tmp/age.tar.gz -C /usr/local/bin --strip-components=1 age/age age/age-keygen; \
+    tar -xzf /tmp/age.tar.gz --no-same-owner -C /usr/local/bin --strip-components=1 age/age age/age-keygen; \
     mkdir -p /usr/share/doc/age; \
-    tar -xzf /tmp/age.tar.gz -C /usr/share/doc/age --strip-components=1 age/LICENSE; \
+    tar -xzf /tmp/age.tar.gz --no-same-owner -C /usr/share/doc/age --strip-components=1 age/LICENSE; \
     rm /tmp/age.tar.gz; \
     test "$(age --version)" = "v${AGE_VERSION}"; \
     age-keygen -pq > /dev/null 2>&1
