@@ -54,8 +54,9 @@ The same place says whether the nightly backup is happening: **"Backup made
 last night"**, on a normal night joined to the check as "Backup made last night
 (updates checked last night)", or **"Last backup made on 22 November"** once the
 newest one is more than three days old, or **"No backup yet"** with how to
-start. If backups are not on yet or have stopped, a card at the top of Profile
-says so as well. [Backups](backups.md#how-diaberry-tells-you) has the details.
+start. When the newest backup is locked with a post-quantum key, the first line
+says so: "Backup made last night with post-quantum encryption". If backups are
+not on yet or have stopped, a card at the top of Profile says so as well. [Backups](backups.md#how-diaberry-tells-you) has the details.
 
 On a Mac, one case cannot mend itself. launchd runs the timers with a PATH
 that has no `docker` in it, and the helpers now add the usual places (Homebrew,

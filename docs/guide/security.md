@@ -42,6 +42,33 @@ by a quantum computer later; every release is tested to still do so, and an olde
 phone or uploader that cannot is let in the usual way, on purpose, because an
 upload that stops is the worse failure.
 
+**Post-quantum encryption, where it matters.** Someone could record what travels
+over the internet, or copy a locked file, today, and wait for a quantum computer
+that can open it. That risk is about *encryption*, and two places are covered:
+
+- **The connection.** On a Diaberry with its own public address, and when
+  Diaberry calls your Nightscout, the key is agreed with a hybrid post-quantum
+  method (the new one runs next to the old one, so it is no weaker than the old
+  one alone) whenever both ends can do it. Nothing to switch on. An older phone
+  or uploader that cannot is let in the usual way, on purpose, because an upload
+  that stops is the worse failure.
+- **The nightly backups.** New installs lock them with a post-quantum key. An
+  older install keeps its classical key until you run `diaberry-backup
+  --new-key` ([the backup key](backups.md#the-backup-key)). When the newest
+  backup is locked the new way, Profile → About says so: "Backup made last night
+  with post-quantum encryption".
+
+**What is not post-quantum, and why that is acceptable for now.** Passkeys, the
+HTTPS certificate and the signature on releases are classical, because the
+industry does not offer post-quantum versions of them yet. They are signatures:
+they prove who you are, or who built something, at the moment they are checked.
+A quantum computer built in ten years cannot go back and use them against
+traffic recorded today, the way it could open a stored secret. So the "copy it
+now, open it later" risk is about encryption, which is covered above, and these
+move to post-quantum versions when those exist. Diaberry makes no post-quantum
+claim for the encryption of your fields inside the database, or for the
+password lock on a `.berry` download.
+
 **Sealed releases.** From the first sealed release on, every image the project
 publishes is signed in its build with a key only the maintainer holds, and the
 installer and the updater check that signature before they run anything new, so

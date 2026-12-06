@@ -78,6 +78,11 @@ two places.
   has run too, so both facts share one line. When the check has not run, it
   failed or is old, the update lines stand as they are and **"Backup made last
   night"** follows on a line of its own.
+- **"Backup made last night with post-quantum encryption"** is the same line
+  when the newest archive is locked with a post-quantum key
+  ([The backup key](#the-backup-key)). With a classical key it says nothing about
+  the key, and the card below offers the newer kind. Only a recent backup says
+  it: an old one says when it was made and nothing more.
 - **"Last backup made on 22 November"** means the newest archive is more than
   three days old. The nightly timer has stopped, or the app was paused, or the
   disk is full.
@@ -689,8 +694,8 @@ backups it locked cannot be opened by anyone.
 **New installs get a post-quantum key.** Locks in common use today could one day
 be broken by a large quantum computer, and a locked copy that sits in the cloud
 for years can be saved now and opened then. The newer kind, made with `age-keygen
--pq`, holds up against that, and costs you nothing. An older install has a
-classical key. It still works, and Diaberry never swaps it by itself, because a
+-pq`, holds up against that, and costs you nothing: a backup locked with it has
+post-quantum encryption. An older install has a classical key. It still works, and Diaberry never swaps it by itself, because a
 new private key has to be shown to a person. When you are ready, run this on the
 server, in a terminal:
 
@@ -701,6 +706,8 @@ diaberry-backup --new-key
 It shows the new key once, waits for Enter, then makes a backup with it. The
 server needs Diaberry's current version for this (`diaberry-update`). Profile
 offers it too, in a card, while your newest backup is locked with a classical key.
+Once it has worked, Profile → About says so: "Backup made last night with
+post-quantum encryption".
 
 **Keep your old key.** Backups made until now, and any copy you made elsewhere,
 still open only with that one. The ones on the server are removed after a week;

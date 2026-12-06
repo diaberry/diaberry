@@ -387,7 +387,8 @@ More: [Sharing](docs/guide/sharing.md).
   time** and making the first encrypted backup, so save the key in your password
   manager. It is not stored on the server, and no backup can ever be opened
   without it. The key is post-quantum, so a copy of a backup stays private even
-  against a future quantum computer. Nightly backups are on from then, and the
+  against a future quantum computer (an older install gets one with
+  `diaberry-backup --new-key`). Nightly backups are on from then, and the
   last week of them is kept **on the server**, to take you back to an earlier
   day after a mistake; a scripted install cannot show a key, so it leaves them
   off until you run `diaberry-backup` once yourself. If backups are not on, or
@@ -446,6 +447,14 @@ More: [Updating and everyday operation](docs/guide/operating.md).
   signed-in device is listed and can be revoked. Downloading your data, adding
   or removing a passkey, deleting your account and making a new upload password
   ask for your passkey again.
+- **Post-quantum encryption, where it matters.** When Diaberry has its own public
+  address, connections to it agree their key the post-quantum way wherever your
+  browser or app can, and nightly backups are locked with post-quantum
+  encryption (on new installs, and on older ones after `diaberry-backup
+  --new-key`). Passkeys, the HTTPS certificate and the release seal are not
+  post-quantum yet, because nobody offers that yet, but they only prove who you
+  are at the moment, so they cannot be broken after the fact the way a stored
+  secret can.
 - **Releases are sealed.** From the first sealed release on, every image is
   signed in the project's build, and your machine checks the signature before
   it runs anything new: an update that is not the project's own is refused and
