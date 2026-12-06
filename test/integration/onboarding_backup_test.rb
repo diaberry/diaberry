@@ -391,6 +391,221 @@ class OnboardingBackupTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  # ---- a locked backup (SPEC §8.12.7) ----------------------------------------------
+  #
+  # Locked by the real age, the way the download locks it, so these skip where
+  # there is none. After the password it is the receipt and the path any backup
+  # has, and the account's restore opens the plain copy: the password is spent
+  # on opening and nothing keeps it.
+
+  LOCK = "the password it was locked with".freeze
+
+  def need_age!
+    skip AgeArchives::LOCK_SKIP unless Berry::Lock.available?
+  end
+
+  def locked_backup(lines = @lines, password: LOCK)
+    @uploads ||= []
+    path = Rails.root.join("tmp", "backup-#{SecureRandom.hex(4)}.berry").to_s
+    File.open(path, "wb") { |file| Berry::Lock.seal(password, to: file) { it.write(berry_source(lines).string) } }
+    @uploads << path
+    Rack::Test::UploadedFile.new(path, "application/octet-stream")
+  end
+
+  def unlock(password = LOCK)
+    patch onboarding_path(step: "berry"), params: { action_name: "stay", onboarding: { berry_password: password } }
+  end
+
+  test "a backup that was never locked is taken as it always was" do
+    choose
+
+    assert wizard.berry_staged?
+    assert_not wizard.berry_locked?
+    follow_redirect!
+    assert_select "input[name=?]", "onboarding[berry_password]", 0
+  end
+
+  test "a locked backup asks for its password on the step, and says nothing of what is in it" do
+    need_age!
+    assert_difference -> { ActiveStorage::Blob.count }, 1 do
+      choose(locked_backup)
+    end
+
+    assert_redirected_to onboarding_path(step: "berry")
+    assert wizard.berry_locked?
+    assert_not wizard.berry_staged?
+    assert_nil wizard.name, "none of the wizard's answers are filled in from a file nobody has opened"
+    follow_redirect!
+    assert_select "h1", text: "This backup is locked."
+    assert_select ".onboard__blurb, p", text: "Type the password you chose when you downloaded it."
+    assert_select "input[type=password][name=?]", "onboarding[berry_password]"
+    assert_select "input[type=submit][value=Unlock]"
+    assert_select "input[type=submit][value=?]", "Use this file", 0, "nothing to use until it is opened"
+    assert_select "label.pill", text: /Choose another/
+    assert_no_match(/Mia Molvik/, response.body)
+  end
+
+  test "the right password opens it, and the step is the receipt any backup has" do
+    need_age!
+    choose(locked_backup)
+    locked = wizard.berry_locked_id
+
+    assert_enqueued_with(job: ActiveStorage::PurgeJob) { unlock }
+
+    assert_redirected_to onboarding_path(step: "berry")
+    assert wizard.berry_staged?
+    assert_not wizard.berry_locked?
+    assert_not_equal locked, wizard.berry_signed_id
+    assert_equal "Mia Molvik", wizard.name
+    follow_redirect!
+    assert_select "h1", text: "Your backup is ready."
+    assert_select ".onboard__backup-who", text: "Mia Molvik"
+    assert_select "input[type=submit][value=?]", "Use this file"
+    assert_equal Zlib.gzip("").byteslice(0, 2), wizard.berry_blob.download.byteslice(0, 2), "the plain copy is what is kept"
+  end
+
+  test "a wrong password is said on the step and changes nothing" do
+    need_age!
+    choose(locked_backup)
+    locked = wizard.berry_locked_id
+
+    unlock("not the password it was locked with")
+
+    assert_response :unprocessable_entity
+    assert_select ".notice--alert, .flash", text: "That is not the password for this backup. Nothing was changed."
+    assert wizard.berry_locked?
+    assert_equal locked, wizard.berry_locked_id
+    assert_not wizard.berry_staged?
+    assert_select "input[name=?]", "onboarding[berry_password]"
+
+    unlock
+    assert wizard.berry_staged?, "and the right one still opens it"
+  end
+
+  test "Continue cannot get past a locked backup" do
+    need_age!
+    choose(locked_backup)
+
+    patch onboarding_path(step: "berry")
+
+    assert_response :unprocessable_entity
+    assert_match "Choose your backup file first.", response.body
+  end
+
+  test "a locked backup that opens into something that is not one is refused and let go" do
+    need_age!
+    choose(locked_backup([ { "t" => "something else" } ]))
+
+    unlock
+
+    assert_response :unprocessable_entity
+    assert_match "That is not a Diaberry backup file.", response.body
+    assert_not wizard.berry_locked?
+    assert_not wizard.berry_staged?
+  end
+
+  test "choosing another file replaces a locked one and lets it go" do
+    need_age!
+    choose(locked_backup)
+
+    assert_enqueued_with(job: ActiveStorage::PurgeJob) { choose }
+
+    assert_not wizard.berry_locked?
+    assert wizard.berry_staged?
+    assert_equal "Mia Molvik", wizard.name
+  end
+
+  test "choosing a locked file after an open one lets the open one go, answers and all" do
+    need_age!
+    choose
+    assert_equal "Mia Molvik", wizard.name
+
+    choose(locked_backup)
+
+    assert wizard.berry_locked?
+    assert_not wizard.berry_staged?
+    assert_nil wizard.name
+  end
+
+  test "the big button forgets a locked file too" do
+    need_age!
+    choose(locked_backup)
+
+    assert_enqueued_with(job: ActiveStorage::PurgeJob) { patch onboarding_path(step: "welcome") }
+
+    assert_not wizard.berry_locked?
+  end
+
+  test "a locked file the sweep has taken is forgotten" do
+    need_age!
+    choose(locked_backup)
+    ActiveStorage::Blob.where(id: wizard.berry_locked_blob.id).delete_all
+
+    get onboarding_path(step: "berry")
+
+    assert_not wizard.berry_locked?
+    assert_select "input[type=file]"
+  end
+
+  test "an age that is not there is said when the file is chosen" do
+    need_age!
+    file = locked_backup
+    old = ENV["PATH"]
+    ENV["PATH"] = Dir.tmpdir
+    Berry::Lock.instance_variable_set(:@available, nil)
+
+    choose(file)
+
+    assert_response :unprocessable_entity
+    assert_match "This server cannot open locked backups because age is missing from it.", response.body
+    assert_not wizard.berry_locked?
+  ensure
+    ENV["PATH"] = old
+    Berry::Lock.instance_variable_set(:@available, nil)
+  end
+
+  test "passwords can be tried a few times a minute and then not" do
+    need_age!
+    choose(locked_backup)
+    5.times { unlock("not the password it was locked with") }
+
+    unlock
+
+    assert_response :too_many_requests
+  end
+
+  test "the account is made from a locked backup once it is open, and its restore never needs the password" do
+    need_age!
+    choose(locked_backup)
+    unlock
+    walk_to_the_account
+    assert_enqueued_with(job: BerryRestoreJob) { create_the_account }
+
+    perform_enqueued_jobs
+
+    assert_equal "done", Berry::Restore.progress[:state]
+    assert_equal "Mia Molvik", User.sole_user.name
+    assert_equal 42, GlucoseReading.count
+  end
+
+  test "the password is in no log and in no session" do
+    need_age!
+    choose(locked_backup)
+    captured = StringIO.new
+    listener = ActiveSupport::Logger.new(captured)
+    Rails.logger.broadcast_to(listener)
+    secret = "a-password-nobody-may-read-in-a-log"
+
+    unlock(secret)
+    unlock
+
+    assert_no_match(/#{Regexp.escape(secret)}|#{Regexp.escape(LOCK)}/, captured.string)
+    assert_not_includes session.to_h.to_s, LOCK
+    assert_not_includes session.to_h.to_s, secret
+  ensure
+    Rails.logger.stop_broadcasting_to(listener)
+  end
+
   private
 
   def stub_nightscout

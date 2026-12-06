@@ -5,6 +5,23 @@
     iPhone, so the check is what refuses a wrong file, in words. %>
 <% summary = state.berry %>
 <div class="stack stack-4">
+  <%# A locked backup (SPEC §8.12.7) is a third state of the step: chosen, and
+      not yet opened, so there is nothing to show of it but the one thing to
+      ask for. The title and the line above are the card's own. A wrong
+      password is said in the flash at the top, as a refused file is. %>
+  <% if state.berry_locked? %>
+    <%= form_with url: onboarding_path(step: "berry", action_name: "stay"), method: :patch,
+          class: "stack stack-3" do %>
+      <%= password_field_tag "onboarding[berry_password]", nil, class: "input", autofocus: true,
+            autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: false,
+            placeholder: t("berry.lock.unlock.field"), aria: { label: t("berry.lock.unlock.field") } %>
+      <div class="row row-wrap">
+        <%= submit_tag t("berry.lock.unlock.submit"), class: "pill pill--primary",
+              data: { disable_with: t("berry.lock.unlock.submit") } %>
+      </div>
+    <% end %>
+  <% end %>
+
   <% if summary %>
     <div class="stack stack-2">
       <%# Whose it is, so that the wrong person's file is seen before it is used. %>
@@ -30,8 +47,8 @@
   <%= form_with url: onboarding_path(step: "berry", action_name: "stay"), method: :patch,
         html: { multipart: true }, data: { controller: "auto-submit" } do %>
     <%# The one thing to do here until a file is chosen, and a second thought after. %>
-    <label class="<%= summary ? "pill" : "pill pill--primary" %>">
-      <%= summary ? "Choose another" : "Choose the file" %>
+    <label class="<%= summary || state.berry_locked? ? "pill" : "pill pill--primary" %>">
+      <%= summary || state.berry_locked? ? "Choose another" : "Choose the file" %>
       <%= file_field_tag "onboarding[berry]", class: "visually-hidden",
             data: { action: "change->auto-submit#submit" } %>
     </label>

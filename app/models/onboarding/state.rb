@@ -32,7 +32,7 @@ module Onboarding
       name photo_signed_id dob_day dob_month dob_year dx_day dx_month dx_year
       units clock low_mgdl high_mgdl nightscout_url nightscout_secret nightscout_auth_kind
       nightscout_status nightscout_empty nightscout_timezone timezone webauthn_id
-      home_zone home_city berry_signed_id berry_summary
+      home_zone home_city berry_signed_id berry_summary berry_locked_id
     ].freeze
 
     attr_accessor(*ATTRIBUTES)
@@ -166,10 +166,32 @@ module Onboarding
 
     def berry = (Berry::Summary.from_h(berry_summary) if berry_staged?)
 
+    # A locked backup has been chosen and not yet opened (SPEC §8.12.7): the
+    # file is kept as it came, which nobody can read, and the step asks for its
+    # password. Nothing of what it holds is known, so none of the wizard's
+    # answers are filled in until it is opened.
+    def berry_locked? = berry_locked_id.present?
+
+    def berry_locked_blob
+      return nil if berry_locked_id.blank?
+      ActiveStorage::Blob.find_signed(berry_locked_id)
+    rescue ActiveSupport::MessageVerifier::InvalidSignature
+      nil
+    end
+
+    # A second choice replaces the first, so a locked file chosen lets an earlier
+    # one go, answers and all.
+    def stage_locked_berry(blob)
+      forget_berry!
+      self.berry_locked_id = blob.signed_id
+    end
+
     # The file's answers become this wizard's, so `Completion` makes the account
     # from them unchanged and nothing in the file is asked a second time. Not
     # the app, the mode or the connection (B7).
     def stage_berry(blob, summary)
+      berry_locked_blob&.purge_later
+      self.berry_locked_id = nil
       self.berry_signed_id = blob.signed_id
       self.berry_summary = summary.to_h
       profile = summary.profile
@@ -192,7 +214,8 @@ module Onboarding
     # is left with is what a person who never chose one would have.
     def forget_berry!
       berry_blob&.purge_later
-      self.berry_signed_id = self.berry_summary = nil
+      berry_locked_blob&.purge_later
+      self.berry_signed_id = self.berry_summary = self.berry_locked_id = nil
       self.name = self.dob_year = self.dob_month = self.dob_day = nil
       self.dx_year = self.dx_month = self.dx_day = nil
       self.clock = self.home_zone = self.home_city = nil

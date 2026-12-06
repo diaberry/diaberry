@@ -141,6 +141,7 @@ Rails.application.routes.draw do
   resource :berry_import, only: [ :show, :create, :update, :destroy ], controller: "berry_import" do
     get :progress
     post :retry
+    post :unlock
   end
   resources :tags, only: [ :create, :destroy ]
   resources :shares, only: [ :create, :destroy ] do

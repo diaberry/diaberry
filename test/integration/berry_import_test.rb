@@ -424,4 +424,292 @@ class BerryImportTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".meta", text: "Putting back what you wrote."
   end
+
+  # ---- a locked backup (SPEC §8.12.7) ----------------------------------------------
+  #
+  # Locked by the real age, the way the download locks it, so these skip where
+  # there is none. Everything about what happens after the password is the same
+  # restore as above: the password is spent on opening, and nothing keeps it.
+
+  LOCK = "the password it was locked with".freeze
+
+  def need_age!
+    skip AgeArchives::LOCK_SKIP unless Berry::Lock.available?
+  end
+
+  def locked_backup(lines = @lines, password: LOCK)
+    @uploads ||= []
+    path = Rails.root.join("tmp", "import-#{SecureRandom.hex(4)}.berry").to_s
+    File.open(path, "wb") { |file| Berry::Lock.seal(password, to: file) { it.write(berry_source(lines).string) } }
+    @uploads << path
+    Rack::Test::UploadedFile.new(path, "application/octet-stream")
+  end
+
+  def unlock(password = LOCK)
+    post unlock_berry_import_path, params: { lock: { password: password } }
+  end
+
+  def staged = session[BerryImportController::STAGED]
+
+  test "an old backup, one that was never locked, is taken exactly as it always was" do
+    choose
+
+    assert_redirected_to berry_import_path
+    assert_not staged.key?("locked")
+    follow_redirect!
+    assert_select ".import__who", text: "Mia Molvik"
+    assert_select "input[name='lock[password]']", 0, "nothing to unlock"
+    agree
+    perform_enqueued_jobs(only: BerryRestoreJob)
+    assert_equal "Mia Molvik", @user.reload.name
+  end
+
+  test "a locked backup asks for its password, and says nothing of what is in it" do
+    need_age!
+    assert_difference -> { ActiveStorage::Blob.count }, 1 do
+      choose(locked_backup)
+    end
+
+    assert_redirected_to berry_import_path
+    assert staged["locked"]
+    assert_not staged.key?("summary"), "nothing is known about it yet"
+    follow_redirect!
+    assert_select ".import__who", text: "This backup is locked"
+    assert_select ".import__line", text: "Type the password you chose when you downloaded it."
+    assert_select "input[type=password][name='lock[password]']"
+    assert_select "input[type=submit][value=Unlock]"
+    assert_select "button", text: "Replace with this backup", count: 0
+    assert_select "label", text: /Choose another/
+    assert_select "form.button_to button", text: "Cancel"
+    assert_no_match(/Mia Molvik|readings/i, css_select(".card").text)
+  end
+
+  test "what is kept for a locked backup is the file as it came, which nobody can read" do
+    need_age!
+    choose(locked_backup)
+
+    kept = ActiveStorage::Blob.find_signed(staged["blob"]).download
+    assert_equal Berry::Lock::MARKER, kept.byteslice(0, 22)
+    assert_not_includes kept, "Mia Molvik"
+  end
+
+  test "the right password opens it, and the receipt is the one any backup has" do
+    need_age!
+    choose(locked_backup)
+    locked_id = staged["blob"]
+
+    assert_enqueued_with(job: ActiveStorage::PurgeJob) { unlock }
+
+    assert_redirected_to berry_import_path
+    assert_not_equal locked_id, staged["blob"], "the plain copy is what is kept from here"
+    assert_not staged.key?("locked")
+    assert_equal false, staged["asked"]
+    follow_redirect!
+    assert_select ".import__who", text: "Mia Molvik"
+    assert_select ".import__line", text: /Readings from 28 Sep 2026 to 29 Sep 2026\./
+    assert_select "input[name=confirm][placeholder=REPLACE]"
+    assert_select "[data-controller=webauthn] button", text: "Replace with this backup"
+    assert_equal Zlib.gzip("").byteslice(0, 2), ActiveStorage::Blob.find_signed(staged["blob"]).download.byteslice(0, 2)
+  end
+
+  test "after the password it is the same two proofs and the same restore, and no password is asked for again" do
+    need_age!
+    choose(locked_backup)
+    unlock
+    agree
+    assert_nothing_raised { perform_enqueued_jobs(only: BerryRestoreJob) }
+
+    assert_equal "done", Berry::Restore.progress[:state]
+    @user.reload
+    assert_equal "Mia Molvik", @user.name
+    assert GlucoseReading.exists?(source_uid: "sgv-own"), "a reading that was here is here"
+    assert_equal 3, GlucoseReading.count
+  end
+
+  test "a wrong password says so, changes nothing, and leaves the locked file where it was" do
+    need_age!
+    choose(locked_backup)
+    locked_id = staged["blob"]
+    before = table_counts
+
+    unlock("not the password it was locked with")
+
+    assert_redirected_to berry_import_path
+    follow_redirect!
+    assert_select ".field-error[role=alert]", text: "That is not the password for this backup. Nothing was changed."
+    assert_select "input[name='lock[password]']"
+    assert_equal locked_id, staged["blob"]
+    assert staged["locked"]
+    assert_equal before, table_counts
+    assert_equal "Newcomer Nilsen", @user.reload.name
+    assert_no_enqueued_jobs only: BerryRestoreJob
+
+    unlock
+    assert_not staged.key?("locked"), "and the right one still opens it"
+  end
+
+  test "it cannot be agreed to while it is locked, whatever is posted" do
+    need_age!
+    choose(locked_backup)
+
+    agree
+
+    assert_redirected_to berry_import_path
+    assert_no_enqueued_jobs only: BerryRestoreJob
+    assert_equal "Newcomer Nilsen", @user.reload.name
+    post retry_berry_import_path
+    assert_no_enqueued_jobs only: BerryRestoreJob
+  end
+
+  test "no copy of the plain text is left in the temporary directory" do
+    need_age!
+    choose(locked_backup)
+    before = Dir[File.join(Dir.tmpdir, "diaberry-unlocked*")]
+
+    unlock("not the password it was locked with")
+    unlock
+
+    assert_equal before, Dir[File.join(Dir.tmpdir, "diaberry-unlocked*")]
+  end
+
+  test "a locked file that opens into something that is not a backup is refused and let go" do
+    need_age!
+    choose(locked_backup([ { "t" => "something else" } ]))
+
+    unlock
+
+    assert_redirected_to profile_path(anchor: "import")
+    follow_redirect!
+    assert_select "#import .field-error", text: "That is not a Diaberry backup file."
+    assert_nil staged
+    assert_select "#import input[type=file]"
+  end
+
+  test "a locked file with a line the database would turn away is refused as a plain one is" do
+    need_age!
+    @lines.find { it["t"] == "treatment" }["kind"] = "teleport"
+    number = @lines.index { it["t"] == "treatment" } + 1
+    choose(locked_backup)
+
+    unlock
+
+    follow_redirect!
+    assert_select "#import .field-error", text: "This backup has something Diaberry cannot use in it (treatment, line #{number})."
+    assert_nil staged
+  end
+
+  test "a file locked to a key and not to a password says it cannot be opened here, and is let go" do
+    need_age!
+    skip "needs age-keygen" unless system("age-keygen", "-o", Rails.root.join("tmp/lock-test-key.txt").to_s, out: File::NULL, err: File::NULL)
+    recipient = File.read(Rails.root.join("tmp/lock-test-key.txt"))[/^# public key: (\S+)/, 1]
+    path = Rails.root.join("tmp", "to-a-key-#{SecureRandom.hex(3)}.berry").to_s
+    (@uploads ||= []) << path << Rails.root.join("tmp/lock-test-key.txt").to_s
+    assert system("age", "-r", recipient, "-o", path, __FILE__)
+
+    choose(Rack::Test::UploadedFile.new(path, "application/octet-stream"))
+    assert staged["locked"]
+    unlock
+
+    follow_redirect!
+    assert_select "#import .field-error", text: "This file is locked, but not with a password, so Diaberry cannot open it."
+    assert_nil staged
+  end
+
+  test "an age that is not there is said when the file is chosen, not after a password" do
+    need_age!
+    file = locked_backup
+    old = ENV["PATH"]
+    ENV["PATH"] = Dir.tmpdir
+    Berry::Lock.instance_variable_set(:@available, nil)
+
+    choose(file)
+
+    assert_redirected_to profile_path(anchor: "import")
+    follow_redirect!
+    assert_select "#import .field-error", text: "This server cannot open locked backups because age is missing from it."
+    assert_nil staged
+  ensure
+    ENV["PATH"] = old
+    Berry::Lock.instance_variable_set(:@available, nil)
+  end
+
+  test "choosing another file from the password page replaces the locked one and lets it go" do
+    need_age!
+    choose(locked_backup)
+    first = staged["blob"]
+
+    assert_enqueued_with(job: ActiveStorage::PurgeJob) { choose }
+
+    assert_not_equal first, staged["blob"]
+    follow_redirect!
+    assert_select ".import__who", text: "Mia Molvik"
+  end
+
+  test "cancelling from the password page lets the locked file go" do
+    need_age!
+    choose(locked_backup)
+
+    assert_enqueued_with(job: ActiveStorage::PurgeJob) { delete berry_import_path }
+
+    assert_redirected_to profile_path(anchor: "import")
+    assert_nil staged
+  end
+
+  test "the profile says a file is waiting while one is locked, as for any other" do
+    need_age!
+    choose(locked_backup)
+
+    get profile_path
+
+    assert_select "#import a", text: "Open it"
+  end
+
+  test "passwords can be tried a few times a minute and then not" do
+    need_age!
+    choose(locked_backup)
+    6.times { unlock("not the password it was locked with") }
+
+    unlock
+
+    assert_redirected_to berry_import_path
+    follow_redirect!
+    assert_select ".field-error", text: "Too many tries. Give it a minute."
+    assert staged["locked"], "even the right one waits"
+  end
+
+  test "the password is in no log and in no session" do
+    need_age!
+    choose(locked_backup)
+    captured = StringIO.new
+    listener = ActiveSupport::Logger.new(captured)
+    Rails.logger.broadcast_to(listener)
+    secret = "a-password-nobody-may-read-in-a-log"
+
+    unlock(secret)
+    unlock
+
+    assert_no_match(/#{Regexp.escape(secret)}|#{Regexp.escape(LOCK)}/, captured.string)
+    assert_not_includes session.to_h.to_s, LOCK
+    assert_not_includes flash.to_h.to_s, secret
+  ensure
+    Rails.logger.stop_broadcasting_to(listener)
+  end
+
+  test "the locked backup's address is not reachable without a session" do
+    delete session_path
+
+    post unlock_berry_import_path, params: { lock: { password: LOCK } }
+
+    assert_redirected_to new_session_path
+  end
+
+  test "there is nothing to unlock when nothing was chosen, or when the file is not locked" do
+    post unlock_berry_import_path, params: { lock: { password: LOCK } }
+    assert_redirected_to profile_path(anchor: "import")
+
+    choose
+    post unlock_berry_import_path, params: { lock: { password: LOCK } }
+    assert_redirected_to berry_import_path
+    assert_nil flash[:import_error]
+  end
 end

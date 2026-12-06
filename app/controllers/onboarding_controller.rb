@@ -23,8 +23,9 @@ class OnboardingController < ApplicationController
 
   # A backup is read end to end before it is kept, so it is the dearer upload,
   # and it has a bucket of its own: choosing a photo must not use up its tries.
+  # Typing its password is the same cost again, and counts against the same six.
   rate_limit to: 6, within: 1.minute, name: "backup",
-             if: -> { params.dig(:onboarding, :berry).present? },
+             if: -> { params.dig(:onboarding, :berry).present? || params.dig(:onboarding, :berry_password).present? },
              with: -> { head :too_many_requests }
 
   def show
@@ -105,7 +106,7 @@ class OnboardingController < ApplicationController
     # Asked of the address and not of `@step`, which falls back to the welcome
     # for any step it does not know, and the Create button posts to one
     # (`step=done`): it is not starting over.
-    @state.forget_berry! if params[:step] == "welcome" && @state.berry_staged?
+    @state.forget_berry! if params[:step] == "welcome" && (@state.berry_staged? || @state.berry_locked?)
 
     case params[:action_name]
     when "back"     then redirect_to_step(@state.previous_step(@step))
@@ -402,20 +403,69 @@ class OnboardingController < ApplicationController
   # anything the file said. A second choice replaces the first; a refused one
   # leaves the first where it was.
   def attach_berry
+    return open_berry if field(:berry_password).present?
+
     file = field(:berry)
     return true if file.blank?
     return refuse_photo(Berry::Refused.new(:not_a_berry).message) unless file.respond_to?(:tempfile)
+    return keep_locked_berry(file.tempfile) if Berry::Lock.locked?(file.tempfile)
 
     summary = Berry::Check.call(file.tempfile)
     @state.berry_blob&.purge_later
     file.tempfile.rewind
-    blob = ActiveStorage::Blob.create_and_upload!(io: file.tempfile, filename: "diaberry.berry",
-                                                  content_type: "application/octet-stream", identify: false)
-    @state.stage_berry(blob, summary)
+    @state.stage_berry(keep_berry(file.tempfile), summary)
     true
   rescue Berry::Refused => refused
     Rails.logger.info("Backup refused at the wizard: #{refused.where}")
     refuse_photo(refused.message)
+  end
+
+  def keep_berry(io)
+    ActiveStorage::Blob.create_and_upload!(io: io, filename: "diaberry.berry",
+                                           content_type: "application/octet-stream", identify: false)
+  end
+
+  # A locked backup (SPEC §8.12.7) is kept as it came, which is safe to keep:
+  # nobody can read it, and nothing of what it holds is known until its password
+  # has been typed. The step then asks for it.
+  def keep_locked_berry(tempfile)
+    raise Berry::Refused.new(:too_large) if tempfile.size > Berry::Reader::MAX_UPLOAD_BYTES
+    raise Berry::Refused.new(:unavailable) unless Berry::Lock.available?
+
+    tempfile.rewind
+    @state.stage_locked_berry(keep_berry(tempfile))
+    true
+  end
+
+  # The password, typed. The file is opened and read end to end, as one that was
+  # never locked is when it is chosen, and the plain copy is what the wizard
+  # keeps from here on, so that creating the account and the restore after it
+  # never need the password and nothing keeps it. A wrong password changes
+  # nothing and is said on the step; any other refusal is the file's, and it
+  # goes.
+  def open_berry
+    locked = @state.berry_locked_blob or return refuse_gone
+    summary = opened = nil
+    locked.open do |file|
+      Berry::Lock.unlock(file, password: field(:berry_password).to_s) do |plain|
+        summary = Berry::Check.call(plain)
+        plain.rewind
+        opened = keep_berry(plain)
+      end
+    end
+    @state.stage_berry(opened, summary)
+    true
+  rescue Berry::Refused => refused
+    Rails.logger.info("Locked backup refused at the wizard: #{refused.where}")
+    @state.forget_berry! unless refused.reason == :wrong_password
+    refuse_photo(refused.message)
+  rescue ActiveStorage::FileNotFoundError
+    refuse_gone
+  end
+
+  def refuse_gone
+    @state.forget_berry!
+    refuse_photo(I18n.t("berry.import.gone"))
   end
 
   def apply_dob
@@ -587,7 +637,7 @@ class OnboardingController < ApplicationController
 
   def load_state
     @state = Onboarding::State.load(session)
-    return unless @state.berry_staged? && @state.berry_blob.nil?
+    return unless (@state.berry_staged? && @state.berry_blob.nil?) || (@state.berry_locked? && @state.berry_locked_blob.nil?)
 
     # The file is gone (the nightly sweep takes unattached ones after a day), so
     # the wizard is what it would be had none been chosen.

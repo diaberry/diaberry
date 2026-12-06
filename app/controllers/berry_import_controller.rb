@@ -6,11 +6,18 @@
 # be used is refused where it was chosen, in words, and costs no tap: the
 # passkey is for a file that is known to be whole (B18).
 #
-# Four states of one address, read from what the session holds and what the
+# Five states of one address, read from what the session holds and what the
 # restore says, so that leaving the page and coming back finds it where it was:
-# nothing chosen (back to the profile), a file chosen and checked (the receipt
-# and the two proofs), a restore running (how far it has got), and a restore
-# over (done, or stopped with the reason).
+# nothing chosen (back to the profile), a locked file chosen (its password is
+# asked for), a file chosen and checked (the receipt and the two proofs), a
+# restore running (how far it has got), and a restore over (done, or stopped
+# with the reason).
+#
+# **A locked backup is opened once, where its password is typed** (SPEC §8.12.7).
+# The password is checked by opening the file and reading all of it, the way any
+# file is, and the plain copy is what is kept from then on; the locked one is
+# let go. The restore therefore never needs the password, and so the password
+# is never kept anywhere: not the session, not the queue, not the cache.
 class BerryImportController < ApplicationController
   include FreshPasskey
 
@@ -22,7 +29,13 @@ class BerryImportController < ApplicationController
   rate_limit to: 6, within: 1.minute, name: "backup", only: :create,
              with: -> { redirect_to profile_path(anchor: "import"), flash: { import_error: I18n.t("berry.import.too_many") } }
 
-  before_action :require_staged_file, only: %i[update retry]
+  # Opening a file costs a second of the server's memory and processor: a bucket of
+  # its own, so that guessing is slow as well as unrewarding.
+  rate_limit to: 6, within: 1.minute, name: "unlock", only: :unlock,
+             with: -> { redirect_to berry_import_path, flash: { import_error: I18n.t("berry.import.too_many") } }
+
+  before_action :require_staged_file, only: %i[update retry unlock]
+  before_action :require_an_open_file, only: %i[update retry]
   before_action :require_fresh_passkey, only: :update
 
   def show
@@ -52,16 +65,42 @@ class BerryImportController < ApplicationController
     file = params.dig(:berry_import, :file)
     raise Berry::Refused.new(:not_a_berry) unless file.respond_to?(:tempfile)
 
+    return keep_locked_file(file.tempfile) if Berry::Lock.locked?(file.tempfile)
+
     summary = Berry::Check.call(file.tempfile)
     discard_staged_blob
     file.tempfile.rewind
-    blob = ActiveStorage::Blob.create_and_upload!(io: file.tempfile, filename: "diaberry.berry",
-                                                  content_type: "application/octet-stream", identify: false)
+    blob = keep(file.tempfile)
     session[STAGED] = { "blob" => blob.signed_id, "summary" => summary.to_h, "asked" => false }
     redirect_to berry_import_path
   rescue Berry::Refused => refused
     Rails.logger.info("Backup refused from the profile: #{refused.where}")
     redirect_to profile_path(anchor: "import"), flash: { import_error: refused.message }
+  end
+
+  # The password, typed. The locked file is opened and read end to end, as a
+  # file that was never locked is when it is chosen; if all of it is sound, the
+  # plain copy takes the locked one's place and the receipt follows. A wrong
+  # password changes nothing, and says so where the box is. Any other refusal
+  # is the file's own, and it goes as a file refused on choosing does.
+  def unlock
+    return redirect_to(berry_import_path) if Berry::Restore.running? || !staged["locked"]
+
+    blob = staged_blob or return gone
+
+    summary, opened = open_locked(blob, params.dig(:lock, :password).to_s)
+    session[STAGED] = { "blob" => opened.signed_id, "summary" => summary.to_h, "asked" => false }
+    blob.purge_later
+    redirect_to berry_import_path
+  rescue Berry::Refused => refused
+    Rails.logger.info("Locked backup refused from the profile: #{refused.where}")
+    return redirect_to(berry_import_path, flash: { import_error: refused.message }) if refused.reason == :wrong_password
+
+    discard_staged_blob
+    session.delete(STAGED)
+    redirect_to profile_path(anchor: "import"), flash: { import_error: refused.message }
+  rescue ActiveStorage::FileNotFoundError
+    gone
   end
 
   # The go-ahead: the passkey has been checked (`require_fresh_passkey`), and the
@@ -116,6 +155,44 @@ class BerryImportController < ApplicationController
     redirect_to profile_path(anchor: "import") if staged.nil?
   end
 
+  # A locked file has not been read, so it has been neither agreed to nor
+  # checked: the word and the passkey are for the one that has.
+  def require_an_open_file
+    redirect_to berry_import_path if staged["locked"]
+  end
+
+  def keep(io)
+    ActiveStorage::Blob.create_and_upload!(io: io, filename: "diaberry.berry",
+                                           content_type: "application/octet-stream", identify: false)
+  end
+
+  # A locked file is kept as it came, which is safe to keep: nobody can read it.
+  # What it holds is not known until its password has been typed.
+  def keep_locked_file(tempfile)
+    raise Berry::Refused.new(:too_large) if tempfile.size > Berry::Reader::MAX_UPLOAD_BYTES
+    raise Berry::Refused.new(:unavailable) unless Berry::Lock.available?
+
+    discard_staged_blob
+    tempfile.rewind
+    session[STAGED] = { "blob" => keep(tempfile).signed_id, "locked" => true, "asked" => false }
+    redirect_to berry_import_path
+  end
+
+  # Opens the staged locked file with a password, checks everything in it, and
+  # keeps the plain copy. The plain copy on the way is a temporary file that
+  # `Berry::Lock.unlock` deletes when the block is over.
+  def open_locked(blob, password)
+    summary = opened = nil
+    blob.open do |locked|
+      Berry::Lock.unlock(locked, password: password) do |plain|
+        summary = Berry::Check.call(plain)
+        plain.rewind
+        opened = keep(plain)
+      end
+    end
+    [ summary, opened ]
+  end
+
   def staged = session[STAGED].presence
 
   def staged_blob
@@ -138,6 +215,7 @@ class BerryImportController < ApplicationController
   # as stopped, with the same way on: the file is still there to run again.
   def view_for(restore)
     running = Berry::Restore.running?
+    return :locked if staged && staged["locked"] && !running
     return :confirm if staged && !staged["asked"] && !running
     return :progress if running
 
@@ -145,6 +223,6 @@ class BerryImportController < ApplicationController
   end
 
   # The summary the receipt shows, from what `create` kept.
-  def staged_summary = (Berry::Summary.from_h(staged["summary"]) if staged)
+  def staged_summary = (Berry::Summary.from_h(staged["summary"]) if staged&.key?("summary"))
   helper_method :staged_summary
 end

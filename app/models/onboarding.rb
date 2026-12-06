@@ -97,6 +97,12 @@ module Onboarding
   }.freeze
   CONNECT_FALLBACK = "Wherever your app asks to connect Nightscout.".freeze
 
+  def self.backup_copy(state)
+    return backup_locked if state.berry_locked?
+
+    state.berry_staged? ? BACKUP_CHOSEN : COPY.fetch("berry")
+  end
+
   def self.connect_blurb(app) = CONNECT_BLURBS.fetch(app, CONNECT_FALLBACK)
 
   # One sentence for the setup screen: where, then what. "In Trio: Settings /
@@ -118,10 +124,17 @@ module Onboarding
     blurb: "This is what is in it. You will still choose your app and connect it, because that belongs to this Diaberry and not to the file."
   }.freeze
 
+  # A backup that is locked and has not been opened (SPEC §8.12.7): one thing to
+  # ask for, in the words of the card the profile uses. Asked of the locale when
+  # it is needed and not when this file loads, which can be before it is read.
+  def self.backup_locked
+    { title: "#{I18n.t("berry.lock.unlock.title")}.", blurb: I18n.t("berry.lock.unlock.sub") }
+  end
+
   # The connect step is the one whose words depend on the path taken, and the
   # backup step the other.
   def self.copy_for(step, state)
-    return (state.berry_staged? ? BACKUP_CHOSEN : COPY.fetch("berry")) if step == "berry"
+    return backup_copy(state) if step == "berry"
     return COPY.fetch(step, { title: "", blurb: "" }) unless step == "connect"
     return SIDECAR_CONNECT unless state.default_mode?
 
