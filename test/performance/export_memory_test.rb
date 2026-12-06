@@ -86,10 +86,12 @@ class ExportMemoryTest < ActionDispatch::IntegrationTest
                     "live objects should not grow with the size of the export"
   end
 
-  # The .berry is one gzip stream (SPEC §8.12), so the chunks are the gzip
-  # writer's own blocks. It carries on-board samples too, so the seed gets some
-  # (a budget only guards what its seed exercises).
-  test "five years stream out as a .berry in chunks, and every row is in it" do
+  # The .berry is one gzip stream (SPEC §8.12), locked whole with a password by
+  # an age process that the response is piped through (SPEC §8.12.7), so the
+  # chunks are what age writes, in blocks of its own. It carries on-board samples
+  # too, so the seed gets some (a budget only guards what its seed exercises).
+  test "five years stream out as a locked .berry in chunks, and every row is in it" do
+    need_age
     seed_five_years_of_on_board_samples
     chunks = 0
     bytes = 0
@@ -99,7 +101,7 @@ class ExportMemoryTest < ActionDispatch::IntegrationTest
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     Tempfile.create([ "diaberry-export", ".berry" ], binmode: true) do |file|
-      walk(berry_export_path) do |chunk|
+      walk(berry_export_path, **lock_params) do |chunk|
         chunks += 1
         bytes += chunk.bytesize
         largest = [ largest, chunk.bytesize ].max
@@ -107,14 +109,17 @@ class ExportMemoryTest < ActionDispatch::IntegrationTest
       end
       file.flush
       elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+      assert Berry::Lock.locked?(file.path), "what came out is an age file, not a gzip"
 
       inflated = 0
-      Zlib::GzipReader.open(file.path) do |gzip|
-        assert_equal "berry", JSON.parse(gzip.readline)["t"]
-        gzip.each_line { |line| inflated += line.bytesize; counts = JSON.parse(line)["counts"] if line.start_with?(%({"t":"end")) }
+      Berry::Lock.unlock(file.path, password: BERRY_PASSWORD) do |plain|
+        Zlib::GzipReader.wrap(plain) do |gzip|
+          assert_equal "berry", JSON.parse(gzip.readline)["t"]
+          gzip.each_line { |line| inflated += line.bytesize; counts = JSON.parse(line)["counts"] if line.start_with?(%({"t":"end")) }
+        end
       end
-      puts "  .berry: #{(bytes / 1_048_576.0).round(1)} MB gzipped, #{(inflated / 1_048_576.0).round} MB of text, " \
-           "#{chunks} chunks, largest #{(largest / 1024.0).round} KB, #{elapsed.round(1)} s to stream"
+      puts "  .berry: #{(bytes / 1_048_576.0).round(1)} MB locked, #{(inflated / 1_048_576.0).round} MB of text, " \
+           "#{chunks} chunks, largest #{(largest / 1024.0).round} KB, #{elapsed.round(1)} s to stream and lock"
     end
 
     assert_equal GlucoseReading.count, counts["reading"]
@@ -124,13 +129,14 @@ class ExportMemoryTest < ActionDispatch::IntegrationTest
     assert_operator largest, :<=, MAX_CHUNK, "no chunk is a meaningful part of the whole"
   end
 
-  test "memory stays flat while a five-year .berry streams" do
+  test "memory stays flat while a five-year .berry streams through age" do
+    need_age
     seed_five_years_of_on_board_samples
     samples = []
     seen = 0
 
     GC.start
-    walk(berry_export_path) do |_chunk|
+    walk(berry_export_path, **lock_params) do |_chunk|
       seen += 1
       next unless (seen % SAMPLE_EVERY).zero?
       GC.start
@@ -146,6 +152,11 @@ class ExportMemoryTest < ActionDispatch::IntegrationTest
 
   private
 
+  # The locked .berry goes through the real age, which a machine may not have.
+  def need_age
+    skip AgeArchives::LOCK_SKIP unless Berry::Lock.available?
+  end
+
   # The session cookie exactly as the browser would send it back.
   def session_cookie
     Array(response.headers["set-cookie"] || response.headers["Set-Cookie"])
@@ -159,11 +170,11 @@ class ExportMemoryTest < ActionDispatch::IntegrationTest
   # controller built, rather than as a buffered string. Exports are POSTs that
   # carry a fresh WebAuthn assertion (SPEC §6.1), so each walk mints a proof
   # first and sends the session cookie now holding its challenge.
-  def walk(path, &block)
+  def walk(path, **more, &block)
     proof = passkey_proof
     env = Rack::MockRequest.env_for("http://www.example.com#{path}",
                                     method: "POST",
-                                    params: { credential: proof },
+                                    params: { credential: proof }.merge(more),
                                     "HTTP_COOKIE" => session_cookie)
     status, _headers, body = Rails.application.call(env)
 
