@@ -28,6 +28,7 @@ module Backup
     # The same limit the updater's check has.
     STALE_AFTER = 3.days
     NONE_LINE = "No backup yet. Run diaberry-backup on the server to start nightly backups.".freeze
+    WITH_POST_QUANTUM = " with post-quantum encryption".freeze
 
     def self.read(updater:, directory: Account::Copies.backups_dir)
       path, made_at = newest(directory)
@@ -89,10 +90,12 @@ module Backup
 
     # The backup's own line, or nil when there is nothing to say: no archive
     # and no updater reporting. "made", not "backed up": the archive is still
-    # on the same disk as the diary.
+    # on the same disk as the diary. A fresh one locked with a post-quantum key
+    # says so, and only that one: a classical key, a key this app cannot place
+    # and an archive that is stale say nothing of the kind (SPEC §8.8 item 7).
     def line
       case state
-      when :fresh then "Backup made #{when_words}"
+      when :fresh then "Backup made #{when_words}#{WITH_POST_QUANTUM if key == :post_quantum}"
       when :stale then "Last backup made #{when_words}"
       else @updater ? NONE_LINE : nil
       end

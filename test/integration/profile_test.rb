@@ -225,6 +225,49 @@ class ProfileTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # SPEC §8.8 item 7: a fresh archive locked with a post-quantum key says so,
+  # inside the combined line, and nothing else about the line moves.
+  test "a post-quantum backup says so, in the combined line" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: "2026-08-20T03:30:00Z", key: :post_quantum) do
+      get profile_path
+
+      assert_equal [ "Stable version #{Diaberry::VERSION}", "Updated 14 August 2026, 9:30 am",
+                     "Backup made last night with post-quantum encryption (updates checked this morning)" ], about_lines
+      assert_select ".backup-notice", count: 0
+    end
+  end
+
+  test "a post-quantum backup beside a check that is not fresh says so on its own line" do
+    about_status(checked_at: "2026-08-14T04:12:00Z", backup: "2026-08-21T03:30:00Z", key: :post_quantum) do
+      get profile_path
+
+      assert_equal [ "Stable version #{Diaberry::VERSION}", "Updated 14 August 2026, 9:30 am",
+                     "Last checked on 14 August", "Backup made this morning with post-quantum encryption" ], about_lines
+    end
+  end
+
+  test "a classical or unplaceable key leaves the backup line as it was" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: "2026-08-20T03:30:00Z", key: :classical) do
+      get profile_path
+
+      assert_equal "Backup made last night (updates checked this morning)", about_lines.last
+      assert_select ".backup-notice", text: /Your backups can be made safer for the future/
+    end
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: "2026-08-20T03:30:00Z", key: nil) do
+      get profile_path
+
+      assert_equal "Backup made last night (updates checked this morning)", about_lines.last
+    end
+  end
+
+  test "an old backup does not claim post-quantum encryption, whatever its key" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: "2026-08-14T03:30:00Z", key: :post_quantum) do
+      get profile_path
+
+      assert_equal "Last backup made on 14 August", about_lines.last
+    end
+  end
+
   # The update lines stand as they always did, and the backup gets its own.
   test "a check that is not fresh leaves its line alone, and the backup follows on its own" do
     about_status(checked_at: "2026-08-14T04:12:00Z", backup: "2026-08-21T03:30:00Z") do

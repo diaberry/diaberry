@@ -180,6 +180,58 @@ class Backup::StatusTest < ActiveSupport::TestCase
     assert_equal "Backup made last night", status(updater: false).line
   end
 
+  # SPEC §8.8 item 7: the newest archive's key, and only a fresh post-quantum
+  # one, is said in the line. Everything else reads as it always did.
+  test "a fresh backup locked with a post-quantum key says so" do
+    archive("diaberry-a.tar.age", "2026-11-26T03:30:00Z", content: AgeArchives::POST_QUANTUM)
+
+    assert_equal "Backup made last night with post-quantum encryption", status.line
+    assert_equal "Backup made last night with post-quantum encryption", status(updater: false).line,
+                 "a copy with archives says it wherever it runs"
+  end
+
+  test "the time words come before the encryption, whatever they are" do
+    {
+      "2026-11-27T04:12:00Z" => "Backup made this morning with post-quantum encryption",
+      "2026-11-27T13:00:00Z" => "Backup made today with post-quantum encryption",
+      "2026-11-25T03:30:00Z" => "Backup made on 25 November with post-quantum encryption"
+    }.each do |at, line|
+      archive("diaberry-a.tar.age", at, content: AgeArchives::POST_QUANTUM)
+
+      assert_equal line, status.line, at
+    end
+  end
+
+  test "a classical key, or one nobody can place, leaves the line as it was" do
+    archive("diaberry-a.tar.age", "2026-11-26T03:30:00Z", content: AgeArchives::CLASSICAL)
+    assert_equal "Backup made last night", status.line
+
+    archive("diaberry-a.tar.age", "2026-11-26T03:30:00Z", content: "age-encryption.org/v1\n-> scrypt abc 18\n")
+    assert_nil status.key
+    assert_equal "Backup made last night", status.line
+
+    archive("diaberry-a.tar.age", "2026-11-26T03:30:00Z", content: "a plaintext archive")
+    assert_equal "Backup made last night", status.line
+  end
+
+  test "a stale backup says when, and nothing of its key, even a post-quantum one" do
+    archive("diaberry-a.tar.age", "2026-11-22T03:30:00Z", content: AgeArchives::POST_QUANTUM)
+
+    assert_equal :stale, status.state
+    assert_equal "Last backup made on 22 November", status.line
+  end
+
+  test "no archive says how to start, with no key to speak of" do
+    assert_equal "No backup yet. Run diaberry-backup on the server to start nightly backups.", status.line
+  end
+
+  test "the line is the newest archive's key, not an older one's" do
+    archive("diaberry-2026-11-25.tar.age", "2026-11-25T03:30:00Z", content: AgeArchives::POST_QUANTUM)
+    archive("diaberry-2026-11-26.tar.age", "2026-11-26T03:30:00Z", content: AgeArchives::CLASSICAL)
+
+    assert_equal "Backup made last night", status.line, "after a swap back to classical the claim goes"
+  end
+
   # ---- what needs saying to the person ---------------------------------------
 
   test "the card is for backups that are not on or have stopped, and only where the command exists" do
@@ -255,6 +307,27 @@ class Backup::StatusTest < ActiveSupport::TestCase
                  status.about_lines(update(checked_at: "2026-11-26T04:12:00Z"))
   end
 
+  test "a normal night with a post-quantum key is still one line, the encryption before the check" do
+    archive("diaberry-a.tar.age", "2026-11-26T03:30:00Z", content: AgeArchives::POST_QUANTUM)
+
+    assert_equal [ "Backup made last night with post-quantum encryption (updates checked last night)" ],
+                 status.about_lines(update(checked_at: "2026-11-26T04:12:00Z"))
+  end
+
+  test "a classical key leaves the combined line exactly as it was" do
+    archive("diaberry-a.tar.age", "2026-11-26T03:30:00Z", content: AgeArchives::CLASSICAL)
+
+    assert_equal [ "Backup made last night (updates checked last night)" ],
+                 status.about_lines(update(checked_at: "2026-11-26T04:12:00Z"))
+  end
+
+  test "a post-quantum backup beside a check that is not fresh says it on its own line" do
+    archive("diaberry-a.tar.age", "2026-11-26T03:30:00Z", content: AgeArchives::POST_QUANTUM)
+
+    assert_equal [ "Last checked on 20 November", "Backup made last night with post-quantum encryption" ],
+                 status.about_lines(update(checked_at: "2026-11-20T04:12:00Z"))
+  end
+
   test "the two halves of the combined line each say their own time" do
     archive("diaberry-a.tar.age", "2026-11-27T03:30:00Z")
 
@@ -304,16 +377,19 @@ class Backup::StatusTest < ActiveSupport::TestCase
   test "no line has a dash in it" do
     lines = []
     [ nil, "2026-11-27T04:12:00Z", "2026-11-26T03:30:00Z", "2026-11-25T03:30:00Z", "2026-11-22T03:30:00Z" ].each do |at|
-      @dir.each_child(&:delete)
-      archive("diaberry-a.tar.age", at) if at
-      [ "2026-11-26T04:12:00Z", "2026-11-20T04:12:00Z", nil ].each do |checked|
-        [ "up_to_date", "update_failed" ].each do |result|
-          lines.concat(status.about_lines(update(checked_at: checked, result: result)))
+      [ "x", AgeArchives::CLASSICAL, AgeArchives::POST_QUANTUM ].each do |content|
+        @dir.each_child(&:delete)
+        archive("diaberry-a.tar.age", at, content: content) if at
+        [ "2026-11-26T04:12:00Z", "2026-11-20T04:12:00Z", nil ].each do |checked|
+          [ "up_to_date", "update_failed" ].each do |result|
+            lines.concat(status.about_lines(update(checked_at: checked, result: result)))
+          end
         end
       end
     end
 
     assert_operator lines.uniq.size, :>=, 8
+    assert lines.any? { it.include?("with post-quantum encryption") }, "the new line is among those checked"
     lines.each do |line|
       assert_no_match(/[—–]/, line)
     end
