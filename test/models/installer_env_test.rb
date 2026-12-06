@@ -83,6 +83,21 @@ class InstallerEnvTest < ActiveSupport::TestCase
     end
   end
 
+  # A post-quantum recipient is 1,959 characters (SPEC §13.3), thirty times the
+  # classical one. The installer reads it back with sed and writes it with echo,
+  # on every run, and it must come out as it went in.
+  test "a post-quantum key, a line of nearly two thousand characters, is kept whole" do
+    key = "age1pq1#{"qpzry9x8gf2tvdw0s3jn54khce6mua7l" * 61}"
+    before = "#{PLAIN}BACKUP_PUBKEY=#{key}\nDIABERRY_LOW_MEMORY=1\n"
+
+    assert_equal 1959, key.size
+    run_write_env(before: before, times: 3) do |after|
+      assert_equal 1, after.scan(/^BACKUP_PUBKEY=/).size
+      assert_includes after, "BACKUP_PUBKEY=#{key}\n"
+      assert_equal "#{PLAIN}BACKUP_PUBKEY=#{key}\nDIABERRY_LOW_MEMORY=1\n", after
+    end
+  end
+
   test "running it twice does not stack the line up" do
     run_write_env(before: "#{PLAIN}DIABERRY_LOW_MEMORY=1\n", times: 3) do |after|
       assert_equal 1, after.scan(/^DIABERRY_LOW_MEMORY=/).size

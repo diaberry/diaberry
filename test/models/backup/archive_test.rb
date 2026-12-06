@@ -14,6 +14,7 @@ class Backup::ArchiveTest < ActiveSupport::TestCase
 
   FAKE_AGE = <<~'SH'.freeze
     #!/bin/bash
+    [ -z "${FAKE_AGE_ARGS:-}" ] || printf '%s\n' "$@" > "$FAKE_AGE_ARGS"
     [ -z "${FAKE_AGE_FAIL:-}" ] || { cat > /dev/null; exit 1; }
     cat
   SH
@@ -59,6 +60,44 @@ class Backup::ArchiveTest < ActiveSupport::TestCase
       assert_includes out, "Wrote #{archive}"
       assert_not_equal "an older backup", File.read(archive)
       assert_equal [ File.basename(archive) ], Dir.children(env[:backups])
+    end
+  end
+
+  # A post-quantum recipient is 1,959 characters (SPEC §13.3). bin/backup hands
+  # it to age as one argument, and does nothing else with it.
+  test "a post-quantum recipient, nearly two thousand characters, reaches age whole" do
+    with_install do |env|
+      key = "age1pq1#{"qpzry9x8gf2tvdw0s3jn54khce6mua7l" * 61}"
+      args = File.join(env[:root], "age-args")
+
+      _out, err, status = run_backup(env, "BACKUP_PUBKEY" => key, "FAKE_AGE_ARGS" => args)
+
+      assert status.success?, err
+      assert_equal [ "-r", key ], File.readlines(args, chomp: true)
+    end
+  end
+
+  test "a classical recipient reaches age the same way, as it always did" do
+    with_install do |env|
+      key = "age1#{("qpzry9x8gf2tvdw0s3jn54khce6mua7l" * 2)[0, 58]}"
+      args = File.join(env[:root], "age-args")
+
+      _out, err, status = run_backup(env, "BACKUP_PUBKEY" => key, "FAKE_AGE_ARGS" => args)
+
+      assert status.success?, err
+      assert_equal [ "-r", key ], File.readlines(args, chomp: true)
+    end
+  end
+
+  test "with no key it still refuses, and names the post-quantum way to make one" do
+    with_install do |env|
+      _out, err, status = run_backup(env, "BACKUP_PUBKEY" => "")
+
+      assert_not status.success?
+      assert_includes err, "BACKUP_PUBKEY is not set."
+      assert_includes err, "age-keygen -pq -o"
+      assert_includes err, "age1pq1..."
+      assert_empty Dir.children(env[:backups]), "and nothing was written"
     end
   end
 
