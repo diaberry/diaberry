@@ -564,12 +564,16 @@ class BerryImportTest < ActionDispatch::IntegrationTest
   test "no copy of the plain text is left in the temporary directory" do
     need_age!
     choose(locked_backup)
-    before = Dir[File.join(Dir.tmpdir, "diaberry-unlocked*")]
+    # A directory of its own: the shared one is busy with other tests, which run
+    # in parallel.
+    Dir.mktmpdir("berry-import-tmp") do |own|
+      with_env("TMPDIR" => own) do
+        unlock("not the password it was locked with")
+        unlock
+      end
 
-    unlock("not the password it was locked with")
-    unlock
-
-    assert_equal before, Dir[File.join(Dir.tmpdir, "diaberry-unlocked*")]
+      assert_empty Dir[File.join(own, "diaberry-unlocked*")]
+    end
   end
 
   test "a locked file that opens into something that is not a backup is refused and let go" do

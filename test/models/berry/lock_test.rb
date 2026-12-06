@@ -85,10 +85,17 @@ class Berry::LockTest < ActiveSupport::TestCase
 
   test "a wrong password is refused as one, and leaves nothing on the disk" do
     path = seal("a diary")
-    before = Dir[File.join(Dir.tmpdir, "diaberry-unlocked*")]
+    # A directory of its own, so that what other tests are doing with the shared
+    # one (they run in parallel) cannot be mistaken for what this one left.
+    own = File.join(@scratch, "tmp").tap { FileUtils.mkdir_p(it) }
 
-    assert_equal :wrong_password, refusal_of { unlock(path, password: "not the one at all, sorry") }
-    assert_equal before, Dir[File.join(Dir.tmpdir, "diaberry-unlocked*")], "no copy of the plain text was left behind"
+    with_env("TMPDIR" => own) do
+      assert_equal :wrong_password, refusal_of { unlock(path, password: "not the one at all, sorry") }
+      assert_empty Dir.children(own), "no copy of the plain text was left behind"
+
+      Berry::Lock.unlock(path, password: PASSWORD) { assert_equal 1, Dir.children(own).size, "the plain copy is made here, so the test looks in the right place" }
+      assert_empty Dir.children(own), "and it is gone when the block is"
+    end
   end
 
   test "a blank, a huge or an unreadable password is a wrong one, without asking age" do
