@@ -163,16 +163,25 @@ Profile → **Export my data** has two downloads, and each asks for your passkey
   own numbers, your tags, questions, visits and reports, your Therapy sheets and
   their history, your experiments, the patterns you ignored, your time zones,
   your details and your photo. It is what a whole diary is made of, to bring to
-  a new Diaberry.
+  a new Diaberry. **It asks you for a password first, typed twice, and the file
+  is locked with it.** Diaberry suggests a strong one that you can copy into a
+  password manager, or you can type your own (at least 16 characters).
+  **If you forget the password, nobody can open the file, not even Diaberry.**
+  The CSV files are not locked.
 
-A `.berry` is plain text under a gzip. `gunzip -c diaberry-2026-09-30.berry |
-head` shows it, one JSON record a line, and SPEC §8.12 writes the format down.
-The button calls it a backup because that is what it is to you: the file to
-keep so you can get everything back. It is not the same thing as the nightly
-backups this server makes (the first half of this page), which are a copy of the disk that only
-opens with this server's secret key. A `.berry` can be opened by anyone who has
-it, on any server. **Keep it as you would keep your data**, because that is what
-it is.
+A `.berry` is locked with [age](https://github.com/FiloSottile/age), the same
+tool that locks the nightly backups, using your password, so it needs nothing of
+Diaberry to open: `age -d diaberry-2026-09-30.berry > diaberry.berry.gz` asks
+for the password, and under that is plain text under a gzip. `gunzip -c
+diaberry.berry.gz | head` shows it, one JSON record a line, and SPEC §8.12 writes
+the format down. The button calls it a backup because that is what it is to you:
+the file to keep so you can get everything back. It is not the same thing as the
+nightly backups this server makes (the first half of this page), which are a copy
+of the disk that only opens with this server's secret key. A `.berry` can be
+opened by anyone who has it and its password, on any server. **Keep it as you
+would keep your data**, because that is what it is, and keep the password where
+you will find it. A `.berry` made before passwords were added has no lock, and
+still imports as it always did.
 
 It leaves out the keys on purpose: your passkeys, follower links (and what you
 named them), the upload password, which AID app you use, and the Nightscout
@@ -186,10 +195,11 @@ To move a diary to a new server, or from your own Diaberry to a hosted one (or
 back):
 
 1. On the old Diaberry, Profile → Export my data → **Download a full backup**.
-   Keep the file somewhere safe: anyone who holds it can read your diary.
+   Choose a password and keep it with the file somewhere safe: anyone who holds
+   both can read your diary.
 2. Set up the new Diaberry and open its sign-up link. On the first screen choose
-   **Import from backup** and pick the file. It is read before anything is kept,
-   and you are shown what is in it: whose it is, the days its readings cover, and
+   **Import from backup** and pick the file. It asks for the password, then reads
+   the file before anything is kept, and you are shown what is in it: whose it is, the days its readings cover, and
    how many readings, visits, reports and experiments.
 3. The sign-up leaves out what the file already answers (your name, dates,
    units, range and time zone) and the history. It still asks which app you use
@@ -205,7 +215,8 @@ backup**. It replaces your details, photo, tags, questions, visits, reports,
 experiments, ignored patterns, time zones and Therapy sheets with the backup's.
 Because that is a lot to replace, it reads the file first, tells you what is in
 it, and asks you to type `REPLACE` and confirm with your device before it does
-anything.
+anything. A locked file asks for its password first, and a wrong password changes
+nothing.
 
 **No reading, treatment or loop number is ever deleted by an import.** The
 backup's are added beside what is already there, and anything the server already
@@ -221,7 +232,8 @@ For the operator, over SSH (prefix with `docker exec diaberry` in a container):
 
 - `bin/rails berry:check FILE=diaberry-2026-09-30.berry` says what is in a file
   and whether Diaberry would take it, and changes nothing. It is how to tell that
-  a file survived the download.
+  a file survived the download. For a locked file it asks for the password at the
+  terminal, and where there is no terminal it tells you to run `age -d` yourself.
 - `bin/rails berry:restore FILE=…` takes a file into the account there is, which
   has to exist first (finish the setup, then restore; in production add
   `CONFIRM=1`, because it replaces what you wrote).

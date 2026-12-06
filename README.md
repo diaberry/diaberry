@@ -393,7 +393,9 @@ More: [Sharing](docs/guide/sharing.md).
   so. Copy the archives off the box (rclone, scp or restic) to make them a real
   backup.
 - **Export.** Profile → **Export my data** gives you a zip of spreadsheets, or a
-  full backup in one `.berry` file with everything you wrote, set or logged.
+  full backup in one `.berry` file with everything you wrote, set or logged. The
+  backup is locked with a password you choose first, so keep that password: nobody
+  can open the file without it, Diaberry included.
 - **Moving house.** A `.berry` takes your whole diary to a new server. Five years
   of history comes across in about a minute and a half.
 - **Deleting.** Profile → **Delete your account** puts the server back to a fresh
