@@ -12,7 +12,8 @@ class OnboardingBackupFlowTest < ApplicationSystemTestCase
   setup do
     build_a_small_diary
     @path = Rails.root.join("tmp", "system-backup-#{SecureRandom.hex(4)}.berry").to_s
-    File.binwrite(@path, berry_source(written_berry_lines(now: MADE)).string)
+    @lines = written_berry_lines(now: MADE)
+    File.binwrite(@path, berry_source(@lines).string)
     erase_everything
   end
 
@@ -65,6 +66,32 @@ class OnboardingBackupFlowTest < ApplicationSystemTestCase
       assert_equal 2, GlucoseReading.count
       assert_equal [ "Sick" ], Tag.pluck(:name)
     end
+  end
+
+  test "a locked backup asks for its password on a fresh install, and goes on once it has it" do
+    locked = Rails.root.join("tmp", "system-locked-#{SecureRandom.hex(4)}.berry").to_s
+    write_locked_berry(locked, @lines, "the password it was locked with")
+
+    visit onboarding_path(step: "berry")
+    settle_motion
+    attach_file "onboarding[berry]", locked, make_visible: true
+
+    assert_selector "input[name='onboarding[berry_password]']"
+    assert_no_text "Mia Molvik"
+
+    fill_in "onboarding[berry_password]", with: "not the one, sorry"
+    click_on "Unlock"
+    assert_text "That is not the password for this backup. Nothing was changed."
+    assert_selector "input[name='onboarding[berry_password]']"
+
+    fill_in "onboarding[berry_password]", with: "the password it was locked with"
+    click_on "Unlock"
+    assert_selector "h1", text: "Your backup is ready."
+    assert_text "Mia Molvik"
+    assert_text "2 readings, 1 treatment"
+    assert_no_selector "input[name='onboarding[berry_password]']"
+  ensure
+    FileUtils.rm_f(locked) if locked
   end
 
   test "something that is not a backup is refused where it was chosen, in words" do

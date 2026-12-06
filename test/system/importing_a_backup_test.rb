@@ -11,7 +11,8 @@ class ImportingABackupTest < ApplicationSystemTestCase
   setup do
     build_a_small_diary
     @path = Rails.root.join("tmp", "system-import-#{SecureRandom.hex(4)}.berry").to_s
-    File.binwrite(@path, berry_source(written_berry_lines(now: MADE)).string)
+    @lines = written_berry_lines(now: MADE)
+    File.binwrite(@path, berry_source(@lines).string)
     erase_everything
 
     @user = create_user(name: "Newcomer Nilsen", units: "mgdl", timezone: "UTC")
@@ -72,6 +73,36 @@ class ImportingABackupTest < ApplicationSystemTestCase
       assert_equal 2, GlucoseReading.count
       assert_equal 2, @user.passkeys.count, "the account's own keys are where they were"
     end
+  end
+
+  # A backup locked with a password (SPEC §8.12.7) asks for it once, and a wrong
+  # one is said under the box and changes nothing. After it, it is the receipt and
+  # the word and the device as for any other.
+  test "a locked backup asks for its password in the profile, and a wrong one changes nothing" do
+    locked = Rails.root.join("tmp", "system-locked-#{SecureRandom.hex(4)}.berry").to_s
+    write_locked_berry(locked, @lines, "the password it was locked with")
+
+    visit profile_path
+    scroll_to find("#import")
+    settle_motion
+    attach_file "berry_import[file]", locked, make_visible: true
+
+    assert_text "This backup is locked"
+    assert_text "Type the password you chose when you downloaded it."
+    assert_no_selector ".import__who", text: "Mia Molvik"
+
+    fill_in "lock[password]", with: "not the one, sorry"
+    click_on "Unlock"
+    assert_selector ".field-error", text: "That is not the password for this backup. Nothing was changed."
+    assert_equal "Newcomer Nilsen", @user.reload.name
+
+    fill_in "lock[password]", with: "the password it was locked with"
+    click_on "Unlock"
+    assert_selector ".import__who", text: "Mia Molvik"
+    assert_button "Replace with this backup"
+    assert_equal "Newcomer Nilsen", @user.reload.name, "opening is not agreeing"
+  ensure
+    FileUtils.rm_f(locked) if locked
   end
 
   test "a file that cannot be used is refused in the profile, with no device prompt" do

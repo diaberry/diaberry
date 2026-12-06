@@ -515,6 +515,8 @@ class ManagingProfileTest < ApplicationSystemTestCase
   # The offer of a copy sits in the dialog of the screen someone is leaving by, so
   # it must not close it, and must not delete a thing.
   test "taking a copy from the delete dialog leaves the dialog open and usable" do
+    skip AgeArchives::LOCK_SKIP unless Berry::Lock.available?
+
     with_virtual_authenticator do
       visit profile_path
       click_on "Add a passkey"
@@ -524,9 +526,16 @@ class ManagingProfileTest < ApplicationSystemTestCase
       assert_selector "dialog[open] .dialog__head span", text: "Delete everything?"
       assert_text "Want a backup of your Diaberry data (just in case)?"
 
-      button = "dialog[open] form[action*='/export/berry'] button"
-      find(button, text: "Download a full backup").click
-      assert_selector "#{button}:not([disabled])", text: "Download a full backup", wait: 8
+      # The button opens the password card inside the dialog, and the card's own
+      # button asks for the device (SPEC §8.12.7).
+      within("dialog[open]") { click_on "Download a full backup" }
+      assert_selector "dialog[open] #lock-danger", visible: :visible
+      suggestion = find("dialog[open] #lock-danger input[name='lock[password]']").value
+      find("dialog[open] #lock-danger input[name='lock[password_confirmation]']").set(suggestion)
+
+      button = "dialog[open] #lock-danger button[data-webauthn-target='button']"
+      find(button, text: "Lock and download").click
+      assert_selector "dialog[open] #lock-danger", visible: :hidden, wait: 8
       assert_no_text "Waiting for your device"
 
       assert_selector "dialog[open] .dialog__head span", text: "Delete everything?"

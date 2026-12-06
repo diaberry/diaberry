@@ -71,6 +71,14 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     visit "/recovery/#{Recovery.mint(user)}"
   end
 
+  # A .berry locked the way the download locks it (SPEC §8.12.7), written to
+  # `path`: by the real age, so a test that needs one skips where there is none.
+  def write_locked_berry(path, lines, password)
+    skip AgeArchives::LOCK_SKIP unless Berry::Lock.available?
+
+    File.open(path, "wb") { |file| Berry::Lock.seal(password, to: file) { it.write(berry_source(lines).string) } }
+  end
+
   # The install prompt is a fixed card in the bottom-left corner of every data
   # screen, and on a 1440x1000 window it lands over the bolus chart (SPEC §7.5).
   # Both of its surfaces go for good once a phone has signed in, so a test about
