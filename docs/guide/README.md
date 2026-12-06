@@ -9,7 +9,7 @@ detail, for when you need it.
 | [Setting up and signing in](signing-in.md) | The first-run wizard, passkeys, a second passkey, and getting back in when every passkey is gone. |
 | [Where the data comes from](data-sources.md) | Default and Sidecar in full: switching between them, what turning Nightscout off turns off, and how Sidecar polls. |
 | [Sharing](sharing.md) | Follower links for people and devices, what a share can and cannot do, reachability, and what a reverse proxy sees. |
-| [Backups, export and moving house](backups.md) | Nightly encrypted backups and restoring them, the CSV and full-backup downloads, moving to a new server, and deleting your account. |
+| [Backups, export and moving house](backups.md) | Going back to an earlier night, keeping a copy that survives a lost server (rsync and rclone, step by step), the password-locked full backup for moving to a new server, the backup key, and deleting your account. |
 | [Updating and everyday operation](operating.md) | What the machine needs, automatic updates and rollback, the `diaberry-*` commands, pausing, uninstalling, and reporting a problem. |
 | [Other ways to install](other-installs.md) | Building your own image, and running without Docker (systemd and nginx). |
 | [Security: what is actually true](security.md) | What is encrypted and what is not, who can read your data, and why there is no end-to-end encryption. |

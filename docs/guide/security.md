@@ -158,9 +158,9 @@ Putting the server on a tailnet removes the first row completely (there is no
 public address to find) but it changes nothing below it. It is still someone
 else's machine.
 
-The encrypted off-box backups are the one control that still holds against the
-last row. If you want to remove that row entirely, run Diaberry on hardware you
-physically own (it needs 1 GB of RAM or more, so a mini PC or a Raspberry Pi with
+Encrypted backups that you have copied off the server (the [backups guide](backups.md)
+says how) are the one control that still holds against the last row. If you want
+to remove that row entirely, run Diaberry on hardware you physically own (it needs 1 GB of RAM or more, so a mini PC or a Raspberry Pi with
 that much memory, behind your own router, will do) and reach it over Tailscale or WireGuard instead of a
 public domain. Then there is no provider, and no public certificate announcing
 the hostname either.

@@ -387,11 +387,15 @@ More: [Sharing](docs/guide/sharing.md).
   time** and making the first encrypted backup, so save the key in your password
   manager. It is not stored on the server, and no backup can ever be opened
   without it. The key is post-quantum, so a copy of a backup stays private even
-  against a future quantum computer. Nightly backups are on from then; a
-  scripted install cannot show a key, so it leaves them off until you run
-  `diaberry-backup` once yourself. If backups are not on, or stop, Profile says
-  so. Copy the archives off the box (rclone, scp or restic) to make them a real
-  backup.
+  against a future quantum computer. Nightly backups are on from then, and the
+  last week of them is kept **on the server**, to take you back to an earlier
+  day after a mistake; a scripted install cannot show a key, so it leaves them
+  off until you run `diaberry-backup` once yourself. If backups are not on, or
+  stop, Profile says so. **To get your diary back after the server itself is
+  lost, copy them somewhere else.** That is optional, and recommended. They are
+  locked, so a cloud service, a storage box at home or a friend's computer
+  cannot read them. The guide has step-by-step ways to do it, by pulling them to
+  your own computer with rsync or pushing them to cloud storage with rclone.
 - **Export.** Profile → **Export my data** gives you a zip of spreadsheets, or a
   full backup in one `.berry` file with everything you wrote, set or logged. The
   backup is locked with a password you choose first, so keep that password: nobody
