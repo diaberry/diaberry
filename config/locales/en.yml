@@ -698,6 +698,23 @@ en:
       type_the_word: "Type %{word} to confirm."
       gone: "That backup file is no longer here. Choose it again."
 
+  # The card at the top of Profile about nightly backups (SPEC §8.8 item 7,
+  # §13.3): a title and one sub line, nothing more, and no dash in either.
+  # `none` and `stale` are the backups themselves; `key` is the offer of a
+  # post-quantum key, shown only while they work. `%{when}` is the day's own
+  # words ("on 22 November").
+  backup:
+    notice:
+      none:
+        title: "Nightly backups aren't on yet"
+        body: "Run diaberry-backup on the server once. It shows a recovery key a single time."
+      stale:
+        title: "Backups have stopped"
+        body: "The last one was made %{when}. Run diaberry-backup on the server to see why."
+      key:
+        title: "Your backups can be made safer for the future"
+        body: "Run diaberry-backup --new-key on the server. Older backups still need your old key."
+
   # What the day view says about a day the clock changed on (SPEC §8.3).
   # Built from these and nothing else.
   zones:

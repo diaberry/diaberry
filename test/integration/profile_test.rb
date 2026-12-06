@@ -1,4 +1,5 @@
 require "test_helper"
+require_relative "../support/age_archives"
 require "tmpdir"
 
 class ProfileTest < ActionDispatch::IntegrationTest
@@ -103,7 +104,10 @@ class ProfileTest < ActionDispatch::IntegrationTest
   #   :read    nothing is handed over: the page reads the backups directory
   #            itself, for a test that has pointed it somewhere (`with_copies_in`).
   # Except for :read, the directory it would read is never touched.
-  def about_status(checked_at:, result: "up_to_date", channel: "stable", backup: nil)
+  #
+  # `key:` is what the newest archive's header would have said: :classical,
+  # :post_quantum, or nothing (SPEC §13.3).
+  def about_status(checked_at:, result: "up_to_date", channel: "stable", backup: nil, key: nil)
     status = Updater::Status.new(
       result: result, detail: "", channel: channel, production: true,
       checked_at: checked_at && Time.zone.parse(checked_at), updated_at: Time.utc(2026, 8, 14, 9, 30)
@@ -112,7 +116,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
     when nil then Backup::Status.new(made_at: nil, updater: false)
     when :none then Backup::Status.new(made_at: nil, updater: status.updater?)
     when :read then nil
-    else Backup::Status.new(made_at: Time.zone.parse(backup), updater: status.updater?)
+    else Backup::Status.new(made_at: Time.zone.parse(backup), updater: status.updater?, key: key)
     end
     original = Updater::Status.method(:read)
     original_backups = Backup::Status.method(:read)
@@ -344,6 +348,119 @@ class ProfileTest < ActionDispatch::IntegrationTest
         get profile_path
 
         assert_select ".backup-notice", count: 0
+      end
+    end
+  end
+
+  # ---- the offer of a post-quantum key (SPEC §13.3) --------------------------
+
+  test "working backups locked with a classical key offer a post-quantum one, in the same card" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: "2026-08-21T03:30:00Z", key: :classical) do
+      get profile_path
+
+      assert_select ".backup-notice", count: 1
+      assert_includes css_select(".view-rise").first.element_children.first["class"], "backup-notice"
+      assert_select ".backup-notice__title", text: "Your backups can be made safer for the future"
+      assert_select ".backup-notice__body",
+                    text: "Run diaberry-backup --new-key on the server. Older backups still need your old key."
+      assert_select ".backup-notice[data-print=hide]"
+      assert_select ".backup-notice button", text: "Close"
+      assert_select ".backup-notice a", count: 0
+      assert_equal 2, css_select(".backup-notice > span").size, "a title and one sub line, never a third text"
+      assert_no_match(/[—–]/, card_text)
+      assert_select "input[name=kind][value=key]", count: 1, message: "Close says which card it closes"
+    end
+  end
+
+  test "a post-quantum key, or one that cannot be placed, has no card" do
+    [ :post_quantum, nil ].each do |key|
+      about_status(checked_at: "2026-08-21T04:12:00Z", backup: "2026-08-21T03:30:00Z", key: key) do
+        get profile_path
+
+        assert_select ".backup-notice", count: 0, message: key.inspect
+      end
+    end
+  end
+
+  test "the offer is made only where diaberry-backup exists" do
+    about_status(checked_at: nil, result: nil, channel: nil, backup: "2026-08-21T03:30:00Z", key: :classical) do
+      get profile_path
+
+      assert_select ".backup-notice", count: 0
+    end
+  end
+
+  test "stopped backups come before the offer, with the warning's own words" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: "2026-08-18T03:30:00Z", key: :classical) do
+      get profile_path
+
+      assert_select ".backup-notice", count: 1
+      assert_select ".backup-notice__title", text: "Backups have stopped"
+      assert_select "input[name=kind]", count: 0
+    end
+  end
+
+  # Each day the archive is the night's own, so that the backups stay healthy
+  # and only the offer's wait is being tested.
+  test "closing the offer hides it for a week, then it is back" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: "2026-08-21T03:30:00Z", key: :classical) do
+      get profile_path
+      assert_select ".backup-notice", count: 1
+
+      delete backup_notice_path, params: { kind: "key" }, headers: { "HTTP_REFERER" => profile_url }
+
+      assert_redirected_to profile_url
+      follow_redirect!
+      assert_select ".backup-notice", count: 0, message: "closed"
+    end
+
+    travel 6.days
+    about_status(checked_at: "2026-08-27T04:12:00Z", backup: "2026-08-27T03:30:00Z", key: :classical) do
+      get profile_path
+      assert_select ".backup-notice", count: 0, message: "still closed on the sixth day"
+    end
+
+    travel 2.days
+    about_status(checked_at: "2026-08-29T04:12:00Z", backup: "2026-08-29T03:30:00Z", key: :classical) do
+      get profile_path
+      assert_select ".backup-notice", count: 1, message: "back after the week, and nothing closed it for good"
+    end
+  end
+
+  test "a Close given to the offer does not silence backups that stop the next day" do
+    about_status(checked_at: "2026-08-21T04:12:00Z", backup: "2026-08-21T03:30:00Z", key: :classical) do
+      delete backup_notice_path, params: { kind: "key" }
+    end
+
+    about_status(checked_at: "2026-08-25T04:12:00Z", backup: "2026-08-21T03:30:00Z", key: :classical) do
+      travel_to Time.utc(2026, 8, 25, 12) do
+        get profile_path
+
+        assert_select ".backup-notice__title", text: "Backups have stopped"
+      end
+    end
+  end
+
+  # The wiring, end to end, with no stand-in: the page opens a real archive's
+  # first lines, as age wrote them, and offers the key from what they say.
+  test "the page reads the kind of key from the archive in the backups directory" do
+    Dir.mktmpdir do |dir|
+      archive = Pathname(dir).join("diaberry-2026-08-21.tar.age")
+      archive.binwrite(AgeArchives::CLASSICAL)
+      File.utime(Time.utc(2026, 8, 21, 3, 30), Time.utc(2026, 8, 21, 3, 30), archive)
+
+      with_copies_in(snapshots: Pathname(dir).join("none"), backups: Pathname(dir)) do
+        about_status(checked_at: "2026-08-21T04:12:00Z", backup: :read) do
+          travel_to Time.utc(2026, 8, 21, 12) do
+            get profile_path
+            assert_select ".backup-notice__title", text: "Your backups can be made safer for the future"
+
+            archive.binwrite(AgeArchives::POST_QUANTUM)
+            File.utime(Time.utc(2026, 8, 21, 3, 30), Time.utc(2026, 8, 21, 3, 30), archive)
+            get profile_path
+            assert_select ".backup-notice", count: 0, message: "a new key makes the next backup post-quantum, and the offer goes"
+          end
+        end
       end
     end
   end

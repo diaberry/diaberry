@@ -1,6 +1,6 @@
-<%# "Nightly backups aren't on yet" / "Backups have stopped" (SPEC §8.8). The
-    loud half of what Profile says about backups; the quiet half is the line in
-    About. A block in the page, first on it, and not a floating card: the fix
+<%# "Nightly backups aren't on yet" / "Backups have stopped" (SPEC §8.8), and,
+    while they work, the offer of a post-quantum key (SPEC §13.3). The loud half
+    of what Profile says about backups; the quiet half is the line in About. A block in the page, first on it, and not a floating card: the fix
     needs a computer, but knowing needs only a phone, so it shows at every width.
     Title, one sub line and Close, nothing else: no link, no icon, no animation.
 
@@ -13,7 +13,7 @@
     <span class="backup-notice__title"><%= notice.title %></span>
     <span class="backup-notice__body"><%= notice.body %></span>
     <div class="backup-notice__row">
-      <%= button_to "Close", backup_notice_path, method: :delete,
+      <%= button_to "Close", backup_notice_path, method: :delete, params: notice.close_params,
             class: "backup-notice__close", form_class: "backup-notice__form" %>
     </div>
   </div>

@@ -14,12 +14,15 @@ class Backup::NoticeTest < ActiveSupport::TestCase
     Current.reset
   end
 
-  def status(made_at: nil, updater: true) = Backup::Status.new(made_at: made_at, updater: updater)
+  def status(made_at: nil, updater: true, key: nil) = Backup::Status.new(made_at: made_at, updater: updater, key: key)
 
   def notice(raw = nil, **status_args) = Backup::Notice.from_cookie(raw, status(**status_args))
 
   STOPPED = Time.utc(2026, 11, 22, 3, 30)
   FRESH = Time.utc(2026, 11, 27, 3, 30)
+
+  # Working backups, locked with a classical key: the offer of a post-quantum one.
+  def key_notice(raw = nil) = notice(raw, made_at: FRESH, key: :classical)
 
   # ---- when it shows ---------------------------------------------------------
 
@@ -136,9 +139,103 @@ class Backup::NoticeTest < ActiveSupport::TestCase
   end
 
   test "neither title nor body has a dash in it" do
-    [ notice, notice(made_at: STOPPED) ].each do |card|
+    [ notice, notice(made_at: STOPPED), key_notice ].each do |card|
       assert_no_match(/[—–]/, card.title)
       assert_no_match(/[—–]/, card.body)
+    end
+  end
+
+  # ---- the offer of a post-quantum key (SPEC §13.3) ---------------------------
+
+  test "working backups with a classical key put the offer in the card" do
+    offer = key_notice
+
+    assert_equal :key, offer.kind
+    assert_predicate offer, :show?
+    assert_equal "Your backups can be made safer for the future", offer.title
+    assert_equal "Run diaberry-backup --new-key on the server. Older backups still need your old key.", offer.body
+  end
+
+  test "there is no offer for a post-quantum key, for a key nobody can place, or where no updater reports" do
+    assert_not_predicate notice(made_at: FRESH, key: :post_quantum), :show?
+    assert_not_predicate notice(made_at: FRESH, key: nil), :show?
+    assert_not_predicate notice(made_at: FRESH, key: :classical, updater: false), :show?
+  end
+
+  test "a card is one card: title and one sub line, from en.yml" do
+    [ notice, notice(made_at: STOPPED), key_notice ].each do |card|
+      assert_equal 2, [ card.title, card.body ].compact.size
+      assert_not_includes card.title + card.body, "translation missing"
+    end
+  end
+
+  test "backups that stopped are the card, and the offer is not" do
+    stopped = notice(made_at: STOPPED, key: :classical)
+
+    assert_equal :stale, stopped.kind
+    assert_equal "Backups have stopped", stopped.title
+  end
+
+  # Closing the offer must never be able to silence a warning, which is the one
+  # reason the offer has a date of its own.
+  test "closing the offer waits a week, on its own date" do
+    closed = key_notice.dismissed(NOW)
+
+    assert_equal NOW + 7.days, closed.key_show_after
+    assert_nil closed.show_after, "the backups' own date is untouched"
+    assert_not_predicate closed, :show?
+    assert closed.show?(NOW + 7.days), "back on the day the week is up, and never gone for good"
+  end
+
+  test "a Close given to the offer does not hide the card when backups stop" do
+    closed = key_notice.dismissed(NOW)
+    cookie = closed.to_cookie
+
+    travel 2.days
+    stopped = notice(cookie, made_at: STOPPED)
+    assert_equal :stale, stopped.kind
+    assert_predicate stopped, :show?, "a warning is not closed by closing an offer"
+  end
+
+  test "and a Close given to the warning does not hide the offer" do
+    cookie = notice(made_at: STOPPED).dismissed(NOW).to_cookie
+
+    assert_predicate key_notice(cookie), :show?
+  end
+
+  test "the controller, which has no status, can close either one by name" do
+    from_cookie = Backup::Notice.from_cookie(nil)
+
+    assert_equal NOW + 7.days, from_cookie.dismissed(NOW, kind: "key").key_show_after
+    assert_nil from_cookie.dismissed(NOW, kind: "key").show_after
+    assert_equal NOW + 7.days, from_cookie.dismissed(NOW, kind: nil).show_after
+    assert_equal NOW + 7.days, from_cookie.dismissed(NOW, kind: "anything else").show_after
+    assert_nil from_cookie.dismissed(NOW, kind: "anything else").key_show_after
+  end
+
+  test "only the offer's own Close form carries a kind" do
+    assert_equal({ kind: "key" }, key_notice.close_params)
+    assert_equal({}, notice.close_params)
+    assert_equal({}, notice(made_at: STOPPED).close_params)
+  end
+
+  test "the cookie keeps both dates, and is the old shape until the offer is closed" do
+    assert_equal({ show_after: nil }, key_notice.to_cookie)
+
+    both = key_notice.dismissed(NOW).to_cookie
+    assert_equal({ show_after: nil, key_show_after: (NOW + 7.days).iso8601 }, both)
+
+    read = key_notice(both)
+    assert_equal NOW + 7.days, read.key_show_after
+    assert_not_predicate read, :show?
+  end
+
+  test "an offer date that cannot be read shows the card, never hides it for good" do
+    [ { "key_show_after" => "not a time" }, { "key_show_after" => [ 1 ] }, { key_show_after: nil } ].each do |raw|
+      read = key_notice(raw)
+
+      assert_nil read.key_show_after, raw.inspect
+      assert_predicate read, :show?, raw.inspect
     end
   end
 end

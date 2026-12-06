@@ -13,15 +13,22 @@ module Backup
   # ignored, and when they break again after a Close the card returns once its
   # week is up, not before.
   #
-  # The state is one date in a signed cookie (`backup_notice`), the install
+  # The state is a date in a signed cookie (`backup_notice`), the install
   # banner's mechanism and for its reason: per browser, so a second browser
   # deserves its own card and a cleared jar is nothing to punish, and holding
   # a date and nothing about the person. An unreadable cookie means "show it",
   # never "hide it for good".
+  #
+  # **The card has a third reason, with a wait of its own.** When backups work
+  # but the newest was locked with a classical key, it offers a post-quantum one
+  # (`:key`, SPEC §13.3). That is an offer, not a warning, and it must never be
+  # able to hide one: closing it sets `key_show_after` and leaves `show_after`
+  # alone, so a backup that stops the next day is not silenced by a Close given
+  # to the offer. Both come back a week on, and neither goes for good.
   class Notice
     WAIT = 7.days
 
-    attr_reader :show_after
+    attr_reader :show_after, :key_show_after
 
     # `raw` is whatever came out of the signed cookie: a hash, or nothing at
     # all. `status` is the `Backup::Status`; the controller that only writes the
@@ -29,7 +36,8 @@ module Backup
     # nothing to say.
     def self.from_cookie(raw, status = nil)
       state = raw.is_a?(Hash) ? raw.with_indifferent_access : {}
-      new(status, show_after: parse_time(state[:show_after]))
+      new(status, show_after: parse_time(state[:show_after]),
+                  key_show_after: parse_time(state[:key_show_after]))
     end
 
     def self.parse_time(value)
@@ -38,36 +46,56 @@ module Backup
       nil
     end
 
-    def initialize(status = nil, show_after: nil)
+    def initialize(status = nil, show_after: nil, key_show_after: nil)
       @status = status
       @show_after = show_after
+      @key_show_after = key_show_after
     end
 
-    def waiting?(now = Time.current) = show_after.present? && now < show_after
+    # What the card is about: :none (nothing has ever been made), :stale (the
+    # last one is old), :key (backups work and the key is the older kind), or
+    # nil, which is no card at all.
+    def kind = status&.notice_kind
 
-    def show?(now = Time.current) = !status.nil? && status.needs_attention? && !waiting?(now)
+    def key? = kind == :key
 
-    # The state to write after a Close: back in a week.
-    def dismissed(now = Time.current) = self.class.new(status, show_after: now + WAIT)
+    # Each kind waits on its own date: the offer's, or the backups' own.
+    def waiting?(now = Time.current)
+      after = key? ? key_show_after : show_after
+      after.present? && now < after
+    end
 
-    def to_cookie = { show_after: show_after&.iso8601 }
+    def show?(now = Time.current) = !kind.nil? && !waiting?(now)
 
-    # Two states, one card: nothing has ever been made, or the last one is old.
-    # Title and one sub line, nothing more, and no dash in either.
-    def title
-      case status&.state
-      when :none then "Nightly backups aren't on yet"
-      when :stale then "Backups have stopped"
+    # The state to write after a Close: back in a week. `kind` says which card
+    # was closed; the controller has no status to ask, and passes what the form
+    # sent ("key", or nothing for the backups' own).
+    def dismissed(now = Time.current, kind: nil)
+      if (kind || self.kind).to_s == "key"
+        self.class.new(status, show_after: show_after, key_show_after: now + WAIT)
+      else
+        self.class.new(status, show_after: now + WAIT, key_show_after: key_show_after)
       end
     end
+
+    # The form's one hidden field: which card the Close belongs to.
+    def close_params = key? ? { kind: "key" } : {}
+
+    # `key_show_after` is only written once there is a Close to remember, so a
+    # cookie from before the card existed, and one that never closed it, are the
+    # same thing.
+    def to_cookie
+      { show_after: show_after&.iso8601 }.tap { it[:key_show_after] = key_show_after.iso8601 if key_show_after }
+    end
+
+    # One card, three reasons. Title and one sub line, nothing more, and no dash
+    # in either. The words are in `en.yml` under `backup.notice.<kind>`.
+    def title = kind && I18n.t("backup.notice.#{kind}.title")
 
     def body
-      case status&.state
-      when :none
-        "Run diaberry-backup on the server once. It shows a recovery key a single time."
-      when :stale
-        "The last one was made #{status.when_words}. Run diaberry-backup on the server to see why."
-      end
+      return unless kind
+
+      I18n.t("backup.notice.#{kind}.body", **(kind == :stale ? { when: status.when_words } : {}))
     end
 
     private

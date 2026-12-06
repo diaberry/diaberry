@@ -1,10 +1,11 @@
 require "test_helper"
 require "tmpdir"
+require_relative "../../support/age_archives"
 
 # Whether the nightly backup is happening, as Profile → About and the card say
-# it (SPEC §8.8 item 7). It reads the newest archive's name and time and
-# nothing else, so every test here builds a temporary directory and sets times
-# with File.utime. The clock is 27 November 2026, 15:00 UTC, and with no account
+# it (SPEC §8.8 item 7). It reads the newest archive's name and time, and what
+# kind of key age says in the clear that it was locked with, so every test here
+# builds a temporary directory and sets times with File.utime. The clock is 27 November 2026, 15:00 UTC, and with no account
 # the user's day is UTC's.
 class Backup::StatusTest < ActiveSupport::TestCase
   NOW = Time.utc(2026, 11, 27, 15, 0)
@@ -108,14 +109,17 @@ class Backup::StatusTest < ActiveSupport::TestCase
     FileUtils.remove_entry(elsewhere) if elsewhere
   end
 
-  # A file's contents are health data and are not this class's business: only
-  # its name and its time are read, which a file that cannot be opened proves.
-  test "an archive that cannot be opened still counts" do
+  # A file's contents are health data and are not this class's business: its
+  # name and its time decide whether it counts, which a file that cannot be
+  # opened proves. What kind of key locked it is the one thing read, and only
+  # when it can be (Backup::Key).
+  test "an archive that cannot be opened still counts, with no key to say" do
     skip "root can open anything" if Process.uid.zero?
-    closed = archive("diaberry-2026-11-26.tar.age", "2026-11-26T03:30:00Z")
+    closed = archive("diaberry-2026-11-26.tar.age", "2026-11-26T03:30:00Z", content: AgeArchives::CLASSICAL)
     closed.chmod(0o000)
 
     assert_equal :fresh, status.state
+    assert_nil status.key
   ensure
     closed&.chmod(0o644)
   end
@@ -189,6 +193,57 @@ class Backup::StatusTest < ActiveSupport::TestCase
     archive("diaberry-a.tar.age", "2026-11-27T03:30:00Z")
     assert_not_predicate status, :needs_attention?, "fresh"
     assert_not_predicate status(updater: false), :needs_attention?
+  end
+
+  # ---- the offer of a post-quantum key (SPEC §13.3) ------------------------
+
+  CLASSICAL = AgeArchives::CLASSICAL
+  POST_QUANTUM = AgeArchives::POST_QUANTUM
+
+  test "the key is the newest archive's, not an older one's" do
+    archive("diaberry-2026-11-25.tar.age", "2026-11-25T03:30:00Z", content: CLASSICAL)
+    archive("diaberry-2026-11-26.tar.age", "2026-11-26T03:30:00Z", content: POST_QUANTUM)
+
+    assert_equal :post_quantum, status.key, "after a swap the newest archive is the new key's, and the offer goes"
+    assert_not_predicate status, :key_upgrade?
+
+    archive("diaberry-2026-11-27.tar.age", "2026-11-27T03:30:00Z", content: CLASSICAL)
+    assert_equal :classical, status.key
+  end
+
+  test "with working backups locked by a classical key, the offer is made, where the command exists" do
+    archive("diaberry-a.tar.age", "2026-11-27T03:30:00Z", content: CLASSICAL)
+
+    assert_predicate status, :key_upgrade?
+    assert_equal :key, status.notice_kind
+    assert_not_predicate status, :needs_attention?, "it is not a warning"
+    assert_not_predicate status(updater: false), :key_upgrade?, "a copy without diaberry-backup has no command to name"
+    assert_nil status(updater: false).notice_kind
+  end
+
+  test "a post-quantum key, or one nobody can place, is not offered anything" do
+    archive("diaberry-a.tar.age", "2026-11-27T03:30:00Z", content: POST_QUANTUM)
+    assert_nil status.notice_kind
+
+    archive("diaberry-a.tar.age", "2026-11-27T03:30:00Z", content: "age-encryption.org/v1\n-> scrypt abc 18\n")
+    assert_nil status.key
+    assert_nil status.notice_kind
+
+    archive("diaberry-a.tar.age", "2026-11-27T03:30:00Z", content: "a plaintext archive")
+    assert_nil status.notice_kind
+  end
+
+  test "backups that are not working are the louder card, and the offer waits behind them" do
+    assert_equal :none, status.notice_kind
+
+    archive("diaberry-a.tar.age", "2026-11-22T03:30:00Z", content: CLASSICAL)
+    assert_equal :classical, status.key
+    assert_equal :stale, status.notice_kind
+    assert_not_predicate status, :key_upgrade?
+  end
+
+  test "a status built by hand has no key to offer" do
+    assert_nil Backup::Status.new(made_at: Time.current, updater: true).notice_kind
   end
 
   # ---- the lines About prints after the update lines ------------------------

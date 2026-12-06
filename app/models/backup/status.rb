@@ -2,10 +2,11 @@ module Backup
   # Whether the nightly backup is happening, as Profile → About and the warning
   # card on Profile say it (SPEC §8.8 item 7, §13.3). It reads local files and
   # nothing else, like `Updater::Status`: the newest archive in the backups
-  # directory, by modification time, and only its name and its time. Never its
-  # contents, and never the date in its name (that comes from the container's
-  # clock, which is UTC, and the pre-update snapshot rewrites a day's archive at
-  # 04:xx).
+  # directory, by modification time, its name and its time, and, for the key
+  # card, the kind of key it was locked with, which age writes in the clear at
+  # the head of the file (`Backup::Key`). Never what is inside it, and never the
+  # date in its name (that comes from the container's clock, which is UTC, and
+  # the pre-update snapshot rewrites a day's archive at 04:xx).
   #
   # The state is decided here once, because two places read it and must agree:
   #
@@ -29,16 +30,20 @@ module Backup
     NONE_LINE = "No backup yet. Run diaberry-backup on the server to start nightly backups.".freeze
 
     def self.read(updater:, directory: Account::Copies.backups_dir)
-      new(made_at: newest_time(directory), updater: updater)
+      path, made_at = newest(directory)
+      new(made_at: made_at, updater: updater, key: path && Key.of(path))
     end
 
-    # nil for a directory that is missing, unreadable or empty. A file that
-    # disappears between listing and reading (the nightly prune) is skipped.
-    def self.newest_time(directory)
-      Account::Copies.archives(directory).filter_map { mtime(it) }.max
+    # The newest archive as [path, time], or nil for a directory that is
+    # missing, unreadable or empty. A file that disappears between listing and
+    # reading (the nightly prune) is skipped.
+    def self.newest(directory)
+      Account::Copies.archives(directory).filter_map { |path| (time = mtime(path)) && [ path, time ] }.max_by(&:last)
     rescue SystemCallError
       nil
     end
+
+    def self.newest_time(directory) = newest(directory)&.last
 
     def self.mtime(path)
       File.mtime(path)
@@ -46,11 +51,14 @@ module Backup
       nil
     end
 
-    attr_reader :made_at
+    # `key` is what `Backup::Key` made of the newest archive: :classical,
+    # :post_quantum, or nil when it cannot say.
+    attr_reader :made_at, :key
 
-    def initialize(made_at:, updater:)
+    def initialize(made_at:, updater:, key: nil)
       @made_at = made_at
       @updater = updater ? true : false
+      @key = key
     end
 
     def state
@@ -62,6 +70,22 @@ module Backup
     # Whether Profile should warn: backups are not on or have stopped, and this
     # copy has the command that fixes it (see the class comment).
     def needs_attention? = @updater && state != :fresh
+
+    # Whether Profile should offer a post-quantum key: the backups are working
+    # and the newest was locked with a classical one. Never while they are not
+    # (that is the louder card's business), never for a key this app cannot
+    # place, and on the same gate as the other card, because the command it
+    # names (`diaberry-backup --new-key`) is the installer's. An old key keeps
+    # working, so this is an offer and not a warning (SPEC §13.3).
+    def key_upgrade? = @updater && state == :fresh && key == :classical
+
+    # The one thing the card on Profile has to say, or nil: :none and :stale
+    # are the backups themselves, and win over :key.
+    def notice_kind
+      return state if needs_attention?
+
+      :key if key_upgrade?
+    end
 
     # The backup's own line, or nil when there is nothing to say: no archive
     # and no updater reporting. "made", not "backed up": the archive is still
