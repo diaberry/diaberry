@@ -11,6 +11,10 @@
 #   --mode=public|tailscale|local --domain=… [--port=…]
 #   [--image=…] [--channel=stable|edge] [--no-auto-update] [--yes]
 #
+# The image is checked for the project's signature before anything of it runs
+# (SPEC §13.5). An image you built yourself has none: say so on purpose with
+# --allow-unsigned (or DIABERRY_ALLOW_UNSIGNED=1).
+#
 # Plain bash, runs under bash 3.2 (macOS ships it), no dependencies
 # beyond curl and docker.
 set -euo pipefail
@@ -28,11 +32,13 @@ IMAGE="$IMAGE_DEFAULT"
 CHANNEL=stable
 AUTO_UPDATE=true
 ASSUME_YES=false
+ALLOW_UNSIGNED=false
+[ "${DIABERRY_ALLOW_UNSIGNED:-}" != 1 ] || ALLOW_UNSIGNED=true
 
 usage() {
   echo "Usage: install [--mode=public|tailscale|local] [--domain=…]"
   echo "  [--port=…] [--image=…] [--channel=stable|edge]"
-  echo "  [--no-auto-update] [--yes]"
+  echo "  [--no-auto-update] [--allow-unsigned] [--yes]"
 }
 
 for arg in "$@"; do
@@ -43,6 +49,7 @@ for arg in "$@"; do
     --image=*)        IMAGE="${arg#*=}" ;;
     --channel=*)      CHANNEL="${arg#*=}" ;;
     --no-auto-update) AUTO_UPDATE=false ;;
+    --allow-unsigned) ALLOW_UNSIGNED=true ;;
     --yes)            ASSUME_YES=true ;;
     --help|-h)        usage; exit 0 ;;
     *) echo "Unknown flag: $arg" >&2; usage >&2; exit 1 ;;
@@ -723,6 +730,148 @@ ask_local() {
   RUN_ARGS="-p 127.0.0.1:$PORT:80"
 }
 
+# ----------------------------------------------------------------- the seal
+#
+# Every release is signed in the project's own build, and nothing of an image
+# runs here until that signature has been checked against the project's public
+# key (SPEC §13.5). The updater does the same on every later run; this is the
+# first time. The checker is cosign, run from its own official image pinned by
+# digest, so nothing is installed beside docker and the same line works on
+# Linux and on a Mac (the reasons are in script/update, which carries the
+# same string, as do both workflows; a test fails if they drift apart).
+COSIGN_IMAGE="ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769"
+
+# Whether a missing or wrong seal stops an install. 0 until the first sealed
+# release exists, so that nobody starts being refused an image that is not yet
+# signed; the first sealed release flips it, here and in script/update
+# (docs/guide/maintainers.md, "Sealing releases"). DIABERRY_REQUIRE_SEAL=1
+# turns it on early.
+SEAL_REQUIRED_DEFAULT=0
+SEAL_DOCS="https://github.com/diaberry/diaberry/blob/main/docs/guide/operating.md#sealed-releases"
+SEAL_KEY_FILE=""
+
+seal_required() { [ "${DIABERRY_REQUIRE_SEAL:-$SEAL_REQUIRED_DEFAULT}" = 1 ]; }
+allow_unsigned() { [ "$ALLOW_UNSIGNED" = true ]; }
+
+# The next two are the same text as in script/update, and a test keeps them so.
+image_repo() { # ref
+  seal_r="${1%%@*}"
+  case "${seal_r##*/}" in *:*) seal_r="${seal_r%:*}" ;; esac
+  echo "$seal_r"
+}
+
+check_seal() { # ref [inspect-target]
+  SEAL_WHY=""
+  if [ ! -s "${SEAL_KEY_FILE:-}" ]; then
+    SEAL_WHY="the project's public key is missing"
+    return 2
+  fi
+  seal_repo="$(image_repo "$1")"
+  seal_digests="$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "${2:-$1}" 2>/dev/null |
+    grep -F "$seal_repo@sha256:" | head -n 4 || true)"
+  if [ -z "$seal_digests" ]; then
+    SEAL_WHY="this copy did not come from a registry, so there is no signature to look up"
+    return 2
+  fi
+  seal_args=(run --rm --user "$(id -u):$(id -g)" -e COSIGN_PUBLIC_KEY="$(cat "$SEAL_KEY_FILE")")
+  # A private registry needs the sign-in docker already has; mounted read-only
+  # so the checker can use it. A credential helper (a Mac's keychain) cannot be
+  # reached from inside a container, and mounting its config would only make
+  # the checker fail on a registry that needs no sign-in, so it is left out.
+  seal_cfg="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
+  if [ -r "$seal_cfg" ] && ! grep -q '"cred\(sStore\|Helpers\)"' "$seal_cfg"; then
+    seal_args+=(-v "$seal_cfg:/seal-docker/config.json:ro" -e DOCKER_CONFIG=/seal-docker)
+  fi
+  seal_rc=1
+  seal_out=""
+  for seal_digest in $seal_digests; do
+    seal_rc=0
+    seal_out="$(docker "${seal_args[@]}" "$COSIGN_IMAGE" verify --key env://COSIGN_PUBLIC_KEY \
+      --insecure-ignore-tlog=true "$seal_digest" 2>&1)" || seal_rc=$?
+    [ "$seal_rc" -ne 0 ] || return 0
+  done
+  case "$seal_rc" in
+    125|126|127)
+      SEAL_WHY="docker could not start the signature checker: $(printf '%s\n' "$seal_out" | sed -n '1p' | cut -c1-200)"
+      return 2 ;;
+    10|11|12|13)
+      SEAL_WHY="$(printf '%s\n' "$seal_out" | sed '/^[[:space:]]*$/d' | tail -n 1 | cut -c1-200)"
+      return 1 ;;
+    *)
+      SEAL_WHY="the signature could not be confirmed: $(printf '%s\n' "$seal_out" | sed '/^[[:space:]]*$/d' | tail -n 1 | cut -c1-200)"
+      return 2 ;;
+  esac
+}
+
+# The project's public key for this first check comes from where the installer
+# itself came from — the checkout it is running in, or the repository's raw copy
+# — and never from the image, which is the thing the key is there to check. The
+# updater keeps its own copy beside install.conf (install_seal_key).
+find_seal_key() {
+  SEAL_KEY_FILE=""
+  seal_src=""
+  if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+    seal_src="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  fi
+  if [ -n "$seal_src" ] && [ -s "$seal_src/cosign.pub" ]; then
+    SEAL_KEY_FILE="$seal_src/cosign.pub"
+    return 0
+  fi
+  seal_tmp="$(mktemp "${TMPDIR:-/tmp}/diaberry-cosign.XXXXXX")"
+  # A page that is not a key (a captive portal's, say) is not one.
+  if curl -fsSL "$RAW_BASE/cosign.pub" -o "$seal_tmp" 2>/dev/null &&
+     grep -q "BEGIN PUBLIC KEY" "$seal_tmp" && ! grep -q "PRIVATE" "$seal_tmp"; then
+    SEAL_KEY_FILE="$seal_tmp"
+  else
+    rm -f "$seal_tmp"
+  fi
+}
+
+install_seal_key() {
+  [ -n "$SEAL_KEY_FILE" ] || return 0
+  mkdir -p "$CONF_DIR"
+  cp "$SEAL_KEY_FILE" "$CONF_DIR/cosign.pub"
+  chmod 0644 "$CONF_DIR/cosign.pub"
+}
+
+# Check the seal, and say so. Called between the download and anything that
+# runs the image, which includes asking it for its version.
+verify_seal() {
+  if allow_unsigned; then
+    echo "    $DOT NOT checking who built this image (--allow-unsigned). Only an"
+    echo "      image you built yourself should be run this way."
+    return 0
+  fi
+
+  step "checking who made this image" "the signature check could not run"
+  find_seal_key
+  install_seal_key
+  verify_rc=0
+  check_seal "$(image_ref)" || verify_rc=$?
+  if [ "$verify_rc" -eq 0 ]; then
+    echo "    $OK Signature checked: this is the project's own build"
+    return 0
+  fi
+
+  if ! seal_required; then
+    echo "    $DOT No valid signature from the project ($SEAL_WHY)."
+    echo "      Signing is new, so for now this is only a note and the install goes ahead."
+    return 0
+  fi
+
+  echo ""
+  if [ "$verify_rc" -eq 1 ]; then
+    echo "  $NO Not installing: this Diaberry is not signed by the project, so I can't tell it is the real one."
+    [ -z "$SEAL_WHY" ] || echo "    The check said: $SEAL_WHY"
+  else
+    echo "  $NO Not installing: I couldn't check this Diaberry's signature: $SEAL_WHY."
+  fi
+  echo "  Nothing was started. If you built this image yourself, run the same command"
+  echo "  again with --allow-unsigned. What this means: $SEAL_DOCS"
+  echo ""
+  exit 1
+}
+
 # ----------------------------------------------------------------- the work
 
 write_env() {
@@ -776,10 +925,14 @@ write_env() {
     echo "DIABERRY_RUN_ARGS=\"$RUN_ARGS\""
     echo "DIABERRY_ENV_FILE=\"$ENV_FILE\""
     echo "DIABERRY_VOLUME=\"$VOLUME\""
+    if [ "$ALLOW_UNSIGNED" = true ]; then
+      echo "DIABERRY_ALLOW_UNSIGNED=\"1\""
+    fi
   } > "$CONF_FILE"
   chmod 0600 "$CONF_FILE"
 }
 
+PULL_VERB="Downloaded"
 pull_image() {
   ref="$(image_ref)"
   step "downloading Diaberry" "the image could not be downloaded"
@@ -790,9 +943,7 @@ pull_image() {
     if docker image inspect "$ref" >/dev/null 2>&1; then
       echo "    $DOT couldn't reach the registry — using the copy"
       echo "      already on this machine"
-      version="$(image_version "$ref")"
-      [ -n "$version" ] || version="?"
-      echo "    $OK Found Diaberry $version"
+      PULL_VERB="Found"
       return 0
     fi
     if grep -qi "denied\|unauthorized\|authentication" "$ERRLOG"; then
@@ -811,9 +962,15 @@ pull_image() {
     false  # hand the original error to the failure block
   fi
   echo ""
-  version="$(image_version "$ref")"
+  PULL_VERB="Downloaded"
+}
+
+# Only now may the image run: asking it for its version starts a container
+# from it, so this waits for verify_seal.
+announce_image() {
+  version="$(image_version "$(image_ref)")"
   [ -n "$version" ] || version="?"
-  echo "    $OK Downloaded Diaberry $version"
+  echo "    $OK $PULL_VERB Diaberry $version"
 }
 
 start_app() {
@@ -1125,6 +1282,8 @@ echo "  Setting up"
 echo ""
 write_env
 pull_image
+verify_seal
+announce_image
 start_app
 serve_tailnet
 install_timers

@@ -28,6 +28,7 @@ class InstallerEnvTest < ActiveSupport::TestCase
     VOLUME=diaberry_storage
     RUN_ARGS="-p 127.0.0.1:3000:80"
     ERRLOG=/dev/null
+    ALLOW_UNSIGNED="${TEST_ALLOW_UNSIGNED:-false}"
     image_ref() { echo "$IMAGE:latest"; }
   SH
 
@@ -104,6 +105,17 @@ class InstallerEnvTest < ActiveSupport::TestCase
     end
   end
 
+  # The updater sources install.conf every night, so an opt-out the installer was
+  # given has to be in it (SPEC §13.5); and a plain install has no such line.
+  test "install.conf records an opt-out from the seal, and only when it was asked for" do
+    run_write_env(before: nil, allow_unsigned: true) do |_after, path|
+      assert_includes File.read(File.join(File.dirname(path), "install.conf")), %(DIABERRY_ALLOW_UNSIGNED="1"\n)
+    end
+    run_write_env(before: nil) do |_after, path|
+      assert_no_match(/ALLOW_UNSIGNED/, File.read(File.join(File.dirname(path), "install.conf")))
+    end
+  end
+
   test "the file stays readable by its owner only" do
     run_write_env(before: PLAIN) do |_after, path|
       assert_equal "600", format("%o", File.stat(path).mode & 0o777)
@@ -114,7 +126,7 @@ class InstallerEnvTest < ActiveSupport::TestCase
 
   # Runs write_env `times` times over a scratch env file holding `before`, and
   # yields what it holds afterwards (and where it is).
-  def run_write_env(before:, mode: "local", times: 1)
+  def run_write_env(before:, mode: "local", times: 1, allow_unsigned: false)
     Dir.mktmpdir("diaberry-install") do |dir|
       path = File.join(dir, "env")
       File.write(path, before) if before
@@ -126,7 +138,7 @@ class InstallerEnvTest < ActiveSupport::TestCase
         #{FUNCTION}
         #{"write_env\n" * times}
       SH
-      out, status = Open3.capture2e({ "TEST_MODE" => mode }, "bash", "-c", script)
+      out, status = Open3.capture2e({ "TEST_MODE" => mode, "TEST_ALLOW_UNSIGNED" => allow_unsigned.to_s }, "bash", "-c", script)
 
       assert status.success?, out
       yield File.read(path), path

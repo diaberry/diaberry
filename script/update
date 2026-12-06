@@ -7,10 +7,13 @@
 # by a daily timer. One run:
 #
 #   1. pull the channel tag; same image as running -> note it, done
-#   2. new image -> consistent pre-update snapshot FIRST (never update
-#      without a way back; if the snapshot fails, the update is skipped)
-#   3. recreate the container from the new image, same env, same flags
-#   4. healthy -> prune the old image; not healthy -> put the old one
+#   2. new image -> check its seal (the project's signature) BEFORE anything
+#      of it runs; no valid seal and sealing is required -> refuse, leave
+#      the running container exactly as it is (SPEC §13.5)
+#   3. consistent pre-update snapshot FIRST (never update without a way
+#      back; if the snapshot fails, the update is skipped)
+#   4. recreate the container from the new image, same env, same flags
+#   5. healthy -> prune the old image; not healthy -> put the old one
 #      back and try again tomorrow
 #
 # It writes storage/updater/status.json after every run — the channel it
@@ -25,6 +28,8 @@
 #   diaberry-update --record     note this install is current as of now: no pull,
 #                                no restart (the installer's one call, so About
 #                                is right from the first minute)
+#   diaberry-update --seal       is the Diaberry running here the project's own
+#                                signed build? (changes nothing)
 set -euo pipefail
 
 # The same PATH as diaberry-backup, for the same reason: launchd's own has no
@@ -54,6 +59,7 @@ find_conf
 : "${DIABERRY_ENV_FILE:?install.conf is missing DIABERRY_ENV_FILE}"
 : "${DIABERRY_VOLUME:=diaberry_storage}"
 PREV_FILE="$CONF_DIR/previous-image"
+SEAL_KEY_FILE="$CONF_DIR/cosign.pub"
 
 # A custom --image=ref with its own tag is followed verbatim (forks);
 # the official image gets the channel tag.
@@ -106,6 +112,194 @@ retag_status() { # channel
   printf '%s\n' "$new" |
     docker exec -i "$CONTAINER" sh -c 'umask 0077; mkdir -p storage/updater; cat > storage/updater/status.json' \
     2>/dev/null || true
+}
+
+# ----------------------------------------------------------------- the seal
+#
+# Every release is signed in the project's own build, and nothing new runs on
+# this machine until that signature has been checked against the project's
+# public key, which sits beside install.conf (SPEC §13.5). The key is a P-256
+# key made with cosign. The signature is kept in the registry next to the image
+# and covers its digest, so the retag that makes :stable out of :edge carries it
+# along. No transparency log is involved, and nothing is looked up anywhere but
+# the registry the image came from.
+#
+# The checker is cosign, run from its own official image, pinned by digest.
+# Docker is already here, so nothing else is installed beside it. The same line
+# works on Linux and on a Mac, where a downloaded binary would need a build and
+# a checksum for each chip and about 100 MB of its own. And what reads the
+# registry's answer, which is the attacker's to write, runs in a container
+# instead of as the user of this script. The tag in the string is for people;
+# the digest after it is what docker pulls. The same string is in script/install
+# and in both workflows, and a test fails if they drift apart.
+COSIGN_IMAGE="ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769"
+
+# Whether a missing or wrong seal stops an update. It is 0 until the first
+# sealed release exists, so that no install starts refusing the unsigned images
+# it is already running; the first sealed release flips it to 1 in this script
+# and in script/install (docs/guide/maintainers.md, "Sealing releases").
+# DIABERRY_REQUIRE_SEAL=1 in install.conf turns it on early for one machine.
+SEAL_REQUIRED_DEFAULT=0
+
+seal_required() { [ "${DIABERRY_REQUIRE_SEAL:-$SEAL_REQUIRED_DEFAULT}" = 1 ]; }
+
+# The deliberate way out, for an image built on purpose by whoever runs it
+# (README, "Other ways to install"). Loud on every run, like
+# BACKUP_ALLOW_PLAINTEXT: it is a decision to take nobody's word for it.
+allow_unsigned() { [ "${DIABERRY_ALLOW_UNSIGNED:-}" = 1 ]; }
+
+# The repository an image reference points at: no tag, no digest. A port after
+# the host name is not a tag.
+image_repo() { # ref
+  seal_r="${1%%@*}"
+  case "${seal_r##*/}" in *:*) seal_r="${seal_r%:*}" ;; esac
+  echo "$seal_r"
+}
+
+# Is the image behind $1 sealed? The image is only looked at, never run.
+#   0  sealed: a valid signature from the project's key is on its digest
+#   1  not sealed: no signature, or one that is not the project's
+#   2  not checked: no key, no way to run the checker, no registry to ask
+# SEAL_WHY gets one line that says which. $2 is what to read the digests from
+# when that is not $1 (an image id, for the one already running).
+#
+# The digest checked is the one docker recorded when it pulled the image, the
+# manifest list the signature was made over, so what is verified and what runs
+# are the same bytes. Docker's own exit codes (125 to 127) mean the checker
+# never started; cosign's 10 to 13 mean it looked and found no good signature.
+check_seal() { # ref [inspect-target]
+  SEAL_WHY=""
+  if [ ! -s "${SEAL_KEY_FILE:-}" ]; then
+    SEAL_WHY="the project's public key is missing"
+    return 2
+  fi
+  seal_repo="$(image_repo "$1")"
+  seal_digests="$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "${2:-$1}" 2>/dev/null |
+    grep -F "$seal_repo@sha256:" | head -n 4 || true)"
+  if [ -z "$seal_digests" ]; then
+    SEAL_WHY="this copy did not come from a registry, so there is no signature to look up"
+    return 2
+  fi
+  seal_args=(run --rm --user "$(id -u):$(id -g)" -e COSIGN_PUBLIC_KEY="$(cat "$SEAL_KEY_FILE")")
+  # A private registry needs the sign-in docker already has; mounted read-only
+  # so the checker can use it. A credential helper (a Mac's keychain) cannot be
+  # reached from inside a container, and mounting its config would only make
+  # the checker fail on a registry that needs no sign-in, so it is left out.
+  seal_cfg="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
+  if [ -r "$seal_cfg" ] && ! grep -q '"cred\(sStore\|Helpers\)"' "$seal_cfg"; then
+    seal_args+=(-v "$seal_cfg:/seal-docker/config.json:ro" -e DOCKER_CONFIG=/seal-docker)
+  fi
+  seal_rc=1
+  seal_out=""
+  for seal_digest in $seal_digests; do
+    seal_rc=0
+    seal_out="$(docker "${seal_args[@]}" "$COSIGN_IMAGE" verify --key env://COSIGN_PUBLIC_KEY \
+      --insecure-ignore-tlog=true "$seal_digest" 2>&1)" || seal_rc=$?
+    [ "$seal_rc" -ne 0 ] || return 0
+  done
+  case "$seal_rc" in
+    125|126|127)
+      SEAL_WHY="docker could not start the signature checker: $(printf '%s\n' "$seal_out" | sed -n '1p' | cut -c1-200)"
+      return 2 ;;
+    10|11|12|13)
+      SEAL_WHY="$(printf '%s\n' "$seal_out" | sed '/^[[:space:]]*$/d' | tail -n 1 | cut -c1-200)"
+      return 1 ;;
+    *)
+      SEAL_WHY="the signature could not be confirmed: $(printf '%s\n' "$seal_out" | sed '/^[[:space:]]*$/d' | tail -n 1 | cut -c1-200)"
+      return 2 ;;
+  esac
+}
+
+SEAL_DOCS="https://github.com/diaberry/diaberry/blob/main/docs/guide/operating.md#sealed-releases"
+
+# What to do with the answer, for an update. 0 go ahead, 1 refused. A refusal
+# touches nothing: not the running container, not the data, not the last
+# snapshot. SEAL_OK says the image passed, which is what lets its copy of the
+# project's key replace ours afterwards.
+SEAL_OK=0
+seal_gate() { # ref
+  if allow_unsigned; then
+    echo "DIABERRY_ALLOW_UNSIGNED=1: NOT checking who built this image. Only an image you built yourself should be run this way." >&2
+    return 0
+  fi
+  ensure_seal_key
+  seal_gate_rc=0
+  check_seal "$1" || seal_gate_rc=$?
+  if [ "$seal_gate_rc" -eq 0 ]; then
+    SEAL_OK=1
+    echo "Signature checked: this is the project's own build."
+    return 0
+  fi
+  if ! seal_required; then
+    echo "Note: the new Diaberry has no valid signature from the project ($SEAL_WHY)."
+    echo "Signing is new, so for now this is only a note and the update goes ahead."
+    return 0
+  fi
+  if [ "$seal_gate_rc" -eq 1 ]; then
+    echo "Not updating: the new Diaberry is not signed by the project, so I can't tell it is the real one." >&2
+    [ -z "$SEAL_WHY" ] || echo "The check said: $SEAL_WHY" >&2
+    write_status "update_failed" "the new version is not signed by the project; update refused"
+  else
+    echo "Not updating: I couldn't check the new Diaberry's signature: $SEAL_WHY." >&2
+    write_status "update_failed" "the new version's signature could not be checked; update refused"
+  fi
+  echo "Your current Diaberry keeps running, untouched. What this means and what to do: $SEAL_DOCS" >&2
+  return 1
+}
+
+# An install made before releases were sealed has no key yet. Take it, once,
+# from the Diaberry already running here, which is the one thing on this
+# machine the person already trusts: the only anchor an existing install has.
+# A fresh install gets its key from the repository instead, never the image
+# (script/install). Nothing to do when a key is there or nothing can supply one.
+ensure_seal_key() {
+  [ ! -s "$SEAL_KEY_FILE" ] || return 0
+  seal_tmp="$(mktemp "$CONF_DIR/.cosign.pub.XXXXXX" 2>/dev/null)" || return 0
+  if docker exec "$CONTAINER" cat /rails/script/cosign.pub > "$seal_tmp" 2>/dev/null &&
+     grep -q "BEGIN PUBLIC KEY" "$seal_tmp" && ! grep -q "PRIVATE" "$seal_tmp"; then
+    chmod 0644 "$seal_tmp" 2>/dev/null || true
+    mv -f "$seal_tmp" "$SEAL_KEY_FILE" 2>/dev/null || rm -f "$seal_tmp"
+  else
+    rm -f "$seal_tmp"
+  fi
+  return 0
+}
+
+# After an update that passed the check, the image's own copy of the key
+# replaces ours if it differs: that is how a new key reaches an install, signed
+# in by the old one. Never after an update that was not checked, or an image
+# could hand the machine a key of its own.
+refresh_seal_key() {
+  [ "$SEAL_OK" = 1 ] || return 0
+  seal_new="$(docker exec "$CONTAINER" cat /rails/script/cosign.pub 2>/dev/null)" || return 0
+  case "$seal_new" in *"BEGIN PUBLIC KEY"*) ;; *) return 0 ;; esac
+  case "$seal_new" in *PRIVATE*) return 0 ;; esac
+  [ "$seal_new" != "$(cat "$SEAL_KEY_FILE" 2>/dev/null)" ] || return 0
+  seal_tmp="$(mktemp "$CONF_DIR/.cosign.pub.XXXXXX" 2>/dev/null)" || return 0
+  printf '%s\n' "$seal_new" > "$seal_tmp"
+  chmod 0644 "$seal_tmp" 2>/dev/null || true
+  cp -p "$SEAL_KEY_FILE" "$SEAL_KEY_FILE.bak" 2>/dev/null || true
+  mv -f "$seal_tmp" "$SEAL_KEY_FILE" 2>/dev/null || rm -f "$seal_tmp"
+  echo "  The project's signing key was brought up to date."
+}
+
+# diaberry-update --seal: is what is running here the project's own build?
+cmd_seal() {
+  if allow_unsigned; then
+    echo "DIABERRY_ALLOW_UNSIGNED=1 is set: this machine is not checking signatures." >&2
+  fi
+  seal_id="$(docker inspect --format '{{.Image}}' "$CONTAINER" 2>/dev/null || true)"
+  [ -n "$seal_id" ] || { echo "No $CONTAINER container is running." >&2; exit 1; }
+  ensure_seal_key
+  seal_cmd_rc=0
+  check_seal "$(image_ref)" "$seal_id" || seal_cmd_rc=$?
+  case "$seal_cmd_rc" in
+    0) echo "Sealed: the Diaberry running here carries the project's signature." ;;
+    1) echo "Not sealed: the Diaberry running here has no valid signature from the project." >&2
+       [ -z "$SEAL_WHY" ] || echo "The check said: $SEAL_WHY" >&2 ;;
+    *) echo "Not checked: $SEAL_WHY." >&2 ;;
+  esac
+  exit "$seal_cmd_rc"
 }
 
 # ---------------------------------------------------------------- helpers
@@ -337,8 +531,13 @@ cmd_update() {
     # Here too, not only after an update: the common case is an install whose
     # app is current and whose helpers are years behind it.
     refresh_helpers
+    allow_unsigned || ensure_seal_key
     return 0
   fi
+
+  # Before anything of the new image runs, and that includes asking it for its
+  # version: that starts a container from it. The pull above only downloaded.
+  seal_gate "$ref" || exit 1
 
   old_version="$(running_version)"
   new_version="$(image_version "$ref")"
@@ -362,6 +561,7 @@ cmd_update() {
     # After the new image is up, so the helpers come from the version that
     # just proved itself rather than the one being replaced.
     refresh_helpers
+    refresh_seal_key
   else
     tail="$(docker logs --tail 20 "$CONTAINER" 2>&1 || true)"
     docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
@@ -382,6 +582,7 @@ case "${1:-}" in
   --on)        timer_cmd on; echo "Automatic updates are on: daily, quietly." ;;
   --rollback)  cmd_rollback ;;
   --record)    cmd_record ;;
+  --seal)      cmd_seal ;;
   --channel)
     if [ -n "${2:-}" ]; then
       case "$2" in
@@ -397,7 +598,7 @@ case "${1:-}" in
     fi
     ;;
   *)
-    echo "Usage: diaberry-update [--status|--on|--off|--rollback|--record|--channel [stable|edge]]" >&2
+    echo "Usage: diaberry-update [--status|--on|--off|--rollback|--record|--seal|--channel [stable|edge]]" >&2
     exit 1
     ;;
 esac
