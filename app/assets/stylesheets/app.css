@@ -1148,6 +1148,11 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .import__line{font-size:var(--fs-15);color:var(--ink-600);line-height:var(--lh-relaxed)}
 /* The word is eight letters: a box the width of the column was a field for a sentence. */
 .import__word{width:min(15rem,100%)}
+/* A password is longer than the word, and the field is the width of a few of them. */
+.import__password{width:min(24rem,100%)}
+/* The Choose another is a label, which takes the page's line height where the two
+   buttons beside it take their own: said, so the row's pills are one height. */
+.import-confirm .row .pill{line-height:normal}
 .import__effects{
   background:var(--tint-cool);border-radius:var(--radius-card);
   padding:16px 18px;display:flex;flex-direction:column;gap:12px;

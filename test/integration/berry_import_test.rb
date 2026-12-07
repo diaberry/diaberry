@@ -481,6 +481,12 @@ class BerryImportTest < ActionDispatch::IntegrationTest
     assert_select "button", text: "Replace with this backup", count: 0
     assert_select "label", text: /Choose another/
     assert_select "form.button_to button", text: "Cancel"
+    # One row of three pills, Unlock riding on the password's form because the
+    # other two are forms of their own.
+    assert_select ".import-confirm .row input.pill.pill--primary[type=submit][value=Unlock][form=berry-unlock]"
+    assert_select ".import-confirm .row label.pill", text: /Choose another/
+    assert_select ".import-confirm .row form.button_to button.pill", text: "Cancel"
+    assert_select "form#berry-unlock input[type=password][name='lock[password]']"
     assert_no_match(/Mia Molvik|readings/i, css_select(".card").text)
   end
 

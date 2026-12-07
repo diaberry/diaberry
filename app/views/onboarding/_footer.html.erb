@@ -37,6 +37,9 @@
         <%= render "onboarding/create_button", state: state %>
       <%# Nothing to continue with until a file is chosen: choosing is the
           step, and the file's own receipt is what Continue then confirms. %>
+      <% elsif step == "berry" && state.berry_locked? %>
+        <%= submit_tag t("berry.lock.unlock.submit"), form: "berry-unlock", class: "pill pill--primary",
+              data: { disable_with: t("berry.lock.unlock.submit") } %>
       <% elsif step == "berry" && !state.berry_staged? %>
       <% elsif step == "berry" %>
         <%= submit_tag "Use this file", form: "onboarding-step", class: "pill pill--primary",

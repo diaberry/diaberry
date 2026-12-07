@@ -79,6 +79,14 @@ class OnboardingBackupFlowTest < ApplicationSystemTestCase
     assert_selector "input[name='onboarding[berry_password]']"
     assert_no_text "Mia Molvik"
 
+    # Unlock is where every step's primary button is, in the footer beside Back,
+    # and the password box is as wide as the step's other fields are.
+    assert_selector ".onboard__foot input[type=submit][value=Unlock]"
+    assert_selector ".onboard__foot .link-button", text: "Back"
+    box = page.evaluate_script("document.querySelector(\"input[name='onboarding[berry_password]']\").getBoundingClientRect().width")
+    step = page.evaluate_script("document.querySelector('.onboard__step').getBoundingClientRect().width")
+    assert_operator box, :>=, step - 100, "the password box is as wide as the step"
+
     fill_in "onboarding[berry_password]", with: "not the one, sorry"
     click_on "Unlock"
     assert_text "That is not the password for this backup. Nothing was changed."

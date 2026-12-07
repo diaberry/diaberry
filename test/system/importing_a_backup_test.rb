@@ -91,6 +91,18 @@ class ImportingABackupTest < ApplicationSystemTestCase
     assert_text "Type the password you chose when you downloaded it."
     assert_no_selector ".import__who", text: "Mia Molvik"
 
+    # Unlock, Choose another and Cancel are one row of pills of one size, as the
+    # receipt's are one row, and not a big pill over two links.
+    pills = page.evaluate_script(<<~JS)
+      [...document.querySelectorAll(".import-confirm .row .pill")].map((el) => {
+        const box = el.getBoundingClientRect()
+        return { text: el.value || el.textContent.trim(), top: Math.round(box.top), height: Math.round(box.height) }
+      })
+    JS
+    assert_equal [ "Unlock", "Choose another", "Cancel" ], pills.map { it["text"] }
+    assert_equal 1, pills.map { it["height"] }.uniq.size, "the three are one height: #{pills}"
+    assert_equal 1, pills.map { it["top"] }.uniq.size, "the three are on one line: #{pills}"
+
     fill_in "lock[password]", with: "not the one, sorry"
     click_on "Unlock"
     assert_selector ".field-error", text: "That is not the password for this backup. Nothing was changed."

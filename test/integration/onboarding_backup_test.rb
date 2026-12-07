@@ -442,6 +442,10 @@ class OnboardingBackupTest < ActionDispatch::IntegrationTest
     assert_select "input[type=submit][value=Unlock]"
     assert_select "input[type=submit][value=?]", "Use this file", 0, "nothing to use until it is opened"
     assert_select "label.pill", text: /Choose another/
+    # Unlock is the footer's primary, where Use this file goes once it is open,
+    # and rides on the password's own form.
+    assert_select ".onboard__foot input.pill--primary[type=submit][value=Unlock][form=berry-unlock]"
+    assert_select "form#berry-unlock input[type=password][name=?]", "onboarding[berry_password]"
     assert_no_match(/Mia Molvik/, response.body)
   end
 

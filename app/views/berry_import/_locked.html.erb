@@ -4,38 +4,42 @@
     the buttons. The word and the passkey come after, on the receipt, for a file
     that has been read and found whole.
 
-    A wrong password changes nothing and says so under the box. Autocomplete is
-    off so that a browser does not offer to save a password for a site that has
-    none: this one belongs to a file. %>
+    One row of buttons, as the receipt's: Unlock and Choose another are a pair of
+    one size, and Cancel the way out. Unlock sits outside its form, on `form=`,
+    because the other two are forms of their own and forms do not nest.
+
+    A wrong password changes nothing and says so under the box it is about, as
+    the tag field's refusal does. Autocomplete is off so that a browser does not
+    offer to save a password for a site that has none: this one belongs to a
+    file. %>
 <div class="import-confirm stack stack-6">
   <div class="stack stack-2">
     <span class="import__who"><%= t("berry.lock.unlock.title") %></span>
     <span class="import__line"><%= t("berry.lock.unlock.sub") %></span>
   </div>
 
-  <%= form_with url: unlock_berry_import_path, method: :post, class: "stack stack-3" do %>
-    <%= password_field_tag "lock[password]", nil, class: "input", autocomplete: "off", autofocus: true,
-          autocapitalize: "off", autocorrect: "off", spellcheck: false,
-          aria: { label: t("berry.lock.unlock.field") }, placeholder: t("berry.lock.unlock.field") %>
-    <div class="row row-wrap">
-      <%= submit_tag t("berry.lock.unlock.submit"), class: "pill pill--primary",
-            data: { disable_with: t("berry.lock.unlock.submit") } %>
-    </div>
-    <% if flash[:import_error].present? %>
-      <p class="field-error" role="alert"><%= flash[:import_error] %></p>
+  <div class="stack stack-3">
+    <%= form_with url: unlock_berry_import_path, method: :post, id: "berry-unlock", class: "stack stack-2" do %>
+      <%= password_field_tag "lock[password]", nil, class: "input import__password", autocomplete: "off", autofocus: true,
+            autocapitalize: "off", autocorrect: "off", spellcheck: false,
+            aria: { label: t("berry.lock.unlock.field") }, placeholder: t("berry.lock.unlock.field") %>
+      <% if flash[:import_error].present? %>
+        <span class="field-error" role="alert"><%= flash[:import_error] %></span>
+      <% end %>
     <% end %>
-  <% end %>
 
-  <%# Two ways out, in forms of their own, because forms do not nest. %>
-  <div class="row row-wrap">
-    <%= form_with url: berry_import_path, method: :post, html: { multipart: true },
-          data: { controller: "auto-submit" } do %>
-      <label class="link-button">
-        Choose another
-        <%= file_field_tag "berry_import[file]", class: "visually-hidden",
-              data: { action: "change->auto-submit#submit" } %>
-      </label>
-    <% end %>
-    <%= button_to "Cancel", berry_import_path, method: :delete, class: "link-button" %>
+    <div class="row row-wrap">
+      <%= submit_tag t("berry.lock.unlock.submit"), form: "berry-unlock", class: "pill pill--primary pill--sm",
+            data: { disable_with: t("berry.lock.unlock.submit") } %>
+      <%= form_with url: berry_import_path, method: :post, html: { multipart: true },
+            data: { controller: "auto-submit" } do %>
+        <label class="pill pill--sm">
+          Choose another
+          <%= file_field_tag "berry_import[file]", class: "visually-hidden",
+                data: { action: "change->auto-submit#submit" } %>
+        </label>
+      <% end %>
+      <%= button_to "Cancel", berry_import_path, method: :delete, class: "pill pill--sm" %>
+    </div>
   </div>
 </div>
