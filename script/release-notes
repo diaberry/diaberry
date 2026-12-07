@@ -1,0 +1,41 @@
+#!/bin/bash
+# release-notes — prints what CHANGELOG.md says about one version, and nothing
+# else: the lines under its "## X.Y.Z - date" heading, up to the next heading.
+# The Promote workflow uses it twice (SPEC §13.4): first as a gate, before it
+# tags or moves anything, so a version nobody wrote notes for is never shipped,
+# and then as the body of the GitHub Release.
+#
+#   script/release-notes 3.7.0 [path/to/CHANGELOG.md]
+#
+# Exit 0 and the notes on stdout; exit 1 when there are none to print (no such
+# heading, or a heading with nothing under it); exit 2 for something that is
+# not a version.
+set -euo pipefail
+
+version="${1:-}"
+changelog="${2:-$(cd "$(dirname "$0")/.." && pwd)/CHANGELOG.md}"
+
+if ! grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$version"; then
+  echo "release-notes: '$version' is not a version (expected something like 3.7.0)." >&2
+  exit 2
+fi
+
+if [ ! -f "$changelog" ]; then
+  echo "release-notes: $changelog does not exist." >&2
+  exit 1
+fi
+
+# The second word of the heading is the version, so "## 3.7.0 - 2026-12-20" and
+# a bare "## 3.7.0" both match, and "## 3.7.01" or "## Unreleased" do not.
+notes=$(awk -v v="$version" '
+  /^## / { if (on) exit; on = ($2 == v); next }
+  on { print }
+' "$changelog" | sed '/./,$!d')
+
+if ! grep -q '[^[:space:]]' <<<"$notes"; then
+  echo "release-notes: $changelog has no notes for $version." >&2
+  echo "Write them under a '## $version - <date>' heading, in the same commit that bumps VERSION." >&2
+  exit 1
+fi
+
+printf '%s\n' "$notes"

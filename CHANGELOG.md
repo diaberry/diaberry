@@ -1,0 +1,177 @@
+# Changelog
+
+Updates install themselves, so a version number never means "you have something to do". The first number goes up when Diaberry becomes something quite different, like a new way for your data to arrive. The middle number goes up when there is something new to use. The last number is for fixes, and for releases where nothing you would notice changed. More about this is in [the maintainer's guide](docs/guide/maintainers.md#choosing-the-number).
+
+## Unreleased
+
+### Changed
+- **The licence is now AGPL-3.0-or-later**, in place of the O'Saasy License. It is a recognised open-source licence. You can use, change and share Diaberry. If you run a changed copy as a service for other people, you have to offer them your changes.
+- From now on the release notes live in this file, and each release page on GitHub is made from it. The notes for the older versions were written afterwards, from the history.
+- The README now says what Diaberry is: its own app that speaks Nightscout's language, so your loop and your follower apps can use it without changes. The technical notes no longer quote other projects' code. They describe it in words.
+
+### Fixed
+- Deleting your account now also deletes the old copy of your diary that a restore keeps. Before, the screen said everything was gone while that copy was still on the disk. After a restore, you are now told where the old copy is, and that you can delete it once the restore looks right.
+
+## 3.6.0 - 2026-12-07
+
+### Added
+- **You can lock a backup with a password.** When you download a full backup, Diaberry now asks you to choose one. It suggests a strong password you can copy, or you can type your own (16 characters or more). If you forget it, nobody can open the file, not even us. The lock is the standard tool `age`, so you can also open the file without Diaberry, with `age -d`. When you import a locked backup, Diaberry asks for the password, in Profile and in the setup wizard.
+- **New backup keys use post-quantum encryption**, a newer kind of lock. Your nightly backups are locked with a key you were shown once when you set up backups. New keys are now the newer kind. Older keys keep working. To switch, run `diaberry-backup --new-key`. Profile tells you when this is possible. Keep your old key, because it is still needed to open the older backups. Profile → About says when your latest backup has the newer lock.
+- **The connection to your Diaberry also uses post-quantum key exchange**, if your Diaberry has its own public address and your browser or app supports it. This was already on. A check now makes sure it stays on.
+- **Releases are signed.** The project now signs every version. The installer and the updater check the signature before they run anything new. This version (3.6.0) was built before signing started, so it has no signature. For now, a missing signature only shows a note and the update goes ahead. Nothing is refused yet.
+- **No more black screen on iPhone.** Opening Diaberry from the home screen now shows the paper colour and the berry. Before, the screen stayed black until the server answered, which could take up to half a minute.
+
+### Changed
+- The backups guide is rewritten around three plain questions. It says "post-quantum encryption" only where it is true: the backup keys, and the connection above.
+
+## 3.5.0 - 2026-12-06
+
+### Added
+- **A guided tour after setup.** A moving cursor shows you seven screens on example data: the Diary, one day, Patterns, Therapy, Appointments, Reports and Sharing. You only watch. Nothing in it changes your own data. You can skip it, and it waits in Profile if you want it later.
+- **A new setup screen.** While your first days load, you watch your Diary build itself, and then it opens.
+- **Docs and bug reports from Profile.** There are two plain links: "Read the docs" and "Report a problem". The bug form opens with your Diaberry version and the screen name already filled in. It never includes your address, your data or anything else about you.
+- **More in Profile → About.** It shows when this version first started and when Diaberry last checked for updates. If an update fails, it tells you what is safe.
+- **Your backup recovery key is made at install.** The installer shows it once and runs the first backup. If you install without a terminal, it now tells you backups are not on yet, instead of quietly doing nothing.
+- **A notice that Diaberry is not a medical device**, and whose product names it uses. It is under the Create button in setup and at the bottom of About.
+- **A low-memory switch.** Setting `DIABERRY_LOW_MEMORY=1` runs Diaberry as one process instead of six, which uses less memory. It stays off unless you turn it on.
+- All the error pages (page not found and so on) now look the same.
+
+### Changed
+- **Setup on a phone asks you to use a computer.** Nobody installs a server from a phone, and the wizard ends by making a passkey on a small screen. Signing in and everything after setup work on a phone as before.
+- **Pens are not supported, and Diaberry now says so.** The waitlist and the promise of "maybe later" are gone.
+- **Therapy tells Loop and AndroidAPS users that their settings list is still in beta.**
+- **Diaberry needs 1 GB of memory or more.** The guides used to say 512 MB. We measured it: on a 453 MB machine the system shut Diaberry down within the first few pages. The installer now warns you below about 900 MB, but still installs.
+- **Backups keep 7 nights instead of 30.** Each backup is a full copy of your diary, so the newest one already has everything. You can change it with `BACKUP_KEEP_DAYS`.
+- The programming language Diaberry runs on (Ruby) is updated to 3.4.13. This closes seven security advisories from 18 November.
+
+### Fixed
+- **A long history import no longer starts over from today when one request fails.** On a shaky connection it never got far (about 20 of 1,800 days when one request in six failed). Now each request tries up to three times. If Nightscout still cannot be reached, the import waits and carries on from where it stopped, for up to three days.
+- **An import that was killed halfway is noticed.** If the import was stopped (out of memory, power cut), Diaberry believed it was still running for six hours, and no new readings arrived meanwhile. Now it notices after 15 minutes and finishes the job.
+- In Sidecar mode, loop status numbers that failed to download are now downloaded again next time, instead of being skipped.
+- A failed backup no longer deletes a good backup made earlier the same day.
+- Opening Patterns on 90 days no longer holds on to about 40 MB of memory for each web thread.
+
+### Security
+A review of the code in early December found the problems below. All of them are fixed in this version.
+- Two upload addresses, which come with Rails' file storage, would accept files from anyone who could reach your server, with no limit on size or number. Diaberry does not use them. They now answer "not found".
+- Diaberry used to read a huge request completely before refusing it. Now it refuses by the size the sender announces, before reading anything.
+- If you changed your Nightscout address and left the secret field empty, the saved secret was sent to the new address. Now a saved secret is only ever sent to the address it was saved for.
+- Making a new upload password only needed you to be signed in. Now it asks for your passkey, like downloading your data does.
+- Adding a new passkey now needs approval from a passkey you already have.
+- Passkey checks now confirm that the device really checked it was you (fingerprint, face or PIN), and not only that it was asked.
+- Logs no longer contain your Nightscout address, your diagnosis date or file names. The access log of the web front end is off.
+- A profile picture must be an image type Diaberry can draw. One image type (SVG) used to break every page that shows your picture.
+- Updated libraries, including two that had critical advisories.
+
+## 3.0.3 - 2026-11-20
+
+### Security
+- Updated the libraries Diaberry is built on. This closes all 44 warnings that GitHub's dependency scanner had open on the released version (1 critical, 6 high, 29 moderate, 8 low). The critical one was in Rails' file storage. We did not check whether it could actually be reached in Diaberry.
+
+### Fixed
+- Reading a backup file works again with the newer JSON library.
+- The circle with your initials is centred properly.
+- After switching update channels with `diaberry-update --channel`, About shows the new channel.
+
+## 3.0.2 - 2026-10-25
+
+### Changed
+- **The summary card on Patterns is redrawn.** "Time high" replaces "ups and downs". The numbers sit on one line, with arrows. When there is not enough to compare, one message says why. A grey line tells you which trips and Therapy changes the period includes.
+- The tiles on Patterns now cover the same hours as the patterns, the experiments and the sentences. Sensor wear counts every day that counts, on every screen that shows it. "An hour and a half" is now written that way, and not as "90 minutes".
+
+### Fixed
+- The "Low days" title now counts only the low days in the part of the day it names.
+- Updating part of a page no longer makes the page jump back to the top.
+
+### Security
+- Updated one library (`crass`) to close a security problem (GHSA-pq4g-8rxf-4g29). Specially written CSS could get past a filter.
+## 3.0.1 - 2026-10-06
+
+Nothing changed in the app. One of our own tests failed in the evening, when Tokyo was already on the next day. It now passes at any hour.
+
+## 3.0.0 - 2026-10-05
+
+### Added
+- **Patterns and experiments.** Patterns finds things in your days, like "your nights run high on Tuesdays". It always shows the days behind a claim, and how many there are. If you do not log carbs, it uses your loop's numbers instead. An experiment tells you whether a change you made worked. You pick the change, and later Diaberry tells you what happened and how sure it is, or says nothing when it cannot tell. (They first appeared in 2.0.0, and this version builds them out.)
+- **Time zones and trips.** Tell Diaberry about a trip or a move, and your days are filed in the right time zone. A day is drawn at its real length, and reports and exports say which days were on another clock.
+- **Full backups.** One file (`.berry`) holds everything you wrote, set or logged. Download it from Profile, and restore it from Profile or from the setup screen. You can also check a file without importing it. There is a zip of spreadsheets too, with your readings, treatments, insulin and carbs. Deleting your account now clears everything: the cache, the queue, the copies on the disk and the database files.
+- **A 12-hour or 24-hour clock**, your choice, used everywhere.
+- **A better day view on a phone.** There is a Diary button, a date chip and next and previous day, and the chart can be read with a finger. Swipe sideways to move between days. Phones held sideways and some iPhone quirks are fixed.
+- **Loop and AndroidAPS can be chosen in setup**, next to Trio. Diaberry's doors for them were already built in 2.0.0, but setup kept them greyed out until now.
+- **The Therapy sheets are redone.** Trio's follows the order of Trio's own screens, and its presets fold away. Loop and AndroidAPS have sheets that match what those phones show.
+- **Add another phone** from Devices, with a QR code.
+- **A README and a guide for people arriving for the first time**, with screenshots. `docs/guide/` is the manual for whoever runs Diaberry.
+- The licence (O'Saasy), and the `CONTRIBUTING.md` and `SECURITY.md` files.
+
+### Changed
+- **The JSON download is gone.** The `.berry` full backup replaces it. The CSV download is now a zip.
+- Most people can ignore this one. If you built Diaberry from the unreleased commits before 0.1.0 and still use the old credentials file, update to 0.1.0 (or any version up to 2.0.1) and run `diaberry:rotate_keys` first, then update to this version. The task is removed here. Every released version already starts from `SECRET_KEY_BASE`.
+- Clean-up behind the scenes: the Kamal tool, unused code and unused design colours are removed.
+
+## 2.0.1 - 2026-09-11
+
+Nothing changed in the app. The README and the docs now open with what 2.0 is, the three branches (dev, edge and main) are written down, and every release now gets a page on GitHub.
+
+## 2.0.0 - 2026-09-11
+
+**Diaberry now has its own doors, so Nightscout is optional.**
+
+### Added
+- **Default mode: your loop uploads straight to Diaberry.** Diaberry answers like a Nightscout would, so your loop only needs a new address and one upload password. Trio works, and we tried it with a real Trio. Loop and AndroidAPS are shown in setup but greyed out, with a note that they are not available yet. Until they are, you can use Diaberry on the side of your Nightscout.
+- **Follower apps can read from Diaberry.** You send a person a share link. They get a page and one address that follower apps accept. Diaberry understands versions 1 and 3 of the Nightscout reading API. Setup now asks first how your data comes in.
+- **Sidecar mode** (reading from your own Nightscout, read-only) now checks every five minutes, and asks only for what it missed. The first import fetches two weeks. You choose whether you want more, when you connect and later in Profile.
+- **One line tells you whether your data is arriving**, whichever way it comes in. The little loop light now sits on your avatar.
+- **Therapy.** A sheet of your loop's settings, which you fill in yourself. It keeps a timeline of every change and your reason for it, and you can make presets. It is never filled in automatically from your phone.
+- **A lane for adjustments** on the day view: temporary targets, overrides and profile switches. A flat afternoon now says why it was flat.
+- **Patterns was rebuilt.** Its rules now count the days behind each claim, and experiments tell you whether a change you made worked.
+- The Diary and the day view stay up to date while you have them open.
+
+### Changed
+- Setup asks the most important question first: how your data comes in. Instead of your type of diabetes, it asks when it started.
+- Diaberry keeps the picture it draws, not the original photo from your phone, and you can remove it.
+
+### Fixed
+- Updating from 1.0.1 fills in the new day summaries by itself, so nobody has to do a step by hand.
+
+## 1.0.1 - 2026-08-29
+
+Nothing changed in the app. Two of our own automatic checks were failing for the wrong reasons. They are fixed.
+
+## 1.0.0 - 2026-08-29
+
+**The first version made for other people to install, and not only for its author.**
+
+### Added
+- **Insulin on board now comes from your loop.** Before, Diaberry made a guess by adding up your boluses. For people who use a loop, that guess was wrong. A loop gives most of its insulin through small basal changes, and sometimes it holds back so much that insulin on board goes below zero. Adding up boluses can never show that. Now Diaberry reads the real numbers from your Nightscout. A day without loop numbers shows no line at all, and not a made-up one. Nightscout only keeps these numbers for about a month, so the line fills in from the day you install Diaberry. Earlier days stay empty.
+- **Carbs.** If you log carbs, you get a "grams a day" tile and a "carbs on board" line. Diaberry turns them on when it sees carbs logged in the last two weeks. You can also choose yourself in Profile → Carbohydrates, and once you have chosen, Diaberry never changes it back.
+- **Put it on your phone.** A QR code, drawn by your own server and containing only its address, helps you do it. It asks three times, then stops, and it goes away once you have a second passkey.
+- **An easier install.** On a Mac, the installer starts Docker for you (colima, OrbStack or Docker Desktop), and offers to install it if it is missing. A busy port is noticed when you are asked, not when it crashes. `diaberry-stop` and `diaberry-start` pause and resume Diaberry. Uninstall asks whether you also want to remove the data, the secret and the image. It keeps the secret with your data, so a reinstall can still read it.
+
+### Changed
+- **Nightscout comes in two kinds**: the original, and Nocturne, a rebuild. They answer the same addresses, but Nocturne ignores date filters. Diaberry now works with both. `lib/reference/NIGHTSCOUT-DATA.md` records exactly what each one returns.
+- **Four syncs a day**, every six hours instead of twelve, so a late-morning appointment does not see data from the evening before. A routine sync now fetches only its recent window, and not the whole history.
+- **Appointments follow your day.** There are two places to write, in the order you use them: what you want to ask before you go in, and what they told you after. The previous visit sits below, for reference. "Keep this visit" turns green once every question is ticked or you have written something.
+- **A kept visit stays fixed.** It saves the real first and last day it covers (like "6 to 19 Aug", not "Last 2 weeks") and its time in range. Keeping a second visit on the same day updates today's. The last visit can now be opened in full and deleted. A question you ticked in the app prints as ticked.
+
+### Upgrading
+If you come from 0.1.0, there is nothing to do. If you deployed with `RAILS_MASTER_KEY`, with Kamal, or with a plain `docker run`, follow the steps in `UPGRADING.md` as it stands at this version's tag.
+
+## 0.1.0 - 2026-08-23
+
+The first tagged version: the whole app, ready to install.
+
+### Added
+- **The Diary**: a calendar of your days with time in range, a period you can change anywhere, and a side panel with the numbers that matter.
+- **A page for each day**: glucose, bolus and basal on one time line. Point at an hour to read it out. On a phone, the chart can be read with a finger.
+- **Tags** you can pick or paint onto a day, with a library of your own.
+- **Patterns**: insights, your week, tags, and hour by hour.
+- **Appointments**: the list, an archive, and visits you can reopen.
+- **Reports**: a builder, a viewer, and a print layout that is the PDF.
+- **Profile**, with export and erase.
+- **Sign-in with passkeys** and a setup wizard. The recovery link works only once.
+- **Nightscout sync.** It first asks what your Nightscout can do, then loads your history and keeps syncing.
+- **Home-screen app on your phone**, with its own Apple icon.
+- **One command and two questions to install**, from an official image, with nightly backups and a certificate that works on a tailnet.
+
+### Security
+- Your health data cannot be read by other users on the machine. A backup refuses to write your data unencrypted. Removing a passkey signs your other devices out. Actions that cannot be undone ask for your passkey again. A session shows up as a device you can see, and it ends when it says it will. One secret starts the app. A Diaberry with no account yet does not answer strangers.

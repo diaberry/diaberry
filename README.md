@@ -421,7 +421,8 @@ diaberry-update               # check and apply right now
 diaberry-update --rollback    # yesterday's version and data, after a confirm
 ```
 
-More: [Updating and everyday operation](docs/guide/operating.md).
+What changed in each version is in the [changelog](CHANGELOG.md), and on each
+release page. More: [Updating and everyday operation](docs/guide/operating.md).
 
 ---
 

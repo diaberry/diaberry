@@ -61,6 +61,8 @@ Three branches, one rule: a branch only moves forward to a commit from the branc
 
 **Open your pull request against `edge`.** Keep it to one logical change, with a message that says what changed and why. Do not add a merge commit; rebase onto `edge` if it has moved.
 
+If your change is something a person running Diaberry would notice, add a line for it under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md), in plain words about what they will see. The maintainer will tidy the wording when the version is cut.
+
 ## Licensing of contributions
 
 Diaberry is free software under the [GNU Affero General Public License, version 3 or any later version](LICENSE). By submitting a contribution you agree that it is licensed under the same terms. You keep the copyright in it. You also agree that the maintainer may license it under other terms, for example to run the hosted service or to change the project's license later.

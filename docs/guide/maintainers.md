@@ -94,6 +94,10 @@ the only holding-back mechanism.
 To ship:
 
 1. Bump `VERSION` in the last commit you want shipped, and get it onto edge.
+   The same commit writes the release notes: in `CHANGELOG.md`, turn
+   `## Unreleased` into `## X.Y.Z - <date>` and put a fresh, empty
+   `## Unreleased` above it. A test fails a bump that has no section, and
+   Promote refuses one (see [Writing the notes](#writing-the-notes)).
 2. Let CI go green; `:edge` publishes itself, and an edge-channel install
    picks it up overnight.
 3. When it has proven itself, run the **Promote** workflow (Actions →
@@ -101,8 +105,9 @@ To ship:
    unless `:edge` was built from edge HEAD, tags `v<VERSION>`, fast-forwards
    main, and retags the very digest that ran on edge as `:<VERSION>` and
    `:stable` (a retag, never a rebuild, so stable is byte for byte what
-   was tested). It then publishes the GitHub Release for the tag, notes
-   generated from the commits since the last one, marked Latest. Once images
+   was tested). It then publishes the GitHub Release for the tag, marked
+   Latest, with that version's section of `CHANGELOG.md` as its notes and a
+   link to every change since the previous tag. Once images
    are sealed it also refuses an `:edge` that does not verify, and reads both
    new tags back afterwards; the order for switching that on, and the key you
    make first, are under [Sealing releases](#sealing-releases) — **read it
@@ -138,6 +143,61 @@ for the token, mint a new one and update the secret.
 The image is also ONCE-compatible (port 80, `/up`, data in the mounted
 storage volume, boots from an injected `SECRET_KEY_BASE`, backup and
 restore hooks), if you already run ONCE.
+
+#### Choosing the number
+
+Every update is applied unattended on every number, so the number never says
+"you have something to do". It says how much changed:
+
+- **First number**: Diaberry became something noticeably different. A new way
+  for data to come in, a new way to take it out, a screen people used and
+  will not find. Rare; each one is a story the notes can tell in a sentence.
+- **Middle number**: something new to use, or something that behaves
+  differently. Most releases are this.
+- **Last number**: fixes, security updates, and releases whose changes nobody
+  would see (a test, the docs). Say so in one line: "No change to the app."
+
+Numbers are never reused or rewound, and a version that was never tagged is
+never talked about as if it shipped (3.0.4 was a typo for 3.0.2). Skipping
+ahead is allowed (3.0.3 went to 3.5.0), but do not skip to make a release
+sound bigger than it was.
+
+#### Writing the notes
+
+`CHANGELOG.md` is the one place release notes live, and the GitHub Release for
+a version is its section, word for word. GitHub's own generated notes list
+merged pull requests; work here lands as commits, so they came out empty.
+
+- **Write for the person who runs it**, not for the person who built it: what
+  they will see, what they can now do, what changed under them. Not commit
+  subjects. "Tour: a smaller, finer arrow" is not a note; "A guided tour after
+  setup" is.
+- **Say it the way you would to a friend.** Short sentences, one idea each,
+  "you" and "your". If a sentence needs the codebase to make sense (a table
+  name, a class, "reconstruction", "watermark"), say what it means for the
+  person instead. A product word the app itself shows (Sidecar, Therapy,
+  Patterns) is fine. Read it aloud: if you would not say it, rewrite it.
+- **Keep a line under `## Unreleased` in the same commit as any change a
+  person would notice**, while you still remember why. Then a release is
+  turning that heading into the version's, not an afternoon of reading `git log`.
+- **Group under Added, Changed, Fixed, Security** (and Removed when something
+  is taken away), in that order, leaving out any that are empty. Bold the
+  lead of a big item. Say plainly when something needs a person's attention.
+- **Security fixes always go under Security**, saying what the weakness was
+  and that it is closed. Name an advisory when there is one.
+- **Never put anything about a person or an instance in them.** The notes are
+  public, and so is the page they make.
+
+Like every workflow change, Promote's use of the changelog takes effect only
+once a Promote has landed it on `main`, and a dispatch from `main` runs main's
+copy. The first release after this was introduced therefore still gets GitHub's
+generated page; replace its text afterwards:
+
+```sh
+script/release-notes X.Y.Z | gh release edit vX.Y.Z --notes-file -
+```
+
+The same line fills in the page of any older version.
 
 ### Sealing releases
 

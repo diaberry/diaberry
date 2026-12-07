@@ -2,8 +2,10 @@
 # :edge image has proven itself. It refuses unless :edge is the build of edge
 # HEAD, then tags v<VERSION>, fast-forwards main, retags the very digest that
 # ran on edge as :<VERSION> and :stable — never a rebuild, so stable is
-# byte for byte what was tested — and publishes the GitHub Release. Bump the VERSION file in the last commit you
-# want shipped; this workflow refuses to ship a version twice.
+# byte for byte what was tested — and publishes the GitHub Release, whose notes
+# are the version's section of CHANGELOG.md. Bump the VERSION file, and write
+# that section, in the last commit you want shipped; this workflow refuses to
+# ship a version twice, and a version with no notes.
 #
 # It also refuses an :edge that is not sealed (SPEC §13.5): the digest has to
 # carry a valid signature from the project's key, script/cosign.pub, before a
@@ -73,6 +75,15 @@ jobs:
           version=$(tr -d '[:space:]' < VERSION)
           if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "Refusing: VERSION file holds '$version', not a version." >&2
+            exit 1
+          fi
+
+          # Written up, or not at all. The notes live in CHANGELOG.md and the
+          # GitHub Release below is made from them, so a version with none is
+          # refused here, before anything is tagged or moved.
+          if ! script/release-notes "$version" >/dev/null; then
+            echo "Refusing: CHANGELOG.md has no notes for $version." >&2
+            echo "Write them in the commit that bumps VERSION, get it onto edge, then promote." >&2
             exit 1
           fi
 
@@ -150,8 +161,10 @@ jobs:
           echo "Shipped: $IMAGE:$version and :stable now point at $digest," \
                "main is at $head_sha (v$version), sealed."
 
-      # The tag is the release; this is the page for it. Notes are generated
-      # from the commits since the previous tag, and the newest ship is what
+      # The tag is the release; this is the page for it. The notes are the
+      # version's section of CHANGELOG.md, word for word (GitHub's generated
+      # notes list merged pull requests, and work lands here as commits), with
+      # a link to every change since the previous tag. The newest ship is what
       # the Releases panel calls Latest. A re-run finds it already there.
       - name: Publish the GitHub Release
         env:
@@ -160,8 +173,15 @@ jobs:
           set -euo pipefail
           version=$(tr -d '[:space:]' < VERSION)
           if gh release view "v$version" >/dev/null 2>&1; then
-            echo "Release v$version already exists — leaving it."
+            echo "Release v$version already exists, leaving it."
           else
+            notes="$RUNNER_TEMP/release-notes.md"
+            script/release-notes "$version" > "$notes"
+            previous=$(git describe --tags --abbrev=0 --match 'v*' "v$version^" 2>/dev/null || true)
+            if [ -n "$previous" ]; then
+              printf '\n---\n\nEvery change since %s: %s/%s/compare/%s...v%s\n' \
+                "$previous" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous" "$version" >> "$notes"
+            fi
             gh release create "v$version" --verify-tag --latest \
-              --title "Diaberry $version" --generate-notes
+              --title "Diaberry $version" --notes-file "$notes"
           fi

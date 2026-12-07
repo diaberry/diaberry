@@ -44,7 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Shellcheck every shell script
-        run: shellcheck script/install script/update script/backup script/uninstall script/start script/stop bin/backup bin/restore bin/docker-entrypoint docker/hooks/*
+        run: shellcheck script/install script/update script/backup script/uninstall script/start script/stop script/release-notes bin/backup bin/restore bin/docker-entrypoint docker/hooks/*
 
   lint:
     runs-on: ubuntu-latest
