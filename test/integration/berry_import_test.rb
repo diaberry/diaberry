@@ -626,9 +626,9 @@ class BerryImportTest < ActionDispatch::IntegrationTest
   end
 
   test "an age that is not there is said when the file is chosen, not after a password" do
+    old = ENV["PATH"]
     need_age!
     file = locked_backup
-    old = ENV["PATH"]
     ENV["PATH"] = Dir.tmpdir
     Berry::Lock.instance_variable_set(:@available, nil)
 
