@@ -9,7 +9,9 @@ SIL Open Font License, Version 1.1. The copyright line and the license text
 below are copied verbatim from
 https://raw.githubusercontent.com/erikdkennedy/figtree/master/OFL.txt.
 
-The Ruby gems this application depends on keep their own licenses.
+Diaberry itself is under the GNU Affero General Public License (see `LICENSE`);
+the font stays under its own license, as the OFL requires. The Ruby gems this
+application depends on keep their own licenses.
 
 ```text
 Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)

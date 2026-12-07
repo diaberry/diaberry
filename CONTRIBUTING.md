@@ -63,4 +63,4 @@ Three branches, one rule: a branch only moves forward to a commit from the branc
 
 ## Licensing of contributions
 
-Diaberry is source available under the [O'Saasy License](LICENSE). By submitting a contribution you agree that it is licensed under the same terms, which lets the maintainer ship it, including in the hosted service.
+Diaberry is free software under the [GNU Affero General Public License, version 3 or any later version](LICENSE). By submitting a contribution you agree that it is licensed under the same terms. You keep the copyright in it. You also agree that the maintainer may license it under other terms, for example to run the hosted service or to change the project's license later.

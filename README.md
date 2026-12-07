@@ -519,10 +519,18 @@ The branch and release flow is in the
 
 ## License
 
-Diaberry is source available under the O'Saasy License. You are free to use it
-and to host it yourself, but you may not use it to offer a competing hosted,
-managed or SaaS service whose main value is the software itself. The full text
-is in [`LICENSE`](LICENSE), and the notice for the vendored Figtree font is in
+Diaberry is free software: you can redistribute it and modify it under the
+terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. The full text is in [`LICENSE`](LICENSE).
+
+In plain words, you may use it, host it yourself, study it, change it and share
+it, for any purpose. If you only run it for yourself, nothing is asked of you.
+If you pass on a changed copy, or run a changed copy as a service other people
+reach over a network, you must offer those people your changes under the same
+license. The license text is what binds, not this summary.
+
+The vendored Figtree font keeps its own license; its notice is in
 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
 
 Diaberry comes as it is, with no warranty of any kind, in the words of the
