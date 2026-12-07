@@ -187,9 +187,8 @@ Nightscout. The apps your family use to follow you read from it the same way.
 Already run a Nightscout? Keep it. Diaberry can read it, and it never writes to
 it.
 
-Diaberry speaks Nightscout's language in both directions: your loop uploads to
-it, and follower apps read from it. But it is not Nightscout, and it is not a
-fork of it. It is a new app, written from scratch.
+Diaberry is a separate app. It speaks Nightscout's language so that your loop
+and the apps your family use work with it as they are.
 
 ### Made for one kind of diabetes
 

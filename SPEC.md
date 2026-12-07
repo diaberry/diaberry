@@ -951,13 +951,7 @@ The body is Nightscout's, key for key, read out of `cgm-remote-monitor`'s `lib/a
 
 ### 5.14 A share reading at the origin root — `?token=`
 
-**Why this exists.** `/b/<token>` was chosen so a follower needs one string and no separate password (§5.11). Some apps cannot use it. xDrip4iOS — which Zukka is built on — constructs every request from **host and scheme with the path as a constant**:
-
-```swift
-return Endpoint(host: host, scheme: scheme, path: "/api/v1/entries/sgv.json", …)
-```
-
-so the `/b/<token>` prefix is discarded before the URL exists. The request log and that source agree: twenty-eight requests to `/api/v1/*` at the root, every one refused, and the tenth failure locked the address (`lib/reference/BEACON-DATA.md`, "Zukka"). **Every path it asked for is already implemented and already correct.** The only thing missing was knowing which share was asking.
+**Why this exists.** `/b/<token>` was chosen so a follower needs one string and no separate password (§5.11). Some apps cannot use it. xDrip4iOS — which Zukka is built on — constructs every request from **host and scheme with the path as a constant** (`/api/v1/entries/sgv.json`), so the `/b/<token>` prefix is discarded before the URL exists. The request log and that source agree: twenty-eight requests to `/api/v1/*` at the root, every one refused, and the tenth failure locked the address (`lib/reference/BEACON-DATA.md`, "Zukka"). **Every path it asked for is already implemented and already correct.** The only thing missing was knowing which share was asking.
 
 **The rule.** When no upload password authenticates a request to `/api/v1/*`, a **share token** is tried: `?token=` (Nightscout's own scheme, and what xDrip4iOS appends) or the raw `api-secret` header (what nightguard sends on the calls it routes that way). It resolves through `Share.authenticate` — the same digest lookup, constant-time compare and `servable?` as the read door — and the request is then served exactly as `/b/<token>` would serve it.
 

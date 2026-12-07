@@ -476,17 +476,10 @@ and satisfies both.
 
 #### The four-day default — a live landmine
 
-```js
-const TWO_DAYS = 172800000;
-opts.deltaAgo = ( TWO_DAYS * 2 );          //  = 345600000 ms = 4 days
-
-function enforceDateFilter (query, opts) {
-  if (!dateValue && !query.dateString && true !== opts.noDateFilter) {
-    var minDate = Date.now( ) - opts.deltaAgo;
-    query[opts.dateField] = { $gte: … minDate … };
-  }
-}
-```
+In `lib/server/query.js`, `enforceDateFilter` adds a lower limit of four days ago
+(`deltaAgo`, twice a two-day constant: 345,600,000 ms) to the query. It does so
+whenever the request has no date constraint of its own (no date value and no
+`dateString`) and `noDateFilter` is not set.
 
 **A request carrying no date constraint is silently limited to the last four
 days**, whatever `count` says. This is the opposite of Nocturne, which returns

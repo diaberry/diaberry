@@ -463,34 +463,16 @@ test, and each was found by a test written to assert the obvious thing.
 Some followers treat the pasted share token as a Nightscout **access token** and
 will not proceed until `/api/v2/authorization/request/<token>` answers; a `404`
 there ends the conversation. Nightscout's own answer, from
-`cgm-remote-monitor@master`, `lib/authorization/endpoints.js`:
+`cgm-remote-monitor@master`, `lib/authorization/endpoints.js`, is that
+`GET /api/v2/authorization/request/:accessToken` hands the token to
+`authorization.authorize`. If that returns something, it is sent back as JSON.
+If not, the reply is `401` with the status `Unauthorized` and the description
+`Invalid/Missing`.
 
-```js
-endpoints.get('/request/:accessToken', function requestAuthorize (req, res) {
-  var authorized = authorization.authorize(req.params.accessToken);
-  if (authorized) {
-    res.json(authorized);
-  } else {
-    res.sendJSONStatus(res, consts.HTTP_UNAUTHORIZED, 'Unauthorized', 'Invalid/Missing');
-  }
-});
-```
-
-and `lib/authorization/index.js`, `authorization.authorize`:
-
-```js
-      const token = env.enclave.signJWT({ accessToken: subject.accessToken });
-      const decoded = env.enclave.verifyJWT(token);
-      var roles = subject.roles ? _.uniq(subject.roles.concat(defaultRoles)) : defaultRoles;
-
-      authorized = {
-        token
-        , sub: subject.name
-        , permissionGroups: _.map(roles, storage.roleToPermissions)
-        , iat: decoded.iat
-        , exp: decoded.exp
-      };
-```
+What `authorization.authorize` builds, in `lib/authorization/index.js`, is a JWT
+signed over the access token, together with the subject's name, one list of
+permissions for each of the subject's roles (plus the default ones), and the
+JWT's own issue and expiry times.
 
 So the body is exactly five keys: `token`, `sub`, `permissionGroups`, `iat`,
 `exp`. Four more facts that decide what Diaberry answers:
@@ -644,33 +626,17 @@ parameters were `{"count" => "1"}` and the `find[…]` filters: no `?token=`, no
 `?secret=`, and nothing `UploadCredential.authenticate` would look at.
 
 **Why, from the source.** `Endpoint+Nightscout.swift` builds every request from
-**host and scheme only**, with the path as a constant:
-
-```swift
-static func getEndpointForLatestNSEntries(hostAndScheme: String, count: Int,
-                                          minimumTimeStamp: Date, token: String?) -> Endpoint? {
-    let (host, scheme) = EndPointScheme.getHostAndScheme(hostAndScheme: hostAndScheme)
-    …
-    if let token = token { queryItems.append(URLQueryItem(name: "token", value: token)) }
-    return Endpoint(host: host, scheme: scheme, path: "/api/v1/entries/sgv.json", …)
-}
-```
+**host and scheme only**, with the path as a constant
+(`/api/v1/entries/sgv.json`). A `token` query item is added only if the user has
+set one.
 
 So **`/b/<token>` can never reach this client**: the path is discarded before the
 URL is built, and it is removed at the moment the URL is saved
 (`SettingsViewNightscoutSettingsViewModel.swift`: *"make a clean URL with just
 the scheme and host"*). `https://<host>/b/<token>` and `https://<host>` are the
 same setting. `NightscoutSyncManager.swift` shows the only two credentials it
-will ever offer, both of them Nightscout's own:
-
-```swift
-if let apiKey = UserDefaults.standard.nightscoutAPIKey {
-    request.addValue(apiKey.sha1(), forHTTPHeaderField: "API-SECRET")
-}
-if let token = UserDefaults.standard.nightscoutToken {
-    request.url = URL(string: url.absoluteString + "\(sep)token=\(token)")
-}
-```
+will ever offer, both of them Nightscout's own: the API secret, SHA-1 hashed, in
+the `API-SECRET` header, and the token as `?token=` on the end of the URL.
 
 **The design answer.** Every path Zukka asks for (`status.json`,
 `entries/sgv.json?count=`, `treatments?find[created_at][$gte]=`, `devicestatus`,
