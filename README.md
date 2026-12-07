@@ -86,8 +86,7 @@ the apps your family use work with it as they are.
 
 You need:
 
-- A small server with **1 GB of RAM or more**: a VPS, a home server or a Mac. A
-  machine with 512 MB runs out of memory.
+- A small server with **1 GB of RAM or more**: a VPS, a home server or a Mac.
 - A domain name pointing at it, **or** Tailscale, or neither, on localhost.
 - Docker. The installer offers to install it for you.
 - A looping app that uploads to a Nightscout (Trio, Loop or AndroidAPS), **or** a
@@ -171,9 +170,7 @@ The whole picture is in the handbook, under security. To report a problem, see
 
 - **[diaberry.org](https://diaberry.org)**: what Diaberry does, with pictures of
   every screen.
-- **[The handbook](https://diaberry.org/handbook)**: setting up and signing in,
-  where the data comes from, sharing, backups and moving house, updating, security
-  in full, and other ways to install.
+- **[Official Handbook](https://diaberry.org/handbook)**
 
 ## For developers
 
