@@ -15,7 +15,10 @@
       <div class="dialog__wrap">
         <div class="dialog__panel" tabindex="-1" autofocus>
           <div class="dialog__head">
-            <span>Delete everything?</span>
+            <%# While the password card is open the dialog is only about the copy, so
+                its heading says that, and goes back with the card (CSS, app.css). %>
+            <span class="danger__ask">Delete everything?</span>
+            <span class="danger__backup">Back up first</span>
             <button type="button" class="dialog__close" data-action="dialog#close"
                     aria-label="Close"><%= render "shared/cross", size: 12 %></button>
           </div>

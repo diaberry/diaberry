@@ -562,6 +562,8 @@ class ManagingProfileTest < ApplicationSystemTestCase
 
     within("dialog[open]") { click_on "Download a full backup" }
     assert_selector "dialog[open] #lock-danger", visible: :visible
+    assert_selector "dialog[open] .dialog__head span", text: "Back up first"
+    assert_no_selector "dialog[open] .dialog__head span", text: "Delete everything?"
 
     assert_no_field "confirm"
     assert_no_button "Delete everything"
@@ -574,6 +576,8 @@ class ManagingProfileTest < ApplicationSystemTestCase
 
     within("dialog[open]") { click_on "Cancel" }
     assert_no_selector "dialog[open] #lock-danger", visible: :visible
+    assert_selector "dialog[open] .dialog__head span", text: "Delete everything?"
+    assert_no_selector "dialog[open] .dialog__head span", text: "Back up first"
     assert_field "confirm"
     assert_button "Delete everything"
     assert_text "Want a backup of your Diaberry data (just in case)?"

@@ -3340,6 +3340,10 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 .dialog__body:has(.lock__card:not([hidden])) > :not(.lock-offer),
 .lock-offer:has(.lock__card:not([hidden])) > .meta,
 .lock-offer:has(.lock__card:not([hidden])) .lock__ask{display:none}
+/* The delete dialog's heading follows: "Back up first" while the card is open. */
+.danger__backup,
+.dialog__panel:has(.lock__card:not([hidden])) .danger__ask{display:none}
+.dialog__panel:has(.lock__card:not([hidden])) .danger__backup{display:inline}
 
 .chip-editor{position:relative;display:inline-flex}
 /* The chips are the height of the Log out pill beside them, not a step smaller,
