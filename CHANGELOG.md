@@ -4,6 +4,8 @@ Updates install themselves, so a version number never means "you have something 
 
 ## Unreleased
 
+## 3.6.1 - 2026-12-07
+
 ### Changed
 - **The licence is now AGPL-3.0-or-later**, in place of the O'Saasy License. It is a recognised open-source licence. You can use, change and share Diaberry. If you run a changed copy as a service for other people, you have to offer them your changes.
 - From now on the release notes live in this file, and each release page on GitHub is made from it. The notes for the older versions were written afterwards, from the history.
@@ -11,6 +13,7 @@ Updates install themselves, so a version number never means "you have something 
 - The installer no longer says that Diaberry is "privately distributed". If the download is refused, it now says so plainly, and tells you how to sign out of an old, expired GitHub sign-in, or sign in to a private copy of the image.
 
 ### Fixed
+- **Patterns no longer names a time of day that is not really a pattern.** The low-days card used to pick the part of the day with the most low days, even when that was only one of two. With one low day at lunchtime and one late at night, it could say "one of your two low days was between 11:00 and 12:00" and make that sound like a pattern. Now it names a time of day only when more than half of your low days are in it. Otherwise it says they came at different times of day.
 - Deleting your account now also deletes the old copy of your diary that a restore keeps. Before, the screen said everything was gone while that copy was still on the disk. After a restore, you are now told where the old copy is, and that you can delete it once the restore looks right.
 
 ## 3.6.0 - 2026-12-07
