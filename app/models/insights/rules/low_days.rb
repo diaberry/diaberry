@@ -12,7 +12,10 @@ module Insights
     # many of them, from the card's own tally (`Context#low_part_tally`), and
     # never writes the count of all of them next to the hours of one part. The
     # rows underneath stay every low day, each at its deepest reading, which is
-    # what their lead promises.
+    # what their lead promises. And it names hours only when more than half of
+    # the low days share a part: with two low days in two parts it names none,
+    # because "one of your two low days was between 11 and 12" is as true of
+    # either.
     class LowDays < Base
       THRESHOLD = 2
 
@@ -24,7 +27,7 @@ module Insights
           rank: 60 + days,
           dot: :low,
           group: :lows,
-          window: Words::EXPWIN[part],
+          window: named? ? Words::EXPWIN[part] : "all",
           title: title(days),
           body: -> { body },
           ask: ask(days)
@@ -43,9 +46,16 @@ module Insights
 
       def tally = @tally ||= context.low_part_tally
       def part = tally[:part]
-      def concentrated? = tally[:days].positive? && tally[:count].to_f / tally[:days] >= 0.5
 
-      def noun = part.zero? ? "night" : "day"
+      # Whether there is a part to name at all: more than half of the low days
+      # in it (`Context#low_part_tally`), and an episode inside it to take the
+      # hours from. Two low days in two parts, or a 2-2 split, have no part, and
+      # a title that named the earlier one would be as true of the other. The
+      # title, the clinic question and the experiment all ask this one question,
+      # so they cannot name different things.
+      def named? = tally[:named] && hours_span.present?
+
+      def noun = named? && part.zero? ? "night" : "day"
 
       # The episodes in the part the lows mostly fell in, and the hours they
       # span — clamped to the part, so a stray nadir cannot widen the sentence
@@ -64,12 +74,11 @@ module Insights
       def all_in_part? = tally[:count] == tally[:days]
 
       def title(days)
-        span = concentrated? && hours_span
-        return say(:title_fallback, n: worded(days), period: period_phrase, low: fmt(context.low)) unless span
+        return say(:title_fallback, n: worded(days), period: period_phrase, low: fmt(context.low)) unless named?
 
         # "between 2 and 5 am", but "between 11 am and 1 pm": the meridiem is
         # dropped from the first only when both share it (SPEC §4.9).
-        from, to = Clock.hour_pair(*span)
+        from, to = Clock.hour_pair(*hours_span)
         if all_in_part?
           say(:title, n: worded(days), noun: noun.pluralize(days), period: period_phrase,
                       low: fmt(context.low), from: from, to: to)
@@ -82,6 +91,8 @@ module Insights
       # The clinic question quotes the title's numbers, so the two cannot
       # disagree in front of a nurse.
       def ask(days)
+        return say(:ask_spread, n: Words.number(days), period_word: period) unless named?
+
         part_name = Context::DAY_WINDOWS[part][:name]
         return say(:ask, n: Words.number(days), period_word: period, when: part_name) if all_in_part?
 

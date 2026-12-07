@@ -293,23 +293,28 @@ module Insights
     def low_part = now[:part]
     def low_count = now[:count]
 
-    # The row says it, so the card does not.
-    def row_says_it? = low_part.zero? && @shown_rules.include?("overnight_lows")
+    # The row says it, so the card does not. Only when there is a part to say:
+    # lows spread through the day are not the Overnight lows row's to carry.
+    def row_says_it? = now[:named] && low_part.zero? && @shown_rules.include?("overnight_lows")
 
     # Where the lows were, in the reader's clock: the whole part of the day
     # (the Low days row below narrows it to the hours the lows fell in). A day
-    # is counted, not a low: "the one low day", "both low days".
+    # is counted, not a low: "the one low day", "both low days". A part is
+    # named only when more than half of the low days are in it
+    # (`low_part_tally`'s `named`); otherwise the card says they were spread
+    # through the day, because "one of your two low days was between 11 am and
+    # 5 pm" is as true of the other one.
     def lows_sentence
       return t("facts.none", low: context.format(context.low), unit: context.unit_label) if lows.zero?
       return nil if row_says_it?
+      return t("facts.spread", n: Words.number(lows)) unless now[:named]
+
       window = Context::DAY_WINDOWS[low_part]
       from, to = Clock.hour_pair(window[:from], window[:to])
       if low_count == lows
         return t("facts.one", from: from, to: to) if lows == 1
         return t("facts.both", from: from, to: to) if lows == 2
         t("facts.all", n: Words.number(lows), from: from, to: to)
-      elsif low_count == 1
-        t("facts.some_one", n: Words.number(lows), from: from, to: to)
       else
         t("facts.some", k: Words.cap(Words.number(low_count)), n: Words.number(lows), from: from, to: to)
       end

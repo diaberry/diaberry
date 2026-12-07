@@ -218,13 +218,47 @@ class Insights::RulesTest < ActiveSupport::TestCase
                  rule(Insights::Rules::LowDays).title
   end
 
-  test "half the lows in one part is enough to name it, and a tie goes to the earlier" do
+  # "One of your two low days was between 11 and 12" read as a pattern and was
+  # as true of the other low day, which the rows underneath showed at 23:14. A
+  # part is named only when more than half of the low days are in it, so one in
+  # two (and a 2-2 split, where the earlier part used to win the tie) names none.
+  test "two low days in two parts name no hours, in the title, the question or the experiment" do
     seed(days_back(14), flat(120, every: 5))
-    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 180 => 55 }))
-    seed([ TODAY - 2 ], flat(120, every: 5).merge({ 900 => 55 }))
+    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 11 * 60 + 49 => 55 }))
+    seed([ TODAY - 2 ], flat(120, every: 5).merge({ 23 * 60 + 14 => 55 }))
 
-    assert_equal "One of your two low days this fortnight was between 3 and 4 am.",
-                 rule(Insights::Rules::LowDays).title
+    found = rule(Insights::Rules::LowDays)
+
+    assert_equal "Two days this fortnight you went under 3.9.", found.title
+    assert_equal "I had lows on two days in the last 2 weeks, at different times of day. " \
+                 "What is causing them?", found.ask
+    assert_equal "all", found.window, "no part to pre-select, so the experiment watches the whole day"
+    assert_equal 2, found.evidence.rows.length, "the rows are still every low day"
+  end
+
+  test "a tie between two parts names neither" do
+    seed(days_back(14), flat(120, every: 5))
+    seed([ TODAY - 1, TODAY - 2 ], flat(120, every: 5).merge({ 180 => 55 }))
+    seed([ TODAY - 3, TODAY - 4 ], flat(120, every: 5).merge({ 20 * 60 => 55 }))
+
+    found = rule(Insights::Rules::LowDays)
+
+    assert_equal "Four days this fortnight you went under 3.9.", found.title
+    assert_equal "I had lows on four days in the last 2 weeks, at different times of day. " \
+                 "What is causing them?", found.ask
+    assert_equal "Ten days had nothing under 3.9 mmol/L.", found.evidence.counterweight,
+                 "and the days are days, not the nights the tie-break would have said"
+  end
+
+  test "more than half of the low days in one part is enough to name it" do
+    seed(days_back(14), flat(120, every: 5))
+    seed([ TODAY - 1, TODAY - 2 ], flat(120, every: 5).merge({ 180 => 55 }))
+    seed([ TODAY - 3 ], flat(120, every: 5).merge({ 900 => 55 }))
+
+    found = rule(Insights::Rules::LowDays)
+
+    assert_equal "Two of your three low days this fortnight were between 3 and 4 am.", found.title
+    assert_equal "nights", found.window
   end
 
   # The title used to write every low day beside the hours of the part most of

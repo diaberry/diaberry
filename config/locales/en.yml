@@ -257,8 +257,10 @@ en:
         one: "The one low day was between %{from} and %{to}."
         both: "Both low days were between %{from} and %{to}."
         all: "All %{n} low days were between %{from} and %{to}."
-        some_one: "One of your %{n} low days was between %{from} and %{to}."
         some: "%{k} of your %{n} low days were between %{from} and %{to}."
+        # No part held more than half of the low days: one in two, a tie, or
+        # lows all through the day. It says that rather than name a part.
+        spread: "The %{n} low days were spread through the day."
       # `%{limit}` and `%{unit}` are bound with a no-break space, so "3.0 mmol/L"
       # never splits across lines. `%{goal}` is `Insights::Thresholds`' own.
       safety:
@@ -506,6 +508,8 @@ en:
         body_cut: "On %{j} of them the loop had already cut your basal for over an hour before the low."
         ask: "I had lows on %{n} days in the last %{period_word}, most often %{when}. What is causing them?"
         ask_some: "I had lows on %{n} days in the last %{period_word}, and on %{k} of those days they came mostly %{when}. What is causing them?"
+        # No part held more than half of the low days, so none is named.
+        ask_spread: "I had lows on %{n} days in the last %{period_word}, at different times of day. What is causing them?"
         counter: "%{m} %{noun} had nothing under %{low} %{unit}."
       no_lows:
         title: "No lows in this period."

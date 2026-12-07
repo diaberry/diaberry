@@ -484,11 +484,13 @@ class ReadingPatternsTest < ApplicationSystemTestCase
       lines << [ t.("facts.one", **where) ]
       lines << [ t.("facts.both", **where) ]
       [ "three", "twelve", "13", "100" ].each { lines << [ t.("facts.all", n: it, **where) ] }
-      [ "two", "twelve", "100" ].each { lines << [ t.("facts.some_one", n: it, **where) ] }
       [ [ "Two", "three" ], [ "Eleven", "twelve" ], [ "13", "100" ], [ "99", "100" ] ].each do |k, n|
         lines << [ t.("facts.some", k: k, n: n, **where) ]
       end
     end
+
+    # Lows spread through the day name no part, so they have no hours to vary.
+    [ "two", "three", "twelve", "13", "100" ].each { lines << [ t.("facts.spread", n: it) ] }
 
     [ "the day before", "the week before", "the 2 weeks before", "the month before",
       "the 3 months before", "the 200 days before" ].each do |cmp|

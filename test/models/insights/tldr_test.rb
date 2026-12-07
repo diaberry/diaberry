@@ -108,7 +108,7 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_equal "var(--ink-400)", tldr.seal_fill
     assert_equal "About the same as the 2 weeks before, in range about 15 and a half hours a day.",
                  tldr.headline
-    assert_equal "One of your four low days was between 12 and 6 am.", tldr.facts
+    assert_equal "The four low days were spread through the day.", tldr.facts
   end
 
   test "time in range down, most of the lost time went high" do
@@ -467,14 +467,41 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_equal "All 13 low days were between 11 am and 5 pm.", steady(low_hours: [ 14 ] * 13).facts
   end
 
-  test "some of the low days: one of them, or a count of them" do
-    assert_equal "One of your two low days was between 12 and 6 am.", steady(low_hours: [ 3, 14 ]).facts,
-                 "a tie goes to the earlier part"
-    assert_equal "One of your four low days was between 12 and 6 am.", steady(low_hours: [ 3, 8, 14, 20 ]).facts
+  test "most of the low days in one part: a count of them" do
+    assert_equal "Two of your three low days were between 12 and 6 am.", steady(low_hours: [ 3, 3, 14 ]).facts
     assert_equal "Four of your six low days were between 12 and 6 am.",
                  steady(low_hours: [ 3, 3, 3, 3, 20, 20 ]).facts
     assert_equal "Eleven of your twelve low days were between 5 pm and 12 am.",
                  steady(low_hours: [ 20 ] * 11 + [ 3 ]).facts
+  end
+
+  # "One of your two low days was between 12 and 6 am" was as true of the other
+  # one. A part is named only when more than half of the low days are in it:
+  # one in two and a 2-2 split name none, and the card says they were spread.
+  test "no part holding more than half of the low days is named" do
+    assert_equal "The two low days were spread through the day.", steady(low_hours: [ 3, 14 ]).facts
+    assert_equal "The four low days were spread through the day.", steady(low_hours: [ 3, 8, 14, 20 ]).facts
+    assert_equal "The four low days were spread through the day.", steady(low_hours: [ 3, 3, 14, 14 ]).facts,
+                 "half, twice, is a tie and not a part"
+    assert_equal "The four low days were spread through the day.", steady(low_hours: [ 3, 3, 14, 20 ]).facts,
+                 "half is not more than half"
+  end
+
+  test "lows spread through the day are said even when the overnight row is shown" do
+    # The row speaks for lows that are overnight. These are one at night and one
+    # at 14:00: the tie lands on the night, but the night is not what they were.
+    window = Window.new(end_date: TODAY, days: 14, today: TODAY)
+    rows = rows_for(window.to_a, pct_target: 64.0, pct_low: 2.0, sd: 48.0)
+    night = rows.first.hourly.dup
+    night[3] = [ 12, 60.0, 0.0, 4, 0 ]
+    rows.first.update!(hourly: night)
+    afternoon = rows.second.hourly.dup
+    afternoon[14] = [ 12, 60.0, 0.0, 4, 0 ]
+    rows.second.update!(hourly: afternoon)
+
+    facts = Insights::Tldr.new(context_for(window, rows, steady_before(window)), shown_rules: %w[overnight_lows]).facts
+
+    assert_equal "The two low days were spread through the day.", facts
   end
 
   test "the hours are the whole part of the day, and follow the account's clock" do
@@ -717,7 +744,7 @@ class Insights::TldrTest < ActiveSupport::TestCase
     %w[one other].each { assert I18n.exists?("patterns.tldr.cant_compare.few_days_before.has.#{it}"), "few_days_before.has.#{it}" }
     assert I18n.exists?("patterns.tldr.cant_compare.few_days_before.needs")
     %w[headline].each { assert I18n.exists?("patterns.tldr.cant_compare.#{it}") }
-    %w[none one both all some_one some].each { assert I18n.exists?("patterns.tldr.facts.#{it}"), "facts.#{it}" }
+    %w[none one both all some spread].each { assert I18n.exists?("patterns.tldr.facts.#{it}"), "facts.#{it}" }
     %w[low vlow goal].each { assert I18n.exists?("patterns.tldr.safety.#{it}"), "safety.#{it}" }
     %w[tir high low].each { assert I18n.exists?("patterns.tldr.parts.#{it}"), "parts.#{it}" }
     %w[up_good up_warn down_good down_warn].each { assert I18n.exists?("patterns.tldr.change.#{it}"), "change.#{it}" }

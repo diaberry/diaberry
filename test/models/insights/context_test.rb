@@ -199,7 +199,43 @@ class Insights::ContextTest < ActiveSupport::TestCase
     stat.update!(hourly: hourly)
 
     assert_equal [ 0 ], context.low_day_parts([ stat.reload ])
-    assert_equal({ days: 1, part: 0, count: 1 }, context.low_part_tally([ stat ]))
+    assert_equal({ days: 1, part: 0, count: 1, named: true }, context.low_part_tally([ stat ]))
+  end
+
+  # A part is named only when more than half of the low days are in it. One low
+  # day in two is half, and a 2–2 split is half twice: in both the tie-break
+  # picks the earlier part, and the sentence "one of your two low days was
+  # between 11 and 12" would be as true of the other one.
+  test "a part is named only when more than half of the low days are in it" do
+    seed(DAY, { 11 * 60 + 49 => 60 })
+    seed(DAY - 1, { 23 * 60 + 14 => 60 })
+    seed(DAY - 2, { 3 * 60 => 60 })
+    seed(DAY - 3, { 20 * 60 => 60 })
+    stats = ->(*days) { days.map { DayStat.find_by(day: it) } }
+
+    one_in_two = context.low_part_tally(stats.(DAY, DAY - 1))
+    assert_equal({ days: 2, part: 2, count: 1, named: false }, one_in_two,
+                 "the tie-break still lands somewhere, but nothing is named")
+
+    two_in_two = context.low_part_tally(stats.(DAY - 1, DAY - 3))
+    assert_equal({ days: 2, part: 3, count: 2, named: true }, two_in_two)
+
+    two_in_three = context.low_part_tally(stats.(DAY - 1, DAY - 3, DAY))
+    assert_equal({ days: 3, part: 3, count: 2, named: true }, two_in_three)
+
+    two_of_four = context.low_part_tally(stats.(DAY - 1, DAY - 3, DAY, DAY - 2))
+    assert_equal({ days: 4, part: 3, count: 2, named: false }, two_of_four,
+                 "two of four, with the rest in two other parts, is half and not more")
+  end
+
+  test "a tie between two parts names neither" do
+    seed(DAY, { 11 * 60 + 49 => 60 })
+    seed(DAY - 1, { 14 * 60 => 60 })
+    seed(DAY - 2, { 23 * 60 + 14 => 60 })
+    seed(DAY - 3, { 20 * 60 => 60 })
+    tally = context.low_part_tally([ DAY, DAY - 1, DAY - 2, DAY - 3 ].map { DayStat.find_by(day: it) })
+
+    assert_equal({ days: 4, part: 2, count: 2, named: false }, tally)
   end
 
   test "a day with no vector is not a low day, whatever its percentages say" do

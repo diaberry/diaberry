@@ -397,14 +397,18 @@ module Insights
       end
     end
 
-    # `{ days:, part:, count: }` — how many low days, which part holds most of
-    # them, and how many that is.
+    # `{ days:, part:, count:, named: }` — how many low days, which part holds
+    # most of them, how many that is, and whether that is enough to say when
+    # the lows were: more than half of the low days, which is never one day in
+    # two and never a tie (SPEC §8.4.1, §9). Below that there is no part to
+    # name, and `part` is only where the tie-break landed. One definition for
+    # the card's grey line and the Low days row, so the two cannot disagree.
     def low_part_tally(rows = day_stats)
       parts = low_day_parts(rows)
       counts = Array.new(PART_HOURS.length, 0)
       parts.each { counts[it] += 1 }
       top = counts.each_with_index.max_by { |count, index| [ count, -index ] }.last
-      { days: parts.length, part: top, count: counts[top] }
+      { days: parts.length, part: top, count: counts[top], named: counts[top] * 2 > parts.length }
     end
 
     # Share of readings above range inside each part of the day.
