@@ -6,6 +6,3 @@ contact_links:
   - name: Report a security problem privately
     url: https://github.com/diaberry/diaberry/security/advisories/new
     about: Security problems never go in a public issue.
-  - name: Read the docs
-    url: https://diaberry.org/docs
-    about: Installing, connecting, sharing, backups and updating, written down.

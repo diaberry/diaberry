@@ -13,7 +13,7 @@ body:
       value: |
         **This is a bug tracker, not a place to ask for answers.** Issues are public: never paste readings, screenshots of your data or your server's address.
 
-        Security problem? Don't post it here: [report it privately](https://github.com/diaberry/diaberry/security/advisories/new). Questions? [Read the docs](https://diaberry.org/docs).
+        Security problem? Don't post it here: [report it privately](https://github.com/diaberry/diaberry/security/advisories/new). Questions about how something works? [Read the handbook](https://diaberry.org/handbook).
   - type: input
     id: version
     attributes:

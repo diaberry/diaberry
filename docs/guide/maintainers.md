@@ -128,9 +128,7 @@ this project can ship. `:<version>` tags are immutable; `:edge` and
 `:stable` move.
 
 Two bits of one-time setup remain, for the day main gets a real ruleset.
-First, protect main. Note GitHub does not enforce rulesets on a free-plan
-*private* repo, so this only bites once the repo is public or in a paid
-organization. Second,
+First, protect main with a ruleset. Second,
 because a personal account cannot put GitHub's own Actions app on a
 ruleset's bypass list, Promote pushes past the protection with
 `PROMOTE_TOKEN`: a fine-grained personal access token (Contents: read and

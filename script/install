@@ -938,8 +938,8 @@ pull_image() {
   step "downloading Diaberry" "the image could not be downloaded"
   echo ""
   if ! docker pull "$ref" 2>"$ERRLOG"; then
-    # A copy already on this machine (docker load, an earlier pull)
-    # is a fine way to receive a privately distributed build.
+    # A copy already on this machine (docker load, an earlier pull, an
+    # image built here) is a fine way to install without the registry.
     if docker image inspect "$ref" >/dev/null 2>&1; then
       echo "    $DOT couldn't reach the registry — using the copy"
       echo "      already on this machine"
@@ -948,9 +948,14 @@ pull_image() {
     fi
     if grep -qi "denied\|unauthorized\|authentication" "$ERRLOG"; then
       echo ""
-      echo "  $NO This build of Diaberry is privately distributed, and"
-      echo "    this machine is not signed in to download it. Whoever"
-      echo "    gave you the installer has a download token; then:"
+      echo "  $NO The registry did not let this machine download"
+      echo "    Diaberry. If you signed in to ghcr.io before, that"
+      echo "    sign-in may have expired; remove it with:"
+      echo ""
+      echo "      docker logout ghcr.io"
+      echo ""
+      echo "  If the image you asked for is a private one, sign in"
+      echo "  to it instead:"
       echo ""
       echo "      echo TOKEN | docker login ghcr.io -u USER --password-stdin"
       echo ""
@@ -1026,7 +1031,7 @@ serve_tailnet() {
 install_helper() { # $1 source name, $2 installed name
   # A local copy first (running from a checkout), then the copy baked
   # into the image itself — docker is already signed in, so this works
-  # for privately distributed builds too — and the repo only as a
+  # for an image from a private registry too — and the repo only as a
   # last resort.
   src_dir=""
   if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then

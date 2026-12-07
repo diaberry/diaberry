@@ -6,9 +6,11 @@ For anything larger than a small fix, please **open an issue first** and say wha
 
 Security problems do **not** go in issues or pull requests: see [SECURITY.md](SECURITY.md).
 
+Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Reporting a problem
 
-Found a bug? In the app, **Profile → About → Report a problem** opens the bug form with the version already filled in; on GitHub, choose *New issue* and then *Report a problem*. The form is for bugs. How-to questions are what the [docs](https://diaberry.org/docs) are for, and nobody is on call: Diaberry is maintained by one person, and issues are read on a best-effort basis.
+Found a bug? In the app, **Profile → About → Report a problem** opens the bug form with the version already filled in; on GitHub, choose *New issue* and then *Report a problem*. The form is for bugs. How-to questions are what the [handbook](https://diaberry.org/handbook) is for, and nobody is on call: Diaberry is maintained by one person, and issues are read on a best-effort basis.
 
 Issues are public. Never paste readings, screenshots of your data, or your server's address into one. A security problem stays private; see [SECURITY.md](SECURITY.md).
 
@@ -65,4 +67,4 @@ If your change is something a person running Diaberry would notice, add a line f
 
 ## Licensing of contributions
 
-Diaberry is free software under the [GNU Affero General Public License, version 3 or any later version](LICENSE). By submitting a contribution you agree that it is licensed under the same terms. You keep the copyright in it. You also agree that the maintainer may license it under other terms, for example to run the hosted service or to change the project's license later.
+Diaberry is free software under the [GNU Affero General Public License, version 3 or any later version](LICENSE). By submitting a contribution you agree that it is licensed under the same terms. You keep the copyright in it, and nothing more is asked of you: there is no contributor license agreement and no copyright assignment.

@@ -154,10 +154,9 @@ jobs:
     needs: edge
     runs-on: ubuntu-latest
     permissions:
-      # contents too, or checkout cannot read a private repo: declaring a
-      # permissions block drops everything unlisted to none, and a private repo
-      # answers an unauthorised read with 404 rather than 403 — so the job died
-      # on "Repository not found" before it reached the installer it tests.
+      # contents too, or checkout has nothing to read with: declaring a
+      # permissions block drops everything unlisted to none, so the job would
+      # die on "Repository not found" before it reached the installer it tests.
       contents: read
       packages: read
     steps:

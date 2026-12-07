@@ -1,5 +1,14 @@
 # Third-party notices
 
+## Contributor Covenant
+
+`CODE_OF_CONDUCT.md` is adapted from the Contributor Covenant, version 2.1
+(https://www.contributor-covenant.org/version/2/1/code_of_conduct.html), which
+is licensed under Creative Commons Attribution 4.0 International
+(https://creativecommons.org/licenses/by/4.0/). The changes are the
+"Enforcement" paragraph, which says how to report privately, and the removal of
+the page's front matter.
+
 ## Figtree
 
 The four files `app/assets/fonts/figtree-*.woff2` (`figtree-latin.woff2`,

@@ -297,19 +297,6 @@ the server log: `docker logs diaberry`.
 
 </details>
 
-<details>
-<summary><b>While this repository is private</b></summary>
-
-<br>
-
-The one-liner above cannot fetch anything and the image cannot be pulled
-anonymously. Private distribution instead: copy the `script/` folder to the
-machine, sign docker in with the download token you were given
-(`echo TOKEN | docker login ghcr.io -u USER --password-stdin`), and run
-`sudo script/install`. Everything after that is identical.
-
-</details>
-
 Prefer to build your own image, or run without Docker? See
 [Other ways to install](docs/guide/other-installs.md).
 
@@ -539,7 +526,8 @@ license. It is not a medical device.
 
 ## Contributing and security reports
 
-How to set up, test and send a change is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+How to set up, test and send a change is in [`CONTRIBUTING.md`](CONTRIBUTING.md),
+and everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 Security problems go through the private route described in
 [`SECURITY.md`](SECURITY.md), not through public issues.
 
