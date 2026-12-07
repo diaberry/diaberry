@@ -160,7 +160,11 @@ What to know about it:
   that night is not in it.**
 - It keeps the diary it replaced, beside the new one in the volume, as
   `production.sqlite3.before-restore-` and a number, in case going back was the
-  mistake.
+  mistake. The restore prints the file's name when it finishes. It is a whole
+  copy of the diary you had, so **delete it once you are sure the restore is
+  right**: start Diaberry again, then
+  `docker exec diaberry rm /rails/storage/production.sqlite3.before-restore-1765123456`,
+  with the name the restore printed. Deleting your account removes it too.
 - If an archive made by an older version is put into a newer Diaberry, the
   newer one brings it up to date when it starts.
 - If it says the archive could not be opened, it changed nothing. The usual
@@ -731,7 +735,8 @@ the copies of your data that sit in its volume go with it: every reading and
 treatment, your Therapy sheet and its history, your experiments, the patterns
 you ignored, your time zones, everything the app cached or queued, and the
 database snapshots and backup archives kept in `storage/snapshots` and in
-`storage/backups` (or wherever `BACKUP_DIR` points). It asks for the word
+`storage/backups` (or wherever `BACKUP_DIR` points), and the old diary a
+restore kept aside (`production.sqlite3.before-restore-` and a number). It asks for the word
 `DELETE` and your passkey, it cannot be undone, and nothing on the server is
 kept back to undo it with, so download what you want first (Profile → Export my
 data; the dialog offers a full backup too, above the word you type). The app

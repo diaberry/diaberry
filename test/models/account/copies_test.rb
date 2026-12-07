@@ -1,8 +1,9 @@
 require "test_helper"
 require "tmpdir"
 
-# The snapshots and archives an erase takes with it (SPEC §6.5, §13.3). Every
-# test here works in a temporary directory and never in `storage/`: this code
+# The snapshots, archives and set-aside diaries an erase takes with it (SPEC
+# §6.5, §13.3). Every test here works in a temporary directory and never in
+# `storage/`: this code
 # deletes files, and one that was pointed at a developer's own backups would
 # be the worst bug it could ship.
 class Account::CopiesTest < ActiveSupport::TestCase
@@ -10,13 +11,14 @@ class Account::CopiesTest < ActiveSupport::TestCase
     @root = Pathname(Dir.mktmpdir("diaberry-copies"))
     @snapshots = @root.join("snapshots").tap(&:mkpath)
     @backups = @root.join("backups").tap(&:mkpath)
+    @storage = @root.join("storage").tap(&:mkpath)
   end
 
   teardown { FileUtils.remove_entry(@root) }
 
   def touch(directory, name) = directory.join(name).tap { it.write("x") }
 
-  def copies = Account::Copies.new(snapshots: @snapshots, backups: @backups)
+  def copies = Account::Copies.new(snapshots: @snapshots, backups: @backups, database: @storage)
 
   test "it removes every snapshot and every archive, encrypted or not" do
     snapshots = %w[production.sqlite3 production_cache.sqlite3 production_queue.sqlite3]
@@ -72,6 +74,47 @@ class Account::CopiesTest < ActiveSupport::TestCase
     assert link.symlink?
   end
 
+  # `bin/restore` moves the diary it replaces to `<database>.before-restore-<seconds>`
+  # in the directory the live database is in. That file is a whole diary. The
+  # live database beside it is not a copy: an erase empties it and leaves it.
+  test "it removes the diary a restore set aside, and leaves the live database and its neighbours" do
+    set_aside = %w[production.sqlite3.before-restore-1765123456 production.sqlite3.before-restore-1765999999]
+                  .map { touch(@storage, it) }
+    keep = %w[production.sqlite3 production_cache.sqlite3 production_queue.sqlite3 notes.txt
+              production.sqlite3.before-restore- production.sqlite3.before-restore-later
+              other.before-restore-1765123456].map { touch(@storage, it) }
+    (@storage / "files").mkpath
+    keep << touch(@storage / "files", "production.sqlite3.before-restore-1765123456")
+
+    assert_empty copies.remove
+
+    assert_empty set_aside.select(&:exist?)
+    assert_empty keep.reject(&:exist?)
+  end
+
+  test "a set-aside diary that will not go is named with the directory it is in" do
+    skip "root can delete anything, so nothing here would stay" if Process.uid.zero?
+
+    stuck = touch(@storage, "production.sqlite3.before-restore-1765123456")
+    @storage.chmod(0o555)
+
+    assert_equal [ "storage/production.sqlite3.before-restore-1765123456" ], copies.remove
+    assert stuck.exist?
+  ensure
+    @storage.chmod(0o755)
+  end
+
+  test "a set-aside diary that is a symlink is not followed out of the directory" do
+    outside = touch(@root, "elsewhere.sqlite3")
+    link = @storage.join("production.sqlite3.before-restore-1765123456")
+    link.make_symlink(outside)
+
+    copies.remove
+
+    assert outside.exist?
+    assert link.symlink?
+  end
+
   test "a directory that is itself a link is not entered, and is said to be left" do
     elsewhere = @root.join("elsewhere").tap(&:mkpath)
     kept = touch(elsewhere, "diaberry-2026-09-01.tar.age")
@@ -112,22 +155,23 @@ class Account::CopiesTest < ActiveSupport::TestCase
   test "the test environment never points at the real storage directory" do
     real = Rails.root.join("storage").to_s
 
-    [ Account::Copies.snapshots_dir, Account::Copies.backups_dir ].each do |directory|
+    [ Account::Copies.snapshots_dir, Account::Copies.backups_dir, Account::Copies.database_dir ].each do |directory|
       assert_not directory.to_s.start_with?(real), "#{directory} is inside #{real}"
     end
   end
 
   test "outside the test environment the copies are where the scripts put them" do
     configured = Rails.configuration.x.copies
-    was = [ configured.snapshots_dir, configured.backups_dir ]
-    configured.snapshots_dir = configured.backups_dir = nil
+    was = [ configured.snapshots_dir, configured.backups_dir, configured.database_dir ]
+    configured.snapshots_dir = configured.backups_dir = configured.database_dir = nil
 
     assert_equal Rails.root.join("storage/snapshots"), Account::Copies.snapshots_dir
     assert_equal Rails.root.join("storage/backups"), Account::Copies.backups_dir
+    assert_equal Rails.root.join("storage"), Account::Copies.database_dir
     with_env("BACKUP_DIR" => "/mnt/nightly") do
       assert_equal Pathname("/mnt/nightly"), Account::Copies.backups_dir
     end
   ensure
-    configured.snapshots_dir, configured.backups_dir = was
+    configured.snapshots_dir, configured.backups_dir, configured.database_dir = was
   end
 end

@@ -56,20 +56,23 @@ class AccountTest < ActiveSupport::TestCase
     assert_nil Rails.cache.read("something:else")
   end
 
-  # Full copies of the diary are not a delete (SPEC §6.5, §13.3). Both
+  # Full copies of the diary are not a delete (SPEC §6.5, §13.3). All three
   # directories are temporary ones: this deletes files, and the real `storage/`
   # is not to be pointed at by a test.
-  test "the snapshots and the backup archives on the server go with the account" do
+  test "the snapshots, the backup archives and the diary a restore set aside go with the account" do
     seed_one_of_everything
     Dir.mktmpdir("diaberry-erase") do |root|
       snapshots = Pathname(root).join("snapshots").tap(&:mkpath)
       backups = Pathname(root).join("backups").tap(&:mkpath)
+      storage = Pathname(root).join("storage").tap(&:mkpath)
       copies = [ snapshots.join("production.sqlite3"), snapshots.join("production_queue.sqlite3"),
-                 backups.join("diaberry-2026-09-01.tar.age"), backups.join("diaberry-2026-09-02.tar") ]
-      unrelated = [ snapshots.join("README.txt"), backups.join("kept.tar.age"), Pathname(root).join("production.sqlite3") ]
+                 backups.join("diaberry-2026-09-01.tar.age"), backups.join("diaberry-2026-09-02.tar"),
+                 storage.join("production.sqlite3.before-restore-1765123456") ]
+      unrelated = [ snapshots.join("README.txt"), backups.join("kept.tar.age"), Pathname(root).join("production.sqlite3"),
+                    storage.join("production.sqlite3") ]
       (copies + unrelated).each { it.write("x") }
 
-      left = with_copies_in(snapshots: snapshots, backups: backups) { Account.erase! }
+      left = with_copies_in(snapshots: snapshots, backups: backups, database: storage) { Account.erase! }
 
       assert_empty left
       assert_empty copies.select(&:exist?)

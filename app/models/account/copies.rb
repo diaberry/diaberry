@@ -7,17 +7,25 @@ module Account
   #   every database, so a host that copies the volume gets a file that opens.
   # - `bin/backup` writes `diaberry-YYYY-MM-DD.tar.age` (and `.tar`, when
   #   plaintext was asked for) into `BACKUP_DIR`, or `storage/backups`.
+  # - `bin/restore` does not overwrite the diary it replaces: it moves it aside
+  #   as `production.sqlite3.before-restore-<seconds>`, in `storage/` beside
+  #   the live database, and says so when it finishes. It is a whole diary, and
+  #   nothing else removes it.
   #
-  # Found by name in those two directories and nowhere else: regular files
+  # Found by name in those three directories and nowhere else: regular files
   # only, no recursion, and nothing reached through a symlink. What a person
   # copied off the server is theirs to delete, and the backups guide says so.
   class Copies
     SNAPSHOTS = %w[*.sqlite3].freeze
     ARCHIVES = %w[diaberry-*.tar.age diaberry-*.tar].freeze
+    # Never `*.sqlite3` here: that is the live database's own name, which an
+    # erase empties and leaves in place. The number after the dash is what
+    # `date +%s` gave `bin/restore`.
+    BEFORE_RESTORE = %w[*.sqlite3.before-restore-[0-9]*].freeze
 
     class << self
-      # These two are where the paths come from, so a test can point them at a
-      # temporary directory. The test environment does it for every test
+      # These three are where the paths come from, so a test can point them at
+      # a temporary directory. The test environment does it for every test
       # (`config/environments/test.rb`): its databases live in the same
       # `storage/` as a developer's own backups, and a suite that erased the
       # account would otherwise delete them.
@@ -28,6 +36,12 @@ module Account
       def backups_dir
         Rails.configuration.x.copies.backups_dir ||
           Rails.root.join(ENV["BACKUP_DIR"].presence || "storage/backups")
+      end
+
+      # The directory the live database is in, which is where `bin/restore`
+      # puts the one it replaced (`${storage}/production.sqlite3`).
+      def database_dir
+        Rails.configuration.x.copies.database_dir || Rails.root.join("storage")
       end
 
       # The backup archives in a directory (the nightly ones, `.tar.age`, and a
@@ -47,15 +61,20 @@ module Account
       end
     end
 
-    def initialize(snapshots: self.class.snapshots_dir, backups: self.class.backups_dir)
-      @places = { snapshots: [ Pathname(snapshots), SNAPSHOTS ], backups: [ Pathname(backups), ARCHIVES ] }
+    def initialize(snapshots: self.class.snapshots_dir, backups: self.class.backups_dir, database: self.class.database_dir)
+      @places = {
+        snapshots: [ Pathname(snapshots), SNAPSHOTS ],
+        backups: [ Pathname(backups), ARCHIVES ],
+        storage: [ Pathname(database), BEFORE_RESTORE ]
+      }
     end
 
     # Deletes what it finds and returns what it could not, as short labels
-    # ("backups/diaberry-2026-09-30.tar.age") for the notice to say. A copy that
-    # will not go is reported and never raised: the rest of the erase is done
-    # and the person has to be told, not shown an error page over a half-empty
-    # diary.
+    # ("backups/diaberry-2026-09-30.tar.age", or
+    # "storage/production.sqlite3.before-restore-1765123456") for the notice to
+    # say. A copy that will not go is reported and never raised: the rest of
+    # the erase is done and the person has to be told, not shown an error page
+    # over a half-empty diary.
     def remove
       @places.flat_map do |name, (directory, patterns)|
         next [ "#{name}/" ] if File.symlink?(directory)

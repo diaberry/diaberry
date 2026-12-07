@@ -4,7 +4,11 @@
 #   bin/restore storage/backups/diaberry-2026-08-21.tar.age
 #
 # Stop the app first. This replaces the database and the uploaded files, and it
-# will refuse to run if it cannot read the archive.
+# will refuse to run if it cannot read the archive. The database it replaces is
+# not thrown away: it is kept beside the new one as
+# production.sqlite3.before-restore-<seconds>, in case going back was the
+# mistake, and the last lines say so. It is a whole diary, so delete it once the
+# restore is right. Deleting the account in the app takes it too (SPEC §6.5).
 #
 # BACKUP_IDENTITY is a file of age private keys, one AGE-SECRET-KEY line each.
 # age tries every key in it, so a file holding both the old (classical) key and
@@ -54,9 +58,12 @@ if [ ! -f "${work}/diaberry.sqlite3" ]; then
   exit 1
 fi
 
-# Keep what is there now, in case this was a mistake.
+# Keep what is there now, in case this was a mistake. The name is the one
+# Account::Copies looks for, so a change here is a change there.
+kept=""
 if [ -f "$database" ]; then
-  mv "$database" "${database}.before-restore-$(date +%s)"
+  kept="${database}.before-restore-$(date +%s)"
+  mv "$database" "$kept"
 fi
 
 mkdir -p "$storage"
@@ -69,5 +76,9 @@ if [ -d "${work}/files" ]; then
 fi
 
 echo "Restored ${archive} into ${database}."
+if [ -n "$kept" ]; then
+  echo "Your old diary is kept as ${kept}."
+  echo "Delete that file once you are sure the restore is right."
+fi
 echo "You still need your boot secret from your own records — SECRET_KEY_BASE."
 echo "The backup does not carry it."

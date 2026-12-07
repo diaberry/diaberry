@@ -45,9 +45,10 @@ module Account
     end
 
     # Removes the account and every day of data in it, and the copies of it
-    # this server can see: the cache, the queued jobs, the snapshots and the
-    # backup archives on the volume. Then reclaims the space, so the files on
-    # disk no longer hold what was deleted (SPEC §6.5).
+    # this server can see: the cache, the queued jobs, the snapshots, the
+    # backup archives and the diary a restore set aside, on the volume. Then
+    # reclaims the space, so the files on disk no longer hold what was deleted
+    # (SPEC §6.5).
     #
     # Returns the copies it could not remove, as labels, and an empty list when
     # nothing was left. What sits off the server is out of its reach.
