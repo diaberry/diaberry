@@ -57,9 +57,9 @@ If you work with an AI coding agent, point it at [AGENTS.md](AGENTS.md) before i
 
 Three branches, one rule: a branch only moves forward to a commit from the branch above it, by fast-forward.
 
-- `dev` is the maintainer's scratch branch.
-- `edge` runs CI and is built into the `:edge` image.
-- `main` is what the maintainer promotes to `:stable`.
+- `dev` is for testing outside production: the maintainer's scratch branch, run on a laptop with synthetic data. No CI, no image, and nobody's real diary ever runs it.
+- `edge` is for testing in production, by testers. It runs CI and is built into the `:edge` image, which testers' real installs follow. Want to be one? See [Channels](docs/guide/operating.md#channels-stable-and-edge-for-testers).
+- `main` is `:stable`, what everyone gets by default. The maintainer promotes it from `edge` and nothing is committed to it directly. Bug fixes do not go straight into it: they travel `dev` → `edge` and ship in the next release. Only a security fix is released ahead of that rhythm.
 
 **Open your pull request against `edge`.** Keep it to one logical change, with a message that says what changed and why. Do not add a merge commit; rebase onto `edge` if it has moved.
 

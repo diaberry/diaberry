@@ -67,16 +67,20 @@ to a commit from the branch above it, by fast-forward. Nothing is merged
 with a merge commit and nothing is cherry-picked, so each branch is always
 an ancestor of the one above and they cannot drift.
 
-`dev` is scratch: commit and break things freely. No CI runs on it and no
-image is built from it; nothing outside your laptop sees it. Run
-`bin/rails test` before you move on, because the next lane is the first
+`dev` is for testing outside production: commit and break things freely, on
+your laptop, against synthetic data. No CI runs on it and no image is built
+from it; nothing outside your laptop sees it, and no real diary ever runs it.
+Run `bin/rails test` before you move on, because the next lane is the first
 place the whole suite runs.
 
-`edge` is the tested workshop. Every CI-green push auto-builds the official
-image for amd64 and arm64 and pushes it to `ghcr.io/diaberry/diaberry:edge`,
-so the `:edge` image mirrors the `edge` branch, which is the channel the maintainer's
-own install follows, so experiments hurt their author first. It moves when
-`dev` is ready:
+`edge` is for testing in production, by testers. Every CI-green push
+auto-builds the official image for amd64 and arm64 and pushes it to
+`ghcr.io/diaberry/diaberry:edge`, so the `:edge` image mirrors the `edge`
+branch. The maintainer's own install follows it, and so does anyone who has
+chosen to become a tester (see
+[Channels](operating.md#channels-stable-and-edge-for-testers) for what they
+are told), so experiments hurt their author first and a few willing people
+next, never everyone. It moves when `dev` is ready:
 
 ```sh
 git checkout edge && git merge --ff-only dev && git push
@@ -85,11 +89,21 @@ git checkout edge && git merge --ff-only dev && git push
 If `edge` got a commit of its own meanwhile, rebase first
 (`git checkout dev && git rebase edge`) and then merge as above.
 
-`main` is the shipped truth. Nothing is committed to it directly: the
-Promote workflow moves it forward to the tested edge commit, whole, so a
-visitor reading main reads exactly the code `:stable` users run. A feature
-that is not ready stays on `dev` or in an unmerged PR to `edge`; that is
-the only holding-back mechanism.
+`main` is the shipped truth, and `:stable` is what everyone gets by default.
+Nothing is committed to it directly: the Promote workflow moves it forward to
+the tested edge commit, whole, so a visitor reading main reads exactly the
+code `:stable` users run. A feature that is not ready stays on `dev` or in an
+unmerged PR to `edge`; that is the only holding-back mechanism.
+
+**Stable does not take fixes one at a time.** A bug fix is made on `dev`,
+proves itself on `edge`, and ships in the next release with everything else
+that proved itself. The one thing released ahead of that rhythm is a security
+fix, and it travels the same road, only sooner: there is no hotfix branch and
+no cherry-pick onto `main`, because that would break the one rule above.
+Since Promote ships the whole of edge HEAD, a security release carries
+whatever else is on `edge` at that moment. So keep unfinished work on `dev`
+and off `edge`, always, and a security fix is ready to go the day it is
+written.
 
 To ship:
 

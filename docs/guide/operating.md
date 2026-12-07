@@ -84,13 +84,46 @@ diaberry-update --seal        # is what is running carrying the project's signat
 diaberry-update --channel     # stable (the default) or edge
 ```
 
-`stable` means releases judged safe to apply unattended; `edge` is every
-green commit, the maintainer's own channel (see [Releasing](maintainers.md#releasing)). Migrations
-run on boot. There is no update button in the app, on purpose.
+Migrations run on boot. There is no update button in the app, on purpose.
+
+### Channels: stable, and edge for testers
+
+**Stable is what you get, and what almost everyone should keep.** It is the
+default, and it changes only when the maintainer ships a numbered release: a
+version that has already run on edge (the maintainer's own diary follows it) and
+is safe to apply unattended. Bug fixes do not arrive in it one at a time. They
+wait for the next release. The one thing that may come ahead of the usual
+rhythm is a security fix.
+
+**Edge is for testers.** It is the next release before it is a release: every
+commit that passed the project's checks, running on real diaries, which is the
+only place a mistake in a new version shows before everyone else has it. Expect
+it to change often and to be wrong sometimes. Do not follow edge with a diary
+you would be upset to see misbehave for a day.
+
+To become a tester:
+
+1. Make sure the nightly backups are on (`diaberry-backup`), and that you have
+   saved the recovery key. This is the one rule.
+2. Install with `--channel=edge`
+   (`curl -fsSL https://raw.githubusercontent.com/diaberry/diaberry/main/script/install | sudo bash -s -- --channel=edge`),
+   or, on an install you already have, run `diaberry-update --channel edge`.
+   Profile → About then reads "Edge version".
+3. Use it as you normally would, and when something looks wrong, say so: the
+   [issue tracker](https://github.com/diaberry/diaberry/issues) is the place.
+   Say the version Profile → About shows and what you were doing, and leave out
+   anything that is in your diary.
+
+`diaberry-update --channel stable` takes you back. It swaps the program, not
+your data: anything a newer edge version changed in your diary stays changed,
+so keep the backups on while you test.
 
 Switching channel happens in two steps. `diaberry-update --channel edge` changes
 the setting and the channel Profile → About shows at once; the app itself moves
 to the other image on the next update run, tonight's or `diaberry-update` now.
+
+The branches those channels are built from, and how a change travels from the
+maintainer's laptop to stable, are in the [maintainer's guide](maintainers.md#releasing).
 
 ### Sealed releases
 

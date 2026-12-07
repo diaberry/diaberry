@@ -124,6 +124,11 @@ Do the setup on a computer, because the wizard is made for a keyboard. Diaberry
 has no passwords, only passkeys, so **register a second one** afterwards (Profile →
 My passkeys → Add a passkey) and losing a device will not lock you out.
 
+You get the **stable** version, which only changes when a release has proven itself.
+Willing to try new versions early, and report what breaks? The
+[edge channel](docs/guide/operating.md#channels-stable-and-edge-for-testers) is for
+testers, and says how to join.
+
 Setting up, signing in, sharing, backups, updating and other ways to install are in
 the [handbook](https://diaberry.org/handbook).
 
