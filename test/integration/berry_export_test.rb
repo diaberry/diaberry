@@ -310,10 +310,11 @@ class BerryExportTest < ActionDispatch::IntegrationTest
     assert_equal Berry::Password.message(:too_plain), card["data-lock-plain-value"]
   end
 
-  test "the CSV files say that they are not locked, in one line between the two" do
+  test "one line between the buttons and the card says that only the full backups are encrypted" do
     get profile_path
 
-    assert_select "#export .meta", text: "The CSV files are not locked.", count: 1
+    assert_select "#export .meta", text: "Only full backups are encrypted.", count: 1
+    assert_select "#export .lock > .meta", text: "Only full backups are encrypted.", count: 1
   end
 
   test "the delete dialog offers the same locked backup, with a card of its own" do

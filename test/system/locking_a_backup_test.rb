@@ -54,6 +54,7 @@ class LockingABackupTest < ApplicationSystemTestCase
     with_virtual_authenticator do
       visit profile_path
       assert_no_selector "#lock-export", visible: :visible
+      assert_text "Only full backups are encrypted."
 
       open_the_card
 
@@ -68,9 +69,14 @@ class LockingABackupTest < ApplicationSystemTestCase
         assert_button "Cancel"
       end
 
-      # The spreadsheets have their own button, and a line that they are not locked.
-      assert_text "The CSV files are not locked."
+      # The line under the buttons goes while the card is open, and the card says
+      # what it is about; it comes back with the card shut.
+      assert_no_text "Only full backups are encrypted."
       assert_equal 0, backups_served
+
+      click_on "Cancel"
+      assert_no_selector "#lock-export", visible: :visible
+      assert_text "Only full backups are encrypted."
     end
   end
 

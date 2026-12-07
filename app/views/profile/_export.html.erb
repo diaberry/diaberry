@@ -36,6 +36,6 @@
   <%= render "profile/backup_download", scope: "export", path: berry_export_path(span: export_span),
         beside: render("profile/download", label: "CSV files", path: csv_export_path(span: export_span)),
         note: safe_join([ (tag.span(flash[:export_error], class: "field-error", role: "alert") if flash[:export_error].present?),
-                          tag.span(t("berry.lock.not_locked"), class: "meta") ]) %>
+                          tag.span(t("berry.lock.only_full"), class: "meta") ]) %>
 </div>
 <% end %>

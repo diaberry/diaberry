@@ -3334,6 +3334,9 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
    is chosen, and comes back with Cancel or the download. */
 .dialog .lock__card{background:none;padding:0;max-width:none}
 .dialog .lock__field{background:var(--tint-cool)}
+/* On the profile the one line under the buttons ("Only full backups are
+   encrypted.") goes while the card is open: the card is about the same thing. */
+.lock:has(.lock__card:not([hidden])) > .meta,
 .dialog__body:has(.lock__card:not([hidden])) > :not(.lock-offer),
 .lock-offer:has(.lock__card:not([hidden])) > .meta,
 .lock-offer:has(.lock__card:not([hidden])) .lock__ask{display:none}
