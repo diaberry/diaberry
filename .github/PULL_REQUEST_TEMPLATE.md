@@ -5,6 +5,7 @@
 ## Before it is merged
 
 - [ ] It is opened against `edge`, with no merge commit.
+- [ ] Every commit is signed off (`git commit -s`): that is how you say you may send it in under the project's license (CONTRIBUTING.md, "Licensing of contributions").
 - [ ] `bin/rails test`, `bin/rails test:system`, `bin/rubocop` and `bin/brakeman --no-pager` pass.
 - [ ] `SPEC.md` is updated where behaviour changed (its section numbers are never renumbered).
 - [ ] If a person running Diaberry would notice it, there is a line under `## Unreleased` in `CHANGELOG.md`.

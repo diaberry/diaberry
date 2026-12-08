@@ -1,0 +1,51 @@
+# For the two places Diaberry meets a loop app (SPEC §5.10, §5.11): the loop app sending
+# its readings, treatments and status to Diaberry, and follower apps reading them back.
+# No `labels:` on purpose, as in the bug form: a label that does not exist in the
+# repository can make GitHub refuse the whole form.
+name: Trio, Loop or AAPS feedback
+description: How Diaberry works with your loop app or a follower app.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is for how Diaberry and your loop app get along**: an upload that does not arrive, a number that looks wrong, a follower app that shows something odd. Diaberry is kept by one person and cannot test every phone, app version and setup, so what you saw is the most useful thing you can give.
+
+        Issues are public. **Never paste your API secret or a token, your server's address, readings, or screenshots of your data.** Say what you saw in words instead.
+  - type: dropdown
+    id: app
+    attributes:
+      label: Which app?
+      options:
+        - Trio
+        - Loop
+        - AndroidAPS
+        - A follower app that reads from Diaberry
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: Its version, and your phone's system version
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How is Diaberry connected?
+      options:
+        - Your loop app sends to Diaberry (Default mode)
+        - Diaberry reads from your own Nightscout (Sidecar mode)
+        - I am not sure
+  - type: input
+    id: version
+    attributes:
+      label: Diaberry version
+  - type: textarea
+    id: happened
+    attributes:
+      label: What did you see?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?

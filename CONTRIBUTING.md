@@ -10,7 +10,7 @@ Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT
 
 ## Reporting a problem
 
-Found a bug? In the app, **Profile → About → Report a problem** opens the bug form with the version already filled in; on GitHub, choose *New issue* and then *Report a problem*. The form is for bugs. How-to questions are what the [handbook](https://diaberry.org/handbook) is for, and nobody is on call: Diaberry is maintained by one person, and issues are read on a best-effort basis.
+Found a bug? In the app, **Profile → About → Report a problem** opens the bug form with the version already filled in; on GitHub, choose *New issue* and then *Report a problem*. The form is for bugs. There are two more: *Suggest a change* for something missing, and *Trio, Loop or AAPS feedback* for where Diaberry and a loop app do not agree. How-to questions are what the [handbook](https://diaberry.org/handbook) is for, and nobody is on call: Diaberry is maintained by one person, and issues are read on a best-effort basis. [SUPPORT.md](SUPPORT.md) says where each kind of question belongs.
 
 Issues are public. Never paste readings, screenshots of your data, or your server's address into one. A security problem stays private; see [SECURITY.md](SECURITY.md).
 
@@ -68,3 +68,5 @@ If your change is something a person running Diaberry would notice, add a line f
 ## Licensing of contributions
 
 Diaberry is free software under the [GNU Affero General Public License, version 3 or any later version](LICENSE). By submitting a contribution you agree that it is licensed under the same terms. You keep the copyright in it, and nothing more is asked of you: there is no contributor license agreement and no copyright assignment.
+
+**Sign off your commits.** In place of an agreement, the project uses the [Developer Certificate of Origin](https://developercertificate.org/): a short statement that you wrote the change, or have the right to send it in under the project's license. You make it by signing off each commit. `git commit -s` adds a line, `Signed-off-by: Your Name <you@example.com>`, with the name and email you commit under; it does not have to be your legal name. If you forgot, `git rebase --signoff edge` adds it to every commit on your branch. A pull request with unsigned commits is asked to add the sign-off before it is merged.
