@@ -4,6 +4,9 @@ Updates install themselves, so a version number never means "you have something 
 
 ## Unreleased
 
+### Changed
+- **An image the project did not sign is now refused.** Every image the project publishes is signed with its own key. The installer and the updater check that signature before they run anything new, and stop if it is missing or does not match. Your running Diaberry is left alone. If one machine cannot reach the signature, you can turn the refusal off for it by putting `DIABERRY_REQUIRE_SEAL=0` in its `install.conf`. The signature is a classical one, not post-quantum.
+
 ## 3.6.1 - 2026-12-07
 
 ### Changed

@@ -280,49 +280,25 @@ it, reads the signature back with `script/cosign.pub`, and only then moves
 `:edge`. A key that does not match its public half fails there, in the Docker
 workflow, in plain words, and `:edge` stays where it was.
 
-#### The first two releases (read this before the first Promote)
+#### Changing the signing later
+
+The signing is live: every image is signed, and the installers refuse one that
+is not (`SEAL_REQUIRED_DEFAULT=1` at the top of the seal section in
+`script/update` and `script/install`; a test pins it and checks that the two
+agree). What follows is for the next time a key or a workflow has to change.
 
 The Docker workflow runs from `main`, not from the branch you pushed (see the
-quirk under *Releasing*), and so does Promote when it is run from `main`. So
-the signing steps only start working once a Promote has put them on `main`.
-That gives a fixed order, and it is why signing cannot be switched on in one
-step without risking every install:
+quirk under *Releasing*), and so does Promote when it is run from `main`. So a
+change to the signing steps only takes effect once a Promote has put it on
+`main`: try it on a throwaway tag first, and watch its first run. Promote
+verifies `:edge` before it tags or moves anything, and refuses an image that is
+not sealed.
 
-1. **Release one (say 3.6.0) is the last unsigned release.** Do the four steps
-   above, bump `VERSION`, take it through `edge` as usual (CI builds `:edge`
-   with the *old* workflow: it is unsigned), and run **Promote from `main`,
-   the default** (do *not* pick `edge` in the branch box: that would use the
-   new Promote, which correctly refuses an unsigned `:edge`). This puts the new
-   workflows, the new host scripts and the key on `main`. Hosts update to it as
-   usual. Its scripts check the signature and *only report what they find* (the
-   line `SEAL_REQUIRED_DEFAULT=0` at the top of the seal section in
-   `script/update` and `script/install`), so no install refuses an image that was
-   never signed.
-2. **Prove it once, before refusing anything.** Push any small commit to `edge`.
-   The new Docker workflow now runs: watch it go green, then on your own
-   (edge-channel) machine run `diaberry-update` and then
-   `diaberry-update --seal`. It must say *Sealed: the Diaberry running here
-   carries the project's signature.* If you want to see a refusal, put
-   `DIABERRY_REQUIRE_SEAL=1` in `/etc/diaberry/install.conf` (a Mac:
-   `~/.config/diaberry/install.conf`) and update again; take the line out when
-   you are done.
-3. **Release two is the first sealed release, and the one that turns refusal
-   on.** In the same commit as its `VERSION` bump, change `SEAL_REQUIRED_DEFAULT=0`
-   to `1` in **both** `script/update` and `script/install` (a test checks they
-   agree), and take the "From the first sealed release on" and "Until then the check
-   only reports" clauses out of the README's *Security, in short* and out of the
-   *Sealed releases* paragraph of `docs/guide/security.md`, and the "for now this
-   is only a note" bullet out of `docs/guide/operating.md` (*Sealed releases*). Take it through
-   `edge`, and run Promote from `main`: it now verifies `:edge` first and refuses
-   to promote anything that is not sealed. Installs that updated to release one
-   check release two with the checking updater, pass it, and from then on refuse
-   anything unsigned.
-
-The shortcut, if you would rather do one release: make `edge` the default
-branch for the length of one Promote (the same one-time trick as under
-*Releasing*), so the new workflows apply at once, and ship with the flag already
-at `1`. It is shorter and it skips step 2's proof that signing works end to
-end, which is why it is not the recommended order.
+To see what a machine is running, `diaberry-update --seal` says whether it
+carries the project's signature and changes nothing. `DIABERRY_REQUIRE_SEAL=0`
+in `/etc/diaberry/install.conf` (a Mac: `~/.config/diaberry/install.conf`) makes
+that machine only report instead of refusing; take the line out when you are
+done.
 
 #### What to expect from then on
 
@@ -357,8 +333,9 @@ same, tell users plainly, and delete the old secret from GitHub.
 bundle format and a registry that does not accept it gives an error at the
 sign step. The fallback cosign documents is `--new-bundle-format=false` on that
 one `cosign sign` call, and on the `verify` calls too if the read-back then
-fails. Nothing else changes. Whether any of that is needed has not been seen on
-ghcr.io: no signed build has been made yet, and the first one is the test.
+fails. Nothing else changes. It was not needed: the first signed build went
+through ghcr.io with cosign's default format and read back with
+`script/cosign.pub`.
 
 **What it does not do.** A signature says "the project's CI built and signed
 this", not "this has no bugs", and the key sits in GitHub's secrets, so someone

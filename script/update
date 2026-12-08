@@ -134,12 +134,12 @@ retag_status() { # channel
 # and in both workflows, and a test fails if they drift apart.
 COSIGN_IMAGE="ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769"
 
-# Whether a missing or wrong seal stops an update. It is 0 until the first
-# sealed release exists, so that no install starts refusing the unsigned images
-# it is already running; the first sealed release flips it to 1 in this script
-# and in script/install (docs/guide/maintainers.md, "Sealing releases").
-# DIABERRY_REQUIRE_SEAL=1 in install.conf turns it on early for one machine.
-SEAL_REQUIRED_DEFAULT=0
+# Whether a missing or wrong seal stops an update. 1: every image the project
+# publishes is signed, so one that is not is refused and the running Diaberry is
+# left alone (here and in script/install; docs/guide/maintainers.md, "Sealing
+# releases"). DIABERRY_REQUIRE_SEAL=0 in install.conf turns the refusal off for
+# one machine: the check then only reports.
+SEAL_REQUIRED_DEFAULT=1
 
 seal_required() { [ "${DIABERRY_REQUIRE_SEAL:-$SEAL_REQUIRED_DEFAULT}" = 1 ]; }
 
@@ -232,7 +232,7 @@ seal_gate() { # ref
   fi
   if ! seal_required; then
     echo "Note: the new Diaberry has no valid signature from the project ($SEAL_WHY)."
-    echo "Signing is new, so for now this is only a note and the update goes ahead."
+    echo "DIABERRY_REQUIRE_SEAL=0 is set here, so this is only a note and the update goes ahead."
     return 0
   fi
   if [ "$seal_gate_rc" -eq 1 ]; then

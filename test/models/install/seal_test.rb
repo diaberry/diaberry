@@ -130,17 +130,24 @@ class Install::SealTest < ActiveSupport::TestCase
     end
   end
 
-  test "while sealing is not required the same failure is a note, and the install goes ahead" do
-    run_verify(checkout_key: KEY, digests: "#{REPO_DIGEST}\n", cosign_rc: 10, cosign_out: "Error: no signatures found") do |out, status, _, _|
+  test "DIABERRY_REQUIRE_SEAL=0 makes the same failure a note, and the install goes ahead" do
+    run_verify(checkout_key: KEY, digests: "#{REPO_DIGEST}\n", required: false, cosign_rc: 10, cosign_out: "Error: no signatures found") do |out, status, _, _|
       assert status.success?, out
       assert_includes out, "No valid signature from the project (Error: no signatures found)."
-      assert_includes out, "for now this is only a note"
+      assert_includes out, "DIABERRY_REQUIRE_SEAL=0 is set, so this is only a note"
       assert_not_includes out, "Not installing"
     end
   end
 
-  test "the shipped default is the one that does not refuse yet" do
-    assert_equal "SEAL_REQUIRED_DEFAULT=0", CONSTANTS[1]
+  test "the shipped default refuses what is not sealed" do
+    assert_equal "SEAL_REQUIRED_DEFAULT=1", CONSTANTS[1]
+  end
+
+  test "with nothing said about it, an image with no valid signature is refused" do
+    run_verify(checkout_key: KEY, digests: "#{REPO_DIGEST}\n", cosign_rc: 10, cosign_out: "Error: no signatures found") do |out, status, _, _|
+      assert_equal 1, status.exitstatus
+      assert_includes out, "Not installing: this Diaberry is not signed by the project"
+    end
   end
 
   test "--allow-unsigned looks nothing up, anywhere, and says so" do
@@ -194,7 +201,9 @@ class Install::SealTest < ActiveSupport::TestCase
     # Runs verify_seal with a fake docker and curl. `checkout_key` puts a key
     # next to the harness, which is what a run from a checkout looks like to
     # `BASH_SOURCE`; `raw_key` is what the repository's raw copy would answer.
-    def run_verify(checkout_key:, digests:, raw_key: nil, required: false, allow_unsigned: false, cosign_rc: 0, cosign_out: "")
+    # `required`: true sets DIABERRY_REQUIRE_SEAL=1, false sets 0 (the opt-out),
+    # and leaving it out says nothing, so the shipped default applies.
+    def run_verify(checkout_key:, digests:, raw_key: nil, required: nil, allow_unsigned: false, cosign_rc: 0, cosign_out: "")
       Dir.mktmpdir("diaberry-seal") do |dir|
         bin = File.join(dir, "bin")
         conf_dir = File.join(dir, "conf")
@@ -220,7 +229,7 @@ class Install::SealTest < ActiveSupport::TestCase
         env = { "PATH" => "#{bin}:#{ENV['PATH']}", "FAKE_DOCKER_LOG" => log, "FAKE_REPO_DIGESTS" => digests,
                 "FAKE_COSIGN_RC" => cosign_rc.to_s, "FAKE_COSIGN_OUT" => cosign_out, "FAKE_RAW_KEY" => raw_key.to_s,
                 "TEST_ALLOW_UNSIGNED" => allow_unsigned.to_s, "HOME" => dir, "DOCKER_CONFIG" => File.join(dir, "none") }
-        env["DIABERRY_REQUIRE_SEAL"] = "1" if required
+        env["DIABERRY_REQUIRE_SEAL"] = required ? "1" : "0" unless required.nil?
         out, status = Open3.capture2e(env, "bash", harness)
 
         yield out, status, File.read(log).split(/\n(?=(?:curl|inspect|run|rm|volume|cp|exec) )/), conf_dir

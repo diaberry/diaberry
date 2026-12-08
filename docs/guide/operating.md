@@ -141,10 +141,12 @@ What you may see, and what to do:
 
 - **"Signature checked: this is the project's own build."** All as it should
   be. Nothing to do.
-- **"Note: the new Diaberry has no valid signature from the project … for now
-  this is only a note and the update goes ahead."** Signing was only just
-  introduced, and until the first signed release the check reports and does not
-  refuse. Nothing to do. Once it refuses, this line is replaced by the next two.
+- **"Note: the new Diaberry has no valid signature from the project …
+  DIABERRY_REQUIRE_SEAL=0 is set here, so this is only a note and the update
+  goes ahead."** Someone put `DIABERRY_REQUIRE_SEAL=0` in this machine's
+  `install.conf`, which turns the refusal off for this machine: the check
+  reports and does not stop anything. Take the line out to have it refuse
+  again.
 - **"Not updating: the new Diaberry is not signed by the project, so I can't
   tell it is the real one."** The image the registry gave the machine has no
   signature from the project's key. You lose nothing: the current version keeps

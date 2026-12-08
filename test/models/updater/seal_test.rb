@@ -153,32 +153,32 @@ class Updater::SealTest < ActiveSupport::TestCase
     end
   end
 
-  # What keeps every install that is updated by this change from refusing the
-  # unsigned images it is already running: until the first sealed release exists
-  # the answer is a note, and the update goes ahead.
-  test "while sealing is not yet required the same failure is a note and the update goes ahead" do
+  # The way out for one machine: DIABERRY_REQUIRE_SEAL=0 in install.conf makes
+  # the same failure a note, and the update goes ahead.
+  test "DIABERRY_REQUIRE_SEAL=0 makes the same failure a note and the update goes ahead" do
     with_install(key: KEY, required: false) do |env|
       out, ok = update(env, "FAKE_REPO_DIGESTS" => "#{REPO_DIGEST}\n", "FAKE_COSIGN_RC" => "10",
                             "FAKE_COSIGN_OUT" => "Error: no signatures found")
 
       assert ok, out
       assert_includes out, "Note: the new Diaberry has no valid signature from the project (Error: no signatures found)."
-      assert_includes out, "for now this is only a note"
+      assert_includes out, "DIABERRY_REQUIRE_SEAL=0 is set here, so this is only a note"
       assert_includes out, "Updated to Diaberry 4.0.0 and healthy."
       assert_equal "updated_from", JSON.parse(File.read(env[:status_path]))["result"]
     end
   end
 
-  test "the shipped default is the one that does not refuse yet" do
-    assert_match(/^SEAL_REQUIRED_DEFAULT=0$/, File.read(SCRIPT), "flip this in the first sealed release, in both scripts, and not before")
+  test "the shipped default refuses what is not sealed" do
+    assert_match(/^SEAL_REQUIRED_DEFAULT=1$/, File.read(SCRIPT), "1 in both scripts: every image is signed, so an unsigned one is refused; 0 would only report")
   end
 
-  test "DIABERRY_REQUIRE_SEAL=1 in install.conf turns it on for one machine early" do
-    with_install(key: KEY, conf: %(DIABERRY_REQUIRE_SEAL="1")) do |env|
-      out, ok = update(env, "FAKE_REPO_DIGESTS" => "#{REPO_DIGEST}\n", "FAKE_COSIGN_RC" => "12")
+  test "an install.conf that says nothing about it refuses an unsigned image and touches nothing" do
+    with_install(key: KEY) do |env|
+      out, ok = update(env, "FAKE_REPO_DIGESTS" => "#{REPO_DIGEST}\n", "FAKE_COSIGN_RC" => "10",
+                            "FAKE_COSIGN_OUT" => "Error: no signatures found")
 
       assert_not ok
-      assert_includes out, "Not updating"
+      assert_includes out, "Not updating: the new Diaberry is not signed by the project"
       assert_untouched env
     end
   end
@@ -257,7 +257,7 @@ class Updater::SealTest < ActiveSupport::TestCase
 
   # The one way an image could hand a machine a key of its own.
   test "an update that was not checked never changes the key" do
-    with_install(key: KEY, container_key: OTHER_KEY) do |env|
+    with_install(key: KEY, container_key: OTHER_KEY, required: false) do |env|
       out, ok = update(env, "FAKE_REPO_DIGESTS" => "#{REPO_DIGEST}\n", "FAKE_COSIGN_RC" => "10")
 
       assert ok, out

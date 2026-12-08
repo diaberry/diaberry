@@ -152,10 +152,11 @@ unlock your phone, so there is no password to steal or reuse.
 - **Backups are encrypted.** Nightly, with post-quantum encryption, and no backup
   can be opened without your recovery key. Copy them off the server and a lost
   server does not mean a lost diary.
-- **Releases are sealed.** From the first sealed release on, every image is signed
-  in the project's build, and your machine checks the signature before it runs
-  anything new: an update that is not the project's own is refused and your running
-  Diaberry is left alone. Until then the check only reports.
+- **Releases are sealed.** Every image is signed in the project's build, and your
+  machine checks the signature before it runs anything new: an update that is not
+  the project's own is refused and your running Diaberry is left alone. (An image
+  you build yourself says so with `--allow-unsigned`. The signature is a classical
+  one, not post-quantum.)
 
 **The honest limit.** Diaberry is encrypted against a stolen disk and against
 leaked backups. It is **not** encrypted against your hosting provider or anyone
