@@ -53,6 +53,14 @@ The full list is in [AGENTS.md](AGENTS.md), which is written for AI coding agent
 
 If you work with an AI coding agent, point it at [AGENTS.md](AGENTS.md) before it touches anything: that file is where the project's working rules live in the form agents read.
 
+## Who decides
+
+Diaberry is kept by one person, [@miamolvik](https://github.com/miamolvik), who decides what is merged and what is released. A change that breaks the rules in [AGENTS.md](AGENTS.md) or [SPEC.md](SPEC.md) is not merged, however useful it is. Only the maintainer approves a release.
+
+You can take on more over time. Someone who sends careful, useful changes for several months may be invited to help sort issues, and later to review and merge pull requests. What counts is the quality and thoughtfulness of what you send, not how much you send or how often you comment. It makes no difference whether you wrote a change by hand or with an AI coding agent: either way it is yours, and you answer for it. Approving releases is not part of this: that stays with the maintainer.
+
+Diaberry is free software under the AGPL, so you can always fork it and carry on your own way.
+
 ## Branches and pull requests
 
 Three branches, one rule: a branch only moves forward to a commit from the branch above it, by fast-forward.
