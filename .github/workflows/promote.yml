@@ -26,15 +26,21 @@ permissions:
 jobs:
   promote:
     runs-on: ubuntu-latest
+    # The job waits here until the maintainer approves it in the browser
+    # (Settings → Environments → release has the one required reviewer). A
+    # stolen token or a stray dispatch cannot put anything on :stable on its
+    # own. Create the environment before renaming this line: a name GitHub
+    # does not know is made on the spot, with no protection at all.
+    environment: release
     env:
       IMAGE: ghcr.io/${{ github.repository }}
       # The signature checker, pinned by digest: the same line as in
       # script/install, script/update and docker.yml, and a test keeps them equal.
       COSIGN_IMAGE: ghcr.io/sigstore/cosign/cosign:v3.1.6@sha256:7d08ec40d6f6fd9ced81a498c367ee6d4dd90d73218f58a791f78661bdbef769
     steps:
-      # While main has no ruleset, the default token pushes the fast-forward
-      # just fine.
-      # The day main gets a real ruleset, set the PROMOTE_TOKEN secret — a
+      # main's ruleset forbids force-pushes and deletion, and the default token
+      # pushes the fast-forward past that just fine.
+      # The day main gets a ruleset that limits who may push, set the PROMOTE_TOKEN secret — a
       # fine-grained PAT of the repo owner (Contents: read/write, this repo
       # only) — and it is used instead, because a personal account cannot
       # put GitHub's own Actions app on a bypass list (README, "Releasing").

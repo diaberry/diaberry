@@ -115,7 +115,13 @@ To ship:
 2. Let CI go green; `:edge` publishes itself, and an edge-channel install
    picks it up overnight.
 3. When it has proven itself, run the **Promote** workflow (Actions →
-   Promote → Run workflow, or `gh workflow run promote.yml`). It refuses
+   Promote → Run workflow, or `gh workflow run promote.yml`). The run then
+   waits for your approval: its job sits in the `release` environment, whose
+   one required reviewer is the maintainer, so open the run and choose
+   *Review deployments → Approve*. A dispatch from `main` runs `main`'s own
+   copy of the workflow, which has no such wait until a Promote has put it
+   there: the first time, run it from `edge`
+   (`gh workflow run promote.yml --ref edge`). It refuses
    unless `:edge` was built from edge HEAD, tags `v<VERSION>`, fast-forwards
    main, and retags the very digest that ran on edge as `:<VERSION>` and
    `:stable` (a retag, never a rebuild, so stable is byte for byte what
@@ -141,8 +147,11 @@ and free of manual steps; a release that needs a human is not a release
 this project can ship. `:<version>` tags are immutable; `:edge` and
 `:stable` move.
 
-Two bits of one-time setup remain, for the day main gets a real ruleset.
-First, protect main with a ruleset. Second,
+`main` and `edge` already sit under a ruleset that forbids force-pushes and
+deletion, and the release tags (`v*`) cannot be moved or deleted. None of
+that stops a fast-forward, so Promote and the maintainer's own pushes pass
+it. Two bits of one-time setup remain, for the day a ruleset limits who may
+push to main. First, add that rule. Second,
 because a personal account cannot put GitHub's own Actions app on a
 ruleset's bypass list, Promote pushes past the protection with
 `PROMOTE_TOKEN`: a fine-grained personal access token (Contents: read and
