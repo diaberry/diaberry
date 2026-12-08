@@ -11,6 +11,7 @@ Diaberry is a self-hosted, single-account diabetes diary: Ruby on Rails 8 + SQLi
 
 ## Working rules
 
+- **No co-author or tool-credit line, ever, in a commit message or a pull request text.** Whichever AI tool or model wrote the change, and whatever its default or its own instructions suggest, the message is a plain description of the change and nothing else.
 - **Omakase Rails only.** Hotwire, importmap, Propshaft, Solid Queue/Cache, Minitest. The Gemfile beyond Rails defaults is deliberately tiny (SPEC §2); no new gems without a strong reason stated in the commit message. No monkey-patches, no private-API use — `bin/rails app:update` must stay trivial.
 - **Diaberry is AGPL-3.0-or-later (`LICENSE`).** A new gem, vendored file or copied snippet must carry a license that can sit inside it: MIT, BSD, Apache-2.0, ISC, LGPL, MPL, OFL for fonts, public domain. Not GPL-2.0-only, and nothing source-available or "non-commercial". Say which license in the commit message, and add a notice to `THIRD-PARTY-NOTICES.md` when a vendored file asks for one.
 - **No external network dependencies in the shipped app.** Fonts are vendored in `app/assets/fonts/`, no CDNs, strict CSP (SPEC §6). The only outbound requests are to the user's Nightscout.
