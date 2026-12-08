@@ -5,6 +5,8 @@ detail, for when you need it.
 
 | Page | What is in it |
 |---|---|
+| [Install on a server or a Mac](install.md) | The main way to install, for any Linux server or Mac with 2 GB or more: a rented server, a Mac mini, a home server. What to check first, how you will reach it, and an example of each. |
+| [Small machines and Raspberry Pi](small-machines.md) | Machines with 1 to 2 GB of memory: which Raspberry Pis work, the 64-bit system, storage, and the lighter layout the installer offers. |
 | [What Diaberry shows you, in detail](features.md) | Every screen, the careful version: what Patterns and experiments say and do not say, your loop's own numbers, and the Therapy sheet. |
 | [Setting up and signing in](signing-in.md) | The first-run wizard, passkeys, a second passkey, and getting back in when every passkey is gone. |
 | [Where the data comes from](data-sources.md) | Default and Sidecar in full: switching between them, what turning Nightscout off turns off, and how Sidecar polls. |

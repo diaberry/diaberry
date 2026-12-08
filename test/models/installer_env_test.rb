@@ -29,6 +29,7 @@ class InstallerEnvTest < ActiveSupport::TestCase
     RUN_ARGS="-p 127.0.0.1:3000:80"
     ERRLOG=/dev/null
     ALLOW_UNSIGNED="${TEST_ALLOW_UNSIGNED:-false}"
+    LIGHT_MODE="${TEST_LIGHT_MODE:-}"
     image_ref() { echo "$IMAGE:latest"; }
   SH
 
@@ -116,6 +117,26 @@ class InstallerEnvTest < ActiveSupport::TestCase
     end
   end
 
+  # The installer now asks a small machine (SPEC §13.1, ask_light_mode) and
+  # hands the answer over as LIGHT_MODE=1; this is what write_env does with it.
+  test "the lighter mode, when chosen, is written as one plain line and nothing else moves" do
+    run_write_env(before: nil, light_mode: true) do |after|
+      assert_equal PLAIN.lines.drop(1) + [ "DIABERRY_LOW_MEMORY=1\n" ], after.lines.drop(1)
+    end
+  end
+
+  test "a line already in the file wins over the answer, in either direction" do
+    run_write_env(before: "#{PLAIN}DIABERRY_LOW_MEMORY=0\n", light_mode: true) do |after|
+      assert_equal "#{PLAIN}DIABERRY_LOW_MEMORY=0\n", after
+    end
+  end
+
+  test "choosing it, then running again, does not stack the line up" do
+    run_write_env(before: nil, light_mode: true, times: 3) do |after|
+      assert_equal 1, after.scan(/^DIABERRY_LOW_MEMORY=/).size
+    end
+  end
+
   test "the file stays readable by its owner only" do
     run_write_env(before: PLAIN) do |_after, path|
       assert_equal "600", format("%o", File.stat(path).mode & 0o777)
@@ -126,7 +147,7 @@ class InstallerEnvTest < ActiveSupport::TestCase
 
   # Runs write_env `times` times over a scratch env file holding `before`, and
   # yields what it holds afterwards (and where it is).
-  def run_write_env(before:, mode: "local", times: 1, allow_unsigned: false)
+  def run_write_env(before:, mode: "local", times: 1, allow_unsigned: false, light_mode: false)
     Dir.mktmpdir("diaberry-install") do |dir|
       path = File.join(dir, "env")
       File.write(path, before) if before
@@ -138,7 +159,8 @@ class InstallerEnvTest < ActiveSupport::TestCase
         #{FUNCTION}
         #{"write_env\n" * times}
       SH
-      out, status = Open3.capture2e({ "TEST_MODE" => mode, "TEST_ALLOW_UNSIGNED" => allow_unsigned.to_s }, "bash", "-c", script)
+      env = { "TEST_MODE" => mode, "TEST_ALLOW_UNSIGNED" => allow_unsigned.to_s, "TEST_LIGHT_MODE" => (light_mode ? "1" : "") }
+      out, status = Open3.capture2e(env, "bash", "-c", script)
 
       assert status.success?, out
       yield File.read(path), path

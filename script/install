@@ -182,6 +182,11 @@ fi
 # about 925 MB, a 1 GB VPS about 970), so the line is drawn under both.
 MIN_MEMORY_MB=900
 
+# Below this, the install offers the one-process layout (SPEC §12, §13.1). The
+# same reasoning as above: a "2 GB" machine shows somewhat under 2,000 MB.
+LIGHT_MODE_BELOW_MB=1800
+LIGHT_MODE=""
+
 # Megabytes of RAM in this machine; nothing at all if it won't say, in which
 # case there is nothing to warn about.
 machine_memory_mb() {
@@ -190,6 +195,43 @@ machine_memory_mb() {
   else
     awk '/^MemTotal:/ { printf "%d", $2 / 1024 }' /proc/meminfo 2>/dev/null
   fi
+}
+
+# The official image is published for amd64 and arm64 only (SPEC §13.4). Says
+# what this machine is when it is neither (a 32-bit Raspberry Pi is armv7l),
+# and nothing when it is one of them.
+unsupported_system() {
+  case "$ARCH" in
+    x86_64|amd64|aarch64|arm64) ;;
+    *) echo "$ARCH" ;;
+  esac
+}
+
+# $1: what was found. Without this the pull ends in Docker's "no matching
+# manifest for linux/arm/v7", which tells a person nothing they can use.
+need_64_bit() {
+  echo "    $NO This is a 32-bit system ($1). Diaberry is built for"
+  echo "      64-bit ones, so it could not be downloaded here."
+  echo ""
+  echo "  On a Raspberry Pi 3, 4 or 5, install the 64-bit version of"
+  echo "  Raspberry Pi OS (it used to be called Raspbian), then run"
+  echo "  the same command again."
+  echo ""
+  exit 1
+}
+
+check_docker_arch() { # $1 what Docker reports as its architecture
+  case "$1" in
+    ""|amd64|arm64) ;;
+    *) need_64_bit "Docker here runs as $1" ;;
+  esac
+}
+
+# How much memory, as the check list says it: "970 MB" on a small machine
+# (where 0.9 GB would read as less than the 1 GB it was sold as), "3.8 GB" on
+# a larger one.
+memory_label() { # $1 megabytes
+  awk -v mb="$1" 'BEGIN { if (mb < 2048) printf "%d MB", mb; else printf "%.1f GB", mb / 1024 }'
 }
 
 image_ref() {
@@ -394,6 +436,9 @@ preflight() {
     exit 1
   fi
   echo "    $OK $OS_NAME, $ARCH"
+  if [ -n "$(unsupported_system)" ]; then
+    need_64_bit "$ARCH"
+  fi
 
   # A warning and not a stop: with swap and patience a smaller machine can
   # limp, and it is the person's to try. But the default install runs out of
@@ -405,6 +450,8 @@ preflight() {
     echo "      wants 1 GB or more: with less, the app can run out of"
     echo "      memory while you use it. It will install, but it may not"
     echo "      run well."
+  elif [ -n "$memory_mb" ]; then
+    echo "    $OK $(memory_label "$memory_mb") of memory"
   fi
 
   if ! command -v docker >/dev/null 2>&1; then
@@ -491,6 +538,36 @@ preflight() {
   fi
   docker_version="$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo "?")"
   echo "    $OK Docker $docker_version is installed and running"
+
+  # The processor can be 64-bit under a 32-bit system (a Pi 4 on the 32-bit
+  # Raspberry Pi OS), and then it is Docker that pulls the wrong image, so it
+  # is asked too. Empty is not an answer to act on.
+  check_docker_arch "$(docker version --format '{{.Server.Arch}}' 2>/dev/null || true)"
+}
+
+# A small machine is offered the one-process layout (SPEC §12), here and once.
+# Not on a machine big enough for the default, and not when the env file
+# already has a line of its own: write_env keeps that exactly as written.
+# With nobody to ask, the answer is the default, yes. write_env turns
+# LIGHT_MODE into the line.
+ask_light_mode() {
+  memory_mb="$(machine_memory_mb)"
+  [ -n "$memory_mb" ] && [ "$memory_mb" -lt "$LIGHT_MODE_BELOW_MB" ] || return 0
+  if [ -f "$ENV_FILE" ] && grep -q '^DIABERRY_LOW_MEMORY=' "$ENV_FILE"; then
+    return 0
+  fi
+  echo ""
+  echo "  This machine has about $memory_mb MB of memory."
+  echo ""
+  echo "  Diaberry can run in a lighter mode that uses about 150 MB"
+  echo "  less. The first import of your history takes longer while"
+  echo "  you are using the app, and if the machine ever runs out of"
+  echo "  memory everything restarts together. Nothing is lost."
+  echo ""
+  if [ "$INTERACTIVE" = false ] || confirm "  Use the lighter mode? [Y/n]"; then
+    LIGHT_MODE=1
+    echo "    $OK Using the lighter mode"
+  fi
 }
 
 port_taken_by() { # $1 port -> process name or empty; 1 if free
@@ -882,9 +959,14 @@ write_env() {
   if [ -f "$ENV_FILE" ]; then
     secret="$(sed -n 's/^SECRET_KEY_BASE=//p' "$ENV_FILE" | head -1)"
     pubkey="$(sed -n 's/^BACKUP_PUBKEY=//p' "$ENV_FILE" | head -1)"
-    # Not something the installer decides: a person who added it to run on
-    # one process (SPEC §12) keeps it across a re-run, as written.
+    # A line that is already there, a person's own or one this installer wrote
+    # on an earlier run, is kept across a re-run exactly as written (SPEC §12).
     lowmem="$(sed -n 's/^DIABERRY_LOW_MEMORY=//p' "$ENV_FILE" | head -1)"
+  fi
+  # Only when the file had none: the answer to ask_light_mode, which is never
+  # asked of a file that has a line.
+  if [ -z "$lowmem" ] && [ "${LIGHT_MODE:-}" = 1 ]; then
+    lowmem=1
   fi
   if [ -n "$secret" ]; then
     echo "    $OK Found your encryption secret from last time"
@@ -1280,6 +1362,8 @@ case "$MODE" in
   tailscale) ask_tailscale ;;
   local)     ask_local ;;
 esac
+
+ask_light_mode
 
 echo ""
 echo "  Setting up"

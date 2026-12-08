@@ -4,6 +4,14 @@ Updates install themselves, so a version number never means "you have something 
 
 ## Unreleased
 
+### Added
+- **The installer offers a lighter mode on small machines.** If it finds less than about 2 GB of memory, it asks whether to run Diaberry in a lighter mode that uses about 150 MB less. Before, you had to edit a settings file by hand. Bigger machines are not asked, and nothing changes for them.
+- **Two install guides.** One for any server or Mac with 2 GB or more, with an example for a rented server, a Mac mini and a home server. One for small machines and the Raspberry Pi, with the 64-bit system, storage, and the lighter mode. The old section on the lighter mode moved into it.
+
+### Changed
+- **The installer now says when a system is 32-bit.** Diaberry runs on 64-bit systems only. On a Raspberry Pi with the 32-bit Raspberry Pi OS, the install used to fail at the download with a message from Docker that did not say why. It now stops and tells you to use the 64-bit version.
+- The installer now shows how much memory it found.
+
 ## 3.7.0 - 2026-12-08
 
 ### Changed

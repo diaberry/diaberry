@@ -86,7 +86,10 @@ the apps your family use work with it as they are.
 
 You need:
 
-- A small server with **1 GB of RAM or more**: a VPS, a home server or a Mac.
+- A machine with **2 GB of RAM or more**, Linux or macOS: a rented server (a VPS),
+  a Mac mini in a cupboard, or a home server. [Where to run it](docs/guide/install.md)
+  has an example of each. With less, down to 1 GB, or on a Raspberry Pi, see
+  [small machines](docs/guide/small-machines.md).
 - A domain name pointing at it, **or** Tailscale, or neither, on localhost.
 - Docker. The installer offers to install it for you.
 - A looping app that uploads to a Nightscout (Trio, Loop or AndroidAPS), **or** a
