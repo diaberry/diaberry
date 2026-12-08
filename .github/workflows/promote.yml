@@ -44,13 +44,13 @@ jobs:
       # fine-grained PAT of the repo owner (Contents: read/write, this repo
       # only) — and it is used instead, because a personal account cannot
       # put GitHub's own Actions app on a bypass list (README, "Releasing").
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: edge
           fetch-depth: 0
           token: ${{ secrets.PROMOTE_TOKEN != '' && secrets.PROMOTE_TOKEN || github.token }}
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}

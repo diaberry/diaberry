@@ -1,0 +1,21 @@
+# Keeps the pinned GitHub Actions current, and nothing else (SPEC §6.5).
+#
+# Every action in .github/workflows is pinned to a full commit, so it never
+# changes under us; this file is how a newer one is proposed. One pull request
+# a month, for all of them together, aimed at `edge` like every other change.
+# A release waits a week before it is proposed, so a tampered release has time
+# to be noticed and pulled first. Security updates skip that wait. Gems stay
+# out of it on purpose: the audits in CI already fail the build for a
+# dependency with a known advisory.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: edge
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

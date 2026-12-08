@@ -47,8 +47,11 @@ measured against a known answer is a statistic nobody should act on.
 CI runs rubocop-rails-omakase, Brakeman, bundler-audit, importmap audit, the
 test suite and the system tests; the render and export budgets run on every
 push to `edge` and `main`. Dependabot opens a pull request when a dependency has a known security
-advisory, not for every routine version bump. Let CI go green before you
-deploy.
+advisory, not for every routine version bump. The one exception is the GitHub
+Actions the workflows use: each is pinned to a full commit, and once a month
+Dependabot sends one pull request to `edge` that moves them forward. Read what
+changed in each before you merge it, because these run with the signing key in
+reach. Let CI go green before you deploy.
 
 `SPEC.md` is the app's specification: schema, glucose math, security model,
 per-screen behavior. Code comments cite it by section (`SPEC §4.1`).
