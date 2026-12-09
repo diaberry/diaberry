@@ -625,12 +625,22 @@ class OnboardingController < ApplicationController
       # may have to try the restore again, and by then the wizard's state is
       # gone. This is all it needs to find the file.
       session[:berry_restore] = restore if restore
-      redirect_to onboarding_path(step: "setup")
+      redirect_to after_account_path
     else
       flash.now[:alert] = result.error
       @step = "account"
       render :show, status: :unprocessable_entity
     end
+  end
+
+  # Where the new account goes next: the setup screen, except on a host with no
+  # terminal, where the nightly backup's key is made first, in the browser,
+  # because there is no terminal to make it in (SPEC §13.3). Skipped when a key
+  # is already kept, as after a restore onto the same volume.
+  def after_account_path
+    return backup_key_path(first: 1) if Backup::Hosted.on? && !Backup::Recipient.kept?
+
+    onboarding_path(step: "setup")
   end
 
   def redirect_to_step(step) = redirect_to onboarding_path(step: step)

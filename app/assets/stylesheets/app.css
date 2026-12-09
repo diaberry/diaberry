@@ -1183,6 +1183,10 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .onboard__card--code .onboard__welcome-actions{width:100%}
 .onboard__card--code .pill{width:100%;justify-content:center;padding:14px 24px;font-size:var(--fs-16)}
 .onboard__signin{font-size:14px;color:var(--ink-400)}
+/* The backup key's screen (SPEC §13.3): the key in the connect step's own box, on
+   one line and cut at its edge like an address, in the face a key is read in. A
+   click selects all of it, cut part and all, so ⌘C works when Copy cannot. */
+.backup-key__value{font-family:var(--font-mono);font-size:var(--fs-13);user-select:all}
 .range-preview{position:relative}
 .range-preview svg{width:100%;height:auto;display:block}
 

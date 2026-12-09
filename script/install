@@ -261,7 +261,7 @@ app_origin() {
 }
 
 # Nightly backups are on once the env file holds the public half of a
-# recovery key: until then the timer runs and does nothing (SPEC §13.3).
+# backup key: until then the timer runs and does nothing (SPEC §13.3).
 backup_key_present() {
   grep -q '^BACKUP_PUBKEY=.' "$ENV_FILE" 2>/dev/null
 }
@@ -1237,7 +1237,7 @@ UNIT
 }
 
 say_backups_not_on() {
-  echo "    $DOT Nightly backups are not on yet. They need a recovery key, which"
+  echo "    $DOT Nightly backups are not on yet. They need a backup key, which"
   echo "      has to be shown to a person: run diaberry-backup in a terminal."
 }
 
@@ -1249,7 +1249,7 @@ record_first_check() {
   "$BIN_DIR/diaberry-update" --record >/dev/null 2>&1 || true
 }
 
-# The recovery key, made here because a person is already at the terminal,
+# The backup key, made here because a person is already at the terminal,
 # which is the one thing diaberry-backup asks for (SPEC §13.3, §13.1). The
 # wrapper shows the key on the terminal itself, never on stdout, waits for
 # Enter, and only then keeps the public half and makes the first backup. A
@@ -1263,7 +1263,7 @@ set_up_backups() {
     return 0
   fi
 
-  step "making the backup recovery key" "the backup recovery key could not be made"
+  step "making the backup key" "the backup key could not be made"
   made=false
   out=""
   # stdin is detached: under `curl | bash` it is the rest of this script.
@@ -1320,7 +1320,7 @@ finish() {
     echo "      says how (rclone, scp or restic)."
   else
     echo "    · Turn on nightly backups: run \`diaberry-backup\` in a"
-    echo "      terminal. It shows a recovery key a single time. Keep it"
+    echo "      terminal. It shows a backup key a single time. Keep it"
     echo "      somewhere that is not this server."
   fi
   echo ""

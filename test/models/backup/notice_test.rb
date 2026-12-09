@@ -120,7 +120,7 @@ class Backup::NoticeTest < ActiveSupport::TestCase
 
   test "no archive: not on yet" do
     assert_equal "Nightly backups aren't on yet", notice.title
-    assert_equal "Run diaberry-backup on the server once. It shows a recovery key a single time.", notice.body
+    assert_equal "Run diaberry-backup on the server once. It shows a backup key a single time.", notice.body
   end
 
   test "an old archive: stopped, with the date it was made" do

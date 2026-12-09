@@ -203,7 +203,7 @@ jobs:
         run: |
           docker exec diaberry cat storage/updater/status.json | grep -q '"channel":"edge"'
 
-      # This job has no terminal, so the installer cannot show a recovery key
+      # This job has no terminal, so the installer cannot show a backup key
       # and has to say so (SPEC §13.1, §13.3): a scripted install that
       # printed nothing here would leave a nightly timer that does nothing and
       # a person who thinks it works. As with the rest of this job, a change

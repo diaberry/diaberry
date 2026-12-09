@@ -114,7 +114,7 @@ passkey.**
 
 Then it starts Diaberry, turns on daily automatic updates (a snapshot first, and
 the old version back if the new one does not answer), and shows you your backup
-recovery key **once**. Save it in your password manager: no backup can be opened
+backup key **once**. Save it in your password manager: no backup can be opened
 without it. Nightly backups switch on once you have saved the key and pressed
 Enter. (An install with no terminal cannot show a key, so it leaves backups off
 until you run `diaberry-backup` once yourself.)
@@ -153,7 +153,7 @@ unlock your phone, so there is no password to steal or reuse.
   one, because Diaberry adds them up across years to draw every screen. Use an
   encrypted disk.
 - **Backups are encrypted.** Nightly, with post-quantum encryption, and no backup
-  can be opened without your recovery key. Copy them off the server and a lost
+  can be opened without your backup key. Copy them off the server and a lost
   server does not mean a lost diary.
 - **Releases are sealed.** Every image is signed in the project's build, and your
   machine checks the signature before it runs anything new: an update that is not

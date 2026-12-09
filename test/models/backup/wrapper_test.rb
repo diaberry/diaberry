@@ -2,7 +2,7 @@ require "test_helper"
 require "open3"
 
 # `diaberry-backup`, the host-side wrapper around bin/backup (SPEC §13.3). Its
-# first run with a terminal makes the recovery key, shows it once, waits for the
+# first run with a terminal makes the backup key, shows it once, waits for the
 # person to press Enter and only then keeps the public half. `--new-key` does
 # the same to swap a classical key for a post-quantum one. This runs the real
 # script/backup beside a fake `docker` (one that answers `age-keygen -pq` with a
@@ -141,7 +141,7 @@ class Backup::WrapperTest < ActiveSupport::TestCase
       out, err, ok = run_wrapper(env, tty: tty, "DIABERRY_FROM_INSTALLER" => "1")
 
       assert ok, err
-      assert_includes File.read(tty), "One last thing: your backup recovery key."
+      assert_includes File.read(tty), "One last thing: your backup key."
       assert_equal "Wrote /rails/storage/backups/diaberry-2026-11-27.tar.age (12K)\n", out
     end
 
@@ -151,7 +151,7 @@ class Backup::WrapperTest < ActiveSupport::TestCase
       run_wrapper(env, tty: tty)
 
       assert_not_includes File.read(tty), "One last thing", "by hand it is not the last thing of anything"
-      assert_includes File.read(tty), "Your backup recovery key."
+      assert_includes File.read(tty), "Your backup key."
     end
   end
 
@@ -259,7 +259,7 @@ class Backup::WrapperTest < ActiveSupport::TestCase
       assert ok, err
       shown = File.read(tty)
       assert_includes shown, PRIVATE_KEY
-      assert_includes shown, "A new backup recovery key."
+      assert_includes shown, "A new backup key."
       assert_includes shown, "post-quantum"
       assert_includes shown, "Your OLD key still opens the backups made until now, so keep it too."
       assert_includes shown, "Do not throw it away yet."
@@ -337,7 +337,7 @@ class Backup::WrapperTest < ActiveSupport::TestCase
 
       assert ok, err
       shown = File.read(tty)
-      assert_includes shown, "Your backup recovery key."
+      assert_includes shown, "Your backup key."
       assert_not_includes shown, "OLD key"
       assert_equal "SECRET_KEY_BASE=x\nBACKUP_PUBKEY=#{PUBLIC_KEY}\n", File.read(env[:env_file])
       assert_not_includes out, "From now on every backup is locked with the new key"

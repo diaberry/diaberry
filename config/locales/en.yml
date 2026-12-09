@@ -741,7 +741,7 @@ en:
     notice:
       none:
         title: "Nightly backups aren't on yet"
-        body: "Run diaberry-backup on the server once. It shows a recovery key a single time."
+        body: "Run diaberry-backup on the server once. It shows a backup key a single time."
       stale:
         title: "Backups have stopped"
         body: "The last one was made %{when}. Run diaberry-backup on the server to see why."

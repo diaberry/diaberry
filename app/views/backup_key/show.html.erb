@@ -1,0 +1,99 @@
+<%# The backup key's screen (SPEC §13.3): made when this page is drawn, shown once,
+    kept nowhere on the server. It is drawn as one more step of the wizard, because
+    on a host with no terminal it is one: the berry's ring above the card, a title
+    and a blurb, the key in the connect step's own box (one line, with its Copy
+    inside it: the key is 77 characters and is copied, not read), and the one button
+    in the footer where Continue sits. That button waits, greyed, until the key has
+    been copied (`copy_controller.js`: the Copy button, or the person copying the
+    selected key themselves). No Back (everything before it is done) and no Not now.
+    The page must not be remembered: the `no-cache` below keeps Turbo from taking a
+    snapshot of it, and the controller sends no-store for the browser's own cache.
+    A second face, for the day age-keygen will not run, says so and offers the way
+    on. %>
+<% content_for :title, "Your backup key" %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<div class="onboard">
+  <div class="onboard__inner">
+    <%= berry_mark(76, ring: 1.0) %>
+
+    <%# Two controllers on the card: `copy` (Copy, and the greyed "I saved it" waiting on
+        it) and `reveal` (the eye, and the key coming out by itself when Copy cannot
+        write to the clipboard: `copy:failed`). %>
+    <% card = if @pair
+                { controller: "copy reveal", copy_text_value: @pair.private_key, reveal_ms_value: 60_000,
+                  action: "copy->copy#copied copy:failed->reveal#show" }
+              else
+                {}
+              end %>
+    <%= tag.div class: "onboard__card", data: card do %>
+      <div class="onboard__step">
+        <%= render "shared/flash" %>
+        <% if @pair %>
+          <div class="onboard__head">
+            <h1>Save your backup key.</h1>
+            <p>If something ever goes wrong, this key lets you rewind your whole diary to any day in the past week. It's shown only once, so copy it into a password manager, like 1Password or Proton Pass.</p>
+          </div>
+          <div class="connect-field">
+            <div class="connect-field__box">
+              <%# Dots, like any password field: the key is 77 characters and is copied,
+                  not read, so the screen is about what to do and not about a wall of
+                  letters. The eye shows it for a minute (and Copy failing shows it by
+                  itself), cut at the box's edge and still all there: a click selects
+                  the whole key, and ⌘C on it copies the whole key. The page carries
+                  the plaintext either way, so hiding it changes what is seen and
+                  nothing about what is sent. %>
+              <span class="connect-field__value" data-reveal-target="masked">••••••••••••••••••••••••</span>
+              <span class="connect-field__value backup-key__value" data-reveal-target="plain" hidden><%= @pair.private_key %></span>
+              <button type="button" class="icon-button" title="Show the key" aria-label="Show the key"
+                      data-action="reveal#show">
+                <span class="icon-swap" data-reveal-target="icon">
+                  <svg class="icon-swap__on" viewBox="0 0 18 18" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M1.5 9s2.75-4.5 7.5-4.5S16.5 9 16.5 9s-2.75 4.5-7.5 4.5S1.5 9 1.5 9z"
+                          stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                    <circle cx="9" cy="9" r="2" stroke="currentColor" stroke-width="1.4"/>
+                  </svg>
+                  <svg class="icon-swap__off" viewBox="0 0 18 18" width="16" height="16" fill="none" aria-hidden="true">
+                    <path d="M1.5 9s2.75-4.5 7.5-4.5S16.5 9 16.5 9s-2.75 4.5-7.5 4.5S1.5 9 1.5 9z"
+                          stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                    <path d="M3 3l12 12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                  </svg>
+                </span>
+              </button>
+              <button type="button" class="pill pill--sm" data-action="copy#copy">
+                <span data-copy-target="label">Copy</span>
+              </button>
+            </div>
+          </div>
+          <%= form_with url: backup_key_path, method: :post, id: "backup-key", data: { turbo: false } do %>
+            <%= hidden_field_tag :public_key, @token, id: nil %>
+            <%= hidden_field_tag :first, 1, id: nil if @first %>
+          <% end %>
+        <% else %>
+          <div class="onboard__head">
+            <h1>We couldn't make your backup key.</h1>
+            <p>Something on the server stopped it. Try again in a moment.</p>
+          </div>
+        <% end %>
+      </div>
+
+      <div class="onboard__foot">
+        <% if @pair %>
+          <span></span>
+          <div class="onboard__foot-right">
+            <%= button_tag "I saved it", form: "backup-key", class: "pill pill--primary", disabled: true,
+                  data: { copy_target: "next" } %>
+          </div>
+        <% else %>
+          <%= link_to "Continue without a key", @continue_path, class: "link-button",
+                data: { turbo_prefetch: false } %>
+          <div class="onboard__foot-right">
+            <%= link_to "Try again", backup_key_path(first: (1 if @first)), class: "pill pill--primary",
+                  data: { turbo_prefetch: false } %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</div>

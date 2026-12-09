@@ -105,7 +105,7 @@ you would be upset to see misbehave for a day.
 To become a tester:
 
 1. Make sure the nightly backups are on (`diaberry-backup`), and that you have
-   saved the recovery key. This is the one rule.
+   saved the backup key. This is the one rule.
 2. Install with `--channel=edge`
    (`curl -fsSL https://raw.githubusercontent.com/diaberry/diaberry/main/script/install | sudo bash -s -- --channel=edge`),
    or, on an install you already have, run `diaberry-update --channel edge`.

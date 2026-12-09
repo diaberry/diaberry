@@ -355,7 +355,7 @@ class ProfileTest < ActionDispatch::IntegrationTest
                       "above the identity section, before everything"
       assert_select ".backup-notice__title", text: "Nightly backups aren't on yet"
       assert_select ".backup-notice__body",
-                    text: "Run diaberry-backup on the server once. It shows a recovery key a single time."
+                    text: "Run diaberry-backup on the server once. It shows a backup key a single time."
       assert_select ".backup-notice[data-print=hide]"
       assert_select ".backup-notice button", text: "Close"
       assert_select ".backup-notice a", count: 0

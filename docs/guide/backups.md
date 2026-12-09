@@ -15,7 +15,7 @@ There are three different things you might want, and each has its own answer:
 | Move your diary to a new server | The password-locked full backup, a `.berry` file | [I'm moving](#im-moving-to-a-new-server) |
 
 Everything Diaberry makes for keeping is **locked**. The nightly backups are
-locked with a recovery key that only you hold, and the full backup is locked
+locked with a backup key that only you hold, and the full backup is locked
 with a password that you choose. That is why a copy can sit on someone else's
 computer: without your key or your password it is noise.
 
@@ -41,7 +41,7 @@ that, see [My server died](#my-server-died-or-i-lost-it).
 
 The installer sets up a nightly backup timer, and ends by giving it the
 one thing it cannot make for itself: a key. It generates an encryption
-keypair, shows you the **recovery key a single time**, and waits for you to
+keypair, shows you the **backup key a single time**, and waits for you to
 press Enter once you have saved it in your password manager. The key is not
 stored on the server, and no backup can ever be opened without it. Then it
 makes the first backup, so the install ends with one on disk and not a
@@ -50,7 +50,7 @@ promise of one. From then on the timer, which runs in the small hours (around
 the app is running), tars it with the uploaded files, locks it, and keeps the
 last week. More about the key is [further down](#the-backup-key).
 
-A key has to be shown to a person, because a recovery key in a timer's log
+A key has to be shown to a person, because a backup key in a timer's log
 would be stored on the very server it protects. So there is one case the
 installer cannot finish: a **scripted install** (`--yes`, no terminal) says in
 its output that nightly backups are not on yet, and leaves them off. Run this
@@ -131,7 +131,7 @@ Do this on the machine that runs Diaberry.
    it holds everything up to the night before. The date in the name is in UTC,
    so on a server in another time zone it can be a day off from yours.
 
-2. **Put your recovery key in a file.** Make a file called
+2. **Put your backup key in a file.** Make a file called
    `diaberry-backup.key` in your home folder, with a text editor such as
    `nano ~/diaberry-backup.key`. It holds the key you saved at install: one
    `AGE-SECRET-KEY-…` line. If you have changed keys, put each one on a line of its
@@ -184,7 +184,7 @@ lets you get your diary back when the server itself is gone.
 
 **It does not matter much where the copy goes, because the archives are
 locked.** A cloud company, a storage box at home, a friend's computer: whoever
-holds the file sees noise, and only your recovery key opens it. A new install's
+holds the file sees noise, and only your backup key opens it. A new install's
 key is built to hold up against a future quantum computer too, so a copy that
 sits somewhere for years stays private ([The backup key](#the-backup-key)). What
 matters is where you keep the **key**
@@ -495,7 +495,7 @@ logged in and the Mac is awake (see [How Diaberry tells you](#how-diaberry-tells
 
 **1. Keeping the key next to the copies.** A copy is locked, and the key opens
 it. If the key sits in the same cloud account or the same folder as the copies,
-the lock is only as good as that account. Keep the recovery key in your
+the lock is only as good as that account. Keep the backup key in your
 password manager, which is where the installer asked you to put it, and nowhere
 near the copies. If you have changed keys, keep all of them.
 
@@ -525,7 +525,7 @@ spare computer.
 the private parts of your diary: your name, date of birth, everything you wrote
 and your Nightscout secret. Without it, the private parts of a restored diary
 stay locked for good, and nobody, Diaberry included, can open them. It is not
-the recovery key, and it is not in any backup. Copy it into your password manager once; it does not
+the backup key, and it is not in any backup. Copy it into your password manager once; it does not
 change. It is in the file the installer made: `/etc/diaberry/env` on Linux (only
 `root` can read it), `~/.config/diaberry/env` on a Mac.
 
@@ -544,7 +544,7 @@ recovery link that gets you in without one.
 ### Bringing it back on a new machine
 
 This is what the day looks like, once the old server is gone. You need: the
-copy of an archive, your recovery key, your boot secret, and the address.
+copy of an archive, your backup key, your boot secret, and the address.
 
 1. **Get a machine with Docker**, and point your address at it, if it is a
    domain.
@@ -560,7 +560,7 @@ copy of an archive, your recovery key, your boot secret, and the address.
 
 3. **Install Diaberry as usual** ([the README](../../README.md#get-started)) and give
    it the same address. The installer says it *found your encryption secret from
-   last time*, and then shows a new recovery key. Save that one too, next to the
+   last time*, and then shows a new backup key. Save that one too, next to the
    old one: the old key opens the old archives, the new key opens what this
    machine makes from now on.
 4. **Put your copy and the key on this machine.** Say the archives are in
@@ -622,7 +622,7 @@ for the password, and under that is plain text under a gzip. `gunzip -c
 diaberry.berry.gz | head` shows it, one JSON record a line, and SPEC §8.12 writes
 the format down. The button calls it a backup because that is what it is to you:
 the file to keep so you can get everything back. It is not the same thing as the
-nightly backups above, which are a copy of the disk: they need your recovery key
+nightly backups above, which are a copy of the disk: they need your backup key
 to open and this server's boot secret to be read in full. A `.berry` can be
 opened by anyone who has it and its password, on any server. **Keep it as you
 would keep your data**, because that is what it is, and keep the password where
@@ -691,7 +691,7 @@ For the operator, over SSH (prefix with `docker exec diaberry` in a container):
 
 The nightly backups are locked with a key pair. The **public half** sits on the
 server, in the same env file as the boot secret, and can only lock, never open.
-The **private half**, the recovery key, is shown to you once and not stored
+The **private half**, the backup key, is shown to you once and not stored
 anywhere, and it is the only thing that opens a backup. Lose it, and the
 backups it locked cannot be opened by anyone.
 

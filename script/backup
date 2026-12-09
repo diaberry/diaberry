@@ -154,7 +154,7 @@ make_key() {
   if [ "$replacing" = true ]; then
     {
       echo ""
-      echo "  A new backup recovery key."
+      echo "  A new backup key."
       echo ""
       echo "  It is the post-quantum kind: a backup locked with it stays private"
       echo "  even against a future quantum computer. Like the first one, it is"
@@ -171,9 +171,9 @@ make_key() {
     {
       echo ""
       if [ -n "${DIABERRY_FROM_INSTALLER:-}" ]; then
-        echo "  One last thing: your backup recovery key."
+        echo "  One last thing: your backup key."
       else
-        echo "  Your backup recovery key."
+        echo "  Your backup key."
       fi
       echo ""
       echo "  Diaberry backs itself up every night. Each backup is locked, and"

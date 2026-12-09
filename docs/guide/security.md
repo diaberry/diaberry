@@ -30,7 +30,7 @@ disk the server runs on (use an encrypted volume), and by encrypted backups.
 
 **What that adds up to.** Someone who gets a copy of the database sees a long list
 of glucose numbers without your name, date of birth or notes next to them.
-Someone who gets a copy of a backup sees nothing at all without your recovery key.
+Someone who gets a copy of a backup sees nothing at all without your backup key.
 
 **On the wire.** TLS everywhere, `force_ssl` with HSTS. A Content Security Policy
 of `default-src 'none'` with no external hosts and no `unsafe-inline` anywhere:

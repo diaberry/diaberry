@@ -173,6 +173,10 @@ Rails.application.routes.draw do
   # except that what it hides comes back after a week.
   resource :backup_notice, only: [ :destroy ], controller: "backup_notice"
 
+  # Where a host with no terminal makes its backup key and shows the private half
+  # once (SPEC §13.3). 404 anywhere else.
+  resource :backup_key, only: [ :show, :create ], controller: "backup_key"
+
   # The write door: in Default mode Diaberry is the Nightscout an AID uploads
   # to, so these are Nightscout's own paths, at the origin root (SPEC §5.10).
   # The `.json` suffix both clients sometimes send is Rails' own `(.:format)`.
