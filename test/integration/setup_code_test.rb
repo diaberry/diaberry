@@ -159,6 +159,14 @@ class SetupCodeTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a pasted code is never written to the log, right or wrong" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+
+    assert_equal({ "code" => "[FILTERED]" }, filter.filter({ "code" => CODE }))
+    assert_equal({ "country_code" => "NO" }.keys, filter.filter({ "country_code" => "NO" }).keys)
+    assert_equal "NO", filter.filter({ "country_code" => "NO" })["country_code"]
+  end
+
   test "a guesser gets ten tries a minute and no more" do
     with_code do
       10.times { post setup_code_path, params: { code: "guess" } }
