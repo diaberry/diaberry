@@ -26,6 +26,13 @@ class RecurringScheduleTest < ActiveSupport::TestCase
     assert_equal [ "deep" ], entry("nightscout_sweep")["args"]
   end
 
+  # Between the verdicts (2am) and the cleanup (4am), and on a host with no
+  # terminal only: the job returns at once anywhere else (SPEC §13.3).
+  test "the nightly backup for a host with no terminal runs at three in the morning" do
+    assert_equal "NightlyBackupJob", entry("nightly_backup")["class"]
+    assert_equal "every day at 3am", entry("nightly_backup")["schedule"]
+  end
+
   # A sentence that drifts from the schedule is worse than no sentence: it is
   # the only place the owner is ever told how often this happens.
   test "the Profile screen names the interval the schedule actually runs at" do

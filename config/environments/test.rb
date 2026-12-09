@@ -43,6 +43,7 @@ Rails.application.configure do
   config.x.copies.snapshots_dir = Rails.root.join("tmp/copies/snapshots")
   config.x.copies.backups_dir = Rails.root.join("tmp/copies/backups")
   config.x.copies.database_dir = Rails.root.join("tmp/copies/database")
+  config.x.copies.recipient_path = Rails.root.join("tmp/copies/backup_recipient")
 
   # Render exception templates for rescuable exceptions and raise for other exceptions.
   config.action_dispatch.show_exceptions = :rescuable

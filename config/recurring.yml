@@ -33,6 +33,13 @@ production: &schedule
     class: ExperimentVerdictJob
     queue: low
     schedule: every day at 2am
+  # Only for a host with no terminal and no timer of its own, which makes its own
+  # backup (SPEC §13.3). Everywhere else the job returns at once: an install the
+  # installer made has a timer on the host, and must not get a second archive.
+  nightly_backup:
+    class: NightlyBackupJob
+    queue: low
+    schedule: every day at 3am
 
 development:
   <<: *schedule

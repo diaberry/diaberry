@@ -18,7 +18,10 @@ class Account::CopiesTest < ActiveSupport::TestCase
 
   def touch(directory, name) = directory.join(name).tap { it.write("x") }
 
-  def copies = Account::Copies.new(snapshots: @snapshots, backups: @backups, database: @storage)
+  def copies
+    Account::Copies.new(snapshots: @snapshots, backups: @backups, database: @storage,
+                        recipient: @storage.join("backup_recipient"))
+  end
 
   test "it removes every snapshot and every archive, encrypted or not" do
     snapshots = %w[production.sqlite3 production_cache.sqlite3 production_queue.sqlite3]
@@ -149,29 +152,66 @@ class Account::CopiesTest < ActiveSupport::TestCase
     @backups.chmod(0o755)
   end
 
+  # The padlock of a host with no terminal (Backup::Recipient). A reset is a
+  # fresh install, and the next person to set up makes a key of their own.
+  test "it removes the kept backup key, and leaves the files beside it" do
+    recipient = touch(@storage, "backup_recipient")
+    keep = %w[production.sqlite3 notes.txt].map { touch(@storage, it) }
+
+    assert_empty copies.remove
+
+    assert_not recipient.exist?
+    assert_empty keep.reject(&:exist?)
+  end
+
+  test "a kept key that is a symlink is not followed out of the directory" do
+    outside = touch(@root, "elsewhere")
+    link = @storage.join("backup_recipient")
+    link.make_symlink(outside)
+
+    assert_empty copies.remove
+
+    assert outside.exist?
+    assert link.symlink?
+  end
+
+  test "a kept key that will not go is named with the directory it is in" do
+    skip "root can delete anything, so nothing here would stay" if Process.uid.zero?
+
+    stuck = touch(@storage, "backup_recipient")
+    @storage.chmod(0o555)
+
+    assert_equal [ "storage/backup_recipient" ], copies.remove
+    assert stuck.exist?
+  ensure
+    @storage.chmod(0o755)
+  end
+
   # `config/environments/test.rb` points the defaults away from `storage/`, so
   # that no test that erases the account can reach a developer's own copies.
   # This is the test that fails if somebody takes that away.
   test "the test environment never points at the real storage directory" do
     real = Rails.root.join("storage").to_s
 
-    [ Account::Copies.snapshots_dir, Account::Copies.backups_dir, Account::Copies.database_dir ].each do |directory|
+    [ Account::Copies.snapshots_dir, Account::Copies.backups_dir, Account::Copies.database_dir,
+      Account::Copies.recipient_path ].each do |directory|
       assert_not directory.to_s.start_with?(real), "#{directory} is inside #{real}"
     end
   end
 
   test "outside the test environment the copies are where the scripts put them" do
     configured = Rails.configuration.x.copies
-    was = [ configured.snapshots_dir, configured.backups_dir, configured.database_dir ]
-    configured.snapshots_dir = configured.backups_dir = configured.database_dir = nil
+    was = [ configured.snapshots_dir, configured.backups_dir, configured.database_dir, configured.recipient_path ]
+    configured.snapshots_dir = configured.backups_dir = configured.database_dir = configured.recipient_path = nil
 
     assert_equal Rails.root.join("storage/snapshots"), Account::Copies.snapshots_dir
     assert_equal Rails.root.join("storage/backups"), Account::Copies.backups_dir
     assert_equal Rails.root.join("storage"), Account::Copies.database_dir
+    assert_equal Rails.root.join("storage/backup_recipient"), Account::Copies.recipient_path
     with_env("BACKUP_DIR" => "/mnt/nightly") do
       assert_equal Pathname("/mnt/nightly"), Account::Copies.backups_dir
     end
   ensure
-    configured.snapshots_dir, configured.backups_dir, configured.database_dir = was
+    configured.snapshots_dir, configured.backups_dir, configured.database_dir, configured.recipient_path = was
   end
 end

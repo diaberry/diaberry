@@ -11,8 +11,12 @@ module Account
   #   as `production.sqlite3.before-restore-<seconds>`, in `storage/` beside
   #   the live database, and says so when it finishes. It is a whole diary, and
   #   nothing else removes it.
+  # - On a host with no terminal the public key the nightly backups are locked
+  #   to is a one-line file, `storage/backup_recipient` (`Backup::Recipient`).
+  #   It opens nothing, but a reset is a fresh install and must not keep the
+  #   old padlock: the next person to set up makes their own.
   #
-  # Found by name in those three directories and nowhere else: regular files
+  # Found by name in those directories and nowhere else: regular files
   # only, no recursion, and nothing reached through a symlink. What a person
   # copied off the server is theirs to delete, and the backups guide says so.
   class Copies
@@ -44,6 +48,11 @@ module Account
         Rails.configuration.x.copies.database_dir || Rails.root.join("storage")
       end
 
+      # The one-line file holding the public key of a host with no terminal.
+      def recipient_path
+        Rails.configuration.x.copies.recipient_path || Rails.root.join("storage", "backup_recipient")
+      end
+
       # The backup archives in a directory (the nightly ones, `.tar.age`, and a
       # plaintext `.tar`), as paths. The erase removes them and Profile → About
       # reads their dates (`Backup::Status`, SPEC §8.8 item 7), so what counts as
@@ -61,7 +70,9 @@ module Account
       end
     end
 
-    def initialize(snapshots: self.class.snapshots_dir, backups: self.class.backups_dir, database: self.class.database_dir)
+    def initialize(snapshots: self.class.snapshots_dir, backups: self.class.backups_dir, database: self.class.database_dir,
+                   recipient: self.class.recipient_path)
+      @recipient = Pathname(recipient)
       @places = {
         snapshots: [ Pathname(snapshots), SNAPSHOTS ],
         backups: [ Pathname(backups), ARCHIVES ],
@@ -76,14 +87,23 @@ module Account
     # the erase is done and the person has to be told, not shown an error page
     # over a half-empty diary.
     def remove
-      @places.flat_map do |name, (directory, patterns)|
+      from_places = @places.flat_map do |name, (directory, patterns)|
         next [ "#{name}/" ] if File.symlink?(directory)
 
         files(directory, patterns).filter_map { "#{name}/#{it.basename}" unless delete(it) }
       end
+      from_places + remove_recipient
     end
 
     private
+
+    # The padlock of a host with no terminal. A regular file by its own name and
+    # nothing reached through a symlink, like everything else here.
+    def remove_recipient
+      return [] if File.symlink?(@recipient) || !File.file?(@recipient)
+
+      delete(@recipient) ? [] : [ "storage/#{@recipient.basename}" ]
+    end
 
     def files(directory, patterns) = self.class.matching(directory, patterns)
 
