@@ -56,7 +56,7 @@ class BackupKeyController < ApplicationController
   private
 
   STALE = "That page was too old, so this is a new key. Save this one.".freeze
-  DONE = "Nightly backups are on. The first one is being made now.".freeze
+  DONE = "Backups are on. The first copy is being made now.".freeze
 
   def require_hosted
     head :not_found unless Backup::Hosted.on?

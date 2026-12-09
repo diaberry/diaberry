@@ -53,8 +53,9 @@ module Backup
     end
 
     # What the card is about: :none (nothing has ever been made), :stale (the
-    # last one is old), :key (backups work and the key is the older kind), or
-    # nil, which is no card at all.
+    # last one is old), :never (a host with no terminal: switched on, nothing
+    # made), :key (backups work and the key is the older kind), or nil, which is
+    # no card at all.
     def kind = status&.notice_kind
 
     def key? = kind == :key
@@ -90,15 +91,30 @@ module Backup
 
     # One card, three reasons. Title and one sub line, nothing more, and no dash
     # in either. The words are in `en.yml` under `backup.notice.<kind>`.
-    def title = kind && I18n.t("backup.notice.#{kind}.title")
+    #
+    # **A host with no terminal has its own words**, under
+    # `backup.hosted.notice.<kind>`, because the command the others name is not
+    # there. It has a fourth reason, `:never` (switched on days ago, no backup
+    # made), and the one card in which a button stands where the command would:
+    # `action`, a way to the screen that makes the key (SPEC §8.8 item 7).
+    def title = kind && I18n.t("#{scope}.#{kind}.title")
 
     def body
       return unless kind
 
-      I18n.t("backup.notice.#{kind}.body", **(kind == :stale ? { when: status.when_words } : {}))
+      I18n.t("#{scope}.#{kind}.body", **(kind == :stale ? { when: status.when_words } : {}))
     end
 
+    # The label of the card's one button, or nil: only a host with no terminal
+    # that has no key yet has anything to press.
+    def action = (I18n.t("backup.hosted.notice.none.action") if hosted? && kind == :none)
+
     private
+
+    def hosted? = status&.hosted? || false
+
+    # The offer of a better key is the installer's alone, and says so in its own words.
+    def scope = hosted? && !key? ? "backup.hosted.notice" : "backup.notice"
 
     attr_reader :status
   end

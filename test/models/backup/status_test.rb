@@ -394,4 +394,59 @@ class Backup::StatusTest < ActiveSupport::TestCase
       assert_no_match(/[—–]/, line)
     end
   end
+
+  # ---- a host with no terminal (SPEC §8.8 item 7, §13.3) ----------------------
+
+  def hosted(made_at: nil, kept_at: nil) = Backup::Status.new(made_at: made_at, updater: false, hosted: true, key_kept_at: kept_at)
+
+  test "a host with no terminal and no key yet has a card and a line that point at the key screen" do
+    none = hosted
+
+    assert_equal :none, none.notice_kind
+    assert_predicate none, :needs_attention?
+    assert_equal "No backup yet. Make a backup key to start them.", none.line
+  end
+
+  test "a key kept a moment ago is a first backup on its way, and says nothing" do
+    waiting = hosted(kept_at: NOW - 2.hours)
+
+    assert_nil waiting.notice_kind
+    assert_not_predicate waiting, :needs_attention?
+    assert_nil waiting.line
+  end
+
+  test "a key kept days ago and no backup yet is a host that never made one" do
+    never = hosted(kept_at: NOW - 3.days - 1.second)
+
+    assert_equal :never, never.notice_kind
+    assert_equal "No backup yet. Your disk may be full.", never.line
+    assert_nil hosted(kept_at: NOW - 3.days).notice_kind, "exactly three days is not past it, as for a stale archive"
+  end
+
+  test "a host with no terminal says the same as the others once it has archives" do
+    assert_equal "Backup made this morning", hosted(made_at: Time.utc(2026, 11, 27, 3, 30), kept_at: NOW - 9.days).line
+    assert_equal :stale, hosted(made_at: Time.utc(2026, 11, 22, 3, 30), kept_at: NOW - 9.days).notice_kind
+    assert_nil hosted(made_at: Time.utc(2026, 11, 27, 3, 30), kept_at: NOW - 9.days).notice_kind
+  end
+
+  test "a host with no terminal never offers the installer's new key" do
+    classical = Backup::Status.new(made_at: Time.utc(2026, 11, 27, 3, 30), updater: false, hosted: true, key: :classical)
+
+    assert_not_predicate classical, :key_upgrade?
+    assert_nil classical.notice_kind
+  end
+
+  test "read hands a hosted copy the time its key was kept, and only a hosted copy" do
+    key = @dir.join("backup_recipient")
+    key.write("age1pq1#{"q" * 40}\n")
+    File.utime(NOW - 5.days, NOW - 5.days, key)
+    original = Account::Copies.method(:recipient_path)
+    Account::Copies.define_singleton_method(:recipient_path) { key }
+
+    assert_equal :never, Backup::Status.read(directory: @dir, updater: false, hosted: true).notice_kind
+    assert_equal :none, Backup::Status.read(directory: @dir, updater: true, hosted: false).notice_kind
+    assert_nil Backup::Status.read(directory: @dir, updater: false, hosted: false).notice_kind
+  ensure
+    Account::Copies.define_singleton_method(:recipient_path, original) if original
+  end
 end

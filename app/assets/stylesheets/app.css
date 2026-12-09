@@ -3281,6 +3281,7 @@ button.toggle:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2
 .backup-notice__title{font-size:var(--fs-15);font-weight:var(--fw-medium);color:var(--ink-800);line-height:1.35}
 .backup-notice__body{font-size:14px;line-height:1.5;color:var(--ink-500);text-wrap:pretty}
 .backup-notice__row{display:flex;align-items:center;margin-top:2px}
+.backup-notice__action{margin:6px 14px 4px 0}
 .backup-notice__form{display:contents}
 .backup-notice__close{
   appearance:none;cursor:pointer;background:none;border:none;padding:9px 6px;margin-left:-6px;

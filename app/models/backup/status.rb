@@ -23,6 +23,15 @@ module Backup
   # backup yet" and the card. A container started by hand, a hosted copy and a
   # dev checkout have no such command, and with no archives they say nothing.
   # A copy with archives gets the normal line wherever it runs.
+  #
+  # **A host with no terminal is the other way in** (`hosted`, from
+  # `Backup::Hosted.on?`, SPEC §13.3): there the app makes the backup itself
+  # and the person makes its key on a screen, so Profile can speak without an
+  # updater and its words name that screen instead of a command. It has one
+  # more state to tell apart, because the first backup is made straight after
+  # the key is kept: *no archive yet, key kept a moment ago* is a copy that is
+  # on its way and says nothing, while *no archive, key kept days ago* is a
+  # copy that is failing and has never made one (`:never`).
   class Status
     # The nightly timer runs once a day, so three days is two nights missed.
     # The same limit the updater's check has.
@@ -30,9 +39,10 @@ module Backup
     NONE_LINE = "No backup yet. Run diaberry-backup on the server to start nightly backups.".freeze
     WITH_POST_QUANTUM = " with post-quantum encryption".freeze
 
-    def self.read(updater:, directory: Account::Copies.backups_dir)
+    def self.read(updater:, hosted: false, directory: Account::Copies.backups_dir)
       path, made_at = newest(directory)
-      new(made_at: made_at, updater: updater, key: path && Key.of(path))
+      new(made_at: made_at, updater: updater, hosted: hosted, key: path && Key.of(path),
+          key_kept_at: hosted ? Recipient.kept_at : nil)
     end
 
     # The newest archive as [path, time], or nil for a directory that is
@@ -56,11 +66,17 @@ module Backup
     # :post_quantum, or nil when it cannot say.
     attr_reader :made_at, :key
 
-    def initialize(made_at:, updater:, key: nil)
+    # `key_kept_at` is when a host with no terminal kept its public key
+    # (`Backup::Recipient.kept_at`), and is nil for any other host.
+    def initialize(made_at:, updater:, key: nil, hosted: false, key_kept_at: nil)
       @made_at = made_at
       @updater = updater ? true : false
+      @hosted = hosted ? true : false
+      @key_kept_at = key_kept_at
       @key = key
     end
+
+    def hosted? = @hosted
 
     def state
       return :none if made_at.nil?
@@ -68,9 +84,20 @@ module Backup
       stale? ? :stale : :fresh
     end
 
-    # Whether Profile should warn: backups are not on or have stopped, and this
-    # copy has the command that fixes it (see the class comment).
-    def needs_attention? = @updater && state != :fresh
+    # Why Profile should warn, or nil: backups are not on, have stopped, or (on
+    # a host with no terminal only) were switched on days ago and never made
+    # one. Only a copy with something to point at says it: the command that
+    # fixes it, or the screen that does (see the class comment).
+    def attention
+      return unless @updater || @hosted
+
+      case state
+      when :stale then :stale
+      when :none then none_attention
+      end
+    end
+
+    def needs_attention? = !attention.nil?
 
     # Whether Profile should offer a post-quantum key: the backups are working
     # and the newest was locked with a classical one. Never while they are not
@@ -80,13 +107,9 @@ module Backup
     # working, so this is an offer and not a warning (SPEC §13.3).
     def key_upgrade? = @updater && state == :fresh && key == :classical
 
-    # The one thing the card on Profile has to say, or nil: :none and :stale
-    # are the backups themselves, and win over :key.
-    def notice_kind
-      return state if needs_attention?
-
-      :key if key_upgrade?
-    end
+    # The one thing the card on Profile has to say, or nil: :none, :never and
+    # :stale are the backups themselves, and win over :key.
+    def notice_kind = attention || (:key if key_upgrade?)
 
     # The backup's own line, or nil when there is nothing to say: no archive
     # and no updater reporting. "made", not "backed up": the archive is still
@@ -97,7 +120,7 @@ module Backup
       case state
       when :fresh then "Backup made #{when_words}#{WITH_POST_QUANTUM if key == :post_quantum}"
       when :stale then "Last backup made #{when_words}"
-      else @updater ? NONE_LINE : nil
+      else none_line
       end
     end
 
@@ -120,5 +143,25 @@ module Backup
     private
 
     def stale? = Time.current - made_at > STALE_AFTER
+
+    # No archive at all. A host with no terminal has not made its key yet
+    # (:none), or has made it and waited long enough for a night to pass
+    # (:never), or has made it only just and its first backup is on the way
+    # (nil: nothing to say yet). Any other host is :none.
+    def none_attention
+      return :none unless @hosted
+      return :none if @key_kept_at.nil?
+
+      :never if Time.current - @key_kept_at > STALE_AFTER
+    end
+
+    def none_line
+      return (NONE_LINE if @updater) unless @hosted
+
+      case none_attention
+      when :none then I18n.t("backup.hosted.about.none")
+      when :never then I18n.t("backup.hosted.about.never")
+      end
+    end
   end
 end

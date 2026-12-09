@@ -14,7 +14,9 @@ class Backup::NoticeTest < ActiveSupport::TestCase
     Current.reset
   end
 
-  def status(made_at: nil, updater: true, key: nil) = Backup::Status.new(made_at: made_at, updater: updater, key: key)
+  def status(made_at: nil, updater: true, key: nil, hosted: false, kept_at: nil)
+    Backup::Status.new(made_at: made_at, updater: updater, key: key, hosted: hosted, key_kept_at: kept_at)
+  end
 
   def notice(raw = nil, **status_args) = Backup::Notice.from_cookie(raw, status(**status_args))
 
@@ -237,5 +239,59 @@ class Backup::NoticeTest < ActiveSupport::TestCase
       assert_nil read.key_show_after, raw.inspect
       assert_predicate read, :show?, raw.inspect
     end
+  end
+
+  # ---- a host with no terminal ------------------------------------------------
+
+  def hosted_notice(**args) = notice(nil, updater: false, hosted: true, **args)
+
+  test "a host with no terminal gets its own words, and a button where the command would be" do
+    none = hosted_notice
+
+    assert_predicate none, :show?
+    assert_equal "Your diary isn't backed up yet", none.title
+    assert_equal "Make a backup key and Diaberry starts keeping copies.", none.body
+    assert_equal "Make a backup key", none.action
+    assert_no_match(/diaberry-backup/, [ none.title, none.body, none.action ].join(" "))
+  end
+
+  test "backups that stopped, or never started, say the disk may be full and have no button" do
+    stopped = hosted_notice(made_at: STOPPED, kept_at: NOW - 30.days)
+    never = hosted_notice(kept_at: NOW - 4.days)
+
+    assert_equal "Backups have stopped", stopped.title
+    assert_equal "The last one was made on 22 November. Your disk may be full.", stopped.body
+    assert_equal "Backups aren't working", never.title
+    assert_equal "No copy has been made yet. Your disk may be full.", never.body
+    assert_nil stopped.action
+    assert_nil never.action
+  end
+
+  test "a first backup on its way, and a fresh one, show no card" do
+    assert_not_predicate hosted_notice(kept_at: NOW - 1.hour), :show?
+    assert_not_predicate hosted_notice(made_at: FRESH, kept_at: NOW - 1.day), :show?
+  end
+
+  test "the installer's card has no button, and none of the words of the other kind" do
+    assert_nil notice.action
+    assert_nil key_notice.action
+    assert_equal "Nightly backups aren't on yet", notice.title
+  end
+
+  test "closing a hosted card is the same week as closing any other" do
+    closed = hosted_notice.dismissed(NOW)
+
+    assert_not_predicate closed, :show?
+    assert closed.show?(NOW + 7.days)
+  end
+
+  test "every word of the hosted card exists, and none has a dash" do
+    %w[none never stale].each do |kind|
+      %w[title body].each do |part|
+        text = I18n.t("backup.hosted.notice.#{kind}.#{part}", when: "on 22 November", raise: true)
+        assert_no_match(/[—–]/, text)
+      end
+    end
+    assert_no_match(/[—–]/, I18n.t("backup.hosted.notice.none.action", raise: true))
   end
 end

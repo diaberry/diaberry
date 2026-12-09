@@ -62,6 +62,15 @@ module Backup
 
       def kept?(path = self.path) = !read(path).nil?
 
+      # When the padlock was kept, or nil when there is none. Profile compares
+      # it with the clock, to tell a first backup that is still on its way from
+      # one that never came (`Backup::Status`).
+      def kept_at(path = self.path)
+        File.mtime(path) if kept?(path)
+      rescue SystemCallError
+        nil
+      end
+
       # Writes the line whole or not at all, and never over a key that is
       # there: the file is made under a name nothing reads, then linked into
       # place, which fails if the name is taken. A half-written line would

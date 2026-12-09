@@ -748,6 +748,25 @@ en:
       key:
         title: "Your backups can be made safer for the future"
         body: "Run diaberry-backup --new-key on the server. Older backups still need your old key."
+    # The same card and line on a host with no terminal (Railway, SPEC §13.3):
+    # the command above is not there, so these point at the screen that makes
+    # the backup key. "Your disk may be full" is the one cause a person can act
+    # on, for backups that stopped or never started.
+    hosted:
+      notice:
+        none:
+          title: "Your diary isn't backed up yet"
+          body: "Make a backup key and Diaberry starts keeping copies."
+          action: "Make a backup key"
+        never:
+          title: "Backups aren't working"
+          body: "No copy has been made yet. Your disk may be full."
+        stale:
+          title: "Backups have stopped"
+          body: "The last one was made %{when}. Your disk may be full."
+      about:
+        none: "No backup yet. Make a backup key to start them."
+        never: "No backup yet. Your disk may be full."
 
   # What the day view says about a day the clock changed on (SPEC §8.3).
   # Built from these and nothing else.

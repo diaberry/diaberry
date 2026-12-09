@@ -3,9 +3,11 @@
 # `Backup::Status`, once per page.
 module BackupHelper
   # Whether an updater reports to this copy is the gate: only an install the
-  # installer made has the `diaberry-backup` command the words point at.
+  # installer made has the `diaberry-backup` command the words point at. A host
+  # with no terminal is the other way in: it points at the key screen instead
+  # (`Backup::Hosted`, SPEC §8.8 item 7).
   def backup_status
-    @backup_status ||= Backup::Status.read(updater: Updater::Status.read.updater?)
+    @backup_status ||= Backup::Status.read(updater: Updater::Status.read.updater?, hosted: Backup::Hosted.on?)
   end
 
   def backup_notice

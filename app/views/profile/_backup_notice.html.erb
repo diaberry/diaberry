@@ -3,6 +3,9 @@
     of what Profile says about backups; the quiet half is the line in About. A block in the page, first on it, and not a floating card: the fix
     needs a computer, but knowing needs only a phone, so it shows at every width.
     Title, one sub line and Close, nothing else: no link, no icon, no animation.
+    The one exception is a host with no terminal that has no backup key yet
+    (SPEC §8.8 item 7): there is no command to name, so the card carries a
+    button to the screen that makes the key.
 
     Close hides it for a week and then it is back, for as long as backups are
     not working (`Backup::Notice`). It is Profile's alone: the diary, days and
@@ -13,6 +16,10 @@
     <span class="backup-notice__title"><%= notice.title %></span>
     <span class="backup-notice__body"><%= notice.body %></span>
     <div class="backup-notice__row">
+      <% if notice.action %>
+        <%= link_to notice.action, backup_key_path, class: "pill pill--sm pill--primary backup-notice__action",
+              data: { turbo_prefetch: false } %>
+      <% end %>
       <%= button_to "Close", backup_notice_path, method: :delete, params: notice.close_params,
             class: "backup-notice__close", form_class: "backup-notice__form" %>
     </div>
