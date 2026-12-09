@@ -5,13 +5,16 @@
 <h1 align="center">Diaberry</h1>
 
 <p align="center">
-  <b>Your loop does the work.<br>Diaberry helps you understand it.</b>
+  <b>Looping takes most of the work out of diabetes.<br>
+  What it leaves behind is a mountain of numbers,<br>
+  and two questions: <i>why was today like that?</i> and<br>
+  <i>am I getting better or worse?</i></b>
 </p>
 
 <p align="center">
-  A calm diary for every day, patterns that tell you what to try next, and a<br>
-  summary to walk into every appointment with. Built from the numbers your loop<br>
-  already records, and kept on a server that only you control.
+  Diaberry turns your loop's numbers into one tile per day, the patterns behind<br>
+  them, and a summary to bring to your clinic. It runs on a server that is only<br>
+  yours.
 </p>
 
 <p align="center">
@@ -31,22 +34,22 @@
 
 <sub>Made from synthetic data. The other screens are at [diaberry.org](https://diaberry.org).</sub>
 
-Looping takes most of the work out of diabetes. What it leaves behind is a
-mountain of numbers, and one question: *why was today like that?*
+**Is this for you?** Yes, if you have type 1 diabetes, loop with Trio, Loop or
+AndroidAPS, and want to understand your days. Diaberry reads what your loop records
+and turns it into something you can take in at a glance, even on the days you would
+rather not think about diabetes at all.
 
-Diaberry reads what your loop records and turns it into something you can take in
-at a glance, even on the days you would rather not think about diabetes at all.
-
-- **See how every day went.** One tile per day, showing how much of it you spent
-  in range.
-- **Find out what to change.** Patterns in your days, and whether the change you
-  tried made a difference.
-- **Remember what you changed.** A sheet you keep of your loop's settings, with a
-  timeline of why you changed them.
-- **Be ready for your appointments.** Your questions, what they told you, and a
-  clinic summary to print or save as a PDF.
-- **Share with the people who worry about you.** Family follow along in their own
-  follower app. They see glucose, insulin and carbs, never your notes.
+- **How did the week go?** Every day is a tile showing how much of it you spent in
+  range. Tag the days with what was going on, and months fit on one screen.
+- **Why does this keep happening?** Diaberry points out what repeats in your days:
+  weekends against weekdays, lows after a big bolus, a climb every morning. When
+  you try a change, it shows whether it made a difference.
+- **What did I change last time, and why?** A sheet you keep of your loop's
+  settings, with a timeline of every change and the reason for it.
+- **What do I ask at the clinic?** Write your questions down as they come, note what
+  they told you, and take a clinic summary with you as a PDF.
+- **Can the people who worry about me see I'm okay?** Family follow along in their
+  own follower app. They see glucose, insulin and carbs, never your notes.
 
 Diaberry is made for one person: you. It runs on a server of your own, nothing
 leaves it unless you choose to share, and there is nobody else's data on it.
@@ -54,8 +57,8 @@ leaves it unless you choose to share, and there is nobody else's data on it.
 > **Not for pens.** Diaberry is for people with type 1 diabetes who use a looping
 > app. It works with Trio, Loop and AndroidAPS, which upload what your loop
 > records. If you inject with pens (MDI), there is nothing for it to read. Pens are
-> not supported and are not planned, and there is no waitlist. The code is open, so
-> you are welcome to add support yourself.
+> not supported and are not planned. The code is open, so you are welcome to add
+> support yourself.
 
 > **Please read this.** Diaberry is not a medical device and not medical advice.
 > It shows what your loop recorded and points out patterns. Do not change your
@@ -65,35 +68,80 @@ leaves it unless you choose to share, and there is nobody else's data on it.
 > Diaberry works with Nightscout, Loop, Trio and AndroidAPS. They are the work of
 > other creators, and none of them made Diaberry or are involved in it.
 
-## Works with the loop you already use
+## Nothing new for your loop to learn
 
-Trio, Loop and AndroidAPS upload straight to Diaberry, the way they would to a
-Nightscout. The apps your family use to follow you read from it the same way.
-Already run a Nightscout? Keep it. Diaberry can read it, and it never writes to it.
+Trio, Loop and AndroidAPS already know how to upload to a Nightscout. Give them
+Diaberry's address where the Nightscout address went, and they carry on as before.
+The apps your family use to follow you read from Diaberry the same way. Already run
+a Nightscout? Keep it. Diaberry can read it, and it never writes to it.
 
-There are two modes, and you can switch between them at any time:
+There are two ways to get your numbers in, and you can switch between them at any
+time:
 
-- **Default.** Diaberry *is* the Nightscout your app uploads to. This is the one to
-  want: sharing with followers (which needs an address your people can reach) and
-  the Therapy tab need it.
-- **Sidecar.** Diaberry reads a Nightscout you already run, every five minutes. It
-  is the way to try Diaberry without changing anything.
+- **Your loop uploads to Diaberry.** Diaberry *is* the Nightscout your app uploads
+  to. This is the one to choose: sharing with followers (which needs an address
+  your people can reach) and the Therapy tab need it. In the app it is called
+  Default.
+- **Diaberry reads your Nightscout.** Diaberry reads a Nightscout you already run,
+  every five minutes. It is the way to try Diaberry without changing anything. In
+  the app it is called Sidecar.
 
-Diaberry is a separate app. It speaks Nightscout's language so that your loop and
-the apps your family use work with it as they are.
+Diaberry is a separate app, not a copy of Nightscout. It follows the same API
+conventions, so your loop and the follower apps your family use work with it as
+they are.
 
 ## Get started
 
+There are three ways to run Diaberry. Pick the one that sounds like you.
+
+### On Railway, with nothing to look after
+
+The easy way, for anyone who would rather not run a server. You need a Railway
+account on the **Hobby plan** ($5 a month, which includes $5 of usage) and a
+computer. Railway looks after the server. Press the button, wait for it to finish,
+and Diaberry is running in a Railway project that only you own. No terminal, no
+Docker.
+
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/diaberry)
+
+1. **Open your Diaberry's address.** It asks for a setup code. In your Railway
+   project, click Diaberry, then **Variables**, and copy `SETUP_CODE`. It stops a
+   stranger from setting up your Diaberry before you do.
+2. **Paste it, answer a few questions, and make a passkey.** Do this on a computer,
+   not a phone. Diaberry has no passwords, only passkeys, so register a second one
+   afterwards (Profile → My passkeys → Add a passkey) and losing a device will not
+   lock you out.
+3. **Save your backup key.** Diaberry shows it once. Put it in your password
+   manager. Railway's Hobby plan does not back up volumes, so every night Diaberry
+   locks a copy of your diary and keeps the last week of them. They sit on the same
+   disk as your diary, so they protect you from a mistake, not from losing the
+   disk, and nothing can open them without the backup key.
+
+### On a rented server, a cloud machine or a Mac mini
+
 You need:
 
-- A machine with **2 GB of RAM or more**, Linux or macOS: a rented server (a VPS),
-  a Mac mini in a cupboard, or a home server. [Where to run it](docs/guide/install.md)
-  has an example of each. With less, down to 1 GB, or on a Raspberry Pi, see
-  [small machines](docs/guide/small-machines.md).
+- A machine with **2 GB of RAM or more**, Linux or macOS: a VPS from any cloud
+  provider, a Mac mini in a cupboard, or a home server. [Where to run
+  it](docs/guide/install.md) shows how to set up each one.
 - A domain name pointing at it, **or** Tailscale, or neither, on localhost.
 - Docker. The installer offers to install it for you.
 - A looping app that uploads to a Nightscout (Trio, Loop or AndroidAPS), **or** a
   Nightscout you already run.
+
+**Want Diaberry extra secure, so that only your devices can open it?** There is a
+way: Tailscale. It makes a private network out of your own devices, and nothing is
+on the public internet. Set it up first:
+
+1. Put Tailscale on the machine and sign in. On a Mac, use the Tailscale app. On
+   Linux, run `curl -fsSL https://tailscale.com/install.sh | sh`, then
+   `tailscale up`.
+2. Put Tailscale on your phone too. Anyone you share with needs it as well.
+3. Run the installer below and choose **Over Tailscale**.
+
+For extra safety, close the machine's public ports at your provider's firewall
+before you install. Check first that you can still reach the machine over
+Tailscale. Any AI assistant can show you how.
 
 One command, about a minute:
 
@@ -113,7 +161,7 @@ The address you confirm is permanent: **changing it later invalidates every
 passkey.**
 
 Then it starts Diaberry, turns on daily automatic updates (a snapshot first, and
-the old version back if the new one does not answer), and shows you your backup
+the old version back if the new one does not answer), and shows you your
 backup key **once**. Save it in your password manager: no backup can be opened
 without it. Nightly backups switch on once you have saved the key and pressed
 Enter. (An install with no terminal cannot show a key, so it leaves backups off
@@ -134,6 +182,21 @@ testers, and says how to join.
 
 Setting up, signing in, sharing, backups, updating and other ways to install are in
 the [handbook](https://diaberry.org/handbook).
+
+### On a small computer, like a Raspberry Pi
+
+A Raspberry Pi 3, 4 or 5 (on the 64-bit Raspberry Pi OS), or a server with 1 GB of
+memory, runs Diaberry in a lighter mode. It is the same installer and the same
+command, in a terminal on the Pi, and it offers the lighter mode when it sees a
+machine this size. A Pi at home is best reached over Tailscale, so the steps above
+fit it well:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/diaberry/diaberry/main/script/install | sudo bash
+```
+
+[Small machines and Raspberry Pi](docs/guide/small-machines.md) says which Pis work
+and which do not, and why to keep the diary on an SSD rather than an SD card.
 
 ## Yours, and only yours
 
@@ -157,9 +220,10 @@ unlock your phone, so there is no password to steal or reuse.
   server does not mean a lost diary.
 - **Releases are sealed.** Every image is signed in the project's build, and your
   machine checks the signature before it runs anything new: an update that is not
-  the project's own is refused and your running Diaberry is left alone. (An image
-  you build yourself says so with `--allow-unsigned`. The signature is a classical
-  one, not post-quantum.)
+  the project's own is refused and your running Diaberry is left alone. On Railway,
+  which pulls the image itself, that check cannot run. (An image you build yourself
+  says so with `--allow-unsigned`. The signature is a classical one, not
+  post-quantum.)
 
 **The honest limit.** Diaberry is encrypted against a stolen disk and against
 leaked backups. It is **not** encrypted against your hosting provider or anyone
