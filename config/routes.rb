@@ -44,6 +44,11 @@ Rails.application.routes.draw do
   # the wizard and the claim flow stay shut until someone with SSH runs
   # bin/rails diaberry:setup_link (SPEC §6.1).
   get "setup/:token" => "setup#show", as: :setup
+  # The box on the closed door for a deployment with a setup code (SPEC §6.1).
+  # Answers 404 unless one is set, so a plain install shows no trace of it; a
+  # refresh of the page a wrong code came back on lands on the door.
+  post "setup" => "setup#create", as: :setup_code
+  get  "setup" => redirect("/onboarding")
 
   resource  :diary, only: :show, controller: "diary"
   resources :days,  only: :show, param: :date, constraints: { date: /\d{4}-\d{2}-\d{2}/ }

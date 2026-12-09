@@ -7,6 +7,7 @@ Updates install themselves, so a version number never means "you have something 
 ### Added
 - **The installer offers a lighter mode on small machines.** If it finds less than about 2 GB of memory, it asks whether to run Diaberry in a lighter mode that uses about 150 MB less. Before, you had to edit a settings file by hand. Bigger machines are not asked, and nothing changes for them.
 - **Two install guides.** One for any server or Mac with 2 GB or more, with an example for a rented server, a Mac mini and a home server. One for small machines and the Raspberry Pi, with the 64-bit system, storage, and the lighter mode. The old section on the lighter mode moved into it.
+- **A setup code, for hosts where you cannot read the server log.** On a one-click host such as Railway there is no terminal to find the setup link in, so the first page can ask for a code instead. You set `SETUP_CODE` (at least 16 characters) in the host's settings, paste it on the first page, and the setup opens for the same half hour as with a link. It stops working the moment the account exists. Installs made with the installer are not affected. A phone is now asked to use a computer before it is asked for the code, not after.
 
 ### Changed
 - **The installer now says when a system is 32-bit.** Diaberry runs on 64-bit systems only. On a Raspberry Pi with the 32-bit Raspberry Pi OS, the install used to fail at the download with a message from Docker that did not say why. It now stops and tells you to use the 64-bit version.

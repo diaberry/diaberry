@@ -1,18 +1,75 @@
-<% content_for :title, "Not set up yet" %>
-<div class="onboard onboard--welcome">
-  <div class="onboard__inner">
-    <div class="onboard__card onboard__card--plain">
-      <div class="onboard__step onboard__step--plain">
-        <div class="onboard__hero">
-          <%= berry_mark(84) %>
-          <span>Not set up yet.</span>
-        </div>
-        <p class="onboard__signin">
-          Setting this Diaberry up needs a link from the machine it runs on.
-          It waits in the server log: <code>docker logs diaberry</code>.
-        </p>
-        <%= render "shared/flash" %>
+<%# The closed door of a gated, unclaimed Diaberry (SPEC §6.1). Three faces. With no
+    setup code it is what it always was: a statement and where the link waits,
+    and nothing to press. With one (Diaberry.setup_code, a deployment that has
+    no terminal to print a link on) it is the first screen of a one-click
+    install, built like the wizard's own: the berry, a heading, one line, the
+    field and the button. The one line has to answer the only question a first-time
+    visitor has, and on Railway (Diaberry.railway?) that is where the code is, so
+    there it says why it is asked and then lists the three clicks, in the words
+    Railway's own screens use: the person has just come from there, and there is no
+    link out. Anywhere else it is the plain line, and no list. On a phone, with a code set, it is the
+    wizard's own "use a computer" page and no field at all, since the wizard
+    behind the code would only turn the phone away. %>
+<% if phone_waits_for_a_computer? %>
+  <%= render template: "onboarding/computer" %>
+<% else %>
+  <% code_door = Diaberry.setup_code.present? %>
+  <% content_for :title, code_door ? "Welcome to Diaberry" : "Not set up yet" %>
+  <div class="onboard onboard--welcome">
+    <div class="onboard__inner">
+      <div class="onboard__card onboard__card--plain<%= " onboard__card--code" if code_door %>">
+        <% if code_door %>
+          <div class="onboard__step onboard__step--plain">
+            <div class="onboard__hero">
+              <%= berry_mark(84) %>
+            </div>
+            <div class="onboard__head">
+              <h1>Welcome to Diaberry.</h1>
+              <p>
+                <% if Diaberry.railway? %>
+                  First, a quick check that it's you.
+                <% else %>
+                  Paste your setup code to begin.
+                <% end %>
+              </p>
+            </div>
+            <% if Diaberry.railway? %>
+              <%# The three clicks, in the words Railway's own screen uses. The person
+                  came here by clicking the address in Railway, so that tab is still
+                  open behind this one; "click Diaberry, then Variables" is right
+                  whether its panel is already open or only the project's box is. %>
+              <ol class="onboard__steps">
+                <li><span>Go back to your Railway tab</span></li>
+                <li><span>Click Diaberry, then Variables</span></li>
+                <li><span>Copy <strong>SETUP_CODE</strong> and paste it below</span></li>
+              </ol>
+            <% end %>
+            <%= render "shared/flash" %>
+            <%= form_with url: setup_code_path, method: :post, id: "setup-code" do %>
+              <%= text_field_tag :code, nil, class: "input input--lg", autofocus: true,
+                    autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: false,
+                    placeholder: "Paste your code here", enterkeyhint: "go", aria: { label: "Setup code" } %>
+            <% end %>
+          </div>
+          <div class="onboard__foot">
+            <div class="onboard__welcome-actions">
+              <%= button_tag "Continue", form: "setup-code", class: "pill pill--primary" %>
+            </div>
+          </div>
+        <% else %>
+          <div class="onboard__step onboard__step--plain">
+            <div class="onboard__hero">
+              <%= berry_mark(84) %>
+              <span>Not set up yet.</span>
+            </div>
+            <p class="onboard__signin">
+              Setting this Diaberry up needs a link from the machine it runs on.
+              It waits in the server log: <code>docker logs diaberry</code>.
+            </p>
+            <%= render "shared/flash" %>
+          </div>
+        <% end %>
       </div>
     </div>
   </div>
-</div>
+<% end %>

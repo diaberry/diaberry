@@ -16,7 +16,13 @@
           <p>
             Diaberry works well on your phone, but we recommend doing the first
             setup on a computer.
-            <%= Diaberry.gated_setup ? "Open your setup link there." : "Open Diaberry there." %>
+            <%= if Diaberry.setup_code.present?
+                  "Open this address there and paste your setup code."
+                elsif Diaberry.gated_setup
+                  "Open your setup link there."
+                else
+                  "Open Diaberry there."
+                end %>
             Once you're done, Diaberry shows you how to put it on your phone.
           </p>
         </div>

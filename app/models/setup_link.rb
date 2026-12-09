@@ -34,6 +34,13 @@ class SetupLink
     def announce(logger)
       return unless Passkey.none?
 
+      # A code that was set but is too short does nothing, and a person who set
+      # it should not have to wonder why the box is not there. Never the code.
+      if ENV["SETUP_CODE"].present? && Diaberry.setup_code.nil?
+        logger.warn "SETUP_CODE is shorter than " \
+                    "#{Diaberry::SETUP_CODE_MIN_LENGTH} characters, so it is ignored."
+      end
+
       if Diaberry.gated_setup
         logger.info "Diaberry is not set up yet. Open this link on the " \
                     "device you want it set up with (it stays valid until " \

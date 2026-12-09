@@ -23,7 +23,21 @@ module SetupAuthorization
   # hurrying.
   WINDOW = 30.minutes
 
+  included do
+    helper_method :phone_waits_for_a_computer?
+  end
+
   private
+
+  # A phone at the code door, before there is an account. The wizard behind it
+  # asks phones to come back on a computer (OnboardingController#ask_for_a_computer),
+  # so the door says so first instead of taking a code and only then turning the
+  # phone away. Only where a code is set: without one this answers no, and the
+  # door is the one it always was. The same word as the wizard's, the same
+  # harmless wrongness — a phone asking for the desktop site gets the box.
+  def phone_waits_for_a_computer?
+    Diaberry.setup_code.present? && User.none? && DeviceName.phone?(request.user_agent)
+  end
 
   def require_setup_authorization
     return if setup_authorized?

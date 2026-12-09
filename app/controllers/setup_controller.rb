@@ -16,6 +16,10 @@ class SetupController < ApplicationController
 
   rate_limit to: 10, within: 1.minute, with: -> { head :too_many_requests }
 
+  # A phone is shown "use a computer" in place of the box, so a code posted from
+  # one is refused the way the wizard refuses its answers (SPEC §8.1).
+  before_action -> { head :forbidden if phone_waits_for_a_computer? }, only: :create
+
   def show
     return redirect_to new_session_path if Passkey.exists?
     return render_refused unless SetupLink.valid?(params[:token])
@@ -24,7 +28,33 @@ class SetupController < ApplicationController
     redirect_to User.none? ? onboarding_path : new_session_path
   end
 
+  # The same door, opened with a code pasted into the box on the closed page
+  # instead of a link (Diaberry.setup_code, SPEC §6.1). Nothing is said about
+  # whether a code exists: without one this is a 404, as if the route were not
+  # there. The code is compared as two digests, so neither its length nor where
+  # a guess goes wrong shows in how long the answer takes, and the ten-a-minute
+  # limit above is the only brake a guesser meets.
+  def create
+    return head :not_found unless Diaberry.setup_code
+    return redirect_to new_session_path if Passkey.exists?
+
+    unless code_matches?(params[:code])
+      flash.now[:alert] = "That code isn't right. Try copying it again."
+      return render template: "setup/closed", status: :unprocessable_entity
+    end
+
+    allow_setup!
+    redirect_to User.none? ? onboarding_path : new_session_path
+  end
+
   private
+
+  def code_matches?(given)
+    ActiveSupport::SecurityUtils.secure_compare(
+      Digest::SHA256.hexdigest(given.to_s.strip),
+      Digest::SHA256.hexdigest(Diaberry.setup_code)
+    )
+  end
 
   def render_refused
     flash.now[:alert] = "That setup link isn't valid. The server log prints a good one on every boot."

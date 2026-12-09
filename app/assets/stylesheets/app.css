@@ -1165,6 +1165,23 @@ dialog.dialog::backdrop{background:rgba(60,50,40,.34);animation:om-fade .16s var
 .receipt__date{font-weight:var(--fw-medium);color:var(--ink-600)}
 /* The welcome screen's big button, with the quiet way in for a backup under it. */
 .onboard__welcome-actions{display:flex;flex-direction:column;align-items:center;gap:var(--space-4)}
+/* The setup-code door (SPEC §6.1): the field and its one button are a single
+   column the width of the card, like the account step's, with the quiet link
+   centred under them. */
+.onboard__card--code .input{width:100%;max-width:none}
+.onboard__card--code .onboard__head p{text-wrap:balance}
+/* The three clicks on Railway's code door, numbered like a recipe: a green disc
+   and a line each, left on the card's edge like the account step's ticked list. */
+.onboard__steps{list-style:none;margin:0;padding:0;counter-reset:step;display:flex;flex-direction:column;gap:12px}
+.onboard__steps li{counter-increment:step;display:flex;align-items:center;gap:12px;font-size:var(--fs-15);line-height:1.45;color:var(--ink-600)}
+.onboard__steps li::before{
+  content:counter(step);flex:none;width:26px;height:26px;border-radius:50%;
+  display:grid;place-items:center;background:var(--green-100);color:var(--green-700);
+  font-size:var(--fs-13);font-weight:var(--fw-medium);
+}
+.onboard__steps strong{font-weight:var(--fw-medium);color:var(--ink-800)}
+.onboard__card--code .onboard__welcome-actions{width:100%}
+.onboard__card--code .pill{width:100%;justify-content:center;padding:14px 24px;font-size:var(--fs-16)}
 .onboard__signin{font-size:14px;color:var(--ink-400)}
 .range-preview{position:relative}
 .range-preview svg{width:100%;height:auto;display:block}
