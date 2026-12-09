@@ -51,7 +51,7 @@ class Install::SmallMachineTest < ActiveSupport::TestCase
   end
 
   test "memory is shown as megabytes on a small machine and gigabytes on a larger one" do
-    out, = run_shell(body: 'memory_label 970; echo; memory_label 1830; echo; memory_label 3900; echo; memory_label 16384')
+    out, = run_shell(body: "memory_label 970; echo; memory_label 1830; echo; memory_label 3900; echo; memory_label 16384")
     assert_equal [ "970 MB", "1830 MB", "3.8 GB", "16.0 GB" ], out.lines.map(&:chomp)
   end
 
