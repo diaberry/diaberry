@@ -139,8 +139,7 @@ For anyone who likes running their own things. You need:
   it](docs/guide/install.md) shows how to set up each one.
 - A domain name pointing at it, **or** Tailscale, or neither, on localhost.
 - Docker. The installer offers to install it for you.
-- A looping app that uploads to a Nightscout (Trio, Loop or AndroidAPS), **or** a
-  Nightscout you already run.
+- A looping app (Trio, Loop or AndroidAPS), **or** a Nightscout you already run.
 
 **Want Diaberry extra secure, so that only your devices can open it?** There is a
 way: Tailscale. It makes a private network out of your own devices, and nothing is
@@ -200,8 +199,8 @@ the [handbook](https://diaberry.org/handbook).
 
 Got a Raspberry Pi in a drawer? Put it to work, and your data stays in your house.
 A Raspberry Pi 3, 4 or 5 (on the 64-bit Raspberry Pi OS), or a server with 1 GB of
-memory, runs Diaberry in a lighter mode. It is the same installer and the same
-command, in a terminal on the Pi, and it offers the lighter mode when it sees a
+memory, runs Diaberry in a lighter setup. It is the same installer and the same
+command, in a terminal on the Pi, and it offers the lighter setup when it sees a
 machine this size. A Pi at home is best reached over Tailscale, so the steps above
 fit it well:
 
