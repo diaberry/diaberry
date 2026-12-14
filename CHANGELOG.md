@@ -4,6 +4,11 @@ Updates install themselves, so a version number never means "you have something 
 
 ## Unreleased
 
+## 3.8.1 - 2026-12-14
+
+### Changed
+- **The README, the first page people see on GitHub, now says what Diaberry does in the same words as diaberry.org.** It starts with who Diaberry is for, sorts what it does by who it helps (you, your care team, the people who care about you), and shows three ways to get started: point-and-click on Railway, your own server, or a Raspberry Pi. Nothing in the app itself changed.
+
 ## 3.8.0 - 2026-12-09
 
 ### Added
