@@ -5,16 +5,13 @@
 <h1 align="center">Diaberry</h1>
 
 <p align="center">
-  <b>Looping takes most of the work out of diabetes.<br>
-  What it leaves behind is a mountain of numbers,<br>
-  and two questions: <i>why was today like that?</i> and<br>
-  <i>am I getting better or worse?</i></b>
+  <b>Stay on top of your T1D without making it a full-time job.</b>
 </p>
 
 <p align="center">
-  Diaberry turns your loop's numbers into one tile per day, the patterns behind<br>
-  them, and a summary to bring to your clinic. It runs on a server that is only<br>
-  yours.
+  A free, self-hosted diary that automatically turns your loop's data into answers,<br>
+  for you, your care team and the people who care about you.<br>
+  Works with Trio, Loop and AndroidAPS.
 </p>
 
 <p align="center">
@@ -32,35 +29,46 @@
 
 ![Three months of days in Diaberry. Each tile shows how much of that day was in range, and the tags you gave it](docs/guide/img/diary.png)
 
-<sub>Made from synthetic data. The other screens are at [diaberry.org](https://diaberry.org).</sub>
+**Made for one kind of diabetes.** Type 1, with a loop. Built for the moments every
+looper knows: the low at 4 am, the change you tried, the appointment on Thursday.
+Use it like an app on your phone, tablet and computer. No app store needed.
 
-**Is this for you?** Yes, if you have type 1 diabetes, loop with Trio, Loop or
-AndroidAPS, and want to understand your days. Diaberry reads what your loop records
-and turns it into something you can take in at a glance, even on the days you would
-rather not think about diabetes at all.
+**For you**
 
-- **How did the week go?** Every day is a tile showing how much of it you spent in
-  range. Tag the days with what was going on, and months fit on one screen.
-- **Why does this keep happening?** Diaberry points out what repeats in your days:
-  weekends against weekdays, lows after a big bolus, a climb every morning. When
-  you try a change, it shows whether it made a difference.
-- **What did I change last time, and why?** A sheet you keep of your loop's
-  settings, with a timeline of every change and the reason for it.
-- **What do I ask at the clinic?** Write your questions down as they come, note what
-  they told you, and take a clinic summary with you as a PDF.
-- **Can the people who worry about me see I'm okay?** Family follow along in their
-  own follower app. They see glucose, insulin and carbs, never your notes.
+- **See your days laid out like a calendar.** Each day shows how much of it you
+  spent in range, so the rough ones stand out. Tap one for the whole story, hour by
+  hour. Tag the days with what was going on, and see how things like being sick or
+  travelling move your time in range.
+- **Spot the patterns you'd never see yourself.** Diaberry points out what repeats
+  in your days: weekends against weekdays, lows after a big bolus, a climb every
+  morning.
+- **Try one change, and know if it worked.** Have dinner later, bolus earlier,
+  change a loop setting. Diaberry watches your time in range and tells you whether
+  it made a difference, or whether it was just a good fortnight.
+- **Remember which loop setting you changed.** Put your loop's settings into
+  Diaberry and it keeps track of every change you make, and why. Months later, it's
+  all there.
+- **Host it yourself.** Diaberry runs on a server you set up, not ours. No
+  analytics, no telemetry, no trackers, and the code is open, so you don't have to
+  take our word for it.
 
-Diaberry is made for one person: you. It runs on a server of your own, nothing
-leaves it unless you choose to share, and there is nobody else's data on it.
+**For your care team**
 
-> **Not for pens.** Diaberry is for people with type 1 diabetes who use a looping
-> app. It works with Trio, Loop and AndroidAPS, which upload what your loop
-> records. If you inject with pens (MDI), there is nothing for it to read. Pens are
-> not supported and are not planned. The code is open, so you are welcome to add
-> support yourself.
+- **Walk into the clinic with every question ready.** You wrote each one down the
+  moment you thought of it, even straight from a pattern Diaberry spotted, so
+  nothing gets forgotten in the room. Then test what your care team tells you:
+  Diaberry watches your time in range for a month, so you arrive at the next visit
+  knowing whether it worked.
+- **Make a report for your care team in under 5 seconds.** Ready to show, save as
+  a PDF or print.
 
-> **Please read this.** Diaberry is not a medical device and not medical advice.
+**For the people who care about you**
+
+- **Share your glucose in under 30 seconds.** Add a name, send a link, and the
+  people who care about you follow your live glucose, insulin and carbs in their own
+  follower app.
+
+> **Disclaimer.** Diaberry is not a medical device and not medical advice.
 > It shows what your loop recorded and points out patterns. Do not change your
 > therapy because of something you see here without talking to your care team. It
 > comes as it is, with no promise that it is complete or right.
@@ -70,37 +78,42 @@ leaves it unless you choose to share, and there is nobody else's data on it.
 
 ## Nothing new for your loop to learn
 
-Trio, Loop and AndroidAPS already know how to upload to a Nightscout. Give them
-Diaberry's address where the Nightscout address went, and they carry on as before.
-The apps your family use to follow you read from Diaberry the same way. Already run
-a Nightscout? Keep it. Diaberry can read it, and it never writes to it.
+Diaberry has its own Nightscout-compatible API. In plain words: your loop app
+uploads to Diaberry the way it uploads to a Nightscout. Paste Diaberry's address
+where the Nightscout address goes, and Trio, Loop or AndroidAPS keep sending your
+readings and treatments, with nothing new to learn. Sharing works the same way: the
+people who care about you follow your glucose in a follower app on their own phone,
+and you can set them up in under 30 seconds. Already run a Nightscout? Keep it.
+Diaberry can read it on the side, so you can test-drive Diaberry first.
 
 There are two ways to get your numbers in, and you can switch between them at any
 time:
 
-- **Your loop uploads to Diaberry.** Diaberry *is* the Nightscout your app uploads
-  to. This is the one to choose: sharing with followers (which needs an address
-  your people can reach) and the Therapy tab need it. In the app it is called
-  Default.
-- **Diaberry reads your Nightscout.** Diaberry reads a Nightscout you already run,
-  every five minutes. It is the way to try Diaberry without changing anything. In
-  the app it is called Sidecar.
+- **Your loop uploads to Diaberry.** Trio, Loop or AndroidAPS sends its data
+  straight into Diaberry, similar to how it works with Nightscout. This is the one
+  to choose: sharing with followers (which needs an address your people can reach)
+  and the Therapy tab need it. In the app it is called Default mode.
+- **Diaberry reads your Nightscout.** Your loop keeps sending its data to your
+  Nightscout, exactly as it does today, and Diaberry reads it every five minutes and
+  builds your diary from it. Nothing changes for you while you test-drive Diaberry.
+  When you're ready, point your loop at Diaberry instead and glucose sharing turns
+  on. In the app this is called Sidecar mode.
 
-Diaberry is a separate app, not a copy of Nightscout. It follows the same API
-conventions, so your loop and the follower apps your family use work with it as
-they are.
+Diaberry is built from scratch and shares no code with Nightscout. It follows the
+same API conventions, so your loop and the follower apps your family use work with
+it as they are.
 
 ## Get started
 
-There are three ways to run Diaberry. Pick the one that sounds like you.
+**Install tonight. Wake up to how the night went.** There are three ways to run
+Diaberry. Pick where it lives, then connect your looping app.
 
-### On Railway, with nothing to look after
+### Point-and-click install, on Railway (recommended)
 
-The easy way, for anyone who would rather not run a server. You need a Railway
-account on the **Hobby plan** ($5 a month, which includes $5 of usage) and a
-computer. Railway looks after the server. Press the button, wait for it to finish,
-and Diaberry is running in a Railway project that only you own. No terminal, no
-Docker.
+Not a server person? You don't need to be. Railway runs the server for you, so
+there is no terminal and no Docker. Press the button, wait for it to finish, and
+Diaberry is running in a Railway project that only you own. You need a computer and
+a Railway account on the **Hobby plan** ($5 a month, which includes $5 of usage).
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/diaberry)
 
@@ -117,9 +130,9 @@ Docker.
    disk as your diary, so they protect you from a mistake, not from losing the
    disk, and nothing can open them without the backup key.
 
-### On a rented server, a cloud machine or a Mac mini
+### Your own server
 
-You need:
+For anyone who likes running their own things. You need:
 
 - A machine with **2 GB of RAM or more**, Linux or macOS: a VPS from any cloud
   provider, a Mac mini in a cupboard, or a home server. [Where to run
@@ -183,8 +196,9 @@ testers, and says how to join.
 Setting up, signing in, sharing, backups, updating and other ways to install are in
 the [handbook](https://diaberry.org/handbook).
 
-### On a small computer, like a Raspberry Pi
+### Raspberry Pi
 
+Got a Raspberry Pi in a drawer? Put it to work, and your data stays in your house.
 A Raspberry Pi 3, 4 or 5 (on the 64-bit Raspberry Pi OS), or a server with 1 GB of
 memory, runs Diaberry in a lighter mode. It is the same installer and the same
 command, in a terminal on the Pi, and it offers the lighter mode when it sees a
