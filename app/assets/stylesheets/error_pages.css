@@ -5,6 +5,7 @@
    no font file, because those files cannot reach tokens.css or /assets. Paper,
    the berry, a 22px title in ink and a 16px line under it: what offline.html
    always was. Light only, and nothing here moves. This comment is not inlined. */
+:root{color-scheme:light;color-scheme:only light}
 html,body{margin:0}
 .error-page{
   box-sizing:border-box;min-height:100vh;min-height:100dvh;padding:24px;

@@ -83,7 +83,7 @@ module ErrorPages
             <meta name="viewport" content="width=device-width,initial-scale=1">
             <meta name="robots" content="noindex,nofollow">
             <meta name="theme-color" content="#FBF8F7">
-            <meta name="color-scheme" content="light">
+            <meta name="color-scheme" content="only light">
             <title>#{ERB::Util.html_escape(page.heading)} | Diaberry</title>
             <style>
         #{indent(rules, 3)}

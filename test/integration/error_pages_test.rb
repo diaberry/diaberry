@@ -41,7 +41,7 @@ class ErrorPagesTest < ActiveSupport::TestCase
       assert doc.at_css("meta[name=viewport]"), page.file
       assert_equal "noindex,nofollow", doc.at_css("meta[name=robots]")["content"], page.file
       assert_equal "#FBF8F7", doc.at_css("meta[name=theme-color]")["content"], page.file
-      assert_equal "light", doc.at_css("meta[name=color-scheme]")["content"], page.file
+      assert_equal "only light", doc.at_css("meta[name=color-scheme]")["content"], page.file
       assert_equal 1, doc.css("style").size, "#{page.file} carries its own CSS"
       assert_includes doc.at_css("style").text, '"Figtree","Helvetica Neue",Helvetica,Arial,sans-serif', page.file
     end
