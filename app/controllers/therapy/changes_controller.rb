@@ -40,6 +40,11 @@ module Therapy
                                                            updated_at: Time.current)
     end
 
-    def back_params = @window.to_params.merge(section: params[:section].presence).compact
+    # A folded group of lines that was open stays open: a reason typed into one
+    # of its lines should not close it on the person typing.
+    def back_params
+      @window.to_params.merge(section: params[:section].presence,
+                              cluster: params[:cluster].presence).compact
+    end
   end
 end

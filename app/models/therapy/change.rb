@@ -118,7 +118,7 @@ module Therapy
       setting.update!(data: wanted, state: "own", changed_on: on)
       return nil unless sheet.started?
       # An override still being set up has never run, so filling it in changes
-      # nothing: the one line comes when the user says it is done (§8.11.5).
+      # nothing: the one line comes when the user creates it (§8.11.5).
       return nil if setting.preset&.draft?
 
       sheet.entries.create!(

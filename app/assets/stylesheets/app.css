@@ -3828,8 +3828,10 @@ html.is-touring{overflow:hidden}
 }
 .th-caret svg{display:block}
 .th-section.is-open > .th-section__head .th-caret,
-.th-group__fold.is-open .th-caret{transform:rotate(180deg)}
-.th-group__fold .th-caret{color:var(--warm-400)}
+.th-group__fold.is-open .th-caret,
+.th-cluster.is-open .th-caret{transform:rotate(180deg)}
+.th-group__fold .th-caret,
+.th-cluster__head .th-caret{color:var(--warm-400)}
 
 .th-group{display:flex;flex-direction:column;gap:7px}
 .th-group__head,.th-group__fold{
@@ -4180,14 +4182,35 @@ input:checked ~ .th-open__revealed{display:flex}
 .th-entry__ask{font-size:14px;color:var(--green-700)}
 .th-entry__sub{font-size:var(--fs-13);color:var(--ink-400);text-wrap:pretty}
 
+/* Several changes to one override on one day, folded into one line (SPEC
+   §8.11.4): its label, how many, and which settings. Opened, the lines are the
+   ordinary ones, set in a little under a hairline so they read as one thing. */
+.th-cluster{display:flex;flex-direction:column;gap:8px;transition:opacity .16s ease}
+.th-cluster__head{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:inherit}
+.th-cluster__line{display:flex;align-items:center;gap:8px}
+.th-cluster__names{
+  font-size:14px;color:var(--ink-500);min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.th-cluster__rows{
+  display:flex;flex-direction:column;gap:12px;
+  padding-left:12px;border-left:var(--border-1) solid var(--warm-300);
+}
+
 /* Hover drops every other entry and every other dot to .42: the rest of the
    sheet steps back so you can read one change. Opacity only, 160ms, and no
    JavaScript — `:has` is what lets a day's own dot and date follow the entry
    the pointer is actually over. */
-.th-log:hover .th-entry:not(:hover){opacity:.42}
-.th-log:hover .th-day:not(:has(.th-entry:hover)) .th-dot,
-.th-log:hover .th-day:not(:has(.th-entry:hover)) .th-day__date,
-.th-log:hover .th-day:not(:has(.th-entry:hover)) .th-day__year{opacity:.42}
+.th-log:hover .th-entry:not(:hover),
+.th-log:hover .th-cluster:not(:hover){opacity:.42}
+/* A line inside a group steps back with its group, not twice over, and only
+   steps back from a sibling it is not being read beside: pointing at the
+   group's heading, which is how it was opened, must not fade what it opened. */
+.th-log:hover .th-cluster .th-entry:not(:hover){opacity:1}
+.th-log:hover .th-cluster__rows:has(.th-entry:hover) .th-entry:not(:hover){opacity:.42}
+.th-log:hover .th-day:not(:has(.th-entry:hover, .th-cluster:hover)) .th-dot,
+.th-log:hover .th-day:not(:has(.th-entry:hover, .th-cluster:hover)) .th-day__date,
+.th-log:hover .th-day:not(:has(.th-entry:hover, .th-cluster:hover)) .th-day__year{opacity:.42}
 
 /* Editing the timeline in place (SPEC §8.11.4). The date and the reason are
    both taps on the thing itself, and the underline is on the text only. */
@@ -4252,10 +4275,9 @@ a.th-day__date:hover{
 .th-add__cancel{
   font-size:14px;color:var(--ink-400);text-decoration:none;white-space:nowrap;
 }
-/* The foot of a preset that is still being set up: what it means, and the
-   button that ends it (SPEC §8.11.5). */
-.th-setup{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;padding:10px 4px 2px}
-.th-setup__note{font-size:12.5px;color:var(--ink-300)}
+/* The foot of a preset that is still being set up: the button that builds it
+   (SPEC §8.11.5). */
+.th-setup{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:10px 4px 2px}
 .th-setup__form{display:contents}
 
 /* The first run (SPEC §8.11.6). An empty Therapy page is not an empty page:

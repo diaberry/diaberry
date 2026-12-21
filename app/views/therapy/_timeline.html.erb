@@ -27,8 +27,12 @@
         </span>
 
         <div class="th-day__entries">
-          <% day.entries.each do |entry| %>
-            <%= render "therapy/entry", entry: entry, section: section %>
+          <% day.entries.each do |item| %>
+            <% if item.cluster? %>
+              <%= render "therapy/cluster", cluster: item, section: section %>
+            <% else %>
+              <%= render "therapy/entry", entry: item, section: section %>
+            <% end %>
           <% end %>
 
           <% if day.editing_date? %>

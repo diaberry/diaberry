@@ -1691,12 +1691,15 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_equal 0, Therapy::Sheet.current.entries.count
     assert_equal 0, Experiment.count
 
-    # The group says so and has the one button that ends it.
+    # Shut, the group says it is being set up beside its summary. Open, the rows
+    # carry the values, so it says only that, and the one button that builds it
+    # has no sentence beside it.
     get therapy_path(section: "adjust")
     assert_select ".th-group__note", text: /\ASetting up · /
     get therapy_path(section: "adjust", fold: "preset-#{preset.id}")
-    assert_select ".th-setup .th-setup__note", text: /Setting up/
-    assert_select ".th-setup button", text: "Done"
+    assert_select ".th-group__note", text: "Setting up"
+    assert_select ".th-setup button", text: "Create Override"
+    assert_select ".th-setup", text: "Create Override"
 
     # And a row of it opens onto a single Save: no monitor, no reason, no date.
     get therapy_path(section: "adjust", fold: "preset-#{preset.id}", open: preset.setting_key("pct"))
@@ -1722,7 +1725,11 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     get therapy_path(section: "adjust", fold: "preset-#{preset.id}")
     assert_select ".th-setup", 0
-    assert_select ".th-group__note", text: /\ASetting up/, count: 0
+    # Open, a finished override says nothing beside its name: the rows below
+    # have the numbers. Shut, the summary is back.
+    assert_select ".th-group__note", text: "", count: 1
+    get therapy_path(section: "adjust")
+    assert_select ".th-group__note", text: /\A80%/
 
     # The timeline says which preset, above, and what happened to it.
     assert_select ".th-entry__group", text: "Override · Sleep"
@@ -1783,6 +1790,123 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_nil asmax.at_css(".th-entry__group"), "a setting of the app's own has no label"
   end
 
+  # ---- several changes to one preset on one day (SPEC §8.11.4) -----------
+
+  def cluster_key_for(preset, day = Current.today) = "#{day.iso8601}-#{preset.id}"
+
+  test "two changes to one override on one day fold into one line that says how many and which" do
+    started_sheet
+    preset = finished("adjustment", "Sleep")
+    patch therapy_setting_path(key: preset.setting_key("pct")), params: { value: "80", section: "adjust" }
+    patch therapy_setting_path(key: preset.setting_key("target")),
+          params: { value: "5.5", on: "1", section: "adjust" }
+
+    get therapy_path
+
+    assert_select ".th-cluster", 1
+    assert_select ".th-cluster__head .th-entry__group", text: "Override · Sleep"
+    assert_select ".th-cluster__head .th-entry__name", text: "2 changes"
+    assert_select ".th-cluster__names", text: "Override Target, Basal Rate Adjustment"
+    # Shut, the lines are not on the page. "Added" is not a change: it stays a line.
+    assert_select ".th-cluster__rows", 0
+    assert_select ".th-entry__delta", 0
+    assert_select ".th-entry__name", text: "Added"
+    assert_select ".th-cluster .th-entry", 0
+  end
+
+  test "an opened group lists its lines under one label, each with its own reason" do
+    started_sheet
+    preset = finished("adjustment", "Sleep")
+    patch therapy_setting_path(key: preset.setting_key("pct")), params: { value: "80", section: "adjust" }
+    patch therapy_setting_path(key: preset.setting_key("target")),
+          params: { value: "5.5", on: "1", section: "adjust" }
+
+    get therapy_path(cluster: cluster_key_for(preset))
+
+    assert_select ".th-cluster.is-open"
+    assert_select ".th-cluster__names", 0
+    assert_select ".th-cluster__rows .th-entry", 2
+    assert_select ".th-cluster__rows .th-entry .th-entry__group", 0, "the label is said once, above"
+    assert_select ".th-cluster__rows .th-entry__ask", text: "Add a reason", count: 2
+    # The way back shuts it.
+    assert_select ".th-cluster__head[href]" do |links|
+      assert_no_match(/cluster=/, links.first["href"])
+    end
+  end
+
+  test "one change to an override is a line, not a group" do
+    started_sheet
+    preset = finished("adjustment", "Sleep")
+    patch therapy_setting_path(key: preset.setting_key("pct")), params: { value: "80", section: "adjust" }
+
+    get therapy_path
+
+    assert_select ".th-cluster", 0
+    assert_select ".th-entry__delta", text: "100 → 80%"
+  end
+
+  test "a group is made of one override's changes on one day, and of nothing else" do
+    started_sheet
+    sleep_preset = finished("adjustment", "Sleep")
+    walk = finished("temp_target", "Walk")
+    [ [ sleep_preset, "pct", "80" ], [ sleep_preset, "pct", "70" ],
+      [ walk, "tgt", "7.0" ], [ walk, "dur", "90" ] ].each do |preset, row, value|
+      patch therapy_setting_path(key: preset.setting_key(row)), params: { value: value, section: "adjust" }
+    end
+    # Two of the app's own settings on the same day never fold: they have no label.
+    patch therapy_setting_path(key: "algo/asmax"), params: { value: "140", section: "algo" }
+    patch therapy_setting_path(key: "algo/asmin"), params: { value: "80", section: "algo" }
+
+    get therapy_path
+
+    assert_equal [ "Override · Sleep", "Temp Target · Walk" ].sort,
+                 css_select(".th-cluster__head .th-entry__group").map(&:text).sort
+    assert_equal [ "2 changes" ] * 2, css_select(".th-cluster__head .th-entry__name").map(&:text)
+    assert_select ".th-entry__name", text: "Autosens Max"
+    assert_select ".th-entry__name", text: "Autosens Min"
+
+    # The same two changes to Sleep on different days are two lines.
+    Therapy::Sheet.current.entries.where(setting_key: sleep_preset.setting_key("pct"))
+                  .order(:id).first.update!(changed_on: Current.today - 1)
+    get therapy_path
+    assert_equal [ "Temp Target · Walk" ], css_select(".th-cluster__head .th-entry__group").map(&:text)
+  end
+
+  test "a setting changed three times in a group is named once" do
+    started_sheet
+    preset = finished("adjustment", "Sleep")
+    %w[80 70 60].each do |value|
+      patch therapy_setting_path(key: preset.setting_key("pct")), params: { value: value, section: "adjust" }
+    end
+
+    get therapy_path
+
+    assert_select ".th-cluster__head .th-entry__name", text: "3 changes"
+    assert_select ".th-cluster__names", text: "Basal Rate Adjustment"
+  end
+
+  test "a line being removed opens its group, and a reason saved inside one keeps it open" do
+    started_sheet
+    preset = finished("adjustment", "Sleep")
+    patch therapy_setting_path(key: preset.setting_key("pct")), params: { value: "80", section: "adjust" }
+    patch therapy_setting_path(key: preset.setting_key("target")),
+          params: { value: "5.5", on: "1", section: "adjust" }
+    change = Therapy::Sheet.current.entries.where(kind: "change").reorder(:id).first
+    key = cluster_key_for(preset)
+
+    get therapy_path(edit: "delete-#{change.id}")
+    assert_select ".th-cluster.is-open .th-entry__confirm"
+
+    # Every way out of a line carries the group's key, so it stays open.
+    get therapy_path(cluster: key)
+    assert_select ".th-cluster__rows form[action*='cluster=#{key}']", minimum: 2
+    assert_select ".th-cluster__rows a.th-entry__drop[href*='cluster=#{key}']", 2
+
+    patch therapy_change_path(change, section: "adjust", cluster: key), params: { reason: "Night lows" }
+    assert_redirected_to therapy_path(section: "adjust", cluster: key)
+    assert_equal "Night lows", change.reload.reason
+  end
+
   test "a line keeps its preset's name when the preset is taken away" do
     started_sheet
     preset = finished("adjustment", "Sleep")
@@ -1817,6 +1941,27 @@ class TherapyTest < ActionDispatch::IntegrationTest
     notices = JSON.parse(css_select("[data-controller=therapy-editor]").first["data-therapy-editor-notices-value"])
     assert_equal "You changed Basal Rate Adjustment in Override · Sleep today. See what that does before changing more.",
                  notices[Current.today.iso8601]
+  end
+
+  test "the button that builds a preset is named for what it builds" do
+    started_sheet
+    add_preset(kind: "temp_target", name: "Walk")
+    preset = Therapy::Sheet.current.presets.sole
+
+    get therapy_path(section: "adjust", fold: "preset-#{preset.id}")
+
+    assert_select ".th-setup button", text: "Create Temp Target"
+  end
+
+  test "Loop's preset builds with a button that says Create Preset" do
+    sign_in_running("loop")
+    Therapy::Sheet.current.update!(started_on: Current.today - 30)
+    add_preset(kind: "preset", name: "Cruise")
+    preset = Therapy::Sheet.current.presets.sole
+
+    get therapy_path(section: "adjust", fold: "preset-#{preset.id}")
+
+    assert_select ".th-setup button", text: "Create Preset"
   end
 
   test "Done twice does not write a second line" do

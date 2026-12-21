@@ -23,8 +23,9 @@ module Therapy
       def spine? = !!spine
     end
 
-    Entry = Struct.new(:id, :name, :delta, :lines, :reason, :kind, :editing, :group,
+    Entry = Struct.new(:id, :name, :delta, :lines, :reason, :kind, :editing, :group, :cluster_key,
                        keyword_init: true) do
+      def cluster? = false
       # Which override, temp target or preset the line is about, said above it
       # in the sheet's own group caption — so a line about Sleep's duration
       # cannot be read as one about the app's (SPEC §8.11.4).
@@ -36,6 +37,19 @@ module Therapy
       # The delete confirmation is open on this entry; opening it closes the
       # change sheet (§8.11.4).
       def confirming_delete? = editing == "delete"
+    end
+
+    # Two or more changes to one override, temp target or preset on one day,
+    # folded into one line so a busy afternoon of setting one up does not
+    # bloat the timeline (§8.11.4). Shut it says how many and which; open, the
+    # lines are the ordinary ones, each with its own reason and its own ✕.
+    Cluster = Struct.new(:key, :group, :entries, :open, keyword_init: true) do
+      def cluster? = true
+      def open? = !!open
+      def count = entries.size
+      # Each setting once, in the order the lines come: three changes to one
+      # duration are still one thing that moved.
+      def names = entries.map(&:name).uniq.join(", ")
     end
 
     attr_reader :sheet, :units
@@ -86,7 +100,7 @@ module Therapy
                 spine: index < grouped.length - 1,
                 anchor: ordered_rows.first.id,
                 editing_date: ordered_rows.any? { editing(it) == "date" },
-                entries: ordered_rows.map { entry_for(it) })
+                entries: items_for(date, ordered_rows))
       end
     end
 
@@ -97,10 +111,48 @@ module Therapy
       rows.partition { !it.origin? }.flatten
     end
 
-    def entry_for(change)
+    # The lines of one day, with the changes to one preset folded into a single
+    # item where there are two or more of them. The item sits where the newest
+    # of them would have. A preset's *Added* and *Removed* lines are about the
+    # preset itself and stay lines of their own, and so does a lone change.
+    def items_for(date, changes)
+      clusters = changes.select { clusterable?(it) }.group_by { preset_id(it) }
+                        .select { |_, members| members.size > 1 }
+      placed = {}
+
+      changes.filter_map do |change|
+        id = preset_id(change) if clusterable?(change)
+        members = clusters[id]
+        next entry_for(change) if members.nil?
+        next if placed[id]
+
+        placed[id] = true
+        cluster_for(date, id, members)
+      end
+    end
+
+    def cluster_for(date, preset_id, members)
+      key = "#{date.iso8601}-#{preset_id}"
+      entries = members.map { entry_for(it, cluster_key: key) }
+      # Open when asked for, and while any of its lines is being edited or
+      # removed: a delete asked about inside a shut group would be invisible.
+      open = @params[:cluster].to_s == key ||
+             entries.any? { it.editing.present? && it.editing != "date" }
+      Cluster.new(key: key, group: members.first.group_name, entries: entries, open: open)
+    end
+
+    def clusterable?(change)
+      !change.origin? && !change.preset_line? && change.group_name.present? &&
+        preset_id(change).present?
+    end
+
+    # `preset:7/duration` is the row of preset 7.
+    def preset_id(change) = change.setting_key.to_s[/\Apreset:(\d+)\//, 1]
+
+    def entry_for(change, cluster_key: nil)
       Entry.new(id: change.id, kind: change.kind, reason: change.reason,
                 name: name_for(change), delta: delta_for(change), lines: lines_for(change),
-                editing: editing(change), group: change.group_name)
+                editing: editing(change), group: change.group_name, cluster_key: cluster_key)
     end
 
     # `?edit=reason-7`, `date-7`, `delete-7` — one param, self-describing, and

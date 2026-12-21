@@ -23,11 +23,11 @@ module Therapy
 
     scope :ordered, -> { order(:position, :id) }
 
-    # `draft?` is "being set up": added after tracking began and not yet marked
-    # done. Its rows save plainly and nothing about it is logged, because a
+    # `draft?` is "being set up": added after tracking began and not yet
+    # created. Its rows save plainly and nothing about it is logged, because a
     # preset that has never run has changed nothing (§8.11.5).
 
-    # The user says it is built. From here on it is one of the settings: a change
+    # The user creates it. From here on it is one of the settings: a change
     # to it is logged and can be monitored, and the timeline gets one line saying
     # it now exists.
     def finish!(on: Current.today)
@@ -54,10 +54,10 @@ module Therapy
     # The prefix on the group's caption comes from the tree, so the app's own
     # word for it is the one on screen: "Override · Sleep" for Trio,
     # "Preset · Sleep" for Loop.
-    def caption(tree = sheet.tree)
-      prefix = tree.preset_template(kind)&.caption || kind.humanize
-      "#{prefix} · #{name}"
-    end
+    def caption(tree = sheet.tree) = "#{kind_caption(tree)} · #{name}"
+
+    # Just the app's word for the kind: "Override", "Temp Target", "Preset".
+    def kind_caption(tree = sheet.tree) = tree.preset_template(kind)&.caption || kind.humanize
 
     # A preset's settings are keyed off its id, so two presets called Sleep
     # never collide and renaming one does not orphan its values.

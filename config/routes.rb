@@ -77,7 +77,7 @@ Rails.application.routes.draw do
     resources :changes, only: [ :update, :destroy ]
     # The user's own preset groups (SPEC §8.11.5). No :update — a preset's rows
     # are ordinary settings and edit through the change sheet like any other.
-    # `finish` is its Done button: the preset is built, and goes on the timeline.
+    # `finish` is its Create button: the preset is built, and goes on the timeline.
     resources :presets, only: [ :create, :destroy ] do
       patch :finish, on: :member
     end

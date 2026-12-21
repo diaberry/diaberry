@@ -5,10 +5,10 @@ module Therapy
   # Settings, and its contents are objects the user built — so this section is
   # not a fixed list, and adding to it is adding a row to a table.
   #
-  # **A preset is being set up until the user says it is done.** Once tracking
+  # **A preset is being set up until the user creates it.** Once tracking
   # has begun, a new one is a draft: its rows save plainly, with no monitor
   # button and nothing on the timeline, because it has never run and filling it
-  # in changes nothing. *Done* writes the one line — *Override · Sleep, added* —
+  # in changes nothing. *Create* writes the one line — *Override · Sleep, added* —
   # and from then on it is one of the settings. Taking a finished one away
   # writes a line too; a draft that is thrown away writes nothing, having never
   # been there. Before tracking begins none of this applies: nothing is logged
@@ -35,7 +35,7 @@ module Therapy
       redirect_to therapy_path(back_params.merge(fold: "preset-#{preset.id}"))
     end
 
-    # *Done*: the preset is built. It stays open, so the page does not move.
+    # *Create Override* (and its kin): the preset is built. It stays open, so the page does not move.
     def finish
       preset = @sheet.presets.find_by(id: params[:id])
       raise ActionController::RoutingError, "Not Found" if preset.nil?

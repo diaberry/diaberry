@@ -29,6 +29,15 @@ module Therapy
       def open? = !fold? || !!open
       def captioned? = caption.present?
       def preset? = preset.present?
+      # What the caption row says beside the caret. A shut preset gives its
+      # summary, so a list of them reads without opening any; an open one has
+      # every value in the rows under it, so it says only what the rows cannot:
+      # that it is still being set up (§8.11.5).
+      def shown_note
+        return note unless preset? && open?
+
+        "Setting up" if preset.draft?
+      end
       # The caption row holds a fixed height and the confirm's buttons are
       # smaller than it, so nothing below moves when the question appears.
       def confirming_remove? = !!removing

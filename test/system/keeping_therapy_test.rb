@@ -402,6 +402,12 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     assert_selector ".th-row__value", text: "1 h 5 m"
     assert_selector ".th-row", count: 2, wait: 3
+
+    # Open, the caption row leaves its summary to the rows; shut, it is back
+    # with the change in it.
+    assert_no_selector ".th-group__note", text: "1 h 5 m"
+    find(".th-group__fold", text: /walk/i).click
+    assert_no_selector ".th-row"
     assert_selector ".th-group__note", text: "8.0 mmol/L · 1 h 5 m"
   end
 
@@ -1268,13 +1274,15 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
   # Once tracking has begun, a new override is set up first: plain saves, nothing
   # on the timeline, and one line when the user says it is done (SPEC §8.11.5).
-  test "a new override is set up with plain saves and goes on the timeline when Done is pressed" do
+  test "a new override is set up with plain saves and goes on the timeline when it is created" do
     Therapy::Sheet.current.update!(started_on: Current.today - 30)
     visit therapy_path(section: "adjust")
 
     add_a_preset("Override", "Sleep")
-    assert_selector ".th-group__note", text: /Setting up/i
-    assert_selector ".th-setup", text: /Setting up/
+    # Open, the caption row says only that it is being set up; the summary of
+    # its values comes back when it is shut.
+    assert_selector ".th-group__note", exact_text: "Setting up"
+    assert_selector ".th-setup", exact_text: "Create Override"
 
     find(".th-row__tap", text: "Basal Rate Adjustment").click
     assert_selector ".th-open__save--idle", text: "Save"
@@ -1284,11 +1292,16 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector ".th-row__value", text: "105%"
     assert_equal 0, Therapy::Sheet.current.entries.count
 
-    click_on "Done"
+    click_on "Create Override"
     assert_no_selector ".th-setup"
     assert_selector ".th-entry__group", text: /override · sleep/i
     assert_selector ".th-entry__name", text: "Added"
     assert_equal [ "preset_added" ], Therapy::Sheet.current.entries.pluck(:kind)
+
+    # Shut, the caption row has its summary back.
+    find(".th-group__fold").click
+    assert_selector ".th-group__note", text: "105%"
+    assert_no_selector ".th-group__note", text: /Setting up/
   end
 
   test "a temporary target is named for what it is for" do
@@ -1403,7 +1416,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     start_tracking
     visit therapy_path(section: "adjust")
     add_a_preset("Override", "Sleep")
-    click_on "Done"
+    click_on "Create Override"
     assert_no_selector ".th-setup"
 
     find(".th-row__tap", text: "Basal Rate Adjustment").click
@@ -1419,6 +1432,41 @@ class KeepingTherapyTest < ApplicationSystemTestCase
       assert_selector ".th-entry__group", text: /override · sleep/i, minimum: 2
       assert_selector ".th-entry__name", text: "Basal Rate Adjustment"
       assert_selector ".th-entry__delta", text: "100 → 80%"
+    end
+  end
+
+  # Two changes to one override on one day are one line on the timeline, and a
+  # reason typed inside it does not close it on the person typing (SPEC §8.11.4).
+  test "changes to one override fold into a group that opens and shuts" do
+    start_tracking
+    visit therapy_path(section: "adjust")
+    add_a_preset("Override", "Sleep")
+    click_on "Create Override"
+    preset = Therapy::Sheet.current.presets.sole
+    Therapy::Change.record!(sheet: Therapy::Sheet.current, key: preset.setting_key("pct"), value: "80",
+                            units: Current.user.units)
+    Therapy::Change.record!(sheet: Therapy::Sheet.current, key: preset.setting_key("smbadv"), value: "1",
+                            units: Current.user.units)
+    visit therapy_path
+
+    within(".th-log") do
+      assert_selector ".th-cluster__head", text: /2 changes/
+      assert_selector ".th-cluster__names", text: "Override Max SMB Minutes, Basal Rate Adjustment"
+      assert_no_selector ".th-cluster__rows"
+
+      find(".th-cluster__head").click
+      assert_selector ".th-cluster__rows .th-entry", count: 2
+      assert_no_selector ".th-cluster__rows .th-entry__group"
+
+      # A reason typed in a line keeps the group open.
+      first(".th-cluster__rows .th-entry__ask").click
+      find(".th-entry__edit input").set("Night lows").send_keys(:enter)
+      assert_selector ".th-cluster__rows .th-entry__why", text: "Night lows"
+      assert_selector ".th-cluster.is-open"
+
+      find(".th-cluster__head").click
+      assert_no_selector ".th-cluster__rows"
+      assert_selector ".th-cluster__head", text: /2 changes/
     end
   end
 

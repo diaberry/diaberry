@@ -1,0 +1,29 @@
+<%# Several changes to one override on one day, folded into one line (SPEC
+    §8.11.4). Shut, it says how many and which settings. Open, its lines are the
+    ordinary ones — each with its own reason and its own ✕ — under the one
+    label, so they do not repeat it. It opens the way a group of the sheet does:
+    a link carrying `cluster`, a panel the `accordion` frame grows into place,
+    and a caret it turns. %>
+<div class="<%= class_names("th-cluster", "is-open" => cluster.open?) %>">
+  <%= link_to therapy_path(window_params.merge(section: section,
+                cluster: (cluster.key unless cluster.open?))),
+        class: "th-cluster__head",
+        data: { accordion_closes: ("cluster-#{cluster.key}" if cluster.open?) } do %>
+    <span class="th-entry__group"><%= cluster.group %></span>
+    <span class="th-cluster__line">
+      <span class="th-entry__name"><%= pluralize(cluster.count, "change") %></span>
+      <%= render "therapy/caret" %>
+    </span>
+    <% unless cluster.open? %>
+      <span class="th-cluster__names"><%= cluster.names %></span>
+    <% end %>
+  <% end %>
+
+  <% if cluster.open? %>
+    <%= tag.div class: "th-cluster__rows", data: { accordion_key: "cluster-#{cluster.key}" } do %>
+      <% cluster.entries.each do |entry| %>
+        <%= render "therapy/entry", entry: entry, section: section, labelled: false %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

@@ -13,7 +13,7 @@
         <span class="th-group__caption"><%= group.caption %></span>
         <%= render "therapy/caret" %>
         <span class="spacer"></span>
-        <span class="th-group__note"><%= group.note %></span>
+        <span class="th-group__note"><%= group.shown_note %></span>
       <% end %>
     <% end %>
     <% if group.preset? %>
@@ -43,12 +43,13 @@
       <% end %>
     <% end %>
 
-    <%# A preset still being set up says so, and has the one button that ends
-        it (SPEC §8.11.5). Until then nothing about it is on the timeline. %>
+    <%# A preset still being set up has the one button that builds it (SPEC
+        §8.11.5). The caption row already says "Setting up", and until the
+        button is pressed nothing about it is on the timeline. %>
     <% if group.preset&.draft? %>
       <div class="th-setup">
-        <span class="th-setup__note">Setting up. It goes on your timeline when you press Done.</span>
-        <%= button_to "Done", finish_therapy_preset_path(group.preset, section: section.id),
+        <%= button_to "Create #{group.preset.kind_caption(page.tree)}",
+              finish_therapy_preset_path(group.preset, section: section.id),
               method: :patch, class: "th-add__go", form_class: "th-setup__form" %>
       </div>
     <% end %>

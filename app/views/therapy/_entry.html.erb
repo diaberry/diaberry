@@ -9,7 +9,7 @@
   <%# A line about one override, temp target or preset says which, in the same
       small caps the sheet's group heading uses; a line about the app's own
       setting has no label (SPEC §8.11.4). %>
-  <% if entry.group? %>
+  <% if entry.group? && local_assigns.fetch(:labelled, true) %>
     <span class="th-entry__group"><%= entry.group %></span>
   <% end %>
   <span class="th-entry__head">
@@ -24,15 +24,18 @@
       <% if entry.confirming_delete? %>
         <span class="th-entry__confirm">
           <%# No question: the button says what it does, and the row is the change. %>
-          <%= button_to "Remove", therapy_change_path(entry.id, section: section),
+          <%= button_to "Remove", therapy_change_path(entry.id, section: section,
+                                                      cluster: entry.cluster_key),
                 method: :delete, class: "pill pill--sm pill--danger",
                 form_class: "th-entry__form", aria: { label: "Remove this change" } %>
-          <%= link_to "Cancel", therapy_path(window_params.merge(section: section)),
+          <%= link_to "Cancel", therapy_path(window_params.merge(section: section,
+                                                                 cluster: entry.cluster_key)),
                 class: "link-button" %>
         </span>
       <% else %>
         <%= link_to therapy_path(window_params.merge(section: section,
-                                                     edit: "delete-#{entry.id}")),
+                                                     edit: "delete-#{entry.id}",
+                                                     cluster: entry.cluster_key)),
               class: "th-entry__drop x-button x-reveal", title: "Remove this change",
               aria: { label: "Remove this change" } do %><%= render "shared/cross", size: 11 %><% end %>
       <% end %>
@@ -63,7 +66,8 @@
 
       <%# Hidden by class, not by attribute: the controller toggles it, and the
           initial state has to be unambiguous. %>
-      <%= form_with url: therapy_change_path(entry.id, section: section), method: :patch,
+      <%= form_with url: therapy_change_path(entry.id, section: section,
+                                             cluster: entry.cluster_key), method: :patch,
             class: "th-entry__edit is-hidden",
             data: { inline_edit_target: "form editor" } do %>
         <%= text_field_tag "reason", entry.reason, class: "input input--inline",
