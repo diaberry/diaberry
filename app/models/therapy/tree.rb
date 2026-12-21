@@ -29,9 +29,9 @@ module Therapy
     end
 
     # The rows a new preset is built with, and the words the add flow uses.
-    # `caption` prefixes the group ("Adjustment · Sleep"); `label` is the chip
-    # the user picks ("Temporary Target", which Trio's own UI calls a temp
-    # target and Diaberry spells out).
+    # `caption` prefixes the group ("Override · Sleep"); `label` is the chip
+    # the user picks ("Temp Target"). Both are the app's own words, spelled as
+    # its own screen spells them.
     PresetTemplate = Struct.new(:kind, :caption, :label, :placeholder, :rows,
                                 keyword_init: true)
 

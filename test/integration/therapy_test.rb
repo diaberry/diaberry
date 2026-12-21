@@ -404,7 +404,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     get therapy_path(section: "adjust")
 
-    assert_equal [ "Adjustment · Sleep", "Temp Target · Walk" ],
+    assert_equal [ "Override · Sleep", "Temp Target · Walk" ],
                  css_select(".th-group__caption").map(&:text)
     assert_select ".th-section__count", text: /None yet/, count: 0
 
@@ -1544,7 +1544,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
   test "each app offers exactly the kinds of preset it has" do
     sign_in_running("trio")
     get therapy_path(section: "adjust", add: "pick")
-    assert_equal [ "Adjustment", "Temporary Target" ],
+    assert_equal [ "Override", "Temp Target" ],
                  css_select(".th-add__row .chip").map(&:text)
 
     @user.update!(aid_app: "loop")
@@ -1594,7 +1594,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_equal 100, preset.settings.first.data
 
     follow_redirect!
-    assert_select ".th-group__caption", text: "Adjustment · Sleep"
+    assert_select ".th-group__caption", text: "Override · Sleep"
     assert_select ".th-row__name", text: "Basal Rate Adjustment"
     assert_select ".th-row__value", text: "100%"
   end
@@ -1604,7 +1604,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
     add_preset(kind: "adjustment", name: "Sleep")
     add_preset(kind: "temp_target", name: "Walk")
     get therapy_path(section: "adjust")
-    assert_equal [ "Adjustment · Sleep", "Temp Target · Walk" ],
+    assert_equal [ "Override · Sleep", "Temp Target · Walk" ],
                  css_select(".th-group__caption").map(&:text)
 
     @user.update!(aid_app: "loop")
@@ -1619,7 +1619,7 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     get therapy_path(section: "adjust")
 
-    assert_equal [ "Adjustment · Sleep", "Adjustment · Cruise", "Adjustment · Charging" ],
+    assert_equal [ "Override · Sleep", "Override · Cruise", "Override · Charging" ],
                  css_select(".th-group__caption").map(&:text)
   end
 

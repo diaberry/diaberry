@@ -217,13 +217,16 @@ module Therapy
       # is not a fixed list of rows but a list of the user's own presets.
       section :adjust, "Adjustments", presets: [ :adjustment, :temp_target ]
 
-      # "Adjustment", not "Override": that is what Trio's own UI calls them.
-      # The rows follow the Add Adjustment form from the top; the name is the
-      # preset's own. What Trio hides on a choice — the SMB hours unless the
+      # "Override": Trio's Adjustments screen is the place, and an override is
+      # what it calls the thing (the tab, "Add Override", "Start Override" —
+      # every release from 1.0 to 1.1.0 and dev). The kind stays `adjustment`
+      # because it is a key in the database; only the words on screen are
+      # Trio's. The rows follow the Add Override form from the top; the name is
+      # the preset's own. What Trio hides on a choice — the SMB hours unless the
       # schedule is picked, the SMB minutes when SMBs are off or the override
       # is, the duration when it runs indefinitely — is hidden here on the same
       # choice, and keeps whatever it holds.
-      preset_template :adjustment, caption: "Adjustment", label: "Adjustment",
+      preset_template :adjustment, caption: "Override", label: "Override",
                                    placeholder: "Name it, like Sleep" do
         num :pct, "Basal Rate Adjustment", unit: "%", dec: 0, step: 5, min: 40,
             max: 150, default: 100
@@ -249,7 +252,7 @@ module Therapy
             default: 60, child: true, shown_when: { indef: false }
       end
 
-      preset_template :temp_target, caption: "Temp Target", label: "Temporary Target",
+      preset_template :temp_target, caption: "Temp Target", label: "Temp Target",
                                     placeholder: "Name it, like Walk" do
         num :tgt, "Target Glucose", unit: "@g", min: 80, max: 200, default: 144
         num :dur, "Duration", unit: "min", hm: true, dec: 0, step: 5, min: 5, max: 1435,

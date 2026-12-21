@@ -420,7 +420,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_equal 3.1, Therapy::Sheet.current.setting("algo/mdsm").data
   end
 
-  # The Add Adjustment form's own answers: a list that is Trio's to give, and
+  # The Add Override form's own answers: a list that is Trio's to give, and
   # the hours of a scheduled pause.
   test "an adjustment's choice and its pause hours save from the sheet" do
     preset = Therapy::Sheet.current.presets.create!(kind: "adjustment", name: "Sleep")
@@ -1147,7 +1147,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   # ---- presets (SPEC §8.11.5) -------------------------------------------
 
   # Each step navigates, so each one is waited for: `click_on` takes what is on
-  # the page at that instant, and on a stale one "Adjustment" matches the
+  # the page at that instant, and on a stale one "Adjustments" matches the
   # section header rather than the chip.
   def add_a_preset(kind, name)
     click_on "＋ Add new"
@@ -1164,9 +1164,9 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     visit therapy_path(section: "adjust")
 
     assert_selector ".th-section__count", text: "None yet"
-    add_a_preset("Adjustment", "Sleep")
+    add_a_preset("Override", "Sleep")
 
-    assert_selector ".th-group__caption", text: /\AADJUSTMENT · SLEEP\z/
+    assert_selector ".th-group__caption", text: /\AOVERRIDE · SLEEP\z/
     assert_selector ".th-row__name", text: "Basal Rate Adjustment"
     assert_selector ".th-row__name", text: "Override Max SMB Minutes"
     assert_selector ".th-row", count: 6
@@ -1178,7 +1178,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     click_on "＋ Add new"
     assert_selector ".th-add__row .chip", minimum: 1
-    click_on "Temporary Target"
+    click_on "Temp Target"
 
     # Named for what it is for, and the hint says so in the app's own words.
     assert_selector ".th-add__name[placeholder='Name it, like Walk']"
@@ -1196,7 +1196,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     click_on "＋ Add new"
     assert_selector ".th-add__row .chip", minimum: 1
-    click_on "Adjustment"
+    click_on "Override"
     assert_selector ".th-add__name"
 
     click_on "Cancel"
@@ -1238,7 +1238,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   # than it, so nothing below moves when the question appears.
   test "removing a preset asks first, and the rows below do not move" do
     visit therapy_path(section: "adjust")
-    add_a_preset("Adjustment", "Sleep")
+    add_a_preset("Override", "Sleep")
     assert_selector ".th-row", count: 6
 
     # Measured from the group's own top, not the viewport's: clicking scrolls
@@ -1269,13 +1269,13 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
   test "cancelling the remove leaves the preset where it was" do
     visit therapy_path(section: "adjust")
-    add_a_preset("Adjustment", "Sleep")
+    add_a_preset("Override", "Sleep")
 
     find(".th-group__drop").click
     assert_selector ".th-group__confirm"
     within(".th-group__confirm") { click_on "Cancel" }
 
-    assert_selector ".th-group__caption", text: /\AADJUSTMENT · SLEEP\z/
+    assert_selector ".th-group__caption", text: /\AOVERRIDE · SLEEP\z/
     assert_equal 1, Therapy::Sheet.current.presets.count
   end
 
@@ -1283,7 +1283,7 @@ class KeepingTherapyTest < ApplicationSystemTestCase
   test "a preset's row edits through the change sheet like any other" do
     start_tracking
     visit therapy_path(section: "adjust")
-    add_a_preset("Adjustment", "Sleep")
+    add_a_preset("Override", "Sleep")
 
     find(".th-row__tap", text: "Basal Rate Adjustment").click
 

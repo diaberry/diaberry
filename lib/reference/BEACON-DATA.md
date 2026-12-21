@@ -733,7 +733,7 @@ three apps.
 | Event | `eventType` | Fields | Notes |
 |---|---|---|---|
 | Temp target | `Temporary Target` | `duration` (min), `created_at`, `enteredBy: "Trio"`, `notes` = preset name or `"Temp Target"`, `targetTop` = `targetBottom` = target | No `reason`, no `id`. Uploads happen on change, not every cycle. Early cancel: a **second** document with the same `created_at` and the elapsed duration, **no DELETE**; the two share a `source_uid` (`tr-<ms>-temporary-target`) so the upsert leaves one row with the shorter duration. Trio compares targets in mg/dL internally; a value under 30 would be a unit slip and is converted defensively (SPEC §5.6). |
-| Override ("Adjustment") | `Exercise` | `duration`, `created_at`, `enteredBy: "Trio"`, `notes` = preset name or `"Custom Override"`, `id` | **Nothing else**: no percentage, no target. Indefinite = `duration: 43200` (30 days). Early cancel: `DELETE …?find[created_at][$eq]` then re-POST with the actual minutes. |
+| Override | `Exercise` | `duration`, `created_at`, `enteredBy: "Trio"`, `notes` = preset name or `"Custom Override"`, `id` | **Nothing else**: no percentage, no target. Indefinite = `duration: 43200` (30 days). Early cancel: `DELETE …?find[created_at][$eq]` then re-POST with the actual minutes. |
 
 ### Loop
 

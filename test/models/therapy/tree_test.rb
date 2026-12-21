@@ -316,11 +316,11 @@ class Therapy::TreeTest < ActiveSupport::TestCase
     end
   end
 
-  test "a Trio adjustment is built as Trio's form asks it, and a temp target with two" do
+  test "a Trio override is built as Trio's form asks it, and a temp target with two" do
     adjustment = tree("trio").preset_template("adjustment")
 
-    assert_equal "Adjustment", adjustment.caption
-    assert_equal "Adjustment", adjustment.label, "Adjustment, not Override: Trio's own word"
+    assert_equal "Override", adjustment.caption
+    assert_equal "Override", adjustment.label, "Trio's tab, button and form all say Override"
     assert_equal [ "Basal Rate Adjustment", "Also Inversely Change", "Override Target",
                    "Disable SMBs", "Disable SMBs From", "Disable SMBs To",
                    "Override Max SMB Minutes", "SMB Minutes", "UAM Minutes",
@@ -329,7 +329,7 @@ class Therapy::TreeTest < ActiveSupport::TestCase
 
     temp_target = tree("trio").preset_template("temp_target")
     assert_equal "Temp Target", temp_target.caption
-    assert_equal "Temporary Target", temp_target.label
+    assert_equal "Temp Target", temp_target.label, "Trio's tab and button say Temp Target"
     assert_equal [ "Target Glucose", "Duration" ], temp_target.rows.map(&:name)
   end
 

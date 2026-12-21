@@ -4,6 +4,9 @@ Updates install themselves, so a version number never means "you have something 
 
 ## Unreleased
 
+### Fixed
+- **Trio's overrides are called overrides on the Therapy page.** Adding something under Adjustments offered "Adjustment" and "Temporary Target", words Trio does not use. It now offers "Override" and "Temp Target", the same as the tabs and buttons on your phone, and an override you already added is titled "Override · Name" from now on.
+
 ## 3.8.1 - 2026-12-14
 
 ### Changed

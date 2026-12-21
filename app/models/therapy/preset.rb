@@ -1,5 +1,5 @@
 module Therapy
-  # One preset the user built on their phone: `Adjustment · Sleep`,
+  # One preset the user built on their phone: `Override · Sleep`,
   # `Temp Target · Walk`, Loop's `Preset · Cruise` (SPEC §3.18, §8.11.5).
   #
   # These are the *definitions*. When one actually runs it arrives at the
@@ -24,7 +24,7 @@ module Therapy
     scope :ordered, -> { order(:position, :id) }
 
     # The prefix on the group's caption comes from the tree, so the app's own
-    # word for it is the one on screen: "Adjustment · Sleep" for Trio,
+    # word for it is the one on screen: "Override · Sleep" for Trio,
     # "Preset · Sleep" for Loop.
     def caption(tree = sheet.tree)
       prefix = tree.preset_template(kind)&.caption || kind.humanize

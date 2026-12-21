@@ -19,7 +19,7 @@ module Nightscout
     # something different (SPEC §5.6, §8.3.5). One `eventType` per app per
     # idea, and no two of them agree on the fields.
     TEMP_TARGET_EVENT   = "Temporary Target".freeze   # Trio and AndroidAPS
-    TRIO_OVERRIDE_EVENT = "Exercise".freeze           # Trio's "Adjustment"
+    TRIO_OVERRIDE_EVENT = "Exercise".freeze           # Trio's "Override"
     LOOP_OVERRIDE_EVENT = "Temporary Override".freeze # Loop's presets
     PROFILE_SWITCH_EVENT = "Profile Switch".freeze    # AndroidAPS only
 
@@ -330,7 +330,7 @@ module Nightscout
         } ]
       end
 
-      # Trio's "Adjustment" carries a name and a duration and nothing else — no
+      # Trio's "Override" carries a name and a duration and nothing else — no
       # percentage, no target, even when the preset sets both. Display what the
       # wire carries.
       def trio_override_of(document)
