@@ -70,6 +70,16 @@ module Therapy
         bare(row, value, units: units)
       end
 
+      # The same length as a duration's two boxes hold it: whole hours, and the
+      # minutes left over. A box that would hold zero is left empty, because
+      # an empty box means zero there and `1 hr` is how one hour is written.
+      def duration_parts(value)
+        return [ "", "" ] unless value.is_a?(Numeric)
+
+        hours, minutes = value.round.divmod(60)
+        [ hours.zero? ? "" : hours.to_s, minutes.zero? ? "" : minutes.to_s ]
+      end
+
       # What the field will take, for the one moment the change sheet's Save is
       # grey with nothing on screen saying why (SPEC §8.11.3).
       #

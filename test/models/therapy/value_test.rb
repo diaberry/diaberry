@@ -66,6 +66,17 @@ class Therapy::ValueTest < ActiveSupport::TestCase
     assert_equal "7", Therapy::Value.field(row(dec: 0), 7, units: "mmol")
   end
 
+  # The two boxes of a duration: an empty one is zero, so a whole hour is
+  # `1` and an empty box, and half an hour is an empty box and `30`.
+  test "a duration is whole hours and the minutes left over, each empty at zero" do
+    assert_equal [ "2", "30" ], Therapy::Value.duration_parts(150)
+    assert_equal [ "1", "" ], Therapy::Value.duration_parts(60)
+    assert_equal [ "", "30" ], Therapy::Value.duration_parts(30)
+    assert_equal [ "23", "55" ], Therapy::Value.duration_parts(1435)
+    assert_equal [ "", "" ], Therapy::Value.duration_parts(nil)
+    assert_equal [ "", "" ], Therapy::Value.duration_parts("Indefinite")
+  end
+
   # A Duration used to be six chips, "Indefinite" among them, and the log still
   # holds what was written. It reads as written, not as zero minutes.
   test "an old word in a number's history reads as the word" do

@@ -3950,6 +3950,10 @@ html.is-touring{overflow:hidden}
 .th-step__input::-webkit-outer-spin-button,
 .th-step__input::-webkit-inner-spin-button{appearance:none;margin:0}
 .th-step__unit{font-size:var(--fs-13);color:var(--ink-400);white-space:nowrap}
+/* A length of time: two steppers, hours then minutes, side by side and
+   wrapping on a narrow phone (SPEC §8.11.3). The field that is really
+   submitted sits among them visually hidden. */
+.th-duration{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;position:relative}
 
 .th-open__pair{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .th-open__to{font-size:12.5px;color:var(--ink-300)}

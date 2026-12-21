@@ -1,0 +1,55 @@
+<%# A length of time as two boxes — hours and minutes — in place of one count
+    of minutes (SPEC §8.11.3). An empty box is zero: `[ ] hr [30] min` is half
+    an hour, `[1] hr [ ] min` is one.
+
+    The boxes send nothing. The `duration` controller keeps the one field the
+    form really submits — `value`, in minutes, with the row's own `min`, `max`
+    and `step` — in step with them, so the server, the saved number, the row's
+    `1 h 30 m` and the change sheet's two gates (§8.11.3) work exactly as they
+    did when this was a single stepper. That field comes after the boxes in the
+    markup so the sheet puts the cursor in the hours box, and it is visually
+    hidden rather than `type="hidden"` because a hidden input is never
+    validated. %>
+<% hours, minutes = Therapy::Value.duration_parts(line.setting&.data) %>
+<div class="th-duration" data-controller="duration"
+     data-duration-min-value="<%= row.min_for(page.units) %>"
+     data-duration-max-value="<%= row.max_for(page.units) %>"
+     data-duration-step-value="<%= row.step_for(page.units) %>">
+  <span class="th-step">
+    <button type="button" class="th-step__nudge" data-action="duration#hoursDown"
+            aria-label="Fewer hours">−</button>
+    <span class="th-step__box">
+      <input type="number" value="<%= hours %>" placeholder="0" min="0" max="23" step="1"
+             inputmode="numeric" class="th-step__input"
+             aria-label="<%= row.name %>, hours"
+             data-duration-target="hours"
+             data-action="input->duration#typed change->duration#settle">
+      <span class="th-step__unit">hr</span>
+    </span>
+    <button type="button" class="th-step__nudge" data-action="duration#hoursUp"
+            aria-label="More hours">＋</button>
+  </span>
+
+  <span class="th-step">
+    <button type="button" class="th-step__nudge" data-action="duration#minutesDown"
+            aria-label="Fewer minutes">−</button>
+    <span class="th-step__box">
+      <input type="number" value="<%= minutes %>" placeholder="0" min="0"
+             max="<%= row.max_for(page.units) %>" step="1"
+             inputmode="numeric" class="th-step__input"
+             aria-label="<%= row.name %>, minutes"
+             data-duration-target="minutes"
+             data-action="input->duration#typed change->duration#settle">
+      <span class="th-step__unit">min</span>
+    </span>
+    <button type="button" class="th-step__nudge" data-action="duration#minutesUp"
+            aria-label="More minutes">＋</button>
+  </span>
+
+  <input type="number" name="value" value="<%= Therapy::Value.field(row, line.setting&.data, units: page.units) %>"
+         step="<%= row.step_for(page.units) %>"
+         min="<%= row.min_for(page.units) %>" max="<%= row.max_for(page.units) %>"
+         required tabindex="-1" aria-hidden="true"
+         class="visually-hidden" data-duration-target="total"
+         data-therapy-editor-target="number">
+</div>

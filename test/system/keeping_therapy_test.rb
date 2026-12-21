@@ -395,8 +395,9 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector ".th-row", count: 2
     assert_selector ".th-row__name", text: "Target Glucose"
 
+    # A duration is hours and minutes, each with its own ＋: five more minutes.
     find(".th-row__tap", text: "Duration").click
-    find(".th-step__nudge", text: "＋").click
+    find("button[aria-label='More minutes']").click
     click_on "Save"
 
     assert_selector ".th-row__value", text: "1 h 5 m"
@@ -444,6 +445,98 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector ".th-row__value", text: "10 pm"
 
     assert_equal [ "Disable on Schedule", 22 ], [ value.("smb"), value.("smbfrom") ]
+  end
+
+  # A length of time is two boxes, hours and minutes, and an empty one is zero
+  # (SPEC §8.11.3). Seven hours is a 7, not 420.
+  DURATION_HOURS = ".th-duration [data-duration-target=hours]".freeze
+  DURATION_MINUTES = ".th-duration [data-duration-target=minutes]".freeze
+
+  def a_walk_preset
+    Therapy::Sheet.current.presets.create!(kind: "temp_target", name: "Walk").tap do |preset|
+      Therapy::Seed.fill_preset(preset)
+    end
+  end
+
+  test "a duration is typed as hours and minutes, and an empty box is zero" do
+    duration = a_walk_preset.setting_key("dur")
+    saved = -> { Therapy::Sheet.current.setting(duration).data }
+
+    # A new temp target runs for an hour: one hour, and no minutes written.
+    visit therapy_path(section: "adjust", open: duration)
+    assert_equal [ "1", "" ], [ find(DURATION_HOURS).value, find(DURATION_MINUTES).value ]
+
+    find(DURATION_HOURS).set("7")
+    click_on "Save"
+    assert_selector ".th-row__value", text: "7 h"
+    assert_equal 420, saved.call
+
+    visit therapy_path(section: "adjust", open: duration)
+    assert_equal [ "7", "" ], [ find(DURATION_HOURS).value, find(DURATION_MINUTES).value ]
+    find(DURATION_HOURS).set("")
+    find(DURATION_MINUTES).set("30")
+    click_on "Save"
+    assert_selector ".th-row__value", text: "30 m"
+    assert_equal 30, saved.call
+
+    visit therapy_path(section: "adjust", open: duration)
+    assert_equal [ "", "30" ], [ find(DURATION_HOURS).value, find(DURATION_MINUTES).value ]
+    find(DURATION_HOURS).set("2")
+    click_on "Save"
+    assert_selector ".th-row__value", text: "2 h 30 m"
+    assert_equal 150, saved.call
+  end
+
+  test "ninety minutes becomes an hour and a half when the box is left" do
+    duration = a_walk_preset.setting_key("dur")
+
+    visit therapy_path(section: "adjust", open: duration)
+    find(DURATION_HOURS).set("")
+    find(DURATION_MINUTES).set("90")
+    # Not while typing: it stays what was typed until the box is left.
+    assert_equal "90", find(DURATION_MINUTES).value
+    find(DURATION_HOURS).click
+
+    assert_equal [ "1", "30" ], [ find(DURATION_HOURS).value, find(DURATION_MINUTES).value ]
+    click_on "Save"
+    assert_selector ".th-row__value", text: "1 h 30 m"
+    assert_equal 90, Therapy::Sheet.current.setting(duration).data
+  end
+
+  test "the minutes buttons carry into the hour and borrow from it" do
+    duration = a_walk_preset.setting_key("dur")
+
+    visit therapy_path(section: "adjust", open: duration)
+    find("button[aria-label='Fewer minutes']").click
+    assert_equal [ "", "55" ], [ find(DURATION_HOURS).value, find(DURATION_MINUTES).value ]
+
+    find("button[aria-label='More minutes']").click
+    assert_equal [ "1", "" ], [ find(DURATION_HOURS).value, find(DURATION_MINUTES).value ]
+    # Back where it started is not a change.
+    assert_selector ".th-open__save--idle", visible: true
+
+    find("button[aria-label='More hours']").click
+    assert_equal [ "2", "" ], [ find(DURATION_HOURS).value, find(DURATION_MINUTES).value ]
+    click_on "Save"
+    assert_selector ".th-row__value", text: "2 h"
+    assert_equal 120, Therapy::Sheet.current.setting(duration).data
+  end
+
+  test "a duration with nothing in either box, or below the shortest, cannot be saved" do
+    duration = a_walk_preset.setting_key("dur")
+
+    visit therapy_path(section: "adjust", open: duration)
+    find(DURATION_HOURS).set("")
+    assert_selector ".th-open__save--idle", visible: true
+    assert_selector ".th-open__bounds", text: "Between 5 m and 23 h 55 m", visible: true
+
+    # Not on the step: Trio's minutes go by fives.
+    find(DURATION_MINUTES).set("7")
+    assert_selector ".th-open__save--idle", visible: true
+
+    find(DURATION_MINUTES).set("10")
+    assert_no_selector ".th-open__save--idle", visible: true
+    assert_no_selector ".th-open__bounds", visible: true
   end
 
   # Trio's Weighted Average of TDD is a per cent with no switch on it.

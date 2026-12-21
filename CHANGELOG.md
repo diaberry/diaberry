@@ -5,6 +5,7 @@ Updates install themselves, so a version number never means "you have something 
 ## Unreleased
 
 ### Fixed
+- **A duration on the Therapy page is typed as hours and minutes.** An override, a temp target or a Loop preset used to take only minutes, so a seven-hour sleep override meant working out 420 yourself. There are now two boxes, hours and minutes, and an empty one counts as zero: 7 hours is a 7, half an hour is a 30. Typing 90 minutes turns into 1 hr 30 min when you leave the box.
 - **Trio's overrides are called overrides on the Therapy page.** Adding something under Adjustments offered "Adjustment" and "Temporary Target", words Trio does not use. It now offers "Override" and "Temp Target", the same as the tabs and buttons on your phone, and an override you already added is titled "Override · Name" from now on.
 
 ## 3.8.1 - 2026-12-14

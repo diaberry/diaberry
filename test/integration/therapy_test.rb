@@ -783,6 +783,35 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_equal "—", row_values["Carb Ratios"]
   end
 
+  test "a duration of a whole hour opens with its minutes box empty, and a short one with its hours empty" do
+    sign_in_running("trio")
+    add_preset(kind: "temp_target", name: "Walk")
+    preset = Therapy::Sheet.current.presets.sole
+    duration = preset.setting_key("dur")
+
+    patch therapy_setting_path(key: duration), params: { value: "60", section: "adjust" }
+    get therapy_path(section: "adjust", fold: "preset-#{preset.id}", open: duration)
+    assert_select ".th-duration input[data-duration-target=hours][value='1']", 1
+    assert_select ".th-duration input[data-duration-target=minutes][value='']", 1
+
+    patch therapy_setting_path(key: duration), params: { value: "30", section: "adjust" }
+    get therapy_path(section: "adjust", fold: "preset-#{preset.id}", open: duration)
+    assert_select ".th-duration input[data-duration-target=hours][value='']", 1
+    assert_select ".th-duration input[data-duration-target=minutes][value='30']", 1
+  end
+
+  # Loop's countdown moves by quarter hours, and so does the minutes box.
+  test "Loop's preset duration takes the same two boxes, moving by quarter hours" do
+    sign_in_running("loop")
+    add_preset(kind: "preset", name: "Sleep")
+    preset = Therapy::Sheet.current.presets.sole
+
+    get therapy_path(section: "adjust", fold: "preset-#{preset.id}", open: preset.setting_key("dur"))
+    assert_select ".th-duration[data-duration-step-value='15'][data-duration-min-value='15']", 1
+    assert_select ".th-duration input[name=value][value='60'][step='15'][min='15'][max='1425']", 1
+    assert_select ".th-duration input[data-duration-target=hours][value='1']", 1
+  end
+
   test "a Loop preset's target range is a low and a high, and its duration is a switch and a length" do
     sign_in_running("loop")
     add_preset(kind: "preset", name: "Sleep")
@@ -1732,8 +1761,15 @@ class TherapyTest < ActionDispatch::IntegrationTest
 
     assert_equal [ 90, "Disable on Schedule", 22 ], [ values.("dur"), values.("smb"), values.("smbfrom") ]
 
+    # Two boxes, hours and minutes, and the one field that is submitted: the
+    # length in minutes, with the row's own bounds (SPEC §8.11.3).
     get therapy_path(section: "adjust", fold: "preset-#{preset.id}", open: preset.setting_key("dur"))
-    assert_select ".th-step__input[value=?][step='5'][min='5'][max='1435']", "90"
+    assert_select ".th-duration .th-step__input[value='1']", 1
+    assert_select ".th-duration .th-step__input[value='30']", 1
+    assert_select ".th-duration .th-step__unit", text: "hr"
+    assert_select ".th-duration .th-step__unit", text: "min"
+    assert_select ".th-duration input[name=value][value='90'][step='5'][min='5'][max='1435']", 1
+    assert_select ".th-duration input:not([name])", 2
 
     get therapy_path(section: "adjust", fold: "preset-#{preset.id}")
     assert_equal "1 h 30 m", row_values["Duration"]

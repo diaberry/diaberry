@@ -1,1 +1,7 @@
-<%= render "therapy/stepper", row: row, page: page, name: "value", value: Therapy::Value.field(row, line.setting&.data, units: page.units) %>
+<%# A length of time is two boxes, hours and minutes, and not a count of
+    minutes to work out in your head (SPEC §8.11.3). %>
+<% if row.hm? %>
+  <%= render "therapy/duration", row: row, line: line, page: page %>
+<% else %>
+  <%= render "therapy/stepper", row: row, page: page, name: "value", value: Therapy::Value.field(row, line.setting&.data, units: page.units) %>
+<% end %>
