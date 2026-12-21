@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_120100) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -305,9 +305,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
     t.text "setting_name"
     t.integer "therapy_sheet_id", null: false
     t.datetime "updated_at", null: false
+    t.text "group_name"
     t.index ["therapy_sheet_id", "changed_on"], name: "index_therapy_changes_on_therapy_sheet_id_and_changed_on"
     t.index ["therapy_sheet_id"], name: "index_therapy_changes_on_therapy_sheet_id"
-    t.check_constraint "kind IN ('change', 'written_down', 'origin', 'kept_defaults', 'app_switched')", name: "therapy_changes_kind_is_known"
+    t.check_constraint "kind IN ('change', 'written_down', 'origin', 'kept_defaults', 'app_switched', 'preset_added', 'preset_removed')", name: "therapy_changes_kind_is_known"
   end
 
   create_table "therapy_presets", force: :cascade do |t|
@@ -317,6 +318,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_120000) do
     t.integer "position", default: 0, null: false
     t.integer "therapy_sheet_id", null: false
     t.datetime "updated_at", null: false
+    t.boolean "draft", default: false, null: false
     t.index ["therapy_sheet_id", "position"], name: "index_therapy_presets_on_therapy_sheet_id_and_position"
     t.index ["therapy_sheet_id"], name: "index_therapy_presets_on_therapy_sheet_id"
     t.check_constraint "kind IN ('adjustment', 'temp_target', 'preset')", name: "therapy_presets_kind_is_known"

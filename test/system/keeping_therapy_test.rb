@@ -1266,6 +1266,31 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_no_selector ".th-section__count", text: "None yet"
   end
 
+  # Once tracking has begun, a new override is set up first: plain saves, nothing
+  # on the timeline, and one line when the user says it is done (SPEC §8.11.5).
+  test "a new override is set up with plain saves and goes on the timeline when Done is pressed" do
+    Therapy::Sheet.current.update!(started_on: Current.today - 30)
+    visit therapy_path(section: "adjust")
+
+    add_a_preset("Override", "Sleep")
+    assert_selector ".th-group__note", text: /Setting up/i
+    assert_selector ".th-setup", text: /Setting up/
+
+    find(".th-row__tap", text: "Basal Rate Adjustment").click
+    assert_selector ".th-open__save--idle", text: "Save"
+    assert_no_selector ".th-open__plain"
+    find(".th-step__nudge", text: "＋").click
+    click_on "Save"
+    assert_selector ".th-row__value", text: "105%"
+    assert_equal 0, Therapy::Sheet.current.entries.count
+
+    click_on "Done"
+    assert_no_selector ".th-setup"
+    assert_selector ".th-entry__group", text: /override · sleep/i
+    assert_selector ".th-entry__name", text: "Added"
+    assert_equal [ "preset_added" ], Therapy::Sheet.current.entries.pluck(:kind)
+  end
+
   test "a temporary target is named for what it is for" do
     visit therapy_path(section: "adjust")
 
@@ -1372,11 +1397,14 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_equal 1, Therapy::Sheet.current.presets.count
   end
 
-  # A preset's rows are ordinary settings, so they edit through the same sheet.
-  test "a preset's row edits through the change sheet like any other" do
+  # A preset's rows are ordinary settings, so they edit through the same sheet —
+  # once it is built. While it is being set up they save plainly (SPEC §8.11.5).
+  test "a finished preset's row edits through the change sheet like any other" do
     start_tracking
     visit therapy_path(section: "adjust")
     add_a_preset("Override", "Sleep")
+    click_on "Done"
+    assert_no_selector ".th-setup"
 
     find(".th-row__tap", text: "Basal Rate Adjustment").click
 

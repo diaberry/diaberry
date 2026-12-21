@@ -25,9 +25,21 @@ module Therapy
     #                   before the start; sheets started before 2026-09-11
     #                   still hold them, and the timeline skips them (§8.11.6).
     # `app_switched` — "Switched from Trio to Loop", in the new sheet's log.
-    KINDS = %w[change written_down origin kept_defaults app_switched].freeze
+    # `preset_added` — an override, temp target or preset the user finished
+    #                  building after tracking began: starting to use something
+    #                  they did not have is a change (SPEC §8.11.5).
+    # `preset_removed` — and taking one away. Neither is written for a preset
+    #                  that was still being set up, which never reached the
+    #                  timeline, nor before tracking began.
+    KINDS = %w[change written_down origin kept_defaults app_switched
+               preset_added preset_removed].freeze
 
     encrypts :setting_name
+    # Which override, temp target or preset a line is about — `Override · Sleep`,
+    # as it read when the line was written — or nil for a setting of the app's
+    # own. Kept on the line for the reason `setting_name` is: the preset may be
+    # gone or renamed by the time anyone reads it.
+    encrypts :group_name
     encrypts :old_value
     encrypts :new_value
     encrypts :reason
@@ -59,6 +71,8 @@ module Therapy
     def origin? = kind == "origin"
     def kept_defaults? = kind == "kept_defaults"
     def first_write? = kind == "written_down"
+    # A line about a preset as a whole rather than one of its rows.
+    def preset_line? = %w[preset_added preset_removed].include?(kind)
 
     # What the editor sent could not be read as a value of this row's type, or
     # was not a change at all. Both are refusals rather than errors: the change
@@ -103,6 +117,9 @@ module Therapy
       previous = setting.data
       setting.update!(data: wanted, state: "own", changed_on: on)
       return nil unless sheet.started?
+      # An override still being set up has never run, so filling it in changes
+      # nothing: the one line comes when the user says it is done (§8.11.5).
+      return nil if setting.preset&.draft?
 
       sheet.entries.create!(
         kind: was_blank ? "written_down" : "change",
@@ -110,6 +127,18 @@ module Therapy
         old_value: was_blank ? nil : JSON.dump(previous), new_value: JSON.dump(wanted),
         from_default: was_shipped, reason: reason.presence
       )
+    end
+
+    # A preset finished or taken away: one line about the whole of it, written
+    # only once tracking has begun — before that the origin line is the record.
+    # Returns the entry, or nil when nothing was written.
+    def self.record_preset!(sheet:, preset:, kind:, on: nil)
+      return nil unless sheet.started?
+
+      caption = preset.caption(sheet.tree)
+      sheet.entries.create!(kind: kind, changed_on: on || Current.today,
+                            setting_key: "preset:#{preset.id}", setting_name: caption,
+                            group_name: caption)
     end
 
     def old_data = parse(old_value)

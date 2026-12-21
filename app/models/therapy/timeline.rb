@@ -23,8 +23,12 @@ module Therapy
       def spine? = !!spine
     end
 
-    Entry = Struct.new(:id, :name, :delta, :lines, :reason, :kind, :editing,
+    Entry = Struct.new(:id, :name, :delta, :lines, :reason, :kind, :editing, :group,
                        keyword_init: true) do
+      # Which override, temp target or preset the line is about, said above it
+      # in the sheet's own group caption — so a line about Sleep's duration
+      # cannot be read as one about the app's (SPEC §8.11.4).
+      def group? = group.present?
       def delta? = delta.present?
       def lines? = lines.present?
       def reason? = reason.present?
@@ -96,7 +100,7 @@ module Therapy
     def entry_for(change)
       Entry.new(id: change.id, kind: change.kind, reason: change.reason,
                 name: name_for(change), delta: delta_for(change), lines: lines_for(change),
-                editing: editing(change))
+                editing: editing(change), group: change.group_name)
     end
 
     # `?edit=reason-7`, `date-7`, `delete-7` — one param, self-describing, and
@@ -109,12 +113,14 @@ module Therapy
 
     def name_for(change)
       return "You wrote your settings down" if change.origin?
+      # The preset is the label above, so the line itself says what happened to it.
+      return change.kind == "preset_added" ? "Added" : "Removed" if change.preset_line?
       change.setting_name.presence || change.setting_key.to_s
     end
 
     # The one line beside the name.
     def delta_for(change)
-      return nil if change.origin?
+      return nil if change.origin? || change.preset_line?
       # "Switched from Trio to Loop" is the whole of what it says.
       return nil if change.kind == "app_switched"
 
@@ -128,7 +134,7 @@ module Therapy
 
     def lines_for(change)
       row = row_for(change)
-      return [] if row.nil? || change.origin?
+      return [] if row.nil? || change.origin? || change.preset_line?
 
       Diff.lines(row, change.old_data, change.new_data, units: units)
     end

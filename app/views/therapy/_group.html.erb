@@ -42,5 +42,15 @@
         <%= render "therapy/row", line: line, section: section, page: page %>
       <% end %>
     <% end %>
+
+    <%# A preset still being set up says so, and has the one button that ends
+        it (SPEC §8.11.5). Until then nothing about it is on the timeline. %>
+    <% if group.preset&.draft? %>
+      <div class="th-setup">
+        <span class="th-setup__note">Setting up. It goes on your timeline when you press Done.</span>
+        <%= button_to "Done", finish_therapy_preset_path(group.preset, section: section.id),
+              method: :patch, class: "th-add__go", form_class: "th-setup__form" %>
+      </div>
+    <% end %>
   <% end %>
 </div>

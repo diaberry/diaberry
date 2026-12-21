@@ -4166,6 +4166,11 @@ input:checked ~ .th-open__revealed{display:flex}
 
 .th-entry{display:flex;flex-direction:column;gap:4px;transition:opacity .16s ease}
 .th-entry__head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+/* Which override, temp target or preset a line is about (SPEC §8.11.4). */
+.th-entry__group{
+  font-size:11px;font-weight:var(--fw-medium);letter-spacing:.06em;text-transform:uppercase;
+  color:var(--ink-300);
+}
 /* The name and the delta must not read as one long title. */
 .th-entry__name{font-size:var(--fs-16);font-weight:var(--fw-medium);color:var(--ink-800)}
 .th-entry__delta{font-size:var(--fs-15);color:var(--ink-500);white-space:nowrap}
@@ -4247,6 +4252,11 @@ a.th-day__date:hover{
 .th-add__cancel{
   font-size:14px;color:var(--ink-400);text-decoration:none;white-space:nowrap;
 }
+/* The foot of a preset that is still being set up: what it means, and the
+   button that ends it (SPEC §8.11.5). */
+.th-setup{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;padding:10px 4px 2px}
+.th-setup__note{font-size:12.5px;color:var(--ink-300)}
+.th-setup__form{display:contents}
 
 /* The first run (SPEC §8.11.6). An empty Therapy page is not an empty page:
    only the rows the app ships no default for are genuinely unknown, and the

@@ -438,6 +438,7 @@ therapy_sheet_id  references
 kind              string — CHECK in ('adjustment','temp_target','preset')
 name              text 🔒
 position          integer, default 0
+draft             boolean, not null, default false — being set up: added after tracking began and not yet marked Done (§8.11.5)
 ```
 
 Not tree rows: these are objects the user built on their phone (§8.11.5). A preset's own settings are keyed off its **id**, so two presets called Sleep never collide and renaming one does not orphan its values.
@@ -464,7 +465,8 @@ changed_on         date (nullable) — the sheet's "since {date}" line
 therapy_sheet_id  references
 setting_key       string (nullable)
 setting_name      text 🔒 — denormalised, so the log survives a tree edit
-kind              string — CHECK in ('change','written_down','origin','kept_defaults','app_switched')
+group_name        text 🔒 (nullable) — which preset a line is about, `Override · Sleep`, as it read when the line was written (§8.11.4)
+kind              string — CHECK in ('change','written_down','origin','kept_defaults','app_switched','preset_added','preset_removed')
 changed_on        date, not null — indexed with sheet_id
 old_value         text 🔒 (nullable) — JSON, the same shapes as therapy_settings.value
 new_value         text 🔒 (nullable) — JSON
@@ -475,7 +477,8 @@ count             integer (nullable) — kept_defaults only: how many rows it co
 
 - **The delta is not stored.** The line the user reads — `30 → 90 min`, `07:30 · 5.3 → 5.0 mmol/L`, `3 segments changed` — is computed at render time from `old_value` and `new_value` through the one formatter (§8.11.7), so switching display unit or fixing a piece of copy reaches entries written a year ago.
 - **`from_default` is read before the patch, because the patch is what destroys it.** `30 → 90 min` states the old number as a fact about the user's therapy; where the row was still standing on the app's own shipped value — filled in from the tree by Diaberry and never confirmed by anybody — it never was one, and the timeline says so: **`Trio's 120 → 140%`** (§8.11.4). It cannot be worked out afterwards, because the same number could equally be one the user wrote down and meant. Nullable and not backfilled: an entry written before the column existed does not know, and says nothing rather than guess. Never true on a schedule — every schedule is class one in every tree, so the app ships nothing for it and there is no default to move off.
-- `setting_name` is denormalised beside `setting_key` for the mirror-image reason: the log has to survive a row being renamed in the tree, or a preset being removed.
+- `setting_name` is denormalised beside `setting_key` for the mirror-image reason: the log has to survive a row being renamed in the tree, or a preset being removed. **`group_name` is kept for the same reason**, and says which override, temp target or preset a line about one of its rows belongs to; it is nil for a setting of the app's own.
+- **`preset_added` and `preset_removed` are lines about a preset as a whole**: `setting_key` is `preset:<id>`, `setting_name` and `group_name` are its caption, and there are no values. They are written only once tracking has begun, and `preset_added` only when the user presses *Done* on a preset that was being set up (§8.11.5). Both count among a day's real changes.
 - **Newest first, and within a day the newest write first.** Several changes on one day share one dot and one date and stack under it — which is the shape the same-day warning is designed to produce (§8.11.3).
 - The `origin` entry is not counted among a day's real changes: starting to track is not something the user did to a setting. Nor is a legacy `kept_defaults` entry — confirming a section's shipped values before the start was not a change either.
 - The association on `Sheet` is `entries`, not `changes` — Active Record owns that word for dirty tracking, and an entry is what the timeline calls one of these anyway.
@@ -1411,7 +1414,9 @@ namespace :therapy do
   resources :changes, only: [:update, :destroy]      # reason, date, remove (§8.11.4).
                                                      # No :create — an entry is written by
                                                      # saving a setting, never by hand
-  resources :presets, only: [:create, :destroy]      # the user's own preset groups (§8.11.5).
+  resources :presets, only: [:create, :destroy] do   # the user's own preset groups (§8.11.5).
+    patch :finish, on: :member                        #   Done: the preset is built.
+  end
                                                      # No :update — its rows are settings
   post "sections/:id/keep_defaults" => "sections#keep_defaults"   # a whole section in one tap
 end
@@ -2225,7 +2230,7 @@ The second is that a frame swaps its children in one go, so the sheet was cut aw
 
 - Both are **inert until the value really moves**, so the row never changes shape.
 - In the same-day **warn** state both stay and the first turns coral and reads *Save and monitor it anyway* — we recommend, the user decides.
-- **Before tracking starts** the sheet keeps its single *Save*: nothing is logged, so there is nothing to monitor (§8.11.6).
+- **Before tracking starts** the sheet keeps its single *Save*: nothing is logged, so there is nothing to monitor (§8.11.6). **So does a row of a preset still being set up** (§8.11.5): it has never run, so there is nothing to monitor and nothing is logged, and `Page#logging?(line)` is what says so.
 - Monitoring creates an experiment watching **the whole day for a fortnight** from the day the change is filed, `source: "therapy"`, carrying the entry's id and its reason as the note. Its text is the change itself — *Autosens Max → 1.2 → 1.4*, *Basal Rates → 3 segments changed* — and for a first write the new value alone (*Max IOB → 6 U*), because `Diff.delta` says *written down as 6 U*, which after an arrow reads oddly.
 - **Two settings changed on one day cannot be told apart**, so the second joins the first: the ids are appended, the text becomes *Two settings changed on 3 September*, and the verdict adds *"You changed two settings that day, so this is about the day, not any one of them."* The button says so before it happens — it reads *Save and add to today's experiment* on a day that already carries one. A change on another day is its own experiment; a run that was stopped collects nothing.
 - **Backdating gets its answer at once**: a change filed three weeks ago has already produced its verdict, so creation enqueues the job rather than waiting for two in the morning.
@@ -2241,6 +2246,7 @@ The second is that a frame swaps its children in one go, so the sheet was cut aw
 - **A delta off the app's own value names the app**: `Trio's 1.2 → 1.4`, not `1.2 → 1.4`. The plain form states the old number as a fact about the user's therapy, and where the row was still standing on a value Diaberry filled in from the tree and nobody ever confirmed, it never was one — it was our guess, and a year later nothing else on the page would say so. The entry carries `from_default` for exactly this, written at the moment it was still true (§3.20). It never appears on a first write, which has no old value to claim, nor on a schedule, which has no default to move off. This is the one place the shipped/written distinction has a consequence, which is why the sheet labels it too (§8.11.2).
 - **Reason** underneath in `--ink-400`; an entry without one offers **Add a reason**.
 - The `origin` entry reads *"You wrote your settings down"* with the sub-line *"Anything before this exists only if you remember it."*, takes no reason, and is **always the last line of the whole timeline** — a change made the same day sits above it. On the day of the start it is the **only** line: everything settled before the start, sections' kept defaults included, is what that one line says.
+- **A line about an override, temp target or preset says which, above it**, in the small caps the sheet's own group heading uses (`.th-entry__group`, 11 px, `--ink-300`) — *OVERRIDE · SLEEP* — and a line about the app's own setting has no label at all, so *which one is this about* is answered before the name is read. The label is the entry's `group_name` (§3.20): the caption as it read when the line was written. `preset_added` and `preset_removed` have no delta and no values: under the label they read **Added** and **Removed**.
 - `app_switched` renders *"Switched from Trio to Loop"* and nothing else, because that is the whole of what it says. A legacy `kept_defaults` entry (§8.11.6) is not rendered at all.
 - **Hover drops every other entry and every other dot to `.42`** over 160 ms, opacity only: the rest of the sheet steps back so you can read one change. All of it CSS — `:has(.th-entry:hover)` is what lets a day's own dot, date and year follow the entry the pointer is actually over, including when two entries share that day.
 
@@ -2268,7 +2274,8 @@ Trio's Adjustments screen lives on its home screen rather than under Settings, a
 - **Removal** is a `✕` on the caption row → inline **Remove** and Cancel, with no question (the caption is the preset). The caption row holds a fixed height and the confirm's buttons are smaller than it, so **nothing below the caption moves** when the question appears — a system test measures the top of the rows before and after. Its settings go with it: they belong to the object, and the object is gone.
 - **A preset's rows are ordinary settings**, keyed `preset:<id>/<row>` off the preset's **id** so two presets called Sleep never collide, and they edit through the same change sheet as any other row — same editors, same two gates, same timeline entry.
 - **AndroidAPS has no presets: its three temp targets are rows.** Eating Soon (90 mg/dL for 45 min), Activity (140 / 90 min) and Hypo (160 / 60 min) are fixed slots of its Overview screen (*Default Temp-Targets*) — a duration and then a target each, with bounds of their own (72–160 mg/dL and 15–120 min, 108–180 and 15–600, 108–180 and 15–180) — and a phone can neither add a fourth nor take one away. They were presets, shipped with the sheet by `Therapy::Seed.ship` so that it did not open at *"None yet"* (2026-09-03); that is gone, along with the `ships_preset` line, because nothing else shipped one. They are `adjust/eatingsoon_dur`, `adjust/eatingsoon_tgt` and so on, class two like the rest of the app's defaults, and under Simple Mode off the sheet as the phone has them off its screen. `AlignAndroidapsSheetWithAndroidaps` folds a saved preset by one of those names into its slot, history included, and leaves a temp target of the user's own unread, since the phone has no place for it.
-- **Neither adding nor removing a preset writes a timeline entry.** The timeline is a record of settings changing, and a preset that has never run has changed nothing. Worth revisiting: a preset is part of the behaviour the loop has available, and the timeline will never show that Sleep was created.
+- **A preset is being set up until the user says it is done.** Added **after tracking began**, it is a `draft` (§3.18): its rows save with a single plain **Save** — no monitor button, no *Because…*, no date line, no same-day warning, and nothing on the timeline — because it has never run, so filling it in changes nothing, and eleven saves for one new override used to mean eleven timeline lines and an experiment about a thing that had not happened. Its group says *"Setting up · 80% · Indefinite"* where a finished one says only the summary, and its foot says *"Setting up. It goes on your timeline when you press Done."* beside one **Done** button (`PATCH /therapy/presets/:id/finish`, which keeps the group open). **Done** writes **one** `preset_added` line and ends the setting-up; from then on the preset is one of the settings, and a change to a row of it is logged and offered *Save and monitor it* like any other (§8.11.3). A preset never marked Done simply never logs anything — a safe failure, and the group says why. A preset added **before tracking began** is never a draft: nothing is logged then at all, and the origin line is the record (§8.11.6), so there is no Done and no *added* line for it. Presets that already existed when this was introduced are not drafts.
+- **Starting to use something you did not have is a change, and so is giving it up.** Done writes `preset_added` and removing a finished preset writes `preset_removed` (§3.20); a draft thrown away writes nothing, having never been on the timeline. Neither carries values — the sheet holds them, and the line says only which preset (`Override · Sleep`, above) and what happened (*Added*, *Removed*). They count among a day's real changes, so adding an override and moving Max IOB on one day meets the usual same-day notice. They cannot be monitored: the preset has not run.
 
 The definitions live here and never leave the phone in either direction. When a preset actually *runs* it arrives at the Beacon door as a treatment and the day's adjustments lane draws it (§8.3.5) — and the two are deliberately **never joined**: the lane displays what the wire carries.
 

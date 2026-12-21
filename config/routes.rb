@@ -77,7 +77,10 @@ Rails.application.routes.draw do
     resources :changes, only: [ :update, :destroy ]
     # The user's own preset groups (SPEC §8.11.5). No :update — a preset's rows
     # are ordinary settings and edit through the change sheet like any other.
-    resources :presets, only: [ :create, :destroy ]
+    # `finish` is its Done button: the preset is built, and goes on the timeline.
+    resources :presets, only: [ :create, :destroy ] do
+      patch :finish, on: :member
+    end
     # Close on the Loop / AndroidAPS "this list is in beta" notice (SPEC §8.11.9).
     resource :beta_notice, only: :destroy
     # "Keep Trio's defaults for these 23" — a whole section confirmed in one

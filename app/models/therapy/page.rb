@@ -108,6 +108,12 @@ module Therapy
     # change to a value that was never written down is not a change.
     def started? = sheet.started?
 
+    # Whether saving this row writes a timeline line, and so whether the sheet
+    # offers a reason, a date and a monitor button. Not while tracking has not
+    # begun, and not for a row of a preset that is still being set up: it has
+    # never run, so filling it in changes nothing (SPEC §8.11.5).
+    def logging?(line) = started? && !line.setting&.preset&.draft?
+
     # The Loop and AndroidAPS "this list is in beta" notice, which sits under the
     # start box (SPEC §8.11.9). Never shown on a Trio sheet.
     def beta_notice = @beta_notice ||= BetaNotice.new(sheet)
@@ -210,11 +216,14 @@ module Therapy
     # about last Tuesday would be the one sentence on the page that is not true
     # (2026-09-03).
     def notice_for(date, entries)
-      what = if entries.one?
-        entries.sole.setting_name
-      else
-        "#{entries.length} settings"
+      only = entries.sole if entries.one?
+      # A preset added or taken away is said as that, not as a change to it.
+      if only&.preset_line?
+        verb = only.kind == "preset_added" ? "added" : "removed"
+        return "You #{verb} #{only.setting_name} #{when_text(date)}. See what that does before changing more."
       end
+
+      what = only ? only.setting_name : "#{entries.length} settings"
       "You changed #{what} #{when_text(date)}. See what that does before changing more."
     end
 
@@ -301,7 +310,9 @@ module Therapy
         key = "preset-#{preset.id}"
         # Shut until asked for: a Trio sheet with a dozen presets is a dozen
         # eleven-row cards, and the one wanted was a long scroll away.
-        Group.new(key: key, caption: preset.caption(tree), note: preset_summary(rows),
+        note = preset_summary(rows)
+        note = [ "Setting up", note ].compact_blank.join(" · ") if preset.draft?
+        Group.new(key: key, caption: preset.caption(tree), note: note,
                   fold: true, open: open_fold == key || holds_open_row?(rows),
                   rows: rows, preset: preset, removing: removing == preset.id.to_s)
       end

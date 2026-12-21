@@ -111,6 +111,10 @@ module ActiveSupport
       Therapy::Change.create!(id: 1, sheet: sheet, setting_key: "algo/dia", setting_name: "Duration of Insulin Action",
                               kind: "change", changed_on: Date.new(2026, 8, 20), old_value: "6", new_value: "7",
                               reason: "Fiasp tail felt longer", **stamps)
+      # A line about one of the preset's rows carries the preset's name with it.
+      Therapy::Change.create!(id: 2, sheet: sheet, setting_key: "preset:1/target", setting_name: "Override Target",
+                              group_name: "Override · Sleep", kind: "change", changed_on: Date.new(2026, 8, 25),
+                              old_value: "5.5", new_value: "6", **stamps)
 
       BasalProfile.create!(starts_at: Time.utc(2026, 7, 30, 22), source_uid: "profile-1",
                            schedule: [ { "minutes" => 0, "rate" => 0.75 } ],

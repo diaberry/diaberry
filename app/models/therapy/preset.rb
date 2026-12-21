@@ -23,6 +23,34 @@ module Therapy
 
     scope :ordered, -> { order(:position, :id) }
 
+    # `draft?` is "being set up": added after tracking began and not yet marked
+    # done. Its rows save plainly and nothing about it is logged, because a
+    # preset that has never run has changed nothing (§8.11.5).
+
+    # The user says it is built. From here on it is one of the settings: a change
+    # to it is logged and can be monitored, and the timeline gets one line saying
+    # it now exists.
+    def finish!(on: Current.today)
+      return false unless draft?
+
+      transaction do
+        update!(draft: false)
+        Therapy::Change.record_preset!(sheet: sheet, preset: self, kind: "preset_added", on: on)
+      end
+      true
+    end
+
+    # Taking one away is a change too, unless it was still being set up and so
+    # never reached the timeline. The line is written first: it reads the name.
+    def remove!
+      transaction do
+        unless draft?
+          Therapy::Change.record_preset!(sheet: sheet, preset: self, kind: "preset_removed")
+        end
+        destroy!
+      end
+    end
+
     # The prefix on the group's caption comes from the tree, so the app's own
     # word for it is the one on screen: "Override · Sleep" for Trio,
     # "Preset · Sleep" for Loop.

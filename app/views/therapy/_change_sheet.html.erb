@@ -58,7 +58,7 @@
 
     <%# You cannot write a reason for a change you have not made, and nothing
         is logged at all until tracking has started (§8.11.6). %>
-    <% if page.started? %>
+    <% if page.logging?(line) %>
       <input type="text" name="reason" class="th-open__why" placeholder="Because…"
              data-therapy-editor-target="whenDirty" hidden>
 
@@ -82,7 +82,7 @@
           the chosen day already carries a change — where **both** buttons
           stay, so the row never changes shape and the first one reads
           "anyway". %>
-      <% if page.started? %>
+      <% if page.logging?(line) %>
         <button type="submit" name="monitor" value="1" class="th-open__save"
                 data-therapy-editor-target="save" hidden>
           <span data-therapy-editor-target="saveLabel">
@@ -112,7 +112,8 @@
         </button>
       <% else %>
         <%# Nothing is logged before tracking starts, so there is nothing to
-            monitor and the sheet keeps its single Save (§8.11.6). %>
+            monitor and the sheet keeps its single Save (§8.11.6) — and the same
+            for a preset still being set up, which has never run (§8.11.5). %>
         <button type="submit" class="th-open__save" data-therapy-editor-target="save" hidden>
           Save
         </button>

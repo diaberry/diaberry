@@ -120,7 +120,7 @@ module Berry
       type: "therapy_preset", model: Therapy::Preset, mode: :replace, order: :id,
       columns: {
         id: :integer, therapy_sheet_id: :integer, kind: [ :string, Therapy::Preset::KINDS ],
-        name: :string, position: :integer
+        name: :string, position: :integer, draft: :boolean
       }.merge(TIMESTAMPS),
       references: { therapy_sheet_id: "therapy_sheet" }
     ),
@@ -142,7 +142,7 @@ module Berry
         id: :integer, therapy_sheet_id: :integer, setting_key: :string, setting_name: :string,
         kind: [ :string, Therapy::Change::KINDS ], changed_on: :date,
         old_value: :string, new_value: :string, reason: :string,
-        from_default: :boolean, count: :integer
+        from_default: :boolean, count: :integer, group_name: :string
       }.merge(TIMESTAMPS),
       references: { therapy_sheet_id: "therapy_sheet" }
     ),

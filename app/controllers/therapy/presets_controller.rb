@@ -5,11 +5,14 @@ module Therapy
   # Settings, and its contents are objects the user built — so this section is
   # not a fixed list, and adding to it is adding a row to a table.
   #
-  # **Neither adding nor removing a preset writes a timeline entry.** The
-  # timeline is a record of settings changing, and a preset that has never run
-  # has changed nothing. It is worth revisiting: a preset is part of the
-  # behaviour the loop has available, and the timeline would otherwise never
-  # show that Sleep was created.
+  # **A preset is being set up until the user says it is done.** Once tracking
+  # has begun, a new one is a draft: its rows save plainly, with no monitor
+  # button and nothing on the timeline, because it has never run and filling it
+  # in changes nothing. *Done* writes the one line — *Override · Sleep, added* —
+  # and from then on it is one of the settings. Taking a finished one away
+  # writes a line too; a draft that is thrown away writes nothing, having never
+  # been there. Before tracking begins none of this applies: nothing is logged
+  # at all, and the origin line is the record (§8.11.5, §8.11.6).
   class PresetsController < ApplicationController
     include TherapySheet
 
@@ -23,11 +26,21 @@ module Therapy
       return redirect_to therapy_path(naming_again) if template.nil? || name.blank?
 
       preset = Therapy::Preset.transaction do
-        @sheet.presets.create!(kind: template.kind, name: name, position: next_position)
+        @sheet.presets.create!(kind: template.kind, name: name, position: next_position,
+                               draft: @sheet.started?)
                      .tap { Therapy::Seed.fill_preset(it) }
       end
 
       # Arrives open: it has just been named, and filling it in is the next thing.
+      redirect_to therapy_path(back_params.merge(fold: "preset-#{preset.id}"))
+    end
+
+    # *Done*: the preset is built. It stays open, so the page does not move.
+    def finish
+      preset = @sheet.presets.find_by(id: params[:id])
+      raise ActionController::RoutingError, "Not Found" if preset.nil?
+
+      preset.finish!
       redirect_to therapy_path(back_params.merge(fold: "preset-#{preset.id}"))
     end
 
@@ -37,7 +50,7 @@ module Therapy
       preset = @sheet.presets.find_by(id: params[:id])
       raise ActionController::RoutingError, "Not Found" if preset.nil?
 
-      preset.destroy!
+      preset.remove!
       redirect_to therapy_path(back_params)
     end
 

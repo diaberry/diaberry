@@ -1652,18 +1652,139 @@ class TherapyTest < ActionDispatch::IntegrationTest
                  css_select(".th-group__caption").map(&:text)
   end
 
-  # A preset is part of the loop's behaviour options, not a setting changing —
-  # so nothing is logged either way (D13).
-  test "neither adding nor removing a preset writes a timeline entry" do
+  # ---- setting a preset up (SPEC §8.11.5) -------------------------------
+  #
+  # A preset added after tracking began is being set up until the user says it
+  # is done: it has never run, so filling it in changes nothing, and nothing
+  # about it is logged. Done writes the one line.
+
+  def sleep_override
+    Therapy::Sheet.current.presets.sole
+  end
+
+  test "before tracking starts a preset is never being set up, and nothing is logged" do
     sign_in_running("trio")
-    Therapy::Sheet.current.update!(started_on: Current.today)
 
     add_preset(kind: "adjustment", name: "Sleep")
-    assert_equal 0, Therapy::Sheet.current.entries.count
+    assert_not sleep_override.draft?
+    patch therapy_setting_path(key: sleep_override.setting_key("pct")),
+          params: { value: "80", section: "adjust" }
+    delete therapy_preset_path(sleep_override, section: "adjust")
 
-    delete therapy_preset_path(Therapy::Sheet.current.presets.sole,
-                               section: "adjust")
     assert_equal 0, Therapy::Sheet.current.entries.count
+    get therapy_path(section: "adjust")
+    assert_select ".th-setup", 0
+  end
+
+  test "a preset added after tracking began is being set up: plain Save, nothing logged" do
+    started_sheet
+    add_preset(kind: "adjustment", name: "Sleep")
+    preset = sleep_override
+    assert preset.draft?
+
+    # Saving its rows is a plain save, even when a hand-made request asks to monitor.
+    patch therapy_setting_path(key: preset.setting_key("pct")),
+          params: { value: "80", section: "adjust", monitor: "1" }
+    patch therapy_setting_path(key: preset.setting_key("dur")),
+          params: { value: "420", section: "adjust" }
+    assert_equal 80, Therapy::Sheet.current.setting(preset.setting_key("pct")).data
+    assert_equal 0, Therapy::Sheet.current.entries.count
+    assert_equal 0, Experiment.count
+
+    # The group says so and has the one button that ends it.
+    get therapy_path(section: "adjust")
+    assert_select ".th-group__note", text: /\ASetting up · /
+    get therapy_path(section: "adjust", fold: "preset-#{preset.id}")
+    assert_select ".th-setup .th-setup__note", text: /Setting up/
+    assert_select ".th-setup button", text: "Done"
+
+    # And a row of it opens onto a single Save: no monitor, no reason, no date.
+    get therapy_path(section: "adjust", fold: "preset-#{preset.id}", open: preset.setting_key("pct"))
+    assert_select ".th-open__save", text: "Save", count: 2
+    assert_select ".th-open__save", text: /monitor/, count: 0
+    assert_select ".th-open__plain", 0
+    assert_select ".th-open__why", 0
+  end
+
+  test "Done writes one line, and from then on the preset is one of the settings" do
+    started_sheet
+    add_preset(kind: "adjustment", name: "Sleep")
+    preset = sleep_override
+    patch therapy_setting_path(key: preset.setting_key("pct")), params: { value: "80", section: "adjust" }
+
+    patch finish_therapy_preset_path(preset, section: "adjust")
+
+    assert_not preset.reload.draft?
+    entry = Therapy::Sheet.current.entries.sole
+    assert_equal "preset_added", entry.kind
+    assert_equal "Override · Sleep", entry.group_name
+    assert_equal Current.today, entry.changed_on
+
+    get therapy_path(section: "adjust", fold: "preset-#{preset.id}")
+    assert_select ".th-setup", 0
+    assert_select ".th-group__note", text: /\ASetting up/, count: 0
+
+    # The timeline says which preset, above, and what happened to it.
+    assert_select ".th-entry__group", text: "Override · Sleep"
+    assert_select ".th-entry__name", text: "Added"
+
+    # Changing it now is a change like any other: logged, and it can be monitored.
+    get therapy_path(section: "adjust", fold: "preset-#{preset.id}", open: preset.setting_key("pct"))
+    assert_select ".th-open__save[hidden]", text: /Save and monitor it/
+    patch therapy_setting_path(key: preset.setting_key("pct")),
+          params: { value: "70", section: "adjust", monitor: "1" }
+    assert_equal [ "preset_added", "change" ], Therapy::Sheet.current.entries.reorder(:id).pluck(:kind)
+    assert_equal 1, Experiment.where(source: "therapy").count
+  end
+
+  test "the same-day notice says a preset was added, not changed" do
+    started_sheet
+    add_preset(kind: "adjustment", name: "Sleep")
+    patch finish_therapy_preset_path(sleep_override, section: "adjust")
+
+    get therapy_path(section: "algo", open: "algo/asmax")
+
+    notices = JSON.parse(css_select("[data-controller=therapy-editor]").first["data-therapy-editor-notices-value"])
+    assert_equal "You added Override · Sleep today. See what that does before changing more.",
+                 notices[Current.today.iso8601]
+  end
+
+  test "Done twice does not write a second line" do
+    started_sheet
+    add_preset(kind: "adjustment", name: "Sleep")
+
+    2.times { patch finish_therapy_preset_path(sleep_override, section: "adjust") }
+
+    assert_equal 1, Therapy::Sheet.current.entries.count
+  end
+
+  test "taking away a finished preset writes a line, and throwing away one being set up writes none" do
+    started_sheet
+    add_preset(kind: "adjustment", name: "Sleep")
+    delete therapy_preset_path(sleep_override, section: "adjust")
+    assert_equal 0, Therapy::Sheet.current.entries.count, "never reached the timeline"
+
+    add_preset(kind: "temp_target", name: "Walk")
+    patch finish_therapy_preset_path(sleep_override, section: "adjust")
+    delete therapy_preset_path(sleep_override, section: "adjust")
+
+    assert_equal 0, Therapy::Sheet.current.presets.count
+    assert_equal [ "preset_added", "preset_removed" ], Therapy::Sheet.current.entries.reorder(:id).pluck(:kind)
+    assert_equal [ "Temp Target · Walk" ], Therapy::Sheet.current.entries.pluck(:group_name).uniq
+
+    get therapy_path(section: "adjust")
+    assert_select ".th-entry__group", text: "Temp Target · Walk", count: 2
+    assert_select ".th-entry__name", text: "Removed"
+  end
+
+  test "a preset that was already there when this arrived is one of the settings" do
+    started_sheet
+    preset = Therapy::Sheet.current.presets.create!(kind: "adjustment", name: "Sleep")
+    Therapy::Seed.fill_preset(preset)
+
+    patch therapy_setting_path(key: preset.setting_key("pct")), params: { value: "80", section: "adjust" }
+
+    assert_equal [ "change" ], Therapy::Sheet.current.entries.pluck(:kind)
   end
 
   test "removing a preset asks first, on a row that does not move" do

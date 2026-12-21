@@ -6,6 +6,12 @@
     that follows the sharing-settings pattern — affordance on hover, no dialog
     and no toast. %>
 <div class="th-entry">
+  <%# A line about one override, temp target or preset says which, in the same
+      small caps the sheet's group heading uses; a line about the app's own
+      setting has no label (SPEC §8.11.4). %>
+  <% if entry.group? %>
+    <span class="th-entry__group"><%= entry.group %></span>
+  <% end %>
   <span class="th-entry__head">
     <span class="th-entry__name"><%= entry.name %></span>
     <% if entry.delta? %>
