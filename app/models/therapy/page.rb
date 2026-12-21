@@ -223,7 +223,13 @@ module Therapy
         return "You #{verb} #{only.setting_name} #{when_text(date)}. See what that does before changing more."
       end
 
-      what = only ? only.setting_name : "#{entries.length} settings"
+      what = if only.nil?
+        "#{entries.length} settings"
+      elsif only.group_name.present?
+        "#{only.setting_name} in #{only.group_name}"
+      else
+        only.setting_name
+      end
       "You changed #{what} #{when_text(date)}. See what that does before changing more."
     end
 

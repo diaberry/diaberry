@@ -1749,6 +1749,76 @@ class TherapyTest < ActionDispatch::IntegrationTest
                  notices[Current.today.iso8601]
   end
 
+  # ---- which preset a line is about (SPEC §8.11.4) ----------------------
+
+  def finished(kind, name)
+    add_preset(kind: kind, name: name)
+    preset = Therapy::Sheet.current.presets.ordered.last
+    patch finish_therapy_preset_path(preset, section: "adjust")
+    preset
+  end
+
+  test "a change to a preset's row says which preset, above the line, and a global one does not" do
+    started_sheet
+    sleep_preset = finished("adjustment", "Sleep")
+    workout = finished("adjustment", "Workout")
+
+    patch therapy_setting_path(key: sleep_preset.setting_key("pct")), params: { value: "80", section: "adjust" }
+    patch therapy_setting_path(key: workout.setting_key("pct")), params: { value: "70", section: "adjust" }
+    patch therapy_setting_path(key: "algo/asmax"), params: { value: "140", section: "algo" }
+
+    changes = Therapy::Sheet.current.entries.where(kind: "change").reorder(:id)
+    assert_equal [ "Override · Sleep", "Override · Workout", nil ], changes.map(&:group_name)
+
+    get therapy_path
+    # Two overrides with a row of the same name cannot be confused: each line is
+    # under its own preset's name. Newest first: Workout's change, Sleep's,
+    # then the two "Added" lines.
+    assert_equal [ "Override · Workout", "Override · Sleep", "Override · Workout", "Override · Sleep" ],
+                 css_select(".th-entry__group").map(&:text)
+    entry = css_select(".th-entry").find { it.text.include?("100 → 80%") }
+    assert_equal "Override · Sleep", entry.at_css(".th-entry__group").text
+    assert_equal "Basal Rate Adjustment", entry.at_css(".th-entry__name").text
+    asmax = css_select(".th-entry").find { it.text.include?("Autosens Max") }
+    assert_nil asmax.at_css(".th-entry__group"), "a setting of the app's own has no label"
+  end
+
+  test "a line keeps its preset's name when the preset is taken away" do
+    started_sheet
+    preset = finished("adjustment", "Sleep")
+    patch therapy_setting_path(key: preset.setting_key("pct")), params: { value: "80", section: "adjust" }
+    delete therapy_preset_path(preset, section: "adjust")
+
+    get therapy_path
+
+    assert_equal [ "Override · Sleep" ] * 3, css_select(".th-entry__group").map(&:text)
+    assert_select ".th-entry__delta", text: "100 → 80%"
+  end
+
+  test "monitoring a preset's row names the preset in the experiment" do
+    started_sheet
+    preset = finished("adjustment", "Sleep")
+
+    patch therapy_setting_path(key: preset.setting_key("pct")),
+          params: { value: "80", section: "adjust", monitor: "1" }
+
+    assert_equal "Basal Rate Adjustment in Override · Sleep → 100 → 80%",
+                 Experiment.where(source: "therapy").sole.text
+  end
+
+  test "the same-day notice names the preset a row belongs to" do
+    started_sheet
+    preset = finished("adjustment", "Sleep")
+    Therapy::Sheet.current.entries.destroy_all
+    patch therapy_setting_path(key: preset.setting_key("pct")), params: { value: "80", section: "adjust" }
+
+    get therapy_path(section: "algo", open: "algo/asmax")
+
+    notices = JSON.parse(css_select("[data-controller=therapy-editor]").first["data-therapy-editor-notices-value"])
+    assert_equal "You changed Basal Rate Adjustment in Override · Sleep today. See what that does before changing more.",
+                 notices[Current.today.iso8601]
+  end
+
   test "Done twice does not write a second line" do
     started_sheet
     add_preset(kind: "adjustment", name: "Sleep")

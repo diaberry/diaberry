@@ -125,7 +125,10 @@ module Therapy
         kind: was_blank ? "written_down" : "change",
         setting_key: setting.key, setting_name: row.name, changed_on: on,
         old_value: was_blank ? nil : JSON.dump(previous), new_value: JSON.dump(wanted),
-        from_default: was_shipped, reason: reason.presence
+        from_default: was_shipped, reason: reason.presence,
+        # Which preset this row belongs to, as it reads now: the line has to say
+        # so for as long as it exists, whatever becomes of the preset (§8.11.4).
+        group_name: setting.preset&.caption(sheet.tree)
       )
     end
 

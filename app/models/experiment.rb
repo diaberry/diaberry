@@ -102,7 +102,8 @@ class Experiment < ApplicationRecord
 
   # "Max IOB → 6 → 8 U", or "Basal Rates → 3 segments changed". A first write
   # reads "Max IOB → 6 U": `Diff.delta` says "written down as 6 U" for one, and
-  # after an arrow that reads oddly.
+  # after an arrow that reads oddly. A row of an override, temp target or preset
+  # says which: "Duration in Override · Sleep → 1 h → 7 h".
   def self.describe(entry, sheet:, units: nil)
     row = sheet.setting(entry.setting_key)&.row(sheet.tree)
     return entry.setting_name if row.nil?
@@ -112,7 +113,8 @@ class Experiment < ApplicationRecord
     else
       Therapy::Diff.delta(row, entry.old_data, entry.new_data, units: units)
     end
-    "#{entry.setting_name} → #{change}"
+    name = entry.group_name.present? ? "#{entry.setting_name} in #{entry.group_name}" : entry.setting_name
+    "#{name} → #{change}"
   end
 
   # A second setting on the same day joins the first: the ids are appended and

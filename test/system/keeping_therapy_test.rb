@@ -1415,6 +1415,8 @@ class KeepingTherapyTest < ApplicationSystemTestCase
 
     assert_selector ".th-row__value", text: "80%"
     within(".th-log") do
+      # Which override, above the line, in the sheet's own small caps.
+      assert_selector ".th-entry__group", text: /override · sleep/i, minimum: 2
       assert_selector ".th-entry__name", text: "Basal Rate Adjustment"
       assert_selector ".th-entry__delta", text: "100 → 80%"
     end
