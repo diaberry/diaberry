@@ -1964,6 +1964,29 @@ class TherapyTest < ActionDispatch::IntegrationTest
     assert_select ".th-setup button", text: "Create Preset"
   end
 
+  test "another preset is not offered while one is being set up" do
+    started_sheet
+    add_preset(kind: "adjustment", name: "Sleep")
+    preset = sleep_override
+
+    get therapy_path(section: "adjust", fold: "preset-#{preset.id}")
+    assert_select ".th-add", 0
+    assert_select ".th-add__open", 0
+
+    # Created, it is one of the settings and the way to add another is back.
+    patch finish_therapy_preset_path(preset, section: "adjust")
+    get therapy_path(section: "adjust")
+    assert_select ".th-add__open", text: "＋ Add new"
+
+    # Thrown away, the same.
+    add_preset(kind: "temp_target", name: "Walk")
+    get therapy_path(section: "adjust")
+    assert_select ".th-add__open", 0
+    delete therapy_preset_path(Therapy::Sheet.current.presets.ordered.last, section: "adjust")
+    get therapy_path(section: "adjust")
+    assert_select ".th-add__open", text: "＋ Add new"
+  end
+
   test "Done twice does not write a second line" do
     started_sheet
     add_preset(kind: "adjustment", name: "Sleep")

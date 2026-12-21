@@ -43,7 +43,7 @@
 
       <%# Trio's Adjustments screen lives on its home screen, and its contents
           are objects the user built — so this section is not a fixed list. %>
-      <% if section.presets? %>
+      <% if section.presets? && !section.setting_up? %>
         <%= render "therapy/preset_add", section: section, page: page %>
       <% end %>
     </div>

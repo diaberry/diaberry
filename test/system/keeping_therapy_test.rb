@@ -1292,8 +1292,11 @@ class KeepingTherapyTest < ApplicationSystemTestCase
     assert_selector ".th-row__value", text: "105%"
     assert_equal 0, Therapy::Sheet.current.entries.count
 
+    # One at a time: another is not offered until this one is created.
+    assert_no_selector ".th-add__open"
     click_on "Create Override"
     assert_no_selector ".th-setup"
+    assert_selector ".th-add__open", text: "Add new"
     assert_selector ".th-entry__group", text: /override · sleep/i
     assert_selector ".th-entry__name", text: "Added"
     assert_equal [ "preset_added" ], Therapy::Sheet.current.entries.pluck(:kind)

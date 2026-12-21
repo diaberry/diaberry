@@ -21,6 +21,9 @@ module Therapy
       # changed through the sheet like any other.
       def offer_defaults? = keep_label.present?
       def presets? = preset_kinds.any?
+      # A preset in it is still being set up. Another is not offered until that
+      # one is created or thrown away: one thing at a time (§8.11.5).
+      def setting_up? = groups.any? { it.preset&.draft? }
     end
 
     Group = Struct.new(:key, :caption, :note, :fold, :open, :rows, :preset, :removing,
