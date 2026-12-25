@@ -69,6 +69,8 @@ class SetupScreenTest < ApplicationSystemTestCase
         })
       JS
       wait_for_polls 1
+      # The answer is written two frames after the poll is counted.
+      Timeout.timeout(5) { sleep 0.05 until page.evaluate_script("window.__replays.length") >= 1 }
 
       assert page.evaluate_script("document.querySelector('.setup-tile.is-in') === window.__day"),
              "the day is the same node"

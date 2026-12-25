@@ -89,7 +89,7 @@ class BerryImportTest < ActionDispatch::IntegrationTest
 
     assert_select ".import__who", text: "Mia Molvik"
     assert_select ".import__line", text: /Readings from 28 Sep 2026 to 29 Sep 2026\./
-    assert_select ".import__line", text: /2 readings, 1 treatment, 1 visit, 1 report, 1 experiment and 1 Therapy change\./
+    assert_select ".import__line", text: /2 readings, 1 treatment, 1 visit, 1 report, 1 experiment and 2 Therapy changes\./
     assert_select ".import__effect", text: /It replaces your details and photo, your tags, questions, visits and reports/
     assert_select ".import__effect", text: /It keeps every reading, treatment and loop number you already have here\./
     assert_select ".import__effect", text: /It does not touch your app, how it connects, your passkeys or your follower links\./

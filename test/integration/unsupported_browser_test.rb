@@ -56,7 +56,8 @@ class UnsupportedBrowserTest < ActionDispatch::IntegrationTest
   test "the rules in that stylesheet are the ones every static page carries, and need nothing else" do
     rules = ErrorPages.rules
 
-    assert rules.start_with?("html,body{margin:0}"), "the explanatory comment is not inlined"
+    assert_no_match(%r{/\*}, rules, "the explanatory comment is not inlined")
+    assert rules.start_with?(":root{color-scheme:light;color-scheme:only light}"), "the rules begin where the comment ends"
     flat = ->(css) { css.lines.map(&:strip).join("\n") }
     ErrorPages.files.each do |entry|
       inlined = Nokogiri::HTML5.parse(Rails.root.join("public", entry.file).read).at_css("style").text

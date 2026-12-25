@@ -111,7 +111,7 @@ class OnboardingBackupTest < ActionDispatch::IntegrationTest
     assert_select "h1", text: "Your backup is ready."
     assert_select ".onboard__backup-who", text: "Mia Molvik"
     assert_select ".onboard__photo-note", text: /Readings from 25 Sep 2026 to 29 Sep 2026\./
-    assert_select ".onboard__photo-note", text: "42 readings, 1 treatment, 1 visit, 1 report, 1 experiment and 1 Therapy change."
+    assert_select ".onboard__photo-note", text: "42 readings, 1 treatment, 1 visit, 1 report, 1 experiment and 2 Therapy changes."
     assert_select "label.pill", text: /Choose another/
     assert_select "input[type=submit][value=?]", "Use this file"
     assert_no_match(/\.berry|berry file/i, css_select(".onboard__step").text, "nobody knows what that is")
