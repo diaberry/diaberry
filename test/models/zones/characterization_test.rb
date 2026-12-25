@@ -32,9 +32,9 @@ class ZonesCharacterizationTest < ActiveSupport::TestCase
       charts_ordinary: "0b4dcad35459f1fa",
       charts_clock_change: "f3807facf4b25c62",
       slots: "533986106e3d2929",
-      candidates: "833e49559bf8d437",
-      patterns: "c4fc66e7730dfafd",
-      report: "d4e048b1495ce2eb"
+      candidates: "fb736ac9c799370e",
+      patterns: "6135066c53eb13c0",
+      report: "0a84600ad7517169"
     },
     [ "Europe/Oslo", :fall ] => {
       today: "de0adc941979d4fc",
@@ -45,9 +45,9 @@ class ZonesCharacterizationTest < ActiveSupport::TestCase
       charts_ordinary: "01b21b59d194e088",
       charts_clock_change: "129b1013c562a86f",
       slots: "47dc922204b3bef4",
-      candidates: "67e43f3df4948f31",
-      patterns: "6e3ac7356d8814f0",
-      report: "0c3291e3438d0e01"
+      candidates: "a878718e79cdd146",
+      patterns: "7c34eb7c28e83c69",
+      report: "6348b1c35613abab"
     },
     [ "America/New_York", :fall ] => {
       today: "de0adc941979d4fc",
@@ -58,9 +58,9 @@ class ZonesCharacterizationTest < ActiveSupport::TestCase
       charts_ordinary: "77081b2a6f141d7a",
       charts_clock_change: "3d5eae8f97e843f4",
       slots: "a97c8c11303e2da8",
-      candidates: "2af4f0c1b2cca3e8",
-      patterns: "92075ce5890083f2",
-      report: "53769e544935e5fa"
+      candidates: "c9fa29280876af6a",
+      patterns: "924ce1f267e91f2d",
+      report: "b504edc3bc3fa9d1"
     },
     [ "America/New_York", :spring ] => {
       today: "43f55f901fde58f5",
@@ -71,9 +71,9 @@ class ZonesCharacterizationTest < ActiveSupport::TestCase
       charts_ordinary: "392c2cd41fb9855f",
       charts_clock_change: "2e9e6b890d6518a7",
       slots: "34325ea8cc6ad01c",
-      candidates: "2c6e6b29419a7566",
-      patterns: "a9b8366a5cf71ebf",
-      report: "814be7afe46319a4"
+      candidates: "51c421691c8555c9",
+      patterns: "83a2aca1fa437e1b",
+      report: "da07fb8bcf654459"
     }
   }.freeze
 

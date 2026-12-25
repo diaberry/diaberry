@@ -7,6 +7,8 @@ module Insights
     # it is what the preset sets — and the body says what that is, because
     # nobody remembers. Shares `:presets` with `ExerciseAfterglow`.
     class PresetsThatEndLow < Base
+      def self.lane = :lows
+
       USES = 6
       SHARE = 0.5
       AFTER = 2.hours
@@ -39,7 +41,7 @@ module Insights
 
       def by_label
         @by_label ||= context.adjustments.group_by { it[:label].to_s.strip }
-                             .reject { |label, rows| label.empty? || rows.length < USES }
+                             .reject { |label, rows| label.empty? || rows.length < USES || skip.include?(label.downcase) }
       end
 
       # A preset runs for as long as it was set for; an open-ended one is given

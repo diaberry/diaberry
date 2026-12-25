@@ -1,57 +1,74 @@
 require "test_helper"
 
 class Insights::EngineTest < ActiveSupport::TestCase
-  def candidate(rule, rank, group: nil, subject: "")
+  def candidate(rule, rank, lane: :useful, group: nil, subject: "")
     Insights::Candidate.new(rule: rule, rank: rank, tone: :note, title: rule, body_source: "",
-                            group: group, subject: subject)
+                            lane: lane, group: group, subject: subject)
   end
 
-  def engine_with(candidates)
-    engine = Insights::Engine.new(nil)
-    engine.define_singleton_method(:candidates) { candidates }
-    engine
-  end
-
-  # Muting happens between the rules and the deduplication, so these build a
-  # real engine and stub only what the rules returned.
-  def engine_over(candidates, mutes: {})
-    engine = Insights::Engine.new(nil, mutes: mutes)
+  # Ignores happen between the rules and the spots, so these build a real
+  # engine and stub only what the rules returned.
+  def engine_over(*candidates, **ignores)
+    engine = Insights::Engine.new(nil, **ignores)
     engine.define_singleton_method(:from_rules) { candidates }
     engine
   end
 
-  test "the best three win, highest rank first" do
-    engine = engine_with([
-      candidate("a", 10), candidate("b", 90), candidate("c", 50), candidate("d", 70)
-    ])
+  LOWS = [ "low_days", 64, { lane: :lows, group: :lows, subject: "night" } ].freeze
+  HIGHS = [ "time_of_day_highs", 30, { lane: :highs, subject: "morning" } ].freeze
 
-    assert_equal %w[b d c], engine.top.map(&:title)
+  def lows = candidate(LOWS[0], LOWS[1], **LOWS[2])
+  def highs = candidate(HIGHS[0], HIGHS[1], **HIGHS[2])
+
+  # ---- the three spots (SPEC §9) ----------------------------------------
+
+  test "lows, highs, then useful, whatever their ranks, and the rest by rank" do
+    engine = engine_over(candidate("meals", 90), candidate("sites", 50), highs,
+                         candidate("dawn_climb", 20, lane: :highs), lows,
+                         candidate("big_boluses", 55, lane: :lows))
+
+    assert_equal %w[low_days time_of_day_highs meals], engine.shown.map(&:rule)
+    assert_equal %w[big_boluses sites dawn_climb], engine.rest.map(&:rule)
   end
 
-  test "two insights about lows become the better one" do
-    engine = engine_with([
-      candidate("lows on 4 days", 64, group: :lows),
-      candidate("overnight lows", 45, group: :lows),
-      candidate("runs high", 30)
-    ])
+  test "a spot with no lows or no highs goes to the next useful row, never to a second of the other" do
+    second = candidate("big_boluses", 99, lane: :lows)
+    engine = engine_over(lows, second, candidate("a", 10), candidate("b", 9), candidate("c", 8))
 
-    titles = engine.deduplicated.map(&:title)
+    assert_equal %w[big_boluses a b], engine.shown.map(&:rule)
+    assert_equal %w[low_days c], engine.rest.map(&:rule)
+  end
 
-    assert_equal 2, titles.length
-    assert_includes titles, "lows on 4 days"
-    assert_not_includes titles, "overnight lows"
-    assert_includes titles, "runs high"
+  test "fewer than three is fine" do
+    assert_equal %w[low_days], engine_over(lows, candidate("big_boluses", 5, lane: :lows)).shown.map(&:rule)
+    assert_empty engine_over.shown
+    assert_empty engine_over.rest
+  end
+
+  test "a warning about the readings is first of the useful, whatever ranks above it" do
+    engine = engine_over(candidate("meals", 95), candidate("sensor_gaps", 15), lows, highs)
+
+    assert_equal "sensor_gaps", engine.shown.last.rule
+    assert_equal %w[meals], engine.rest.map(&:rule)
+  end
+
+  test "two insights in one group become the better one, and the other is not in the rest" do
+    engine = engine_over(lows, candidate("other", 45, lane: :lows, group: :lows), candidate("a", 1))
+
+    assert_equal %w[low_days a], engine.shown.map(&:rule)
+    assert_empty engine.rest
   end
 
   test "insights without a group are never deduplicated against each other" do
-    engine = engine_with([ candidate("a", 10), candidate("b", 10) ])
-
-    assert_equal 2, engine.deduplicated.length
+    assert_equal 2, engine_over(candidate("a", 10), candidate("b", 10)).deduplicated.length
   end
 
-  test "fewer than three insights is fine" do
-    assert_equal 1, engine_with([ candidate("only", 5) ]).top.length
-    assert_empty engine_with([]).top
+  test "every rule has a spot it competes for" do
+    lanes = Insights::Engine::RULES.group_by(&:lane).transform_values { it.map(&:key).sort }
+
+    assert_equal %w[exercise_afterglow low_days lows_after_big_boluses presets_that_end_low recovery_after_low], lanes[:lows]
+    assert_equal %w[dawn_climb rebound_highs time_of_day_highs], lanes[:highs]
+    assert_empty lanes.keys - Insights::Rules::Base::LANES
   end
 
   test "every rule in the catalogue is registered" do
@@ -66,46 +83,44 @@ class Insights::EngineTest < ActiveSupport::TestCase
     assert_equal Insights::Engine::RULES.uniq.length, Insights::Engine::RULES.length
   end
 
-  # ---- Ignore (SPEC §8.4.2) ---------------------------------------------
+  # ---- Ignore (SPEC §3.22, §8.4.2) --------------------------------------
 
-  test "a muted pattern is not offered" do
-    engine = engine_over([ candidate("low_days", 64), candidate("runs_high", 30) ],
-                         mutes: { [ "low_days", "" ] => Current.today + 90 })
+  test "ignored today, the spot stays empty and nothing else moves" do
+    all = [ lows, highs, candidate("big_boluses", 50, lane: :lows), candidate("a", 20), candidate("b", 10) ]
+    engine = engine_over(*all, today: [ %w[low_days night] ])
 
-    assert_equal [ "runs_high" ], engine.top.map(&:title)
+    assert_equal %w[time_of_day_highs a], engine.shown.map(&:rule)
+    assert_equal %w[big_boluses b], engine.rest.map(&:rule)
   end
 
-  test "muting one subject leaves the same rule about another alone" do
-    engine = engine_over([ candidate("time_of_day_highs", 40, subject: "afternoon"),
-                           candidate("time_of_day_highs", 30, subject: "evening") ],
-                         mutes: { [ "time_of_day_highs", "afternoon" ] => Current.today + 90 })
+  test "ignored before today, the next one has its turn" do
+    all = [ lows, highs, candidate("big_boluses", 50, lane: :lows), candidate("a", 20) ]
+    engine = engine_over(*all, settled: [ %w[low_days night] ])
 
-    assert_equal 1, engine.top.length
-    assert_equal "evening", engine.top.first.subject
+    assert_equal %w[big_boluses time_of_day_highs a], engine.shown.map(&:rule)
   end
 
-  test "muting is done before deduplication, so a group's second-best gets its turn" do
-    engine = engine_over([ candidate("low_days", 64, group: :lows),
-                           candidate("overnight_lows", 45, group: :lows) ],
-                         mutes: { [ "low_days", "" ] => Current.today + 90 })
+  test "ignoring a row in the rest leaves the spots alone" do
+    engine = engine_over(lows, highs, candidate("a", 20), candidate("b", 10), today: [ [ "b", "" ] ])
 
-    assert_equal [ "overnight_lows" ], engine.top.map(&:title),
-                 "the muted row must not take its group down with it"
+    assert_equal %w[low_days time_of_day_highs a], engine.shown.map(&:rule)
+    assert_empty engine.rest
   end
 
-  test "no mutes at all is the report's case, and costs nothing" do
-    engine = Insights::Engine.new(nil, mutes: nil)
+  test "an ignore is about one subject" do
+    engine = engine_over(lows, settled: [ %w[low_days afternoon] ], today: [ %w[low_days spread] ])
 
-    assert_equal({}, engine.instance_variable_get(:@mutes))
+    assert_equal %w[low_days], engine.shown.map(&:rule)
   end
 
-  test "a data-quality warning outranks most of what it would undermine" do
-    engine = engine_with([
-      candidate("sensor off", Insights::Rules::SensorGaps::THRESHOLD.to_i),
-      candidate("weekends differ", 28),
-      candidate("best stretch", 14)
-    ])
+  test "an ignore written before the rule had subjects covers all of them" do
+    assert_empty engine_over(lows, settled: [ [ "low_days", "" ] ]).shown
+    assert_empty engine_over(lows, today: [ [ "low_days", "" ] ]).shown
+  end
 
-    assert_equal "sensor off", engine.top.first.title
+  test "settled ignores are dropped before deduplication, so a group's second-best gets its turn" do
+    engine = engine_over(lows, candidate("other", 45, lane: :lows, group: :lows), settled: [ %w[low_days night] ])
+
+    assert_equal %w[other], engine.shown.map(&:rule)
   end
 end

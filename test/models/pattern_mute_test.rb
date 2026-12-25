@@ -75,16 +75,34 @@ class PatternMuteTest < ActiveSupport::TestCase
     assert_equal 0, PatternMute.active.count
   end
 
-  test "the engine gets one hash for thirteen rules" do
+  test "an ignore is today's until the day turns in the person's own zone, then settled" do
+    @user.update!(timezone: "America/New_York")
+    Current.user = @user.reload
+    travel_to Time.utc(2026, 8, 21, 23)
+    PatternMute.ignore!("low_days", "night")
+    assert_equal({ settled: [], today: [ %w[low_days night] ] }, PatternMute.standing)
+
+    travel_to Time.utc(2026, 8, 22, 3, 59)
+    assert_equal [ %w[low_days night] ], PatternMute.standing[:today], "still the evening of the 21st there"
+
+    travel_to Time.utc(2026, 8, 22, 4, 1)
+    assert_equal({ settled: [ %w[low_days night] ], today: [] }, PatternMute.standing)
+  end
+
+  test "ignoring again after the season is an ignore of that day" do
+    PatternMute.ignore!("low_days", "night")
+    travel 91.days
+    PatternMute.ignore!("low_days", "night")
+
+    assert_equal [ %w[low_days night] ], PatternMute.standing[:today]
+  end
+
+  test "the engine gets every live ignore, and no expired one" do
     PatternMute.ignore!("low_days")
     PatternMute.ignore!("time_of_day_highs", "afternoon")
     PatternMute.create!(rule: "choppy_days", subject: "", muted_until: TODAY - 1)
 
-    keys = PatternMute.active_keys
-
-    assert_equal 2, keys.length, "an expired mute is not in the hash"
-    assert_equal TODAY + 90, keys[[ "low_days", "" ]]
-    assert_equal TODAY + 90, keys[[ "time_of_day_highs", "afternoon" ]]
-    assert_nil keys[[ "choppy_days", "" ]]
+    assert_equal [ [ "low_days", "" ], %w[time_of_day_highs afternoon] ], PatternMute.standing[:today].sort
+    assert_empty PatternMute.standing[:settled]
   end
 end

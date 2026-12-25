@@ -7,6 +7,8 @@ module Insights
     # coming back turned into going too far. Shares `:rebound` with
     # `ReboundHighs` (SPEC §9), which says the same thing from the other end.
     class RecoveryAfterLow < Base
+      def self.lane = :lows
+
       THRESHOLD = 5
       AFTER = 2.hours
       TREATMENT_WINDOW = 30.minutes

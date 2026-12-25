@@ -20,11 +20,15 @@ class PatternMute < ApplicationRecord
     mute
   end
 
-  # `{ [rule, subject] => date }` for the engine to check against, so thirteen
-  # rules cost one query.
-  def self.active_keys
-    active.pluck(:rule, :subject, :muted_until)
-          .to_h { |rule, subject, until_date| [ [ rule, subject ], until_date ] }
+  # `{ settled:, today: }`, each a list of `[rule, subject]`, for the engine:
+  # an ignore pressed today only empties its spot, and from tomorrow the next
+  # one gets its turn (SPEC §3.22). One query. `updated_at`, because a second
+  # ignore writes the same row again; one pressed on a live ignore writes
+  # nothing, so its day does not move.
+  def self.standing
+    today, settled = active.pluck(:rule, :subject, :updated_at)
+                           .partition { |*, at| Current.zones.day_of(at) == Current.today }
+    { settled: settled.map { it.first(2) }, today: today.map { it.first(2) } }
   end
 
   def active? = muted_until >= Current.today

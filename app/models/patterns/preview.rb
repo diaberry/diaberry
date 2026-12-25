@@ -35,7 +35,7 @@ module Patterns
     def card
       # The same order the controller uses: the rows decide whether the card
       # says its lows sentence.
-      tldr = Insights::Tldr.new(context, shown_rules: insights.map(&:rule))
+      tldr = Insights::Tldr.new(context)
       return "\n(no readings in this period)\n" unless tldr.any?
 
       lines = [ "", "  #{tldr.pill&.upcase || '— no word —'}  (#{tldr.state})",
@@ -55,14 +55,22 @@ module Patterns
     # ---- what's true right now (§8.4.2) -----------------------------------
 
     def insights
-      @insights ||= Insights::Engine.for(context, mutes: PatternMute.active_keys)
+      @insights ||= engine.shown
     end
 
+    def engine = @engine ||= Insights::Engine.new(context, **PatternMute.standing)
+
     def patterns
-      return "\n#{section('What\'s true right now')}\n  (nothing stands out)\n" if insights.empty?
+      return "\n#{section('What\'s true right now')}\n  (nothing stands out)\n" if insights.empty? && engine.rest.empty?
 
       [ "", section("What's true right now"),
-        *insights.flat_map { pattern_lines(it) } ].join("\n")
+        *insights.flat_map { pattern_lines(it) }, *more_line ].join("\n")
+    end
+
+    def more_line
+      count = engine.rest.length
+      return [] if count.zero?
+      [ "", "  #{I18n.t('patterns.more.count', count: count, m: Insights::Words.cap(Insights::Words.number(count)))}" ]
     end
 
     def pattern_lines(candidate)

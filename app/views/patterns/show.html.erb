@@ -35,7 +35,8 @@
       <% if @context.aggregate.any? %>
         <%= render "patterns/tldr", tldr: @tldr %>
         <%= render "shared/section_rule", label: "What's true right now" %>
-        <%= render "patterns/insights", insights: @insights, asked: @asked, context: @context %>
+        <%= render "patterns/insights", insights: @insights, more: @more_insights, more_open: @more_open,
+                                          asked: @asked, context: @context %>
       <% end %>
 
       <%# Outside the "any readings?" branch on purpose: an experiment is about

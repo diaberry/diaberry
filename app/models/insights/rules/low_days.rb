@@ -17,6 +17,8 @@ module Insights
     # because "one of your two low days was between 11 and 12" is as true of
     # either.
     class LowDays < Base
+      def self.lane = :lows
+
       THRESHOLD = 2
 
       def call
@@ -27,6 +29,7 @@ module Insights
           rank: 60 + days,
           dot: :low,
           group: :lows,
+          subject: named? ? Words::SINGLE[part] : "spread",
           window: named? ? Words::EXPWIN[part] : "all",
           title: title(days),
           body: -> { body },
@@ -55,7 +58,9 @@ module Insights
       # so they cannot name different things.
       def named? = tally[:named] && hours_span.present?
 
-      def noun = named? && part.zero? ? "night" : "day"
+      def at_night? = named? && part.zero?
+
+      def noun = at_night? ? "night" : "day"
 
       # The episodes in the part the lows mostly fell in, and the hours they
       # span — clamped to the part, so a stray nadir cannot widen the sentence
@@ -93,6 +98,8 @@ module Insights
       def ask(days)
         return say(:ask_spread, n: Words.number(days), period_word: period) unless named?
 
+        return say(:ask_night, k: Words.number(tally[:count]), period_word: period) if at_night?
+
         part_name = Context::DAY_WINDOWS[part][:name]
         return say(:ask, n: Words.number(days), period_word: period, when: part_name) if all_in_part?
 
@@ -110,18 +117,22 @@ module Insights
         # rather than once per episode, and it is chronological, so `last` is
         # still the latest dose in the window.
         bolus = context.hand_boluses.select { in_window?(it[:at], from, episode.nadir[:at]) }.last
-        return [ context.bolus_class(bolus), bolus ] if bolus
+        return [ bolus_kind(bolus), bolus ] if bolus
 
         exercise = context.exercise_adjustments.find { in_window?(it[:at], from, episode.nadir[:at]) }
         exercise ? [ "exercise", exercise ] : [ "none", nil ]
       end
+
+      # Somebody who logs no carbs has no grams beside their dinner bolus
+      # either, and calling it a correction would be untrue.
+      def bolus_kind(bolus) = context.counts_carbs? ? context.bolus_class(bolus) : "bolus"
 
       def in_window?(at, from, to) = at >= from && at <= to
 
       # `[episode, kind, what]` — the episode stays, because the sentence counts
       # nights and only the episode knows which night it was on.
       def leads
-        @leads ||= context.low_episodes.map { |episode| [ episode, *leading_class(episode) ] }
+        @leads ||= episodes.map { |episode| [ episode, *leading_class(episode) ] }
       end
 
       # The top class, and never "none": a low nobody can name a cause for is
@@ -130,13 +141,13 @@ module Insights
         @lever ||= begin
           named = leads.reject { it[1] == "none" }
           counts = named.group_by { it[1] }.transform_values(&:length)
-          top = counts.max_by { |kind, n| [ n, -%w[correction meal exercise].index(kind) ] }&.first
+          top = counts.max_by { |kind, n| [ n, -%w[correction meal bolus exercise].index(kind) ] }&.first
           top && [ top, named.select { it[1] == top } ]
         end
       end
 
       def gate_met?
-        total = context.low_episodes.length
+        total = episodes.length
         return false if total < 3 || lever.nil?
         lever.last.length.to_f / total >= 0.5
       end
@@ -144,8 +155,11 @@ module Insights
       def cut_nights = @cut_nights ||= cut.map(&:day).uniq.length
 
       # Logged first — a dose or an exercise adjustment somebody entered — then
-      # the loop's own numbers, then the denominator (SPEC §9).
+      # the loop's own numbers, then the denominator (SPEC §9). At night the
+      # basal the loop had already cut comes before all of it: a low that came
+      # anyway is not one anybody could have dosed their way out of.
       def body
+        return cut_body if at_night? && cut_gate?
         return logged_body if gate_met?
         return loop_body if loop_body
         counterweight_line
@@ -164,18 +178,31 @@ module Insights
         say(:"body_#{kind}", j: worded(nights_of(found)), h: Words.hour(earliest))
       end
 
-      def episodes = context.low_episodes
+      # The lows the title is about. With a part named that is its lows, on the
+      # days filed under it: "13 of your 17 low days were between 3 and 6 am"
+      # cannot be followed by "on 16 of them".
+      def episodes
+        @episodes ||= if named?
+          days = context.low_days_in(part)
+          part_episodes.select { days.include?(it.day) }
+        else
+          context.low_episodes
+        end
+      end
 
       def carrying = @carrying ||= loop_carrying(episodes.map { [ it.day, it.start_at ] })
 
       def cut = @cut ||= episodes.select { basal_cut_before?(it.nadir[:at]) }
 
+      def cut_gate? = loop_gate?(cut, episodes.length)
+      def cut_body = say(:body_cut, j: Words.number(cut_nights))
+
       # What the loop still had working, then whether it had already given up.
       def loop_body
         @loop_body ||= if loop_gate?(carrying, episodes.length)
           say(:body_iob, j: Words.number(nights_in(carrying)), u: median_iob(carrying))
-        elsif loop_gate?(cut, episodes.length)
-          say(:body_cut, j: Words.number(cut_nights))
+        elsif cut_gate?
+          cut_body
         end
       end
 

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# What sits behind each of the thirteen rules (SPEC §8.4.2). A pattern row used
+# What sits behind each of the rules (SPEC §8.4.2). A pattern row used
 # to be a dead statement; every one of them now has to be able to show the days
 # it was computed from, in the right order, with the right moment marked — and
 # to say how many days it did not name.
@@ -149,37 +149,20 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
     assert_not found(Insights::Rules::NoLows).sources?
   end
 
-  # ---- 3. overnight lows ------------------------------------------------
-
-  test "the overnight rule shows one row per night, not one per reading" do
-    seed(days_back(14), flat(120, every: 5))
-    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ],
-         flat(120, every: 5).merge({ 150 => 60, 155 => 55, 160 => 58 }))
-
-    candidate = found(Insights::Rules::OvernightLows)
-    evidence = candidate.evidence
-
-    assert_equal "Every overnight low", evidence.lead
-    assert_equal 3, evidence.rows.length, "three readings under range is one night"
-    assert_equal [ TODAY - 1, TODAY - 2, TODAY - 3 ], evidence.rows.map(&:day)
-    assert_equal "Low at 2:35 am.", evidence.rows.first.note
-    assert_equal "down to 3.1 mmol/L", evidence.rows.first.meta
-    assert_equal "Eleven nights had nothing under 3.9 mmol/L.", evidence.counterweight
-    assert_equal "nights", candidate.window
-  end
-
   # ---- 4. toughest weekday ----------------------------------------------
 
-  test "the weekday rule shows every instance of that weekday, newest first" do
-    seed(days_back(14), flat(120))
-    # Two Fridays that ran low.
-    seed([ TODAY, TODAY - 7 ], flat(120).merge((0...600).step(30).to_h { [ it, 55 ] }))
+  FRIDAYS = (0...13).map { TODAY - 7 * it }
 
-    candidate = found(Insights::Rules::ToughestWeekday)
+  test "the weekday rule shows every instance of that weekday, newest first" do
+    seed(days_back(90), flat(120))
+    # Every Friday ran low.
+    seed(FRIDAYS, flat(120).merge((0...600).step(30).to_h { [ it, 55 ] }))
+
+    candidate = found(Insights::Rules::ToughestWeekday, length: 90)
     evidence = candidate.evidence
 
     assert_equal "Every Friday in this period", evidence.lead
-    assert_equal [ TODAY, TODAY - 7 ], evidence.rows.map(&:day)
+    assert_equal FRIDAYS, evidence.rows.map(&:day)
     assert_equal "58% in range.", evidence.rows.first.note
     assert_equal "lows recorded", evidence.rows.first.meta
     assert_equal "Your other days averaged 100%.", evidence.counterweight
@@ -188,20 +171,20 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
   end
 
   test "a weekday that ran high rather than low says so" do
-    seed(days_back(14), flat(120))
-    seed([ TODAY, TODAY - 7 ], flat(120).merge((0...800).step(30).to_h { [ it, 260 ] }))
+    seed(days_back(90), flat(120))
+    seed(FRIDAYS, flat(120).merge((0...800).step(30).to_h { [ it, 260 ] }))
 
-    rows = evidence_of(Insights::Rules::ToughestWeekday).rows
+    rows = evidence_of(Insights::Rules::ToughestWeekday, length: 90).rows
 
     assert_equal "mostly above range", rows.first.meta
   end
 
   test "a weekday with neither reads as neither" do
-    seed(days_back(14), flat(120))
+    seed(days_back(90), flat(120))
     # In range, but a fifth of the day just above the line — not a quarter.
-    seed([ TODAY, TODAY - 7 ], flat(120).merge((0...200).step(30).to_h { [ it, 185 ] }))
+    seed(FRIDAYS, flat(120).merge((0...200).step(30).to_h { [ it, 185 ] }))
 
-    rows = evidence_of(Insights::Rules::ToughestWeekday).rows
+    rows = evidence_of(Insights::Rules::ToughestWeekday, length: 90).rows
 
     assert_equal "no lows, no highs", rows.first.meta
   end

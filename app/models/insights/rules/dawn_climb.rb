@@ -7,6 +7,8 @@ module Insights
     # to mean all of them. The body answers the only question a person asks
     # about a dawn rise — was it something I ate, or something I did not do.
     class DawnClimb < Base
+      def self.lane = :highs
+
       RISE_MGDL = 36.0 # 2.0 mmol/L
       EARLY_MINUTE = 4 * 60
       LATER_MINUTE = 8 * 60

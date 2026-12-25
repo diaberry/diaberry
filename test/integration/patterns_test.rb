@@ -338,7 +338,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
   end
 
   # And a tap on a chip is answered with that section alone. The whole page for
-  # one chip ran twenty-one rules, the tag explanations and the experiments to
+  # one chip ran twenty rules, the tag explanations and the experiments to
   # redraw a chart that costs 5 ms, and shipped 86 KB so the browser could keep
   # 35 (SPEC §8.4.6, §11.7).
   test "a frame request answers with the chart and nothing around it" do
@@ -760,7 +760,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     get patterns_path(open: "low_days")
 
-    assert_select ".pattern__body", text: /followed a correction bolus/
+    assert_select ".pattern__body", text: /followed a bolus after 11 pm/
     assert_select ".pattern__counter", text: "Eleven nights had nothing under 3.9 mmol/L."
   end
 
@@ -923,15 +923,121 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_redirected_to patterns_path(length: 30, hide: [ "Sick" ])
   end
 
-  test "ignore is per rule and subject, so the same rule elsewhere still speaks" do
-    # Afternoons above range, evenings too, so the rule could fire about either.
-    shape = flat(120).merge((11 * 60...17 * 60).step(30).to_h { [ it, 260 ] })
-    seed(days_back(14), shape)
+  # Mornings and afternoons both above range, so the rule can be about either.
+  def seed_two_high_parts
+    seed(days_back(14), flat(120).merge((6 * 60...17 * 60).step(30).to_h { [ it, 260 ] })
+                                 .merge((7 * 60...8 * 60).step(30).to_h { [ it, 120 ] }))
+  end
 
-    post pattern_mutes_path, params: { rule: "time_of_day_highs", subject: "evening", length: 14 }
+  test "ignore is about one part of the day, and the next gets its turn tomorrow, not now" do
+    seed_two_high_parts
+    get patterns_path(open: "time_of_day_highs")
+    ignored = css_select("#pattern-time_of_day_highs .pattern__title").text
+    assert_match(/afternoons ran above range/, ignored)
+    before = css_select(".pattern").map { it["id"] }
+
+    post pattern_mutes_path, params: { rule: "time_of_day_highs", subject: "afternoon", length: 14 }
 
     get patterns_path
-    assert_select ".pattern__title", text: "14 of 14 afternoons ran above range, 11 am to 5 pm.", count: 1
+    assert_equal before - [ "pattern-time_of_day_highs" ], css_select(".pattern").map { it["id"] },
+                 "the spot is empty and the others did not move"
+
+    travel 1.day
+    get patterns_path(length: 14)
+    assert_select "#pattern-time_of_day_highs .pattern__title", text: /mornings ran above range/
+  end
+
+  test "an ignore with no subject, from before low days had one, still covers them" do
+    seed(days_back(14), flat(120))
+    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    PatternMute.create!(rule: "low_days", subject: "", muted_until: TODAY + 30,
+                        created_at: 60.days.ago, updated_at: 60.days.ago)
+
+    get patterns_path(more: 1)
+    assert_select "#pattern-low_days", false
+  end
+
+  test "the page is fresh when the day turns, so an empty spot fills" do
+    seed_two_high_parts
+    PatternMute.ignore!("time_of_day_highs", "afternoon")
+    fixed = { length: 14, start: (TODAY - 13).iso8601 }
+    2.times { get patterns_path(fixed) } # the first one stamps the visit
+    etag = response.headers["ETag"]
+
+    get patterns_path(fixed), headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :not_modified
+
+    travel 1.day
+    get patterns_path(fixed), headers: { "HTTP_IF_NONE_MATCH" => etag }
+    assert_response :success
+  end
+
+  # ---- See more (SPEC §8.4.2) ------------------------------------------
+
+  # Lows, two high parts, choppy days: more than three things to say.
+  def seed_plenty
+    seed(days_back(14), flat(120).merge((6 * 60...17 * 60).step(30).to_h { [ it, 300 ] }))
+    lows = days_back(6)
+    seed(lows, flat(120).merge((6 * 60...17 * 60).step(30).to_h { [ it, 300 ] }).merge({ 150 => 50 }),
+         treatments: lows.to_h { [ it, [ { minute: 60, units: 9.0 } ] ] })
+  end
+
+  test "three show, the rest are one line, and the line opens and shuts" do
+    seed_plenty
+    get patterns_path
+    assert_select ".pattern", 3
+    assert_select ".patterns-more .source-more__count", text: /\A\s*(One more pattern|\S+ more patterns)\.\s*\z/
+    link = css_select(".patterns-more a").sole
+    assert_equal "See more", link.text
+    shown = css_select(".pattern").map { it["id"] }
+
+    get link["href"]
+    assert_operator css_select(".pattern").length, :>, 3
+    assert_equal shown, css_select(".pattern").first(3).map { it["id"] }
+    assert_select "[data-accordion-key=patterns-more] .pattern", minimum: 1
+    assert_select ".patterns-more .source-more__count", false
+    close = css_select(".patterns-more a").sole
+    assert_equal "See less", close.text
+    assert_equal "patterns-more", close["data-accordion-closes"]
+    assert_no_match(/more=/, close["href"])
+  end
+
+  test "a row in the rest opens, keeps the list open, and is found by its name in the URL" do
+    seed_plenty
+    get patterns_path(more: 1)
+    row = css_select("[data-accordion-key=patterns-more] a.pattern__row").first
+    assert_match(/more=1/, row["href"])
+    rule = row.parent["id"].delete_prefix("pattern-")
+
+    get patterns_path(open: rule)
+    assert_select "#pattern-#{rule}.is-open", 1
+    assert_select ".patterns-more a", text: "See less"
+    assert_no_match(/open=/, css_select(".patterns-more a").sole["href"], "shutting the list shuts the row in it")
+  end
+
+  test "ignoring with the list open keeps it open" do
+    seed_plenty
+    post pattern_mutes_path, params: { rule: "low_days", subject: "night", length: 14, more: "1" }
+
+    assert_redirected_to patterns_path(length: 14, more: 1)
+  end
+
+  test "with every spot ignored today the line is all that is left" do
+    seed_plenty
+    get patterns_path
+    css_select(".pattern").each { PatternMute.ignore!(it["id"].delete_prefix("pattern-")) }
+
+    get patterns_path
+    assert_select ".pattern", false
+    assert_select ".patterns-more--alone a", text: "See more"
+  end
+
+  test "opening the list breaks the etag" do
+    seed_plenty
+    2.times { get patterns_path } # the first one stamps the visit
+    get patterns_path(more: 1), headers: { "HTTP_IF_NONE_MATCH" => response.headers["ETag"] }
+
+    assert_response :success
   end
 
   test "an ignored pattern returns when its season is up" do

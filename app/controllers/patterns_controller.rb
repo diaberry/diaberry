@@ -33,7 +33,7 @@ class PatternsController < ApplicationController
                                  cache_stamp(Current.user.updated_at), Current.user.counts_carbs?,
                                  @hidden_tags, selected_weekdays,
                                  params[:mode].to_s, @period.open?,
-                                 params[:open].to_s, params[:all].present?,
+                                 params[:open].to_s, params[:all].present?, params[:more].present?,
                                  params[:experiment].to_s, params[:edit].to_s,
                                  params[:history].present?, params[:remove].to_s,
                                  cache_stamp(Experiment.kept.maximum(:updated_at)),
@@ -45,17 +45,20 @@ class PatternsController < ApplicationController
                                  Therapy::Change.count,
                                  install_banner_state, tour_state, Current.loop_light.etag,
                                  Experiment.unseen.count,
-                                 seen_on ],
+                                 # An ignore's spot fills again when the day turns.
+                                 seen_on, Current.today ],
                           public: false)
 
     @dates = @window.to_a - @hidden_days
     @stats = unfiltered_stats.reject { @hidden_days.include?(it.day) }
 
     @context = build_context
-    @insights = Insights::Engine.for(@context, mutes: PatternMute.active_keys)
-    # The card is built after the rows, because one of its sentences steps
-    # aside when a row is about to say the same thing.
-    @tldr = Insights::Tldr.new(@context, shown_rules: @insights.map(&:rule))
+    engine = Insights::Engine.new(@context, **PatternMute.standing)
+    @insights = engine.shown
+    @more_insights = engine.rest
+    # A link to a row behind "See more" opens what it is behind.
+    @more_open = @more_insights.any? && (params[:more].present? || @more_insights.any? { it.rule == params[:open] })
+    @tldr = Insights::Tldr.new(@context)
     @asked = Question.pluck(:text)
 
     @experiment_rows = experiment_rows
@@ -86,7 +89,7 @@ class PatternsController < ApplicationController
 
   # A weekday chip or a mode pill changes one section, and Turbo asks for that
   # section by name — so answer with it and nothing else. The whole page for
-  # one chip meant twenty-one rules, the tag explanations and the experiments
+  # one chip meant twenty rules, the tag explanations and the experiments
   # all ran to redraw a chart that takes 5 ms to build: 400 ms and 86 KB at
   # ninety days, of which the browser kept 35 and threw the rest away
   # (SPEC §8.4.6, §11.7).

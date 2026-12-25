@@ -269,7 +269,7 @@ class TakingTheTourTest < ApplicationSystemTestCase
     assert_selector ".tour-cap.is-on", text: "what Diaberry has noticed in your days", wait: 12
     assert_selector ".tour-cap.is-on", text: "Open any of these to see the days behind it.", wait: 12
     in_the_stage do
-      assert_selector "#pattern-toughest_weekday .pattern__sources .source-row", minimum: 1, wait: 12
+      assert_selector "#pattern-time_of_day_highs .pattern__sources .source-row", minimum: 1, wait: 12
       assert_equal "/tour/screens/patterns_open", page.evaluate_script("window.location.pathname")
     end
 

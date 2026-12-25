@@ -4,6 +4,17 @@ Updates install themselves, so a version number never means "you have something 
 
 ## Unreleased
 
+### Changed
+- **Patterns now shows one thing about your lows, one about your highs, and one that is useful or good news.** It used to show the three with the highest score, and that was often the same three, while something like "Breakfast rises about twice as much as lunch" was found and never shown. Anything else it found is behind "See more". The patterns in a printed report are picked the same way.
+- **Ignoring a pattern hides only that one.** If you ignored your mornings running high, Patterns used to say nothing about your afternoons either. Now they get their turn, from the next day; until then the spot stays empty. The same goes for lows: ignoring your night lows does not hide lows in the evening. Patterns you ignored before stay ignored.
+- **The two patterns about lows are one.** When your lows are at night, it says first whether your loop had already cut your basal before them, and "Ask my clinic" asks about your overnight basal.
+- **A weekday is called hard only when it really looks like one.** With four Mondays in a month, one is always the lowest by chance. Patterns now needs twelve weeks, and most of those Mondays have to have been harder, before it says so. You will see that pattern less often, and only over 90 days.
+
+### Fixed
+- **If you don't log carbs, Patterns no longer calls your meal boluses corrections.** With no carbs next to it, every bolus before a low was called a correction bolus. Now it says only "a bolus".
+- **Patterns no longer says when you ate, because it does not know.** It knows when you logged carbs, so it says "15 minutes before the carbs you logged" instead of "15 minutes before eating".
+- **The line under a pattern about lows counts the same lows as its title.** It could say "13 of your 17 low days were between 3 and 6 am" and then "On 16 of them".
+
 ## 3.9.0 - 2026-12-26
 
 ### Changed

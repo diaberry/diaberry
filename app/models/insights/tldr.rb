@@ -47,14 +47,8 @@ module Insights
     # One point of the day is 14.4 minutes: 1440 / 100.
     MINUTES_PER_POINT = 14.4
 
-    # `shown_rules` is which pattern rows the tab is about to draw underneath
-    # this card. The card's lows sentence and `overnight_lows`' title are the
-    # same sentence when the lows are overnight (SPEC §8.4.1, §9 rule 13), and a
-    # summary that repeats the row ten centimetres below it reads as a stutter,
-    # so the card gives the sentence up rather than the row.
-    def initialize(context, shown_rules: [])
+    def initialize(context)
       @context = context
-      @shown_rules = Array(shown_rules).map(&:to_s)
     end
 
     def any? = aggregate.any?
@@ -293,10 +287,6 @@ module Insights
     def low_part = now[:part]
     def low_count = now[:count]
 
-    # The row says it, so the card does not. Only when there is a part to say:
-    # lows spread through the day are not the Overnight lows row's to carry.
-    def row_says_it? = now[:named] && low_part.zero? && @shown_rules.include?("overnight_lows")
-
     # Where the lows were, in the reader's clock: the whole part of the day
     # (the Low days row below narrows it to the hours the lows fell in). A day
     # is counted, not a low: "the one low day", "both low days". A part is
@@ -306,7 +296,6 @@ module Insights
     # 5 pm" is as true of the other one.
     def lows_sentence
       return t("facts.none", low: context.format(context.low), unit: context.unit_label) if lows.zero?
-      return nil if row_says_it?
       return t("facts.spread", n: Words.number(lows)) unless now[:named]
 
       window = Context::DAY_WINDOWS[low_part]

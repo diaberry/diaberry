@@ -4,6 +4,7 @@ module PatternsHelper
   def patterns_params(**overrides)
     base = {
       hide: @hidden_tags.presence,
+      more: ("1" if @more_open),
       mode: (@chart&.mode unless @chart&.mode == Charts::HourByHour::DEFAULT_MODE),
       dows: (@weekdays if @weekdays && @weekdays.length < 7)
     }.compact

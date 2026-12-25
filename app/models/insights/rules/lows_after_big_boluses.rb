@@ -8,6 +8,8 @@ module Insights
     # the size a bolus has to reach, and the body asks the only useful question
     # about a dose that ended low: how much food was it covering.
     class LowsAfterBigBoluses < Base
+      def self.lane = :lows
+
       THRESHOLD = 3
       WITHIN = 3.hours
       LARGE_MULTIPLE = 1.5

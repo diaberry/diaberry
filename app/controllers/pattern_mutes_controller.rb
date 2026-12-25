@@ -11,6 +11,6 @@ class PatternMutesController < ApplicationController
   # The row is gone, so nothing is left to keep open — everything else about
   # the view survives the press.
   def back_params
-    params.permit(:length, :start, :mode, hide: [], dows: []).to_h.compact_blank
+    params.permit(:length, :start, :mode, :more, hide: [], dows: []).to_h.compact_blank
   end
 end

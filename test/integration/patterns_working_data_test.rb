@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Patterns builds a lot to draw one page: the window's readings, twenty-one
+# Patterns builds a lot to draw one page: the window's readings, twenty
 # rules' worth of candidates, the tag explanations. Once the page is in the
 # response none of it is wanted, but a controller that is still pointed at
 # keeps all of it alive, and on a real server something does keep pointing at

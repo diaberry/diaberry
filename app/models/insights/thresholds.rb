@@ -39,6 +39,14 @@ module Insights
     SPARK_POINTS      = 40
     SOURCES_SHOWN     = 3
 
+    # ---- The hardest weekday (SPEC §9 rule 4) --------------------------
+    # The lowest of seven averages is always somebody. Over a fortnight a week
+    # of identical days still had a "hardest" one 87 times in a hundred.
+    WEEKDAY_PERIOD_DAYS = 84   # twelve weeks, or nothing is said about a weekday
+    WEEKDAY_MIN_DAYS    = 9    # that weekday, with readings, this many times
+    WEEKDAY_GAP         = 10.0 # points under the average of the other weekdays
+    WEEKDAY_SHARE       = 0.75 # of its days that were under that average themselves
+
     # ---- Levers (SPEC §9) ----------------------------------------------
     EPISODE_GAP_MIN   = 30    # low readings this far apart are two episodes
     RECOVERY_WINDOW   = 3.hours

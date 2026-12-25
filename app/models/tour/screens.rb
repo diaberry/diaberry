@@ -93,7 +93,7 @@ module Tour
 
     # The first of the claims Patterns makes over the example data, the one the
     # example opens. A rule that stops being first fails the staleness test.
-    PATTERN_OPENED = "toughest_weekday"
+    PATTERN_OPENED = "time_of_day_highs"
 
     # Patterns: the card at the top, what the app has noticed, the experiments
     # (the button that opens the card, the card, a finished run's row), the four

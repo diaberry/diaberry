@@ -19,7 +19,7 @@ module Insights
     SLOTS = { breakfast: "breakfast", lunch: "lunch", dinner: "dinner" }.freeze
 
     NO_BOLUS   = "with no bolus logged".freeze
-    WITH_MEAL  = "with the meal".freeze
+    WITH_MEAL  = "together with the carbs you logged".freeze
 
     class << self
       def number(n)
@@ -77,8 +77,8 @@ module Insights
       def dosing(minutes)
         return NO_BOLUS if minutes.nil?
         m = minutes.round
-        return "#{m} minutes before eating" if m >= 5
-        return "#{m.abs} minutes after eating" if m <= -5
+        return "#{m} minutes before the carbs you logged" if m >= 5
+        return "#{m.abs} minutes after the carbs you logged" if m <= -5
         WITH_MEAL
       end
 

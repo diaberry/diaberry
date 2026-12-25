@@ -1,45 +1,35 @@
-<%# Up to three things worth saying (SPEC §8.4.2). Each row was a dead
-    statement; it now opens onto the days the claim was computed from. The
-    disclosure is a link carrying `?open=` in the URL, as Therapy's sections
-    are: one open at a time, and no JavaScript. %>
-<% if insights.any? %>
+<%# Up to three things worth saying, each with a job: lows, highs, and one that
+    is useful or good news (SPEC §8.4.2). The rest wait behind one line. Each
+    opens onto the days the claim was computed from: the disclosure is a link
+    carrying `?open=` in the URL, as Therapy's sections are, one at a time. %>
+<% if insights.any? || more.any? %>
   <div class="patterns-panel">
     <% insights.each_with_index do |insight, index| %>
-      <% open = params[:open].to_s == insight.rule && insight.sources? %>
-      <%# Named after its rule, so the markup says which claim is which — and
-          so `?open=` has something to scroll to. %>
-      <div id="pattern-<%= insight.rule %>"
-           class="<%= class_names("pattern", "pattern--ruled" => index.positive?, "is-open" => open) %>">
-        <%# A link where there is something to open, a plain row where there is
-            not: "No lows in this period" has no days to show. %>
-        <% wrapper = insight.sources? ? :a : :div %>
-        <% attributes = { class: "pattern__row" } %>
-        <% attributes[:href] = patterns_path(patterns_params(open: (insight.rule unless open), all: nil)) if insight.sources? %>
-        <%# Open, this row is what shuts the claim — so it says which panel it
-            shuts, and `accordion` collapses that one before the shut list
-            lands (SPEC §8.4). %>
-        <% attributes[:data] = { accordion_closes: "pattern-#{insight.rule}" } if open %>
+      <%= render "patterns/insight", insight: insight, ruled: index.positive?, context: context, asked: asked %>
+    <% end %>
 
-        <%= content_tag wrapper, **attributes do %>
-          <span class="pattern__dot pattern__dot--<%= insight.tone %>" aria-hidden="true"></span>
-          <span class="pattern__say">
-            <span class="pattern__title"><%= insight.title %></span>
-            <span class="pattern__body"><%= insight.body %></span>
-          </span>
-          <% if insight.sources? %>
-            <span class="pattern__caret" data-caret aria-hidden="true">
-              <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
-                <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.4"
-                      stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </span>
+    <% if more.any? %>
+      <%# Shut, the rest are counted and nothing else: a row's body and its days
+          are worked out only when it is drawn. %>
+      <% if more_open %>
+        <div data-accordion-key="patterns-more">
+          <% more.each_with_index do |insight, index| %>
+            <%= render "patterns/insight", insight: insight, ruled: insights.any? || index.positive?,
+                                           context: context, asked: asked %>
           <% end %>
+        </div>
+      <% end %>
+      <div class="<%= class_names("patterns-more", "patterns-more--alone" => insights.empty? && !more_open) %>">
+        <% unless more_open %>
+          <span class="source-more__count">
+            <%= t("patterns.more.count", count: more.length, m: Insights::Words.cap(Insights::Words.number(more.length))) %>
+          </span>
         <% end %>
-
-        <% if open %>
-          <%= render "patterns/sources", insight: insight, evidence: insight.evidence,
-                                         context: context, asked: asked %>
-        <% end %>
+        <%= link_to t("patterns.more.#{more_open ? 'close' : 'open'}"),
+              patterns_path(patterns_params(more: ("1" unless more_open),
+                                            open: (params[:open].presence if insights.any? { it.rule == params[:open] }))),
+              class: "source-more__link",
+              data: { accordion_closes: ("patterns-more" if more_open) } %>
       </div>
     <% end %>
   </div>

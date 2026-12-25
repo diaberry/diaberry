@@ -12,7 +12,7 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
   RENDER_BUDGET = 0.5.seconds
   QUERY_BUDGET = 50
 
-  # Patterns at three months keeps a budget of its own. It runs twenty-one
+  # Patterns at three months keeps a budget of its own. It runs twenty
   # rules and the period's readings are ~200 ms of it at ninety days, for the
   # sparklines and every per-day rule; the windows a person actually opens are
   # a fraction of that and are held to the general budget below.
@@ -86,6 +86,14 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
                     "patterns at 90 days took #{(elapsed * 1000).round} ms"
     assert_operator queries, :<, QUERY_BUDGET, "patterns ran #{queries} queries"
     puts "  patterns (90 days): #{(elapsed * 1000).round} ms, #{queries} queries"
+
+    elapsed, queries = measure { get patterns_path(length: 90, more: 1) }
+
+    assert_response :success
+    assert_operator elapsed, :<, PATTERNS_QUARTER_BUDGET,
+                    "patterns at 90 days with every row open took #{(elapsed * 1000).round} ms"
+    assert_operator queries, :<, QUERY_BUDGET, "patterns ran #{queries} queries"
+    puts "  patterns (90 days, see more): #{(elapsed * 1000).round} ms, #{queries} queries"
   end
 
   # The heaviest page in the app: a month of day pages, each with three charts,

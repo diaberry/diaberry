@@ -395,59 +395,25 @@ class Insights::TldrTest < ActiveSupport::TestCase
                  Insights::Tldr.new(context_for(window, rows, steady_before(window))).facts
   end
 
-  # The card's lows sentence and `overnight_lows`' title are word for word the
-  # same when the lows are overnight, and the row is the one you can open.
-  test "the card gives up its lows sentence when the row below repeats it" do
-    window = Window.new(end_date: TODAY, days: 14, today: TODAY)
-    rows = rows_for(window.to_a, pct_target: 64.0, pct_low: 2.0, sd: 48.0)
-    hourly = rows.first.hourly.dup
-    hourly[3] = [ 12, 60.0, 0.0, 4, 0 ]
-    rows.first.update!(hourly: hourly)
-    context = context_for(window, rows, steady_before(window))
-
-    assert_includes Insights::Tldr.new(context).facts, "between 12 and 6 am"
-    assert_nil Insights::Tldr.new(context, shown_rules: %w[overnight_lows]).facts,
-               "the grey line is gone, not empty"
-  end
-
-  test "the card keeps its lows sentence when the row is about a different part of the day" do
+  test "lows in the evening are said with the evening's hours" do
     window = Window.new(end_date: TODAY, days: 14, today: TODAY)
     rows = rows_for(window.to_a, pct_target: 64.0, pct_low: 2.0, sd: 48.0)
     hourly = rows.first.hourly.dup
     hourly[20] = [ 12, 60.0, 0.0, 4, 0 ]
     rows.first.update!(hourly: hourly)
 
-    facts = Insights::Tldr.new(context_for(window, rows, steady_before(window)), shown_rules: %w[overnight_lows]).facts
+    facts = Insights::Tldr.new(context_for(window, rows, steady_before(window))).facts
 
     assert_includes facts, "between 5 pm and 12 am"
   end
 
-  test "no lows is still said when the overnight row is shown, because that row is not" do
+  test "no lows is said" do
     window = Window.new(end_date: TODAY, days: 14, today: TODAY)
     rows = rows_for(window.to_a, pct_target: 64.0, sd: 48.0)
 
-    facts = Insights::Tldr.new(context_for(window, rows, steady_before(window)), shown_rules: %w[overnight_lows]).facts
+    facts = Insights::Tldr.new(context_for(window, rows, steady_before(window))).facts
 
     assert_equal "Nothing under 3.9 mmol/L.", facts
-  end
-
-  # The partial, rendered, because "no line" is a property of the markup: an
-  # empty element would still hold a 6px gap open.
-  test "when there is no grey line the card draws no element for it" do
-    window = Window.new(end_date: TODAY, days: 14, today: TODAY)
-    rows = rows_for(window.to_a, pct_target: 64.0, pct_low: 2.0, sd: 48.0)
-    hourly = rows.first.hourly.dup
-    hourly[3] = [ 12, 60.0, 0.0, 4, 0 ]
-    rows.first.update!(hourly: hourly)
-    context = context_for(window, rows, steady_before(window))
-
-    quiet = ApplicationController.render(partial: "patterns/tldr",
-                                         locals: { tldr: Insights::Tldr.new(context, shown_rules: %w[overnight_lows]) })
-    said = ApplicationController.render(partial: "patterns/tldr",
-                                        locals: { tldr: Insights::Tldr.new(context) })
-
-    assert_not_includes quiet, "tldr__facts"
-    assert_includes said, "tldr__facts"
   end
 
   # ---- the lows sentence: days are counted, in the reader's clock ------
@@ -487,9 +453,8 @@ class Insights::TldrTest < ActiveSupport::TestCase
                  "half is not more than half"
   end
 
-  test "lows spread through the day are said even when the overnight row is shown" do
-    # The row speaks for lows that are overnight. These are one at night and one
-    # at 14:00: the tie lands on the night, but the night is not what they were.
+  test "one low at night and one in the afternoon are spread through the day" do
+    # One at night and one at 14:00: the tie lands on the night, but the night is not what they were.
     window = Window.new(end_date: TODAY, days: 14, today: TODAY)
     rows = rows_for(window.to_a, pct_target: 64.0, pct_low: 2.0, sd: 48.0)
     night = rows.first.hourly.dup
@@ -499,7 +464,7 @@ class Insights::TldrTest < ActiveSupport::TestCase
     afternoon[14] = [ 12, 60.0, 0.0, 4, 0 ]
     rows.second.update!(hourly: afternoon)
 
-    facts = Insights::Tldr.new(context_for(window, rows, steady_before(window)), shown_rules: %w[overnight_lows]).facts
+    facts = Insights::Tldr.new(context_for(window, rows, steady_before(window))).facts
 
     assert_equal "The two low days were spread through the day.", facts
   end
@@ -575,12 +540,12 @@ class Insights::TldrTest < ActiveSupport::TestCase
     assert_equal "9%", part(tldr, :low).value
   end
 
-  test "the safety line replaces the lows sentence, even when the overnight row is shown" do
+  test "the safety line replaces the lows sentence" do
     window = Window.new(end_date: TODAY, days: 14, today: TODAY)
     rows = rows_for(window.to_a, pct_target: 64.0, pct_low: 9.0, sd: 48.0, low_hours: [ 3 ] * 14)
     context = context_for(window, rows, rows_for(window.previous.to_a, pct_target: 64.0, pct_low: 9.0, sd: 48.0))
 
-    shown = Insights::Tldr.new(context, shown_rules: %w[overnight_lows])
+    shown = Insights::Tldr.new(context)
 
     assert_equal "9% of your time was low. The usual goal is under 4%.", shown.facts
   end

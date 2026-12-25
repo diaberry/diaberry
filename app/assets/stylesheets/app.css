@@ -4478,6 +4478,12 @@ a.th-day__date:hover{
 .pattern__caret svg{display:block}
 .pattern.is-open .pattern__caret{transform:rotate(180deg)}
 
+/* The line the rest of the patterns wait behind. */
+.patterns-more{
+  display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;
+  border-top:var(--border-1) solid var(--border-hairline);padding:11px 0}
+.patterns-more--alone{border-top:none}
+
 /* ---- the sources under an open row */
 
 .pattern__sources{display:flex;flex-direction:column;padding:0 0 12px 17px}

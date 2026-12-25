@@ -97,14 +97,14 @@ class Insights::WordsTest < ActiveSupport::TestCase
     assert_equal "about an hour", W.duration(59.6), "it rounds the minutes first"
   end
 
-  test "when the bolus went in, relative to the food" do
-    assert_equal "15 minutes before eating", W.dosing(15)
-    assert_equal "5 minutes before eating", W.dosing(5)
-    assert_equal "with the meal", W.dosing(4)
-    assert_equal "with the meal", W.dosing(0)
-    assert_equal "with the meal", W.dosing(-4)
-    assert_equal "5 minutes after eating", W.dosing(-5)
-    assert_equal "20 minutes after eating", W.dosing(-20)
+  test "when the bolus went in, relative to the logged carbs" do
+    assert_equal "15 minutes before the carbs you logged", W.dosing(15)
+    assert_equal "5 minutes before the carbs you logged", W.dosing(5)
+    assert_equal "together with the carbs you logged", W.dosing(4)
+    assert_equal "together with the carbs you logged", W.dosing(0)
+    assert_equal "together with the carbs you logged", W.dosing(-4)
+    assert_equal "5 minutes after the carbs you logged", W.dosing(-5)
+    assert_equal "20 minutes after the carbs you logged", W.dosing(-20)
     assert_equal "with no bolus logged", W.dosing(nil)
   end
 

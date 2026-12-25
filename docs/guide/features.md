@@ -22,13 +22,16 @@ screen works on a phone; it installs as a PWA.
 
 **Patterns tries to be worth opening.** The card at the top says whether the
 period went better, worse or much the same than the one before it, in one word
-and three numbers. Under it are up to three things that stand out, and every one
-of them opens: the days it was counted from, each with that day's trace and the
-moment that mattered marked on it, and a grey line saying how many days it
-*doesn't* describe. Nothing is a score and nothing grades you. A rule says the
-moment, the count, and the one thing in front of it that you could change. When
-it cannot find such a thing it says how often the pattern did not happen instead
-of inventing a cause.
+and three numbers. Under it are up to three things that stand out: one about
+your lows, one about your highs, and one that is useful or good news. Anything
+else it found waits behind *See more*. Every one of them opens: the days it was
+counted from, each with that day's trace and the moment that mattered marked on
+it, and a grey line saying how many days it *doesn't* describe. Nothing is a
+score and nothing grades you. A rule says the moment, the count, and the one
+thing in front of it that you could change. When it cannot find such a thing it
+says how often the pattern did not happen instead of inventing a cause. Ignore
+one and only that goes quiet: ignore your mornings and it can still tell you
+about your afternoons, from the next day.
 
 ## Experiments
 

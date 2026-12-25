@@ -1,7 +1,17 @@
 module Insights
-  # Runs every rule, keeps the best three (SPEC §9).
+  # Runs every rule and fills three spots, each with a job (SPEC §9): one about
+  # lows, one about highs, one that is useful or good news. What is left is the
+  # rest, behind "See more".
+  #
+  # One score for everything let the same rows win every time: low days held a
+  # row in nearly every period, and a breakfast that rises twice as much as
+  # lunch was found and never shown.
   class Engine
-    LIMIT = 3
+    SPOTS = 3
+
+    # A warning about the numbers every other row is built on, so it goes first
+    # in the useful spot.
+    WARNING = "sensor_gaps"
 
     RULES = [
       Rules::TimeOfDayHighs,
@@ -16,7 +26,6 @@ module Insights
       Rules::BestStretch,
       Rules::ChoppyDays,
       Rules::SensorGaps,
-      Rules::OvernightLows,
       Rules::RecoveryAfterLow,
       Rules::MealResponseBySlot,
       Rules::DosingBeforeMeal,
@@ -27,36 +36,64 @@ module Insights
       Rules::SensorFirstDay
     ].freeze
 
-    def self.for(context, limit: LIMIT, mutes: {}) = new(context, mutes: mutes).top(limit)
+    def self.for(context, **ignores) = new(context, **ignores).shown
 
-    # `mutes` is `{ [rule, subject] => date }` from `PatternMute.active_keys`.
-    # One query for thirteen rules, and the report passes none.
-    def initialize(context, mutes: {})
+    # Both are lists of `[rule, subject]` from `PatternMute.standing`, and the
+    # report passes neither. `settled` ignores were pressed before today: the
+    # rules skip those subjects, so the next one gets its turn. `today`'s only
+    # take their row away: the spot stays empty until tomorrow, because a
+    # similar row springing up under the finger reads as the press not working.
+    def initialize(context, settled: [], today: [])
       @context = context
-      @mutes = mutes || {}
+      @settled = settled
+      @today = today
     end
 
     def candidates
-      @candidates ||= from_rules.reject { muted?(it) }
+      @candidates ||= from_rules.reject { ignored?(it, @settled) }
     end
 
-    # Two insights that say the same thing about lows would be one insight said
-    # twice, so a group keeps only its best (SPEC §9).
+    # Lows, then highs, then useful: a fixed order, so a row does not move
+    # because its score did.
+    def shown = @shown ||= spots.reject { ignored?(it, @today) }
+
+    def rest = @rest ||= (deduplicated - spots).reject { ignored?(it, @today) }
+
+    # Two insights that say the same thing would be one insight said twice, so
+    # a group keeps only its best (SPEC §9).
     def deduplicated
-      grouped, ungrouped = candidates.partition { it.group.present? }
-      best_of_each = grouped.group_by(&:group).values.map { |group| group.max_by(&:rank) }
-      (ungrouped + best_of_each).sort_by { -it.rank }
+      @deduplicated ||= begin
+        grouped, ungrouped = candidates.partition { it.group.present? }
+        best_of_each = grouped.group_by(&:group).values.map { |group| group.max_by(&:rank) }
+        (ungrouped + best_of_each).sort_by { -it.rank }
+      end
     end
-
-    def top(limit = LIMIT) = deduplicated.first(limit)
 
     private
 
-    def from_rules = RULES.filter_map { it.new(@context).call }
+    # What the spots held this morning. A lows or a highs spot with nothing to
+    # say goes to the next useful row, never to a second low or a second high.
+    def spots
+      @spots ||= begin
+        named = [ lane(:lows).first, lane(:highs).first ].compact
+        warnings, useful = lane(:useful).partition { it.rule == WARNING }
+        named + (warnings + useful).first(SPOTS - named.length)
+      end
+    end
 
-    # Dropped before deduplication, so muting the lows-on-n-days row lets the
-    # overnight-lows row through rather than silencing the whole group
-    # (SPEC §8.4.2).
-    def muted?(candidate) = @mutes.key?([ candidate.rule, candidate.subject.to_s ])
+    def lane(name) = deduplicated.select { it.lane == name }
+
+    def from_rules
+      RULES.filter_map do |rule|
+        skip = @settled.filter_map { |key, subject| subject if key == rule.key }
+        rule.new(@context, skip: skip).call unless skip.include?("")
+      end
+    end
+
+    # An ignore with no subject covers the whole rule: that is what every one
+    # written before a rule had subjects says.
+    def ignored?(candidate, ignores)
+      ignores.include?([ candidate.rule, candidate.subject.to_s ]) || ignores.include?([ candidate.rule, "" ])
+    end
   end
 end

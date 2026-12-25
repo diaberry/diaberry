@@ -8,6 +8,8 @@ module Insights
     # lows that came back too far against the ones that did not, which is the
     # only lever anyone has over a rebound.
     class ReboundHighs < Base
+      def self.lane = :highs
+
       THRESHOLD = 3
       LEVER_TREATED = 4     # episodes with grams logged, before the sides matter
       LEVER_PER_SIDE = 2

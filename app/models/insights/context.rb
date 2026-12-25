@@ -387,15 +387,19 @@ module Insights
     # read from `hourly` rather than from the nadir, so the previous period can
     # be compared without a second raw read (SPEC §8.4.1, §11.2). One entry per
     # low day; ties go to the earlier part.
-    def low_day_parts(rows = day_stats)
-      Array(rows).filter_map do |row|
-        vector = DayVector.new(row)
-        next unless vector.present?
-        counts = PART_HOURS.map { vector.below(it) }
-        next if counts.sum.zero?
-        counts.each_with_index.max_by { |count, index| [ count, -index ] }.last
-      end
+    def low_day_parts(rows = day_stats) = Array(rows).filter_map { low_part_of(it) }
+
+    def low_part_of(row)
+      vector = DayVector.new(row)
+      return nil unless vector.present?
+      counts = PART_HOURS.map { vector.below(it) }
+      return nil if counts.sum.zero?
+      counts.each_with_index.max_by { |count, index| [ count, -index ] }.last
     end
+
+    # The low days filed under one part: the days a sentence naming that part
+    # is about, so its body cannot count others.
+    def low_days_in(part) = day_stats.select { low_part_of(it) == part }.map(&:day)
 
     # `{ days:, part:, count:, named: }` — how many low days, which part holds
     # most of them, how many that is, and whether that is enough to say when

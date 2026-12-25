@@ -8,25 +8,26 @@ module Insights
     # wrong on those days — a low, or an evening above range — because a
     # weekday nobody can name a shape for is a weekday nobody can change.
     class ToughestWeekday < Base
-      GAP = 8
-      MIN_DAYS = 2
       LEVER_INSTANCES = 3
       EVENING = (17 * 60)...(24 * 60)
 
       def call
-        eligible = context.weekday_stats.select { it[:days] >= MIN_DAYS }
-        return nil if eligible.length < 2
+        return nil if context.window.length < Thresholds::WEEKDAY_PERIOD_DAYS
 
-        worst = eligible.min_by { it[:tir] }
+        eligible = context.weekday_stats.select { it[:days] >= Thresholds::WEEKDAY_MIN_DAYS }
+        worst = eligible.reject { skip.include?(it[:name].downcase) }.min_by { it[:tir] }
+        return nil if worst.nil?
+
         others = eligible - [ worst ]
         return nil if others.empty?
 
         other_average = others.sum { it[:tir] } / others.length
         gap = other_average - worst[:tir]
-        return nil if gap < GAP
+        return nil if gap < Thresholds::WEEKDAY_GAP
 
         @worst = worst
         @other_average = other_average
+        return nil unless mostly_harder?
 
         candidate(
           rank: 40 + gap.round,
@@ -47,6 +48,13 @@ module Insights
       end
 
       private
+
+      # A few terrible Mondays pull the average of thirteen down on their own.
+      # The claim is about Mondays, so most of them have to have been harder.
+      def mostly_harder?
+        harder = instances.count { it.tir < @other_average }
+        harder.to_f / instances.length >= Thresholds::WEEKDAY_SHARE
+      end
 
       def instances
         @instances ||=

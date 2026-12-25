@@ -1,0 +1,37 @@
+<%# One claim, and the days behind it when it is open (SPEC §8.4.2). %>
+<% open = params[:open].to_s == insight.rule && insight.sources? %>
+<%# Named after its rule, so the markup says which claim is which — and
+    so `?open=` has something to scroll to. %>
+<div id="pattern-<%= insight.rule %>"
+     class="<%= class_names("pattern", "pattern--ruled" => ruled, "is-open" => open) %>">
+  <%# A link where there is something to open, a plain row where there is
+      not: "No lows in this period" has no days to show. %>
+  <% wrapper = insight.sources? ? :a : :div %>
+  <% attributes = { class: "pattern__row" } %>
+  <% attributes[:href] = patterns_path(patterns_params(open: (insight.rule unless open), all: nil)) if insight.sources? %>
+  <%# Open, this row is what shuts the claim — so it says which panel it
+      shuts, and `accordion` collapses that one before the shut list
+      lands (SPEC §8.4). %>
+  <% attributes[:data] = { accordion_closes: "pattern-#{insight.rule}" } if open %>
+
+  <%= content_tag wrapper, **attributes do %>
+    <span class="pattern__dot pattern__dot--<%= insight.tone %>" aria-hidden="true"></span>
+    <span class="pattern__say">
+      <span class="pattern__title"><%= insight.title %></span>
+      <span class="pattern__body"><%= insight.body %></span>
+    </span>
+    <% if insight.sources? %>
+      <span class="pattern__caret" data-caret aria-hidden="true">
+        <svg width="11" height="7" viewBox="0 0 11 7" fill="none">
+          <path d="M1 1l4.5 4.5L10 1" stroke="currentColor" stroke-width="1.4"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+    <% end %>
+  <% end %>
+
+  <% if open %>
+    <%= render "patterns/sources", insight: insight, evidence: insight.evidence,
+                                   context: context, asked: asked %>
+  <% end %>
+</div>

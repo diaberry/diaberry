@@ -34,11 +34,6 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     @sick_days.each { DayTag.create!(tag: Tag.find_by!(name: "Sick"), day: it) }
   end
 
-  # Rules that can outrank `overnight_lows` on a seeded fortnight. Subjects are
-  # "" for all of them: none of these fires about more than one thing here.
-  OUTRANKING_LOWS = %w[time_of_day_highs toughest_weekday dawn_climb
-                       period_over_period sensor_gaps].freeze
-
   # A pattern the synthetic days do not guarantee, planted so the tests that
   # need more than three source rows do not depend on today's date.
   def plant_overnight_lows(count)
@@ -218,21 +213,46 @@ class ReadingPatternsTest < ApplicationSystemTestCase
 
     visit patterns_path
     assert_no_selector "#pattern-low_days"
-    assert_equal [ [ "low_days", "" ] ], PatternMute.pluck(:rule, :subject)
+    assert_equal [ [ "low_days", "night" ] ], PatternMute.pluck(:rule, :subject)
   end
 
-  test "ignoring the lows row lets the overnight one have its turn" do
-    plant_overnight_lows(9)
-    # Only three rows show, and wave one gave the seeded fortnight several that
-    # outrank the overnight lows' 45. This test is about the group, not the
-    # leaderboard, so the ones in front of it are ignored first.
-    OUTRANKING_LOWS.each { PatternMute.ignore!(it, "") }
+  # The rest of the patterns wait behind one line (SPEC §8.4.2). Opening and
+  # shutting it, and a row inside it, happen without the page going to the top.
+  test "see more opens the rest in place, a row in it opens, and see less shuts it" do
+    plant_overnight_lows(4)
     visit patterns_path
-    find("#pattern-low_days a.pattern__row").click
+    assert_link "See more"
+    spots = all(".pattern").map { it[:id] }
+    page.execute_script("window.stillHere = true")
+
+    click_on "See more"
+    assert_selector "[data-accordion-key=patterns-more] .pattern", minimum: 1
+    assert_equal spots, all(".pattern").first(spots.length).map { it[:id] }
+
+    row = first("[data-accordion-key=patterns-more] a.pattern__row")
+    id = row.find(:xpath, "..")[:id]
+    row.click
+    assert_selector "##{id}.is-open .source-row", minimum: 1
+    assert_selector "[data-accordion-key=patterns-more]"
+
+    click_on "See less"
+    assert_no_selector "[data-accordion-key=patterns-more]"
+    assert_equal spots, all(".pattern").map { it[:id] }
+    assert_no_selector ".pattern__sources"
+    assert page.evaluate_script("window.stillHere"), "the document was never swapped"
+  end
+
+  test "an ignored row leaves its spot empty, and the others where they were" do
+    plant_overnight_lows(4)
+    visit patterns_path(open: "low_days")
+    others = all(".pattern").map { it[:id] } - [ "pattern-low_days" ]
+    assert_operator others.length, :>=, 1
+
     despite_a_document_swap { find(".pattern__action--ignore") }.click
 
-    # The two share a group, so the muted one must not take the group with it.
-    despite_a_document_swap { assert_selector "#pattern-overnight_lows" }
+    despite_a_document_swap { assert_no_selector "#pattern-low_days" }
+    assert_equal others, all(".pattern").map { it[:id] }
+    assert_link "See more"
   end
 
   # The card sits over the plot and a line marks the slot, as on the day's
@@ -703,10 +723,10 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     find("#pattern-low_days a.pattern__row").click
     assert_selector ".source-row", count: 3, wait: 5
     assert_selector ".source-more__link", text: "See those too"
-    behind = find(".source-more__count").text[/\d+/].to_i
+    behind = find(".source-more .source-more__count").text[/\d+/].to_i
     assert_operator behind, :>=, 1
 
-    find(".source-more__link").click
+    find(".source-more .source-more__link").click
 
     assert_selector ".source-row", count: 3 + behind
     assert_no_selector ".source-more"

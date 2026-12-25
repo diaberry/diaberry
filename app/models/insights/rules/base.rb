@@ -5,8 +5,15 @@ module Insights
 
       def self.key = name.demodulize.underscore
 
-      def initialize(context)
+      # Which of the three spots a rule competes for (SPEC §9).
+      LANES = %i[lows highs useful].freeze
+      def self.lane = :useful
+
+      # `skip` is the subjects the person has ignored: a rule that can be about
+      # more than one thing looks past them to the next.
+      def initialize(context, skip: [])
         @context = context
+        @skip = skip
       end
 
       # Rules return a Candidate or nil.
@@ -20,7 +27,7 @@ module Insights
 
       private
 
-      attr_reader :context
+      attr_reader :context, :skip
 
       # `body:` may be a string or something callable. Every rule whose body
       # runs a lever passes the lever, not its answer, so a rule the engine
@@ -29,7 +36,7 @@ module Insights
         raise ArgumentError, "unknown tone #{dot}" unless TONES.include?(dot)
         Candidate.new(rule: self.class.key, rank: rank, tone: dot, title: title,
                       body_source: body, ask: ask, group: group, subject: subject,
-                      window: window, evidence_source: -> { evidence })
+                      window: window, lane: self.class.lane, evidence_source: -> { evidence })
       end
 
       # Every sentence a rule says is a template under `patterns.rules.<key>`

@@ -7,6 +7,8 @@ module Insights
     # is invisible in a diary because nothing on the page connects a walk at
     # eleven to a low at six. Shares `:presets` with `PresetsThatEndLow`.
     class ExerciseAfterglow < Base
+      def self.lane = :lows
+
       SESSIONS = 4
       AFTER = 8.hours
       SAME_SESSION = 1.hour

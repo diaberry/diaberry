@@ -8,6 +8,8 @@ module Insights
     # window were dosed on the days that ran high against the days that did
     # not — which is the one thing about an afternoon a person can move.
     class TimeOfDayHighs < Base
+      def self.lane = :highs
+
       THRESHOLD = 20
       DOSING_GAP = 10  # minutes of difference worth putting in a sentence
       LEVER_MEALS = 3
@@ -22,7 +24,7 @@ module Insights
         candidate(
           rank: worst[:above],
           dot: :high,
-          subject: worst[:name].delete_prefix("in the "),
+          subject: subject_of(worst),
           window: Words::EXPWIN[worst[:index]],
           title: title,
           body: -> { body },
@@ -45,7 +47,11 @@ module Insights
         { name: worst[:name], above: worst[:above], from: worst[:from], to: worst[:to] }
       end
 
-      def worst = @worst ||= context.day_window_stats.max_by { it[:above] }
+      def worst
+        @worst ||= context.day_window_stats.reject { skip.include?(subject_of(it)) }.max_by { it[:above] }
+      end
+
+      def subject_of(part) = part[:name].delete_prefix("in the ")
 
       def plural = Words::PLURAL[worst[:index]]
 

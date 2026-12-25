@@ -305,7 +305,6 @@ en:
       lead:
         time_of_day_highs: "Days behind this"
         low_days: "Every low in this period"
-        overnight_lows: "Every overnight low"
         recovery_after_low: "Lows and what came after"
         meal_response_by_slot: "%{a_cap} meals in this period"
         dosing_before_meal: "%{slot_plural} in this period"
@@ -328,7 +327,7 @@ en:
         low_at: "Low at %{t}."
         recovery: "Low at %{t}, back in range by %{t2}."
         meal_rise: "%{g} at %{t}, up %{rise} %{unit}."
-        dosed: "%{g}, dosed %{phrase}."
+        dosed: "%{g}, bolused %{phrase}."
         overnight_units: "%{u} overnight."
         sensor_start: "Started %{t}: %{v} against %{v0} the days before."
         session_low: "%{label} at %{t}, low at %{t2}."
@@ -364,6 +363,13 @@ en:
       more_one: "1 more day like this."
       see_more: "See those too"
       see_one: "See this too"
+
+    more:
+      count:
+        one: "%{m} more pattern."
+        other: "%{m} more patterns."
+      open: "See more"
+      close: "See less"
 
     actions:
       ask: "Ask my clinic"
@@ -486,7 +492,7 @@ en:
         # The days it was computed from, and when the meals inside the window
         # went in on the ones that ran high against the ones that did not.
         title: "%{k} of %{n} %{plural} ran above range, %{from} to %{to}."
-        body: "On the %{plural} that ran above range, meals were dosed %{high_phrase}; on the %{m} that stayed in range, %{ok_phrase}."
+        body: "On the %{plural} that ran above range, meals were bolused %{high_phrase}; on the %{m} that stayed in range, %{ok_phrase}."
         body_iob: "At the peak the loop still had %{u} or more of insulin on its way on %{j} of those %{plural}."
         ask: "My glucose runs high %{name} (%{above}% above range, %{from} to %{to}). What would you change?"
         counter:
@@ -502,30 +508,20 @@ en:
         title_fallback: "%{n} days %{period} you went under %{low}."
         body_correction: "%{j} of them followed a correction bolus after %{h}."
         body_meal: "%{j} of them followed a meal bolus after %{h}."
+        body_bolus: "%{j} of them followed a bolus after %{h}."
         body_exercise: "%{j} of them followed an exercise adjustment."
         # The loop's own numbers, when nothing logged could answer.
         body_iob: "On %{j} of them the loop still had %{u} or more of insulin working when the low began."
         body_cut: "On %{j} of them the loop had already cut your basal for over an hour before the low."
         ask: "I had lows on %{n} days in the last %{period_word}, most often %{when}. What is causing them?"
         ask_some: "I had lows on %{n} days in the last %{period_word}, and on %{k} of those days they came mostly %{when}. What is causing them?"
+        ask_night: "I went low on %{k} nights in the last %{period_word}. What would you change about my overnight basal?"
         # No part held more than half of the low days, so none is named.
         ask_spread: "I had lows on %{n} days in the last %{period_word}, at different times of day. What is causing them?"
         counter: "%{m} %{noun} had nothing under %{low} %{unit}."
       no_lows:
         title: "No lows in this period."
         body: "Nothing under %{low} %{unit}."
-      overnight_lows:
-        # The count is episodes, which is what the rows underneath it show.
-        title:
-          one: "%{k} of your %{n} lows was between midnight and six."
-          other: "%{k} of your %{n} lows were between midnight and six."
-        title_fallback: "Your only low %{period} was between midnight and six."
-        body: "On %{j} of those nights the loop had already cut your basal for over an hour before the low."
-        body_iob: "On %{j} of them the loop still had %{u} or more of insulin working when the low began."
-        ask: "%{share}% of my lows happen between midnight and six. What would you change about my overnight basal?"
-        counter:
-          one: "%{m} night had nothing under %{low} %{unit}."
-          other: "%{m} nights had nothing under %{low} %{unit}."
       recovery_after_low:
         # What happens after a low, which the diary cannot show you.
         title: "After a low you are back in range in about %{med} minutes, and above range within two hours on %{k} of the %{n}."
@@ -544,9 +540,9 @@ en:
         counter: "%{b_name} rose %{b} %{unit} per 50 g over %{n} meals."
       dosing_before_meal:
         # The experiment they already ran, in their own numbers.
-        title: "%{slot_plural} you dosed ten minutes early peaked %{d} %{unit} lower than the ones dosed with the meal, %{a} against %{b}."
-        ask: "Dosing ten minutes before %{slot} peaked %{d} %{unit} lower for me. Is pre-bolusing something to do more of?"
-        counter: "The %{b} dosed with the meal peaked at about %{v} %{unit}."
+        title: "%{slot_plural} you bolused ten minutes before the carbs you logged peaked %{d} %{unit} lower than the ones logged together or later, %{a} against %{b}."
+        ask: "Bolusing ten minutes before the carbs I log for %{slot} peaked %{d} %{unit} lower for me. Is pre-bolusing something to do more of?"
+        counter: "The %{b} logged together or later peaked at about %{v} %{unit}."
       overnight_insulin_trend:
         # The basal creeping up under a night that has not changed.
         title: "Your nights are taking %{p}% %{more_less} insulin than at the start of this period, for the same numbers."
@@ -659,8 +655,8 @@ en:
         higher: "higher"
         later: "later"
         earlier: "earlier"
-        body: "The first meal was dosed %{pw} on weekends, against %{pd} on weekdays."
-        body_shifted: "The first meal came %{dur} %{later_earlier} on weekends and was dosed %{pw}, against %{pd} on weekdays."
+        body: "The first meal was bolused %{pw} on weekends, against %{pd} on weekdays."
+        body_shifted: "The first meal came %{dur} %{later_earlier} on weekends and was bolused %{pw}, against %{pd} on weekdays."
         ask: "My weekends look different from my weekdays (%{x}% in range against %{y}%). What usually causes that?"
         counter: "Weekdays averaged %{y}%."
       best_stretch:
