@@ -18,6 +18,7 @@ module Insights
 
       def call
         return nil if ended_low.length < THRESHOLD
+        return nil unless fair_share?(ended_low.length, large_doses.length)
 
         candidate(
           rank: 35 + ended_low.length * 3,

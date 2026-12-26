@@ -314,7 +314,6 @@ en:
         site_age_outcome: "Day %{d} on each site"
         sensor_first_day: "Sensor starts in this period"
         toughest_weekday: "Every %{weekday} in this period"
-        period_over_period: "Weakest days in this period"
         dawn_climb: "Mornings that climbed"
         rebound_highs: "Lows that turned into highs"
         lows_after_big_boluses: "Big boluses that ended low"
@@ -352,7 +351,6 @@ en:
         lows_recorded: "lows recorded"
         mostly_above: "mostly above range"
         no_lows_no_highs: "no lows, no highs"
-        time_above: "time above range"
         saturday: "Saturday"
         sunday: "Sunday"
         covered: "%{pct}% covered"
@@ -600,18 +598,6 @@ en:
         body_highs: "%{k} of the %{n} %{weekday}s ran above range in the evening."
         ask: "%{weekday}s are my hardest day (%{x}% in range against %{y}% otherwise). What could explain that?"
         counter: "Your other days averaged %{y}%."
-      period_over_period:
-        # The numbers move into the title, and the body names the part of the
-        # day that accounts for most of the move.
-        title: "%{more_less} time in range than %{cmp}, %{prev}% to %{cur}%."
-        more: "More"
-        less: "Less"
-        body_above: "The %{plural} account for most of it: %{a}% above range against %{b}% before."
-        body_below: "The %{plural} account for most of it: %{a}% below range against %{b}% before."
-        ask: "My time in range dropped from %{prev}% to %{cur}%. What would you look at first?"
-        counter:
-          one: "%{m} day was at or above 70%."
-          other: "%{m} days were at or above 70%."
       dawn_climb:
         # The two numbers moved into the title, and the body answers the only
         # question a dawn rise raises: was it something eaten, or nothing done.
@@ -621,6 +607,8 @@ en:
         # pair of numbers and "Five of five" under "five of eleven" tells a
         # reader nothing about which is which.
         body: "On %{k} of those %{n} mornings there were no carbs and no bolus logged."
+        # Under way before breakfast could have been behind it.
+        body_early: "On %{k} of those %{n} mornings you were already up %{d} %{unit} or more by %{mid}."
         ask: "My glucose climbs from %{a} to %{b} between %{from} and %{to}. Is this dawn phenomenon, and would you adjust my basal?"
         # Breakfast may be in it, or nobody can tell: no question about basal.
         ask_open: "My glucose climbs from %{a} to %{b} between %{from} and %{to}. What could be causing it?"

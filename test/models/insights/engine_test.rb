@@ -1,9 +1,9 @@
 require "test_helper"
 
 class Insights::EngineTest < ActiveSupport::TestCase
-  def candidate(rule, rank, lane: :useful, group: nil, subject: "", explains: false)
+  def candidate(rule, rank, lane: :useful, group: nil, subject: "", explains: false, window: "all")
     Insights::Candidate.new(rule: rule, rank: rank, tone: :note, title: rule, body_source: "",
-                            lane: lane, group: group, subject: subject, explains: explains)
+                            lane: lane, group: group, subject: subject, explains: explains, window: window)
   end
 
   # Ignores happen between the rules and the spots, so these build a real
@@ -70,6 +70,34 @@ class Insights::EngineTest < ActiveSupport::TestCase
 
   test "insights without a group are never deduplicated against each other" do
     assert_equal 2, engine_over(candidate("a", 10), candidate("b", 10)).deduplicated.length
+  end
+
+  test "a climb that began before breakfast goes ahead of mornings that ran high, and of nothing else" do
+    climb = candidate("dawn_climb", 40, lane: :highs, explains: true, window: "mornings")
+    top = ->(**options) { engine_over(climb, candidate("time_of_day_highs", 60, lane: :highs, **options)).shown.sole.rule }
+
+    assert_equal "dawn_climb", top.(window: "mornings")
+    assert_equal "time_of_day_highs", top.(window: "afternoons")
+    assert_equal "time_of_day_highs", top.(window: "mornings", explains: true)
+  end
+
+  test "a climb that began at breakfast stays behind mornings that ran high, even with the higher rank" do
+    climb = candidate("dawn_climb", 60, lane: :highs, window: "mornings")
+    engine = engine_over(climb, candidate("time_of_day_highs", 30, lane: :highs, window: "mornings"), lows,
+                         candidate("a", 2), candidate("b", 1))
+
+    assert_equal %w[low_days time_of_day_highs a], engine.shown.map(&:rule)
+    assert_equal %w[dawn_climb b], engine.rest.map(&:rule)
+    assert_equal "dawn_climb", engine_over(climb).shown.sole.rule
+  end
+
+  test "the best stretch is last however long it is, shown or in the rest" do
+    stretch = candidate("best_stretch", 100)
+
+    assert_equal %w[sites best_stretch], engine_over(stretch, candidate("sites", 5)).shown.map(&:rule)
+    engine = engine_over(stretch, lows, highs, candidate("sites", 5), candidate("meals", 4))
+    assert_equal %w[low_days time_of_day_highs sites], engine.shown.map(&:rule)
+    assert_equal %w[meals best_stretch], engine.rest.map(&:rule)
   end
 
   test "every rule has a spot it competes for" do

@@ -23,6 +23,7 @@ module Insights
 
       def call
         return nil if rebounded.length < THRESHOLD
+        return nil unless fair_share?(rebounded.length, episodes.length)
 
         candidate(
           rank: 35 + rebounded.length * 3,

@@ -26,6 +26,7 @@ module Insights
           dot: :high,
           subject: subject_of(worst),
           window: Words::EXPWIN[worst[:index]],
+          explains: gate_met?,
           title: title,
           body: -> { body },
           ask: say(:ask, **words)

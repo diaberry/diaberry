@@ -147,6 +147,10 @@ module Insights
         explained >= days.length * Thresholds::LOWS_EXPLAINED
       end
 
+      # Often enough to be a pattern rather than chance: a fair share of the
+      # times it could have happened.
+      def fair_share?(hits, total) = hits >= total * Thresholds::FOLLOWED_SHARE
+
       def low_words = { low: fmt(context.low), unit: unit }
 
       def day_tir(day) = context.stats_by_day[day]&.tir

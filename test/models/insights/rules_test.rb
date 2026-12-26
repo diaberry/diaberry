@@ -61,22 +61,13 @@ class Insights::RulesTest < ActiveSupport::TestCase
     Window.new(end_date: ending, days: length, today: TODAY)
   end
 
-  def context_for(length: 14, ending: TODAY, previous: nil, previous_stats: nil)
+  def context_for(length: 14, ending: TODAY)
     window = window_of(length, ending: ending)
     Insights::Context.new(
       window: window, dates: window.to_a,
       stats: DayStat.between(window.start_date, window.end_date).to_a,
-      low: LOW, high: HIGH, units: "mmol", zones: "UTC", previous: previous,
-      previous_stats: previous_stats
+      low: LOW, high: HIGH, units: "mmol", zones: "UTC"
     )
-  end
-
-  # The window before `ending`, as the controller hands it over: its own rows
-  # for the lever that reads `hourly`, and its aggregate for the comparison.
-  def previous_window(length: 14, ending: TODAY)
-    before = window_of(length, ending: ending - length)
-    rows = DayStat.between(before.start_date, before.end_date).to_a
-    [ Glucose::Aggregate.new(rows, days: length), rows ]
   end
 
   def rule(klass, **options) = klass.new(context_for(**options)).call
@@ -1371,95 +1362,6 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert found, "a seventeen point gap should fire"
   end
 
-  # ---- 5. period over period -------------------------------------------
-
-  # The rewrite (SPEC §9): the two numbers move into the title, and the body
-  # names the part of the day carrying most of the move, out of `hourly`.
-  test "a better period than the one before carries its numbers, and asks nothing" do
-    previous = Glucose::Aggregate.new([ DayStat.new(readings_count: 100, pct_target: 60.0,
-                                                    avg_mgdl: 150.0, sd_mgdl: 30.0,
-                                                    sensor_pct: 100.0, expected_count: 100) ], days: 14)
-    seed(days_back(14), flat(120))
-
-    found = rule(Insights::Rules::PeriodOverPeriod, previous: previous)
-
-    assert_equal "More time in range than the 2 weeks before, 60% to 100%.", found.title
-    assert_nil found.ask, "good news needs no question"
-    # Nothing to read `hourly` from on the other side, so the lever cannot fire.
-    assert_equal "14 days were at or above 70%.", found.body
-    assert_equal found.body, found.evidence.counterweight
-  end
-
-  test "a period with less time in range comes with a question" do
-    previous = Glucose::Aggregate.new([ DayStat.new(readings_count: 100, pct_target: 100.0,
-                                                    avg_mgdl: 120.0, sd_mgdl: 10.0,
-                                                    sensor_pct: 100.0, expected_count: 100) ], days: 14)
-    seed(days_back(14), flat(260))
-
-    found = rule(Insights::Rules::PeriodOverPeriod, previous: previous)
-
-    assert_equal "Less time in range than the 2 weeks before, 100% to 0%.", found.title
-    assert_match(/What would you look at first\?/, found.ask)
-  end
-
-  test "the part of the day that carries the move is named, from hourly" do
-    # Fourteen clean days before; fourteen days since, identical except that
-    # the afternoons run above range.
-    seed(days_back(28), flat(120, every: 5))
-    afternoon = (11 * 60...17 * 60).step(5).to_h { [ it, 260 ] }
-    seed(days_back(14), flat(120, every: 5).merge(afternoon))
-    previous, previous_stats = previous_window
-
-    found = rule(Insights::Rules::PeriodOverPeriod,
-                 previous: previous, previous_stats: previous_stats)
-
-    assert found
-    assert_equal "Less time in range than the 2 weeks before, 100% to 75%.", found.title
-    assert_equal "The afternoons account for most of it: 100% above range against 0% before.",
-                 found.body
-  end
-
-  test "a part that dropped below range says so rather than above" do
-    seed(days_back(28), flat(120, every: 5))
-    nights = (0...(6 * 60)).step(5).to_h { [ it, 55 ] }
-    seed(days_back(14), flat(120, every: 5).merge(nights))
-    previous, previous_stats = previous_window
-
-    found = rule(Insights::Rules::PeriodOverPeriod,
-                 previous: previous, previous_stats: previous_stats)
-
-    assert_equal "The nights account for most of it: 100% below range against 0% before.",
-                 found.body
-  end
-
-  test "a week of days behind is too few to point at a part of the day" do
-    seed(days_back(28) - days_back(22), flat(120, every: 5))
-    afternoon = (11 * 60...17 * 60).step(5).to_h { [ it, 260 ] }
-    seed(days_back(14), flat(120, every: 5).merge(afternoon))
-    previous, previous_stats = previous_window
-
-    found = rule(Insights::Rules::PeriodOverPeriod,
-                 previous: previous, previous_stats: previous_stats)
-
-    assert found
-    assert_equal "14 days were at or above 70%.", found.body
-  end
-
-  test "a period within five points of the last is not news" do
-    previous = Glucose::Aggregate.new([ DayStat.new(readings_count: 100, pct_target: 98.0,
-                                                    avg_mgdl: 120.0, sd_mgdl: 10.0,
-                                                    sensor_pct: 100.0, expected_count: 100) ], days: 14)
-    seed(days_back(14), flat(120))
-
-    assert_nil rule(Insights::Rules::PeriodOverPeriod, previous: previous)
-  end
-
-  test "with nothing to compare against there is no comparison" do
-    seed(days_back(14), flat(120))
-
-    assert_nil rule(Insights::Rules::PeriodOverPeriod, previous: nil)
-  end
-
   # ---- 6. dawn climb ---------------------------------------------------
 
   # The rewrite (SPEC §9): the numbers are in the title, and the body says
@@ -1544,6 +1446,54 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert found
     assert_equal "Zero mornings did not climb.", found.body
     assert_equal found.body, found.evidence.counterweight
+  end
+
+  # Up from four, a little over a mmol/L by six, and two and a half by eight.
+  EARLY = { 4 * 60 => 110, 5 * 60 => 120, 6 * 60 => 135, 7 * 60 => 150, 8 * 60 => 160 }.freeze
+  HIGH_MORNING = (8 * 60 + 30...11 * 60).step(30).to_h { [ it, 260 ] }.freeze
+
+  test "a climb under way by six says so, and goes ahead of the mornings that ran high" do
+    seed(days_back(14), flat(110).merge(EARLY).merge(HIGH_MORNING))
+
+    found = rule(Insights::Rules::DawnClimb)
+    engine = Insights::Engine.new(context_for)
+
+    assert found.explains
+    assert_equal "On 14 of those 14 mornings you were already up 1.0 mmol/L or more by 6 am.", found.body
+    assert_includes engine.shown.map(&:rule), "dawn_climb"
+    assert_includes engine.rest.map(&:rule), "time_of_day_highs"
+  end
+
+  test "a night that is flat until breakfast leaves the mornings that ran high first" do
+    shape = flat(110).merge({ 7 * 60 => 115, 8 * 60 => 170 }).merge(HIGH_MORNING)
+    seed(days_back(14), shape)
+
+    engine = Insights::Engine.new(context_for)
+
+    assert_not rule(Insights::Rules::DawnClimb).explains
+    assert_includes engine.shown.map(&:rule), "time_of_day_highs"
+    assert_includes engine.rest.map(&:rule), "dawn_climb"
+  end
+
+  test "a climb out of a treated low, or after something logged before six, is not one that began by itself" do
+    seed(days_back(14), flat(110).merge(EARLY).merge({ 3 * 60 + 30 => 60 }))
+    assert_not rule(Insights::Rules::DawnClimb).explains
+
+    [ { minute: 5 * 60, kind: "carbs", carbs: 20.0 }, { minute: 5 * 60, units: 3.0 } ].each do |early|
+      [ DayStat, GlucoseReading, Treatment ].each(&:delete_all)
+      seed(days_back(14), flat(110).merge(EARLY), treatments: days_back(14).to_h { [ it, [ early ] ] })
+      assert_not rule(Insights::Rules::DawnClimb).explains, early.inspect
+    end
+  end
+
+  test "mornings whose bolus timing is known keep their place in front of the climb" do
+    late, soon = days_back(14).partition.with_index { |_, i| i < 9 }
+    meal = ->(dosed) { [ { minute: 7 * 60, kind: "carbs", carbs: 50.0 }, { minute: 7 * 60 + dosed, units: 5.0 } ] }
+    seed(late, flat(110).merge(EARLY).merge(HIGH_MORNING), treatments: late.to_h { [ it, meal.(10) ] })
+    seed(soon, flat(110).merge(EARLY), treatments: soon.to_h { [ it, meal.(-15) ] })
+
+    assert rule(Insights::Rules::DawnClimb).explains
+    assert_includes Insights::Engine.new(context_for).shown.map(&:rule), "time_of_day_highs"
   end
 
   test "a climb under two mmol is not a climb" do
@@ -1664,6 +1614,17 @@ class Insights::RulesTest < ActiveSupport::TestCase
                  "You were usually back in range after about 15 minutes.", found.body
   end
 
+  test "three rebounds among many lows are chance, and one in five is not" do
+    up = days_back(3)
+    seed(up, flat(120).merge(REBOUND))
+    seed(days_back(15) - up, flat(120).merge(STAYED))
+    assert_equal "Three of your 15 lows turned into a high within two hours.",
+                 rule(Insights::Rules::ReboundHighs, length: 30).title
+
+    seed([ TODAY - 15 ], flat(120).merge(STAYED))
+    assert_nil rule(Insights::Rules::ReboundHighs, length: 30)
+  end
+
   # ---- 8. lows after big boluses ---------------------------------------
 
   # The rewrite (SPEC §9): the title counted low readings while the rows counted
@@ -1772,6 +1733,17 @@ class Insights::RulesTest < ActiveSupport::TestCase
     seed(small, flat(120, every: 5), treatments: small.to_h { [ it, [ { minute: 480, units: 2.0 } ] ] })
 
     assert_nil rule(Insights::Rules::LowsAfterBigBoluses)
+  end
+
+  test "three lows among many big doses are chance, and one in five is not" do
+    small = (20...50).to_h { [ TODAY - it, { low: false, units: 2.0 } ] }
+    big = days_back(15).each_with_index.to_h { |date, i| [ date, { low: i < 3 } ] }
+    seed_big_doses(small.merge(big))
+    assert_equal "Three of your 15 boluses over 3 U ended in a low within three hours.",
+                 rule(Insights::Rules::LowsAfterBigBoluses, length: 60).title
+
+    seed_big_doses({ TODAY - 15 => { low: false } })
+    assert_nil rule(Insights::Rules::LowsAfterBigBoluses, length: 60)
   end
 
   test "a low long after a big dose is not blamed on it" do

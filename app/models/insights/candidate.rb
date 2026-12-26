@@ -5,8 +5,10 @@ module Insights
   #
   # `subject` is what an Ignore applies to when a rule can fire about more than
   # one thing (an afternoon, a Friday); `window` is the part of the day an
-  # experiment started from this pattern watches. `explains` marks a row that says what
-  # came before at least half of the low days (`Rules::Base#explains_lows?`).
+  # experiment started from this pattern watches. `explains` marks a row that can
+  # say what is behind the lows or the highs, and so goes ahead of one that only
+  # counts them: for lows, what came before at least half of the low days
+  # (`Rules::Base#explains_lows?`).
   Candidate = Struct.new(:rule, :rank, :tone, :title, :body_source, :ask, :group,
                          :subject, :window, :lane, :explains, :evidence_source, keyword_init: true) do
     def ask? = ask.present?

@@ -189,26 +189,6 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
     assert_equal "no lows, no highs", rows.first.meta
   end
 
-  # ---- 5. period over period --------------------------------------------
-
-  test "the comparison rule shows the six weakest days, lowest first" do
-    seed(days_back(28), flat(120))
-    # Six days that dropped, by different amounts.
-    [ [ 1, 900 ], [ 2, 800 ], [ 3, 700 ], [ 4, 600 ], [ 5, 500 ], [ 6, 400 ], [ 7, 300 ] ]
-      .each { |back, until_minute| seed([ TODAY - back ], flat(120).merge((0...until_minute).step(30).to_h { [ it, 260 ] })) }
-
-    previous = Glucose::Aggregate.for_window(Window.new(end_date: TODAY, days: 14, today: TODAY).previous)
-    evidence = evidence_of(Insights::Rules::PeriodOverPeriod, previous: previous)
-
-    assert_equal "Weakest days in this period", evidence.lead
-    assert_equal 6, evidence.rows.length, "six, of which three show and three sit behind the line"
-    assert_equal [ TODAY - 1, TODAY - 2, TODAY - 3, TODAY - 4, TODAY - 5, TODAY - 6 ],
-                 evidence.rows.map(&:day)
-    assert_equal "38% in range.", evidence.rows.first.note
-    assert_equal "time above range", evidence.rows.first.meta
-    assert_equal "Nine days were at or above 70%.", evidence.counterweight
-  end
-
   # ---- 6. dawn climb ----------------------------------------------------
 
   test "the dawn rule shows the mornings that climbed, biggest climb first" do

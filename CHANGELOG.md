@@ -15,6 +15,10 @@ Updates install themselves, so a version number never means "you have something 
 - **The two patterns about lows are one.** When your lows are at night, it says first whether your loop had already cut your basal before them, and "Ask my clinic" asks about your overnight basal.
 - **The two patterns about what happens after a low are one.** It says how many of your lows turned into a high within two hours, and how long you usually took to come back in range.
 - **"Days swung more than 40% around their average" is gone from Patterns.** It could not say when or why, and the lows and highs behind those days have patterns of their own. Your variability is still among the numbers beside the page.
+- **Patterns no longer repeats the card above it.** "More time in range than the 2 weeks before" was both the headline of the card and a pattern under it. It is only the headline now.
+- **Two patterns need more than three times to speak up.** Three lows after a big bolus are a pattern out of ten boluses, and chance out of sixty. The one about big boluses and the one about lows that turn into highs now need at least one in five.
+- **When your mornings run high because you were already climbing before breakfast, that is what you see first,** with how many mornings it was by 6 am. If your glucose is flat until breakfast, it still says how many mornings ran high.
+- **"Your best stretch" comes last.** A long run of good days used to push out something you could use.
 - **A weekday is called hard only when it really looks like one.** With four Mondays in a month, one is always the lowest by chance. Patterns now needs twelve weeks, and most of those Mondays have to have been harder, before it says so. You will see that pattern less often, and only over 90 days.
 
 ### Fixed

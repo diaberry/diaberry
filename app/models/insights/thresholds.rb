@@ -63,6 +63,10 @@ module Insights
     LOW_MIN_MINUTES   = 15
     LOW_READING_CAP   = 10    # minutes one reading can speak for, across a gap
     LOWS_EXPLAINED    = 0.5   # of the low days, before a cause goes ahead of them
+    # Three is enough to happen by chance once there are sixty of something, so
+    # it takes this share of them too: three big boluses in sixty that ended low
+    # are fifty-seven that did not.
+    FOLLOWED_SHARE    = 0.2
     RECOVERY_WINDOW   = 3.hours
     REBOUND_WINDOW    = 2.hours
     BOLUS_MIN_UNITS   = 0.5
@@ -72,6 +76,7 @@ module Insights
     PAIR_MINUTES      = 30    # carbs within plus or minus this of a bolus belong to it
     CLEAN_DAWN_FROM   = 3 * 60
     CLEAN_DAWN_TO     = 8 * 60
+    DAWN_EARLY_MGDL   = 18.0  # 1.0 mmol/L up by six: the climb was not breakfast
     FIRST_MEAL_GRAMS  = 10    # a day's first food counts from here, meal-sized or not
     MEAL_SHIFT_MINUTES = 20   # two first-meal times this far apart are worth saying
     IOB_LEVER_UNITS   = 1.0   # insulin still working that is worth naming…

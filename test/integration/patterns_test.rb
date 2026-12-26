@@ -924,8 +924,9 @@ class PatternsTest < ActionDispatch::IntegrationTest
   end
 
   # Mornings and afternoons both above range, so the rule can be about either.
+  # Still in range at six, or the climb would go ahead of the mornings.
   def seed_two_high_parts
-    seed(days_back(14), flat(120).merge((6 * 60...17 * 60).step(30).to_h { [ it, 260 ] })
+    seed(days_back(14), flat(120).merge((6 * 60 + 30...17 * 60).step(30).to_h { [ it, 260 ] })
                                  .merge((7 * 60...8 * 60).step(30).to_h { [ it, 120 ] }))
   end
 

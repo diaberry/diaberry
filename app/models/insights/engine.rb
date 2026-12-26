@@ -13,12 +13,18 @@ module Insights
     # in the useful spot.
     WARNING = "sensor_gaps"
 
+    # Good news with nothing to do about it, so it goes after everything else.
+    # Its rank grows with every good day, and a long run would otherwise push
+    # out a row somebody could use.
+    LAST = "best_stretch"
+
+    PART_OF_DAY = "time_of_day_highs"
+
     RULES = [
       Rules::TimeOfDayHighs,
       Rules::LowDays,
       Rules::NoLows,
       Rules::ToughestWeekday,
-      Rules::PeriodOverPeriod,
       Rules::DawnClimb,
       Rules::ReboundHighs,
       Rules::LowsAfterBigBoluses,
@@ -64,7 +70,7 @@ module Insights
       @deduplicated ||= begin
         grouped, ungrouped = candidates.partition { it.group.present? }
         best_of_each = grouped.group_by(&:group).values.map { |group| group.max_by { [ it.explains ? 1 : 0, it.rank ] } }
-        (ungrouped + best_of_each).sort_by { -it.rank }
+        (ungrouped + best_of_each).sort_by { [ it.rule == LAST ? 1 : 0, -it.rank ] }
       end
     end
 
@@ -74,7 +80,7 @@ module Insights
     # say goes to the next useful row, never to a second low or a second high.
     def spots
       @spots ||= begin
-        named = [ lows_spot, lane(:highs).first ].compact
+        named = [ lows_spot, highs_spot ].compact
         warnings, useful = lane(:useful).partition { it.rule == WARNING }
         named + (warnings + useful).first(SPOTS - named.length)
       end
@@ -83,6 +89,16 @@ module Insights
     # When the lows were is on the card already. What came before most of them is
     # not, so a row that says it goes ahead of one that counts them.
     def lows_spot = lane(:lows).find(&:explains) || lane(:lows).first
+
+    # Mornings that run high and mornings that climb are the same mornings, so
+    # it is what each can say that decides between them, not their ranks. The
+    # climb goes first only when it was under way before breakfast, and not in
+    # front of a row that can say when the meals were bolused.
+    def highs_spot
+      top = lane(:highs).first
+      lane(:highs).select { it.window == top.window }
+                  .min_by { [ it.explains ? 0 : 1, it.rule == PART_OF_DAY ? 0 : 1 ] } if top
+    end
 
     def lane(name) = deduplicated.select { it.lane == name }
 

@@ -6,12 +6,17 @@ module Insights
     # hold, and says how often it happens rather than leaving "your mornings"
     # to mean all of them. The body answers the only question a person asks
     # about a dawn rise — was it something I ate, or something I did not do.
+    #
+    # Four to eight has breakfast in it, so a flat night and a jump at half past
+    # seven climbs too. Only a climb that was under way by six goes ahead of the
+    # mornings that ran high (`Engine#highs_spot`).
     class DawnClimb < Base
       def self.lane = :highs
 
       RISE_MGDL = 36.0 # 2.0 mmol/L
       EARLY_MINUTE = 4 * 60
       LATER_MINUTE = 8 * 60
+      UNDER_WAY_MINUTE = 6 * 60
       LEVER_MORNINGS = 5
 
       def call
@@ -30,6 +35,7 @@ module Insights
           rank: (25 + rise_mmol * 5).round,
           dot: :high,
           window: "mornings",
+          explains: under_way?,
           title: title,
           body: -> { body },
           ask: say(gate_met? ? :ask : :ask_open, a: fmt(early.median), b: fmt(later.median), **between)
@@ -94,10 +100,36 @@ module Insights
         climbed.length >= LEVER_MORNINGS && clean.length.to_f / climbed.length >= 0.5
       end
 
+      # The climbs that were a whole mmol/L up by six with nobody's hand in it:
+      # not a low being treated, and no food or bolus logged before then.
+      def early_climbs
+        @early_climbs ||= climbed.select do |day, from, _, _|
+          readings = context.readings_by_day[day]
+          at_six = nearest(readings, UNDER_WAY_MINUTE)
+          at_six && at_six[:value] - from[:value] >= Thresholds::DAWN_EARLY_MGDL && !helped_up?(day, readings)
+        end
+      end
+
+      def helped_up?(day, readings)
+        before = (Thresholds::CLEAN_DAWN_FROM...UNDER_WAY_MINUTE)
+        readings.any? { before.cover?(it[:minute]) && it[:value] < context.low } ||
+          (carbs_by_day[day] || []).any? { before.cover?(it[:minute]) } ||
+          (context.boluses_by_day[day] || []).any? { !it[:automatic] && before.cover?(it[:minute]) }
+      end
+
+      def under_way?
+        climbed.length >= LEVER_MORNINGS && early_climbs.length.to_f / climbed.length >= 0.5
+      end
+
+      # Logged first, then when the climb began, then the denominator (SPEC §9).
       def body
-        return counterweight_line unless gate_met?
         # Both counts are mid-sentence now that the sentence names them.
-        say(:body, k: Words.number(clean.length), n: Words.number(climbed.length))
+        return say(:body, k: Words.number(clean.length), n: Words.number(climbed.length)) if gate_met?
+        return counterweight_line unless under_way?
+
+        say(:body_early, k: Words.number(early_climbs.length), n: Words.number(climbed.length),
+                         d: fmt(Thresholds::DAWN_EARLY_MGDL), unit: unit,
+                         mid: Words.hour(UNDER_WAY_MINUTE / 60))
       end
 
       def counterweight_line
