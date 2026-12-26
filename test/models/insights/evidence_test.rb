@@ -247,7 +247,7 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
 
   test "the rebound rule shows the lows that turned into highs, with the high marked" do
     seed(days_back(14), flat(120, every: 5))
-    rebound = flat(120, every: 5).merge({ 150 => 55, 155 => 120, 210 => 220 })
+    rebound = flat(120, every: 5).merge({ 150 => 55, 155 => 60, 160 => 60, 210 => 220 })
     seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], rebound)
 
     evidence = evidence_of(Insights::Rules::ReboundHighs)
@@ -263,8 +263,8 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
   test "the rebound counterweight counts the lows that stayed down" do
     seed(days_back(14), flat(120, every: 5))
     seed([ TODAY - 1, TODAY - 2, TODAY - 3 ],
-         flat(120, every: 5).merge({ 150 => 55, 155 => 120, 210 => 220 }))
-    seed([ TODAY - 5, TODAY - 6 ], flat(120, every: 5).merge({ 150 => 55, 155 => 120 }))
+         flat(120, every: 5).merge({ 150 => 55, 155 => 60, 160 => 60, 210 => 220 }))
+    seed([ TODAY - 5, TODAY - 6 ], flat(120, every: 5).merge({ 150 => 55, 155 => 60, 160 => 60 }))
 
     evidence = evidence_of(Insights::Rules::ReboundHighs)
 
@@ -280,7 +280,7 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
     seed(days_back(14), flat(120, every: 5), treatments: doses)
     # Each big dose is followed by a low an hour and a half later.
     seed([ TODAY - 1, TODAY - 2, TODAY - 3 ],
-         flat(120, every: 5).merge({ 690 => 60, 695 => 55, 700 => 120 }),
+         flat(120, every: 5).merge({ 690 => 60, 695 => 55, 700 => 60 }),
          treatments: doses.slice(TODAY - 1, TODAY - 2, TODAY - 3))
 
     evidence = evidence_of(Insights::Rules::LowsAfterBigBoluses)
@@ -323,22 +323,6 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
     assert_equal "100% in range.", evidence.rows.first.note
     assert_equal "", evidence.rows.first.meta
     assert_nil evidence.counterweight
-  end
-
-  # ---- 11. choppy days --------------------------------------------------
-
-  test "the swings rule shows the days that swung, widest first, with their range" do
-    seed(days_back(14), flat(120))
-    swings = (0...1440).step(30).each_with_index.to_h { |minute, i| [ minute, i.even? ? 45 : 320 ] }
-    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], swings)
-
-    evidence = evidence_of(Insights::Rules::ChoppyDays)
-
-    assert_equal "Days that swung", evidence.lead
-    assert_equal 3, evidence.rows.length
-    assert_match(/\AVariability \d+%\.\z/, evidence.rows.first.note)
-    assert_equal "2.5–17.8 mmol/L", evidence.rows.first.meta
-    assert_equal "Eleven days were steady.", evidence.counterweight
   end
 
   # ---- 12. sensor gaps --------------------------------------------------

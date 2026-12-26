@@ -306,7 +306,6 @@ en:
         time_of_day_highs: "Days behind this"
         low_days: "Lows of %{minutes} minutes or more, or under %{very_low} %{unit}"
         bedtime_and_night_lows: "Evenings under %{line} %{unit} around %{t}"
-        recovery_after_low: "Lows and what came after"
         meal_response_by_slot: "%{a_cap} meals in this period"
         dosing_before_meal: "%{slot_plural} in this period"
         overnight_insulin_trend: "The last nights of the period"
@@ -321,12 +320,10 @@ en:
         lows_after_big_boluses: "Big boluses that ended low"
         weekend_gap: "Every weekend day in this period"
         best_stretch: "The run"
-        choppy_days: "Days that swung"
         sensor_gaps: "Days with the sensor off"
       note:
         window_above: "%{pct}% of the window above range."
         low_at: "Low at %{t}."
-        recovery: "Low at %{t}, back in range by %{t2}."
         meal_rise: "%{g} at %{t}, up %{rise} %{unit}."
         dosed: "%{g}, bolused %{phrase}."
         overnight_units: "%{u} overnight."
@@ -340,7 +337,6 @@ en:
         dawn: "%{a} at %{early}, %{b} by %{later}."
         rebound: "Low at %{t1}, %{v2} %{unit} by %{t2}."
         big_bolus: "%{u} at %{t1}, low at %{t2}."
-        variability: "Variability %{cv}%."
         sensor_off: "Sensor off %{h} h."
       meta:
         peak_with_carbs: "peak %{v} %{unit} at %{t} · %{g} logged"
@@ -359,7 +355,6 @@ en:
         time_above: "time above range"
         saturday: "Saturday"
         sunday: "Sunday"
-        spread: "%{min}–%{max} %{unit}"
         covered: "%{pct}% covered"
       more: "%{n} more days like this."
       more_one: "1 more day like this."
@@ -524,14 +519,6 @@ en:
       no_lows:
         title: "No lows in this period."
         body: "Nothing under %{low} %{unit}."
-      recovery_after_low:
-        # What happens after a low, which the diary cannot show you.
-        title: "After a low you are back in range in about %{med} minutes, and above range within two hours on %{k} of the %{n}."
-        body: "You logged about %{g} g for them."
-        ask: "After a low I am usually back in range in about %{med} minutes, and I go high afterwards on %{k} of %{n}. How would you treat a low?"
-        counter:
-          one: "%{m} low recovered without a high."
-          other: "%{m} lows recovered without a high."
       meal_response_by_slot:
         # The same carbs, answered differently at different times of day.
         title: "%{a_name} rises more than %{b_name} for the same carbs: %{a} against %{b} %{unit} per 50 g."
@@ -646,6 +633,8 @@ en:
         title: "%{k} of your %{n} lows turned into a high within two hours."
         body: "The lows that turned into a high were treated with about %{g1} g; the %{m} that stayed in range with about %{g2} g."
         body_iob: "On %{j} of them the loop still had %{u} or more working when the high came, against about %{usual} usually."
+        # How long coming back took, after any of the bodies.
+        body_recovery: "You were usually back in range after about %{med} minutes."
         ask: "%{k} times in the last %{period} a low was followed by a high within two hours. How do I treat a low without overshooting?"
         counter:
           one: "%{m} other low did not turn into a high."
@@ -674,15 +663,6 @@ en:
       best_stretch:
         title: "Your best stretch: %{n} days in a row."
         body: "From %{from} to %{to}, all above 70%."
-      choppy_days:
-        # The count moves into the title, and the body does the looking the old
-        # one told the person to go and do themselves.
-        title: "%{n} days swung more than 40% around their average."
-        body: "%{k} of them were days you logged %{g} g or more."
-        ask: "%{n} of my days in the last %{period} swung a lot more than the others. How do I find what they had in common?"
-        counter:
-          one: "%{m} day was steady."
-          other: "%{m} days were steady."
       sensor_gaps:
         # How much we could see, and where the gaps were — the only part of
         # this warning anybody can act on.

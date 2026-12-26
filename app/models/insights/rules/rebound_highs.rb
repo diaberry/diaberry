@@ -7,6 +7,10 @@ module Insights
     # said a different number. The body compares how much sugar went into the
     # lows that came back too far against the ones that did not, which is the
     # only lever anyone has over a rebound.
+    #
+    # It also says how long coming back took. That was a rule of its own,
+    # Recovery after a low, telling the same story from the lows' end with a
+    # count of its own.
     class ReboundHighs < Base
       def self.lane = :highs
 
@@ -15,6 +19,7 @@ module Insights
       LEVER_PER_SIDE = 2
       GRAM_STEP = 5
       TREATMENT_WINDOW = 30.minutes
+      MINUTE_STEP = 5
 
       def call
         return nil if rebounded.length < THRESHOLD
@@ -22,7 +27,6 @@ module Insights
         candidate(
           rank: 35 + rebounded.length * 3,
           dot: :high,
-          group: :rebound,
           title: say(:title, k: Words.cap(Words.number(rebounded.length)),
                              n: Words.number(episodes.length)),
           body: -> { body },
@@ -39,7 +43,7 @@ module Insights
 
       private
 
-      def episodes = @episodes ||= context.low_episodes
+      def episodes = @episodes ||= context.lasting_lows
       def rebounded = @rebounded ||= episodes.select(&:rebounded)
       def stayed_down = @stayed_down ||= episodes.reject(&:rebounded)
 
@@ -64,8 +68,11 @@ module Insights
       end
 
       # Logged first — what went in to treat the low — then what the loop still
-      # had working when the high came, then the denominator (SPEC §9).
-      def body
+      # had working when the high came, then the denominator (SPEC §9). How long
+      # coming back took follows whichever it was.
+      def body = "#{cause} #{say(:body_recovery, med: median_recovery)}"
+
+      def cause
         if gate_met?
           return say(:body, g1: to_five(treated_up), m: Words.number(stayed_down.length),
                             g2: to_five(treated_down))
@@ -73,6 +80,14 @@ module Insights
         return counterweight_line unless loop_gate?(carrying, rebounded.length)
 
         say(:body_iob, j: Words.number(carrying.length), **iob_words(carrying))
+      end
+
+      # From going low to the first reading back in range, over every low that
+      # came back. A low that turned into a high always did, so there are at
+      # least `THRESHOLD` of them.
+      def median_recovery
+        minutes = episodes.select(&:recovery_at).map { (it.recovery_at - it.start_at) / 60 }
+        [ (Stats.median(minutes) / MINUTE_STEP).round, 1 ].max * MINUTE_STEP
       end
 
       # At the moment the high arrived, not at the low: the question is what was

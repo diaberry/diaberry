@@ -13,7 +13,6 @@ module Insights
 
     OVERNIGHT_MINUTES = 6 * 60
 
-    CHOPPY_CV = 40.0
     GOOD_TIR = Glucose::Aggregate::GOOD_TIR
 
     attr_reader :window, :dates, :low, :high, :units, :zones
@@ -395,19 +394,19 @@ module Insights
     def lasting_lows = @lasting_lows ||= low_episodes.select(&:lasting?)
     def lasting_low_days = @lasting_low_days ||= lasting_lows.map(&:day).uniq.sort
 
-    # The first low episode that began inside a window. Episodes are built in
+    # The first lasting low that began inside a window: a dip after a walk is not
+    # a low after a walk, any more than it is a low day. Episodes are built in
     # order, so this is a binary search: four rules ask it in nested loops, and
     # `exercise_afterglow` asks it two thousand times to work out how often a
     # low follows a walk on a day with no walk in it.
-    def low_episode_between(from, to)
-      starts = episode_starts
-      index = starts.bsearch_index { it >= from }
+    def lasting_low_between(from, to)
+      index = lasting_low_starts.bsearch_index { it >= from }
       return nil if index.nil?
-      episode = low_episodes[index]
-      episode if episode && episode.start_at <= to
+      episode = lasting_lows[index]
+      episode if episode.start_at <= to
     end
 
-    def episode_starts = @episode_starts ||= low_episodes.map(&:start_at)
+    def lasting_low_starts = @lasting_low_starts ||= lasting_lows.map(&:start_at)
 
     # The part of the day each low day's below-range readings mostly fell in,
     # read from `hourly` rather than from the nadir, so the previous period can
@@ -481,8 +480,6 @@ module Insights
         }
       end
     end
-
-    def choppy_days = @choppy_days ||= @stats.select { it.cv.present? && it.cv > CHOPPY_CV }
 
     private
 

@@ -75,7 +75,7 @@ class Insights::EngineTest < ActiveSupport::TestCase
   test "every rule has a spot it competes for" do
     lanes = Insights::Engine::RULES.group_by(&:lane).transform_values { it.map(&:key).sort }
 
-    assert_equal %w[bedtime_and_night_lows exercise_afterglow low_days lows_after_big_boluses presets_that_end_low recovery_after_low], lanes[:lows]
+    assert_equal %w[bedtime_and_night_lows exercise_afterglow low_days lows_after_big_boluses presets_that_end_low], lanes[:lows]
     assert_equal %w[dawn_climb rebound_highs time_of_day_highs], lanes[:highs]
     assert_empty lanes.keys - Insights::Rules::Base::LANES
   end

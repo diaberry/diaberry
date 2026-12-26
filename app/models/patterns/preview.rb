@@ -83,7 +83,7 @@ module Patterns
       lines << "      #{evidence.rest} more" if evidence.more?
       # Not twice: a rule whose lever could not fire already says this as its
       # body (SPEC §8.4.2).
-      if evidence.counterweight.present? && evidence.counterweight != candidate.body
+      if evidence.counterweight.present? && candidate.body.exclude?(evidence.counterweight)
         lines << "    #{evidence.counterweight}"
       end
       lines

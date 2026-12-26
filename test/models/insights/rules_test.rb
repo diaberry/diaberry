@@ -567,63 +567,6 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_nil rule(Insights::Rules::NoLows)
   end
 
-  # ---- 14. recovery after a low (wave 1, SPEC §9) -----------------------
-
-  # A low at two, back in range by half past, and a high at four.
-  RECOVERED = { 120 => 55, 125 => 58, 150 => 100 }.freeze
-  OVERSHOT  = RECOVERED.merge({ 240 => 260 }).freeze
-
-  test "what happens after a low is said, with how long it takes and how often it overshoots" do
-    over = days_back(3)
-    back = days_back(6) - over
-    seed(over, flat(120).merge(OVERSHOT),
-         treatments: over.to_h { [ it, [ { minute: 130, kind: "carbs", carbs: 32.0 } ] ] })
-    seed(back, flat(120).merge(RECOVERED))
-    seed(days_back(14) - over - back, flat(120))
-
-    found = rule(Insights::Rules::RecoveryAfterLow)
-
-    assert found
-    assert_equal "After a low you are back in range in about 30 minutes, and above range " \
-                 "within two hours on three of the six.", found.title
-    assert_equal "You logged about 30 g for them.", found.body
-    assert_equal 39, found.rank
-    assert_equal :rebound, found.group
-    assert_match(/How would you treat a low\?/, found.ask)
-    assert_equal "Lows and what came after", found.evidence.lead
-    assert_equal "Low at 2:00 am, back in range by 2:30 am.", found.evidence.rows.first.note
-    assert_equal "Three lows recovered without a high.", found.evidence.counterweight
-  end
-
-  test "with nothing logged after the lows the body is the denominator" do
-    over = days_back(3)
-    back = days_back(6) - over
-    seed(over, flat(120).merge(OVERSHOT))
-    seed(back, flat(120).merge(RECOVERED))
-    seed(days_back(14) - over - back, flat(120))
-
-    found = rule(Insights::Rules::RecoveryAfterLow)
-
-    assert_equal "Three lows recovered without a high.", found.body
-    assert_equal found.body, found.evidence.counterweight
-  end
-
-  test "lows that never overshoot have no second clause, so nothing is said" do
-    back = days_back(6)
-    seed(back, flat(120).merge(RECOVERED))
-    seed(days_back(14) - back, flat(120))
-
-    assert_nil rule(Insights::Rules::RecoveryAfterLow)
-  end
-
-  test "four lows are not yet a shape" do
-    back = days_back(4)
-    seed(back, flat(120).merge(OVERSHOT))
-    seed(days_back(14) - back, flat(120))
-
-    assert_nil rule(Insights::Rules::RecoveryAfterLow)
-  end
-
   # ---- 15. meal response by slot (wave 1, SPEC §9) ----------------------
 
   # A meal at `at` of `grams`, dosed ten minutes before, followed by a rise of
@@ -859,11 +802,11 @@ class Insights::RulesTest < ActiveSupport::TestCase
     quiet = days_back(14) - walks
     # A walk at eleven and a low at four, on four of the six.
     lows = walks.first(4)
-    seed(lows, flat(120, every: 5).merge({ 16 * 60 => 55 }),
+    seed(lows, flat(120, every: 5).merge(low_at(16 * 60)),
          treatments: lows.to_h { [ it, walk_at(11 * 60) ] })
     seed(walks - lows, flat(120, every: 5), treatments: (walks - lows).to_h { [ it, walk_at(11 * 60) ] })
     # One quiet day also went low in that stretch, so there is a baseline.
-    seed(quiet.first(1), flat(120, every: 5).merge({ 16 * 60 => 55 }))
+    seed(quiet.first(1), flat(120, every: 5).merge(low_at(16 * 60)))
     seed(quiet.drop(1), flat(120, every: 5))
 
     found = rule(Insights::Rules::ExerciseAfterglow)
@@ -882,7 +825,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
   test "a low an hour after the walk is said as an hour, not as sixty minutes" do
     walks = days_back(6)
     lows = walks.first(4)
-    seed(lows, flat(120, every: 5).merge({ 12 * 60 => 55 }),
+    seed(lows, flat(120, every: 5).merge(low_at(12 * 60)),
          treatments: lows.to_h { [ it, walk_at(11 * 60) ] })
     seed(walks - lows, flat(120, every: 5), treatments: (walks - lows).to_h { [ it, walk_at(11 * 60) ] })
     seed(days_back(14) - walks, flat(120, every: 5))
@@ -894,7 +837,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
   test "lows only ever after a session say so, rather than a ratio of nothing" do
     walks = days_back(6)
     lows = walks.first(4)
-    seed(lows, flat(120, every: 5).merge({ 16 * 60 => 55 }),
+    seed(lows, flat(120, every: 5).merge(low_at(16 * 60)),
          treatments: lows.to_h { [ it, walk_at(11 * 60) ] })
     seed(walks - lows, flat(120, every: 5), treatments: (walks - lows).to_h { [ it, walk_at(11 * 60) ] })
     seed(days_back(14) - walks, flat(120, every: 5))
@@ -907,11 +850,11 @@ class Insights::RulesTest < ActiveSupport::TestCase
     walks = days_back(6)
     quiet = days_back(14) - walks
     lows = walks.first(4)
-    seed(lows, flat(120, every: 5).merge({ 16 * 60 => 55 }),
+    seed(lows, flat(120, every: 5).merge(low_at(16 * 60)),
          treatments: lows.to_h { [ it, walk_at(11 * 60) ] })
     seed(walks - lows, flat(120, every: 5), treatments: (walks - lows).to_h { [ it, walk_at(11 * 60) ] })
     # Every quiet day goes low in the same stretch too.
-    seed(quiet, flat(120, every: 5).merge({ 16 * 60 => 55 }))
+    seed(quiet, flat(120, every: 5).merge(low_at(16 * 60)))
 
     assert_nil rule(Insights::Rules::ExerciseAfterglow)
   end
@@ -920,12 +863,12 @@ class Insights::RulesTest < ActiveSupport::TestCase
     walks = days_back(6)
     quiet = days_back(60) - walks
     lows = walks.first(4)
-    seed(lows, flat(120, every: 5).merge({ 16 * 60 => 55 }),
+    seed(lows, flat(120, every: 5).merge(low_at(16 * 60)),
          treatments: lows.to_h { [ it, walk_at(11 * 60) ] })
     seed(walks - lows, flat(120, every: 5), treatments: (walks - lows).to_h { [ it, walk_at(11 * 60) ] })
     # One low in that stretch across fifty-four quiet days: a baseline of 2%,
     # against 67% after a walk, which is a multiple in the thirties.
-    seed(quiet.first(1), flat(120, every: 5).merge({ 16 * 60 => 55 }))
+    seed(quiet.first(1), flat(120, every: 5).merge(low_at(16 * 60)))
     seed(quiet.drop(1), flat(120, every: 5))
 
     assert_equal "In the eight hours after exercise you went low on four of six sessions, " \
@@ -933,9 +876,23 @@ class Insights::RulesTest < ActiveSupport::TestCase
                  rule(Insights::Rules::ExerciseAfterglow, length: 60).title
   end
 
+  test "a quick dip after a session is not a low after it, and neither is one after a preset" do
+    walks = days_back(6)
+    seed(walks, flat(120, every: 5).merge({ 12 * 60 + 30 => 65 }),
+         treatments: walks.to_h { [ it, preset_at(11 * 60) ] })
+    seed(days_back(14) - walks, flat(120, every: 5))
+
+    assert_nil rule(Insights::Rules::ExerciseAfterglow)
+    assert_nil rule(Insights::Rules::PresetsThatEndLow)
+
+    seed(walks, low_at(12 * 60 + 30))
+    assert rule(Insights::Rules::ExerciseAfterglow), "the same hour, lasting a quarter of an hour"
+    assert rule(Insights::Rules::PresetsThatEndLow)
+  end
+
   test "three sessions are not a habit" do
     walks = days_back(3)
-    seed(walks, flat(120, every: 5).merge({ 16 * 60 => 55 }),
+    seed(walks, flat(120, every: 5).merge(low_at(16 * 60)),
          treatments: walks.to_h { [ it, walk_at(11 * 60) ] })
     seed(days_back(14) - walks, flat(120, every: 5))
 
@@ -952,7 +909,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
   test "a preset that keeps ending low is named, with what it sets" do
     uses = days_back(8)
     lows = uses.first(5)
-    seed(lows, flat(120, every: 5).merge({ 13 * 60 => 55 }),
+    seed(lows, flat(120, every: 5).merge(low_at(13 * 60)),
          treatments: lows.to_h { [ it, preset_at(11 * 60) ] })
     seed(uses - lows, flat(120, every: 5),
          treatments: (uses - lows).to_h { [ it, preset_at(11 * 60) ] })
@@ -974,7 +931,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
     uses = days_back(8)
     lows = uses.first(5)
     doses = ->(days) { days.to_h { [ it, preset_at(11 * 60, target: nil, percentage: 60.0) ] } }
-    seed(lows, flat(120, every: 5).merge({ 13 * 60 => 55 }), treatments: doses.call(lows))
+    seed(lows, flat(120, every: 5).merge(low_at(13 * 60)), treatments: doses.call(lows))
     seed(uses - lows, flat(120, every: 5), treatments: doses.call(uses - lows))
     seed(days_back(14) - uses, flat(120, every: 5))
 
@@ -985,7 +942,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
     uses = days_back(8)
     lows = uses.first(5)
     doses = ->(days) { days.to_h { [ it, preset_at(11 * 60, target: nil) ] } }
-    seed(lows, flat(120, every: 5).merge({ 13 * 60 => 55 }), treatments: doses.call(lows))
+    seed(lows, flat(120, every: 5).merge(low_at(13 * 60)), treatments: doses.call(lows))
     seed(uses - lows, flat(120, every: 5), treatments: doses.call(uses - lows))
     seed(days_back(14) - uses, flat(120, every: 5))
 
@@ -998,7 +955,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
   test "a preset that ends low less than half the time is not the preset" do
     uses = days_back(8)
     lows = uses.first(3)
-    seed(lows, flat(120, every: 5).merge({ 13 * 60 => 55 }),
+    seed(lows, flat(120, every: 5).merge(low_at(13 * 60)),
          treatments: lows.to_h { [ it, preset_at(11 * 60) ] })
     seed(uses - lows, flat(120, every: 5),
          treatments: (uses - lows).to_h { [ it, preset_at(11 * 60) ] })
@@ -1010,7 +967,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
   test "a preset set on the way down is a response to a low, not a cause of one" do
     uses = days_back(8)
     # "Low treatment" at 12:50, ten minutes before the low it was set for.
-    seed(uses, flat(120, every: 5).merge({ 13 * 60 => 55 }),
+    seed(uses, flat(120, every: 5).merge(low_at(13 * 60)),
          treatments: uses.to_h { [ it, preset_at(12 * 60 + 50, label: "Low treatment") ] })
     seed(days_back(14) - uses, flat(120, every: 5))
 
@@ -1020,7 +977,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   test "five uses are not enough to judge a preset" do
     uses = days_back(5)
-    seed(uses, flat(120, every: 5).merge({ 13 * 60 => 55 }),
+    seed(uses, flat(120, every: 5).merge(low_at(13 * 60)),
          treatments: uses.to_h { [ it, preset_at(11 * 60) ] })
     seed(days_back(14) - uses, flat(120, every: 5))
 
@@ -1030,7 +987,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
   test "the two preset rules share a group, so only one of them shows" do
     uses = days_back(8)
     lows = uses.first(5)
-    seed(lows, flat(120, every: 5).merge({ 13 * 60 => 55 }),
+    seed(lows, flat(120, every: 5).merge(low_at(13 * 60)),
          treatments: lows.to_h { [ it, preset_at(11 * 60) ] })
     seed(uses - lows, flat(120, every: 5),
          treatments: (uses - lows).to_h { [ it, preset_at(11 * 60) ] })
@@ -1618,10 +1575,10 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert found
     assert_equal "Three of your five lows turned into a high within two hours.", found.title
     assert_equal "The lows that turned into a high were treated with about 30 g; " \
-                 "the two that stayed in range with about 15 g.", found.body
+                 "the two that stayed in range with about 15 g. " \
+                 "You were usually back in range after about 30 minutes.", found.body
     assert_match(/\AThree times in the last 2 weeks/, found.ask)
     assert_equal 44, found.rank
-    assert_equal :rebound, found.group
     assert_equal "Two other lows did not turn into a high.", found.evidence.counterweight
   end
 
@@ -1633,8 +1590,9 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
     found = rule(Insights::Rules::ReboundHighs)
 
-    assert_equal "Two other lows did not turn into a high.", found.body
-    assert_equal found.body, found.evidence.counterweight
+    assert_equal "Two other lows did not turn into a high. " \
+                 "You were usually back in range after about 30 minutes.", found.body
+    assert_equal "Two other lows did not turn into a high.", found.evidence.counterweight
   end
 
   test "the body counts every low that stayed down, not only the treated ones" do
@@ -1649,7 +1607,8 @@ class Insights::RulesTest < ActiveSupport::TestCase
     found = rule(Insights::Rules::ReboundHighs)
 
     assert_equal "The lows that turned into a high were treated with about 30 g; " \
-                 "the three that stayed in range with about 15 g.", found.body
+                 "the three that stayed in range with about 15 g. " \
+                 "You were usually back in range after about 30 minutes.", found.body
     assert_equal "Three other lows did not turn into a high.", found.evidence.counterweight
   end
 
@@ -1662,7 +1621,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
     seed_on_board(days_back(14) - up, { 180 => 0.5 })
 
     assert_equal "On three of them the loop still had 2.2 U or more working when the high came, " \
-                 "against about 0.5 U usually.",
+                 "against about 0.5 U usually. You were usually back in range after about 30 minutes.",
                  rule(Insights::Rules::ReboundHighs).body
   end
 
@@ -1673,12 +1632,11 @@ class Insights::RulesTest < ActiveSupport::TestCase
     seed(down, flat(120).merge(STAYED), treatments: { down.first => treatment(16) })
     seed(days_back(14) - up - down, flat(120))
 
-    assert_equal "Two other lows did not turn into a high.",
-                 rule(Insights::Rules::ReboundHighs).body
+    assert_match(/\ATwo other lows did not turn into a high\./, rule(Insights::Rules::ReboundHighs).body)
   end
 
   test "a high more than two hours after a low is not a rebound" do
-    shape = flat(120).merge({ 120 => 55, 400 => 260 })
+    shape = flat(120).merge({ 120 => 55, 125 => 58, 400 => 260 })
     seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], shape)
     seed(days_back(14) - [ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120))
 
@@ -1686,11 +1644,24 @@ class Insights::RulesTest < ActiveSupport::TestCase
   end
 
   test "two rebounds are not yet a habit" do
-    shape = flat(120).merge({ 120 => 55, 180 => 260 })
+    shape = flat(120).merge(REBOUND)
     seed([ TODAY - 1, TODAY - 2 ], shape)
     seed(days_back(14) - [ TODAY - 1, TODAY - 2 ], flat(120))
 
     assert_nil rule(Insights::Rules::ReboundHighs)
+  end
+
+  test "a dip that is followed by a high is not a low that turned into one" do
+    up = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    seed(up, flat(120, every: 5).merge(low_at(120)).merge({ 180 => 260 }))
+    seed([ TODAY - 5, TODAY - 6 ], flat(120, every: 5).merge({ 120 => 65, 180 => 260 }))
+    seed(days_back(14) - up - [ TODAY - 5, TODAY - 6 ], flat(120, every: 5))
+
+    found = rule(Insights::Rules::ReboundHighs)
+
+    assert_equal "Three of your three lows turned into a high within two hours.", found.title
+    assert_equal "Zero other lows did not turn into a high. " \
+                 "You were usually back in range after about 15 minutes.", found.body
   end
 
   # ---- 8. lows after big boluses ---------------------------------------
@@ -1703,7 +1674,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
   def big_dose_day(low:, carbs: nil, units: 9.0)
     doses = [ { minute: 480, units: units } ]
     doses << { minute: 480, kind: "carbs", carbs: carbs.to_f } if carbs
-    [ low ? flat(120).merge({ 600 => 55 }) : flat(120), doses ]
+    [ low ? flat(120).merge(low_at(600)) : flat(120), doses ]
   end
 
   def seed_big_doses(spec)
@@ -1794,9 +1765,18 @@ class Insights::RulesTest < ActiveSupport::TestCase
                  rule(Insights::Rules::LowsAfterBigBoluses).body
   end
 
+  test "a quick dip after a big dose is not a low after it" do
+    big = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
+    big.each { |date| seed([ date ], flat(120, every: 5).merge({ 600 => 65 }), treatments: { date => [ { minute: 480, units: 9.0 } ] }) }
+    small = days_back(14) - big
+    seed(small, flat(120, every: 5), treatments: small.to_h { [ it, [ { minute: 480, units: 2.0 } ] ] })
+
+    assert_nil rule(Insights::Rules::LowsAfterBigBoluses)
+  end
+
   test "a low long after a big dose is not blamed on it" do
     days_back(14).each do |date|
-      seed([ date ], flat(120).merge({ 1400 => 55 }),
+      seed([ date ], flat(120).merge(low_at(1400)),
            treatments: { date => [ { minute: 60, units: 9.0 } ] })
     end
 
@@ -1885,59 +1865,6 @@ class Insights::RulesTest < ActiveSupport::TestCase
     seed([ TODAY - 2, TODAY - 3, TODAY - 4 ], flat(120))
 
     assert_nil rule(Insights::Rules::BestStretch)
-  end
-
-  # ---- 11. choppy days ------------------------------------------------
-
-  # The rewrite (SPEC §9): the count moves into the title, and the body does the
-  # looking the old one told the person to go and do themselves.
-  SWINGY = (0...1440).step(30).each_with_index.to_h { |minute, i| [ minute, i.even? ? 60 : 300 ] }
-
-  def carbs_of(grams) = [ { minute: 12 * 60, kind: "carbs", carbs: grams.to_f } ]
-
-  # Five of the fortnight, not three: the threshold is the top quarter of the
-  # days anything was logged on, so it only rises above the ordinary days when
-  # the choppy ones are more than a quarter of them.
-  test "days that swing are counted in the title, and the body names what they were fed" do
-    swingy = days_back(5)
-    steady = days_back(14) - swingy
-    seed(steady, flat(120), treatments: steady.to_h { [ it, carbs_of(60) ] })
-    seed(swingy, SWINGY, treatments: swingy.to_h { [ it, carbs_of(140) ] })
-
-    found = rule(Insights::Rules::ChoppyDays)
-
-    assert found
-    assert_equal "Five days swung more than 40% around their average.", found.title
-    assert_equal "Five of them were days you logged 140 g or more.", found.body
-    assert_match(/\AFive of my days in the last 2 weeks/, found.ask)
-    assert_equal 25, found.rank
-    assert_equal "Nine days were steady.", found.evidence.counterweight
-  end
-
-  test "days that swung on ordinary carbs leave the denominator" do
-    swingy = days_back(5)
-    steady = days_back(14) - swingy
-    seed(steady, flat(120), treatments: steady.to_h { [ it, carbs_of(140) ] })
-    seed(swingy, SWINGY, treatments: swingy.to_h { [ it, carbs_of(60) ] })
-
-    found = rule(Insights::Rules::ChoppyDays)
-
-    assert_equal "Nine days were steady.", found.body
-    assert_equal found.body, found.evidence.counterweight
-  end
-
-  test "a person who logs nothing gets the denominator, not a guess" do
-    swingy = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
-    seed(days_back(14) - swingy, flat(120))
-    seed(swingy, SWINGY)
-
-    assert_equal "Eleven days were steady.", rule(Insights::Rules::ChoppyDays).body
-  end
-
-  test "steady days say nothing about swings" do
-    seed(days_back(14), flat(120))
-
-    assert_nil rule(Insights::Rules::ChoppyDays)
   end
 
   # ---- 12. sensor gaps ------------------------------------------------

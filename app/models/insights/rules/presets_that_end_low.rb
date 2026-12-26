@@ -56,7 +56,7 @@ module Insights
         length = use[:duration_min].to_i.positive? ? use[:duration_min].minutes : OPEN_ENDED
         from = use[:at] + Thresholds::PRESET_LEAD_MINUTES.minutes
         deadline = use[:at] + length + AFTER
-        context.low_episode_between(from, deadline)
+        context.lasting_low_between(from, deadline)
       end
 
       def winner

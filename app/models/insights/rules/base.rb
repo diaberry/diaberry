@@ -143,7 +143,7 @@ module Insights
       def explains_lows?(episodes)
         days = context.lasting_low_days
         return false if days.length < LowDays::THRESHOLD
-        explained = episodes.select(&:lasting?).map(&:day).uniq.length
+        explained = episodes.map(&:day).uniq.length
         explained >= days.length * Thresholds::LOWS_EXPLAINED
       end
 

@@ -32,8 +32,8 @@ class ZonesCharacterizationTest < ActiveSupport::TestCase
       charts_ordinary: "0b4dcad35459f1fa",
       charts_clock_change: "f3807facf4b25c62",
       slots: "533986106e3d2929",
-      candidates: "4655bb63cb7fb511",
-      patterns: "f79c0089c92b1629",
+      candidates: "e0c0510c3872756e",
+      patterns: "66a9d5b4326ffa17",
       report: "a7261de13a55ad83"
     },
     [ "Europe/Oslo", :fall ] => {
@@ -71,8 +71,8 @@ class ZonesCharacterizationTest < ActiveSupport::TestCase
       charts_ordinary: "392c2cd41fb9855f",
       charts_clock_change: "2e9e6b890d6518a7",
       slots: "34325ea8cc6ad01c",
-      candidates: "a97891b8dfc92cac",
-      patterns: "f06d4243163e6abc",
+      candidates: "5fafe997893a069d",
+      patterns: "5aadcbda2e6e0517",
       report: "67c96c27af5fc77e"
     }
   }.freeze

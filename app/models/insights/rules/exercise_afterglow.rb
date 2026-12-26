@@ -61,7 +61,7 @@ module Insights
         end
       end
 
-      def low_after(at) = context.low_episode_between(at + 1, at + AFTER)
+      def low_after(at) = context.lasting_low_between(at + 1, at + AFTER)
 
       def hits = @hits ||= sessions.select { low_after(it[:at]) }
 

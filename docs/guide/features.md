@@ -26,15 +26,15 @@ and three numbers. Under it are up to three things that stand out: one about
 your lows, one about your highs, and one that is useful or good news. Anything
 else it found waits behind *See more*. The one about your lows says what came
 before them when it can (exercise, a preset, a big bolus, a lower evening) and
-when they were if it cannot. It leaves out quick dips: under fifteen minutes and
-never under 3.0 mmol/L (54 mg/dL). Every one of them opens: the days it was
-counted from, each with that day's trace and the moment that mattered marked on
-it, and a grey line saying how many days it *doesn't* describe. Nothing is a
-score and nothing grades you. A rule says the moment, the count, and the one
-thing in front of it that you could change. When it cannot find such a thing it
-says how often the pattern did not happen instead of inventing a cause. Ignore
-one and only that goes quiet: ignore your mornings and it can still tell you
-about your afternoons, from the next day.
+when they were if it cannot. No pattern about lows counts a quick dip: under
+fifteen minutes and never under 3.0 mmol/L (54 mg/dL). Every one of them opens:
+the days it was counted from, each with that day's trace and the moment that
+mattered marked on it, and a grey line saying how many days it *doesn't*
+describe. Nothing is a score and nothing grades you. A rule says the moment, the
+count, and the one thing in front of it that you could change. When it cannot
+find such a thing it says how often the pattern did not happen instead of
+inventing a cause. Ignore one and only that goes quiet: ignore your mornings and
+it can still tell you about your afternoons, from the next day.
 
 ## Experiments
 

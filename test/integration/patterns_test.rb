@@ -974,9 +974,11 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   # ---- See more (SPEC §8.4.2) ------------------------------------------
 
-  # Lows, two high parts, choppy days: more than three things to say.
+  # Lows, big boluses, highs, a climb and four good days: more than three
+  # things to say.
   def seed_plenty
     seed(days_back(14), flat(120).merge((6 * 60...17 * 60).step(30).to_h { [ it, 300 ] }))
+    seed(days_back(14).last(4), flat(120))
     lows = days_back(6)
     seed(lows, flat(120).merge((6 * 60...17 * 60).step(30).to_h { [ it, 300 ] }).merge({ 150 => 50 }),
          treatments: lows.to_h { [ it, [ { minute: 60, units: 9.0 } ] ] })

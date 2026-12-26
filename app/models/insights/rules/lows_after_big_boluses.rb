@@ -50,7 +50,7 @@ module Insights
 
       def stayed_up = @stayed_up ||= large_doses.length - ended_low.length
 
-      def following_low(dose) = context.low_episode_between(dose[:at] + 1, dose[:at] + WITHIN)
+      def following_low(dose) = context.lasting_low_between(dose[:at] + 1, dose[:at] + WITHIN)
 
       # Large is relative to this person's own doses, so a unit and a half of
       # correction is not measured against somebody else's dinner — and
