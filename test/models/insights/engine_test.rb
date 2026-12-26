@@ -81,13 +81,21 @@ class Insights::EngineTest < ActiveSupport::TestCase
     assert_equal "time_of_day_highs", top.(window: "mornings", explains: true)
   end
 
-  test "a row that can say why goes ahead of the count of long highs, and one that cannot does not" do
+  test "any other highs row goes ahead of the count of long highs, one that can say why first" do
     long = candidate("long_highs", 90, lane: :highs)
-    nights = ->(explains) { candidate("late_bolus_high_nights", 60, lane: :highs, window: "nights", explains: explains) }
+    rebound = candidate("rebound_highs", 50, lane: :highs)
+    nights = candidate("late_bolus_high_nights", 40, lane: :highs, window: "nights", explains: true)
 
-    assert_equal "late_bolus_high_nights", engine_over(long, nights.(true)).shown.sole.rule
-    assert_equal "long_highs", engine_over(long, nights.(false)).shown.sole.rule
-    assert_equal "long_highs", engine_over(long, mornings).shown.sole.rule
+    engine = engine_over(long, mornings)
+    assert_equal "time_of_day_highs", engine.shown.sole.rule
+    assert_equal "long_highs", engine.rest.sole.rule
+    assert_equal "rebound_highs", engine_over(long, rebound).shown.sole.rule
+    assert_equal "late_bolus_high_nights", engine_over(long, mornings, nights).shown.sole.rule
+  end
+
+  test "long highs has the highs spot when nothing else was found about highs" do
+    assert_equal %w[low_days long_highs],
+                 engine_over(lows, candidate("long_highs", 90, lane: :highs)).shown.map(&:rule)
   end
 
   test "a climb that began at breakfast stays behind mornings that ran high, even with the higher rank" do

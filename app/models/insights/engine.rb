@@ -100,14 +100,18 @@ module Insights
     # climb goes first only when it was under way before breakfast, and not in
     # front of a row that can say when the meals were bolused.
     #
-    # High nights are long highs too, so the count of those would nearly always
-    # come first: any row that can say why goes ahead of it.
+    # Long highs only counts, and its rank grows with the count, so it would
+    # nearly always come first: any other row goes ahead of it, one that can say
+    # why before the rest. It has the spot when it is the only one.
     def highs_spot(rows = deduplicated)
       highs = rows.select { it.lane == :highs }
-      top = highs.first
-      top = highs.find(&:explains) || top if top&.rule == LONG_HIGHS
-      highs.select { it.window == top.window }
-           .min_by { [ it.explains ? 0 : 1, it.rule == PART_OF_DAY ? 0 : 1 ] }
+      others = highs.reject { it.rule == LONG_HIGHS }
+      return highs.first if others.empty?
+
+      top = others.first
+      top = others.find(&:explains) || top if highs.first.rule == LONG_HIGHS
+      others.select { it.window == top.window }
+            .min_by { [ it.explains ? 0 : 1, it.rule == PART_OF_DAY ? 0 : 1 ] }
     end
 
     # Mornings that run high and a breakfast that rises more than dinner are one

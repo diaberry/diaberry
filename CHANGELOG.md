@@ -5,7 +5,7 @@ Updates install themselves, so a version number never means "you have something 
 ## Unreleased
 
 ### Added
-- **A new pattern: highs that won't come down.** When you stay above 10.0 mmol/L (180 mg/dL) for over four hours, three times or more in a period, Patterns says how often: "Five times this month you stayed above 10.0 for over four hours". Open it to see when each one started and ended and how high it went. It needs nothing logged. If your own high limit is above 10.0, it uses yours.
+- **A new pattern: highs that won't come down.** When you stay above 10.0 mmol/L (180 mg/dL) for over four hours, three times or more in a period, Patterns says how often: "Five times this month you stayed above 10.0 for over four hours". Open it to see when each one started and ended and how high it went. It needs nothing logged. If your own high limit is above 10.0, it uses yours. When Patterns also knows something else about your highs, like which part of the day they come in, that goes first and this one waits behind "See more".
 - **A new pattern: high nights after a late bolus.** "On seven of nine high nights, your last big bolus (over 3 U) was after 8 pm." It counts only boluses you gave yourself, not your loop's, and leaves out small corrections and any bolus you took when you were already high. It stays quiet when your other nights look the same. If your loop does all the bolusing, you will not see it.
 
 ### Changed
