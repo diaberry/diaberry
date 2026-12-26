@@ -48,6 +48,11 @@ class Insights::RulesTest < ActiveSupport::TestCase
     end
   end
 
+  # A low that lasts: three readings, a quarter of an hour, deepest first.
+  def low_at(*minutes, value: 55)
+    minutes.flat_map { |minute| [ minute, minute + 5, minute + 10 ] }.to_h { [ it, value ] }
+  end
+
   def flat(value, every: 30)
     (0...1440).step(every).to_h { [ it, value ] }
   end
@@ -152,9 +157,32 @@ class Insights::RulesTest < ActiveSupport::TestCase
     # The afternoon's peak is its first reading at eleven; the loop was still
     # carrying insulin then.
     seed_on_board(high, { 11 * 60 => 1.6 })
+    seed_on_board(calm, { 11 * 60 => 0.4 })
 
     assert_equal "At the peak the loop still had 1.6 U or more of insulin on its way on " \
-                 "eight of those afternoons.", rule(Insights::Rules::TimeOfDayHighs).body
+                 "eight of those afternoons, against about 0.4 U usually.",
+                 rule(Insights::Rules::TimeOfDayHighs).body
+  end
+
+  # Nearly every afternoon peak has a unit on board, good days included.
+  test "insulin on its way that is there on ordinary days too is not worth saying" do
+    high = days_back(8)
+    calm = days_back(14) - high
+    seed(high, flat(120).merge(HIGH_AFTERNOON))
+    seed(calm, flat(120))
+    seed_on_board(high, { 11 * 60 => 3.0 })
+    seed_on_board(calm, { 11 * 60 => 2.8 })
+
+    assert_equal "Six afternoons in this period stayed in range.",
+                 rule(Insights::Rules::TimeOfDayHighs).body
+  end
+
+  test "with no other days to compare against, nothing is said about the insulin" do
+    seed(days_back(14), flat(120).merge(HIGH_AFTERNOON))
+    seed_on_board(days_back(14), { 11 * 60 => 3.0 })
+
+    assert_equal "Zero afternoons in this period stayed in range.",
+                 rule(Insights::Rules::TimeOfDayHighs).body
   end
 
   test "a window above range on no day of its own has nothing to open" do
@@ -182,7 +210,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
     seed(days_back(14), flat(120, every: 5))
     # Not consecutive, so the evening before each low is a day of its own.
     lows = [ TODAY - 1, TODAY - 3, TODAY - 5 ]
-    seed(lows, flat(120, every: 5).merge({ 90 => 55 }))
+    seed(lows, flat(120, every: 5).merge(low_at(90)))
     # A correction at half past eleven the night before, two hours before the
     # low: the look-back crosses midnight and has to find it there.
     doses = lows.to_h { [ it - 1, [ { minute: 1410, units: 1.2 } ] ] }
@@ -201,7 +229,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   test "with nothing before them the body is the counterweight" do
     seed(days_back(14), flat(120, every: 5))
-    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120, every: 5).merge({ 180 => 55 }))
+    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120, every: 5).merge(low_at(180)))
 
     found = rule(Insights::Rules::LowDays)
 
@@ -214,7 +242,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
     seed(days_back(14), flat(120, every: 5))
     lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
     doses = lows.to_h { [ it, [ { minute: 60, units: 6.0, carbs: 50.0 } ] ] }
-    seed(lows, flat(120, every: 5).merge({ 180 => 55 }), treatments: doses)
+    seed(lows, flat(120, every: 5).merge(low_at(180)), treatments: doses)
 
     assert_equal "Three of them followed a meal bolus after 1 am.",
                  rule(Insights::Rules::LowDays).body
@@ -222,9 +250,9 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   test "lows spread through the day lose the hours from the title" do
     seed(days_back(14), flat(120, every: 5))
-    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 180 => 55 }))
-    seed([ TODAY - 2 ], flat(120, every: 5).merge({ 500 => 55 }))
-    seed([ TODAY - 3 ], flat(120, every: 5).merge({ 900 => 55 }))
+    seed([ TODAY - 1 ], flat(120, every: 5).merge(low_at(180)))
+    seed([ TODAY - 2 ], flat(120, every: 5).merge(low_at(500)))
+    seed([ TODAY - 3 ], flat(120, every: 5).merge(low_at(900)))
 
     assert_equal "Three days this fortnight you went under 3.9.",
                  rule(Insights::Rules::LowDays).title
@@ -236,8 +264,8 @@ class Insights::RulesTest < ActiveSupport::TestCase
   # two (and a 2-2 split, where the earlier part used to win the tie) names none.
   test "two low days in two parts name no hours, in the title, the question or the experiment" do
     seed(days_back(14), flat(120, every: 5))
-    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 11 * 60 + 49 => 55 }))
-    seed([ TODAY - 2 ], flat(120, every: 5).merge({ 23 * 60 + 14 => 55 }))
+    seed([ TODAY - 1 ], flat(120, every: 5).merge(low_at(11 * 60 + 45)))
+    seed([ TODAY - 2 ], flat(120, every: 5).merge(low_at(23 * 60 + 15)))
 
     found = rule(Insights::Rules::LowDays)
 
@@ -250,8 +278,8 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   test "a tie between two parts names neither" do
     seed(days_back(14), flat(120, every: 5))
-    seed([ TODAY - 1, TODAY - 2 ], flat(120, every: 5).merge({ 180 => 55 }))
-    seed([ TODAY - 3, TODAY - 4 ], flat(120, every: 5).merge({ 20 * 60 => 55 }))
+    seed([ TODAY - 1, TODAY - 2 ], flat(120, every: 5).merge(low_at(180)))
+    seed([ TODAY - 3, TODAY - 4 ], flat(120, every: 5).merge(low_at(20 * 60)))
 
     found = rule(Insights::Rules::LowDays)
 
@@ -264,8 +292,8 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   test "more than half of the low days in one part is enough to name it" do
     seed(days_back(14), flat(120, every: 5))
-    seed([ TODAY - 1, TODAY - 2 ], flat(120, every: 5).merge({ 180 => 55 }))
-    seed([ TODAY - 3 ], flat(120, every: 5).merge({ 900 => 55 }))
+    seed([ TODAY - 1, TODAY - 2 ], flat(120, every: 5).merge(low_at(180)))
+    seed([ TODAY - 3 ], flat(120, every: 5).merge(low_at(900)))
 
     found = rule(Insights::Rules::LowDays)
 
@@ -279,13 +307,13 @@ class Insights::RulesTest < ActiveSupport::TestCase
   # low day (SPEC §9).
   test "lows in two parts say how many of the low days were in the part, not all of them" do
     seed(days_back(14), flat(120, every: 5))
-    evening = flat(120, every: 5).merge({ 19 * 60 => 55 })
+    evening = flat(120, every: 5).merge(low_at(19 * 60))
     # One evening low of three readings and a deeper, single reading at night:
     # the day is filed under the evening (more readings) and its row shows the
     # night (the deepest).
     mixed = flat(120, every: 5).merge({ 3 * 60 => 45, 19 * 60 => 55, 19 * 60 + 5 => 55,
                                         19 * 60 + 10 => 55 })
-    night = flat(120, every: 5).merge({ 3 * 60 => 55 })
+    night = flat(120, every: 5).merge(low_at(3 * 60))
     seed([ TODAY - 1, TODAY - 2 ], evening)
     seed([ TODAY - 3 ], mixed)
     seed([ TODAY - 4, TODAY - 5 ], night)
@@ -301,7 +329,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   test "every low day in one part keeps the count of low days" do
     seed(days_back(14), flat(120, every: 5))
-    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120, every: 5).merge({ 19 * 60 => 55 }))
+    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120, every: 5).merge(low_at(19 * 60)))
 
     found = rule(Insights::Rules::LowDays)
 
@@ -312,8 +340,8 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   test "hours that straddle noon keep both meridiems" do
     seed(days_back(14), flat(120, every: 5))
-    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 11 * 60 + 30 => 55 }))
-    seed([ TODAY - 2 ], flat(120, every: 5).merge({ 12 * 60 + 30 => 55 }))
+    seed([ TODAY - 1 ], flat(120, every: 5).merge(low_at(11 * 60 + 30)))
+    seed([ TODAY - 2 ], flat(120, every: 5).merge(low_at(12 * 60 + 30)))
 
     assert_equal "Two days this fortnight you went under 3.9 between 11 am and 1 pm.",
                  rule(Insights::Rules::LowDays).title
@@ -324,17 +352,18 @@ class Insights::RulesTest < ActiveSupport::TestCase
   test "with nothing logged the body says what the loop still had working" do
     seed(days_back(14), flat(120, every: 5))
     lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
-    seed(lows, flat(120, every: 5).merge({ 180 => 55 }))
+    seed(lows, flat(120, every: 5).merge(low_at(180)))
     seed_on_board(lows, { 175 => 2.4 })
+    seed_on_board(days_back(14) - lows, { 180 => 0.6 })
 
     assert_equal "On three of them the loop still had 2.4 U or more of insulin working " \
-                 "when the low began.", rule(Insights::Rules::LowDays).body
+                 "when the low began, against about 0.6 U usually.", rule(Insights::Rules::LowDays).body
   end
 
   test "a sample too far from the low cannot speak for it" do
     seed(days_back(14), flat(120, every: 5))
     lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
-    seed(lows, flat(120, every: 5).merge({ 180 => 55 }))
+    seed(lows, flat(120, every: 5).merge(low_at(180)))
     # Twenty minutes away: past the quarter of an hour a sample is allowed to
     # speak for.
     seed_on_board(lows, { 160 => 2.4 })
@@ -347,7 +376,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
     seed(days_back(14), flat(120, every: 5))
     lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
     doses = lows.to_h { [ it, [ { minute: 60, units: 6.0 } ] ] }
-    seed(lows, flat(120, every: 5).merge({ 180 => 55 }), treatments: doses)
+    seed(lows, flat(120, every: 5).merge(low_at(180)), treatments: doses)
 
     assert_equal "Three of them followed a bolus after 1 am.", rule(Insights::Rules::LowDays).body
 
@@ -360,7 +389,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
   test "at night a basal the loop had already cut comes before the bolus" do
     seed(days_back(14), flat(120, every: 5))
     lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
-    seed(lows, flat(120, every: 5).merge({ 180 => 55 }), treatments: lows.to_h {
+    seed(lows, flat(120, every: 5).merge(low_at(180)), treatments: lows.to_h {
       [ it, [ { minute: 60, units: 1.2 }, { kind: "temp_basal", minute: 65, rate: 0.0, duration_min: 90 } ] ]
     })
 
@@ -376,7 +405,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
   test "by day the bolus still comes before the loop's own numbers" do
     seed(days_back(14), flat(120, every: 5))
     lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
-    seed(lows, flat(120, every: 5).merge({ 840 => 55 }), treatments: lows.to_h {
+    seed(lows, flat(120, every: 5).merge(low_at(840)), treatments: lows.to_h {
       [ it, [ { minute: 720, units: 1.2 }, { kind: "temp_basal", minute: 725, rate: 0.0, duration_min: 90 } ] ]
     })
 
@@ -390,9 +419,9 @@ class Insights::RulesTest < ActiveSupport::TestCase
     seed(days_back(14), flat(120, every: 5))
     dose = [ { minute: 60, units: 1.2 }, { minute: 840, units: 1.2 } ]
     nights = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
-    seed(nights, flat(120, every: 5).merge({ 180 => 55 }), treatments: nights.to_h { [ it, dose ] })
+    seed(nights, flat(120, every: 5).merge(low_at(180)), treatments: nights.to_h { [ it, dose ] })
     others = [ TODAY - 5, TODAY - 6 ]
-    seed(others, flat(120, every: 5).merge({ 900 => 55 }), treatments: others.to_h { [ it, dose ] })
+    seed(others, flat(120, every: 5).merge(low_at(900)), treatments: others.to_h { [ it, dose ] })
 
     found = rule(Insights::Rules::LowDays)
 
@@ -403,8 +432,8 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   test "lows spread through the day are a subject of their own" do
     seed(days_back(14), flat(120, every: 5))
-    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 180 => 55 }))
-    seed([ TODAY - 2 ], flat(120, every: 5).merge({ 900 => 55 }))
+    seed([ TODAY - 1 ], flat(120, every: 5).merge(low_at(180)))
+    seed([ TODAY - 2 ], flat(120, every: 5).merge(low_at(900)))
 
     assert_equal "spread", rule(Insights::Rules::LowDays).subject
   end
@@ -413,7 +442,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
     seed(days_back(14), flat(120, every: 5))
     lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
     cut = [ { kind: "temp_basal", minute: 60, rate: 0.0, duration_min: 90 } ]
-    seed(lows, flat(120, every: 5).merge({ 180 => 55 }),
+    seed(lows, flat(120, every: 5).merge(low_at(180)),
          treatments: lows.to_h { [ it, cut ] })
     # The loop was reporting, and reporting almost nothing on board.
     seed_on_board(lows, { 175 => 0.1 })
@@ -427,7 +456,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
     seed(days_back(14), flat(120, every: 5))
     lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
     doses = lows.to_h { [ it, [ { minute: 60, units: 1.2 } ] ] }
-    seed(lows, flat(120, every: 5).merge({ 180 => 55 }), treatments: doses)
+    seed(lows, flat(120, every: 5).merge(low_at(180)), treatments: doses)
     seed_on_board(lows, { 175 => 2.4 })
 
     assert_equal "Three of them followed a correction bolus after 1 am.",
@@ -441,7 +470,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
     # Two separate episodes a night — an hour apart, well past the half hour
     # that would join them — each with a dose in front of it.
     doses = lows.to_h { [ it, [ { minute: 60, units: 1.2 }, { minute: 240, units: 1.2 } ] ] }
-    seed(lows, flat(120, every: 5).merge({ 180 => 55, 300 => 55 }), treatments: doses)
+    seed(lows, flat(120, every: 5).merge(low_at(180, 300)), treatments: doses)
 
     found = rule(Insights::Rules::LowDays)
 
@@ -453,16 +482,17 @@ class Insights::RulesTest < ActiveSupport::TestCase
   test "two lows on one night are one night for the loop's numbers too" do
     seed(days_back(14), flat(120, every: 5))
     lows = [ TODAY - 1, TODAY - 2, TODAY - 3 ]
-    seed(lows, flat(120, every: 5).merge({ 180 => 55, 300 => 55 }))
+    seed(lows, flat(120, every: 5).merge(low_at(180, 300)))
     seed_on_board(lows, { 175 => 2.4, 295 => 2.4 })
+    seed_on_board(days_back(14) - lows, { 180 => 0.6, 300 => 0.6 })
 
     assert_equal "On three of them the loop still had 2.4 U or more of insulin working " \
-                 "when the low began.", rule(Insights::Rules::LowDays).body
+                 "when the low began, against about 0.6 U usually.", rule(Insights::Rules::LowDays).body
   end
 
   test "a person with no loop gets the denominator, not a claim" do
     seed(days_back(14), flat(120, every: 5))
-    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120, every: 5).merge({ 180 => 55 }))
+    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120, every: 5).merge(low_at(180)))
 
     assert_equal "Eleven nights had nothing under 3.9 mmol/L.",
                  rule(Insights::Rules::LowDays).body
@@ -470,7 +500,48 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
   test "a low on a single day is not yet a pattern" do
     seed(days_back(14), flat(120))
-    seed([ TODAY - 1 ], flat(120).merge({ 120 => 55 }))
+    seed([ TODAY - 1 ], flat(120).merge(low_at(120)))
+
+    assert_nil rule(Insights::Rules::LowDays)
+  end
+
+  # ---- 2c. a dip is not a low day (SPEC §9 rule 2) ----------------------
+
+  test "one reading under the line is not a low day, and the row says it left it out" do
+    seed(days_back(14), flat(120, every: 5))
+    seed([ TODAY - 1, TODAY - 2, TODAY - 3 ], flat(120, every: 5).merge(low_at(180)))
+    seed([ TODAY - 5, TODAY - 6 ], flat(120, every: 5).merge({ 900 => 65 }))
+
+    found = rule(Insights::Rules::LowDays)
+
+    assert_equal "Three nights this fortnight you went under 3.9 between 3 and 4 am.", found.title
+    assert_equal "Nine nights had nothing under 3.9 mmol/L. Lows shorter than 15 minutes are left out, " \
+                 "unless they went under 3.0.", found.body
+    assert_equal 3, found.evidence.rows.length
+    assert_equal "Lows of 15 minutes or more, or under 3.0 mmol/L", found.evidence.lead
+  end
+
+  test "dips alone are no pattern" do
+    seed(days_back(14), flat(120, every: 5))
+    seed(days_back(6), flat(120, every: 5).merge({ 180 => 65, 185 => 65 }))
+
+    assert_nil rule(Insights::Rules::LowDays)
+  end
+
+  test "under 3.0 counts however short it was, and is said first" do
+    seed(days_back(14), flat(120, every: 5))
+    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 180 => 50 }))
+    seed([ TODAY - 2, TODAY - 3 ], flat(120, every: 5).merge(low_at(180)))
+
+    found = rule(Insights::Rules::LowDays)
+
+    assert_equal "Three nights this fortnight you went under 3.9 between 3 and 4 am.", found.title
+    assert_equal "On one of them you went under 3.0 mmol/L.", found.body
+  end
+
+  test "a sensor that went quiet after one low reading is not a long low" do
+    shape = flat(120, every: 5).except(*(185..300).step(5).to_a).merge({ 180 => 65 })
+    seed(days_back(14), shape)
 
     assert_nil rule(Insights::Rules::LowDays)
   end
@@ -657,9 +728,12 @@ class Insights::RulesTest < ActiveSupport::TestCase
     found = rule(Insights::Rules::DosingBeforeMeal, length: 8)
 
     assert found
-    assert_equal "Lunches you bolused ten minutes before the carbs you logged peaked 4.5 mmol/L " \
-                 "lower than the ones logged together or later, four against four.", found.title
-    assert_match(/\AThe four logged together or later peaked at about \S+ mmol\/L\.\z/, found.body)
+    assert_equal "Lunches you bolused ten minutes before the carbs you logged rose 4.5 mmol/L " \
+                 "less than the ones logged together or later, four meals against four.", found.title
+    assert_match(/\AThe four logged together or later rose about \S+ mmol\/L\.\z/, found.body)
+    # The title's number is the one the rows add up to.
+    rises = found.evidence.rows.map { it.meta[/up (\S+) mmol/, 1].to_f }
+    assert_in_delta 4.5, rises.last(4).sum / 4 - rises.first(4).sum / 4, 0.11
     assert_match(/Is pre-bolusing something to do more of\?/, found.ask)
     assert_equal "Lunches in this period", found.evidence.lead
     assert_equal 8, found.evidence.rows.length
@@ -752,6 +826,15 @@ class Insights::RulesTest < ActiveSupport::TestCase
     # insulin has an obvious cause and this rule is not it.
     seed(days_back(30) - days_back(10), flat(120, every: 5).merge(
       (0...(6 * 60)).step(5).to_h { [ it, 300 ] }))
+    seed_profile(TODAY - 40, 0.5)
+    seed_profile(TODAY - 19, 1.0)
+
+    assert_nil rule(Insights::Rules::OvernightInsulinTrend, length: 30)
+  end
+
+  test "more insulin under nights that went up is not the same numbers" do
+    seed(days_back(30), flat(120, every: 5))
+    seed(days_back(10), flat(120, every: 5).merge((0...(6 * 60)).step(5).to_h { [ it, 160 ] }))
     seed_profile(TODAY - 40, 0.5)
     seed_profile(TODAY - 19, 1.0)
 
@@ -960,6 +1043,93 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_equal [ :presets ], both.map(&:group).uniq
     shown = Insights::Engine.new(context_for).then { it.shown + it.rest }
     assert_equal 1, shown.count { it.group == :presets }
+  end
+
+  # ---- 22. bedtime and night lows (SPEC §9) -----------------------------
+
+  # An evening at `value`, and the next morning's low if there is one. Days are
+  # seeded whole, so the shape carries both ends.
+  def seed_evenings(values, lows)
+    values.each do |date, value|
+      shape = flat(130, every: 5).merge((22 * 60 + 30...24 * 60).step(5).to_h { [ it, value ] })
+      shape.merge!(low_at(180)) if lows.include?(date - 1)
+      seed([ date ], shape)
+    end
+  end
+
+  test "evenings that started lower and ended low are counted against the higher ones" do
+    days = days_back(15)
+    lower = days.drop(1).first(7)
+    seed_evenings(days.to_h { [ it, lower.include?(it) ? 100 : 170 ] }, lower.first(4))
+
+    found = rule(Insights::Rules::BedtimeAndNightLows, length: 15)
+
+    assert found
+    assert_equal "When you were under 7.5 mmol/L around 11 pm, you went low that night four times out of seven, " \
+                 "and never when you were higher.", found.title
+    assert_equal "Three other nights that started under 7.5 mmol/L had no low.", found.body
+    assert_equal "nights", found.window
+    assert found.explains
+    assert_equal 7, found.evidence.rows.length
+    assert_equal "5.5 at 11:00 pm, low at 3:00 am.", found.evidence.rows.first.note
+    assert_equal "5.5 at 11:00 pm, no low after it.", found.evidence.rows.last.note
+  end
+
+  test "night lows that come whatever the evening was say nothing about bedtime" do
+    days = days_back(15)
+    lower = days.drop(1).first(7)
+    higher = days.drop(8)
+    seed_evenings(days.to_h { [ it, lower.include?(it) ? 100 : 170 ] }, lower.first(4) + higher.first(4))
+
+    assert_nil rule(Insights::Rules::BedtimeAndNightLows, length: 15)
+  end
+
+  test "a week holds too few evenings on either side" do
+    days = days_back(8)
+    lower = days.drop(1).first(4)
+    seed_evenings(days.to_h { [ it, lower.include?(it) ? 100 : 170 ] }, lower)
+
+    assert_nil rule(Insights::Rules::BedtimeAndNightLows, length: 8)
+  end
+
+  test "an evening that was already low is not a forecast" do
+    days = days_back(15)
+    lower = days.drop(1).first(7)
+    seed_evenings(days.to_h { [ it, lower.include?(it) ? 60 : 170 ] }, lower.first(4))
+
+    assert_nil rule(Insights::Rules::BedtimeAndNightLows, length: 15)
+  end
+
+  test "a period with nothing in it has no evenings" do
+    assert_nil rule(Insights::Rules::BedtimeAndNightLows)
+  end
+
+  # ---- a cause goes before a count (SPEC §9) ----------------------------
+
+  def seed_walks_and_lows(other_lows:)
+    walks = days_back(6)
+    lows = walks.first(4)
+    seed(lows, flat(120, every: 5).merge(low_at(16 * 60)), treatments: lows.to_h { [ it, walk_at(11 * 60) ] })
+    seed(walks - lows, flat(120, every: 5), treatments: (walks - lows).to_h { [ it, walk_at(11 * 60) ] })
+    quiet = days_back(20) - walks
+    seed(quiet.first(other_lows), flat(120, every: 5).merge(low_at(180)))
+    seed(quiet.drop(other_lows), flat(120, every: 5))
+  end
+
+  test "exercise before most of the low days takes the lows spot, and low days waits in the rest" do
+    seed_walks_and_lows(other_lows: 3)
+    engine = Insights::Engine.new(context_for(length: 20))
+
+    assert_equal "exercise_afterglow", engine.shown.first.rule
+    assert_includes engine.rest.map(&:rule), "low_days"
+  end
+
+  test "exercise before fewer than half of them leaves low days first" do
+    seed_walks_and_lows(other_lows: 6)
+    engine = Insights::Engine.new(context_for(length: 20))
+
+    assert_equal "low_days", engine.shown.first.rule
+    assert_includes engine.rest.map(&:rule), "exercise_afterglow"
   end
 
   # ---- 20. site age outcome (wave 1, SPEC §9) ---------------------------
@@ -1339,15 +1509,19 @@ class Insights::RulesTest < ActiveSupport::TestCase
   # whether anything was eaten or given in front of the climb.
   DAWN = { 4 * 60 => 110, 8 * 60 => 200 }.freeze
 
+  # Somebody who counts carbs and had lunch: the diary was being kept that day.
+  def lunches(days) = days.to_h { [ it, [ { minute: 12 * 60 + 30, kind: "carbs", carbs: 50.0 } ] ] }
+
   test "a morning climb carries its two numbers, and the body says nothing led to it" do
-    seed(days_back(14), flat(110).merge(DAWN))
+    Current.user.update!(count_carbs: true)
+    seed(days_back(14), flat(110).merge(DAWN), treatments: lunches(days_back(14)))
 
     found = rule(Insights::Rules::DawnClimb)
 
     assert found
     assert_equal "Your glucose climbs from 6.1 at 4 am to 11.1 by 8 am, most mornings.",
                  found.title
-    assert_equal "On 14 of those 14 mornings there was nothing eaten and no insulin given.",
+    assert_equal "On 14 of those 14 mornings there were no carbs and no bolus logged.",
                  found.body
     assert_match(/dawn phenomenon/, found.ask)
     assert_equal "mornings", found.window
@@ -1361,7 +1535,8 @@ class Insights::RulesTest < ActiveSupport::TestCase
     climbing = days_back(5)
     flat_ones = days_back(11) - climbing
     unmeasured = days_back(17) - days_back(11)
-    seed(climbing, flat(110).merge({ 4 * 60 => 110, 8 * 60 => 300 }))
+    Current.user.update!(count_carbs: true)
+    seed(climbing, flat(110).merge({ 4 * 60 => 110, 8 * 60 => 300 }), treatments: lunches(climbing))
     seed(flat_ones, flat(110).merge({ 4 * 60 => 110, 8 * 60 => 140 }))
     seed(unmeasured, flat(110).except(210, 240, 270).merge({ 8 * 60 => 400 }))
 
@@ -1370,9 +1545,30 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert found
     assert_equal "Your glucose climbs from 6.1 at 4 am to 16.6 by 8 am, on five of eleven mornings.",
                  found.title
-    assert_equal "On five of those five mornings there was nothing eaten and no insulin given.",
+    assert_equal "On five of those five mornings there were no carbs and no bolus logged.",
                  found.body
     assert_equal "Six mornings did not climb.", found.evidence.counterweight
+  end
+
+  test "with carbs not counted a climb says nothing about food, and asks nothing about basal" do
+    Current.user.update!(count_carbs: false)
+    seed(days_back(14), flat(110).merge(DAWN), treatments: lunches(days_back(14)))
+
+    found = rule(Insights::Rules::DawnClimb)
+
+    assert_equal "Zero mornings did not climb.", found.body
+    assert_equal "My glucose climbs from 6.1 to 11.1 between 4 and 8 am. What could be causing it?", found.ask
+  end
+
+  # The switch stays on once somebody has touched it, logging or not.
+  test "carb counting left on by somebody who stopped logging is no proof of an empty breakfast" do
+    Current.user.update!(count_carbs: true)
+    seed(days_back(14), flat(110).merge(DAWN))
+
+    found = rule(Insights::Rules::DawnClimb)
+
+    assert_equal "Zero mornings did not climb.", found.body
+    assert_no_match(/basal/, found.ask)
   end
 
   test "breakfast before eight is not a dawn climb the body can claim" do
@@ -1463,8 +1659,10 @@ class Insights::RulesTest < ActiveSupport::TestCase
     seed(days_back(14) - up, flat(120))
     # The high lands at three; the loop was carrying two units at the time.
     seed_on_board(up, { 180 => 2.2 })
+    seed_on_board(days_back(14) - up, { 180 => 0.5 })
 
-    assert_equal "On three of them the loop still had 2.2 U or more working when the high came.",
+    assert_equal "On three of them the loop still had 2.2 U or more working when the high came, " \
+                 "against about 0.5 U usually.",
                  rule(Insights::Rules::ReboundHighs).body
   end
 
@@ -1577,8 +1775,10 @@ class Insights::RulesTest < ActiveSupport::TestCase
     # The low starts at ten; after a large dose it takes two units to be worth
     # a sentence, and the loop says there were three.
     seed_on_board(low_days, { 600 => 3.0 })
+    seed_on_board(days_back(14) - low_days, { 600 => 1.0 })
 
-    assert_equal "On three of them more than 3 U was still working when the low began.",
+    assert_equal "On three of them more than 3 U was still working when the low began, " \
+                 "against about 1 U usually.",
                  rule(Insights::Rules::LowsAfterBigBoluses).body
   end
 
@@ -1784,7 +1984,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
   test "a count of one reads as one" do
     seed(days_back(14), flat(120, every: 5))
     # Thirteen nights low, one not: every lows counterweight lands on one.
-    seed(days_back(13), flat(120, every: 5).merge({ 150 => 55 }))
+    seed(days_back(13), flat(120, every: 5).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     assert_equal "One night had nothing under 3.9 mmol/L.",
                  rule(Insights::Rules::LowDays).evidence.counterweight

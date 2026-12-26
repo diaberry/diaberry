@@ -33,6 +33,7 @@ module Insights
           rank: 35 + hits.length * 3,
           dot: :low,
           group: :presets,
+          explains: explains_lows?(hits.map { low_after(it[:at]) }),
           title: title,
           body: -> { body },
           ask: say(:ask, k: Words.number(hits.length), n: Words.number(sessions.length))

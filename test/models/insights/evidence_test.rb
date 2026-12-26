@@ -116,12 +116,12 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
 
   test "the lows rule shows every low day, newest first, at its deepest point" do
     seed(days_back(14), flat(120))
-    seed([ TODAY - 1, TODAY - 3, TODAY - 5 ], flat(120).merge({ 150 => 55 }))
+    seed([ TODAY - 1, TODAY - 3, TODAY - 5 ], flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     candidate = found(Insights::Rules::LowDays)
     evidence = candidate.evidence
 
-    assert_equal "Every low in this period", evidence.lead
+    assert_equal "Lows of 15 minutes or more, or under 3.0 mmol/L", evidence.lead
     assert_equal [ TODAY - 1, TODAY - 3, TODAY - 5 ], evidence.rows.map(&:day)
     assert_equal "Low at 2:30 am.", evidence.rows.first.note
     assert_equal "down to 3.1 mmol/L", evidence.rows.first.meta
@@ -133,7 +133,7 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
 
   test "the lows counterweight is the days with data that had none" do
     seed(days_back(10), flat(120))
-    seed([ TODAY - 1, TODAY - 2 ], flat(120).merge({ 150 => 55 }))
+    seed([ TODAY - 1, TODAY - 2 ], flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     evidence = evidence_of(Insights::Rules::LowDays)
 
@@ -379,7 +379,7 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
 
   test "three rows show and the rest sit behind one line" do
     seed(days_back(14), flat(120))
-    seed(days_back(9), flat(120).merge({ 150 => 55 }))
+    seed(days_back(9), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     evidence = evidence_of(Insights::Rules::LowDays)
 
@@ -391,7 +391,7 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
 
   test "four days is one behind the line, and it says so in the singular" do
     seed(days_back(14), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     evidence = evidence_of(Insights::Rules::LowDays)
 
@@ -402,7 +402,7 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
 
   test "three days or fewer has nothing behind the line" do
     seed(days_back(14), flat(120))
-    seed(days_back(3), flat(120).merge({ 150 => 55 }))
+    seed(days_back(3), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     evidence = evidence_of(Insights::Rules::LowDays)
 
@@ -415,8 +415,8 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
 
   test "every row is labelled the way a person reads a date, and links to that day" do
     seed(days_back(14), flat(120))
-    seed([ Date.new(2026, 8, 19) ], flat(120).merge({ 150 => 55 }))
-    seed([ Date.new(2026, 8, 18) ], flat(120).merge({ 150 => 55 }))
+    seed([ Date.new(2026, 8, 19) ], flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
+    seed([ Date.new(2026, 8, 18) ], flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     rows = evidence_of(Insights::Rules::LowDays).rows
 
@@ -426,7 +426,7 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
 
   test "evidence is built once, and only for the rules that survive" do
     seed(days_back(14), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
     candidate = found(Insights::Rules::LowDays)
 
     assert_same candidate.evidence, candidate.evidence

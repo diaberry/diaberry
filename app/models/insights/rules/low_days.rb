@@ -9,20 +9,24 @@ module Insights
     #
     # The title counts what it can stand behind. When every low day fell in the
     # part it names, the count is the low days; when only some did, it says how
-    # many of them, from the card's own tally (`Context#low_part_tally`), and
+    # many of them (`Context#lasting_low_tally`), and
     # never writes the count of all of them next to the hours of one part. The
     # rows underneath stay every low day, each at its deepest reading, which is
     # what their lead promises. And it names hours only when more than half of
     # the low days share a part: with two low days in two parts it names none,
     # because "one of your two low days was between 11 and 12" is as true of
     # either.
+    #
+    # A low counts here when it lasted a quarter of an hour or went under 3.0.
+    # The card above counts every one, so when that leaves a day out the body
+    # says so.
     class LowDays < Base
       def self.lane = :lows
 
       THRESHOLD = 2
 
       def call
-        days = context.low_days.length
+        days = context.lasting_low_days.length
         return nil if days < THRESHOLD
 
         candidate(
@@ -39,19 +43,19 @@ module Insights
 
       # Every low day, newest first, each shown at its deepest point.
       def evidence
-        rows = context.low_days.reverse.filter_map { row_for(it) }
-        sources(:low_days, rows, counter: counterweight_line)
+        rows = context.lasting_low_days.reverse.map { row_for(it) }
+        sources(:low_days, rows, counter: counterweight_line, **limit_words)
       end
 
       private
 
       # ---- the moment -------------------------------------------------------
 
-      def tally = @tally ||= context.low_part_tally
+      def tally = @tally ||= context.lasting_low_tally
       def part = tally[:part]
 
       # Whether there is a part to name at all: more than half of the low days
-      # in it (`Context#low_part_tally`), and an episode inside it to take the
+      # in it (`Context#lasting_low_tally`), and an episode inside it to take the
       # hours from. Two low days in two parts, or a 2-2 split, have no part, and
       # a title that named the earlier one would be as true of the other. The
       # title, the clinic question and the experiment all ask this one question,
@@ -72,7 +76,7 @@ module Insights
         [ [ hours.min, window.first ].max, [ hours.max + 1, window.last ].min ]
       end
 
-      def part_episodes = @part_episodes ||= context.low_episodes.select { it.part == part }
+      def part_episodes = @part_episodes ||= context.lasting_lows.select { it.part == part }
 
       # Every low day fell in the part, so the count of low days is the count
       # of days in it.
@@ -158,11 +162,32 @@ module Insights
       # the loop's own numbers, then the denominator (SPEC §9). At night the
       # basal the loop had already cut comes before all of it: a low that came
       # anyway is not one anybody could have dosed their way out of.
+      #
+      # A low under 3.0 is said before any of it, and the dips left out after.
+      # The denominator is on the grey line under the rows, so it is only the
+      # body when nothing else is.
       def body
+        said = [ very_low_line, cause ].compact
+        said << counterweight_line if said.empty?
+        said << say(:left_out, **limit_words) if left_out.any?
+        said.join(" ")
+      end
+
+      def cause
         return cut_body if at_night? && cut_gate?
         return logged_body if gate_met?
-        return loop_body if loop_body
-        counterweight_line
+        loop_body
+      end
+
+      def very_low_line
+        nights = episodes.select(&:very_low?).map(&:day).uniq.length
+        say(:body_very_low, j: Words.number(nights), **limit_words) if nights.positive?
+      end
+
+      def left_out = context.low_days - context.lasting_low_days
+
+      def limit_words
+        { minutes: Thresholds::LOW_MIN_MINUTES, very_low: fmt(Glucose::Buckets::VERY_LOW_MGDL), unit: unit }
       end
 
       # Every count in the body is nights, because the title's is: two lows on
@@ -183,10 +208,9 @@ module Insights
       # cannot be followed by "on 16 of them".
       def episodes
         @episodes ||= if named?
-          days = context.low_days_in(part)
-          part_episodes.select { days.include?(it.day) }
+          part_episodes.select { context.lasting_low_parts[it.day] == part }
         else
-          context.low_episodes
+          context.lasting_lows
         end
       end
 
@@ -200,7 +224,7 @@ module Insights
       # What the loop still had working, then whether it had already given up.
       def loop_body
         @loop_body ||= if loop_gate?(carrying, episodes.length)
-          say(:body_iob, j: Words.number(nights_in(carrying)), u: median_iob(carrying))
+          say(:body_iob, j: Words.number(nights_in(carrying)), **iob_words(carrying))
         elsif cut_gate?
           cut_body
         end
@@ -216,8 +240,7 @@ module Insights
       def period_phrase = Words.period_phrase(context.window)
 
       def row_for(day)
-        dip = context.readings_by_day[day]&.min_by { |r| [ r[:value], r[:minute] ] }
-        return nil if dip.nil?
+        dip = context.lasting_lows.select { it.day == day }.map(&:nadir).min_by { [ it[:value], it[:minute] ] }
         source_row(day, note: note(:low_at, t: Words.clock(dip[:minute])),
                    meta: meta(:down_to, v: fmt(dip[:value]), unit: unit), focus: dip)
       end

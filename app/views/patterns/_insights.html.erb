@@ -9,8 +9,8 @@
     <% end %>
 
     <% if more.any? %>
-      <%# Shut, the rest are counted and nothing else: a row's body and its days
-          are worked out only when it is drawn. %>
+      <%# Shut, the rest are only a link: a row's body and its days are worked out
+          only when it is drawn. %>
       <% if more_open %>
         <div data-accordion-key="patterns-more">
           <% more.each_with_index do |insight, index| %>
@@ -19,12 +19,7 @@
           <% end %>
         </div>
       <% end %>
-      <div class="<%= class_names("patterns-more", "patterns-more--alone" => insights.empty? && !more_open) %>">
-        <% unless more_open %>
-          <span class="source-more__count">
-            <%= t("patterns.more.count", count: more.length, m: Insights::Words.cap(Insights::Words.number(more.length))) %>
-          </span>
-        <% end %>
+      <div class="patterns-more">
         <%= link_to t("patterns.more.#{more_open ? 'close' : 'open'}"),
               patterns_path(patterns_params(more: ("1" unless more_open),
                                             open: (params[:open].presence if insights.any? { it.rule == params[:open] }))),

@@ -47,8 +47,22 @@ module Insights
     WEEKDAY_GAP         = 10.0 # points under the average of the other weekdays
     WEEKDAY_SHARE       = 0.75 # of its days that were under that average themselves
 
+    # ---- Bedtime and night lows (SPEC §9 rule 22) ----------------------
+    BEDTIME_MINUTE   = 23 * 60
+    BEDTIME_NEAR     = 30     # minutes either side a reading can speak for it
+    BEDTIME_NIGHTS   = 5      # nights on each side of the line
+    BEDTIME_LOWS     = 3      # of the lower ones that went low
+    BEDTIME_TIMES    = 2.0    # times as often as the higher ones…
+    BEDTIME_GAP      = 0.25   # …and this much more of them
+    BEDTIME_COVERAGE = 70.0   # of the hours to six, or the night is not judged
+
     # ---- Levers (SPEC §9) ----------------------------------------------
     EPISODE_GAP_MIN   = 30    # low readings this far apart are two episodes
+    # A low worth a pattern lasted this long, or went under 3.0 mmol/L however
+    # briefly. One reading of 3.8 is a dip, not a low day.
+    LOW_MIN_MINUTES   = 15
+    LOW_READING_CAP   = 10    # minutes one reading can speak for, across a gap
+    LOWS_EXPLAINED    = 0.5   # of the low days, before a cause goes ahead of them
     RECOVERY_WINDOW   = 3.hours
     REBOUND_WINDOW    = 2.hours
     BOLUS_MIN_UNITS   = 0.5
@@ -63,6 +77,12 @@ module Insights
     IOB_LEVER_UNITS   = 1.0   # insulin still working that is worth naming…
     IOB_LEVER_BIG_UNITS = 2.0 # …and what counts as a lot of it, after a large dose
     IOB_MATCH_MINUTES = 15    # how near a sample has to be to speak for a moment
+    # Some insulin is nearly always on board, so an amount alone says nothing:
+    # it has to be clearly more than this person's usual at that hour.
+    IOB_USUAL_TIMES   = 1.5
+    IOB_USUAL_GAP     = 0.5   # units
+    IOB_USUAL_DAYS    = 14    # other days asked, spread over the period
+    IOB_USUAL_MIN     = 3     # of them that have to answer
     LOOP_LEVER_MOMENTS = 3    # below this the loop's own numbers are anecdote
     PRESET_LEAD_MINUTES = 30  # a preset cannot be blamed for a low already on its way
     ZERO_TEMP_WINDOW  = 2.hours # the stretch in front of a low the loop is asked about

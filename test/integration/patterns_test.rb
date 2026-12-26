@@ -688,7 +688,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
   # ---- what's true right now (SPEC §8.4.2) -----------------------------
 
   test "a pattern row is closed until asked, and then exactly one is open" do
-    seed(days_back(14), flat(120).merge({ 150 => 55, 12 * 60 => 260, 13 * 60 => 260 }))
+    seed(days_back(14), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55, 12 * 60 => 260, 13 * 60 => 260 }))
 
     get patterns_path
     assert_select ".pattern", minimum: 2
@@ -699,11 +699,11 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".pattern.is-open", 1
     assert_select "#pattern-low_days.is-open", 1
     assert_select ".pattern__sources", 1
-    assert_select ".pattern__lead", text: "Every low in this period"
+    assert_select ".pattern__lead", text: "Lows of 15 minutes or more, or under 3.0 mmol/L"
   end
 
   test "an unknown or muted rule name in the URL opens nothing rather than erroring" do
-    seed(days_back(14), flat(120).merge({ 150 => 55 }))
+    seed(days_back(14), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     get patterns_path(open: "no_such_rule")
 
@@ -713,7 +713,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "an open row shows three days, the rest behind one line, and all of them on request" do
     seed(days_back(14), flat(120))
-    seed(days_back(9), flat(120).merge({ 150 => 55 }))
+    seed(days_back(9), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     get patterns_path(open: "low_days")
     assert_select ".source-row", 3
@@ -727,7 +727,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "one day behind the line reads in the singular" do
     seed(days_back(14), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     get patterns_path(open: "low_days")
 
@@ -737,8 +737,8 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "a source row is a link to that day, and draws that day's trace" do
     seed(days_back(14), flat(120, every: 5))
-    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 150 => 55 }))
-    seed([ TODAY - 2 ], flat(120, every: 5).merge({ 150 => 55 }))
+    seed([ TODAY - 1 ], flat(120, every: 5).merge({ 150 => 55, 155 => 55, 160 => 55 }))
+    seed([ TODAY - 2 ], flat(120, every: 5).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     get patterns_path(open: "low_days")
 
@@ -754,7 +754,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
     # A lever that fires, so the body is not already the counterweight — the
     # grey line is suppressed when it would repeat the body (SPEC §8.4.2).
     lows = [ TODAY - 1, TODAY - 3, TODAY - 5 ]
-    seed(lows, flat(120, every: 5).merge({ 90 => 55 }))
+    seed(lows, flat(120, every: 5).merge({ 90 => 55, 95 => 55, 100 => 55 }))
     doses = lows.to_h { [ it - 1, [ { minute: 1410, units: 1.2 } ] ] }
     seed(doses.keys, flat(120, every: 5), treatments: doses)
 
@@ -766,7 +766,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "the grey line is not the body said twice" do
     seed(days_back(14), flat(120, every: 5))
-    seed(days_back(3), flat(120, every: 5).merge({ 150 => 55 }))
+    seed(days_back(3), flat(120, every: 5).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     get patterns_path(open: "low_days")
 
@@ -787,7 +787,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
   end
 
   test "opening a row breaks the etag, so the URL and the page cannot disagree" do
-    seed(days_back(14), flat(120).merge({ 150 => 55 }))
+    seed(days_back(14), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     get patterns_path
     etag = response.headers["ETag"]
@@ -801,7 +801,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
   end
 
   test "an open row still reads the window's readings once" do
-    seed(days_back(14), flat(120, every: 5).merge({ 150 => 55 }))
+    seed(days_back(14), flat(120, every: 5).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     queries = []
     subscription = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
@@ -827,7 +827,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "try an experiment opens the form with that pattern's own part of the day" do
     seed(days_back(14), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     get patterns_path(open: "low_days")
     link = css_select(".pattern__actions a.experiment__action--go").first
@@ -898,7 +898,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "ignore takes the row away, and it stays away on reload" do
     seed(days_back(14), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     get patterns_path(open: "low_days")
     assert_select ".pattern__title", text: /you went under 3\.9/
@@ -915,7 +915,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "ignore keeps the period and the hidden tags it was pressed under" do
     seed(days_back(30), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
     DayTag.create!(tag: Tag.find_by!(name: "Sick"), day: TODAY - 20)
 
     post pattern_mutes_path, params: { rule: "low_days", length: 30, hide: [ "Sick" ] }
@@ -949,7 +949,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "an ignore with no subject, from before low days had one, still covers them" do
     seed(days_back(14), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
     PatternMute.create!(rule: "low_days", subject: "", muted_until: TODAY + 30,
                         created_at: 60.days.ago, updated_at: 60.days.ago)
 
@@ -986,7 +986,6 @@ class PatternsTest < ActionDispatch::IntegrationTest
     seed_plenty
     get patterns_path
     assert_select ".pattern", 3
-    assert_select ".patterns-more .source-more__count", text: /\A\s*(One more pattern|\S+ more patterns)\.\s*\z/
     link = css_select(".patterns-more a").sole
     assert_equal "See more", link.text
     shown = css_select(".pattern").map { it["id"] }
@@ -995,11 +994,27 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_operator css_select(".pattern").length, :>, 3
     assert_equal shown, css_select(".pattern").first(3).map { it["id"] }
     assert_select "[data-accordion-key=patterns-more] .pattern", minimum: 1
-    assert_select ".patterns-more .source-more__count", false
     close = css_select(".patterns-more a").sole
     assert_equal "See less", close.text
     assert_equal "patterns-more", close["data-accordion-closes"]
     assert_no_match(/more=/, close["href"])
+  end
+
+  test "three patterns and nothing behind them have no see more" do
+    engine = Insights::Engine.allocate
+    rows = %w[a b c].map { Insights::Candidate.new(rule: it, tone: :note, title: it, body_source: "") }
+    engine.define_singleton_method(:shown) { rows }
+    engine.define_singleton_method(:rest) { [] }
+    seed_plenty
+
+    original = Insights::Engine.method(:new)
+    Insights::Engine.define_singleton_method(:new) { |*, **| engine }
+    get patterns_path
+
+    assert_select ".pattern", 3
+    assert_select ".patterns-more", false
+  ensure
+    Insights::Engine.define_singleton_method(:new, original) if original
   end
 
   test "a row in the rest opens, keeps the list open, and is found by its name in the URL" do
@@ -1029,7 +1044,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     get patterns_path
     assert_select ".pattern", false
-    assert_select ".patterns-more--alone a", text: "See more"
+    assert_select ".patterns-more a", text: "See more"
   end
 
   test "opening the list breaks the etag" do
@@ -1042,7 +1057,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "an ignored pattern returns when its season is up" do
     seed(days_back(14), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
     post pattern_mutes_path, params: { rule: "low_days", length: 14 }
 
     get patterns_path
@@ -1056,7 +1071,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "ignoring breaks the etag, so the row cannot come back from a cache" do
     seed(days_back(14), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     get patterns_path
     etag = response.headers["ETag"]
@@ -1072,7 +1087,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "ask my clinic files the question and lands on the desk with it flashing" do
     seed(days_back(14), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     get patterns_path(open: "low_days")
     ask = css_select(".pattern__action-form input[name='question[text]']").first["value"]
@@ -1092,7 +1107,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
   test "only the question that just arrived flashes" do
     Question.create!(text: "An older question")
     seed(days_back(14), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     post questions_path, params: { question: { text: "A new one" }, after: "appointments" }
     follow_redirect!
@@ -1111,7 +1126,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "a question already on the list is a link to the desk rather than a second copy" do
     seed(days_back(14), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     get patterns_path(open: "low_days")
     ask = css_select(".pattern__action-form input[name='question[text]']").first["value"]
@@ -1128,7 +1143,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
   test "the three actions sit under the sources, in a fixed order" do
     seed(days_back(14), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     get patterns_path(open: "low_days")
 

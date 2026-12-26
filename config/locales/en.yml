@@ -304,7 +304,8 @@ en:
     sources:
       lead:
         time_of_day_highs: "Days behind this"
-        low_days: "Every low in this period"
+        low_days: "Lows of %{minutes} minutes or more, or under %{very_low} %{unit}"
+        bedtime_and_night_lows: "Evenings under %{line} %{unit} around %{t}"
         recovery_after_low: "Lows and what came after"
         meal_response_by_slot: "%{a_cap} meals in this period"
         dosing_before_meal: "%{slot_plural} in this period"
@@ -329,6 +330,8 @@ en:
         meal_rise: "%{g} at %{t}, up %{rise} %{unit}."
         dosed: "%{g}, bolused %{phrase}."
         overnight_units: "%{u} overnight."
+        bedtime_low: "%{v} at %{t}, low at %{t2}."
+        bedtime_clear: "%{v} at %{t}, no low after it."
         sensor_start: "Started %{t}: %{v} against %{v0} the days before."
         session_low: "%{label} at %{t}, low at %{t2}."
         session_clear: "%{label} at %{t}, no low after it."
@@ -347,7 +350,6 @@ en:
         gap: "%{gap}"
         meal_bolus: "%{u}"
         no_bolus: "no bolus found"
-        peak: "peak %{v} %{unit}"
         night_average: "night average %{v} %{unit}"
         site_changed: "site changed %{date}"
         against_before: "%{d} %{unit} %{under_over}"
@@ -365,9 +367,6 @@ en:
       see_one: "See this too"
 
     more:
-      count:
-        one: "%{m} more pattern."
-        other: "%{m} more patterns."
       open: "See more"
       close: "See less"
 
@@ -493,7 +492,7 @@ en:
         # went in on the ones that ran high against the ones that did not.
         title: "%{k} of %{n} %{plural} ran above range, %{from} to %{to}."
         body: "On the %{plural} that ran above range, meals were bolused %{high_phrase}; on the %{m} that stayed in range, %{ok_phrase}."
-        body_iob: "At the peak the loop still had %{u} or more of insulin on its way on %{j} of those %{plural}."
+        body_iob: "At the peak the loop still had %{u} or more of insulin on its way on %{j} of those %{plural}, against about %{usual} usually."
         ask: "My glucose runs high %{name} (%{above}% above range, %{from} to %{to}). What would you change?"
         counter:
           one: "%{m} %{single} in this period stayed in range."
@@ -506,12 +505,15 @@ en:
           one: "%{k} of your %{n} low days %{period} was between %{from} and %{to}."
           other: "%{k} of your %{n} low days %{period} were between %{from} and %{to}."
         title_fallback: "%{n} days %{period} you went under %{low}."
+        # Lows that are more than a dip: a quarter of an hour, or under 3.0.
+        body_very_low: "On %{j} of them you went under %{very_low} %{unit}."
+        left_out: "Lows shorter than %{minutes} minutes are left out, unless they went under %{very_low}."
         body_correction: "%{j} of them followed a correction bolus after %{h}."
         body_meal: "%{j} of them followed a meal bolus after %{h}."
         body_bolus: "%{j} of them followed a bolus after %{h}."
         body_exercise: "%{j} of them followed an exercise adjustment."
         # The loop's own numbers, when nothing logged could answer.
-        body_iob: "On %{j} of them the loop still had %{u} or more of insulin working when the low began."
+        body_iob: "On %{j} of them the loop still had %{u} or more of insulin working when the low began, against about %{usual} usually."
         body_cut: "On %{j} of them the loop had already cut your basal for over an hour before the low."
         ask: "I had lows on %{n} days in the last %{period_word}, most often %{when}. What is causing them?"
         ask_some: "I had lows on %{n} days in the last %{period_word}, and on %{k} of those days they came mostly %{when}. What is causing them?"
@@ -540,9 +542,9 @@ en:
         counter: "%{b_name} rose %{b} %{unit} per 50 g over %{n} meals."
       dosing_before_meal:
         # The experiment they already ran, in their own numbers.
-        title: "%{slot_plural} you bolused ten minutes before the carbs you logged peaked %{d} %{unit} lower than the ones logged together or later, %{a} against %{b}."
-        ask: "Bolusing ten minutes before the carbs I log for %{slot} peaked %{d} %{unit} lower for me. Is pre-bolusing something to do more of?"
-        counter: "The %{b} logged together or later peaked at about %{v} %{unit}."
+        title: "%{slot_plural} you bolused ten minutes before the carbs you logged rose %{d} %{unit} less than the ones logged together or later, %{a} meals against %{b}."
+        ask: "Bolusing ten minutes before the carbs I log for %{slot} means a rise about %{d} %{unit} smaller for me. Is pre-bolusing something to do more of?"
+        counter: "The %{b} logged together or later rose about %{v} %{unit}."
       overnight_insulin_trend:
         # The basal creeping up under a night that has not changed.
         title: "Your nights are taking %{p}% %{more_less} insulin than at the start of this period, for the same numbers."
@@ -573,6 +575,14 @@ en:
         counter:
           one: "%{m} use did not end low."
           other: "%{m} uses did not end low."
+      bedtime_and_night_lows:
+        # The hour, not "bedtime": nobody tells Diaberry when they went to bed.
+        title: "When you were under %{line} %{unit} around %{t}, you went low that night %{k} times out of %{n}, against %{k2} out of %{n2} when you were higher."
+        title_never: "When you were under %{line} %{unit} around %{t}, you went low that night %{k} times out of %{n}, and never when you were higher."
+        ask: "When I am under %{line} %{unit} around %{t}, I go low that night %{k} times out of %{n}. What would be a good number to start the night on?"
+        counter:
+          one: "%{m} other night that started under %{line} %{unit} had no low."
+          other: "%{m} other nights that started under %{line} %{unit} had no low."
       site_age_outcome:
         # Whether the schedule on the box suits this person.
         title: "Day %{d} on a site is your lowest: %{x}% in range against %{y}% on day one, over %{n} sites."
@@ -623,8 +633,10 @@ en:
         # Naming the mornings, because the title above it counts a different
         # pair of numbers and "Five of five" under "five of eleven" tells a
         # reader nothing about which is which.
-        body: "On %{k} of those %{n} mornings there was nothing eaten and no insulin given."
+        body: "On %{k} of those %{n} mornings there were no carbs and no bolus logged."
         ask: "My glucose climbs from %{a} to %{b} between %{from} and %{to}. Is this dawn phenomenon, and would you adjust my basal?"
+        # Breakfast may be in it, or nobody can tell: no question about basal.
+        ask_open: "My glucose climbs from %{a} to %{b} between %{from} and %{to}. What could be causing it?"
         counter:
           one: "%{m} morning did not climb."
           other: "%{m} mornings did not climb."
@@ -633,7 +645,7 @@ en:
         # treat the ones that came back too far against the ones that did not.
         title: "%{k} of your %{n} lows turned into a high within two hours."
         body: "The lows that turned into a high were treated with about %{g1} g; the %{m} that stayed in range with about %{g2} g."
-        body_iob: "On %{j} of them the loop still had %{u} or more working when the high came."
+        body_iob: "On %{j} of them the loop still had %{u} or more working when the high came, against about %{usual} usually."
         ask: "%{k} times in the last %{period} a low was followed by a high within two hours. How do I treat a low without overshooting?"
         counter:
           one: "%{m} other low did not turn into a high."
@@ -642,7 +654,7 @@ en:
         # The pairs the rows are, and the size a bolus has to reach to count.
         title: "%{k} of your %{n} boluses over %{u} ended in a low within three hours."
         body: "The %{k} that ended low covered meals of about %{g1} g; the %{m} that did not, about %{g2} g."
-        body_iob: "On %{j} of them more than %{u} was still working when the low began."
+        body_iob: "On %{j} of them more than %{u} was still working when the low began, against about %{usual} usually."
         ask: "%{k} of my lows came within three hours of a larger bolus. Would my ratios or my timing need to change?"
         counter:
           one: "%{m} other large bolus did not end low."

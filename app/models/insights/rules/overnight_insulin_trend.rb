@@ -66,13 +66,12 @@ module Insights
         means.empty? ? nil : Stats.mean(means)
       end
 
-      # "For the same numbers" means the glucose did not move the way the
-      # insulin did: more insulin and the nights did not fall, or less and they
-      # did not rise.
+      # "For the same numbers" means the nights stayed where they were, either
+      # way: more insulin under a night that rose is the loop answering it.
       def same_numbers?
         g1, g2 = night_mean(first_third), night_mean(last_third)
         return false if g1.nil? || g2.nil?
-        trend.positive? ? g2 >= g1 - SAME_NUMBERS_MGDL : g2 <= g1 + SAME_NUMBERS_MGDL
+        (g2 - g1).abs <= SAME_NUMBERS_MGDL
       end
 
       # The two medians are the whole claim, so they are the body as well as

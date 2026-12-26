@@ -32,6 +32,7 @@ module Insights
       Rules::OvernightInsulinTrend,
       Rules::ExerciseAfterglow,
       Rules::PresetsThatEndLow,
+      Rules::BedtimeAndNightLows,
       Rules::SiteAgeOutcome,
       Rules::SensorFirstDay
     ].freeze
@@ -64,7 +65,7 @@ module Insights
     def deduplicated
       @deduplicated ||= begin
         grouped, ungrouped = candidates.partition { it.group.present? }
-        best_of_each = grouped.group_by(&:group).values.map { |group| group.max_by(&:rank) }
+        best_of_each = grouped.group_by(&:group).values.map { |group| group.max_by { [ it.explains ? 1 : 0, it.rank ] } }
         (ungrouped + best_of_each).sort_by { -it.rank }
       end
     end
@@ -75,11 +76,15 @@ module Insights
     # say goes to the next useful row, never to a second low or a second high.
     def spots
       @spots ||= begin
-        named = [ lane(:lows).first, lane(:highs).first ].compact
+        named = [ lows_spot, lane(:highs).first ].compact
         warnings, useful = lane(:useful).partition { it.rule == WARNING }
         named + (warnings + useful).first(SPOTS - named.length)
       end
     end
+
+    # When the lows were is on the card already. What came before most of them is
+    # not, so a row that says it goes ahead of one that counts them.
+    def lows_spot = lane(:lows).find(&:explains) || lane(:lows).first
 
     def lane(name) = deduplicated.select { it.lane == name }
 

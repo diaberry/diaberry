@@ -38,7 +38,7 @@ class Patterns::PreviewTest < ActiveSupport::TestCase
 
   test "it prints the period, the card, the patterns and the experiments" do
     seed(days_back(28), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
     Experiment.create!(text: "lowering my overnight basal", window: "nights", days: 14,
                        started_on: TODAY - 5, source: "manual")
 
@@ -54,7 +54,8 @@ class Patterns::PreviewTest < ActiveSupport::TestCase
 
   test "the card it prints is the card the page would show" do
     seed(days_back(28), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    # The same four lows in the period before, so no number has an arrow on it.
+    seed(days_back(4) + days_back(4).map { it - 14 }, flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     window = Patterns::Preview.window_for(length: 14, today: TODAY)
     stats = DayStat.between(window.start_date, window.end_date).to_a
@@ -75,7 +76,7 @@ class Patterns::PreviewTest < ActiveSupport::TestCase
 
   test "the notes line is printed between the headline and the grey line, when there is one" do
     seed(days_back(28), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     assert_not_includes preview, "This period includes"
 
@@ -92,11 +93,11 @@ class Patterns::PreviewTest < ActiveSupport::TestCase
 
   test "the days behind a pattern are printed under it, with its counterweight" do
     seed(days_back(28), flat(120))
-    seed(days_back(9), flat(120).merge({ 150 => 55 }))
+    seed(days_back(9), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
 
     text = preview
 
-    assert_includes text, "EVERY LOW IN THIS PERIOD"
+    assert_includes text, "LOWS OF 15 MINUTES OR MORE, OR UNDER 3.0 MMOL/L"
     assert_includes text, "Low at 2:30 am."
     assert_includes text, "6 more", "three shown, the rest counted"
     assert_includes text, "nights had nothing under 3.9 mmol/L."
@@ -104,7 +105,7 @@ class Patterns::PreviewTest < ActiveSupport::TestCase
 
   test "an ignored pattern is not printed, the way it is not shown" do
     seed(days_back(28), flat(120))
-    seed(days_back(4), flat(120).merge({ 150 => 55 }))
+    seed(days_back(4), flat(120).merge({ 150 => 55, 155 => 55, 160 => 55 }))
     assert_includes preview, "you went under 3.9"
 
     PatternMute.ignore!("low_days")

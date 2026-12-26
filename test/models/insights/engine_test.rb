@@ -1,9 +1,9 @@
 require "test_helper"
 
 class Insights::EngineTest < ActiveSupport::TestCase
-  def candidate(rule, rank, lane: :useful, group: nil, subject: "")
+  def candidate(rule, rank, lane: :useful, group: nil, subject: "", explains: false)
     Insights::Candidate.new(rule: rule, rank: rank, tone: :note, title: rule, body_source: "",
-                            lane: lane, group: group, subject: subject)
+                            lane: lane, group: group, subject: subject, explains: explains)
   end
 
   # Ignores happen between the rules and the spots, so these build a real
@@ -39,6 +39,15 @@ class Insights::EngineTest < ActiveSupport::TestCase
     assert_equal %w[low_days c], engine.rest.map(&:rule)
   end
 
+  test "a row that explains the lows goes ahead of one that counts them" do
+    cause = candidate("afterglow", 41, lane: :lows, group: :presets, explains: true)
+    louder = candidate("preset", 50, lane: :lows, group: :presets)
+    engine = engine_over(lows, louder, cause, highs)
+
+    assert_equal %w[afterglow time_of_day_highs], engine.shown.map(&:rule)
+    assert_equal %w[low_days], engine.rest.map(&:rule)
+  end
+
   test "fewer than three is fine" do
     assert_equal %w[low_days], engine_over(lows, candidate("big_boluses", 5, lane: :lows)).shown.map(&:rule)
     assert_empty engine_over.shown
@@ -66,7 +75,7 @@ class Insights::EngineTest < ActiveSupport::TestCase
   test "every rule has a spot it competes for" do
     lanes = Insights::Engine::RULES.group_by(&:lane).transform_values { it.map(&:key).sort }
 
-    assert_equal %w[exercise_afterglow low_days lows_after_big_boluses presets_that_end_low recovery_after_low], lanes[:lows]
+    assert_equal %w[bedtime_and_night_lows exercise_afterglow low_days lows_after_big_boluses presets_that_end_low recovery_after_low], lanes[:lows]
     assert_equal %w[dawn_climb rebound_highs time_of_day_highs], lanes[:highs]
     assert_empty lanes.keys - Insights::Rules::Base::LANES
   end

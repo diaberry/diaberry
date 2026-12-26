@@ -32,11 +32,13 @@ module Insights
       # `body:` may be a string or something callable. Every rule whose body
       # runs a lever passes the lever, not its answer, so a rule the engine
       # drops never pays for a sentence nobody reads.
-      def candidate(rank:, dot:, title:, body:, ask: nil, group: nil, subject: "", window: "all")
+      def candidate(rank:, dot:, title:, body:, ask: nil, group: nil, subject: "", window: "all",
+                    explains: false)
         raise ArgumentError, "unknown tone #{dot}" unless TONES.include?(dot)
         Candidate.new(rule: self.class.key, rank: rank, tone: dot, title: title,
                       body_source: body, ask: ask, group: group, subject: subject,
-                      window: window, lane: self.class.lane, evidence_source: -> { evidence })
+                      window: window, lane: self.class.lane, explains: explains,
+                      evidence_source: -> { evidence })
       end
 
       # Every sentence a rule says is a template under `patterns.rules.<key>`
@@ -88,13 +90,23 @@ module Insights
       # a body that counts episodes.
       def loop_carrying(moments, units: Thresholds::IOB_LEVER_UNITS)
         found = context.iob_at_each(moments.map(&:last))
-        moments.filter_map do |day, at|
-          iob = found[at]
-          [ day, iob ] if iob && iob >= units
+        carrying = moments.select { |_, at| found[at] && found[at] >= units }
+        usual = context.usual_iob_at(carrying.map(&:last), except: moments.map(&:first))
+
+        carrying.filter_map do |day, at|
+          [ day, found[at], usual[at] ] if usual[at] && more_than_usual?(found[at], usual[at])
         end
       end
 
-      def median_iob(hits) = Words.units(Stats.median(hits.map(&:last)))
+      def more_than_usual?(iob, usual)
+        iob >= usual * Thresholds::IOB_USUAL_TIMES && iob - usual >= Thresholds::IOB_USUAL_GAP
+      end
+
+      # The two amounts an on-board sentence says. Insulin debt reads as none.
+      def iob_words(hits)
+        { u: Words.units(Stats.median(hits.map { it[1] })),
+          usual: Words.units([ Stats.median(hits.map(&:last)), 0.0 ].max) }
+      end
 
       def nights_in(hits) = hits.map(&:first).uniq.length
 
@@ -124,6 +136,15 @@ module Insights
 
       def basal_cut_before?(at)
         zero_temp_minutes_before(at) >= Thresholds::ZERO_TEMP_MINUTES
+      end
+
+      # Whether these lows are at least half of the low days: a cause for one low
+      # in five is worth a row, not the first one.
+      def explains_lows?(episodes)
+        days = context.lasting_low_days
+        return false if days.length < LowDays::THRESHOLD
+        explained = episodes.select(&:lasting?).map(&:day).uniq.length
+        explained >= days.length * Thresholds::LOWS_EXPLAINED
       end
 
       def low_words = { low: fmt(context.low), unit: unit }

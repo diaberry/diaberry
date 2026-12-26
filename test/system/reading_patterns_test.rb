@@ -216,6 +216,27 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_equal [ [ "low_days", "night" ] ], PatternMute.pluck(:rule, :subject)
   end
 
+  test "a row's dot and arrow are level with the first line of its title" do
+    plant_overnight_lows(4)
+    visit patterns_path
+
+    [ 1280, 390 ].each do |width|
+      resize_to [ width, 900 ]
+      off = page.evaluate_script(<<~JS)
+        [...document.querySelectorAll("a.pattern__row")].flatMap(row => {
+          const title = row.querySelector(".pattern__title"), box = title.getBoundingClientRect()
+          const middle = box.top + parseFloat(getComputedStyle(title).lineHeight) / 2
+          return [".pattern__dot", ".pattern__caret svg"].map(part => {
+            const r = row.querySelector(part).getBoundingClientRect()
+            return Math.abs(r.top + r.height / 2 - middle)
+          })
+        })
+      JS
+      assert_operator off.length, :>, 0
+      assert off.all? { it < 1 }, "off by #{off.inspect} at #{width}px"
+    end
+  end
+
   # The rest of the patterns wait behind one line (SPEC §8.4.2). Opening and
   # shutting it, and a row inside it, happen without the page going to the top.
   test "see more opens the rest in place, a row in it opens, and see less shuts it" do

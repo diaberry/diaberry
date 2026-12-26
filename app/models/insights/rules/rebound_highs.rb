@@ -72,7 +72,7 @@ module Insights
         end
         return counterweight_line unless loop_gate?(carrying, rebounded.length)
 
-        say(:body_iob, j: Words.number(carrying.length), u: median_iob(carrying))
+        say(:body_iob, j: Words.number(carrying.length), **iob_words(carrying))
       end
 
       # At the moment the high arrived, not at the low: the question is what was

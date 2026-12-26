@@ -22,6 +22,7 @@ module Insights
         candidate(
           rank: 35 + ended_low.length * 3,
           dot: :low,
+          explains: explains_lows?(ended_low.map(&:last)),
           title: say(:title, k: Words.cap(Words.number(ended_low.length)),
                              n: Words.number(large_doses.length),
                              u: Words.units(large_threshold)),
@@ -96,7 +97,7 @@ module Insights
         end
         return counterweight_line unless loop_gate?(carrying, ended_low.length)
 
-        say(:body_iob, j: Words.number(carrying.length), u: median_iob(carrying))
+        say(:body_iob, j: Words.number(carrying.length), **iob_words(carrying))
       end
 
       # After a large dose the bar is higher: a unit still working is ordinary,

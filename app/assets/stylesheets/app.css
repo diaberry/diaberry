@@ -4457,7 +4457,7 @@ a.th-day__date:hover{
 .pattern__row{
   display:flex;align-items:flex-start;gap:10px;padding:9px 0;
   text-decoration:none;color:inherit}
-.pattern__dot{width:7px;height:7px;border-radius:var(--radius-pill);flex:none;margin-top:6px}
+.pattern__dot{width:7px;height:7px;border-radius:var(--radius-pill);flex:none;font-size:15px;margin-top:calc((1lh - 7px)/2)}
 .pattern__dot--high{background:var(--violet-400)}
 .pattern__dot--low{background:var(--coral-500)}
 .pattern__dot--good{background:var(--green-500)}
@@ -4472,17 +4472,16 @@ a.th-day__date:hover{
 .pattern__title{font-size:15px;color:var(--ink-800)}
 .pattern__body{font-size:14px;color:var(--ink-400);text-wrap:pretty}
 
+/* As tall as one line of the title, so the arrow sits level with its first line
+   however many the title takes. */
 .pattern__caret{
-  flex:none;display:flex;align-items:center;margin-top:3px;color:var(--warm-400);
+  flex:none;display:flex;align-items:center;font-size:15px;height:1lh;color:var(--warm-400);
   transition:transform .18s var(--ease-out)}
 .pattern__caret svg{display:block}
 .pattern.is-open .pattern__caret{transform:rotate(180deg)}
 
 /* The line the rest of the patterns wait behind. */
-.patterns-more{
-  display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;
-  border-top:var(--border-1) solid var(--border-hairline);padding:11px 0}
-.patterns-more--alone{border-top:none}
+.patterns-more{display:flex;padding:5px 0 11px}
 
 /* ---- the sources under an open row */
 

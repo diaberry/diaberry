@@ -4,13 +4,22 @@ Updates install themselves, so a version number never means "you have something 
 
 ## Unreleased
 
+### Added
+- **A new pattern: your glucose in the evening, and the night after it.** When nights that start lower for you end in a low much more often than nights that start higher, Patterns says so, with the numbers: "When you were under 7.0 mmol/L around 11 pm, you went low that night six times out of ten". It needs nothing logged, and it stays quiet when your own nights do not show it.
+
 ### Changed
+- **The pattern about your lows says what came before them, when it can.** If exercise, a preset, a big bolus or a lower evening came before at least half of your low days, that is what you see first. When the lows were is on the card at the top already, and that pattern waits behind "See more". Diaberry knows about exercise only from an override or temp target with a name like "Gym" or "Walk".
+- **A quick dip is no longer a low day in Patterns.** A low counts there when it lasted 15 minutes or went under 3.0 mmol/L (54 mg/dL), and the pattern says how many days went that low. The card at the top, your diary and your percentages still count every reading.
 - **Patterns now shows one thing about your lows, one about your highs, and one that is useful or good news.** It used to show the three with the highest score, and that was often the same three, while something like "Breakfast rises about twice as much as lunch" was found and never shown. Anything else it found is behind "See more". The patterns in a printed report are picked the same way.
 - **Ignoring a pattern hides only that one.** If you ignored your mornings running high, Patterns used to say nothing about your afternoons either. Now they get their turn, from the next day; until then the spot stays empty. The same goes for lows: ignoring your night lows does not hide lows in the evening. Patterns you ignored before stay ignored.
 - **The two patterns about lows are one.** When your lows are at night, it says first whether your loop had already cut your basal before them, and "Ask my clinic" asks about your overnight basal.
 - **A weekday is called hard only when it really looks like one.** With four Mondays in a month, one is always the lowest by chance. Patterns now needs twelve weeks, and most of those Mondays have to have been harder, before it says so. You will see that pattern less often, and only over 90 days.
 
 ### Fixed
+- **Patterns no longer says you ate nothing when you only logged nothing.** The pattern about mornings that climb says "no carbs and no bolus logged", and only on days you logged carbs. With carb counting off it leaves food out, and "Ask my clinic" no longer asks about your basal when breakfast could be the reason.
+- **The pattern about bolusing before a meal says how much less you rose, which is what it measures.** It used to call that number a lower peak, and the real difference between the peaks could be something else.
+- **"The loop still had insulin working" is said only when it was clearly more than usual for you at that hour,** and it tells you what usual is. There is nearly always some, so the old sentence was true on good days too.
+- **"More insulin for the same numbers" is said about your nights only when the numbers really stayed the same.** It could also say it when your nights had gone up.
 - **If you don't log carbs, Patterns no longer calls your meal boluses corrections.** With no carbs next to it, every bolus before a low was called a correction bolus. Now it says only "a bolus".
 - **Patterns no longer says when you ate, because it does not know.** It knows when you logged carbs, so it says "15 minutes before the carbs you logged" instead of "15 minutes before eating".
 - **The line under a pattern about lows counts the same lows as its title.** It could say "13 of your 17 low days were between 3 and 6 am" and then "On 16 of them".

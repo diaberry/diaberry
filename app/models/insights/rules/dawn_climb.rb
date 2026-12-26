@@ -32,7 +32,7 @@ module Insights
           window: "mornings",
           title: title,
           body: -> { body },
-          ask: say(:ask, a: fmt(early.median), b: fmt(later.median), **between)
+          ask: say(gate_met? ? :ask : :ask_open, a: fmt(early.median), b: fmt(later.median), **between)
         )
       end
 
@@ -69,22 +69,28 @@ module Insights
 
       # ---- the lever --------------------------------------------------------
 
-      # A climb with nothing eaten and no insulin given in front of it is the
-      # body's own doing, which is the answer worth having.
+      # A climb with no carbs and no bolus logged in front of it is likely the
+      # body's own doing, which is the answer worth having. Only a morning of a
+      # day with carbs logged somewhere on it can say so: with carb counting
+      # off, or a day nobody logged, an empty breakfast is an empty diary. The
+      # basal question waits for the same proof.
       def clean
         @clean ||= climbed.select { untouched?(it.first) }
       end
 
       def untouched?(day)
+        logged = carbs_by_day[day]
+        return false if logged.nil?
+
         dawn = (Thresholds::CLEAN_DAWN_FROM...Thresholds::CLEAN_DAWN_TO)
-        carbs = context.carb_entries.any? { it[:day] == day && dawn.cover?(it[:minute]) }
-        insulin = context.boluses.any? do |bolus|
-          bolus[:day] == day && !bolus[:automatic] && dawn.cover?(bolus[:minute])
-        end
-        !carbs && !insulin
+        logged.none? { dawn.cover?(it[:minute]) } &&
+          (context.boluses_by_day[day] || []).none? { !it[:automatic] && dawn.cover?(it[:minute]) }
       end
 
+      def carbs_by_day = @carbs_by_day ||= context.carb_entries.group_by { it[:day] }
+
       def gate_met?
+        return false unless context.counts_carbs?
         climbed.length >= LEVER_MORNINGS && clean.length.to_f / climbed.length >= 0.5
       end
 

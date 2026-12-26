@@ -21,6 +21,7 @@ module Insights
           rank: 35 + hits.length * 3,
           dot: :low,
           group: :presets,
+          explains: explains_lows?(hits.map { low_after(it) }),
           subject: winner.downcase,
           title: say(:title, label: winner, k: Words.number(hits.length),
                              n: Words.number(uses.length)),

@@ -212,6 +212,23 @@ module Insights
       wanted.index_with { |at| nearest_iob(samples, at.to_i) }
     end
 
+    # What the loop usually had on board at each of these clock times: the median
+    # over other days of the period, a fortnight of them at most so that a rule
+    # still does not read every sample there is. Nil where too few can answer.
+    def usual_iob_at(times, except:)
+      midnights = spread(@dates - except, Thresholds::IOB_USUAL_DAYS).map { @zones.bounds(it).first }
+      times.uniq.index_with do |at|
+        minute = @zones.clock_minute(at)
+        seen = iob_at_each(midnights.map { it + minute.minutes }).values.compact
+        Stats.median(seen) if seen.length >= Thresholds::IOB_USUAL_MIN
+      end
+    end
+
+    def spread(days, count)
+      return days if days.length <= count
+      Array.new(count) { days[it * days.length / count] }
+    end
+
     # Epoch seconds, not timestamps. Casting twenty-six thousand strings into
     # `TimeWithZone` was seventy per cent of this read — 103 ms of it — and
     # nothing here needs a zone or a sub-second: the tolerance is a quarter of
@@ -362,12 +379,21 @@ module Insights
     # Each episode knows where it bottomed out, when it came back up, and
     # whether it turned into a high, because that is what the rules ask.
     Episode = Struct.new(:start_at, :end_at, :nadir, :day, :part, :recovery_at,
-                         :rebounded, :rebound_at, :rebound_value, keyword_init: true) do
+                         :rebounded, :rebound_at, :rebound_value, :minutes, keyword_init: true) do
       def minute = nadir[:minute]
       def value = nadir[:value]
+      def very_low? = value < Glucose::Buckets::VERY_LOW_MGDL
+
+      # Long enough, or deep enough, to be a low rather than a dip.
+      def lasting? = minutes >= Thresholds::LOW_MIN_MINUTES || very_low?
     end
 
     def low_episodes = @low_episodes ||= build_low_episodes
+
+    # The lows a pattern is made of, without the quick dips. The card, the
+    # diary and every percentage still count each reading.
+    def lasting_lows = @lasting_lows ||= low_episodes.select(&:lasting?)
+    def lasting_low_days = @lasting_low_days ||= lasting_lows.map(&:day).uniq.sort
 
     # The first low episode that began inside a window. Episodes are built in
     # order, so this is a binary search: four rules ask it in nested loops, and
@@ -397,18 +423,26 @@ module Insights
       counts.each_with_index.max_by { |count, index| [ count, -index ] }.last
     end
 
-    # The low days filed under one part: the days a sentence naming that part
-    # is about, so its body cannot count others.
-    def low_days_in(part) = day_stats.select { low_part_of(it) == part }.map(&:day)
+    # `{ day => part }` for the days with a lasting low: the part that held most
+    # of its low minutes, ties to the earlier.
+    def lasting_low_parts
+      @lasting_low_parts ||= lasting_lows.group_by(&:day).transform_values do |episodes|
+        episodes.group_by(&:part).max_by { |part, lows| [ lows.sum(&:minutes), -part ] }.first
+      end
+    end
 
     # `{ days:, part:, count:, named: }` — how many low days, which part holds
     # most of them, how many that is, and whether that is enough to say when
     # the lows were: more than half of the low days, which is never one day in
     # two and never a tie (SPEC §8.4.1, §9). Below that there is no part to
-    # name, and `part` is only where the tie-break landed. One definition for
-    # the card's grey line and the Low days row, so the two cannot disagree.
-    def low_part_tally(rows = day_stats)
-      parts = low_day_parts(rows)
+    # name, and `part` is only where the tie-break landed. One definition of
+    # "mostly" for the card's grey line, which counts every low day, and the Low
+    # days row, which counts the lasting ones.
+    def low_part_tally(rows = day_stats) = tally_parts(low_day_parts(rows))
+
+    def lasting_low_tally = tally_parts(lasting_low_parts.values)
+
+    def tally_parts(parts)
       counts = Array.new(PART_HOURS.length, 0)
       parts.each { counts[it] += 1 }
       top = counts.each_with_index.max_by { |count, index| [ count, -index ] }.last
@@ -460,17 +494,24 @@ module Insights
       episodes = []
       open = nil
 
-      readings.each do |reading|
+      readings.each_with_index do |reading, index|
         if reading[:value] < @low
           if open && (reading[:at] - open.last[:at]) / 60.0 > Thresholds::EPISODE_GAP_MIN
             episodes << close_episode(open)
             open = nil
           end
-          (open ||= []) << reading
+          (open ||= []) << reading.merge(minutes: minutes_until(readings[index + 1], reading))
         end
       end
       episodes << close_episode(open) if open
       episodes
+    end
+
+    # How long one reading stands for: until the next, up to a cap, so a sensor
+    # that went quiet is not an hour of low.
+    def minutes_until(following, reading)
+      return DayStat::DEFAULT_INTERVAL_MIN if following.nil?
+      [ (following[:at] - reading[:at]) / 60.0, Thresholds::LOW_READING_CAP ].min
     end
 
     def close_episode(lows_in_episode)
@@ -483,6 +524,7 @@ module Insights
         start_at: start_at, end_at: end_at,
         nadir: { at: nadir[:at], minute: nadir[:minute], value: nadir[:value] },
         day: nadir[:day], part: part_of(nadir[:minute]),
+        minutes: lows_in_episode.sum { it[:minutes] }.round,
         recovery_at: first_recovery_after(end_at),
         rebounded: rebound.present?,
         rebound_at: rebound&.dig(:at), rebound_value: rebound&.dig(:value))

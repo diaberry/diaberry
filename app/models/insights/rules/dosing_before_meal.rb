@@ -78,7 +78,7 @@ module Insights
       # The counts are the lever, so there is nothing else to gate: this line is
       # the body and the grey line under the rows both (SPEC §9 rule 16).
       def counterweight_line
-        counterweight(b: Words.number(late.length), v: fmt(Stats.median(late.map { peak_of(it) })),
+        counterweight(b: Words.number(late.length), v: fmt(Stats.median(late.map { it[:rise] })),
                       unit: unit)
       end
 
@@ -86,11 +86,9 @@ module Insights
         source_row(meal[:day],
                    note: note(:dosed, g: Words.grams(meal[:carbs]),
                               phrase: Words.dosing(meal[:minutes])),
-                   meta: meta(:peak, v: fmt(peak_of(meal)), unit: unit),
+                   meta: meta(:up_by, d: fmt(meal[:rise]), unit: unit),
                    focus: context.meal_peak(meal))
       end
-
-      def peak_of(meal) = context.meal_peak(meal)&.dig(:value)
     end
   end
 end

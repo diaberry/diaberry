@@ -70,7 +70,7 @@ module Patterns
     def more_line
       count = engine.rest.length
       return [] if count.zero?
-      [ "", "  #{I18n.t('patterns.more.count', count: count, m: Insights::Words.cap(Insights::Words.number(count)))}" ]
+      [ "", "  #{I18n.t('patterns.more.open')} (#{count})" ]
     end
 
     def pattern_lines(candidate)
