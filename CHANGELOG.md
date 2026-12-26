@@ -4,6 +4,8 @@ Updates install themselves, so a version number never means "you have something 
 
 ## Unreleased
 
+## 3.10.0 - 2026-12-26
+
 ### Added
 - **A new pattern: your glucose in the evening, and the night after it.** When nights that start lower for you end in a low much more often than nights that start higher, Patterns says so, with the numbers: "When you were under 7.0 mmol/L around 11 pm, you went low that night six times out of ten". It needs nothing logged, and it stays quiet when your own nights do not show it.
 
