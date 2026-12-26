@@ -256,7 +256,12 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     assert_selector "##{id}.is-open .source-row", minimum: 1
     assert_selector "[data-accordion-key=patterns-more]"
 
+    # The row's days are still growing, and "See less" is under them.
+    settle_motion
     click_on "See less"
+    # Folded to nothing counts as gone, and the swap is still to come: the link
+    # turning back is what says it landed.
+    assert_link "See more"
     assert_no_selector "[data-accordion-key=patterns-more]"
     assert_equal spots, all(".pattern").map { it[:id] }
     assert_no_selector ".pattern__sources"
@@ -851,6 +856,8 @@ class ReadingPatternsTest < ApplicationSystemTestCase
   test "the status line takes itself away" do
     visit patterns_path(experiment: "new")
     fill_in "experiment[text]", with: "a walk after dinner"
+    # The card brings itself onto the screen, and the button moves with it.
+    settle_motion
     click_on "Start experiment"
 
     assert_selector ".experiment-line"
