@@ -31,6 +31,7 @@ class Insights::RulesTest < ActiveSupport::TestCase
                              carbs: dose[:carbs], label: dose[:label],
                              rate: dose[:rate], duration_min: dose[:duration_min],
                              target_low: dose[:target_low], percentage: dose[:percentage],
+                             automatic: dose[:automatic] || false,
                              source_uid: "b-#{date}-#{index}" } ])
       end
       DayStat.recompute(date, user: @user)
@@ -1144,6 +1145,71 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_equal evenings, rule(Insights::Rules::LongHighs).evidence.rows.map(&:day)
     wider = context_for.tap { |context| context.instance_variable_set(:@high, 200) }
     assert_nil Insights::Rules::LongHighs.new(wider).call
+  end
+
+  # ---- 24. high nights after a late bolus (SPEC §9) ---------------------
+
+  # Two weeks of made-up people. `boluses` answers for an evening, given whether
+  # the night after it runs high; `evening` is the glucose from eight o'clock.
+  HIGH_NIGHTS = [ 1, 3, 4, 7, 9, 12 ].freeze
+
+  def seed_nights(evening: 120, &boluses)
+    days_back(14).each_with_index do |day, back|
+      shape = flat(120, every: 5).merge((20 * 60...24 * 60).step(5).to_h { [ it, evening ] })
+      shape.merge!((0...5 * 60).step(5).to_h { [ it, 220 ] }) if HIGH_NIGHTS.include?(back)
+      seed([ day ], shape, treatments: { day => boluses.call(HIGH_NIGHTS.include?(back - 1), back) })
+    end
+  end
+
+  def dose(hour, units, **rest) = { minute: hour * 60, units: units, **rest }
+  def high_nights = rule(Insights::Rules::LateBolusHighNights)
+
+  test "late dinners before high nights are named, in one line" do
+    seed_nights { |high, back| [ dose(high && back != 13 ? 21 : 18, 6.0), dose(22, 0.6) ] }
+    found = high_nights
+
+    assert_equal "On five of six high nights, your last big bolus (over 3 U) was after 8 pm.", found.title
+    assert_nil found.body
+    assert_equal 6, found.evidence.rows.length
+    assert_equal "6 U at 9:00 pm.", found.evidence.rows.first.note
+    assert_equal "No big bolus from 8 pm to midnight.", found.evidence.rows.last.note
+    assert_match(/\Ahigh for 8\d% of the night\z/, found.evidence.rows.first.meta)
+    assert_equal "Seven other nights did not run high.", found.evidence.counterweight
+  end
+
+  test "a big bolus that was not counted says why in its row" do
+    seed_nights { |high, back| high && back != 13 ? [ dose(21, 6.0) ] : [] }
+    day = TODAY - 13
+    seed([ day ], flat(120, every: 5).merge((20 * 60...24 * 60).step(5).to_h { [ it, 230 ] }), treatments: { day => [ dose(22, 5.0) ] })
+    GlucoseReading.where(day: day, measured_at: (day.in_time_zone("UTC") + 20.hours)..).update_all(value_mgdl: 230)
+
+    assert_match(/\AOn five of six high nights, /, high_nights.title)
+    assert_equal "5 U at 10:00 pm, already high.", high_nights.evidence.rows.last.note
+  end
+
+  test "late dinners every night say nothing about the high ones" do
+    seed_nights { [ dose(21, 6.0) ] }
+    assert_nil high_nights
+  end
+
+  test "an early dinner with small corrections after it is not a late one" do
+    seed_nights { |high, _| [ dose(18, 4.0) ] + (high ? [ dose(21, 0.5), dose(22, 3.0) ] : []) }
+    assert_nil high_nights
+  end
+
+  test "a big correction taken while already high is not what came before it" do
+    seed_nights(evening: 230) { |high, _| [ dose(18, 6.0) ] + (high ? [ dose(22, 5.0) ] : []) }
+    assert_nil high_nights
+  end
+
+  test "a loop's own boluses are not a late dinner, marked as its own or not" do
+    seed_nights { |high, _| high ? [ dose(21, 5.0, kind: "smb", automatic: true) ] : [] }
+    assert_nil high_nights
+
+    Treatment.delete_all
+    GlucoseReading.delete_all
+    seed_nights { |high, _| (8..15).map { dose(it, 3.5) } + (high ? [ dose(21, 5.0) ] : []) }
+    assert_nil high_nights
   end
 
   # ---- 20. site age outcome (wave 1, SPEC §9) ---------------------------

@@ -317,6 +317,7 @@ en:
         dawn_climb: "Mornings that climbed"
         rebound_highs: "Lows that turned into highs"
         long_highs: "When it happened"
+        late_bolus_high_nights: "Nights above %{high} %{unit} a quarter of the time or more"
         lows_after_big_boluses: "Big boluses that ended low"
         weekend_gap: "Every weekend day in this period"
         best_stretch: "The run"
@@ -335,6 +336,10 @@ en:
         preset_clear: "%{label} at %{t}, no low."
         in_range: "%{pct}% in range."
         dawn: "%{a} at %{early}, %{b} by %{later}."
+        late_bolus: "%{u} at %{t}."
+        late_bolus_high: "%{u} at %{t}, already high."
+        late_bolus_unseen: "%{u} at %{t}, no reading before it."
+        no_late_bolus: "No big bolus from %{t} to midnight."
         long_high: "From %{t1} to %{t2}."
         rebound: "Low at %{t1}, %{v2} %{unit} by %{t2}."
         big_bolus: "%{u} at %{t1}, low at %{t2}."
@@ -345,6 +350,7 @@ en:
         down_to: "down to %{v} %{unit}"
         up_by: "up %{d} %{unit}"
         gap: "%{gap}"
+        night_above: "high for %{pct}% of the night"
         long_high: "%{dur} · peak %{v} %{unit}"
         meal_bolus: "%{u}"
         no_bolus: "no bolus found"
@@ -638,6 +644,13 @@ en:
         counter:
           one: "%{m} day had no high that long."
           other: "%{m} days had no high that long."
+      late_bolus_high_nights:
+        # One line. How often the other nights had one is checked, not said.
+        title: "On %{k} of %{n} high nights, your last big bolus (over %{u}) was after %{t}."
+        ask: "On %{k} of my %{n} high nights, my last big bolus was after %{t}. What would you change about late meals?"
+        counter:
+          one: "%{m} other night did not run high."
+          other: "%{m} other nights did not run high."
       lows_after_big_boluses:
         # The pairs the rows are, and the size a bolus has to reach to count.
         title: "%{k} of your %{n} boluses over %{u} ended in a low within three hours."

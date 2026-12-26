@@ -81,6 +81,15 @@ class Insights::EngineTest < ActiveSupport::TestCase
     assert_equal "time_of_day_highs", top.(window: "mornings", explains: true)
   end
 
+  test "a row that can say why goes ahead of the count of long highs, and one that cannot does not" do
+    long = candidate("long_highs", 90, lane: :highs)
+    nights = ->(explains) { candidate("late_bolus_high_nights", 60, lane: :highs, window: "nights", explains: explains) }
+
+    assert_equal "late_bolus_high_nights", engine_over(long, nights.(true)).shown.sole.rule
+    assert_equal "long_highs", engine_over(long, nights.(false)).shown.sole.rule
+    assert_equal "long_highs", engine_over(long, mornings).shown.sole.rule
+  end
+
   test "a climb that began at breakfast stays behind mornings that ran high, even with the higher rank" do
     climb = candidate("dawn_climb", 60, lane: :highs, window: "mornings")
     engine = engine_over(climb, candidate("time_of_day_highs", 30, lane: :highs, window: "mornings"), lows,
@@ -153,7 +162,7 @@ class Insights::EngineTest < ActiveSupport::TestCase
     lanes = Insights::Engine::RULES.group_by(&:lane).transform_values { it.map(&:key).sort }
 
     assert_equal %w[bedtime_and_night_lows exercise_afterglow low_days lows_after_big_boluses presets_that_end_low], lanes[:lows]
-    assert_equal %w[dawn_climb long_highs rebound_highs time_of_day_highs], lanes[:highs]
+    assert_equal %w[dawn_climb late_bolus_high_nights long_highs rebound_highs time_of_day_highs], lanes[:highs]
     assert_empty lanes.keys - Insights::Rules::Base::LANES
   end
 

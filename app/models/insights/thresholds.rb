@@ -61,6 +61,20 @@ module Insights
     LONG_HIGH_HOURS  = 4      # above it for longer than this, without a break
     LONG_HIGH_TIMES  = 3
 
+    # ---- High nights after a late bolus (SPEC §9 rule 24) --------------
+    LATE_BOLUS_MINUTE      = 20 * 60
+    LATE_BOLUS_UNITS       = 3.0  # over this: a meal, and not a loop's own dose
+    LATE_BOLUS_A_DAY       = 6    # more big ones a day than this are not one person's
+    LATE_BOLUS_READING_MIN = 15   # how old a reading can speak for the moment of a bolus
+    LATE_BOLUS_COVERAGE    = 70.0 # of the hours to six, or the night is not judged
+    # Over nights drawn by chance these speak at most one time in twenty.
+    LATE_BOLUS_HIGH_NIGHTS = 4
+    LATE_BOLUS_FINE_NIGHTS = 5
+    LATE_BOLUS_HITS        = 3
+    LATE_BOLUS_SHARE       = 0.5  # of the high nights…
+    LATE_BOLUS_TIMES       = 2.0  # …this many times as often as before the others…
+    LATE_BOLUS_GAP         = 0.4  # …and this much more of them
+
     # ---- Levers (SPEC §9) ----------------------------------------------
     EPISODE_GAP_MIN   = 30    # low readings this far apart are two episodes
     # A low worth a pattern lasted this long, or went under 3.0 mmol/L however

@@ -20,6 +20,9 @@ module Insights
 
     PART_OF_DAY = "time_of_day_highs"
 
+    # Only counts, and its count takes in the highs every other row is about.
+    LONG_HIGHS = "long_highs"
+
     RULES = [
       Rules::TimeOfDayHighs,
       Rules::LowDays,
@@ -28,6 +31,7 @@ module Insights
       Rules::DawnClimb,
       Rules::ReboundHighs,
       Rules::LongHighs,
+      Rules::LateBolusHighNights,
       Rules::LowsAfterBigBoluses,
       Rules::WeekendGap,
       Rules::BestStretch,
@@ -95,9 +99,14 @@ module Insights
     # it is what each can say that decides between them, not their ranks. The
     # climb goes first only when it was under way before breakfast, and not in
     # front of a row that can say when the meals were bolused.
+    #
+    # High nights are long highs too, so the count of those would nearly always
+    # come first: any row that can say why goes ahead of it.
     def highs_spot(rows = deduplicated)
       highs = rows.select { it.lane == :highs }
-      highs.select { it.window == highs.first.window }
+      top = highs.first
+      top = highs.find(&:explains) || top if top&.rule == LONG_HIGHS
+      highs.select { it.window == top.window }
            .min_by { [ it.explains ? 0 : 1, it.rule == PART_OF_DAY ? 0 : 1 ] }
     end
 

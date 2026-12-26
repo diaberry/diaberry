@@ -28,7 +28,8 @@ else it found waits behind *See more*. The one about your lows says what came
 before them when it can (exercise, a preset, a big bolus, a lower evening) and
 when they were if it cannot. If you log carbs, the one about your highs also says
 when that part of the day has the meal that rises most. Highs that last over four
-hours have a pattern of their own, and it needs nothing logged. No pattern about lows counts a quick dip: under
+hours have a pattern of their own, and it needs nothing logged. High nights have
+one when they mostly follow a big bolus you gave after 8 pm. No pattern about lows counts a quick dip: under
 fifteen minutes and never under 3.0 mmol/L (54 mg/dL). Every one of them opens:
 the days it was counted from, each with that day's trace and the moment that
 mattered marked on it, and a grey line saying how many days it *doesn't*
