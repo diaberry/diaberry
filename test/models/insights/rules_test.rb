@@ -1098,6 +1098,54 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_includes engine.rest.map(&:rule), "exercise_afterglow"
   end
 
+  # ---- 23. highs that will not come down (SPEC §9) ----------------------
+
+  # Above range from 9 am for `minutes`, a reading every five of them.
+  def long_high(minutes, value: 230, from: 9 * 60)
+    flat(120, every: 5).merge((from..(from + minutes)).step(5).to_h { [ it, value ] })
+  end
+
+  test "highs that last over four hours are counted, with nothing under the count" do
+    seed(days_back(14).drop(3), flat(120, every: 5))
+    seed(days_back(3), long_high(300))
+    found = rule(Insights::Rules::LongHighs)
+
+    assert_equal "Three times this fortnight you stayed above 10.0 for over four hours.", found.title
+    assert_nil found.body
+    assert_equal 3, found.evidence.rows.length
+    assert_equal "From 9:00 am to 2:00 pm.", found.evidence.rows.first.note
+    assert_equal "about five hours · peak 12.8 mmol/L", found.evidence.rows.first.meta
+    assert_equal "Eleven days had no high that long.", found.evidence.counterweight
+
+    in_mgdl = context_for.tap { |context| context.instance_variable_set(:@units, "mgdl") }
+    assert_match(/ you stayed above 180 for over four hours\.\z/, Insights::Rules::LongHighs.new(in_mgdl).call.title)
+  end
+
+  test "four hours, a break under the line, a quiet sensor and two times are not enough" do
+    broken = long_high(300).merge(11 * 60 => 170)
+    quiet = long_high(300).reject { |minute, _| minute.between?(11 * 60, 11 * 60 + 40) }
+    [ long_high(240), broken, quiet ].each do |shape|
+      GlucoseReading.delete_all
+      seed(days_back(14), shape)
+      assert_nil rule(Insights::Rules::LongHighs)
+    end
+
+    GlucoseReading.delete_all
+    seed(days_back(14).drop(2), flat(120, every: 5))
+    seed(days_back(2), long_high(300))
+    assert_nil rule(Insights::Rules::LongHighs)
+  end
+
+  test "a high across midnight is one, on the day it began, and a wider range moves the line" do
+    evenings = days_back(9).select { ((TODAY - it).to_i % 3) == 1 }
+    seed(evenings, flat(120, every: 5).merge((21 * 60...24 * 60).step(5).to_h { [ it, 190 ] }))
+    seed(evenings.map { it + 1 }, flat(120, every: 5).merge((0..120).step(5).to_h { [ it, 190 ] }))
+
+    assert_equal evenings, rule(Insights::Rules::LongHighs).evidence.rows.map(&:day)
+    wider = context_for.tap { |context| context.instance_variable_set(:@high, 200) }
+    assert_nil Insights::Rules::LongHighs.new(wider).call
+  end
+
   # ---- 20. site age outcome (wave 1, SPEC §9) ---------------------------
 
   def site_change_on(days)

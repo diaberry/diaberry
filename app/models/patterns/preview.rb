@@ -74,7 +74,7 @@ module Patterns
     end
 
     def pattern_lines(candidate)
-      lines = [ "", "  • #{candidate.title}", "    #{candidate.body}" ]
+      lines = [ "", "  • #{candidate.title}", ("    #{candidate.body}" if candidate.body.present?) ].compact
       evidence = candidate.evidence
       return lines if evidence.nil?
 
@@ -83,7 +83,7 @@ module Patterns
       lines << "      #{evidence.rest} more" if evidence.more?
       # Not twice: a rule whose lever could not fire already says this as its
       # body (SPEC §8.4.2).
-      if evidence.counterweight.present? && candidate.body.exclude?(evidence.counterweight)
+      if evidence.counterweight.present? && candidate.body.to_s.exclude?(evidence.counterweight)
         lines << "    #{evidence.counterweight}"
       end
       lines

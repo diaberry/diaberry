@@ -316,6 +316,7 @@ en:
         toughest_weekday: "Every %{weekday} in this period"
         dawn_climb: "Mornings that climbed"
         rebound_highs: "Lows that turned into highs"
+        long_highs: "When it happened"
         lows_after_big_boluses: "Big boluses that ended low"
         weekend_gap: "Every weekend day in this period"
         best_stretch: "The run"
@@ -334,6 +335,7 @@ en:
         preset_clear: "%{label} at %{t}, no low."
         in_range: "%{pct}% in range."
         dawn: "%{a} at %{early}, %{b} by %{later}."
+        long_high: "From %{t1} to %{t2}."
         rebound: "Low at %{t1}, %{v2} %{unit} by %{t2}."
         big_bolus: "%{u} at %{t1}, low at %{t2}."
         sensor_off: "Sensor off %{h} h."
@@ -343,6 +345,7 @@ en:
         down_to: "down to %{v} %{unit}"
         up_by: "up %{d} %{unit}"
         gap: "%{gap}"
+        long_high: "%{dur} · peak %{v} %{unit}"
         meal_bolus: "%{u}"
         no_bolus: "no bolus found"
         night_average: "night average %{v} %{unit}"
@@ -628,6 +631,13 @@ en:
         counter:
           one: "%{m} other low did not turn into a high."
           other: "%{m} other lows did not turn into a high."
+      long_highs:
+        # The count and nothing under it: the days say the rest.
+        title: "%{k} times %{period} you stayed above %{high} for over %{hours} hours."
+        ask: "I stayed above %{high} %{unit} for over %{hours} hours %{k} times in the last %{period_word}. What could be keeping me high that long?"
+        counter:
+          one: "%{m} day had no high that long."
+          other: "%{m} days had no high that long."
       lows_after_big_boluses:
         # The pairs the rows are, and the size a bolus has to reach to count.
         title: "%{k} of your %{n} boluses over %{u} ended in a low within three hours."

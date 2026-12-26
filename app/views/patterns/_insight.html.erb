@@ -18,7 +18,8 @@
     <span class="pattern__dot pattern__dot--<%= insight.tone %>" aria-hidden="true"></span>
     <span class="pattern__say">
       <span class="pattern__title"><%= insight.title %></span>
-      <span class="pattern__body"><%= insight.body %></span>
+      <%# A claim that says it all has nothing under it. %>
+      <% if insight.body.present? %><span class="pattern__body"><%= insight.body %></span><% end %>
     </span>
     <% if insight.sources? %>
       <span class="pattern__caret" data-caret aria-hidden="true">

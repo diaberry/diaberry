@@ -27,6 +27,7 @@ module Insights
       Rules::ToughestWeekday,
       Rules::DawnClimb,
       Rules::ReboundHighs,
+      Rules::LongHighs,
       Rules::LowsAfterBigBoluses,
       Rules::WeekendGap,
       Rules::BestStretch,

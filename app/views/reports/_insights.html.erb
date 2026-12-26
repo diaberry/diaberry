@@ -7,7 +7,7 @@
         <span class="insight__dot insight__dot--<%= insight.tone %>" aria-hidden="true"></span>
         <div class="insight__body">
           <span class="insight__title"><%= insight.title %></span>
-          <span class="insight__detail"><%= insight.body %></span>
+          <% if insight.body.present? %><span class="insight__detail"><%= insight.body %></span><% end %>
         </div>
       </div>
     <% end %>

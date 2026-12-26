@@ -56,6 +56,11 @@ module Insights
     BEDTIME_GAP      = 0.25   # …and this much more of them
     BEDTIME_COVERAGE = 70.0   # of the hours to six, or the night is not judged
 
+    # ---- Highs that will not come down (SPEC §9 rule 23) ----------------
+    LONG_HIGH_MGDL   = 180.0  # 10.0 mmol/L, or the person's own high limit if higher
+    LONG_HIGH_HOURS  = 4      # above it for longer than this, without a break
+    LONG_HIGH_TIMES  = 3
+
     # ---- Levers (SPEC §9) ----------------------------------------------
     EPISODE_GAP_MIN   = 30    # low readings this far apart are two episodes
     # A low worth a pattern lasted this long, or went under 3.0 mmol/L however

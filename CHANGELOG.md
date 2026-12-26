@@ -4,6 +4,9 @@ Updates install themselves, so a version number never means "you have something 
 
 ## Unreleased
 
+### Added
+- **A new pattern: highs that won't come down.** When you stay above 10.0 mmol/L (180 mg/dL) for over four hours, three times or more in a period, Patterns says how often: "Five times this month you stayed above 10.0 for over four hours". Open it to see when each one started and ended and how high it went. It needs nothing logged. If your own high limit is above 10.0, it uses yours.
+
 ### Changed
 - **If you log carbs, Patterns says in one place that your mornings run high and that breakfast rises more than your other meals.** Those were two patterns about the same part of the day. Now it is one: "13 of 14 mornings ran above range", and under it "Breakfast rises about twice as much as dinner for the same carbs". Lunch and dinner work the same way, "Ask my clinic" asks about both, and there is room for something else among the three. If you don't log carbs, nothing changes.
 
