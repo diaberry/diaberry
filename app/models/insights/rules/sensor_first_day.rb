@@ -89,7 +89,7 @@ module Insights
       # The size of it, and how many sensors did not do it (SPEC §9 rule 21).
       def counterweight_line
         counterweight(diffs.length - agreeing.length, d: fmt(median_diff.abs), unit: unit,
-                      under_over: say(low? ? :under : :over))
+                      under_over: say(low? ? :under : :over), low_high: say(low? ? :low : :high))
       end
 
       def row_for(row)

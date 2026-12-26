@@ -597,6 +597,24 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_equal 7, found.evidence.rows.length
   end
 
+  test "mornings that run high say what breakfast does, in one row" do
+    days = days_back(7)
+    seed_meals(days, breakfast: { at: 8 * 60, grams: 50, up: 145 },
+                     dinner: { at: 18 * 60, grams: 50, up: 55 })
+    keys = -> { Insights::Engine.new(context_for(length: 7)).then { it.shown + it.rest }.map(&:rule) }
+
+    Current.user.update!(count_carbs: true)
+    row = Insights::Engine.new(context_for(length: 7)).shown.find { it.rule == "time_of_day_highs" }
+    assert_match(/ mornings ran above range, /, row.title)
+    assert_match(/\ABreakfast rises about .+ per 50 g\.\z/, row.body)
+    assert_match(/What would you change\? My breakfast rises about /, row.ask)
+    assert_not_includes keys.call, "meal_response_by_slot"
+
+    Current.user.update!(count_carbs: false)
+    row = Insights::Engine.new(context_for(length: 7)).shown.find { it.rule == "time_of_day_highs" }
+    assert_match(/ stayed in range\.\z/, row.body)
+  end
+
   test "a person who does not log carbs is not told about their carbs" do
     Current.user.update!(count_carbs: false)
     days = days_back(7)
@@ -1189,13 +1207,25 @@ class Insights::RulesTest < ActiveSupport::TestCase
 
     assert found
     assert_equal "Your sensors read low for their first twelve hours, six of six times.", found.title
-    assert_equal "About 1.7 mmol/L under the days before; Zero sensors read about the same.",
+    assert_equal "About 1.7 mmol/L under the days before, every time.",
                  found.body
     assert_match(/Is that usual for this sensor\?/, found.ask)
     assert_equal "Sensor starts in this period", found.evidence.lead
     assert_match(/\AStarted 8:00 am: \S+ against \S+ the days before\.\z/,
                  found.evidence.rows.first.note)
     assert_equal "1.7 mmol/L under", found.evidence.rows.first.meta
+  end
+
+  test "a sensor that read the other way is not said to have read the same" do
+    starts = days_back(28).select { ((TODAY - it).to_i % 4).zero? }
+    seed(days_back(28) - starts, sensor_day(150))
+    seed(starts.drop(1), sensor_day(150, warmup: -30))
+    seed(starts.first(1), sensor_day(150, warmup: 18))
+    sensor_start_on(starts)
+
+    found = rule(Insights::Rules::SensorFirstDay, length: 28)
+    assert_equal "Your sensors read low for their first twelve hours, six of seven times.", found.title
+    assert_equal "About 1.7 mmol/L under the days before. One sensor did not read low.", found.body
   end
 
   test "sensors that read high before they settle say high" do

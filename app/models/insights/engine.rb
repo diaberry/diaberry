@@ -70,7 +70,7 @@ module Insights
       @deduplicated ||= begin
         grouped, ungrouped = candidates.partition { it.group.present? }
         best_of_each = grouped.group_by(&:group).values.map { |group| group.max_by { [ it.explains ? 1 : 0, it.rank ] } }
-        (ungrouped + best_of_each).sort_by { [ it.rule == LAST ? 1 : 0, -it.rank ] }
+        join_meal((ungrouped + best_of_each).sort_by { [ it.rule == LAST ? 1 : 0, -it.rank ] })
       end
     end
 
@@ -94,10 +94,24 @@ module Insights
     # it is what each can say that decides between them, not their ranks. The
     # climb goes first only when it was under way before breakfast, and not in
     # front of a row that can say when the meals were bolused.
-    def highs_spot
-      top = lane(:highs).first
-      lane(:highs).select { it.window == top.window }
-                  .min_by { [ it.explains ? 0 : 1, it.rule == PART_OF_DAY ? 0 : 1 ] } if top
+    def highs_spot(rows = deduplicated)
+      highs = rows.select { it.lane == :highs }
+      highs.select { it.window == highs.first.window }
+           .min_by { [ it.explains ? 0 : 1, it.rule == PART_OF_DAY ? 0 : 1 ] }
+    end
+
+    # Mornings that run high and a breakfast that rises more than dinner are one
+    # story, so the meal goes under the row about its own part of the day and
+    # leaves the useful spot to something else. Only under the row in the highs
+    # spot: behind "See more" it would be harder to find than on its own. A meal
+    # the person ignored does not come back this way.
+    def join_meal(rows)
+      highs = highs_spot(rows)
+      return rows unless highs&.rule == PART_OF_DAY
+      meal = rows.find { it.joins == highs.window && !ignored?(it, @today) }
+      return rows if meal.nil?
+
+      (rows - [ meal ]).map { it.equal?(highs) ? highs.joined_by(meal) : it }
     end
 
     def lane(name) = deduplicated.select { it.lane == name }

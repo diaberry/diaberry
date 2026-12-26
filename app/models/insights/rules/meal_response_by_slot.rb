@@ -13,6 +13,8 @@ module Insights
       PER = 50.0
       TWICE = 1.75
       THRICE = 2.75
+      # The part of the day each meal belongs to, as `Context::DAY_WINDOWS` counts.
+      PART = { breakfast: 1, lunch: 2, dinner: 3 }.freeze
 
       def call
         return nil unless context.counts_carbs?
@@ -24,6 +26,7 @@ module Insights
         candidate(
           rank: (25 + gap / Glucose::Units::MGDL_PER_MMOL * 5).round,
           dot: :high,
+          joins: Words::EXPWIN[PART.fetch(top)],
           title: say(title_key, a_name: Words.cap(Words.slot(top)), b_name: Words.slot(bottom),
                                 a: fmt(med(top)), b: fmt(med(bottom)), unit: unit),
           body: -> { body },

@@ -8,9 +8,11 @@ module Insights
   # experiment started from this pattern watches. `explains` marks a row that can
   # say what is behind the lows or the highs, and so goes ahead of one that only
   # counts them: for lows, what came before at least half of the low days
-  # (`Rules::Base#explains_lows?`).
+  # (`Rules::Base#explains_lows?`). `joins` is the window of the highs row this one
+  # belongs under, and `cause` is a body without its fallback (`joined_by`).
   Candidate = Struct.new(:rule, :rank, :tone, :title, :body_source, :ask, :group,
-                         :subject, :window, :lane, :explains, :evidence_source, keyword_init: true) do
+                         :subject, :window, :lane, :explains, :evidence_source,
+                         :joins, :cause_source, keyword_init: true) do
     def ask? = ask.present?
 
     # The body is built when something asks for it, for the same reason the
@@ -22,6 +24,15 @@ module Insights
     def body
       return @body if defined?(@body)
       @body = body_source.respond_to?(:call) ? body_source.call : body_source
+    end
+
+    # This row with another's claim under it: whatever this one could say about
+    # why, then the other's title. The two sit side by side and neither is called
+    # the reason for the other. The fallback goes, because it only counts the days
+    # the title left out, and the grey line under the rows says that too.
+    def joined_by(other)
+      self.class.new(**to_h, ask: [ ask, other.ask ].compact_blank.join(" "),
+                     body_source: -> { [ cause_source&.call, other.title ].compact.join(" ") })
     end
 
     # Evidence costs a pass over the period's readings, so it is built when

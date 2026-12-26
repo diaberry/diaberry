@@ -4,6 +4,12 @@ Updates install themselves, so a version number never means "you have something 
 
 ## Unreleased
 
+### Changed
+- **If you log carbs, Patterns says in one place that your mornings run high and that breakfast rises more than your other meals.** Those were two patterns about the same part of the day. Now it is one: "13 of 14 mornings ran above range", and under it "Breakfast rises about twice as much as dinner for the same carbs". Lunch and dinner work the same way, "Ask my clinic" asks about both, and there is room for something else among the three. If you don't log carbs, nothing changes.
+
+### Fixed
+- **The pattern about new sensors no longer says a sensor "read about the same" when it did not.** If seven of your eight sensors read low at first and one read high, it now says "One sensor did not read low".
+
 ## 3.10.0 - 2026-12-26
 
 ### Added

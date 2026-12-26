@@ -588,8 +588,9 @@ en:
         higher: "higher"
         ask: "My new sensors read about %{d} %{unit} %{lower_higher} for their first twelve hours. Is that usual for this sensor?"
         counter:
-          one: "About %{d} %{unit} %{under_over} the days before; %{m} sensor read about the same."
-          other: "About %{d} %{unit} %{under_over} the days before; %{m} sensors read about the same."
+          zero: "About %{d} %{unit} %{under_over} the days before, every time."
+          one: "About %{d} %{unit} %{under_over} the days before. %{m} sensor did not read %{low_high}."
+          other: "About %{d} %{unit} %{under_over} the days before. %{m} sensors did not read %{low_high}."
       toughest_weekday:
         # The numbers move into the title, and the body names the shape those
         # days took rather than grading them.

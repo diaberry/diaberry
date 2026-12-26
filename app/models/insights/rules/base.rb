@@ -33,11 +33,12 @@ module Insights
       # runs a lever passes the lever, not its answer, so a rule the engine
       # drops never pays for a sentence nobody reads.
       def candidate(rank:, dot:, title:, body:, ask: nil, group: nil, subject: "", window: "all",
-                    explains: false)
+                    explains: false, joins: nil, cause: nil)
         raise ArgumentError, "unknown tone #{dot}" unless TONES.include?(dot)
         Candidate.new(rule: self.class.key, rank: rank, tone: dot, title: title,
                       body_source: body, ask: ask, group: group, subject: subject,
                       window: window, lane: self.class.lane, explains: explains,
+                      joins: joins, cause_source: cause,
                       evidence_source: -> { evidence })
       end
 

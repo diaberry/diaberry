@@ -28,7 +28,8 @@ module Insights
           window: Words::EXPWIN[worst[:index]],
           explains: gate_met?,
           title: title,
-          body: -> { body },
+          body: -> { cause || counterweight_line },
+          cause: -> { cause },
           ask: say(:ask, **words)
         )
       end
@@ -82,14 +83,15 @@ module Insights
       end
 
       # Logged first — when the window's meals were dosed — then what the loop
-      # still had working at the peak, then the denominator (SPEC §9).
-      def body
+      # still had working at the peak. Nil when neither can, and the row falls
+      # back to the denominator (SPEC §9).
+      def cause
         if gate_met?
           return say(:body, plural: plural, m: Words.number(days_in_window - source_days.length),
                             high_phrase: Words.dosing(Stats.median(high_dosing)),
                             ok_phrase: Words.dosing(Stats.median(other_dosing)))
         end
-        return counterweight_line unless loop_gate?(carrying, source_days.length)
+        return unless loop_gate?(carrying, source_days.length)
 
         say(:body_iob, plural: plural, j: Words.number(nights_in(carrying)),
                        **iob_words(carrying))

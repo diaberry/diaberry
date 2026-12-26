@@ -91,6 +91,55 @@ class Insights::EngineTest < ActiveSupport::TestCase
     assert_equal "dawn_climb", engine_over(climb).shown.sole.rule
   end
 
+  # ---- a meal under its own part of the day (SPEC §9) -------------------
+
+  def mornings(**options) = candidate("time_of_day_highs", 60, lane: :highs, window: "mornings", **options)
+
+  def breakfast
+    candidate("breakfast", 50).tap { it.joins = "mornings" }
+  end
+
+  test "a meal goes under the highs row about its part of the day, and the next useful row moves up" do
+    highs = mornings.tap { |row| row.body_source = "the denominator"; row.ask = "Mornings?" }
+    engine = engine_over(lows, highs, breakfast.tap { it.ask = "Breakfast?" }, candidate("a", 20), candidate("b", 10))
+
+    assert_equal %w[low_days time_of_day_highs a], engine.shown.map(&:rule)
+    assert_equal %w[b], engine.rest.map(&:rule)
+    assert_equal "breakfast", engine.shown.second.body
+    assert_equal "Mornings? Breakfast?", engine.shown.second.ask
+  end
+
+  test "what the highs row could say about why stays in front of the meal" do
+    highs = mornings.tap { it.cause_source = -> { "Bolused late." } }
+
+    assert_equal "Bolused late. breakfast", engine_over(highs, breakfast).shown.sole.body
+  end
+
+  test "a meal keeps its own row when the highs spot is about something else" do
+    climb = candidate("dawn_climb", 40, lane: :highs, explains: true, window: "mornings")
+
+    assert_equal %w[dawn_climb breakfast], engine_over(climb, mornings, breakfast).shown.map(&:rule)
+    assert_equal %w[time_of_day_highs breakfast],
+                 engine_over(candidate("time_of_day_highs", 60, lane: :highs, window: "evenings"), breakfast).shown.map(&:rule)
+    assert_equal %w[breakfast], engine_over(breakfast).shown.map(&:rule)
+  end
+
+  test "an ignored meal does not come back under the highs row" do
+    [ { today: [ [ "breakfast", "" ] ] }, { settled: [ [ "breakfast", "" ] ] } ].each do |ignores|
+      row = engine_over(mornings, breakfast, **ignores).shown.sole
+
+      assert_equal "time_of_day_highs", row.rule
+      assert_equal "", row.body
+    end
+  end
+
+  test "ignoring the joined row today does not bring the meal up in its place" do
+    engine = engine_over(mornings, breakfast, today: [ [ "time_of_day_highs", "" ] ])
+
+    assert_empty engine.shown
+    assert_empty engine.rest
+  end
+
   test "the best stretch is last however long it is, shown or in the rest" do
     stretch = candidate("best_stretch", 100)
 
