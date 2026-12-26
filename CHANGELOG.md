@@ -22,6 +22,7 @@ Updates install themselves, so a version number never means "you have something 
 - **A weekday is called hard only when it really looks like one.** With four Mondays in a month, one is always the lowest by chance. Patterns now needs twelve weeks, and most of those Mondays have to have been harder, before it says so. You will see that pattern less often, and only over 90 days.
 
 ### Fixed
+- **"Your best stretch" no longer counts across days you have hidden.** With days hidden by a tag it could say "9 days in a row" about nine days spread over twelve.
 - **Patterns no longer says you ate nothing when you only logged nothing.** The pattern about mornings that climb says "no carbs and no bolus logged", and only on days you logged carbs. With carb counting off it leaves food out, and "Ask my clinic" no longer asks about your basal when breakfast could be the reason.
 - **The pattern about bolusing before a meal says how much less you rose, which is what it measures.** It used to call that number a lower peak, and the real difference between the peaks could be something else.
 - **"The loop still had insulin working" is said only when it was clearly more than usual for you at that hour,** and it tells you what usual is. There is nearly always some, so the old sentence was true on good days too.

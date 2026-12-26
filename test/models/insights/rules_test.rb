@@ -1839,6 +1839,22 @@ class Insights::RulesTest < ActiveSupport::TestCase
     assert_nil rule(Insights::Rules::BestStretch)
   end
 
+  test "a day hidden by its tag ends the run, because the days either side are not in a row" do
+    seed(days_back(14), flat(260))
+    seed(days_back(9), flat(120))
+    window = window_of(14)
+    hiding = ->(day) {
+      dates = window.to_a - [ day ]
+      Insights::Rules::BestStretch.new(Insights::Context.new(
+        window: window, dates: dates, stats: DayStat.where(day: dates).order(:day).to_a,
+        low: LOW, high: HIGH, units: "mmol", zones: "UTC")).call
+    }
+
+    assert_equal "Your best stretch: 5 days in a row.", hiding.(TODAY - 5).title
+    assert_equal "From 17 Aug to 21 Aug, all above 70%.", hiding.(TODAY - 5).body
+    assert_equal "Your best stretch: 9 days in a row.", hiding.(TODAY - 12).title
+  end
+
   # ---- 12. sensor gaps ------------------------------------------------
 
   # The rewrite (SPEC §9): the title says what we could see, and the body says

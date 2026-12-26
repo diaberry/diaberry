@@ -29,22 +29,15 @@ module Insights
         source_row(day, note: note(:in_range, pct: pct(day_tir(day) || 0)))
       end
 
+      # In a row is by the calendar: `dates` leaves out the days a tag filter
+      # hides, and a run does not reach across one.
       def longest_run
-        best = nil
-        current = []
-
-        context.dates.each do |date|
-          stat = context.stats_by_day[date]
-          if stat&.any_readings? && stat.tir >= Context::GOOD_TIR
-            current << date
-          else
-            best = current.dup if best.nil? || current.length > best.length
-            current = []
-          end
-        end
-        best = current.dup if best.nil? || current.length > best.length
-        best.presence
+        context.dates.select { good?(context.stats_by_day[it]) }
+               .slice_when { |day, following| following != day + 1 }
+               .max_by(&:length)
       end
+
+      def good?(stat) = stat&.any_readings? && stat.tir >= Context::GOOD_TIR
 
       def short_date(date) = "#{date.day} #{Window::MONTHS[date.month - 1]}"
     end
