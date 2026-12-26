@@ -4,17 +4,21 @@ Updates install themselves, so a version number never means "you have something 
 
 ## Unreleased
 
+## 3.9.0 - 2026-12-26
+
 ### Changed
 - **A new override, temp target or Loop preset is set up first and goes on your timeline once, when you press Create.** After you have started tracking, adding one used to write a timeline line for every setting you filled in and offered "Save and monitor it" on each, to watch an override that had never run. Now a new one says "Setting up", its settings save with a plain Save, and nothing is logged until you press "Create Override" (or "Create Temp Target", "Create Preset"). "Add new" waits until you have created it or thrown it away. The timeline then says "Override · Sleep, Added", and taking one away says "Removed". Changing a finished one is logged, and can be monitored, like any other setting. Nothing changes before you start tracking, or for overrides you already have.
 - **While an override is open on the Therapy page, its title row no longer repeats the numbers.** The settings are right there below it, so the row says only "Setting up" while it is new and nothing once it is built. Shut it again and the short summary, like "80% · 1 h", is back.
 - **On the Therapy timeline, several changes to one override on the same day fold into one line.** Setting up Sleep, then changing three of its settings, used to be four lines in a row. Now it is "OVERRIDE · SLEEP, 3 changes", with the settings that moved written beneath, and a tap opens the lines one by one, each with its own reason. A single change is still a line of its own, and so are "Added" and "Removed".
 
 ### Fixed
-- **Security fixes in the software Diaberry is built on.** One of them is in the web server: a single misbehaving visitor could have made Diaberry slow or unreachable for everyone else.
 - **Safari's new Adaptive Dark Mode no longer repaints Diaberry.** Safari on iOS 27.3 can darken a website that says it is light, and in doing so it changed the colours that mean low, in range and high, so a reading could look like something it was not. Diaberry now tells Safari to leave its colours alone, on every page, and keeps its warm light look on a phone that is set to dark. If you opened Diaberry on that update and the colours looked off, this is why; they are the real ones again. Diaberry still has no dark theme of its own.
 - **On the Therapy timeline, a change to an override's setting says which override.** A line used to read "Duration 1 h → 7 h" with nothing to say whether it was Sleep's or Workout's. It now has the override's name above it, like "OVERRIDE · SLEEP", and a setting of your loop app's own has no label. Lines you already have are named where the override still exists, and the same name appears in the text of an experiment you start from such a change.
 - **A duration on the Therapy page is typed as hours and minutes.** An override, a temp target or a Loop preset used to take only minutes, so a seven-hour sleep override meant working out 420 yourself. There are now two boxes, hours and minutes, and an empty one counts as zero: 7 hours is a 7, half an hour is a 30. Typing 90 minutes turns into 1 hr 30 min when you leave the box.
 - **Trio's overrides are called overrides on the Therapy page.** Adding something under Adjustments offered "Adjustment" and "Temporary Target", words Trio does not use. It now offers "Override" and "Temp Target", the same as the tabs and buttons on your phone, and an override you already added is titled "Override · Name" from now on.
+
+### Security
+- **Seven security fixes in the software Diaberry is built on.** The one that matters most is in the web server, Puma: a single misbehaving visitor could have made Diaberry slow or unreachable for everyone else (GHSA-g9rf-rjhq-wqqj). Nokogiri, which reads web page code, had one where specially made input could slow it down (GHSA-v6f4-g4fj-6x42). The other five are in smaller parts. All seven are closed.
 
 ## 3.8.1 - 2026-12-14
 
