@@ -684,6 +684,30 @@ en:
           one: "%{m} day was fully covered."
           other: "%{m} days were fully covered."
 
+    # The last section of Patterns: every year and month there is (SPEC §8.4.8).
+    time_machine:
+      metrics:
+        tir:
+          label: "In range"
+          more: "More time in range"
+          spoken: "in range"
+          value: "%{n}%"
+        low:
+          label: "Lows"
+          more: "More time low"
+          spoken: "low"
+          value: "%{n}%"
+        insulin:
+          label: "Insulin"
+          more: "More insulin"
+          spoken: "insulin a day"
+          value: "%{n} U"
+        carbs:
+          label: "Carbs"
+          more: "More carbs"
+          spoken: "carbs a day"
+          value: "%{n} g"
+
   # Why a backup file cannot be taken in (SPEC §8.12.5). Plain sentences for a
   # person who is holding a file and does not know what is wrong with it: what
   # is wrong, and what to do. Never a value from the file, only which kind of
