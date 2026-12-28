@@ -43,7 +43,7 @@
           <%= render "list", page: @page %>
 
           <dialog class="tm-days-dialog" data-time-machine-target="monthDialog" <%= "open" if @page.open %>
-                  data-action="close->time-machine#sheetClosed click->time-machine#backdrop"
+                  data-action="close->time-machine#sheetClosed cancel->time-machine#back click->time-machine#backdrop"
                   aria-label="<%= t("patterns.time_machine.title") %>">
             <%= render "month_frame", page: @page, month: @page.open %>
           </dialog>

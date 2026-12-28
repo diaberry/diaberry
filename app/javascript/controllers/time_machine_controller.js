@@ -8,6 +8,8 @@ const SHORT = "(max-height:560px) and (max-width:1023px)"
 // A phone's header: how tall it is big, and how much of it scrolling takes.
 const HEAD = 374
 const CUT = 190
+// How long a phone's sheet takes to slide away, as app.css has it.
+const SINK = 240
 
 // Time machine, the last section of Patterns (SPEC §8.4.8). The server has
 // drawn every year of the open tab, so choosing a year, or peeking at one, is
@@ -64,6 +66,7 @@ export default class extends Controller {
     clearTimeout(this.drawn)
     clearTimeout(this.settled)
     clearTimeout(this.soon)
+    clearTimeout(this.sinking)
   }
 
   // Not while something is there or on its way: Turbo would ask twice, and the
@@ -90,10 +93,31 @@ export default class extends Controller {
   // A tap on what is left of the page above it. The sheet's own margins are the
   // same element, so where the tap was decides.
   above(event) {
-    if (event.target === this.screenTarget && event.clientY < this.screenTarget.getBoundingClientRect().top) this.shut()
+    if (event.target === this.screenTarget && event.clientY < this.screenTarget.getBoundingClientRect().top) this.shut(event)
   }
 
-  shut() { this.screenTarget.close() }
+  shut(event) {
+    event?.preventDefault()
+    // Put away from here on, whatever happens while it slides.
+    delete this.element.dataset.up
+    this.sink(this.screenTarget)
+  }
+
+  // A sheet slides away and is closed when it is down. Anything else, and
+  // anybody who asked for less motion, has it closed at once.
+  sink(dialog, after = () => {}) {
+    if (dialog.classList.contains("is-sinking")) return
+
+    const close = () => {
+      dialog.classList.remove("is-sinking", "is-rising")
+      if (dialog.open) dialog.close()
+      after()
+    }
+    if (!dialog.matches(":modal") || reducedMotion()) return close()
+
+    dialog.classList.add("is-sinking")
+    this.sinking = setTimeout(close, SINK)
+  }
 
   // By the ✕, Escape or a phone's back gesture. A page being set aside closes
   // it too, and that one is to be found open again.
@@ -471,9 +495,11 @@ export default class extends Controller {
   // as open, to be raised again on the way back. So is the screen under it.
   putAway() {
     this.finishDrawing()
+    clearTimeout(this.sinking)
+    this.element.querySelectorAll(".is-sinking").forEach((dialog) => dialog.classList.remove("is-sinking"))
     if (this.hasMonthDialogTarget && this.monthDialogTarget.matches(":modal")) {
       this.monthDialogTarget.close()
-      this.monthDialogTarget.setAttribute("open", "")
+      if (this.viewTarget.dataset.month) this.monthDialogTarget.setAttribute("open", "")
     }
     if (!this.screenTarget.open) return
 
@@ -559,17 +585,18 @@ export default class extends Controller {
     if (!month || this.elsewhere(event)) return
 
     event.preventDefault()
-    this.closeMonth()
-    this.paint()
-    // There is a card and a row for each month; the one on screen takes focus.
-    const links = [ ...this.viewTarget.querySelectorAll(`a[data-month="${month}"]`) ]
-    links.find((link) => link.offsetParent)?.focus({ preventScroll: true })
+    this.closeMonth(() => {
+      this.paint()
+      // There is a card and a row for each month; the one on screen takes focus.
+      const links = [ ...this.viewTarget.querySelectorAll(`a[data-month="${month}"]`) ]
+      links.find((link) => link.offsetParent)?.focus({ preventScroll: true })
+    })
   }
 
-  closeMonth() {
+  closeMonth(after) {
     delete this.viewTarget.dataset.month
     this.wanted = this.day = null
-    if (this.hasMonthDialogTarget && this.monthDialogTarget.open) this.monthDialogTarget.close()
+    if (this.hasMonthDialogTarget && this.monthDialogTarget.open) this.sink(this.monthDialogTarget, after)
   }
 
   peekDay(event) {

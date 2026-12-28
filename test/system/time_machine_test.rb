@@ -404,6 +404,29 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     assert_equal 0, evaluate_script("scrollY")
   end
 
+  test "a phone's sheets slide away, and are simply gone with less motion asked for" do
+    history_since Date.new(2025, 1, 1)
+    on_a_phone
+    going = ->(sheet, close) do
+      evaluate_script("(() => { document.querySelector('#{close}').click(); " \
+                      "return document.querySelector('#{sheet}').getAnimations().map((it) => it.animationName) })()")
+    end
+
+    row("July 2026").click
+    assert_sheet "2026-07"
+    assert_includes going.call(".tm-days-dialog", ".tm-month-days__close"), "tm-sink"
+    assert_no_sheet
+    assert_includes going.call(".tm-screen", ".tm-top__close"), "tm-sink"
+    assert_no_selector ".tm-screen"
+
+    motion("reduce")
+    find(".tm-tile").click
+    assert_selector ".tm-screen:modal"
+    assert_empty going.call(".tm-screen", ".tm-top__close")
+    assert_no_selector ".tm-screen", wait: 0
+    assert_no_errors
+  end
+
   test "a phone's screen is found as it was left, header and all" do
     history_since Date.new(2023, 1, 1)
     on_a_phone

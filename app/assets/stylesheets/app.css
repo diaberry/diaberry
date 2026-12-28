@@ -3048,6 +3048,9 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
     position:sticky;top:0;z-index:7;display:flex;align-items:center;justify-content:space-between;
     margin:0 calc(-1 * var(--tm-bleed));padding:14px 10px 0 var(--tm-bleed);
     height:72px;box-sizing:border-box;background:var(--paper);
+    /* Over the tabs' own margin, so that what goes past under the two does not
+       show as a hairline where they meet. */
+    box-shadow:0 4px 0 var(--paper);
   }
   .tm-top .tm-top__close{display:block}
   .tm-top .section-rule > span:first-child{font-size:24px;font-weight:var(--fw-semibold);color:var(--ink-800)}
@@ -3060,6 +3063,7 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
   .tm-bar{
     position:sticky;top:72px;z-index:6;display:block;
     margin:0 calc(-1 * var(--tm-bleed));padding:8px var(--tm-bleed);background:var(--paper);
+    box-shadow:0 2px 0 var(--paper);
   }
   .tm-bar .tm-key{display:none}
   .tm-tabs{flex-wrap:nowrap;gap:6px}
@@ -3158,6 +3162,10 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
   }
   .tm-days-dialog::backdrop{background:rgba(60,50,40,.32);animation:om-fade .3s var(--ease-out) both}
   .tm-days-dialog turbo-frame{display:block}
+  /* Both sheets go the way they came. The controller closes them when they are
+     down (SINK). */
+  .tm-screen.is-sinking:modal,.tm-days-dialog.is-sinking:modal{animation:tm-sink .24s cubic-bezier(.5,0,.75,.4) both}
+  .tm-screen.is-sinking::backdrop,.tm-days-dialog.is-sinking::backdrop{animation:tm-fade-out .24s linear both}
   .tm-month-days{gap:var(--space-3);padding:10px 20px calc(30px + env(safe-area-inset-bottom));animation:none}
   .tm-month-days::before{content:"";align-self:center;width:36px;height:5px;border-radius:var(--radius-pill);background:var(--warm-300)}
   .tm-month-days__head{display:none}
@@ -3182,6 +3190,8 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
 @media (max-width:639px){.tm{--tm-bleed:calc(16px + var(--space-1))}}
 @media (max-width:374px){.tm-head .tm-head__info .tm-key__steps span{width:10px}}
 @keyframes tm-rise{from{transform:translateY(100%)}}
+@keyframes tm-sink{to{transform:translateY(100%)}}
+@keyframes tm-fade-out{to{opacity:0}}
 /* A phone on its side has no room to keep a header: it scrolls with the rest. */
 @media (max-height:560px) and (max-width:1023px){
   .tm-bar{position:static}
