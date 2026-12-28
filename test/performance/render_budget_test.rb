@@ -96,6 +96,51 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
     puts "  patterns (90 days, see more): #{(elapsed * 1000).round} ms, #{queries} queries"
   end
 
+  # Time machine is the one screen that reads all of history, as sums over
+  # `day_stats` (SPEC §8.4.8, §11). It comes on top of Patterns, so its budget
+  # is its own: 100 ms is the target on the machine it was written on, and twice
+  # that is allowed here. The size is what ten years of days may weigh on the
+  # wire.
+  TIME_MACHINE_BUDGET = 0.2.seconds
+  # Signing in, the setup gate and the zones are four; a Carbs switch nobody has
+  # touched is one more, read from the last fortnight of `day_stats`; then the
+  # page is one grouped query and an open month two.
+  TIME_MACHINE_QUERY_BUDGET = 7
+  TIME_MACHINE_BYTES = 60.kilobytes
+
+  test "time machine renders five years inside the budget, and ten years stay small" do
+    frame = { "Turbo-Frame" => "time-machine" }
+    get time_machine_path, headers: frame # so that compiling is not what is timed
+    # A test keeps its queries' answers from one request to the next; the server
+    # does not.
+    ActiveRecord::Base.connection.clear_query_cache
+
+    elapsed, queries = measure { get time_machine_path, headers: frame }
+
+    assert_response :success
+    assert_operator elapsed, :<, TIME_MACHINE_BUDGET, "time machine took #{(elapsed * 1000).round} ms"
+    assert_operator queries, :<=, TIME_MACHINE_QUERY_BUDGET, "time machine ran #{queries} queries"
+    puts "  time machine (5 years): #{(elapsed * 1000).round} ms, #{queries} queries"
+
+    month = (Current.today << 14).strftime("%Y-%m")
+    ActiveRecord::Base.connection.clear_query_cache
+    elapsed, queries = measure { get time_machine_month_path(month), headers: { "Turbo-Frame" => "time-machine-month" } }
+
+    assert_response :success
+    assert_operator elapsed, :<, TIME_MACHINE_BUDGET, "one month took #{(elapsed * 1000).round} ms"
+    assert_operator queries, :<=, TIME_MACHINE_QUERY_BUDGET, "one month ran #{queries} queries"
+    puts "  time machine (one month): #{(elapsed * 1000).round} ms, #{queries} queries"
+
+    DayStat.all.map { it.attributes.except("id").merge("day" => it.day - DAYS) }
+           .each_slice(500) { DayStat.insert_all(it) }
+    get time_machine_path, headers: frame
+
+    assert_response :success
+    bytes = ActiveSupport::Gzip.compress(response.body).bytesize
+    assert_operator bytes, :<=, TIME_MACHINE_BYTES, "ten years weigh #{bytes} bytes"
+    puts "  time machine (10 years): #{response.body.bytesize / 1024} KB, #{bytes / 1024} KB gzipped"
+  end
+
   # The heaviest page in the app: a month of day pages, each with three charts,
   # plus the AGP over the window. This is where per-day queries would hide.
   test "a full 31-day daily report renders inside the budget" do
