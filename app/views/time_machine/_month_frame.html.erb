@@ -28,6 +28,7 @@
         </h3>
       </div>
 
+      <% way_back = TimeMachine::WayBack.new(metric: page.metric.key, month: page.key(month)).to_params %>
       <div class="tm-days">
         <% Date::ABBR_DAYNAMES.rotate(1).each do |name| %>
           <span class="tm-days__weekday" aria-hidden="true"><%= name.first %></span>
@@ -36,7 +37,7 @@
 
         <% page.days(month).each do |day| %>
           <% if day.value %>
-            <%= link_to day_path(day.date), class: [ "tm-day", "tm-s#{day.step}" ],
+            <%= link_to day_path(day.date, way_back), class: [ "tm-day", "tm-s#{day.step}" ],
                   data: { turbo_frame: "_top", big: day.value, small: page.day_name(day.date), say: page.day_action(day),
                           action: "pointerenter->time-machine#peekDay pointerleave->time-machine#unpeekDay " \
                                   "focus->time-machine#peekDay blur->time-machine#unpeekDay " \

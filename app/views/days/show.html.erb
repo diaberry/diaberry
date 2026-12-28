@@ -22,14 +22,15 @@
         slide (SPEC §8.3, `day_rise_controller.js`). %>
     <div class="card__body stack stack-6 day">
       <div class="day__head">
-        <%= link_to diary_path(window_params), class: "day__back", title: "Back to your diary" do %><%= render "days/chevron_glyph", direction: :prev %><% end %>
+        <%= link_to @way_back ? time_machine_back_path : diary_path(window_params), class: "day__back",
+              title: @way_back ? t("patterns.time_machine.way_back") : "Back to your diary" do %><%= render "days/chevron_glyph", direction: :prev %><% end %>
         <%# The date and its "today" together. %>
         <div class="day__heading">
           <%# "Thursday, August 6" — the long date form. %>
           <span class="day__title day__title--long"><%= l @date, format: "%A, %B %-d" %></span>
           <%# The phone's title: "Today", "Yesterday" or the weekday, and the
               way into the same picker the date chip opens (SPEC §8.3.7). %>
-          <%= link_to day_short_label(@date), day_path(@date, window_params.merge(pick: 1)),
+          <%= link_to day_short_label(@date), day_path(@date, day_params.merge(pick: 1)),
                 class: "day__title day__title--short" %>
           <%# A day that is still happening says so, quietly (SPEC §8.3). On a
               phone the title says it already. %>

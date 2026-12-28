@@ -368,8 +368,8 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
     assert_select "a.tm-day", 9
     assert_select ".tm-day--none", 1
     assert_select ".tm-day--outside", 9 + 12
-    assert_select "a.tm-day[href='/days/2026-08-11'][data-turbo-frame=_top][aria-label=?]",
-                  "11 August 2026: 70% in range"
+    assert_select "a.tm-day[href=?][data-turbo-frame=_top][aria-label=?]",
+                  "/days/2026-08-11?from=time-machine&metric=tir&month=2026-08", "11 August 2026: 70% in range"
     assert_select "a.tm-day[data-small='19 Aug 2026'][aria-label=?]", "19 August 2026: 40% in range, so far"
     assert_select ".tm-month-days__head a[aria-label='Back to 2026']", text: "‹ 2026"
   end
@@ -432,6 +432,64 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
 
     DayStat.find_by!(day: Date.new(2026, 8, 1)).update!(pct_target: 10.0, updated_at: 1.hour.from_now)
     assert_equal 200, month_frame("2026-08", headers: { "HTTP_IF_NONE_MATCH" => held }).status
+  end
+
+  WAY = { from: "time-machine", metric: "low", month: "2025-03" }.freeze
+  THERE = "/patterns?from=time-machine&metric=low&month=2025-03#time-machine".freeze
+
+  # Every link on the day page that stays on a day page.
+  def day_links = css_select("a[href^='/days/']").map { it["href"] }
+
+  test "a day opened from it goes back to it, however far it has been stepped" do
+    get day_path(Date.new(2025, 3, 9), **WAY, pick: 1)
+
+    assert_select "a.day__back[href=?][title=?]", THERE, "Back to Time machine"
+    assert_select "a.day-bar__pill[href=?][aria-label=?]", THERE, "Back to Time machine" do
+      assert_select "span", text: "Time machine"
+    end
+    assert_operator day_links.length, :>, 20, "the steps and the whole calendar"
+    day_links.each { assert_includes it, "from=time-machine&length=14&metric=low&month=2025-03" }
+  end
+
+  test "a day opened any other way is as it was" do
+    [ {}, { from: "somewhere", metric: "low", month: "2025-03" }, { metric: "low" } ].each do |params|
+      get day_path(Date.new(2025, 3, 9), **params)
+
+      assert_select "a.day__back[title=?]", "Back to your diary"
+      assert_select "a.day-bar__pill span", text: "Diary"
+      day_links.each { assert_no_match(/from=|metric=|month=/, it) }
+    end
+  end
+
+  test "only a tab and a month it knows are carried" do
+    get day_path(Date.new(2025, 3, 9), from: "time-machine", metric: "<script>", month: "2025-13")
+
+    assert_select "a.day__back[href=?]", "/patterns?from=time-machine#time-machine"
+  end
+
+  test "Patterns asks for the tab and month it is coming back to, and nothing else" do
+    two_years
+
+    get patterns_path(**WAY)
+    assert_select "turbo-frame#time-machine[src=?]", "/patterns/time_machine?metric=low&month=2025-03"
+
+    get patterns_path(from: "somewhere", metric: "low", month: "2025-03")
+    assert_select "turbo-frame#time-machine[src=?]", "/patterns/time_machine"
+
+    get patterns_path
+    plain = response.headers["ETag"]
+    get patterns_path(**WAY), headers: { "HTTP_IF_NONE_MATCH" => plain }
+    assert_response :success
+  end
+
+  test "choosing a new period on the way back does not open the month again" do
+    two_years
+
+    get patterns_path(**WAY, period: 1)
+
+    links = css_select("dialog a[href^='/patterns']").map { it["href"] }
+    assert_not_empty links
+    links.each { assert_no_match(/from=|metric=|month=/, it) }
   end
 
   test "it carries no inline style" do

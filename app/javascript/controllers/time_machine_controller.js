@@ -61,10 +61,15 @@ export default class extends Controller {
   get phone() { return this.phoneScreen.matches }
 
   // A view arrives with the first load and with every change of tab.
-  viewTargetConnected() {
+  viewTargetConnected(view) {
+    // Back from a day, the server draws the month open. Each view is marked, so
+    // one the browser puts back keeps the place it was left at.
+    const arriving = view.dataset.month && !view.dataset.settled
+    view.dataset.settled = "true"
     this.peeked = this.day = this.wanted = null
     this.mended()
     this.settle()
+    if (arriving && this.phone) this.standAt(view.dataset.month)
     this.armDrawing()
 
     if (this.refocus) {
@@ -245,8 +250,8 @@ export default class extends Controller {
   }
 
   // Where the header stops: under the tabs, and under whatever the phone keeps
-  // for itself at the top.
-  get stick() { return parseFloat(getComputedStyle(this.pictureTarget).top) || 0 }
+  // for itself at the top. On its side nothing stops, and the top is the top.
+  get stick() { return this.shortScreen.matches ? 0 : parseFloat(getComputedStyle(this.pictureTarget).top) || 0 }
 
   // How far the months have gone up past there.
   get moved() {
@@ -255,18 +260,37 @@ export default class extends Controller {
     return Math.max(0, this.stick - this.spaceTarget.getBoundingClientRect().top)
   }
 
+  // What the big header covers of what is below it. A phone on its side keeps
+  // no header.
+  get headroom() { return this.shortScreen.matches ? 0 : HEAD }
+
   // Choosing a year goes straight to its months, with the header big again. The
   // newest year's months are right under it already.
   jump(year) {
     const section = this.listYearTargets.find((one) => Number(one.dataset.year) === year)
-    const newest = section === this.listYearTargets[0]
+    const newest = section === this.listYearTargets[0] && !this.shortScreen.matches
     const to = newest ? this.spaceTarget : section.querySelector(".tm-list__title")
-    const by = to.getBoundingClientRect().top - this.stick - (newest ? 0 : HEAD)
+    const by = to.getBoundingClientRect().top - this.stick - (newest ? 0 : this.headroom)
 
     // Above the newest months already, there is nothing to move.
     if (!(newest && by > 0)) scrollBy({ top: by, behavior: "instant" })
     this.anchor = this.moved
     this.shrink(0)
+  }
+
+  // A phone coming back from a day stands at the month's own row, so putting
+  // the sheet away leaves it in front of them.
+  standAt(month) {
+    const row = this.viewTarget.querySelector(`.tm-list a[data-month="${month}"]`)
+    if (!row) return
+
+    scrollBy({ top: row.getBoundingClientRect().top - this.stick - this.headroom, behavior: "instant" })
+    this.anchor = this.moved
+    this.shrink(0)
+    // Before this move, the year on top of the list was the one lit.
+    this.viewTarget.dataset.year = month.slice(0, 4)
+    this.viewTarget.dataset.to = this.groupOf(month.slice(0, 4))
+    this.paint()
   }
 
   // The header's size follows the scroll, and the year lit in the snail is the

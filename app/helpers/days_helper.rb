@@ -1,4 +1,28 @@
 module DaysHelper
+  # What a link that stays on the day page carries: the period it came with,
+  # and the way back to Time machine if it was opened there (SPEC §8.3).
+  def day_params = window_params.merge(@way_back&.to_params.to_h)
+
+  # Patterns at Time machine, with the tab and month that were open. The nils
+  # leave Patterns its own period, which Time machine has nothing to do with.
+  def time_machine_back_path
+    patterns_path(@way_back.to_params.merge(length: nil, start: nil, anchor: "time-machine"))
+  end
+
+  # The phone's way up from a day, as where, its name and its word: the Diary,
+  # or Time machine if the day was opened there.
+  def day_way_up(date)
+    unless @way_back
+      return [ diary_path(window_params.merge(selected: date.iso8601)), "Back to your diary", tag.span("Diary") ]
+    end
+
+    # "Time machine" and a long date push the avatar off a narrow phone, which
+    # says "Back" instead.
+    [ time_machine_back_path, t("patterns.time_machine.way_back"),
+      tag.span(t("patterns.time_machine.title"), class: "day-bar__roomy") +
+      tag.span(t("patterns.time_machine.back"), class: "day-bar__tight") ]
+  end
+
   # "Today", "Yesterday", or "Tue, 18 Aug" — the labelling for
   # a single day.
   def day_label(date)

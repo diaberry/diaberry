@@ -13,6 +13,8 @@ class PatternsController < ApplicationController
   def show
     return render_hour_by_hour if turbo_frame_request_id == HOUR_FRAME
 
+    # Coming back from a day, Time machine opens where it was left (SPEC §8.3).
+    @way_back = TimeMachine::WayBack.from(params)
     @library = Tag.ordered.to_a
     @hidden_tags = hidden_tags
     @hidden_days = days_hidden_by_tags
@@ -32,7 +34,7 @@ class PatternsController < ApplicationController
                                  cache_stamp(PatternMute.maximum(:updated_at)),
                                  cache_stamp(Current.user.updated_at), Current.user.counts_carbs?,
                                  @hidden_tags, selected_weekdays,
-                                 params[:mode].to_s, @period.open?,
+                                 params[:mode].to_s, @period.open?, @way_back&.to_params,
                                  params[:open].to_s, params[:all].present?, params[:more].present?,
                                  params[:experiment].to_s, params[:edit].to_s,
                                  params[:history].present?, params[:remove].to_s,

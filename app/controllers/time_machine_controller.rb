@@ -26,7 +26,10 @@ class TimeMachineController < ApplicationController
 
     return unless stale?(etag: [ history.stamp, history.today, params[:metric].to_s, params[:month],
                                  cache_stamp(Current.user.updated_at), carbs ],
-                         public: false)
+                         public: false,
+                         # It renders no template of its own name, so the one its
+                         # markup is in is named: a new version is a new page.
+                         template: "time_machine/_month_frame")
 
     @page = page(history, carbs)
     # A page with no frame in it, so the one asking says it did not load.

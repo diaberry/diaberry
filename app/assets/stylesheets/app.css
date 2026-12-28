@@ -2473,6 +2473,9 @@ a.month-step:active,a.day__back:active,a.day__step:active{background:var(--surfa
   /* "Aug 19, 2025" on a 320px phone is the one chip that can run out of room. */
   .day-bar__chip{min-width:0}
   .day-bar__chip span{overflow:hidden;text-overflow:ellipsis}
+  /* The way back to Time machine, in the word this width has room for. */
+  .day-bar__tight{display:none}
+  @media (max-width:389px){.day-bar__roomy{display:none}.day-bar__tight{display:inline}}
 
   /* The skipped date's two buttons, to the dates either side. */
   .zero-day__step{display:inline-flex;align-items:center;min-height:44px}
@@ -2830,8 +2833,9 @@ button.phone-chip{cursor:pointer}
 }
 @media print{.tm-sheet{display:contents}}
 
-/* The height it will have, held while it is on its way. */
-.tm-wait{min-height:450px}
+/* A screen's height held while it is on its way, so that a jump down to it,
+   or the way back from a day, can bring its title to the top. */
+.tm-wait{min-height:100vh}
 
 /* Five steps a tab; `--tm-step` is the one a month or a piece is on. */
 .tm--tir{--tm-1:var(--time-tir-1);--tm-2:var(--time-tir-2);--tm-3:var(--time-tir-3);--tm-4:var(--time-tir-4);--tm-5:var(--time-tir-5)}
@@ -3007,10 +3011,7 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
      section's own. */
   .tm{--tm-bleed:calc(20px + var(--space-1))}
   .tm-jump{display:flex;width:max-content}
-  /* A jump lands before the months are here: hold a screen's height, so the
-     title can get to the top and is still there when they arrive. */
   #time-machine{scroll-margin-top:calc(env(safe-area-inset-top) + var(--space-2))}
-  .tm-wait{min-height:100vh}
 
   .tm-bar{
     position:sticky;top:env(safe-area-inset-top);z-index:6;display:block;

@@ -7,7 +7,7 @@
     <%= turbo_frame_tag "day-dialog", class: "dialog__panel", tabindex: -1, autofocus: true do %>
       <div class="dialog__head">
         <span><%= picker.title %></span>
-        <%= link_to day_path(picker.date, window_params), class: "dialog__close",
+        <%= link_to day_path(picker.date, day_params), class: "dialog__close",
               data: { turbo_frame: "_top" }, aria: { label: "Close" } do %><%=
               render "shared/cross", size: 12 %><% end %>
       </div>
@@ -59,7 +59,7 @@
             <% elsif cell.future? %>
               <button type="button" class="<%= cell.state %>" disabled><%= cell.label %></button>
             <% else %>
-              <%= link_to cell.label, day_path(cell.date, window_params), class: cell.state,
+              <%= link_to cell.label, day_path(cell.date, day_params), class: cell.state,
                     data: { turbo_frame: "_top" } %>
             <% end %>
           <% end %>
@@ -68,7 +68,7 @@
         <%# The phone's header has no Today pill (the desktop stepper does), so the
             way back to now is at the foot of the calendar (SPEC §8.3.7). %>
         <% unless picker.date == picker.today %>
-          <%= link_to "Today", day_path(picker.today, window_params), class: "dialog__today",
+          <%= link_to "Today", day_path(picker.today, day_params), class: "dialog__today",
                 data: { turbo_frame: "_top" } %>
         <% end %>
       </div>

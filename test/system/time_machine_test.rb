@@ -252,12 +252,40 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
 
     open_month "July 2026"
     find(".tm-day", exact_text: "9").click
-    assert_current_path day_path(Date.new(2026, 7, 9))
+    assert_current_path day_path(Date.new(2026, 7, 9)), ignore_query: true
 
     go_back
     assert_selector ".tm-month-days[data-month='2026-07']"
     back_to "2026"
     assert_year 2026
+  end
+
+  test "the day's own way back opens the tab and month it was found on" do
+    history_since Date.new(2024, 1, 1)
+    open_time_machine
+
+    click_on "Lows"
+    assert_selector ".tm-view.tm--low"
+    find(".tm-pill[data-year='2025']").click
+    open_month "May 2025"
+    find(".tm-day", exact_text: "9").click
+    assert_current_path day_path(Date.new(2025, 5, 9)), ignore_query: true
+
+    # A step along, and it still knows the way.
+    find(".period__step[title='The day after']").click
+    assert_current_path day_path(Date.new(2025, 5, 10)), ignore_query: true
+    watch_for_errors
+    find("a[title='Back to Time machine']").click
+
+    assert_selector ".tm-view.tm--low .tm-month-days[data-month='2025-05']"
+    assert_equal "May 2025", period
+    # On screen, as far up as the end of the page lets it come.
+    box = evaluate_script("document.querySelector('#time-machine').getBoundingClientRect().toJSON()")
+    assert_operator box["top"], :>=, -1
+    assert_operator box["bottom"], :<=, evaluate_script("innerHeight")
+    back_to "2025"
+    assert_year 2025
+    assert_no_errors
   end
 
   test "under three years the snail draws itself, once" do
@@ -390,7 +418,7 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     assert_current_path patterns_path
 
     find(".tm-open-day").click
-    assert_current_path day_path(Date.new(2026, 7, 9))
+    assert_current_path day_path(Date.new(2026, 7, 9)), ignore_query: true
 
     go_back
     assert_sheet "2026-07"
@@ -409,6 +437,43 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     page.driver.browser.action.move_to_location(195, 20).click.perform
     assert_no_sheet
     assert_no_errors
+  end
+
+  test "on a phone the day's way back stands at the month it was found on" do
+    history_since Date.new(2024, 1, 1)
+    on_a_phone
+
+    row("February 2025").click
+    assert_sheet "2025-02"
+    find(".tm-day", exact_text: "9").click
+    find(".tm-open-day").click
+    assert_current_path day_path(Date.new(2025, 2, 9)), ignore_query: true
+    find("a[aria-label='Back to Time machine']", text: "Time machine").click
+
+    assert_sheet "2025-02"
+    find(".tm-month-days__close").click
+    assert_no_sheet
+    assert_lit 2025
+    box = evaluate_script(%(document.querySelector(".tm-list a[data-month='2025-02']").getBoundingClientRect().toJSON()))
+    assert_operator box["top"], :>=, evaluate_script("document.querySelector('.tm-head').getBoundingClientRect().bottom") - 1
+    assert_operator box["bottom"], :<=, evaluate_script("innerHeight")
+    assert_no_errors
+  end
+
+  test "a narrow phone says Back, and keeps the avatar on the screen" do
+    history_since Date.new(2025, 1, 1)
+    on_a_phone [ 390, 844 ]
+
+    [ [ 390, "Time machine" ], [ 360, "Back" ], [ 320, "Back" ] ].each do |width, word|
+      page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+                                      width: width, height: 780, deviceScaleFactor: 2, mobile: true)
+      visit day_path(Date.new(2025, 9, 30), from: "time-machine", metric: "tir", month: "2025-09")
+
+      assert_selector "a[aria-label='Back to Time machine']", exact_text: word
+      assert_operator evaluate_script("document.querySelector('.avatar-button').getBoundingClientRect().right"), :<=, width
+    end
+  ensure
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
   end
 
   test "on a phone the sheet is reached and left with a keyboard" do
@@ -474,6 +539,11 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     scroll_under_header ".tm-list__year[data-year='2025'] .tm-list__title", header: 0
     assert_no_selector ".tm-head.is-small"
     assert_operator evaluate_script("document.querySelector('.tm-head').getBoundingClientRect().bottom"), :<, 0
+
+    # With no header to clear, a chosen year comes to the top of the screen.
+    execute_script("document.querySelector('.tm-years').scrollIntoView({ behavior: 'instant', block: 'center' })")
+    find(".tm-years__year[data-year='2025']").click
+    assert_in_delta 0, evaluate_script(%(document.querySelector(".tm-list__year[data-year='2025'] .tm-list__title").getBoundingClientRect().top)), 4
     assert_no_errors
   end
 

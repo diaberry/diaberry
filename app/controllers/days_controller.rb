@@ -62,7 +62,7 @@ class DaysController < ApplicationController
                        cache_stamp(Current.user.updated_at), Current.user.counts_carbs?,
                        readings.length, @onboard.etag, @adjust.etag, install_banner_state, tour_state,
                        Current.loop_light.etag, Experiment.unseen.count,
-                       params[:pick], params[:cal] ], public: false
+                       params[:pick], params[:cal], @way_back&.to_params ], public: false
   end
 
   private
@@ -71,6 +71,7 @@ class DaysController < ApplicationController
     @date = Window.parse_date(params[:date])
     raise ActionController::RoutingError, "Not Found" if @date.nil?
     @stat = DayStat.find_by(day: @date)
+    @way_back = TimeMachine::WayBack.from(params)
   end
 
   # ‹ › in the header step a day at a time, never into the future.

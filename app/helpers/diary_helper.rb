@@ -15,7 +15,8 @@ module DiaryHelper
     # Whatever else the screen is holding in its query string — the report
     # builder's sections, Patterns' weekday filter — rides along, so opening the
     # dialog does not reset the page behind it.
-    request.query_parameters.symbolize_keys.merge(
+    # Not the way back from a day: a new period would open Time machine's month.
+    request.query_parameters.symbolize_keys.except(:from, :metric, :month).merge(
       period: 1,
       length: @window.days,
       start: (@window.start_date.iso8601 unless @window.current?),
@@ -28,6 +29,6 @@ module DiaryHelper
   # The same, for a day's "Pick a day": no draft to carry, just which month the
   # grid is showing.
   def day_dialog_params(picker, **overrides)
-    window_params.merge(pick: 1, cal: picker.calendar_month.strftime("%Y-%m")).merge(overrides)
+    day_params.merge(pick: 1, cal: picker.calendar_month.strftime("%Y-%m")).merge(overrides)
   end
 end
