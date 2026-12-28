@@ -10,6 +10,10 @@ module TimeMachine
     # A month with fewer counting days than this is thin.
     THIN_BELOW = 7
 
+    # What the database groups by.
+    BY_MONTH = Arel.sql("strftime('%Y-%m', day)")
+    BY_DAY = Arel.sql("strftime('%Y-%m-%d', day)")
+
     # What a stretch of days adds up to.
     Tally = Data.define(:readings, :in_range, :low, :reading_days, :insulin, :insulin_days, :carbs, :carb_days) do
       def self.zero = new(*members.map { 0 })
@@ -79,7 +83,7 @@ module TimeMachine
     def days(month)
       load
       span = month.date..month.date.end_of_month
-      found = rows("%Y-%m-%d", span, before: today + 1).to_h { [ it.period, tally(it) ] }
+      found = rows(BY_DAY, span, before: today + 1).to_h { [ it.period, tally(it) ] }
 
       span.map do |date|
         inside = first_day && date.between?(first_day, today)
@@ -92,7 +96,7 @@ module TimeMachine
     def load
       return if @months
 
-      found = rows("%Y-%m", ..today, before: today)
+      found = rows(BY_MONTH, ..today, before: today)
       @first_day = found.filter_map(&:began).min&.then { Date.iso8601(it) }
       # Whether doses ever arrived at all, which only all of history can say.
       @doses = found.any? { it.any_bolus == 1 }
@@ -123,12 +127,10 @@ module TimeMachine
                 carbs: row.carbs, carb_days: row.carb_days)
     end
 
-    # Grouped by `grain`, from the first day with readings. Insulin and carbs
+    # Grouped by `period`, from the first day with readings. Insulin and carbs
     # count days before `before` only: a day still going has half its doses and
     # half its meals.
-    def rows(grain, days, before:)
-      period = Arel.sql("strftime('#{grain}', day)")
-
+    def rows(period, days, before:)
       DayStat.where(day: days)
              .where("day >= (SELECT MIN(day) FROM day_stats WHERE readings_count > 0)")
              .group(period)
