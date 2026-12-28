@@ -1,4 +1,5 @@
-<div class="tm-month<%= " tm-month--none" unless card.value %>">
+<%# A month with a number opens onto its days; one without is not a link. %>
+<% inside = capture do %>
   <span class="tm-month__band <%= card.step ? "tm-s#{card.step}" : "tm-s0" %>" aria-hidden="true"></span>
   <span class="tm-month__text">
     <span class="tm-month__name">
@@ -7,4 +8,11 @@
     </span>
     <span class="tm-month__value"><%= card.value || t("patterns.time_machine.no_data") %></span>
   </span>
-</div>
+<% end %>
+<% if card.value %>
+  <%= link_to inside, time_machine_month_path(page.key(card.month), metric: page.metric.key), class: "tm-month",
+        data: { turbo_frame: "time-machine-month", month: page.key(card.month), action: "time-machine#openMonth" },
+        aria: { label: page.month_label(card) } %>
+<% else %>
+  <div class="tm-month tm-month--none"><%= inside %></div>
+<% end %>

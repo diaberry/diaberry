@@ -12,14 +12,32 @@ class TimeMachineController < ApplicationController
     carbs = Current.user.counts_carbs?
 
     return unless stale?(etag: [ history.stamp, history.today, params[:metric].to_s, params[:year].to_s,
-                                 cache_stamp(Current.user.updated_at), carbs, Current.user.timezone ],
+                                 params[:month].to_s, cache_stamp(Current.user.updated_at), carbs, Current.user.timezone ],
                          public: false)
 
-    @page = TimeMachine::Page.new(history, carbs: carbs, zone: Current.user.timezone,
-                                  metric: params[:metric], year: params[:year])
+    @page = page(history, carbs)
+  end
+
+  # One month's days, fetched when a month is opened.
+  def month
+    history = TimeMachine::History.new
+    carbs = Current.user.counts_carbs?
+
+    return unless stale?(etag: [ history.stamp, history.today, params[:metric].to_s, params[:month],
+                                 cache_stamp(Current.user.updated_at), carbs ],
+                         public: false)
+
+    @page = page(history, carbs)
+    # A page with no frame in it, so the one asking says it did not load.
+    render html: t("patterns.time_machine.no_data"), status: :not_found unless @page.open
   end
 
   private
+
+  def page(history, carbs)
+    TimeMachine::Page.new(history, carbs: carbs, zone: Current.user.timezone,
+                          metric: params[:metric], year: params[:year], month: params[:month])
+  end
 
   # Its address is a piece of Patterns, so asking for it outright goes there.
   def only_as_a_frame

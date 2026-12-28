@@ -2,15 +2,18 @@
   <% if @page.day_one? %>
     <%= render "day_one", page: @page %>
   <% else %>
-    <div class="tm-view tm--<%= @page.metric.key %>">
+    <%# What is showing is written here, and the controller only rewrites it. %>
+    <% centre = @page.centre %>
+    <%= tag.div class: "tm-view tm--#{@page.metric.key}",
+          data: { time_machine_target: "view", year: @page.year, month: (@page.key(@page.open) if @page.open),
+                  all: (true if @page.fresh?), action: "keydown.esc->time-machine#back" } do %>
       <%= render "bar", page: @page %>
 
       <div class="tm-view__body">
         <div class="tm-view__picture">
           <% @page.snails.each do |snail| %>
-            <%= render "snail", page: @page, snail: snail, shown: snail.last_year == @page.group_for(@page.year),
-                                big: @page.big(@page.year), small: @page.small(@page.year),
-                                picture: @page.picture(@page.year) %>
+            <%= render "snail", page: @page, snail: snail, centre: centre,
+                                shown: snail.last_year == @page.group_for(@page.year) %>
           <% end %>
           <% if @page.snails.many? %><%= render "strip", page: @page %><% end %>
         </div>
@@ -19,8 +22,13 @@
           <% @page.years.each do |year| %>
             <%= render "year", page: @page, year: year %>
           <% end %>
+
+          <dialog class="tm-days-dialog" data-time-machine-target="monthDialog" <%= "open" if @page.open %>
+                  aria-label="<%= t("patterns.time_machine.title") %>">
+            <%= render "month_frame", page: @page, month: @page.open %>
+          </dialog>
         </div>
       </div>
-    </div>
+    <% end %>
   <% end %>
 <% end %>

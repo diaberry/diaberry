@@ -1,10 +1,11 @@
 <%# Nothing to look back on yet: the snail as it will be, dotted, and why. %>
-<div class="tm-view tm--tir">
+<% centre = TimeMachine::Page::Centre.new(big: t("patterns.time_machine.empty.day"),
+                                          small: t("patterns.time_machine.empty.start"),
+                                          picture: t("patterns.time_machine.empty.picture")) %>
+<div class="tm-view tm--tir" data-time-machine-target="view">
   <div class="tm-view__body">
     <div class="tm-view__picture">
-      <%= render "snail", page: page, snail: page.snails.last, shown: true,
-                          big: t("patterns.time_machine.empty.day"), small: t("patterns.time_machine.empty.start"),
-                          picture: t("patterns.time_machine.empty.picture") %>
+      <%= render "snail", page: page, snail: page.snails.last, shown: true, centre: centre %>
     </div>
 
     <div class="tm-empty">

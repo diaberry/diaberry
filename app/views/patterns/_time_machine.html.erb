@@ -2,9 +2,16 @@
     opening a pattern never reloads it, and outside the "any readings in this
     period?" branch, since it never looks at the period. It is fetched when it
     is scrolled to, so the page above pays nothing for it. %>
-<section class="tm" id="time-machine" data-print="hide">
+<section class="tm" id="time-machine" data-print="hide" data-controller="time-machine"
+         data-action="turbo:fetch-request-error->time-machine#failed turbo:frame-missing->time-machine#failed">
   <%= render "shared/section_rule", label: t("patterns.time_machine.title") %>
-  <%= turbo_frame_tag "time-machine", src: time_machine_path(length: nil, start: nil), loading: "lazy" do %>
+  <%= turbo_frame_tag "time-machine", src: time_machine_path(length: nil, start: nil), loading: "lazy",
+        data: { time_machine_target: "frame" } do %>
     <div class="tm-wait"></div>
   <% end %>
+  <p class="tm-failed" data-time-machine-target="failed" hidden>
+    <%= t("patterns.time_machine.failed") %>
+    <%= link_to t("patterns.time_machine.try_again"), time_machine_path(length: nil, start: nil),
+          data: { action: "time-machine#retry" } %>
+  </p>
 </section>

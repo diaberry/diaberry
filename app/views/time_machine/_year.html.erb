@@ -1,7 +1,10 @@
 <%# One year, month by month. The first year begins at its first month of
     history and this one ends at today's; a month between them with no data
     keeps its place. %>
-<section class="tm-year" data-year="<%= year.number %>" <%= "hidden" unless year.number == page.year %>>
+<% centre = page.year_centre(year.number) %>
+<%= tag.section class: "tm-year", hidden: page.open.present? || year.number != page.year,
+      data: { time_machine_target: "year", year: year.number, group: page.group_for(year.number),
+              big: centre.big, small: centre.small, picture: centre.picture } do %>
   <h3 class="tm-year__title"><%= year.number %></h3>
 
   <div class="tm-months">
@@ -10,4 +13,4 @@
     <% end %>
     <% (12 - year.months.length).times do %><span class="tm-month tm-month--blank" aria-hidden="true"></span><% end %>
   </div>
-</section>
+<% end %>

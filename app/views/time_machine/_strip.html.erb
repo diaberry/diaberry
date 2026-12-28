@@ -4,24 +4,23 @@
 <% chosen = page.group_for(page.year) %>
 <nav class="tm-strip" aria-label="<%= t("patterns.time_machine.years") %>">
   <% groups.each_with_index do |group, i| %>
-    <% if i.positive? %>
-      <%= link_to "‹", time_machine_path(metric: page.metric.key, year: group - 3),
-            class: "tm-strip__arrow tm-strip__arrow--older", data: { group: group }, hidden: group != chosen,
-            aria: { label: t("patterns.time_machine.earlier") } %>
-    <% end %>
-    <% if i < groups.length - 1 %>
-      <%= link_to "›", time_machine_path(metric: page.metric.key, year: groups[i + 1]),
-            class: "tm-strip__arrow tm-strip__arrow--newer", data: { group: group }, hidden: group != chosen,
-            aria: { label: t("patterns.time_machine.later") } %>
+    <% { older: (group - 3 if i.positive?), newer: groups[i + 1] }.each do |way, year| %>
+      <% next unless year %>
+      <%= link_to way == :older ? "‹" : "›", time_machine_path(metric: page.metric.key, year: year),
+            class: "tm-strip__arrow tm-strip__arrow--#{way}", hidden: group != chosen,
+            data: { time_machine_target: "arrow", group: group, year: year, action: "time-machine#choose" },
+            aria: { label: t("patterns.time_machine.#{way == :older ? "earlier" : "later"}") } %>
     <% end %>
   <% end %>
 
-  <div class="tm-strip__run">
+  <div class="tm-strip__run" data-time-machine-target="strip">
     <% page.years.each do |year| %>
       <% on = year.number == page.year %>
+      <% group = page.group_for(year.number) %>
       <%= link_to year.number, time_machine_path(metric: page.metric.key, year: year.number),
-            class: [ "tm-strip__year", ("is-chosen" if on), ("is-held" if page.group_for(year.number) == chosen) ],
-            data: { year: year.number }, aria: { label: t("patterns.time_machine.show_year", year: year.number), current: ("true" if on) } %>
+            class: [ "tm-strip__year", ("is-chosen" if on), ("is-held" if group == chosen) ],
+            data: { time_machine_target: "yearLink", group: group, year: year.number, action: "time-machine#choose" },
+            aria: { label: t("patterns.time_machine.show_year", year: year.number), current: ("true" if on) } %>
     <% end %>
   </div>
 </nav>

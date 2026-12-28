@@ -2862,8 +2862,12 @@ button.phone-chip{cursor:pointer}
 /* "now" can reach a hair past the box, into the card's own padding. */
 .tm-snail{overflow:visible}
 .tm-snail text{text-anchor:middle}
-.tm-piece{fill:var(--time-ring)}
+.tm-piece{fill:var(--time-ring);cursor:pointer;transition:fill var(--dur-base) var(--ease-out)}
 .tm-piece.is-lit{fill:var(--tm-step,var(--time-ring))}
+/* The palest step would be lost in the grey ring when it is the one picked. */
+.tm-piece.is-picked.tm-s1{stroke:var(--tm-3);stroke-width:1.5;stroke-linejoin:round}
+.tm-snail__spine{fill:none;stroke:var(--white);stroke-dasharray:1 2;stroke-dashoffset:1}
+.tm-snail.is-drawing .tm-snail__spine{stroke-dashoffset:0;transition:stroke-dashoffset 1.5s cubic-bezier(.45,0,.2,1)}
 .tm-piece.tm-piece--gap,.tm-snail__track{
   fill:none;stroke:var(--warm-400);stroke-width:2.3;stroke-dasharray:0.1 6;stroke-linecap:round;stroke-linejoin:round;
 }
@@ -2873,7 +2877,7 @@ button.phone-chip{cursor:pointer}
 .tm-snail__seasons{fill:var(--ink-500)}
 .tm-snail__big{fill:var(--ink-800);font-weight:var(--fw-semibold)}
 .tm-snail__small{fill:var(--ink-500)}
-.tm-pill{text-decoration:none}
+.tm-pill{text-decoration:none;cursor:pointer}
 .tm-pill rect{fill:var(--white);stroke:var(--border-strong)}
 .tm-pill text{fill:var(--ink-700)}
 .tm-pill.is-chosen rect{fill:var(--green-500);stroke:var(--white);stroke-width:1.5}
@@ -2898,6 +2902,8 @@ button.phone-chip{cursor:pointer}
 .tm-strip__year.is-chosen{background:var(--green-500);color:var(--white);font-weight:var(--fw-semibold);border-radius:var(--radius-pill)}
 
 .tm-view__months{min-width:0}
+/* A year's twelve cards set the height, so opening a month moves nothing below. */
+@media (min-width:860px){.tm-view__months{min-height:400px}}
 .tm-year__title{margin:0 0 10px;font-size:var(--fs-15);font-weight:var(--fw-semibold);color:var(--ink-800);line-height:30px}
 .tm-months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2)}
 .tm-month{
@@ -2905,6 +2911,8 @@ button.phone-chip{cursor:pointer}
   background:var(--tint-cool);border-radius:var(--radius-card);
 }
 .tm-month--blank{background:none}
+a.tm-month{color:inherit;text-decoration:none;transition:var(--transition-hover)}
+a.tm-month:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
 .tm-month__band{height:20px;flex:none;background:var(--tm-step,var(--time-ring))}
 .tm-month__text{display:flex;flex-direction:column;gap:2px;padding:6px 10px var(--space-2)}
 .tm-month__name{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 5px;font-size:var(--fs-13);color:var(--ink-600)}
@@ -2918,6 +2926,24 @@ button.phone-chip{cursor:pointer}
   .tm-month__text{padding:6px 6px var(--space-2)}
   .tm-month__value{font-size:19px}
 }
+
+.tm-days-dialog{position:static;width:100%;max-width:none;margin:0;padding:0;border:0;background:none;color:inherit}
+.tm-month-days{display:flex;flex-direction:column;gap:10px;animation:om-fade var(--dur-base) var(--ease-out)}
+.tm-month-days__head{display:flex;align-items:center;gap:var(--space-3);min-height:30px}
+.tm-month-days__name{display:flex;align-items:baseline;gap:6px;margin:0;font-size:var(--fs-15);font-weight:var(--fw-semibold);color:var(--ink-800)}
+.tm-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.tm-days__weekday{font-size:var(--fs-11);color:var(--ink-400);text-align:center}
+.tm-day{
+  display:flex;flex-direction:column;justify-content:flex-end;height:38px;overflow:hidden;
+  border-radius:9px;font-size:var(--fs-13);color:var(--ink-400);text-align:center;line-height:20px;
+}
+a.tm-day{background:var(--tint-cool);color:var(--ink-900);text-decoration:none;transition:var(--transition-hover)}
+a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
+.tm-day__band{flex:1;background:var(--tm-step)}
+.tm-day--none{background:var(--tint-cool)}
+.tm-day--outside{color:var(--ink-300)}
+.tm-failed{margin:0;font-size:var(--fs-13);color:var(--ink-400)}
+.tm.is-failed .tm-wait{display:none}
 
 .tm-empty{
   display:flex;flex-direction:column;justify-content:center;gap:var(--space-2);

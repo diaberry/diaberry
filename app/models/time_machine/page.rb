@@ -1,6 +1,7 @@
 module TimeMachine
   # What one response draws (SPEC §8.4.8): one tab, with every year of it, so
-  # changing year asks the server nothing.
+  # changing year asks the server nothing, and the days of one month if one is
+  # open.
   class Page
     # A history this short is all in colour; a longer one colours one year.
     FRESH_DAYS = 366
@@ -8,15 +9,21 @@ module TimeMachine
     # A month as it is written on a card or a row. `step` and `value` are nil
     # for a month with no data.
     Card = Data.define(:month, :value, :step, :note)
+    # One square of an open month. `inside` is false before the history begins
+    # and after today.
+    Day = Data.define(:date, :value, :step, :inside)
+    # What stands in the middle of the snail, and the sentence for the picture.
+    Centre = Data.define(:big, :small, :picture)
 
-    attr_reader :history, :metrics, :metric, :year, :zone
+    attr_reader :history, :metrics, :metric, :year, :zone, :open
 
-    def initialize(history, carbs:, zone:, metric: nil, year: nil)
+    def initialize(history, carbs:, zone:, metric: nil, year: nil, month: nil)
       @history = history
       @zone = zone
       @metrics = Metric.available(history, carbs: carbs)
       @metric = Metric.pick(metric, from: @metrics)
-      @year = history.year(year.to_s.to_i)&.number || history.today.year
+      @open = openable(month)
+      @year = open&.year || history.year(year.to_s.to_i)&.number || history.today.year
     end
 
     def today = history.today
@@ -40,8 +47,52 @@ module TimeMachine
 
     def group_for(year) = Charts::Snail.group_for(year, first: first_day.year, last: today.year)
 
-    # Only one year is in colour, unless there is barely more than one.
-    def lit?(year) = year == self.year || (today - first_day).to_i <= FRESH_DAYS
+    # Only one year is in colour, unless there is barely more than one, and
+    # only one month while a month is open.
+    def lit?(year, number)
+      return picked?(year, number) if open
+
+      fresh? || year == self.year
+    end
+
+    def fresh? = (today - first_day).to_i <= FRESH_DAYS
+    def picked?(year, number) = open.present? && open.year == year && open.number == number
+
+    # "2025-03", as a month's address and data attributes spell it.
+    def key(month) = month.date.strftime("%Y-%m")
+
+    def days(month)
+      history.days(month).map do |date, tally|
+        value = tally && metric.value(tally)
+
+        Day.new(date: date, value: value && metric.format(value), step: value && day_scale.step(value), inside: !tally.nil?)
+      end
+    end
+
+    def day_label(day)
+      date = "#{day.date.day} #{Date::MONTHNAMES[day.date.month]} #{day.date.year}"
+      return text("day_none", day: date) unless day.value
+
+      text(day.date == today ? "day_label_so_far" : "day_label", day: date, value: day.value, spoken: metric.spoken)
+    end
+
+    # "12 Mar 2025"
+    def day_name(date) = "#{date.day} #{Window::MONTHS[date.month - 1]} #{date.year}"
+
+    def centre = open ? month_centre(open) : year_centre(year)
+
+    def year_centre(year)
+      Centre.new(big: big(year), small: small(year), picture: picture(year.to_s, big(year)))
+    end
+
+    def month_centre(month)
+      value = metric.value(month.tally)
+      big = value ? metric.format(value) : text("no_data")
+      short = "#{Window::MONTHS[month.number - 1]} #{month.year}"
+
+      Centre.new(big: big, small: daily? ? text("a_day", period: short) : short,
+                 picture: picture("#{Date::MONTHNAMES[month.number]} #{month.year}", big))
+    end
 
     # The month of a piece of the snail; nil where history has none.
     def month(year, number) = history.month(year, number)
@@ -60,11 +111,6 @@ module TimeMachine
 
     def daily? = %w[insulin carbs].include?(metric.key)
 
-    # The picture in one sentence, for somebody who cannot see it.
-    def picture(year)
-      text("picture", metric: metric.label, year: year, value: big(year))
-    end
-
     # Left, top, right and bottom.
     def season_names = Seasons.sides(zone).map { text("seasons.#{it}") }
 
@@ -82,6 +128,18 @@ module TimeMachine
     end
 
     private
+
+    # A month with a number to open; anything else asked for is no month.
+    def openable(asked)
+      found = asked.to_s.match(/\A(\d{4})-(\d{2})\z/) or return
+      month = history.month(found[1].to_i, found[2].to_i)
+      month if month && metric.value(month.tally)
+    end
+
+    def day_scale = @day_scale ||= scale.for_days
+
+    # The picture in one sentence, for somebody who cannot see it.
+    def picture(period, value) = text("picture", metric: metric.label, period: period, value: value)
 
     # A thin month says how thin; a whole one only says if it is not whole yet.
     def note(month)

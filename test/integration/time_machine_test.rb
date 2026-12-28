@@ -29,6 +29,11 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
     response
   end
 
+  def month_frame(month, headers: {}, **params)
+    get time_machine_month_path(month, **params), headers: { "Turbo-Frame" => "time-machine-month" }.merge(headers)
+    response
+  end
+
   def etag(**params) = frame(**params).headers["ETag"]
   def unchanged?(tag, **params) = frame(headers: { "HTTP_IF_NONE_MATCH" => tag }, **params).status == 304
 
@@ -199,13 +204,13 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
 
     assert_select ".tm-strip__year", 10
     assert_select ".tm-snail", 4
-    assert_select ".tm-snail:not([hidden])[data-years='2024 2025 2026']"
+    assert_select ".tm-snail:not([hidden])[data-group='2026']"
     assert_select ".tm-strip__arrow--older:not([hidden])[href*='year=2023']"
     assert_select ".tm-strip__arrow--newer:not([hidden])", 0
 
     frame(year: 2017)
 
-    assert_select ".tm-snail:not([hidden])[data-years='2017 2018 2019']"
+    assert_select ".tm-snail:not([hidden])[data-group='2019']"
     assert_select ".tm-snail:not([hidden]) .tm-snail__mark", 0
     assert_select ".tm-strip__arrow--older:not([hidden])", 0
     assert_select ".tm-strip__arrow--newer:not([hidden])[href*='year=2020']"
@@ -289,6 +294,98 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
     assert_not unchanged?(etag(metric: "low"))
   end
 
+  test "a month with a number opens onto its days, and one without is no link" do
+    (1..3).each { day Date.new(2026, 5, it) }
+    day TODAY - 3
+
+    frame
+
+    assert_select ".tm-year:not([hidden]) a.tm-month", 2
+    assert_select "a.tm-month[href=?][data-turbo-frame=time-machine-month][aria-label=?]",
+                  "/patterns/time_machine/2026-05?metric=tir", "Open May 2026, 70% in range, 3 days"
+    assert_select "dialog.tm-days-dialog:not([open]) turbo-frame#time-machine-month .tm-days", 0
+  end
+
+  test "the days of a month, in weeks from Monday" do
+    (Date.new(2026, 8, 10)..TODAY).each { day it, target: it == TODAY ? 40.0 : 70.0 }
+    DayStat.find_by!(day: Date.new(2026, 8, 12)).destroy!
+
+    month_frame("2026-08")
+
+    assert_response :success
+    assert_select "turbo-frame#time-machine-month .tm-month-days[data-month='2026-08'][data-small='Aug 2026']"
+    assert_select ".tm-days__weekday", 7
+    assert_equal 5, css_select(".tm-days > span[aria-hidden=true]:not([class])").length,
+                 "1 August 2026 is a Saturday"
+    assert_select "a.tm-day", 9
+    assert_select ".tm-day--none", 1
+    assert_select ".tm-day--outside", 9 + 12
+    assert_select "a.tm-day[href='/days/2026-08-11'][data-turbo-frame=_top][aria-label=?]",
+                  "11 August 2026: 70% in range"
+    assert_select "a.tm-day[data-small='19 Aug 2026'][aria-label=?]", "19 August 2026: 40% in range, so far"
+    assert_select ".tm-month-days__head a[aria-label='Back to 2026']", text: "‹ 2026"
+  end
+
+  test "a day's insulin and carbs are its own, today's as far as it has got" do
+    day TODAY - 1
+    day TODAY, bolus: 2.0, basal: 3.0, carbs: 0.0
+
+    month_frame("2026-08", metric: "insulin")
+    assert_select "a.tm-day[data-big='5 U']"
+
+    month_frame("2026-08", metric: "carbs")
+    assert_select "a.tm-day", 1
+    assert_select ".tm-day--none[title=?]", "19 August 2026, no data"
+  end
+
+  test "a month with nothing to show is not there to open" do
+    two_years
+
+    [ "2024-01", "2025-01", "2026-09", "2026-13" ].each do |month|
+      month_frame(month)
+      assert_response :not_found, month
+    end
+  end
+
+  test "a month's address is a piece of Patterns too, and is closed to strangers" do
+    two_years
+
+    get time_machine_month_path("2026-08")
+    assert_redirected_to "/patterns#time-machine"
+
+    reset!
+    get time_machine_month_path("2026-08"), headers: { "Turbo-Frame" => "time-machine-month" }
+    assert_response :redirect
+  end
+
+  test "asked for with a month open, it is drawn open" do
+    two_years
+
+    frame(metric: "low", year: 2026, month: "2025-03")
+
+    assert_select ".tm-view[data-year='2025'][data-month='2025-03']"
+    assert_select "dialog[open] .tm-month-days[data-month='2025-03']"
+    assert_select ".tm-year:not([hidden])", 0
+    assert_select ".tm-piece.is-lit", 1
+    assert_select ".tm-piece.is-lit.is-picked[data-year='2025'][data-month='3']"
+    assert_select ".tm-snail__small", text: "Mar 2025"
+    assert_select ".tm-tabs a[href=?]", "/patterns/time_machine?metric=tir&month=2025-03&year=2025"
+
+    frame(month: "2025-01")
+    assert_select ".tm-view:not([data-month])"
+    assert_select "dialog[open]", 0
+  end
+
+  test "an unchanged month costs a 304 too" do
+    two_years
+    held = month_frame("2026-08").headers["ETag"]
+
+    assert_equal 304, month_frame("2026-08", headers: { "HTTP_IF_NONE_MATCH" => held }).status
+
+    DayStat.find_by!(day: Date.new(2026, 8, 1)).update!(pct_target: 10.0, updated_at: 1.hour.from_now)
+    assert_equal 200, month_frame("2026-08", headers: { "HTTP_IF_NONE_MATCH" => held }).status
+  end
+
   test "it carries no inline style" do
     two_years
 
@@ -298,9 +395,11 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
   test "it never looks at a reading or a treatment, and asks little of the database" do
     two_years
 
-    seen = queries { frame }
+    [ -> { frame }, -> { frame(month: "2026-08") }, -> { month_frame("2026-08") } ].each do |request|
+      seen = queries { request.call }
 
-    assert_empty seen.grep(/glucose_readings|treatments/)
-    assert_operator seen.length, :<=, 5, seen.join("\n")
+      assert_empty seen.grep(/glucose_readings|treatments/)
+      assert_operator seen.length, :<=, 5, seen.join("\n")
+    end
   end
 end

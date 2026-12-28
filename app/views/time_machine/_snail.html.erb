@@ -3,21 +3,31 @@
     are links of their own, outside the image. %>
 <% unit = snail.unit %>
 <svg class="tm-snail" viewBox="<%= snail.view_box.join(" ") %>" width="<%= snail.width_px %>" height="<%= snail.height_px %>"
-     data-years="<%= snail.years.join(" ") %>" data-group="<%= snail.last_year %>" <%= "hidden" unless shown %>>
-  <g role="img" aria-label="<%= picture %>">
-    <% if snail.early? %><path class="tm-snail__track" d="<%= snail.track %>"/><% end %>
-
-    <% snail.pieces.each do |piece| %>
-      <% month = page.month(piece.year, piece.month) %>
-      <% step = month && page.step(month) %>
-      <% step ||= 3 if page.day_one? %>
-      <path class="tm-piece <%= step ? "tm-s#{step}" : "tm-piece--gap" %><%= " is-lit" if page.lit?(piece.year) %>"
-            data-year="<%= piece.year %>" data-month="<%= piece.month %>" d="<%= piece.d %>"/>
+     data-time-machine-target="snail" data-group="<%= snail.last_year %>" <%= "hidden" unless shown %>>
+  <g role="img" aria-label="<%= centre.picture %>"
+     data-action="click->time-machine#ring pointerover->time-machine#peek pointerleave->time-machine#unpeek">
+    <%# Held back by this only while the snail draws itself. %>
+    <% if snail.early? %>
+      <mask id="tm-reveal" maskUnits="userSpaceOnUse" x="-80" y="-80" width="600" height="600">
+        <path class="tm-snail__spine" d="<%= snail.spine %>" stroke-width="<%= snail.spine_width %>" pathLength="1"/>
+      </mask>
     <% end %>
 
-    <% snail.ticks.each do |tick| %>
-      <line class="tm-snail__tick" x1="<%= tick.x1 %>" x2="<%= tick.x2 %>" y1="220" y2="220"/>
-    <% end %>
+    <g class="tm-snail__ink">
+      <% if snail.early? %><path class="tm-snail__track" d="<%= snail.track %>"/><% end %>
+
+      <% snail.pieces.each do |piece| %>
+        <% month = page.month(piece.year, piece.month) %>
+        <% step = month && page.step(month) %>
+        <% step ||= 3 if page.day_one? %>
+        <path class="tm-piece <%= step ? "tm-s#{step}" : "tm-piece--gap" %><%= " is-lit" if page.lit?(piece.year, piece.month) %><%= " is-picked" if page.picked?(piece.year, piece.month) %>"
+              data-time-machine-target="piece" data-year="<%= piece.year %>" data-month="<%= piece.month %>" d="<%= piece.d %>"/>
+      <% end %>
+
+      <% snail.ticks.each do |tick| %>
+        <line class="tm-snail__tick" x1="<%= tick.x1 %>" x2="<%= tick.x2 %>" y1="220" y2="220"/>
+      <% end %>
+    </g>
 
     <% if (now = snail.now) %>
       <% if now.mark %>
@@ -34,14 +44,18 @@
       <% end %>
     </g>
 
-    <text class="tm-snail__big" x="220" y="222" font-size="36"><%= big %></text>
-    <text class="tm-snail__small" x="220" y="247" font-size="<%= (11.5 * unit).round(1) %>"><%= small %></text>
+    <text class="tm-snail__big" x="220" y="222" font-size="36"><%= centre.big %></text>
+    <text class="tm-snail__small" x="220" y="247" font-size="<%= (11.5 * unit).round(1) %>"><%= centre.small %></text>
   </g>
 
   <% snail.pills.each do |pill| %>
     <% on = pill.year == page.year %>
+    <%# How far the name steps while a month under it is open. %>
+    <% aside = pill.aside.transform_values { |x, y| [ (x - pill.x).round(1), (y - pill.y).round(1) ] } %>
+    <% by = (aside[page.open.number] if page.open && page.open.year == pill.year) %>
     <%= link_to time_machine_path(metric: page.metric.key, year: pill.year),
-          class: [ "tm-pill", ("is-chosen" if on) ], data: { year: pill.year },
+          class: [ "tm-pill", ("is-chosen" if on) ], transform: ("translate(#{by.join(" ")})" if by),
+          data: { time_machine_target: "pill", year: pill.year, aside: aside.to_json, action: "time-machine#choose" },
           aria: { label: t("patterns.time_machine.show_year", year: pill.year), current: ("true" if on) } do %>
       <rect x="<%= (pill.x - 21 * unit).round(1) %>" y="<%= (pill.y - 10.5 * unit).round(1) %>"
             width="<%= (42 * unit).round(1) %>" height="<%= (21 * unit).round(1) %>" rx="<%= (10.5 * unit).round(1) %>"/>
