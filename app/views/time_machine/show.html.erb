@@ -10,19 +10,40 @@
       <%= render "bar", page: @page %>
 
       <div class="tm-view__body">
-        <div class="tm-view__picture">
-          <% @page.snails.each do |snail| %>
-            <%= render "snail", page: @page, snail: snail, centre: centre, shown: snail.last_year == @page.window %>
-          <% end %>
-          <% if @page.snails.many? %><%= render "strip", page: @page %><% end %>
+        <%# On a phone the header: it stays at the top and shrinks as the months
+            scroll under it. On a computer it is just the left column. %>
+        <div class="tm-view__picture" data-time-machine-target="picture">
+          <div class="tm-head" data-time-machine-target="head">
+            <div class="tm-head__snails">
+              <% @page.snails.each do |snail| %>
+                <%= render "snail", page: @page, snail: snail, centre: centre, shown: snail.last_year == @page.window %>
+              <% end %>
+            </div>
+
+            <%# Beside the small snail, what its middle said while it was big. %>
+            <div class="tm-head__info" aria-hidden="true">
+              <span class="tm-head__when"><%= centre.small %></span>
+              <span class="tm-head__big"><%= centre.big %></span>
+              <%= render "key", page: @page %>
+            </div>
+            <%= render "key", page: @page, extra: "tm-key--under" %>
+
+            <% if @page.snails.many? %><%= render "strip", page: @page %><% end %>
+            <%= render "years", page: @page %>
+          </div>
         </div>
+
+        <%# Holds the whole header's height in the flow, so shrinking it moves no row. %>
+        <div class="tm-head-space" data-time-machine-target="space" aria-hidden="true"></div>
 
         <div class="tm-view__months">
           <% @page.years.each do |year| %>
             <%= render "year", page: @page, year: year %>
           <% end %>
+          <%= render "list", page: @page %>
 
           <dialog class="tm-days-dialog" data-time-machine-target="monthDialog" <%= "open" if @page.open %>
+                  data-action="close->time-machine#sheetClosed click->time-machine#backdrop"
                   aria-label="<%= t("patterns.time_machine.title") %>">
             <%= render "month_frame", page: @page, month: @page.open %>
           </dialog>

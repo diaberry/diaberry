@@ -234,6 +234,30 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "for a phone every year is listed, newest first, a month to a row" do
+    two_years
+    frame
+
+    assert_equal %w[2026 2025], css_select(".tm-list__year").map { it["data-year"] }
+    assert_select ".tm-list__year[data-year='2026'] .tm-list__title small", /\A\d+% so far\z/
+    assert_select ".tm-list__year[data-year='2025'] .tm-list__title small", /\A\d+%\z/
+
+    rows = css_select(".tm-list__year[data-year='2025'] .tm-row .tm-row__name").map { it.text.split.first }
+    assert_equal %w[December November October], rows.first(3)
+    assert_equal "March", rows.last
+    assert_select ".tm-years a.tm-years__year", count: 2
+    assert_select ".tm-years a.tm-years__year.is-chosen[data-year='2026']"
+  end
+
+  test "a month's days carry what a phone's button will say" do
+    two_years
+    month_frame "2026-03"
+
+    assert_select ".tm-month-days__title", "March 2026"
+    assert_select "a.tm-day[data-say='7 Mar · 70% · Open day ›']"
+    assert_select "a.tm-open-day[data-none='Tap a day']:not([href])", "Tap a day"
+  end
+
   test "a year with nothing in it can still be chosen" do
     day Date.new(2023, 4, 1)
     day Date.new(2025, 4, 1)

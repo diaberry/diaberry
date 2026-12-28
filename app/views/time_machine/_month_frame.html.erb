@@ -7,6 +7,17 @@
     <%= tag.div class: "tm-month-days",
           data: { time_machine_target: "days", month: page.key(month), big: centre.big, small: centre.small,
                   picture: centre.picture } do %>
+      <%# A phone's sheet is headed by the month and its number; a computer, by
+          the way back to the year. %>
+      <div class="tm-month-days__top">
+        <div>
+          <h3 class="tm-month-days__title"><%= Date::MONTHNAMES[month.number] %> <%= month.year %></h3>
+          <p class="tm-month-days__sub"><%= page.month_summary(month) %></p>
+        </div>
+        <button type="button" class="tm-month-days__close" data-action="time-machine#back"
+                aria-label="<%= t("patterns.time_machine.close") %>">×</button>
+      </div>
+
       <div class="tm-month-days__head">
         <%= link_to "‹ #{month.year}", time_machine_path(metric: page.metric.key, year: month.year),
               class: "chip", data: { back: true, action: "time-machine#back" },
@@ -26,9 +37,10 @@
         <% page.days(month).each do |day| %>
           <% if day.value %>
             <%= link_to day_path(day.date), class: [ "tm-day", "tm-s#{day.step}" ],
-                  data: { turbo_frame: "_top", big: day.value, small: page.day_name(day.date),
+                  data: { turbo_frame: "_top", big: day.value, small: page.day_name(day.date), say: page.day_action(day),
                           action: "pointerenter->time-machine#peekDay pointerleave->time-machine#unpeekDay " \
-                                  "focus->time-machine#peekDay blur->time-machine#unpeekDay" },
+                                  "focus->time-machine#peekDay blur->time-machine#unpeekDay " \
+                                  "click->time-machine#pickDay" },
                   aria: { label: page.day_label(day) } do %>
               <span class="tm-day__band" aria-hidden="true"></span>
               <span class="tm-day__number"><%= day.date.day %></span>
@@ -43,6 +55,10 @@
           <% end %>
         <% end %>
       </div>
+
+      <%# A phone picks a day first; this shows its number and opens it. %>
+      <a class="tm-open-day" data-time-machine-target="openDay" data-turbo-frame="_top" aria-live="polite"
+         data-none="<%= t("patterns.time_machine.tap_a_day") %>"><%= t("patterns.time_machine.tap_a_day") %></a>
     <% end %>
   <% end %>
 <% end %>

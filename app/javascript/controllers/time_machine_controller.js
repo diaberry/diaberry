@@ -1,6 +1,14 @@
 import { Controller } from "@hotwired/stimulus"
 import { reducedMotion } from "controllers/fold"
 
+// The app's one-column layout, and a screen too short to hold a header: the
+// same two queries app.css asks.
+const PHONE = "(max-width:859px), (max-height:560px) and (max-width:1023px)"
+const SHORT = "(max-height:560px) and (max-width:1023px)"
+// A phone's header: how tall it is big, and how much of it scrolling takes.
+const HEAD = 374
+const CUT = 190
+
 // Time machine, the last section of Patterns (SPEC §8.4.8). The server has
 // drawn every year of the open tab, so choosing a year, or peeking at one, is
 // moving classes and reading data attributes. A tab and a month's days are
@@ -9,28 +17,54 @@ import { reducedMotion } from "controllers/fold"
 // What is showing is written on the view itself (`data-year`, `data-month`), so
 // a page restored from Turbo's cache comes back as it was left, and a view the
 // server drew with a month open is already right.
+//
+// One markup, two layouts. A computer moves the snail's three years along its
+// year row and opens a month in place. A phone lists every year's months under
+// a header that shrinks, lights the year the header is over, and opens a month
+// as a sheet.
 export default class extends Controller {
   static targets = [ "view", "frame", "failed", "snail", "piece", "pill", "year", "yearLink", "arrow", "tab",
-                     "strip", "stripView", "run", "monthDialog", "days" ]
+                     "strip", "stripView", "run", "monthDialog", "days", "openDay",
+                     "picture", "head", "space", "listYear", "cell", "years", "yearsRun" ]
+
+  // Before the targets connect, which can be before `connect` on a page
+  // restored with its view already in it.
+  initialize() {
+    this.phoneScreen = matchMedia(PHONE)
+    this.shortScreen = matchMedia(SHORT)
+  }
 
   connect() {
-    this.beforeCache = () => this.finishDrawing()
+    this.beforeCache = () => this.putAway()
+    this.relay = () => this.relayout()
+    this.scrolling = () => { this.tick ||= requestAnimationFrame(() => this.scrolled()) }
+
     document.addEventListener("turbo:before-cache", this.beforeCache)
+    this.phoneScreen.addEventListener("change", this.relay)
+    addEventListener("scroll", this.scrolling, { passive: true })
+    addEventListener("resize", this.scrolling, { passive: true })
   }
 
   disconnect() {
     document.removeEventListener("turbo:before-cache", this.beforeCache)
+    this.phoneScreen.removeEventListener("change", this.relay)
+    removeEventListener("scroll", this.scrolling)
+    removeEventListener("resize", this.scrolling)
+    cancelAnimationFrame(this.tick)
+    this.tick = null
     this.observer?.disconnect()
     this.letGo?.()
     clearTimeout(this.drawn)
     clearTimeout(this.settled)
   }
 
+  get phone() { return this.phoneScreen.matches }
+
   // A view arrives with the first load and with every change of tab.
   viewTargetConnected() {
     this.peeked = this.day = this.wanted = null
     this.mended()
-    this.layStrip()
+    this.settle()
     this.armDrawing()
 
     if (this.refocus) {
@@ -62,15 +96,18 @@ export default class extends Controller {
 
   // The snail keeps its three years if the chosen one is among them. An older
   // year ends the three, a newer one begins them; an arrow says which.
-  show(year, to = this.windowFor(year)) {
+  // On a phone the three are fixed, and the page goes to the year's months.
+  show(year, asked) {
     this.closeMonth()
 
     const view = this.viewTarget
+    const to = this.phone ? this.groupOf(year) : asked || this.windowFor(year)
     if (this.hasStripTarget && (to !== Number(view.dataset.to) || !this.inView(year))) this.from = this.follow(to)
     view.dataset.year = year
     view.dataset.to = to
     this.peeked = null
     this.paint()
+    if (this.phone) this.jump(year)
   }
 
   windowFor(year) {
@@ -145,15 +182,7 @@ export default class extends Controller {
     this.runTarget.style.setProperty("--on", year - first)
     this.stripViewTarget.classList.toggle("is-fade-left", this.from > first)
     this.stripViewTarget.classList.toggle("is-fade-right", this.from + cells - 1 < last)
-    this.arrowTargets.forEach((arrow) => { arrow.hidden = arrow.dataset.window !== view.dataset.to })
-
-    // A year out of view is not a tab stop; the arrows reach it.
-    this.yearLinkTargets.forEach((link) => {
-      const seen = this.inView(Number(link.dataset.year))
-      link.tabIndex = seen ? 0 : -1
-      if (seen) link.removeAttribute("aria-hidden")
-      else link.setAttribute("aria-hidden", "true")
-    })
+    this.yearLinkTargets.forEach((link) => this.reach(link, this.inView(Number(link.dataset.year))))
   }
 
   // A finger or the mouse drags the row, and it settles on whole years. It only
@@ -209,6 +238,153 @@ export default class extends Controller {
     addEventListener("pointercancel", release)
   }
 
+  // ---------------------------------------------------------------- the phone
+
+  groupOf(year) {
+    return Number(this.listYearTargets.find((section) => section.dataset.year === String(year)).dataset.group)
+  }
+
+  // Where the header stops: under the tabs, and under whatever the phone keeps
+  // for itself at the top.
+  get stick() { return parseFloat(getComputedStyle(this.pictureTarget).top) || 0 }
+
+  // How far the months have gone up past there.
+  get moved() {
+    if (this.shortScreen.matches) return 0
+
+    return Math.max(0, this.stick - this.spaceTarget.getBoundingClientRect().top)
+  }
+
+  // Choosing a year goes straight to its months, with the header big again. The
+  // newest year's months are right under it already.
+  jump(year) {
+    const section = this.listYearTargets.find((one) => Number(one.dataset.year) === year)
+    const newest = section === this.listYearTargets[0]
+    const to = newest ? this.spaceTarget : section.querySelector(".tm-list__title")
+    const by = to.getBoundingClientRect().top - this.stick - (newest ? 0 : HEAD)
+
+    // Above the newest months already, there is nothing to move.
+    if (!(newest && by > 0)) scrollBy({ top: by, behavior: "instant" })
+    this.anchor = this.moved
+    this.shrink(0)
+  }
+
+  // The header's size follows the scroll, and the year lit in the snail is the
+  // year of the first row under it. After a jump the header is big where it
+  // landed, and shrinks as the page moves away either way.
+  scrolled() {
+    this.tick = null
+    if (!this.hasViewTarget || !this.hasSpaceTarget || !this.yearTargets.length) return
+
+    if (!this.phone) {
+      this.element.classList.remove("is-stuck")
+      return this.shrink(0)
+    }
+
+    const moved = this.moved
+    if (this.anchor != null && Math.abs(moved - this.anchor) >= CUT) this.anchor = null
+    const from = this.anchor == null ? moved : Math.min(Math.abs(moved - this.anchor), moved)
+    const small = Math.min(1, from / CUT)
+
+    this.element.classList.toggle("is-stuck", moved > 0)
+    this.shrink(small)
+
+    // Where the page could not reach the year asked for, it stays lit anyway.
+    if (this.shortScreen.matches || (this.anchor != null && Math.abs(moved - this.anchor) < 4)) return
+    this.light(this.stick + HEAD - CUT * small)
+  }
+
+  shrink(small) {
+    this.headTarget.style.setProperty("--p", small.toFixed(3))
+    this.headTarget.classList.toggle("is-small", small > 0.58)
+    this.headTarget.classList.toggle("is-tight", small > 0.95)
+
+    this.snailTargets.forEach((snail) => {
+      const tight = snail.dataset.tight.split(" ")
+      const box = snail.dataset.full.split(" ").map((big, i) => (Number(big) + (tight[i] - big) * small).toFixed(1))
+      snail.setAttribute("viewBox", box.join(" "))
+    })
+  }
+
+  light(under) {
+    const row = [ ...this.element.querySelectorAll(".tm-row") ].find((one) => {
+      const box = one.getBoundingClientRect()
+      return box.top + box.height / 2 > under
+    })
+    const year = row?.closest("[data-year]").dataset.year
+    if (!year || year === this.viewTarget.dataset.year) return
+
+    this.viewTarget.dataset.year = year
+    this.viewTarget.dataset.to = this.groupOf(year)
+    this.paint()
+  }
+
+  // A phone's strip: the snail's three years, moving in their fixed threes.
+  placeYears() {
+    if (!this.hasYearsTarget) return
+
+    const to = Number(this.viewTarget.dataset.to)
+    this.yearsRunTarget.style.setProperty("--shift", to - 2 - Number(this.yearsTarget.dataset.first))
+    this.cellTargets.forEach((cell) => this.reach(cell, cell.dataset.year > to - 3 && cell.dataset.year <= to))
+  }
+
+  // A year out of view is not a tab stop; the arrows reach it.
+  reach(link, seen) {
+    link.tabIndex = seen ? 0 : -1
+    if (seen) link.removeAttribute("aria-hidden")
+    else link.setAttribute("aria-hidden", "true")
+  }
+
+  // ---------------------------------------------------------------- the screen
+
+  // Everything a view needs to be right for the screen it is on.
+  settle() {
+    if (!this.yearTargets.length) return
+
+    if (this.phone) this.viewTarget.dataset.to = this.groupOf(this.viewTarget.dataset.year)
+    this.layStrip()
+    this.raise()
+    this.paint()
+    this.scrolled()
+    if (this.hasYearsTarget) {
+      this.yearsTarget.getBoundingClientRect()
+      this.yearsTarget.classList.add("is-live")
+    }
+  }
+
+  // Turned, folded or resized across the two layouts.
+  relayout() {
+    if (!this.hasViewTarget || !this.yearTargets.length) return
+
+    const view = this.viewTarget
+    this.anchor = null
+    view.dataset.to = this.phone ? this.groupOf(view.dataset.year) : this.windowFor(Number(view.dataset.year))
+    this.raise()
+    this.paint()
+    this.scrolled()
+  }
+
+  // An open month is a sheet on a phone and in its place on a computer.
+  raise() {
+    const dialog = this.monthDialogTarget
+    if (!this.viewTarget.dataset.month || (dialog.open && dialog.matches(":modal") === this.phone)) return
+
+    if (dialog.open) dialog.close()
+    if (this.phone) dialog.showModal()
+    else dialog.show()
+  }
+
+  // The page is about to be set aside. A sheet taken out of the document rather
+  // than closed stays on top of the next page, so it is closed and left marked
+  // as open, to be raised again on the way back.
+  putAway() {
+    this.finishDrawing()
+    if (!this.hasMonthDialogTarget || !this.monthDialogTarget.matches(":modal")) return
+
+    this.monthDialogTarget.close()
+    this.monthDialogTarget.setAttribute("open", "")
+  }
+
   // ---------------------------------------------------------------- a month
 
   openMonth(event) {
@@ -233,11 +409,46 @@ export default class extends Controller {
   enterMonth() {
     const view = this.viewTarget
     view.dataset.month = this.wanted
-    view.dataset.year = this.wanted.slice(0, 4)
+    // Under a phone's sheet the page has not moved, so the year stays.
+    if (!this.phone) view.dataset.year = this.wanted.slice(0, 4)
     this.wanted = this.peeked = this.day = null
-    if (!this.monthDialogTarget.open) this.monthDialogTarget.show()
+    this.unpick()
+    this.raise()
     this.paint()
-    this.daysTarget.querySelector("[data-back]")?.focus({ preventScroll: true })
+    this.daysTarget.querySelector(this.phone ? ".tm-month-days__close" : "[data-back]")?.focus({ preventScroll: true })
+  }
+
+  // On a phone the first tap picks a day, and the button under the month opens it.
+  pickDay(event) {
+    if (!this.phone || this.elsewhere(event)) return
+
+    event.preventDefault()
+    const day = event.currentTarget
+    this.unpick()
+    day.classList.add("is-picked")
+    this.openDayTarget.href = day.href
+    this.openDayTarget.textContent = day.dataset.say
+  }
+
+  unpick() {
+    this.element.querySelectorAll(".tm-day.is-picked").forEach((day) => day.classList.remove("is-picked"))
+    if (!this.hasOpenDayTarget) return
+
+    this.openDayTarget.removeAttribute("href")
+    this.openDayTarget.textContent = this.openDayTarget.dataset.none
+  }
+
+  // A tap on the dimmed page above the sheet puts it away.
+  backdrop(event) {
+    if (this.phone && event.target === this.monthDialogTarget) this.back(event)
+  }
+
+  // Closed by the browser's own way, such as a phone's back gesture.
+  sheetClosed() {
+    if (!this.phone || !this.hasViewTarget || !this.viewTarget.dataset.month || this.monthDialogTarget.open) return
+
+    this.closeMonth()
+    this.paint()
   }
 
   back(event) {
@@ -247,7 +458,9 @@ export default class extends Controller {
     event.preventDefault()
     this.closeMonth()
     this.paint()
-    this.viewTarget.querySelector(`a[data-month="${month}"]`)?.focus({ preventScroll: true })
+    // There is a card and a row for each month; the one on screen takes focus.
+    const links = [ ...this.viewTarget.querySelectorAll(`a[data-month="${month}"]`) ]
+    links.find((link) => link.offsetParent)?.focus({ preventScroll: true })
   }
 
   closeMonth() {
@@ -257,6 +470,8 @@ export default class extends Controller {
   }
 
   peekDay(event) {
+    if (this.phone) return
+
     this.day = event.currentTarget
     this.paint()
   }
@@ -271,7 +486,9 @@ export default class extends Controller {
   paint() {
     if (!this.hasViewTarget || !this.yearTargets.length) return
 
-    const { year, month, all, to } = this.viewTarget.dataset
+    const { year, all, to } = this.viewTarget.dataset
+    // On a phone an open month is a sheet over the page: the snail stays on its year.
+    const month = this.phone ? undefined : this.viewTarget.dataset.month
     const chosen = this.yearTargets.find((section) => section.dataset.year === year)
     const lit = this.peeked || year
 
@@ -293,8 +510,11 @@ export default class extends Controller {
       this.mark(link, link.dataset.year === year)
       link.classList.toggle("is-held", link.dataset.year >= to - 2 && link.dataset.year <= Number(to))
     })
+    this.cellTargets.forEach((cell) => this.mark(cell, cell.dataset.year === year))
+    this.arrowTargets.forEach((arrow) => { arrow.hidden = arrow.dataset.window !== to })
     this.placeStrip()
-    this.tabTargets.forEach((tab) => this.carry(tab, year, month, to))
+    this.placeYears()
+    this.tabTargets.forEach((tab) => this.carry(tab, year, this.viewTarget.dataset.month, to))
     this.centre(month ? this.daysTarget : this.yearTargets.find((section) => section.dataset.year === lit))
   }
 
@@ -318,6 +538,8 @@ export default class extends Controller {
   // else of the open month, or of the year.
   centre(of) {
     const said = this.day || of
+    this.headTarget.querySelector(".tm-head__when").textContent = said.dataset.small
+    this.headTarget.querySelector(".tm-head__big").textContent = said.dataset.big
     this.snailTargets.forEach((snail) => {
       snail.querySelector(".tm-snail__big").textContent = said.dataset.big
       snail.querySelector(".tm-snail__small").textContent = said.dataset.small

@@ -2846,15 +2846,18 @@ button.phone-chip{cursor:pointer}
 
 .tm-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3) 28px;margin-top:2px}
 .tm-tabs{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+/* The chosen tab stays chosen under the pointer, or a finger that just left. */
+.tm-tabs .chip--on:hover{background:var(--green-500);color:var(--white)}
 .tm-key{display:flex;align-items:center;gap:10px;margin:0;font-size:var(--fs-13);color:var(--ink-400)}
 .tm-key__steps{display:flex;gap:3px}
 .tm-key__steps span{width:20px;height:10px;border-radius:3px;background:var(--tm-step)}
 
 .tm-view__body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,353px);gap:20px 28px;margin-top:16px}
-.tm-view__picture{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:13px;min-width:0}
-@media (max-width:859px),(max-height:560px) and (max-width:1023px){
-  .tm-view__body{grid-template-columns:minmax(0,1fr)}
-}
+.tm-view__picture{display:flex;flex-direction:column;padding-top:13px;min-width:0}
+.tm-head{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.tm-head__snails{display:contents}
+/* The phone's own pieces; the block further down turns them on. */
+.tm-head__info,.tm-key--under,.tm-years,.tm-head-space,.tm-list,.tm-month-days__top,.tm-open-day{display:none}
 
 /* The snail. Every colour is a class; the sizes of its lettering are attributes
    of the drawing, since they depend on how much of the box it fills. */
@@ -2942,7 +2945,7 @@ button.phone-chip{cursor:pointer}
 
 .tm-view__months{min-width:0}
 /* A year's twelve cards set the height, so opening a month moves nothing below. */
-@media (min-width:860px){.tm-view__months{min-height:400px}}
+@media (min-width:860px) and (min-height:561px),(min-width:1024px){.tm-view__months{min-height:400px}}
 .tm-year__title{margin:0 0 10px;font-size:var(--fs-15);font-weight:var(--fw-semibold);color:var(--ink-800);line-height:30px}
 .tm-months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2)}
 .tm-month{
@@ -2990,6 +2993,154 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
 }
 .tm-empty__title{margin:0;font-size:var(--fs-16);font-weight:var(--fw-semibold);color:var(--ink-800)}
 .tm-empty__body{margin:0;font-size:var(--fs-15);line-height:1.6;color:var(--ink-600)}
+
+/* The phone's Time machine: tabs that stay at the top, a header under them that
+   shrinks as the months scroll past, every year's months as rows, and a month
+   as a sheet from the bottom. The controller gives the header one number,
+   `--p`, from 0 (big) to 1 (small), and the snail's box to match. */
+@media (max-width:859px),(max-height:560px) and (max-width:1023px){
+  .tm > .section-rule > span:first-child{font-size:24px;font-weight:var(--fw-semibold);color:var(--ink-800)}
+  .tm > .section-rule > span:last-child{display:none}
+  /* How far the screen's edge is from the column: the page's side and the
+     section's own. */
+  .tm{--tm-bleed:calc(20px + var(--space-1))}
+
+  .tm-bar{
+    position:sticky;top:env(safe-area-inset-top);z-index:6;display:block;
+    margin:0 calc(-1 * var(--tm-bleed));padding:8px var(--tm-bleed);background:var(--paper);
+  }
+  /* Nothing shows through above the tabs once they are at the top. */
+  .tm.is-stuck .tm-bar::before{
+    content:"";position:absolute;left:0;right:0;bottom:100%;height:env(safe-area-inset-top);background:var(--paper);
+  }
+  .tm-bar .tm-key{display:none}
+  .tm-tabs{flex-wrap:nowrap;gap:6px}
+  .tm-tabs .chip{flex:1;display:flex;align-items:center;justify-content:center;height:40px;padding:0 4px;font-size:14px}
+
+  .tm-view__body{display:block;margin-top:0}
+  /* 56px is the tabs above it: 40 and 8 either side. */
+  .tm-view__picture{display:block;position:sticky;top:calc(env(safe-area-inset-top) + 56px);z-index:5;height:0;padding:0}
+  .tm-head{
+    position:absolute;display:block;top:0;left:calc(-1 * var(--tm-bleed));right:calc(-1 * var(--tm-bleed));
+    height:calc(374px - 190px * var(--p, 0));
+    overflow:hidden;background:var(--paper);border-bottom:var(--border-1) solid transparent;
+  }
+  .tm-head.is-tight{border-bottom-color:var(--border-subtle)}
+  /* Day 1 has a snail and no header. */
+  .tm-view__picture.tm-view__picture--still{display:flex;position:static;height:auto;margin-bottom:var(--space-4)}
+  .tm-head-space{display:block;height:374px}
+
+  .tm-head__snails{
+    display:block;position:absolute;top:calc(2px + 4px * var(--p, 0));
+    left:calc(var(--tm-bleed) + (100% - 2 * var(--tm-bleed) - min(292px, 100% - 2 * var(--tm-bleed))) * .5 * (1 - var(--p, 0)));
+    width:calc(min(292px, 100% - 2 * var(--tm-bleed)) * (1 - var(--p, 0)) + 112px * var(--p, 0));
+  }
+  .tm-head__snails .tm-snail{width:100%;height:auto}
+  .tm-head__snails .tm-snail__big{font-size:41px}
+  /* What has no room on the small one fades as it shrinks. */
+  .tm-snail__wide{opacity:calc(1 - var(--p, 0) * 1.7)}
+  .tm-head.is-small .tm-pill{visibility:hidden}
+
+  .tm-head__info{
+    display:flex;flex-direction:column;justify-content:center;gap:4px;position:absolute;top:6px;height:112px;
+    left:calc(var(--tm-bleed) + 126px + 190px * (1 - var(--p, 0)));right:8px;pointer-events:none;
+    opacity:calc((var(--p, 0) - .45) * 1.9);
+  }
+  .tm-head__when{font-size:14px;color:var(--ink-600)}
+  .tm-head__big{font-size:34px;line-height:1;font-weight:var(--fw-semibold);color:var(--ink-900)}
+  .tm-head .tm-key{justify-content:center;gap:4px;font-size:12px;color:var(--ink-500);white-space:nowrap}
+  /* Where even that is too long beside the small snail, the words break. */
+  .tm-head__info .tm-key{display:flex;flex-wrap:wrap;justify-content:flex-start;margin-top:4px;row-gap:2px}
+  .tm-head .tm-key__steps{gap:4px}
+  .tm-head .tm-key__steps span{width:14px;height:8px;border-radius:2px}
+  .tm-key--under{
+    display:flex;position:absolute;left:0;right:0;top:calc(288px - 180px * var(--p, 0));
+    opacity:calc(1 - var(--p, 0) * 4.5);
+  }
+
+  .tm-strip{display:none}
+  .tm-years{display:flex;align-items:center;justify-content:center;gap:6px;position:absolute;left:var(--tm-bleed);right:var(--tm-bleed);bottom:6px;height:56px}
+  .tm-years .tm-strip__slot{width:44px;height:44px}
+  .tm-years .tm-strip__arrow{
+    width:44px;height:44px;border-color:var(--border-strong);background:var(--white);
+    color:var(--ink-800);font-size:24px;line-height:1;padding-bottom:3px;
+  }
+  .tm-years__view{flex:0 1 258px;min-width:0;overflow:hidden;overflow:clip}
+  .tm-years__run{display:flex;transform:translateX(calc(var(--shift, 0) * -100% / 3))}
+  .tm-years.is-live .tm-years__run{transition:transform .35s cubic-bezier(.45,0,.2,1)}
+  .tm-years__cell{flex:0 0 calc(100% / 3);height:56px;padding:2px 4px;box-sizing:border-box}
+  .tm-years__year,.tm-years__year:hover{color:var(--ink-900)}
+  .tm-years__year{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:100%;
+    border-radius:14px;text-decoration:none;
+  }
+  .tm-years__name{font-size:var(--fs-13);line-height:15px;color:var(--ink-500)}
+  .tm-years__value{font-size:var(--fs-16);line-height:19px;font-weight:var(--fw-semibold);white-space:nowrap}
+  .tm-years__year.is-chosen{background:var(--green-500);color:var(--white);box-shadow:var(--shadow-card)}
+  .tm-years__year.is-chosen .tm-years__name{color:var(--white)}
+  .tm-years__year:focus-visible{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+
+  .tm-view__months{min-height:0}
+  .tm-year{display:none}
+  .tm-list{display:block;padding-bottom:var(--space-5)}
+  .tm-list__year + .tm-list__year::before{
+    content:"";display:block;height:64px;
+    background:linear-gradient(var(--border-strong), var(--border-strong)) center / 100% 1px no-repeat;
+  }
+  .tm-list__title{display:flex;align-items:baseline;gap:10px;margin:0;padding:12px 4px}
+  .tm-list__title span{font-size:28px;line-height:1.1;font-weight:var(--fw-semibold);color:var(--ink-800)}
+  .tm-list__title small{font-size:var(--fs-15);font-weight:var(--fw-regular);color:var(--ink-600)}
+  .tm-list__months{display:flex;flex-direction:column;gap:var(--space-2)}
+  .tm-row{
+    display:flex;align-items:stretch;gap:14px;height:56px;overflow:hidden;
+    background:var(--surface-card);border-radius:var(--radius-card);box-shadow:var(--shadow-card);
+  }
+  a.tm-row{color:inherit;text-decoration:none}
+  .tm-row__band{width:20px;flex:none;background:var(--tm-step,var(--time-ring))}
+  .tm-row__name{flex:1;align-self:center;min-width:0;font-size:var(--fs-15);color:var(--ink-700)}
+  .tm-row__value{align-self:center;min-width:56px;text-align:right;font-size:20px;font-weight:var(--fw-semibold);color:var(--ink-900)}
+  .tm-row__more{align-self:center;padding-right:14px;color:var(--ink-300)}
+  .tm-row--none .tm-row__value{padding-right:30px;font-size:var(--fs-13);font-weight:var(--fw-regular);color:var(--ink-400)}
+
+  .tm-days-dialog:modal{
+    position:fixed;inset:auto 0 0 0;width:100%;max-width:560px;margin:0 auto;
+    max-height:calc(100% - env(safe-area-inset-top) - 24px);overflow:auto;overscroll-behavior:contain;
+    background:var(--surface-card);border-radius:28px 28px 0 0;box-shadow:var(--shadow-pop);
+    animation:tm-rise .3s cubic-bezier(.22,1,.36,1);
+  }
+  .tm-days-dialog::backdrop{background:rgba(60,50,40,.32);animation:om-fade .3s var(--ease-out) both}
+  .tm-days-dialog turbo-frame{display:block}
+  .tm-month-days{gap:var(--space-3);padding:10px 20px calc(30px + env(safe-area-inset-bottom));animation:none}
+  .tm-month-days::before{content:"";align-self:center;width:36px;height:5px;border-radius:var(--radius-pill);background:var(--warm-300)}
+  .tm-month-days__head{display:none}
+  .tm-month-days__top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+  .tm-month-days__title{margin:0 0 4px;font-size:22px;font-weight:var(--fw-semibold);color:var(--ink-800)}
+  .tm-month-days__sub{margin:0;font-size:14px;color:var(--ink-500)}
+  .tm-month-days__close{
+    appearance:none;flex:none;width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer;
+    font-size:26px;line-height:1;color:var(--ink-500);border-radius:var(--radius-pill);
+  }
+  .tm-days{gap:5px}
+  .tm-days__weekday{font-size:12px}
+  .tm-day{height:44px;border-radius:10px;font-size:14px;line-height:23px}
+  a.tm-day.is-picked{box-shadow:0 4px 12px rgba(40,30,20,.25);transform:translateY(-2px) scale(1.06)}
+  .tm-open-day,.tm-open-day:hover{color:var(--ink-800)}
+  .tm-open-day{
+    display:flex;align-items:center;justify-content:center;min-height:52px;text-decoration:none;font-size:var(--fs-15);
+    background:var(--warm-100);border:var(--border-1) solid var(--border-subtle);border-radius:var(--radius-pill);
+  }
+}
+/* The narrowest phones have a narrower page. */
+@media (max-width:639px){.tm{--tm-bleed:calc(16px + var(--space-1))}}
+@media (max-width:374px){.tm-head .tm-head__info .tm-key__steps span{width:10px}}
+@keyframes tm-rise{from{transform:translateY(100%)}}
+/* A phone on its side has no room to keep a header: it scrolls with the rest. */
+@media (max-height:560px) and (max-width:1023px){
+  .tm-bar{position:static}
+  .tm-view__picture{position:static;height:auto}
+  .tm-head{position:relative;left:0;right:0;margin:0 calc(-1 * var(--tm-bleed))}
+  .tm-head-space{display:none}
+}
 
 /* --------------------------------------------------- 14 appointments */
 

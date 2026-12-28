@@ -1,0 +1,8 @@
+<%# What the five colours mean on the tab that is open. %>
+<%= tag.p class: [ "tm-key", local_assigns[:extra] ] do %>
+  <span><%= t("patterns.time_machine.less") %></span>
+  <span class="tm-key__steps" aria-hidden="true">
+    <% 1.upto(TimeMachine::Scale::STEPS) do |step| %><span class="tm-s<%= step %>"></span><% end %>
+  </span>
+  <span><%= page.metric.more %></span>
+<% end %>

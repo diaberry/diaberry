@@ -1,0 +1,17 @@
+<%# A phone's months: every year there is, newest first, a month to a row. %>
+<div class="tm-list">
+  <% page.years.reverse_each do |year| %>
+    <% centre = page.year_centre(year.number) %>
+    <%= tag.section class: "tm-list__year",
+          data: { time_machine_target: "listYear", year: year.number, group: page.group_for(year.number),
+                  big: centre.big, small: centre.small, picture: centre.picture } do %>
+      <h3 class="tm-list__title"><span><%= year.number %></span> <small><%= page.year_value(year.number) %></small></h3>
+
+      <div class="tm-list__months">
+        <% year.months.reverse_each do |month| %>
+          <%= render "row", page: page, card: page.card(month) %>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+</div>

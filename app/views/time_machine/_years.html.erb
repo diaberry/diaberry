@@ -1,0 +1,27 @@
+<%# A phone's year strip: every year with its number, three in view, moving in
+    the fixed threes the arrows step through (`Charts::Snail.group_for`). %>
+<nav class="tm-years" aria-label="<%= t("patterns.time_machine.years") %>" data-time-machine-target="years"
+     data-first="<%= page.first_day.year %>">
+  <%= render "arrows", page: page, way: :older %>
+
+  <div class="tm-years__view">
+    <div class="tm-years__run" data-time-machine-target="yearsRun">
+      <% page.years.each do |year| %>
+        <% on = year.number == page.year %>
+        <span class="tm-years__cell">
+          <%= link_to time_machine_path(metric: page.metric.key, year: year.number),
+                class: [ "tm-years__year", ("is-chosen" if on) ], draggable: false,
+                data: { time_machine_target: "cell", year: year.number, action: "time-machine#choose" },
+                aria: { label: t("patterns.time_machine.year_label", year: year.number, value: page.big(year.number),
+                                                                     spoken: page.metric.spoken),
+                        current: ("true" if on) } do %>
+            <span class="tm-years__name"><%= year.number %></span>
+            <span class="tm-years__value"><%= page.big(year.number) %></span>
+          <% end %>
+        </span>
+      <% end %>
+    </div>
+  </div>
+
+  <%= render "arrows", page: page, way: :newer %>
+</nav>

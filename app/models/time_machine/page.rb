@@ -45,6 +45,7 @@ module TimeMachine
       @snails ||= windows.map { Charts::Snail.new(first_day: first_day, today: today, last_year: it) }
     end
 
+    def group_for(year) = Charts::Snail.group_for(year, first: first_day.year, last: today.year)
     def older(window) = Charts::Snail.older(window, first: first_day.year)
     def newer(window) = Charts::Snail.newer(window, first: first_day.year, last: today.year)
 
@@ -76,6 +77,19 @@ module TimeMachine
 
       text(day.date == today ? "day_label_so_far" : "day_label", day: date, value: day.value, spoken: metric.spoken)
     end
+
+    # "76% so far": a year's number beside its name, on a phone.
+    def year_value(year) = year == today.year ? text("value_so_far", value: big(year)) : big(year)
+
+    # "64% in range", under an open month's name on a phone.
+    def month_summary(month)
+      value = metric.format(metric.value(month.tally))
+
+      text(month.current? ? "month_summary_so_far" : "month_summary", value: value, spoken: metric.spoken)
+    end
+
+    # What the button under a month says once a phone has picked a day.
+    def day_action(day) = text("open_day", day: "#{day.date.day} #{Window::MONTHS[day.date.month - 1]}", value: day.value)
 
     # "12 Mar 2025"
     def day_name(date) = "#{date.day} #{Window::MONTHS[date.month - 1]} #{date.year}"

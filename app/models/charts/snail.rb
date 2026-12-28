@@ -50,6 +50,14 @@ module Charts
       [ year, first + 2 ].max
     end
 
+    # The fixed three a phone shows a year in, counted back from this one. Each
+    # is one of the windows, so a phone needs no drawing of its own.
+    def self.group_for(year, first:, last:)
+      return last unless last - first > 2
+
+      [ first + 2, last - (3 * ((last - year) / 3)) ].max
+    end
+
     # Where the year row's arrows go from a window, three years at a time: the
     # year each one chooses and its window, or nil at an end.
     def self.older(window, first:)
@@ -182,6 +190,15 @@ module Charts
       from = (CENTRE - outer - 24).round(1)
 
       [ from, from, width.round(1), height.round(1) ]
+    end
+
+    # The box without the season names, for the small snail a phone's header
+    # shrinks to.
+    def tight_box
+      from = (CENTRE - outer - 8).round(1)
+      size = (2 * (outer + 8)).round(1)
+
+      [ from, from, size, size ]
     end
 
     # The size it is drawn at on a computer, and how many of the box's units

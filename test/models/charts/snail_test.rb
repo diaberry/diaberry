@@ -111,6 +111,24 @@ class Charts::SnailTest < ActiveSupport::TestCase
     assert_nil newer.(2026)
   end
 
+  test "a phone shows fixed threes, each one a window the snail has" do
+    group = ->(year) { Charts::Snail.group_for(year, first: 2017, last: 2026) }
+
+    assert_equal [ 2026, 2026, 2023, 2023, 2020, 2019 ], [ 2026, 2024, 2023, 2021, 2020, 2017 ].map(&group)
+    assert_equal 2026, Charts::Snail.group_for(2024, first: 2024, last: 2026)
+    assert_empty (2017..2026).map(&group) - Charts::Snail.windows(first: 2017, last: 2026)
+  end
+
+  test "the small snail's box has no room for the season names" do
+    drawing = snail(Date.new(2019, 3, 10))
+    x, y, width, height = drawing.tight_box
+
+    assert_equal x, y
+    assert_equal width, height
+    assert_operator width, :<, drawing.view_box[2]
+    assert_in_delta 220, x + width / 2, 0.1
+  end
+
   test "under three years the missing part is dotted and the snail can draw itself" do
     young = snail(Date.new(2026, 7, 6))
 

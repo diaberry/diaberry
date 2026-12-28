@@ -74,6 +74,37 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
 
   def pointer_to((x, y)) = page.driver.browser.action.move_to_location(x, y)
 
+  # A phone's size, with the section on screen.
+  def on_a_phone(size = PHONE)
+    resize_to size
+    open_time_machine
+  end
+
+  # Where the header stops and how tall it is when big: the year asked for
+  # starts right under it.
+  def scroll_under_header(selector, header:)
+    execute_script(<<~JS)
+      const stick = parseFloat(getComputedStyle(document.querySelector(".tm-view__picture")).top)
+      scrollBy({ top: document.querySelector("#{selector}").getBoundingClientRect().top - stick - #{header}, behavior: "instant" })
+    JS
+  end
+
+  # How far a year's title is from the bottom of the big header.
+  def under_big_header(year)
+    evaluate_script(<<~JS)
+      document.querySelector(".tm-list__year[data-year='#{year}'] .tm-list__title").getBoundingClientRect().top -
+        document.querySelector(".tm-head").getBoundingClientRect().bottom
+    JS
+  end
+
+  def scrolled = evaluate_script("Math.round(scrollY)")
+  def sideways = evaluate_script("document.documentElement.scrollWidth - innerWidth")
+  def focused = evaluate_script("document.activeElement.getAttribute('aria-label')")
+  def row(name) = find("a.tm-row[aria-label^='Open #{name}']")
+  def assert_lit(year) = assert_selector(".tm-years__year.is-chosen[data-year='#{year}']")
+  def assert_sheet(month) = assert_selector("dialog.tm-days-dialog:modal .tm-month-days[data-month='#{month}']")
+  def assert_no_sheet = assert_no_selector("dialog.tm-days-dialog[open]", visible: :all)
+
   def window = find(".tm-view")["data-to"]
   # Waits, since a year still gliding into the row is not yet to be seen.
   def assert_held(*years)
@@ -256,5 +287,161 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
 
       assert_operator evaluate_script("document.documentElement.scrollWidth - innerWidth"), :<=, 0, size.first.to_s
     end
+  end
+
+  test "on a phone the months are a list, under a header that shrinks" do
+    history_since Date.new(2023, 3, 10)
+    on_a_phone
+
+    assert_selector ".tm-list__year", count: 4
+    assert_equal %w[2026 2025 2024 2023], all(".tm-list__year").map { it["data-year"] }
+    assert_match "August", first("a.tm-row").text
+    assert_no_selector ".tm-year"
+    assert_no_selector ".tm-head.is-small"
+    assert_lit 2026
+
+    scroll_under_header ".tm-list__year[data-year='2025'] .tm-list__title", header: 184
+    assert_selector ".tm-head.is-small.is-tight"
+    assert_lit 2025
+    assert_equal "2025", find(".tm-head__when").text
+    assert_equal 56, evaluate_script("Math.round(document.querySelector('.tm-head').getBoundingClientRect().top)")
+
+    execute_script("document.querySelector('#time-machine').scrollIntoView()")
+    assert_no_selector ".tm-head.is-small"
+    assert_lit 2026
+    assert_no_errors
+  end
+
+  test "on a phone a chosen year is jumped to, with the big snail showing" do
+    history_since Date.new(2019, 3, 10)
+    on_a_phone
+
+    find(".tm-years__year[data-year='2025']").click
+    assert_lit 2025
+    assert_no_selector ".tm-head.is-small"
+    assert_in_delta 0, under_big_header(2025), 2
+
+    find(".tm-years a[aria-label='Earlier years']").click
+    assert_lit 2023
+    assert_selector ".tm-years__year[data-year='2021'][tabindex='0']"
+    assert_selector ".tm-snail:not([hidden])[data-to='2023']"
+    assert_in_delta 0, under_big_header(2023), 2
+
+    find(".tm-years a[aria-label='Later years']").click
+    assert_lit 2026
+    assert_no_selector ".tm-years a[aria-label='Later years']"
+    assert_no_errors
+  end
+
+  test "on a phone a month is a sheet: one tap picks a day, the button opens it" do
+    history_since Date.new(2025, 1, 1)
+    on_a_phone
+
+    row("July 2026").click
+    assert_sheet "2026-07"
+    assert_selector ".tm-open-day", exact_text: "Tap a day"
+    assert_equal "Close", focused
+
+    find(".tm-day", exact_text: "9").click
+    assert_selector ".tm-day.is-picked", exact_text: "9"
+    assert_selector ".tm-open-day", exact_text: "9 Jul · 73% · Open day ›"
+    assert_current_path patterns_path
+
+    find(".tm-open-day").click
+    assert_current_path day_path(Date.new(2026, 7, 9))
+
+    go_back
+    assert_sheet "2026-07"
+    find(".tm-month-days__close").click
+    assert_no_sheet
+    assert_match "Open July 2026", focused
+
+    row("July 2026").click
+    assert_sheet "2026-07"
+    assert_selector ".tm-open-day", exact_text: "Tap a day"
+    send_keys :escape
+    assert_no_sheet
+
+    row("June 2026").click
+    assert_sheet "2026-06"
+    page.driver.browser.action.move_to_location(195, 20).click.perform
+    assert_no_sheet
+    assert_no_errors
+  end
+
+  test "on a phone the sheet is reached and left with a keyboard" do
+    history_since Date.new(2025, 1, 1)
+    on_a_phone
+
+    row("May 2026").send_keys :enter
+    assert_sheet "2026-05"
+    send_keys :escape
+    assert_no_sheet
+    assert_match "Open May 2026", focused
+  end
+
+  test "on a phone a tab keeps the place, the year and the small header" do
+    history_since Date.new(2024, 1, 1)
+    on_a_phone
+
+    scroll_under_header ".tm-list__year[data-year='2025'] .tm-list__title", header: 184
+    assert_selector ".tm-head.is-small"
+    assert_lit 2025
+    place = scrolled
+
+    click_on "Lows"
+    assert_selector ".tm-view.tm--low .tm-head.is-small"
+    assert_lit 2025
+    assert_in_delta place, scrolled, 4
+    assert_no_errors
+  end
+
+  test "an open month follows the screen across the two layouts" do
+    history_since Date.new(2025, 1, 1)
+    on_a_phone
+
+    row("April 2026").click
+    assert_sheet "2026-04"
+
+    resize_to DESKTOP
+    assert_selector "dialog.tm-days-dialog[open]:not(:modal) .tm-month-days[data-month='2026-04']"
+    assert_selector ".tm-year", count: 0
+
+    resize_to PHONE
+    assert_sheet "2026-04"
+    assert_no_errors
+  end
+
+  test "nothing moves sideways on a phone or a tablet, with a month open or not" do
+    history_since Date.new(2017, 1, 1)
+
+    [ [ 360, 740 ], PHONE, TABLET ].each do |size|
+      on_a_phone size
+      assert_operator sideways, :<=, 0, size.first.to_s
+
+      row("August 2026").click
+      assert_sheet "2026-08"
+      assert_operator sideways, :<=, 0, size.first.to_s
+    end
+  end
+
+  test "a phone on its side keeps no header" do
+    history_since Date.new(2024, 1, 1)
+    on_a_phone PHONE_SIDEWAYS
+
+    scroll_under_header ".tm-list__year[data-year='2025'] .tm-list__title", header: 0
+    assert_no_selector ".tm-head.is-small"
+    assert_operator evaluate_script("document.querySelector('.tm-head').getBoundingClientRect().bottom"), :<, 0
+    assert_no_errors
+  end
+
+  test "on a phone a first day has a snail and no header" do
+    history_since TODAY
+    on_a_phone
+
+    assert_selector ".tm-empty"
+    assert_selector ".tm-snail"
+    assert_no_selector ".tm-head, .tm-years"
+    assert_no_errors
   end
 end
