@@ -1,19 +1,33 @@
 <%# The last section of Patterns (SPEC §8.4.8): outside the `patterns` frame, so
     opening a pattern never reloads it, and outside the "any readings in this
-    period?" branch, since it never looks at the period. It is fetched when it
-    is scrolled to, so the page above pays nothing for it. %>
-<section class="tm" id="time-machine" data-print="hide" data-controller="time-machine"
-         data-action="turbo:fetch-request-error->time-machine#failed turbo:frame-missing->time-machine#failed">
-  <%= render "shared/section_rule", label: t("patterns.time_machine.title") %>
-  <%# Back from a day, it is asked for the tab and month that were open. %>
-  <% there = time_machine_path(metric: @way_back&.metric, month: @way_back&.month, length: nil, start: nil) %>
-  <%= turbo_frame_tag "time-machine-view", src: there, loading: "lazy",
-        data: { time_machine_target: "frame" } do %>
-    <div class="tm-wait"></div>
-  <% end %>
-  <p class="tm-failed" data-time-machine-target="failed" hidden>
-    <%= t("patterns.time_machine.failed") %>
-    <%= link_to t("patterns.time_machine.try_again"), there,
-          data: { action: "time-machine#retry" } %>
-  </p>
-</section>
+    period?" branch, since it never looks at the period. It is fetched once the
+    page is there, so the page itself pays nothing for it.
+
+    The dialog is part of the page on a computer, where the stylesheet shows it
+    without it ever being opened, and a screen of its own on a phone. `data-up`
+    says that a phone should have it open: back from a day, it does. %>
+<%= tag.section class: "tm", id: "time-machine",
+      data: { print: "hide", controller: "time-machine", up: (true if @way_back),
+              action: "turbo:fetch-request-error->time-machine#failed turbo:frame-missing->time-machine#failed" } do %>
+  <%= render "patterns/time_machine_tile" %>
+
+  <dialog class="tm-screen" data-time-machine-target="screen" data-action="close->time-machine#screenClosed animationend->time-machine#risen"
+          aria-label="<%= t("patterns.time_machine.title") %>">
+    <div class="tm-top">
+      <%= render "shared/section_rule", label: t("patterns.time_machine.title") %>
+      <button type="button" class="tm-top__close" data-action="time-machine#shut"
+              aria-label="<%= t("patterns.time_machine.close") %>">×</button>
+    </div>
+    <%# Back from a day, it is asked for the tab and month that were open. %>
+    <% there = time_machine_path(metric: @way_back&.metric, month: @way_back&.month, length: nil, start: nil) %>
+    <%= turbo_frame_tag "time-machine-view", src: there, loading: "lazy",
+          data: { time_machine_target: "frame" } do %>
+      <div class="tm-wait"></div>
+    <% end %>
+    <p class="tm-failed" data-time-machine-target="failed" hidden>
+      <%= t("patterns.time_machine.failed") %>
+      <%= link_to t("patterns.time_machine.try_again"), there,
+            data: { action: "time-machine#retry" } %>
+    </p>
+  </dialog>
+<% end %>

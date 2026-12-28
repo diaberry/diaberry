@@ -21,9 +21,11 @@ const CUT = 190
 // One markup, two layouts. A computer moves the snail's three years along its
 // year row and opens a month in place. A phone lists every year's months under
 // a header that shrinks, lights the year the header is over, and opens a month
-// as a sheet.
+// as a sheet. There all of it is a screen of its own, opened from a box on the
+// page: `data-up` on the section says that it is, and `data-at` how far down it
+// was when the page was set aside.
 export default class extends Controller {
-  static targets = [ "view", "frame", "failed", "snail", "piece", "pill", "year", "yearLink", "arrow", "tab",
+  static targets = [ "screen", "view", "frame", "failed", "snail", "piece", "pill", "year", "yearLink", "arrow", "tab",
                      "strip", "stripView", "run", "monthDialog", "days", "openDay",
                      "picture", "head", "space", "listYear", "cell", "years", "yearsRun" ]
 
@@ -41,14 +43,19 @@ export default class extends Controller {
 
     document.addEventListener("turbo:before-cache", this.beforeCache)
     this.phoneScreen.addEventListener("change", this.relay)
-    addEventListener("scroll", this.scrolling, { passive: true })
+    this.screenTarget.addEventListener("scroll", this.scrolling, { passive: true })
     addEventListener("resize", this.scrolling, { passive: true })
+
+    this.comeBack()
+    // Fetched once the page has settled, not when it is looked at, so that it
+    // is there by the time somebody gets to it.
+    this.soon = setTimeout(() => this.fetchNow(), 300)
   }
 
   disconnect() {
     document.removeEventListener("turbo:before-cache", this.beforeCache)
     this.phoneScreen.removeEventListener("change", this.relay)
-    removeEventListener("scroll", this.scrolling)
+    this.screenTarget.removeEventListener("scroll", this.scrolling)
     removeEventListener("resize", this.scrolling)
     cancelAnimationFrame(this.tick)
     this.tick = null
@@ -56,7 +63,61 @@ export default class extends Controller {
     this.letGo?.()
     clearTimeout(this.drawn)
     clearTimeout(this.settled)
+    clearTimeout(this.soon)
   }
+
+  // Not while something is there or on its way: Turbo would ask twice, and the
+  // second answer would take the pressed tab's focus with it.
+  fetchNow() {
+    if (this.hasViewTarget || this.frameTarget.hasAttribute("busy")) return
+
+    this.frameTarget.loading = "eager"
+  }
+
+  // ---------------------------------------------------------------- a phone's screen
+
+  open() {
+    this.element.dataset.up = "true"
+    this.fetchNow()
+    this.screenTarget.classList.add("is-rising")
+    this.comeBack()
+  }
+
+  // On its way up everything measures lower than it is.
+  risen(event) {
+    if (event.target !== this.screenTarget) return
+
+    this.screenTarget.classList.remove("is-rising")
+    this.scrolled()
+  }
+
+  shut() { this.screenTarget.close() }
+
+  // By the ✕, Escape or a phone's back gesture. A page being set aside closes
+  // it too, and that one is to be found open again.
+  screenClosed() {
+    if (this.leaving || this.screenTarget.open) return
+
+    delete this.element.dataset.up
+    delete this.element.dataset.at
+  }
+
+  // Opened, or still open on a page that is back. Turbo's preview of a page it
+  // is still fetching stays as it is: the page itself is on its way.
+  comeBack() {
+    const screen = this.screenTarget
+    if (!this.phone || !this.element.dataset.up || screen.open) return
+    if (document.documentElement.hasAttribute("data-turbo-preview")) return
+
+    this.leaving = false
+    screen.showModal()
+    screen.scrollTop = Number(this.element.dataset.at) || 0
+    delete this.element.dataset.at
+    if (this.hasViewTarget) this.settle()
+  }
+
+  // Nothing to measure while a phone's screen is closed.
+  get away() { return this.phone && !this.screenTarget.open }
 
   get phone() { return this.phoneScreen.matches }
 
@@ -68,8 +129,9 @@ export default class extends Controller {
     view.dataset.settled = "true"
     this.peeked = this.day = this.wanted = null
     this.mended()
+    this.comeBack()
     this.settle()
-    if (arriving && this.phone) this.standAt(view.dataset.month)
+    if (arriving && this.phone && !this.away) this.standAt(view.dataset.month)
     this.armDrawing()
 
     if (this.refocus) {
@@ -249,9 +311,12 @@ export default class extends Controller {
     return Number(this.listYearTargets.find((section) => section.dataset.year === String(year)).dataset.group)
   }
 
-  // Where the header stops: under the tabs, and under whatever the phone keeps
-  // for itself at the top. On its side nothing stops, and the top is the top.
-  get stick() { return this.shortScreen.matches ? 0 : parseFloat(getComputedStyle(this.pictureTarget).top) || 0 }
+  // Where the header stops: under the title and the tabs, and under whatever the
+  // phone keeps for itself at the top. On its side only the title stays.
+  get stick() {
+    if (this.shortScreen.matches) return this.screenTarget.querySelector(".tm-top").offsetHeight
+    return parseFloat(getComputedStyle(this.pictureTarget).top) || 0
+  }
 
   // How far the months have gone up past there.
   get moved() {
@@ -273,7 +338,7 @@ export default class extends Controller {
     const by = to.getBoundingClientRect().top - this.stick - (newest ? 0 : this.headroom)
 
     // Above the newest months already, there is nothing to move.
-    if (!(newest && by > 0)) scrollBy({ top: by, behavior: "instant" })
+    if (!(newest && by > 0)) this.screenTarget.scrollBy({ top: by, behavior: "instant" })
     this.anchor = this.moved
     this.shrink(0)
   }
@@ -284,7 +349,7 @@ export default class extends Controller {
     const row = this.viewTarget.querySelector(`.tm-list a[data-month="${month}"]`)
     if (!row) return
 
-    scrollBy({ top: row.getBoundingClientRect().top - this.stick - this.headroom, behavior: "instant" })
+    this.screenTarget.scrollBy({ top: row.getBoundingClientRect().top - this.stick - this.headroom, behavior: "instant" })
     this.anchor = this.moved
     this.shrink(0)
     // Before this move, the year on top of the list was the one lit.
@@ -298,19 +363,14 @@ export default class extends Controller {
   // landed, and shrinks as the page moves away either way.
   scrolled() {
     this.tick = null
-    if (!this.hasViewTarget || !this.hasSpaceTarget || !this.yearTargets.length) return
-
-    if (!this.phone) {
-      this.element.classList.remove("is-stuck")
-      return this.shrink(0)
-    }
+    if (!this.hasViewTarget || !this.hasSpaceTarget || !this.yearTargets.length || this.away) return
+    if (!this.phone) return this.shrink(0)
 
     const moved = this.moved
     if (this.anchor != null && Math.abs(moved - this.anchor) >= CUT) this.anchor = null
     const from = this.anchor == null ? moved : Math.min(Math.abs(moved - this.anchor), moved)
     const small = Math.min(1, from / CUT)
 
-    this.element.classList.toggle("is-stuck", moved > 0)
     this.shrink(small)
 
     // Where the page could not reach the year asked for, it stays lit anyway.
@@ -378,6 +438,11 @@ export default class extends Controller {
 
   // Turned, folded or resized across the two layouts.
   relayout() {
+    // A computer has it in the page; an open month is worth a phone's screen.
+    if (!this.phone && this.screenTarget.open) this.lower()
+    if (this.phone && this.hasViewTarget && this.viewTarget.dataset.month) this.element.dataset.up = "true"
+    this.comeBack()
+
     if (!this.hasViewTarget || !this.yearTargets.length) return
 
     const view = this.viewTarget
@@ -391,7 +456,7 @@ export default class extends Controller {
   // An open month is a sheet on a phone and in its place on a computer.
   raise() {
     const dialog = this.monthDialogTarget
-    if (!this.viewTarget.dataset.month || (dialog.open && dialog.matches(":modal") === this.phone)) return
+    if (this.away || !this.viewTarget.dataset.month || (dialog.open && dialog.matches(":modal") === this.phone)) return
 
     if (dialog.open) dialog.close()
     if (this.phone) dialog.showModal()
@@ -400,13 +465,24 @@ export default class extends Controller {
 
   // The page is about to be set aside. A sheet taken out of the document rather
   // than closed stays on top of the next page, so it is closed and left marked
-  // as open, to be raised again on the way back.
+  // as open, to be raised again on the way back. So is the screen under it.
   putAway() {
     this.finishDrawing()
-    if (!this.hasMonthDialogTarget || !this.monthDialogTarget.matches(":modal")) return
+    if (this.hasMonthDialogTarget && this.monthDialogTarget.matches(":modal")) {
+      this.monthDialogTarget.close()
+      this.monthDialogTarget.setAttribute("open", "")
+    }
+    if (!this.screenTarget.open) return
 
-    this.monthDialogTarget.close()
-    this.monthDialogTarget.setAttribute("open", "")
+    this.element.dataset.at = Math.round(this.screenTarget.scrollTop)
+    this.lower()
+  }
+
+  // Taken down, not put away by the person: it is to come up again.
+  lower() {
+    this.leaving = true
+    this.screenTarget.classList.remove("is-rising")
+    this.screenTarget.close()
   }
 
   // ---------------------------------------------------------------- a month

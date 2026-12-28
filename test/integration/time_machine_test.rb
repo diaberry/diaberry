@@ -46,7 +46,7 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
 
   def tabs = css_select(".tm-tabs a").map { it.text.strip }
 
-  test "Patterns holds an empty frame for it, fetched when it is scrolled to" do
+  test "Patterns holds an empty frame for it, fetched once the page is there" do
     two_years
 
     seen = queries { get patterns_path(length: 90) }
@@ -59,10 +59,14 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
     assert_empty seen.grep(/strftime/), "Patterns ran the Time machine's query"
   end
 
-  test "Patterns has a phone's way down to it, which Turbo leaves alone" do
+  test "Patterns has a phone's box for it, and only the way back finds it open" do
     get patterns_path
+    assert_select "#time-machine > button.tm-tile[aria-haspopup=dialog]", text: /Time machine/
+    assert_select "#time-machine > dialog.tm-screen:not([open]) .tm-top button[aria-label=Close]"
+    assert_select "#time-machine[data-up]", 0
 
-    assert_select "a.tm-jump[href='#time-machine'][data-turbo='false']", text: "Go to Time machine"
+    get patterns_path(**WAY)
+    assert_select "#time-machine[data-up]"
   end
 
   test "it is there when the period has no readings at all" do
@@ -488,7 +492,7 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
 
     get patterns_path(**WAY, period: 1)
 
-    links = css_select("dialog a[href^='/patterns']").map { it["href"] }
+    links = css_select(".dialog__panel a[href^='/patterns']").map { it["href"] }
     assert_not_empty links
     links.each { assert_no_match(/from=|metric=|month=/, it) }
   end

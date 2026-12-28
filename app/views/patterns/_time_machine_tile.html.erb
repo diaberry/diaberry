@@ -1,0 +1,13 @@
+<%# A phone's way in: a box over the number boxes, drawn like them. The section
+    is a screen of its own there, and this opens it. A computer has the section
+    in the page and does not show this. %>
+<button type="button" class="rail-tile tm-tile" aria-haspopup="dialog" data-action="time-machine#open">
+  <svg class="tm-tile__snail" width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+    <path d="M9 15a4.5 4.5 0 0 1 9 0"/>
+    <path d="M18 15a6.5 6.5 0 0 1-13 0"/>
+    <path d="M5 15a8.75 8.75 0 0 1 17.5 0"/>
+    <path d="M22.5 15a10.5 10.5 0 0 1-4 8.2"/>
+  </svg>
+  <span class="rail-tile__label"><%= t("patterns.time_machine.title") %></span>
+  <span class="tm-tile__more" aria-hidden="true">›</span>
+</button>

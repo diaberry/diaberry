@@ -43,6 +43,7 @@ it can still tell you about your afternoons, from the next day.
 as your diary goes, drawn as a snail with one turn a year and coloured by time in
 range, lows, insulin or carbs. A colour compares a month with your own other
 months, not with a target, and there is no verdict. Press a month for its days.
+On a phone it is a box above the number boxes, which opens it full screen.
 The period at the top of the page does not change it.
 
 ## Experiments

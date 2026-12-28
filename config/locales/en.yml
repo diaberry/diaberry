@@ -708,7 +708,6 @@ en:
       month_summary_so_far: "%{value} %{spoken} so far"
       close: "Close"
       tap_a_day: "Tap a day"
-      go_to: "Go to Time machine"
       way_back: "Back to Time machine"
       back: "Back"
       open_day: "%{day} · %{value} · Open day ›"

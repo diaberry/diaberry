@@ -13,9 +13,8 @@ class ScreenMaker
 
   # What the app's own page carries that has no place in a copy that plays: the
   # poller that refreshes it every minute, and the Time machine at the foot of
-  # Patterns, with a phone's way down to it, which the tour has nothing to say
-  # about.
-  LEFT_OUT = [ "[data-controller~='live-refresh']", "#time-machine", ".tm-jump" ].freeze
+  # Patterns, which the tour has nothing to say about.
+  LEFT_OUT = [ "[data-controller~='live-refresh']", "#time-machine" ].freeze
 
   def initialize(session)
     @session = session

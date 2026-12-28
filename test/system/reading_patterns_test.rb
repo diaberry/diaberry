@@ -1087,6 +1087,8 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     Experiment.create!(text: "a running one", window: "all", days: 14, source: "manual",
                        started_on: Current.today - 3, state: "running")
     visit patterns_path
+    # Time machine is fetched by itself once the page is there.
+    assert_selector "#time-machine .tm-view"
     page.execute_script(<<~JS)
       window.visits = 0
       document.addEventListener("turbo:before-fetch-request", () => window.visits++)

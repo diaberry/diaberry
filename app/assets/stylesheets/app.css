@@ -2816,26 +2816,35 @@ button.phone-chip{cursor:pointer}
 
 /* The Patterns card and the Time machine under it are one white sheet, and the
    card inside gives up its own box. On a phone the sheet is not there at all:
-   card, rail, Time machine, the last straight on the page. */
+   card, the box that opens Time machine, rail. */
 .tm-sheet{
   display:flex;flex-direction:column;min-width:0;
   background:var(--surface-card);border-radius:var(--radius-page);box-shadow:var(--shadow-card);
 }
 .tm-sheet > .card{background:none;border-radius:0;box-shadow:none}
 .layout > .tm-sheet{min-height:var(--page-fill)}
-.tm{display:flex;flex-direction:column;gap:14px;padding:0 36px 36px;min-width:0}
+.tm{padding:0 36px 36px;min-width:0}
+/* Part of the page, opened or not; a phone makes a screen of it. */
+.tm-screen{
+  position:static;display:flex;flex-direction:column;gap:14px;width:100%;max-width:none;
+  margin:0;padding:0;border:0;background:none;color:inherit;
+}
+.tm-tile,.tm-top__close{display:none}
 @media (max-width:1199px){.tm{padding:0 22px 28px}}
 @media (max-width:859px),(max-height:560px) and (max-width:1023px){
   .tm-sheet{display:contents}
   .tm-sheet > .card{background:var(--surface-card);border-radius:var(--radius-page);box-shadow:var(--shadow-card)}
-  .tm-sheet > .tm{order:2;padding:var(--space-3) var(--space-1) var(--space-5)}
-  .layout > .rail{order:1}
+  .tm-sheet > .tm{padding:0}
 }
 @media print{.tm-sheet{display:contents}}
 
-/* A screen's height held while it is on its way, so that a jump down to it,
-   or the way back from a day, can bring its title to the top. */
-.tm-wait{min-height:100vh}
+/* A screen's height held while it is on its way, so that the way back from a
+   day can bring its title to the top, and a ring where the snail will be. */
+.tm-wait{min-height:100vh;padding-top:80px}
+.tm-wait::before{
+  content:"";display:block;width:250px;height:250px;margin:0 auto;box-sizing:border-box;
+  border:2px dotted var(--warm-400);border-radius:50%;
+}
 
 /* Five steps a tab; `--tm-step` is the one a month or a piece is on. */
 .tm--tir{--tm-1:var(--time-tir-1);--tm-2:var(--time-tir-2);--tm-3:var(--time-tir-3);--tm-4:var(--time-tir-4);--tm-5:var(--time-tir-5)}
@@ -2849,8 +2858,6 @@ button.phone-chip{cursor:pointer}
 .tm-s5{--tm-step:var(--tm-5)}
 
 .tm-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3) 28px;margin-top:2px}
-/* Only a phone needs the way down to it. */
-.tm-jump{display:none}
 .tm-tabs{display:flex;flex-wrap:wrap;gap:var(--space-2)}
 /* The chosen tab stays chosen under the pointer, or a finger that just left. */
 .tm-tabs .chip--on:hover{background:var(--green-500);color:var(--white)}
@@ -3008,29 +3015,55 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
    as a sheet from the bottom. The controller gives the header one number,
    `--p`, from 0 (big) to 1 (small), and the snail's box to match. */
 @media (max-width:859px),(max-height:560px) and (max-width:1023px){
-  .tm > .section-rule > span:first-child{font-size:24px;font-weight:var(--fw-semibold);color:var(--ink-800)}
-  .tm > .section-rule > span:last-child{display:none}
+  .tm-tile{
+    appearance:none;display:flex;width:100%;min-height:60px;cursor:pointer;
+    font-family:var(--font-sans);text-align:left;
+    transition:transform var(--dur-base) var(--ease-out);
+  }
+  .tm-tile:active{transform:scale(.985)}
+  .tm-tile .rail-tile__label{flex:1;color:var(--ink-800)}
+  .tm-tile__snail{flex:none;stroke-width:3}
+  .tm-tile__snail path:nth-child(1){stroke:var(--time-tir-2)}
+  .tm-tile__snail path:nth-child(2){stroke:var(--time-tir-3)}
+  .tm-tile__snail path:nth-child(3){stroke:var(--time-tir-4)}
+  .tm-tile__snail path:nth-child(4){stroke:var(--time-tir-5)}
+  .tm-tile__more{color:var(--ink-400);font-size:20px;line-height:1}
+
+  /* The screen it opens. The page under it stays where it was. */
+  .tm-screen{display:none}
+  .tm-screen:modal{
+    position:fixed;inset:0;display:block;width:100%;height:100%;max-height:none;box-sizing:border-box;
+    padding:0 var(--tm-bleed) calc(var(--space-5) + env(safe-area-inset-bottom));
+    overflow:hidden auto;overscroll-behavior:contain;background:var(--paper);
+  }
+  /* Only for a tap: one found open again is simply there. */
+  .tm-screen.is-rising:modal{animation:tm-rise .3s cubic-bezier(.22,1,.36,1)}
+  .tm-screen::backdrop{background:none}
+  html:has(.tm-screen:modal){overflow:hidden}
+  .tm-top{
+    position:sticky;top:0;z-index:7;display:flex;align-items:center;justify-content:space-between;
+    margin:0 calc(-1 * var(--tm-bleed));padding:env(safe-area-inset-top) 10px 0 var(--tm-bleed);
+    height:calc(48px + env(safe-area-inset-top));box-sizing:border-box;background:var(--paper);
+  }
+  .tm-top .tm-top__close{display:block}
+  .tm-top .section-rule > span:first-child{font-size:24px;font-weight:var(--fw-semibold);color:var(--ink-800)}
+  .tm-top .section-rule > span:last-child{display:none}
   /* How far the screen's edge is from the column: the page's side and the
      section's own. */
   .tm{--tm-bleed:calc(20px + var(--space-1))}
-  .tm-jump{display:flex;width:max-content}
   #time-machine{scroll-margin-top:calc(env(safe-area-inset-top) + var(--space-2))}
 
   .tm-bar{
-    position:sticky;top:env(safe-area-inset-top);z-index:6;display:block;
+    position:sticky;top:calc(env(safe-area-inset-top) + 48px);z-index:6;display:block;
     margin:0 calc(-1 * var(--tm-bleed));padding:8px var(--tm-bleed);background:var(--paper);
-  }
-  /* Nothing shows through above the tabs once they are at the top. */
-  .tm.is-stuck .tm-bar::before{
-    content:"";position:absolute;left:0;right:0;bottom:100%;height:env(safe-area-inset-top);background:var(--paper);
   }
   .tm-bar .tm-key{display:none}
   .tm-tabs{flex-wrap:nowrap;gap:6px}
   .tm-tabs .chip{flex:1;display:flex;align-items:center;justify-content:center;height:40px;padding:0 4px;font-size:14px}
 
   .tm-view__body{display:block;margin-top:0}
-  /* 56px is the tabs above it: 40 and 8 either side. */
-  .tm-view__picture{display:block;position:sticky;top:calc(env(safe-area-inset-top) + 56px);z-index:5;height:0;padding:0}
+  /* 104px is the title and the tabs above it: 48, then 40 and 8 either side. */
+  .tm-view__picture{display:block;position:sticky;top:calc(env(safe-area-inset-top) + 104px);z-index:5;height:0;padding:0}
   .tm-head{
     position:absolute;display:block;top:0;left:calc(-1 * var(--tm-bleed));right:calc(-1 * var(--tm-bleed));
     height:calc(374px - 190px * var(--p, 0));
@@ -3127,7 +3160,7 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
   .tm-month-days__top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
   .tm-month-days__title{margin:0 0 4px;font-size:22px;font-weight:var(--fw-semibold);color:var(--ink-800)}
   .tm-month-days__sub{margin:0;font-size:14px;color:var(--ink-500)}
-  .tm-month-days__close{
+  .tm-top__close,.tm-month-days__close{
     appearance:none;flex:none;width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer;
     font-size:26px;line-height:1;color:var(--ink-500);border-radius:var(--radius-pill);
   }

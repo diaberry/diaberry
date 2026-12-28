@@ -77,7 +77,11 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
   # A phone's size, with the section on screen.
   def on_a_phone(size = PHONE)
     resize_to size
-    open_time_machine
+    visit patterns_path
+    watch_for_errors
+    find(".tm-tile").click
+    assert_selector ".tm-screen:modal .tm-view"
+    sliding_done ".tm-screen"
   end
 
   # Where the header stops and how tall it is when big: the year asked for
@@ -85,7 +89,7 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
   def scroll_under_header(selector, header:)
     execute_script(<<~JS)
       const stick = parseFloat(getComputedStyle(document.querySelector(".tm-view__picture")).top)
-      scrollBy({ top: document.querySelector("#{selector}").getBoundingClientRect().top - stick - #{header}, behavior: "instant" })
+      document.querySelector(".tm-screen").scrollBy({ top: document.querySelector("#{selector}").getBoundingClientRect().top - stick - #{header}, behavior: "instant" })
     JS
   end
 
@@ -97,17 +101,22 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     JS
   end
 
-  def scrolled = evaluate_script("Math.round(scrollY)")
-  def sideways = evaluate_script("document.documentElement.scrollWidth - innerWidth")
+  def scrolled = evaluate_script("Math.round(document.querySelector('.tm-screen').scrollTop)")
+  def sideways
+    evaluate_script("Math.max(...[ document.documentElement, document.querySelector('.tm-screen') ].map((it) => it.scrollWidth)) - innerWidth")
+  end
   def focused = evaluate_script("document.activeElement.getAttribute('aria-label')")
   def row(name) = find("a.tm-row[aria-label^='Open #{name}']")
   def assert_lit(year) = assert_selector(".tm-years__year.is-chosen[data-year='#{year}']")
   # Up, and done sliding up: a tap on the way lands on the day below.
   def assert_sheet(month)
     assert_selector "dialog.tm-days-dialog:modal .tm-month-days[data-month='#{month}']"
+    sliding_done "dialog.tm-days-dialog"
+  end
+  def sliding_done(selector)
     page.document.synchronize do
-      sliding = evaluate_script("document.querySelector('dialog.tm-days-dialog').getAnimations().length")
-      raise Capybara::ElementNotFound, "the sheet is still sliding" unless sliding.zero?
+      sliding = evaluate_script("document.querySelector('#{selector}').getAnimations().length")
+      raise Capybara::ElementNotFound, "#{selector} is still sliding" unless sliding.zero?
     end
   end
   def assert_no_sheet = assert_no_selector("dialog.tm-days-dialog[open]", visible: :all)
@@ -237,7 +246,7 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     click_on "Lows"
     assert_selector ".tm-view.tm--low .tm-month-days[data-month='2025-05']"
     assert_equal "May 2025", period
-    assert_equal "Lows", evaluate_script("document.activeElement.textContent.trim()")
+    assert_selector ".tm-tabs a:focus", text: "Lows"
 
     back_to "2025"
     assert_year 2025
@@ -343,10 +352,10 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     end
   end
 
-  test "a phone has a way down to it, just before the number boxes" do
-    history_since Date.new(2025, 1, 1)
+  test "a phone opens it from a box over the number boxes, and is left where it was" do
+    history_since Date.new(2023, 1, 1)
     visit patterns_path
-    assert_no_selector "a", text: "Go to Time machine"
+    assert_no_selector ".tm-tile"
 
     resize_to PHONE
     visit patterns_path
@@ -354,28 +363,73 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     assert evaluate_script(<<~JS), "between the card and the number boxes"
       (() => {
         const box = (selector) => document.querySelector(selector).getBoundingClientRect()
-        const pill = box(".tm-jump")
-        return box(".layout .card").bottom <= pill.top && pill.bottom <= box(".layout > .rail").top
+        const tile = box(".tm-tile")
+        return box(".layout .card").bottom <= tile.top && tile.bottom <= box(".layout > .rail").top
       })()
     JS
-    # A person scrolls to it and then taps, not both in the same instant: the
-    # page has to have noted where it was.
-    page.driver.browser.execute_async_script(<<~JS)
-      const done = arguments[arguments.length - 1]
-      document.querySelector(".tm-jump").scrollIntoView({ block: "center", behavior: "instant" })
-      requestAnimationFrame(() => requestAnimationFrame(done))
-    JS
-    place = scrolled
-    click_on "Go to Time machine"
+    assert_no_selector ".tm-screen"
+    assert_selector ".tm-view", visible: :all
+
+    execute_script("document.querySelector('.tm-tile').scrollIntoView({ block: 'center', behavior: 'instant' })")
+    place = evaluate_script("Math.round(scrollY)")
+    find(".tm-tile").click
+    assert_selector ".tm-screen:modal .tm-view"
+    assert_lit 2026
+
+    # However far down, the way out is on the screen.
+    scroll_under_header ".tm-list__year[data-year='2024'] .tm-list__title", header: 184
+    assert_lit 2024
+    find(".tm-top__close").click
+    assert_no_selector ".tm-screen"
+    assert_equal place, evaluate_script("Math.round(scrollY)")
+
+    find(".tm-tile").click
+    assert_selector ".tm-screen:modal .tm-view"
+    send_keys :escape
+    assert_no_selector ".tm-screen"
+    assert_no_errors
+  end
+
+  test "it is there before anybody scrolls to it" do
+    history_since Date.new(2025, 1, 1)
+    visit patterns_path
 
     assert_selector "#time-machine .tm-view"
-    assert_in_delta 0, evaluate_script("document.querySelector('#time-machine').getBoundingClientRect().top"), 24
+    assert_equal 0, evaluate_script("scrollY")
+  end
+
+  test "a phone's screen is found as it was left, header and all" do
+    history_since Date.new(2023, 1, 1)
+    on_a_phone
+    scroll_under_header ".tm-list__year[data-year='2024'] .tm-list__title", header: 184
+    assert_lit 2024
+    place = scrolled
+    row("November 2024").click
+    assert_sheet "2024-11"
+    find(".tm-day", exact_text: "9").click
+    find(".tm-open-day").click
+    assert_selector ".day-bar"
 
     go_back
-    assert_current_path patterns_path
-    assert_selector "a", text: "Go to Time machine"
-    assert_in_delta place, scrolled, 4, "back where the button was"
+    assert_sheet "2024-11"
+    find(".tm-month-days__close").click
+    assert_no_sheet
+    assert_selector ".tm-head.is-small"
+    assert_lit 2024
+    assert_in_delta place, scrolled, 4
     assert_no_errors
+  end
+
+  test "a phone's screen put away stays away when the page is come back to" do
+    history_since Date.new(2025, 1, 1)
+    on_a_phone
+    find(".tm-top__close").click
+    assert_no_selector ".tm-screen"
+
+    visit diary_path
+    go_back
+    assert_selector ".tm-tile"
+    assert_no_selector ".tm-screen"
   end
 
   test "on a phone the months are a list, under a header that shrinks" do
@@ -393,9 +447,9 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     assert_selector ".tm-head.is-small.is-tight"
     assert_lit 2025
     assert_equal "2025", find(".tm-head__when").text
-    assert_equal 56, evaluate_script("Math.round(document.querySelector('.tm-head').getBoundingClientRect().top)")
+    assert_equal 104, evaluate_script("Math.round(document.querySelector('.tm-head').getBoundingClientRect().top)")
 
-    execute_script("document.querySelector('#time-machine').scrollIntoView()")
+    execute_script("document.querySelector('.tm-screen').scrollTo({ top: 0, behavior: 'instant' })")
     assert_no_selector ".tm-head.is-small"
     assert_lit 2026
     assert_no_errors
@@ -559,10 +613,10 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     assert_no_selector ".tm-head.is-small"
     assert_operator evaluate_script("document.querySelector('.tm-head').getBoundingClientRect().bottom"), :<, 0
 
-    # With no header to clear, a chosen year comes to the top of the screen.
+    # With no header to clear, a chosen year comes to the top, under the title.
     execute_script("document.querySelector('.tm-years').scrollIntoView({ behavior: 'instant', block: 'center' })")
     find(".tm-years__year[data-year='2025']").click
-    assert_in_delta 0, evaluate_script(%(document.querySelector(".tm-list__year[data-year='2025'] .tm-list__title").getBoundingClientRect().top)), 4
+    assert_in_delta 48, evaluate_script(%(document.querySelector(".tm-list__year[data-year='2025'] .tm-list__title").getBoundingClientRect().top)), 4
     assert_no_errors
   end
 
