@@ -15,15 +15,17 @@ module TimeMachine
     # What stands in the middle of the snail, and the sentence for the picture.
     Centre = Data.define(:big, :small, :picture)
 
-    attr_reader :history, :metrics, :metric, :year, :zone, :open
+    # `window` is the last of the three years the snail shows.
+    attr_reader :history, :metrics, :metric, :year, :window, :zone, :open
 
-    def initialize(history, carbs:, zone:, metric: nil, year: nil, month: nil)
+    def initialize(history, carbs:, zone:, metric: nil, year: nil, month: nil, window: nil)
       @history = history
       @zone = zone
       @metrics = Metric.available(history, carbs: carbs)
       @metric = Metric.pick(metric, from: @metrics)
       @open = openable(month)
       @year = open&.year || history.year(year.to_s.to_i)&.number || history.today.year
+      @window = showing(window.to_s.to_i) || Charts::Snail.window_for(@year, first: first_day.year, last: today.year)
     end
 
     def today = history.today
@@ -38,14 +40,13 @@ module TimeMachine
       scale.step(value) if value
     end
 
-    # The snail for each group of years, and which of them holds `year`.
+    # A snail for every window.
     def snails
-      @snails ||= Charts::Snail.groups(first: first_day.year, last: today.year).map do |last_year|
-        Charts::Snail.new(first_day: first_day, today: today, last_year: last_year)
-      end
+      @snails ||= windows.map { Charts::Snail.new(first_day: first_day, today: today, last_year: it) }
     end
 
-    def group_for(year) = Charts::Snail.group_for(year, first: first_day.year, last: today.year)
+    def older(window) = Charts::Snail.older(window, first: first_day.year)
+    def newer(window) = Charts::Snail.newer(window, first: first_day.year, last: today.year)
 
     # Only one year is in colour, unless there is barely more than one, and
     # only one month while a month is open.
@@ -128,6 +129,11 @@ module TimeMachine
     end
 
     private
+
+    def windows = Charts::Snail.windows(first: first_day.year, last: today.year)
+
+    # The window that was asked for, if there is one and it has the year in it.
+    def showing(asked) = (asked if windows.include?(asked) && year.between?(asked - 2, asked))
 
     # A month with a number to open; anything else asked for is no month.
     def openable(asked)

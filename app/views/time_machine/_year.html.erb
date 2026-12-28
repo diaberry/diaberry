@@ -3,7 +3,7 @@
     keeps its place. %>
 <% centre = page.year_centre(year.number) %>
 <%= tag.section class: "tm-year", hidden: page.open.present? || year.number != page.year,
-      data: { time_machine_target: "year", year: year.number, group: page.group_for(year.number),
+      data: { time_machine_target: "year", year: year.number,
               big: centre.big, small: centre.small, picture: centre.picture } do %>
   <h3 class="tm-year__title"><%= year.number %></h3>
 

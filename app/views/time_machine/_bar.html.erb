@@ -3,7 +3,8 @@
   <nav class="tm-tabs" aria-label="<%= t("patterns.time_machine.tabs") %>">
     <% page.metrics.each do |metric| %>
       <% on = metric.key == page.metric.key %>
-      <%= link_to metric.label, time_machine_path(metric: metric.key, year: page.year, month: (page.key(page.open) if page.open)),
+      <%= link_to metric.label, time_machine_path(metric: metric.key, year: page.year, month: (page.key(page.open) if page.open),
+                                                  to: (page.window if page.snails.many?)),
             class: [ "chip", "chip--lg", ("chip--on" if on) ], aria: { current: ("true" if on) },
             data: { time_machine_target: "tab", metric: metric.key, action: "time-machine#keepTab" } %>
     <% end %>

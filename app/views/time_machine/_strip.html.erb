@@ -1,26 +1,26 @@
-<%# Every year there is, under a snail that shows three of them. It scrolls and
-    snaps by itself; the arrows are for a mouse and move a whole group. %>
-<% groups = page.snails.map(&:last_year) %>
-<% chosen = page.group_for(page.year) %>
-<nav class="tm-strip" aria-label="<%= t("patterns.time_machine.years") %>">
-  <% groups.each_with_index do |group, i| %>
-    <% { older: (group - 3 if i.positive?), newer: groups[i + 1] }.each do |way, year| %>
-      <% next unless year %>
-      <%= link_to way == :older ? "‹" : "›", time_machine_path(metric: page.metric.key, year: year),
-            class: "tm-strip__arrow tm-strip__arrow--#{way}", hidden: group != chosen,
-            data: { time_machine_target: "arrow", group: group, year: year, action: "time-machine#choose" },
-            aria: { label: t("patterns.time_machine.#{way == :older ? "earlier" : "later"}") } %>
-    <% end %>
-  <% end %>
+<%# The year row, under a snail that shows three of the years: five in view of
+    all there are, a capsule over those three and a pill on the chosen one. The
+    controller places the two and drags the row; CSS glides them. %>
+<% first, last = page.first_day.year, page.today.year %>
+<nav class="tm-strip" aria-label="<%= t("patterns.time_machine.years") %>" data-time-machine-target="strip"
+     data-first="<%= first %>" data-last="<%= last %>" data-cells="<%= [ 5, last - first + 1 ].min %>">
+  <%= render "arrows", page: page, way: :older %>
 
-  <div class="tm-strip__run" data-time-machine-target="strip">
-    <% page.years.each do |year| %>
-      <% on = year.number == page.year %>
-      <% group = page.group_for(year.number) %>
-      <%= link_to year.number, time_machine_path(metric: page.metric.key, year: year.number),
-            class: [ "tm-strip__year", ("is-chosen" if on), ("is-held" if group == chosen) ],
-            data: { time_machine_target: "yearLink", group: group, year: year.number, action: "time-machine#choose" },
-            aria: { label: t("patterns.time_machine.show_year", year: year.number), current: ("true" if on) } %>
-    <% end %>
+  <div class="tm-strip__view" data-time-machine-target="stripView" data-action="pointerdown->time-machine#drag">
+    <div class="tm-strip__run" data-time-machine-target="run">
+      <span class="tm-strip__held" aria-hidden="true"></span>
+      <span class="tm-strip__on" aria-hidden="true"></span>
+
+      <% page.years.each do |year| %>
+        <% on = year.number == page.year %>
+        <%= link_to year.number, time_machine_path(metric: page.metric.key, year: year.number),
+              class: [ "tm-strip__year", ("is-chosen" if on), ("is-held" if year.number.between?(page.window - 2, page.window)) ],
+              draggable: false,
+              data: { time_machine_target: "yearLink", year: year.number, action: "time-machine#choose" },
+              aria: { label: t("patterns.time_machine.show_year", year: year.number), current: ("true" if on) } %>
+      <% end %>
+    </div>
   </div>
+
+  <%= render "arrows", page: page, way: :newer %>
 </nav>

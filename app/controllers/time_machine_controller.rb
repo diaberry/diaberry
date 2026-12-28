@@ -12,7 +12,8 @@ class TimeMachineController < ApplicationController
     carbs = Current.user.counts_carbs?
 
     return unless stale?(etag: [ history.stamp, history.today, params[:metric].to_s, params[:year].to_s,
-                                 params[:month].to_s, cache_stamp(Current.user.updated_at), carbs, Current.user.timezone ],
+                                 params[:month].to_s, params[:to].to_s, cache_stamp(Current.user.updated_at), carbs,
+                                 Current.user.timezone ],
                          public: false)
 
     @page = page(history, carbs)
@@ -36,7 +37,7 @@ class TimeMachineController < ApplicationController
 
   def page(history, carbs)
     TimeMachine::Page.new(history, carbs: carbs, zone: Current.user.timezone,
-                          metric: params[:metric], year: params[:year], month: params[:month])
+                          metric: params[:metric], year: params[:year], month: params[:month], window: params[:to])
   end
 
   # Its address is a piece of Patterns, so asking for it outright goes there.

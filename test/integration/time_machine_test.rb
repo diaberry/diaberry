@@ -197,23 +197,41 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
     assert_select ".tm-month__note", text: "so far"
   end
 
-  test "a long history has a strip of every year, and arrows that stop at the ends" do
+  test "a long history has a row of every year, and arrows that stop at the ends" do
     (2017..2026).each { day Date.new(it, 4, 1) }
 
     frame
 
     assert_select ".tm-strip__year", 10
-    assert_select ".tm-snail", 4
-    assert_select ".tm-snail:not([hidden])[data-group='2026']"
+    assert_select ".tm-strip__year.is-held", 3
+    assert_select ".tm-strip[data-first='2017'][data-last='2026'][data-cells='5']"
+    assert_select ".tm-snail", 8
+    assert_select ".tm-snail:not([hidden])[data-to='2026']"
     assert_select ".tm-strip__arrow--older:not([hidden])[href*='year=2023']"
     assert_select ".tm-strip__arrow--newer:not([hidden])", 0
 
     frame(year: 2017)
 
-    assert_select ".tm-snail:not([hidden])[data-group='2019']"
+    assert_select ".tm-snail:not([hidden])[data-to='2019']"
     assert_select ".tm-snail:not([hidden]) .tm-snail__mark", 0
     assert_select ".tm-strip__arrow--older:not([hidden])", 0
     assert_select ".tm-strip__arrow--newer:not([hidden])[href*='year=2020']"
+  end
+
+  test "the three years are kept when asked for, as long as the year is among them" do
+    (2017..2026).each { day Date.new(it, 4, 1) }
+
+    frame(year: 2022, to: 2023)
+
+    assert_select ".tm-view[data-year='2022'][data-to='2023']"
+    assert_select ".tm-snail:not([hidden])[data-to='2023']"
+    assert_select ".tm-tabs a[href=?]", "/patterns/time_machine?metric=tir&to=2023&year=2022"
+
+    [ 2026, 2015, "x" ].each do |to|
+      frame(year: 2022, to: to)
+
+      assert_select ".tm-view[data-to='2022']", 1, to.to_s
+    end
   end
 
   test "a year with nothing in it can still be chosen" do

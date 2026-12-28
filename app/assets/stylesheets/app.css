@@ -2885,21 +2885,60 @@ button.phone-chip{cursor:pointer}
 .tm-pill:focus-visible{outline:none}
 .tm-pill:focus-visible rect{stroke:var(--focus-ring);stroke-width:3}
 
-.tm-strip{display:flex;align-items:center;gap:6px;max-width:100%}
+/* The year row. Positions are whole cells counted from the first year, set by
+   the controller: how far the row has moved, where the capsule over the
+   snail's three years begins, and which cell has the pill. */
+.tm-strip{display:flex;align-items:center;gap:6px;margin-top:auto;--c:clamp(40px,4vw,54px);--cells:5}
+.tm-strip[data-cells="4"]{--cells:4}
+.tm-strip__slot{flex:none;width:28px;height:28px}
 .tm-strip__arrow{
-  flex:none;display:flex;align-items:center;justify-content:center;width:28px;height:28px;
+  display:flex;align-items:center;justify-content:center;width:28px;height:28px;
   border:var(--border-1) solid var(--border-subtle);border-radius:var(--radius-pill);
   color:var(--ink-600);font-size:var(--fs-13);text-decoration:none;
 }
-.tm-strip__run{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;width:255px;max-width:100%}
-.tm-strip__year{
-  flex:0 0 51px;scroll-snap-align:start;text-align:center;line-height:34px;
-  font-size:var(--fs-13);font-weight:var(--fw-medium);color:var(--ink-400);text-decoration:none;
+.tm-strip__arrow:hover{background:var(--surface-hover);color:var(--ink-600)}
+.tm-strip__view{
+  flex:none;width:calc(var(--c) * var(--cells));overflow:hidden;overflow:clip;
+  touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;
 }
-.tm-strip__year.is-held{background:var(--warm-100);color:var(--ink-800)}
-.tm-strip__year.is-held:first-child,:not(.is-held) + .tm-strip__year.is-held{border-radius:var(--radius-pill) 0 0 var(--radius-pill)}
-.tm-strip__year.is-held:last-child,.tm-strip__year.is-held:has(+ :not(.is-held)){border-radius:0 var(--radius-pill) var(--radius-pill) 0}
-.tm-strip__year.is-chosen{background:var(--green-500);color:var(--white);font-weight:var(--fw-semibold);border-radius:var(--radius-pill)}
+/* The row fades where there are more years than are in view. */
+.tm-strip__view.is-fade-left{
+  -webkit-mask-image:linear-gradient(90deg,transparent,black 30px);
+  mask-image:linear-gradient(90deg,transparent,black 30px);
+}
+.tm-strip__view.is-fade-right{
+  -webkit-mask-image:linear-gradient(90deg,black calc(100% - 30px),transparent);
+  mask-image:linear-gradient(90deg,black calc(100% - 30px),transparent);
+}
+.tm-strip__view.is-fade-left.is-fade-right{
+  -webkit-mask-image:linear-gradient(90deg,transparent,black 30px,black calc(100% - 30px),transparent);
+  mask-image:linear-gradient(90deg,transparent,black 30px,black calc(100% - 30px),transparent);
+}
+.tm-strip__run{
+  position:relative;display:flex;width:max-content;
+  transform:translateX(calc(var(--c) * var(--shift, 0) * -1 + var(--drag, 0px)));
+}
+.tm-strip__held,.tm-strip__on{position:absolute;border-radius:var(--radius-pill)}
+.tm-strip__held{top:0;bottom:0;left:calc(var(--c) * var(--held, 0));width:calc(var(--c) * 3);background:var(--warm-100)}
+.tm-strip__on{top:3px;bottom:3px;left:calc(var(--c) * var(--on, 0) + 2px);width:calc(var(--c) - 4px);background:var(--green-500)}
+/* Its own colour under the pointer too, not a link's. */
+.tm-strip__year,.tm-strip__year:hover{color:var(--ink-400)}
+.tm-strip__year{
+  position:relative;flex:none;width:var(--c);border-radius:var(--radius-pill);text-align:center;line-height:34px;
+  font-size:var(--fs-13);font-weight:var(--fw-medium);text-decoration:none;-webkit-user-drag:none;
+}
+.tm-strip__year.is-held{color:var(--ink-800)}
+.tm-strip__year.is-chosen{color:var(--white);font-weight:var(--fw-semibold)}
+/* Inside, since the row is cut at its own edges. */
+.tm-strip__year:focus-visible{box-shadow:inset 0 0 0 2px var(--focus-ring)}
+/* Glides only once it has been put where it belongs. */
+.tm-strip.is-live .tm-strip__run{transition:transform .6s cubic-bezier(.45,0,.2,1) .15s}
+.tm-strip.is-live .tm-strip__held{transition:left .6s cubic-bezier(.45,0,.2,1) .15s}
+.tm-strip.is-live .tm-strip__on{transition:left .35s cubic-bezier(.45,0,.2,1)}
+.tm-strip.is-live .tm-strip__year{transition:color .25s}
+.tm-strip.is-live.is-settling .tm-strip__run{transition:transform .25s ease-out}
+.tm-strip.is-live.is-dragged .tm-strip__run{transition:none}
+.tm-strip.is-dragged :is(.tm-strip__view,.tm-strip__year){cursor:grabbing}
 
 .tm-view__months{min-width:0}
 /* A year's twelve cards set the height, so opening a month moves nothing below. */

@@ -1,0 +1,12 @@
+<%# One side's arrow. There is a link for every window, and the slot keeps its
+    width at an end of the years, so the row never shifts. %>
+<span class="tm-strip__slot">
+  <% page.snails.map(&:last_year).each do |window| %>
+    <% year, to = page.public_send(way, window) %>
+    <% next unless year %>
+    <%= link_to way == :older ? "‹" : "›", time_machine_path(metric: page.metric.key, year: year, to: to),
+          class: "tm-strip__arrow tm-strip__arrow--#{way}", hidden: window != page.window,
+          data: { time_machine_target: "arrow", window: window, year: year, to: to, action: "time-machine#choose" },
+          aria: { label: t("patterns.time_machine.#{way == :older ? "earlier" : "later"}") } %>
+  <% end %>
+</span>

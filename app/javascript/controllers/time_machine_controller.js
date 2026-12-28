@@ -11,7 +11,7 @@ import { reducedMotion } from "controllers/fold"
 // server drew with a month open is already right.
 export default class extends Controller {
   static targets = [ "view", "frame", "failed", "snail", "piece", "pill", "year", "yearLink", "arrow", "tab",
-                     "strip", "monthDialog", "days" ]
+                     "strip", "stripView", "run", "monthDialog", "days" ]
 
   connect() {
     this.beforeCache = () => this.finishDrawing()
@@ -21,14 +21,16 @@ export default class extends Controller {
   disconnect() {
     document.removeEventListener("turbo:before-cache", this.beforeCache)
     this.observer?.disconnect()
+    this.letGo?.()
     clearTimeout(this.drawn)
+    clearTimeout(this.settled)
   }
 
   // A view arrives with the first load and with every change of tab.
   viewTargetConnected() {
     this.peeked = this.day = this.wanted = null
     this.mended()
-    this.centreStrip("instant")
+    this.layStrip()
     this.armDrawing()
 
     if (this.refocus) {
@@ -46,20 +48,39 @@ export default class extends Controller {
     if (this.elsewhere(event)) return
 
     event.preventDefault()
-    this.show(event.currentTarget.dataset.year)
+    // The click that ends a drag of the year row chooses nothing.
+    if (this.dragged) return
+
+    const { year, to } = event.currentTarget.dataset
+    this.show(Number(year), to && Number(to))
   }
 
   ring(event) {
     const year = event.target.dataset.year
-    if (year) this.show(year)
+    if (year) this.show(Number(year))
   }
 
-  show(year) {
+  // The snail keeps its three years if the chosen one is among them. An older
+  // year ends the three, a newer one begins them; an arrow says which.
+  show(year, to = this.windowFor(year)) {
     this.closeMonth()
-    this.viewTarget.dataset.year = year
+
+    const view = this.viewTarget
+    if (this.hasStripTarget && (to !== Number(view.dataset.to) || !this.inView(year))) this.from = this.follow(to)
+    view.dataset.year = year
+    view.dataset.to = to
     this.peeked = null
     this.paint()
-    this.centreStrip(reducedMotion() ? "instant" : "smooth")
+  }
+
+  windowFor(year) {
+    const to = Number(this.viewTarget.dataset.to)
+    if (!this.hasStripTarget) return to
+
+    const { first, last } = this.row
+    if (year < to - 2) return Math.max(year, first + 2)
+    if (year > to) return Math.min(last, year + 2)
+    return to
   }
 
   // Under a mouse a ring lights its year. A finger has the click, and while a
@@ -76,6 +97,116 @@ export default class extends Controller {
 
     this.peeked = null
     this.paint()
+  }
+
+  // ---------------------------------------------------------------- the row
+
+  // Five years of all there are are in view. `from` is the first of them, and
+  // the row is remembered across a change of tab and a return to the page.
+  get row() {
+    const { first, last, cells } = this.stripTarget.dataset
+    return { first: Number(first), last: Number(last), cells: Number(cells) }
+  }
+
+  // Never past either end.
+  within(from) {
+    const { first, last, cells } = this.row
+    return Math.max(first, Math.min(last - cells + 1, from))
+  }
+
+  // In view with the snail's three years: one older than them, the rest newer.
+  follow(to) { return this.within(to - 3) }
+
+  inView(year) { return year >= this.from && year < this.from + this.row.cells }
+
+  // Put where it belongs without gliding there, and only then let it glide.
+  layStrip() {
+    if (!this.hasStripTarget) return
+
+    this.from = Number(this.viewTarget.dataset.from) || this.from
+    this.placeStrip()
+    this.stripTarget.getBoundingClientRect()
+    this.stripTarget.classList.add("is-live")
+  }
+
+  placeStrip() {
+    if (!this.hasStripTarget) return
+
+    const view = this.viewTarget
+    const { first, last, cells } = this.row
+    const year = Number(view.dataset.year)
+    const to = Number(view.dataset.to)
+
+    this.from = this.from ? this.within(this.from) : this.follow(to)
+    view.dataset.from = this.from
+
+    this.runTarget.style.setProperty("--shift", this.from - first)
+    this.runTarget.style.setProperty("--held", to - 2 - first)
+    this.runTarget.style.setProperty("--on", year - first)
+    this.stripViewTarget.classList.toggle("is-fade-left", this.from > first)
+    this.stripViewTarget.classList.toggle("is-fade-right", this.from + cells - 1 < last)
+    this.arrowTargets.forEach((arrow) => { arrow.hidden = arrow.dataset.window !== view.dataset.to })
+
+    // A year out of view is not a tab stop; the arrows reach it.
+    this.yearLinkTargets.forEach((link) => {
+      const seen = this.inView(Number(link.dataset.year))
+      link.tabIndex = seen ? 0 : -1
+      if (seen) link.removeAttribute("aria-hidden")
+      else link.setAttribute("aria-hidden", "true")
+    })
+  }
+
+  // A finger or the mouse drags the row, and it settles on whole years. It only
+  // looks: what is chosen stays chosen.
+  drag(event) {
+    if (event.button !== 0) return
+
+    this.letGo?.()
+    const strip = this.stripTarget
+    const { first, last, cells } = this.row
+    const cell = this.stripViewTarget.getBoundingClientRect().width / cells
+    const from = this.from
+    let by = 0
+    let dragged = false
+
+    const move = (moved) => {
+      const far = moved.clientX - event.clientX
+      if (moved.pointerId !== event.pointerId || (!dragged && Math.abs(far) < 6)) return
+
+      dragged = true
+      // It gives a little past either end.
+      by = Math.max(-(last - cells + 1 - from) * cell - 16, Math.min((from - first) * cell + 16, far))
+      strip.classList.add("is-dragged")
+      this.runTarget.style.setProperty("--drag", `${Math.round(by)}px`)
+    }
+
+    const release = (released) => {
+      if (released.pointerId !== event.pointerId) return
+
+      this.letGo()
+      if (!dragged) return
+
+      // The release's own click comes before anything queued now, and only it
+      // is to be ignored.
+      this.dragged = true
+      setTimeout(() => { this.dragged = false })
+      strip.classList.add("is-settling")
+      strip.classList.remove("is-dragged")
+      this.runTarget.style.removeProperty("--drag")
+      this.from = this.within(from - Math.round(by / cell))
+      this.placeStrip()
+      this.settled = setTimeout(() => strip.classList.remove("is-settling"), 280)
+    }
+
+    this.letGo = () => {
+      removeEventListener("pointermove", move)
+      removeEventListener("pointerup", release)
+      removeEventListener("pointercancel", release)
+      this.letGo = null
+    }
+    addEventListener("pointermove", move)
+    addEventListener("pointerup", release)
+    addEventListener("pointercancel", release)
   }
 
   // ---------------------------------------------------------------- a month
@@ -140,13 +271,12 @@ export default class extends Controller {
   paint() {
     if (!this.hasViewTarget || !this.yearTargets.length) return
 
-    const { year, month, all } = this.viewTarget.dataset
+    const { year, month, all, to } = this.viewTarget.dataset
     const chosen = this.yearTargets.find((section) => section.dataset.year === year)
-    const group = chosen.dataset.group
     const lit = this.peeked || year
 
     this.yearTargets.forEach((section) => { section.hidden = Boolean(month) || section !== chosen })
-    this.snailTargets.forEach((snail) => snail.toggleAttribute("hidden", snail.dataset.group !== group))
+    this.snailTargets.forEach((snail) => snail.toggleAttribute("hidden", snail.dataset.to !== to))
     this.pieceTargets.forEach((piece) => {
       const picked = month === `${piece.dataset.year}-${piece.dataset.month.padStart(2, "0")}`
       piece.classList.toggle("is-picked", picked)
@@ -161,10 +291,10 @@ export default class extends Controller {
     })
     this.yearLinkTargets.forEach((link) => {
       this.mark(link, link.dataset.year === year)
-      link.classList.toggle("is-held", link.dataset.group === group)
+      link.classList.toggle("is-held", link.dataset.year >= to - 2 && link.dataset.year <= Number(to))
     })
-    this.arrowTargets.forEach((arrow) => { arrow.hidden = arrow.dataset.group !== group })
-    this.tabTargets.forEach((tab) => this.carry(tab, year, month))
+    this.placeStrip()
+    this.tabTargets.forEach((tab) => this.carry(tab, year, month, to))
     this.centre(month ? this.daysTarget : this.yearTargets.find((section) => section.dataset.year === lit))
   }
 
@@ -174,10 +304,11 @@ export default class extends Controller {
     else link.removeAttribute("aria-current")
   }
 
-  // A tab keeps the year and the open month.
-  carry(tab, year, month) {
+  // A tab keeps the year, the snail's three years and the open month.
+  carry(tab, year, month, to) {
     const url = new URL(tab.href)
     url.searchParams.set("year", year)
+    if (this.hasStripTarget) url.searchParams.set("to", to)
     if (month) url.searchParams.set("month", month)
     else url.searchParams.delete("month")
     tab.href = url.pathname + url.search
@@ -192,19 +323,6 @@ export default class extends Controller {
       snail.querySelector(".tm-snail__small").textContent = said.dataset.small
       snail.querySelector("[role=img]").setAttribute("aria-label", of.dataset.picture)
     })
-  }
-
-  // The three years the snail shows, in the middle of the run.
-  centreStrip(behavior) {
-    if (!this.hasStripTarget) return
-
-    const run = this.stripTarget
-    const held = run.querySelectorAll(".is-held")
-    if (!held.length) return
-
-    const box = run.getBoundingClientRect()
-    const middle = (held[0].getBoundingClientRect().left + held[held.length - 1].getBoundingClientRect().right) / 2
-    run.scrollTo({ left: run.scrollLeft + middle - (box.left + box.width / 2), behavior })
   }
 
   // ---------------------------------------------------------------- tabs

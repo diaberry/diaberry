@@ -74,7 +74,15 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
 
   def pointer_to((x, y)) = page.driver.browser.action.move_to_location(x, y)
 
-  test "a year is chosen from its ring, its name on the snail or the strip" do
+  def window = find(".tm-view")["data-to"]
+  # Waits, since a year still gliding into the row is not yet to be seen.
+  def assert_held(*years)
+    years.each { assert_selector ".tm-strip__year.is-held", text: it.to_s }
+    assert_selector ".tm-strip__year.is-held", count: 3
+  end
+  def from = find(".tm-view")["data-from"]
+
+  test "a year is chosen from its ring, its name on the snail or the row" do
     history_since Date.new(2019, 3, 10)
     open_time_machine
 
@@ -96,12 +104,57 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
 
     find("a[aria-label='Earlier years']").click
     assert_year 2023
-    assert_selector ".tm-snail:not([hidden])[data-group='2023']"
+    assert_selector ".tm-snail:not([hidden])[data-to='2023']"
+    assert_selector ".tm-strip__year.is-chosen.is-held", text: "2023"
 
-    find(".tm-strip__year", text: "2019").click
-    assert_year 2019
-    assert_no_selector ".tm-strip__arrow--older"
-    assert_selector ".tm-strip__year.is-chosen.is-held", text: "2019"
+    assert_no_errors
+  end
+
+  # The design's year row: the three years move only as far as they must, one
+  # at a time, and a drag looks further back without choosing anything.
+  test "the year row moves the three years along and can be dragged" do
+    history_since Date.new(2017, 3, 10)
+    open_time_machine
+
+    assert_held 2024, 2025, 2026
+    assert_equal "2022", from
+    assert_no_selector "a[aria-label='Later years']"
+
+    find(".tm-strip__year", text: "2023").click
+    assert_year 2023
+    assert_held 2021, 2022, 2023
+    assert_equal "2020", from
+
+    find(".tm-strip__year", text: "2022").click
+    assert_year 2022
+    assert_equal "2023", window, "already among the three"
+
+    find(".tm-strip__year", text: "2024").click
+    assert_year 2024
+    assert_held 2024, 2025, 2026
+
+    row = find(".tm-strip__view")
+    page.driver.browser.action.move_to(row.native).click_and_hold.move_by(120, 0).release.perform
+    assert_selector ".tm-view[data-from='2020']"
+    assert_year 2024
+    assert_equal "2026", window
+
+    find(".tm-strip__year", text: "2020").click
+    assert_year 2020
+    assert_held 2018, 2019, 2020
+
+    find(".tm-tabs a", text: "Lows").click
+    assert_selector ".tm--low"
+    assert_held 2018, 2019, 2020
+    assert_year 2020
+
+    find("a[aria-label='Earlier years']").click
+    assert_year 2017
+    assert_held 2017, 2018, 2019
+    assert_no_selector "a[aria-label='Earlier years']"
+
+    find("a[aria-label='Later years']").click
+    assert_year 2020
 
     assert_no_errors
   end

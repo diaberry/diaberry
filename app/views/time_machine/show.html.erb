@@ -5,15 +5,14 @@
     <%# What is showing is written here, and the controller only rewrites it. %>
     <% centre = @page.centre %>
     <%= tag.div class: "tm-view tm--#{@page.metric.key}",
-          data: { time_machine_target: "view", year: @page.year, month: (@page.key(@page.open) if @page.open),
+          data: { time_machine_target: "view", year: @page.year, to: @page.window, month: (@page.key(@page.open) if @page.open),
                   all: (true if @page.fresh?), action: "keydown.esc->time-machine#back" } do %>
       <%= render "bar", page: @page %>
 
       <div class="tm-view__body">
         <div class="tm-view__picture">
           <% @page.snails.each do |snail| %>
-            <%= render "snail", page: @page, snail: snail, centre: centre,
-                                shown: snail.last_year == @page.group_for(@page.year) %>
+            <%= render "snail", page: @page, snail: snail, centre: centre, shown: snail.last_year == @page.window %>
           <% end %>
           <% if @page.snails.many? %><%= render "strip", page: @page %><% end %>
         </div>

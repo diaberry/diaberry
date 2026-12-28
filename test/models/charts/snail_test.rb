@@ -69,26 +69,46 @@ class Charts::SnailTest < ActiveSupport::TestCase
     assert_equal [ [ 2024, 2 ] ], drawing.pieces.map { [ it.year, it.month ] }
   end
 
-  test "years are shown in fixed groups of three counting back from this one" do
-    assert_equal [ 2026 ], Charts::Snail.groups(first: 2024, last: 2026)
-    assert_equal [ 2025, 2026 ], Charts::Snail.groups(first: 2023, last: 2026)
-    assert_equal [ 2022, 2023, 2026 ], Charts::Snail.groups(first: 2020, last: 2026)
-    assert_equal [ 2019, 2020, 2023, 2026 ], Charts::Snail.groups(first: 2017, last: 2026)
-    assert_equal [ 2009, 2011, 2014, 2017, 2020, 2023, 2026 ], Charts::Snail.groups(first: 2007, last: 2026)
+  test "there is a snail for every year the three can end with" do
+    assert_equal [ 2026 ], Charts::Snail.windows(first: 2024, last: 2026)
+    assert_equal [ 2025, 2026 ], Charts::Snail.windows(first: 2023, last: 2026)
+    assert_equal (2019..2026).to_a, Charts::Snail.windows(first: 2017, last: 2026)
   end
 
-  test "every year is drawn by the group it belongs to" do
+  test "an older year ends its three, and the newest ones are never left for a recent one" do
+    window = ->(year) { Charts::Snail.window_for(year, first: 2017, last: 2026) }
+
+    assert_equal [ 2026, 2026, 2023, 2019, 2019 ], [ 2026, 2024, 2023, 2018, 2017 ].map(&window)
+    assert_equal 2026, Charts::Snail.window_for(2024, first: 2024, last: 2026)
+  end
+
+  test "every window has its year in it" do
     [ 4, 7, 10, 20 ].each do |length|
       first = 2027 - length
 
       (first..2026).each do |year|
-        group = Charts::Snail.group_for(year, first: first, last: 2026)
-        drawing = snail(Date.new(first, 5, 1), last_year: group)
+        window = Charts::Snail.window_for(year, first: first, last: 2026)
+        drawing = snail(Date.new(first, 5, 1), last_year: window)
 
         assert_includes drawing.years, year, "#{length} years, #{year}"
         assert_operator drawing.years.length, :<=, 3
       end
     end
+  end
+
+  test "the arrows move three years, and stop at the ends" do
+    older = ->(window) { Charts::Snail.older(window, first: 2017) }
+    newer = ->(window) { Charts::Snail.newer(window, first: 2017, last: 2026) }
+
+    assert_equal [ 2023, 2023 ], older.(2026)
+    assert_equal [ 2019, 2019 ], older.(2022)
+    assert_equal [ 2017, 2019 ], older.(2020)
+    assert_nil older.(2019)
+
+    assert_equal [ 2020, 2020 ], newer.(2019)
+    assert_equal [ 2024, 2024 ], newer.(2021)
+    assert_equal [ 2026, 2026 ], newer.(2025)
+    assert_nil newer.(2026)
   end
 
   test "under three years the missing part is dotted and the snail can draw itself" do
@@ -149,8 +169,8 @@ class Charts::SnailTest < ActiveSupport::TestCase
   end
 
   test "it has the same size every year of a twenty-year history" do
-    sizes = Charts::Snail.groups(first: 2007, last: 2026).drop(1).map do |group|
-      snail(Date.new(2007, 3, 1), last_year: group).width_px
+    sizes = Charts::Snail.windows(first: 2007, last: 2026).drop(1).map do |window|
+      snail(Date.new(2007, 3, 1), last_year: window).width_px
     end
 
     assert_operator sizes.max - sizes.min, :<=, 12

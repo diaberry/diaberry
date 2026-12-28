@@ -3,7 +3,7 @@
     are links of their own, outside the image. %>
 <% unit = snail.unit %>
 <svg class="tm-snail" viewBox="<%= snail.view_box.join(" ") %>" width="<%= snail.width_px %>" height="<%= snail.height_px %>"
-     data-time-machine-target="snail" data-group="<%= snail.last_year %>" <%= "hidden" unless shown %>>
+     data-time-machine-target="snail" data-to="<%= snail.last_year %>" <%= "hidden" unless shown %>>
   <g role="img" aria-label="<%= centre.picture %>"
      data-action="click->time-machine#ring pointerover->time-machine#peek pointerleave->time-machine#unpeek">
     <%# Held back by this only while the snail draws itself. %>

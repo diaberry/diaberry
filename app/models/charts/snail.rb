@@ -3,9 +3,9 @@ module Charts
   # January on the left, today at its outer end, in a box whose middle is
   # (220, 220). Geometry only: what colour a month is belongs to whoever draws.
   #
-  # One snail shows three calendar years at most. A longer history is cut into
-  # fixed groups of three counting back from this year, so choosing a year
-  # never needs a drawing that was not sent.
+  # One snail shows three calendar years at most, so a longer history has one
+  # drawing for every year the three can end with, and moving them never needs
+  # a drawing that was not sent.
   class Snail
     CENTRE = 220.0
     # The widest a turn gets, and the radius three years of turns reach.
@@ -39,14 +39,32 @@ module Charts
     # `mark` is the short line from the end to the word, when there is room.
     Now = Data.define(:mark, :word)
 
-    # The last year of the group a year is shown in.
-    def self.group_for(year, first:, last:)
-      return last unless last - first > 2
+    # The last year of every three a snail can show.
+    def self.windows(first:, last:) = last - first > 2 ? ((first + 2)..last).to_a : [ last ]
 
-      [ first + 2, last - (3 * ((last - year) / 3)) ].max
+    # The window that shows `year` when nothing says otherwise: the newest, or
+    # for an older year the one that ends with it.
+    def self.window_for(year, first:, last:)
+      return last unless last - first > 2 && year < last - 2
+
+      [ year, first + 2 ].max
     end
 
-    def self.groups(first:, last:) = (first..last).map { group_for(it, first: first, last: last) }.uniq
+    # Where the year row's arrows go from a window, three years at a time: the
+    # year each one chooses and its window, or nil at an end.
+    def self.older(window, first:)
+      year = window - 3
+      [ year, [ first + 2, year ].max ] if year >= first
+    end
+
+    # From the oldest window the way forward is in threes counted back from the
+    # newest year, so it ends on that year.
+    def self.newer(window, first:, last:)
+      return if window >= last
+
+      year = window <= first + 2 ? last - (3 * (((last - window) / 3.0).ceil - 1)) : [ last, window + 3 ].min
+      [ year, year ]
+    end
 
     # Where a date begins, in years: its place in a leap year, so the same date
     # is at the same angle on every turn.
