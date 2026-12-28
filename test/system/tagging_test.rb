@@ -37,6 +37,16 @@ class TaggingTest < ApplicationSystemTestCase
     assert_no_selector "#day-cell-#{date.iso8601} .popover", visible: :all
   end
 
+  test "a click beside a day without a tag is no error" do
+    visit diary_path
+    assert_selector ".day-cell"
+    execute_script("window.__errors = []; addEventListener('error', (e) => window.__errors.push(e.message))")
+
+    execute_script("document.body.click()")
+
+    assert_equal [], evaluate_script("window.__errors")
+  end
+
   test "a second tag goes on a day from its own picker, and comes back off" do
     date = Current.today - 2
     DayTag.create!(tag: Tag.find_by!(name: "Travel"), day: date)

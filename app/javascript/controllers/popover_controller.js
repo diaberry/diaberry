@@ -50,8 +50,9 @@ export default class extends Controller {
     if (shift) panel.style.marginLeft = `${Math.round(shift)}px`
   }
 
+  // A day in the diary without a tag has nothing to open, and no panel.
   hide() {
-    if (this.panelTarget.hidden) return
+    if (!this.hasPanelTarget || this.panelTarget.hidden) return
     this.panelTarget.hidden = true
     this.trigger?.setAttribute("aria-expanded", "false")
   }
