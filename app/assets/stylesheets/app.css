@@ -3016,34 +3016,38 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
    `--p`, from 0 (big) to 1 (small), and the snail's box to match. */
 @media (max-width:859px),(max-height:560px) and (max-width:1023px){
   .tm-tile{
-    appearance:none;display:flex;width:100%;min-height:60px;cursor:pointer;
+    appearance:none;display:flex;gap:16px;width:100%;min-height:96px;cursor:pointer;
     font-family:var(--font-sans);text-align:left;
     transition:transform var(--dur-base) var(--ease-out);
   }
   .tm-tile:active{transform:scale(.985)}
-  .tm-tile .rail-tile__label{flex:1;color:var(--ink-800)}
+  .tm-tile .rail-tile__label{flex:1;font-size:var(--fs-18);color:var(--ink-800)}
   .tm-tile__snail{flex:none;stroke-width:3}
   .tm-tile__snail path:nth-child(1){stroke:var(--time-tir-2)}
   .tm-tile__snail path:nth-child(2){stroke:var(--time-tir-3)}
   .tm-tile__snail path:nth-child(3){stroke:var(--time-tir-4)}
   .tm-tile__snail path:nth-child(4){stroke:var(--time-tir-5)}
-  .tm-tile__more{color:var(--ink-400);font-size:20px;line-height:1}
+  .tm-tile__more{color:var(--ink-400);font-size:var(--fs-24);line-height:1}
 
-  /* The screen it opens. The page under it stays where it was. */
+  /* The sheet it opens, nearly the whole screen, with a little of the page left
+     above it. The page under it stays where it was. */
   .tm-screen{display:none}
   .tm-screen:modal{
-    position:fixed;inset:0;display:block;width:100%;height:100%;max-height:none;box-sizing:border-box;
+    --tm-gap:calc(env(safe-area-inset-top) + 14px);
+    position:fixed;inset:var(--tm-gap) 0 0;display:block;width:100%;height:calc(100% - var(--tm-gap));max-height:none;box-sizing:border-box;
     padding:0 var(--tm-bleed) calc(var(--space-5) + env(safe-area-inset-bottom));
     overflow:hidden auto;overscroll-behavior:contain;background:var(--paper);
+    border-radius:28px 28px 0 0;box-shadow:var(--shadow-pop);
   }
   /* Only for a tap: one found open again is simply there. */
   .tm-screen.is-rising:modal{animation:tm-rise .3s cubic-bezier(.22,1,.36,1)}
-  .tm-screen::backdrop{background:none}
+  .tm-screen::backdrop{background:rgba(60,50,40,.32)}
+  .tm-screen.is-rising::backdrop{animation:om-fade .3s var(--ease-out) both}
   html:has(.tm-screen:modal){overflow:hidden}
   .tm-top{
     position:sticky;top:0;z-index:7;display:flex;align-items:center;justify-content:space-between;
-    margin:0 calc(-1 * var(--tm-bleed));padding:env(safe-area-inset-top) 10px 0 var(--tm-bleed);
-    height:calc(48px + env(safe-area-inset-top));box-sizing:border-box;background:var(--paper);
+    margin:0 calc(-1 * var(--tm-bleed));padding:14px 10px 0 var(--tm-bleed);
+    height:72px;box-sizing:border-box;background:var(--paper);
   }
   .tm-top .tm-top__close{display:block}
   .tm-top .section-rule > span:first-child{font-size:24px;font-weight:var(--fw-semibold);color:var(--ink-800)}
@@ -3054,7 +3058,7 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
   #time-machine{scroll-margin-top:calc(env(safe-area-inset-top) + var(--space-2))}
 
   .tm-bar{
-    position:sticky;top:calc(env(safe-area-inset-top) + 48px);z-index:6;display:block;
+    position:sticky;top:72px;z-index:6;display:block;
     margin:0 calc(-1 * var(--tm-bleed));padding:8px var(--tm-bleed);background:var(--paper);
   }
   .tm-bar .tm-key{display:none}
@@ -3062,8 +3066,8 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
   .tm-tabs .chip{flex:1;display:flex;align-items:center;justify-content:center;height:40px;padding:0 4px;font-size:14px}
 
   .tm-view__body{display:block;margin-top:0}
-  /* 104px is the title and the tabs above it: 48, then 40 and 8 either side. */
-  .tm-view__picture{display:block;position:sticky;top:calc(env(safe-area-inset-top) + 104px);z-index:5;height:0;padding:0}
+  /* 128px is the title and the tabs above it: 72, then 40 and 8 either side. */
+  .tm-view__picture{display:block;position:sticky;top:128px;z-index:5;height:0;padding:0}
   .tm-head{
     position:absolute;display:block;top:0;left:calc(-1 * var(--tm-bleed));right:calc(-1 * var(--tm-bleed));
     height:calc(374px - 190px * var(--p, 0));

@@ -89,7 +89,7 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
   def scroll_under_header(selector, header:)
     execute_script(<<~JS)
       const stick = parseFloat(getComputedStyle(document.querySelector(".tm-view__picture")).top)
-      document.querySelector(".tm-screen").scrollBy({ top: document.querySelector("#{selector}").getBoundingClientRect().top - stick - #{header}, behavior: "instant" })
+      document.querySelector(".tm-screen").scrollBy({ top: document.querySelector("#{selector}").getBoundingClientRect().top - document.querySelector(".tm-screen").getBoundingClientRect().top - stick - #{header}, behavior: "instant" })
     JS
   end
 
@@ -387,6 +387,12 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     assert_selector ".tm-screen:modal .tm-view"
     send_keys :escape
     assert_no_selector ".tm-screen"
+
+    find(".tm-tile").click
+    assert_selector ".tm-screen:modal .tm-view"
+    sliding_done ".tm-screen"
+    page.driver.browser.action.move_to_location(195, 5).click.perform
+    assert_no_selector ".tm-screen"
     assert_no_errors
   end
 
@@ -447,7 +453,7 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     assert_selector ".tm-head.is-small.is-tight"
     assert_lit 2025
     assert_equal "2025", find(".tm-head__when").text
-    assert_equal 104, evaluate_script("Math.round(document.querySelector('.tm-head').getBoundingClientRect().top)")
+    assert_equal 128, evaluate_script("Math.round(document.querySelector('.tm-head').getBoundingClientRect().top - document.querySelector('.tm-screen').getBoundingClientRect().top)")
 
     execute_script("document.querySelector('.tm-screen').scrollTo({ top: 0, behavior: 'instant' })")
     assert_no_selector ".tm-head.is-small"
@@ -616,7 +622,7 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     # With no header to clear, a chosen year comes to the top, under the title.
     execute_script("document.querySelector('.tm-years').scrollIntoView({ behavior: 'instant', block: 'center' })")
     find(".tm-years__year[data-year='2025']").click
-    assert_in_delta 48, evaluate_script(%(document.querySelector(".tm-list__year[data-year='2025'] .tm-list__title").getBoundingClientRect().top)), 4
+    assert_in_delta 0, evaluate_script(%(document.querySelector(".tm-list__year[data-year='2025'] .tm-list__title").getBoundingClientRect().top - document.querySelector(".tm-top").getBoundingClientRect().bottom)), 4
     assert_no_errors
   end
 

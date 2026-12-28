@@ -11,7 +11,7 @@
               action: "turbo:fetch-request-error->time-machine#failed turbo:frame-missing->time-machine#failed" } do %>
   <%= render "patterns/time_machine_tile" %>
 
-  <dialog class="tm-screen" data-time-machine-target="screen" data-action="close->time-machine#screenClosed animationend->time-machine#risen"
+  <dialog class="tm-screen" data-time-machine-target="screen" data-action="close->time-machine#screenClosed animationend->time-machine#risen click->time-machine#above"
           aria-label="<%= t("patterns.time_machine.title") %>">
     <div class="tm-top">
       <%= render "shared/section_rule", label: t("patterns.time_machine.title") %>

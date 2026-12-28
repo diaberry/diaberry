@@ -83,12 +83,14 @@ export default class extends Controller {
     this.comeBack()
   }
 
-  // On its way up everything measures lower than it is.
   risen(event) {
-    if (event.target !== this.screenTarget) return
+    if (event.target === this.screenTarget) this.screenTarget.classList.remove("is-rising")
+  }
 
-    this.screenTarget.classList.remove("is-rising")
-    this.scrolled()
+  // A tap on what is left of the page above it. The sheet's own margins are the
+  // same element, so where the tap was decides.
+  above(event) {
+    if (event.target === this.screenTarget && event.clientY < this.screenTarget.getBoundingClientRect().top) this.shut()
   }
 
   shut() { this.screenTarget.close() }
@@ -311,11 +313,12 @@ export default class extends Controller {
     return Number(this.listYearTargets.find((section) => section.dataset.year === String(year)).dataset.group)
   }
 
-  // Where the header stops: under the title and the tabs, and under whatever the
-  // phone keeps for itself at the top. On its side only the title stays.
+  // Where the header stops: under the sheet's title and tabs. On its side only
+  // the title stays.
   get stick() {
-    if (this.shortScreen.matches) return this.screenTarget.querySelector(".tm-top").offsetHeight
-    return parseFloat(getComputedStyle(this.pictureTarget).top) || 0
+    const above = this.shortScreen.matches ? this.screenTarget.querySelector(".tm-top").offsetHeight
+                                           : parseFloat(getComputedStyle(this.pictureTarget).top) || 0
+    return this.screenTarget.getBoundingClientRect().top + above
   }
 
   // How far the months have gone up past there.
