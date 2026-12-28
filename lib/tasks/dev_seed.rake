@@ -324,6 +324,55 @@ namespace :dev do
     end
   end
 
+  # Years of history for the Time machine (SPEC §8.4.8). Only `day_stats` rows,
+  # which is all that screen reads, and only before the first day with real
+  # synthetic readings: those days open as empty day pages. It draws from a
+  # generator of its own, never from `SyntheticDay`, whose stream is pinned.
+  desc "Add years of day totals behind the synthetic days, for the Time machine (YEARS=10)"
+  task seed_time_machine: :environment do
+    abort "dev:seed_time_machine never runs in production." if Rails.env.production?
+
+    user = User.sole_user or abort "Run bin/rails dev:seed_synthetic first."
+    Current.user = user
+    years = (ENV["YEARS"] || 10).to_i
+    today = Current.today
+    before = GlucoseReading.minimum(:day) || today
+    rows = time_machine_rows(user, today.years_ago(years) + 5, before, today)
+
+    DayStat.insert_all(rows, unique_by: :day) if rows.any?
+    puts "Added #{rows.length} days before #{before}, one total per day and no readings: " \
+         "their day pages are empty." unless ENV["QUIET"].present?
+  end
+
+  # Slowly better, better in summer than in winter, with three months missing a
+  # year and a half back and one month a year back that has three days in it.
+  def time_machine_rows(user, from, before, today)
+    random = Random.new(2027)
+    gap = today.prev_month(19).beginning_of_month
+    thin = today.prev_month(12).beginning_of_month
+
+    (from...before).filter_map do |day|
+      noise = random.rand(-9.0..9.0)
+      lows = random.rand(-1.0..1.0)
+      next if day >= gap && day < gap.next_month(3)
+      next if day.beginning_of_month == thin && !day.day.between?(10, 12)
+
+      done = (day - from).to_f / [ (today - from).to_i, 1 ].max
+      season = -5 * Math.cos(2 * Math::PI * (day.yday - 196) / 365.25)
+      target = (52 + 26 * done - season + noise).clamp(20, 97)
+      low = (6 - 4.5 * done + lows).clamp(0, 12)
+      high = [ 100 - target - low, 0 ].max
+
+      { day: day, readings_count: 288, expected_count: 288, sensor_pct: 100.0,
+        pct_vlow: (low * 0.2).round(2), pct_low: (low * 0.8).round(2), pct_target: target.round(2),
+        pct_high: (high * 0.75).round(2), pct_vhigh: (high * 0.25).round(2),
+        avg_mgdl: (200 - target * 0.8).round(1), sd_mgdl: (70 - target * 0.35).round(1),
+        bolus_units: (30 - 8 * done + noise / 4).round(1), basal_units: (20 + season / 5).round(1),
+        carbs_g: (190 - 40 * done + noise * 3).round, range_low_mgdl: user.low_mgdl,
+        range_high_mgdl: user.high_mgdl }
+    end
+  end
+
   # What it empties, and in what order, is `Diaberry::DevReset` — out of this
   # file so a test can hold the list against every model there is. A table it
   # forgets is a table the wizard trips over.

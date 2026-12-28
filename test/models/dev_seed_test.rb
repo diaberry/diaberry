@@ -48,6 +48,37 @@ class DevSeedTest < ActiveSupport::TestCase
     assert Treatment.adjustments.all? { it.label.present? }
   end
 
+  # The Time machine reads only day totals, so years of them are enough to try
+  # it on (SPEC §8.4.8).
+  test "the time machine seed adds years behind the synthetic days and touches nothing else" do
+    require "rake"
+    Rails.application.load_tasks unless Rake::Task.task_defined?("dev:seed_time_machine")
+    %w[dev:seed_synthetic dev:seed_time_machine].each { Rake::Task[it].reenable }
+
+    with_env("DAYS" => "6", "YEARS" => "3", "QUIET" => "1", "TZ" => nil) do
+      Rake::Task["dev:seed_synthetic"].invoke
+      Current.user = User.sole_user
+      synthetic = DayStat.order(:day).pluck(:day, :updated_at)
+      readings = GlucoseReading.count
+
+      Rake::Task["dev:seed_time_machine"].invoke
+
+      assert_equal synthetic, DayStat.where(day: synthetic.first.first..).order(:day).pluck(:day, :updated_at)
+      assert_equal readings, GlucoseReading.count
+      assert_operator DayStat.minimum(:day), :<, Current.today - 1_000
+
+      added = DayStat.count
+      Rake::Task["dev:seed_time_machine"].reenable
+      Rake::Task["dev:seed_time_machine"].invoke
+      assert_equal added, DayStat.count, "a second run added days again"
+    end
+
+    months = TimeMachine::History.new.months
+    tir = TimeMachine::Metric.all.first
+    assert_equal 3, months.count { tir.value(it.tally).nil? }, "one three-month gap"
+    assert_equal 1, months[1...-1].count { tir.days(it.tally) == 3 }, "one three-day month"
+  end
+
   # Every case the lane and its hover card have to draw, over a stretch long
   # enough to see all of them (SPEC §8.3.5).
   test "the seeded adjustments cover all three kinds, both clipped ends, and an empty day" do
