@@ -3006,7 +3006,7 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
   /* How far the screen's edge is from the column: the page's side and the
      section's own. */
   .tm{--tm-bleed:calc(20px + var(--space-1))}
-  .tm-jump{display:flex;width:max-content;margin-bottom:var(--space-3)}
+  .tm-jump{display:flex;width:max-content}
   /* A jump lands before the months are here: hold a screen's height, so the
      title can get to the top and is still there when they arrive. */
   #time-machine{scroll-margin-top:calc(env(safe-area-inset-top) + var(--space-2))}

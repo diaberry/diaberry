@@ -296,7 +296,7 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     end
   end
 
-  test "a phone has a way down to it from the top of Patterns" do
+  test "a phone has a way down to it, just before the number boxes" do
     history_since Date.new(2025, 1, 1)
     visit patterns_path
     assert_no_selector "a", text: "Go to Time machine"
@@ -304,6 +304,21 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     resize_to PHONE
     visit patterns_path
     watch_for_errors
+    assert evaluate_script(<<~JS), "between the card and the number boxes"
+      (() => {
+        const box = (selector) => document.querySelector(selector).getBoundingClientRect()
+        const pill = box(".tm-jump")
+        return box(".layout .card").bottom <= pill.top && pill.bottom <= box(".layout > .rail").top
+      })()
+    JS
+    # A person scrolls to it and then taps, not both in the same instant: the
+    # page has to have noted where it was.
+    page.driver.browser.execute_async_script(<<~JS)
+      const done = arguments[arguments.length - 1]
+      document.querySelector(".tm-jump").scrollIntoView({ block: "center", behavior: "instant" })
+      requestAnimationFrame(() => requestAnimationFrame(done))
+    JS
+    place = scrolled
     click_on "Go to Time machine"
 
     assert_selector "#time-machine .tm-view"
@@ -312,7 +327,7 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     go_back
     assert_current_path patterns_path
     assert_selector "a", text: "Go to Time machine"
-    assert_equal 0, scrolled
+    assert_in_delta place, scrolled, 4, "back where the button was"
     assert_no_errors
   end
 
