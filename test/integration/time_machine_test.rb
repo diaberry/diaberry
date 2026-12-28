@@ -265,8 +265,8 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
     month_frame "2026-03"
 
     assert_select ".tm-month-days__title", "March 2026"
-    assert_select "a.tm-day[data-say='7 Mar · 70% · Open day ›']"
-    assert_select "a.tm-open-day[data-none='Tap a day']:not([href])", "Tap a day"
+    assert_select "a.tm-day[data-say='Open 7 March']"
+    assert_select "a.tm-open-day[data-none='Tap a day'][aria-disabled=true]:not([href])", "Tap a day"
   end
 
   test "a year with nothing in it can still be chosen" do
@@ -376,7 +376,9 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
     assert_select "a.tm-day[href=?][data-turbo-frame=_top][aria-label=?]",
                   "/days/2026-08-11?from=time-machine&metric=tir&month=2026-08", "11 August 2026: 70% in range"
     assert_select "a.tm-day[data-small='19 Aug 2026'][aria-label=?]", "19 August 2026: 40% in range, so far"
-    assert_select ".tm-month-days__head a[aria-label='Back to 2026']", text: "‹ 2026"
+    assert_select ".tm-month-days__head a[aria-label='Back to 2026']", text: "2026" do
+      assert_select "svg"
+    end
   end
 
   test "a day's insulin and carbs are its own, today's as far as it has got" do

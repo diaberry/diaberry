@@ -89,7 +89,7 @@ module TimeMachine
     end
 
     # What the button under a month says once a phone has picked a day.
-    def day_action(day) = text("open_day", day: "#{day.date.day} #{Window::MONTHS[day.date.month - 1]}", value: day.value)
+    def day_action(day) = text("open_day", day: "#{day.date.day} #{Date::MONTHNAMES[day.date.month]}")
 
     # "12 Mar 2025"
     def day_name(date) = "#{date.day} #{Window::MONTHS[date.month - 1]} #{date.year}"

@@ -6,7 +6,7 @@
     <% if card.note %><span class="tm-month__note"><%= card.note %></span><% end %>
   </span>
   <span class="tm-row__value"><%= card.value || t("patterns.time_machine.no_data") %></span>
-  <% if card.value %><span class="tm-row__more" aria-hidden="true">›</span><% end %>
+  <% if card.value %><span class="tm-row__more" aria-hidden="true"><%= render "days/chevron_glyph", direction: :next %></span><% end %>
 <% end %>
 <% if card.value %>
   <%= link_to inside, time_machine_month_path(page.key(card.month), metric: page.metric.key), class: "tm-row",

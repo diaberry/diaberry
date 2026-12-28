@@ -516,7 +516,8 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
 
     find(".tm-day", exact_text: "9").click
     assert_selector ".tm-day.is-picked", exact_text: "9"
-    assert_selector ".tm-open-day", exact_text: "9 Jul · 73% · Open day ›"
+    assert_selector ".tm-open-day:not([aria-disabled])", exact_text: "Open 9 July"
+    assert_selector ".tm-month-days__sub", text: /9.*73% in range/
     assert_current_path patterns_path
 
     find(".tm-open-day").click

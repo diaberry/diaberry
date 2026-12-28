@@ -2913,8 +2913,10 @@ button.phone-chip{cursor:pointer}
 .tm-strip__arrow{
   display:flex;align-items:center;justify-content:center;width:28px;height:28px;
   border:var(--border-1) solid var(--border-subtle);border-radius:var(--radius-pill);
-  color:var(--ink-600);font-size:var(--fs-13);text-decoration:none;
+  color:var(--ink-600);text-decoration:none;
 }
+.tm-strip__arrow svg{width:14px;height:14px;display:block}
+.tm-back svg{width:12px;height:12px;margin:0 4px 0 -2px;vertical-align:-1px}
 .tm-strip__arrow:hover{background:var(--surface-hover);color:var(--ink-600)}
 .tm-strip__view{
   flex:none;width:calc(var(--c) * var(--cells));overflow:hidden;overflow:clip;
@@ -3016,24 +3018,19 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
    `--p`, from 0 (big) to 1 (small), and the snail's box to match. */
 @media (max-width:859px),(max-height:560px) and (max-width:1023px){
   .tm-tile{
-    appearance:none;display:flex;gap:16px;width:100%;min-height:96px;cursor:pointer;
+    appearance:none;display:flex;gap:16px;width:100%;min-height:96px;justify-content:flex-start;cursor:pointer;
     font-family:var(--font-sans);text-align:left;
     transition:transform var(--dur-base) var(--ease-out);
   }
   .tm-tile:active{transform:scale(.985)}
-  .tm-tile .rail-tile__label{flex:1;font-size:var(--fs-18);color:var(--ink-800)}
   .tm-tile__snail{flex:none;stroke-width:3}
   .tm-tile__snail path:nth-child(1){stroke:var(--time-tir-2)}
   .tm-tile__snail path:nth-child(2){stroke:var(--time-tir-3)}
   .tm-tile__snail path:nth-child(3){stroke:var(--time-tir-4)}
   .tm-tile__snail path:nth-child(4){stroke:var(--time-tir-5)}
-  /* In a ring, as the year arrows are: it opens something, and the bare chevron
-     of the box under it unfolds that box. */
-  .tm-tile__more{
-    flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;box-sizing:border-box;
-    border:var(--border-1) solid var(--border-strong);border-radius:var(--radius-pill);
-    color:var(--ink-800);font-size:22px;line-height:1;padding-bottom:3px;
-  }
+  .tm-tile__words{display:flex;flex-direction:column;gap:2px}
+  .tm-tile__name{font-size:var(--fs-18);color:var(--ink-800)}
+  .tm-tile__invite{font-size:var(--fs-13);color:var(--ink-400)}
 
   /* The sheet it opens, nearly the whole screen, with a little of the page left
      above it. The page under it stays where it was. */
@@ -3121,8 +3118,9 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
   .tm-years .tm-strip__slot{width:44px;height:44px}
   .tm-years .tm-strip__arrow{
     width:44px;height:44px;border-color:var(--border-strong);background:var(--white);
-    color:var(--ink-800);font-size:24px;line-height:1;padding-bottom:3px;
+    color:var(--ink-600);
   }
+  .tm-years .tm-strip__arrow svg{width:16px;height:16px}
   .tm-years__view{flex:0 1 258px;min-width:0;overflow:hidden;overflow:clip}
   .tm-years__run{display:flex;transform:translateX(calc(var(--shift, 0) * -100% / 3))}
   .tm-years.is-live .tm-years__run{transition:transform .35s cubic-bezier(.45,0,.2,1)}
@@ -3158,7 +3156,8 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
   .tm-row__band{width:20px;flex:none;background:var(--tm-step,var(--time-ring))}
   .tm-row__name{flex:1;align-self:center;min-width:0;font-size:var(--fs-15);color:var(--ink-700)}
   .tm-row__value{align-self:center;min-width:56px;text-align:right;font-size:20px;font-weight:var(--fw-semibold);color:var(--ink-900)}
-  .tm-row__more{align-self:center;padding-right:14px;color:var(--ink-300)}
+  .tm-row__more{align-self:center;margin-right:12px;color:var(--ink-400)}
+  .tm-row__more svg{width:14px;height:14px;display:block}
   .tm-row--none .tm-row__value{padding-right:30px;font-size:var(--fs-13);font-weight:var(--fw-regular);color:var(--ink-400)}
 
   .tm-days-dialog:modal{
@@ -3187,11 +3186,7 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
   .tm-days__weekday{font-size:12px}
   .tm-day{height:44px;border-radius:10px;font-size:14px;line-height:23px}
   a.tm-day.is-picked{box-shadow:0 4px 12px rgba(40,30,20,.25);transform:translateY(-2px) scale(1.06)}
-  .tm-open-day,.tm-open-day:hover{color:var(--ink-800)}
-  .tm-open-day{
-    display:flex;align-items:center;justify-content:center;min-height:52px;text-decoration:none;font-size:var(--fs-15);
-    background:var(--warm-100);border:var(--border-1) solid var(--border-subtle);border-radius:var(--radius-pill);
-  }
+  .tm-open-day{display:inline-flex;min-height:48px}
 }
 /* The narrowest phones have a narrower page. */
 @media (max-width:639px){.tm{--tm-bleed:calc(16px + var(--space-1))}}

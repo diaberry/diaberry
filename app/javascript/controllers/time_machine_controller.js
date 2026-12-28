@@ -28,7 +28,7 @@ const SINK = 240
 // was when the page was set aside.
 export default class extends Controller {
   static targets = [ "screen", "view", "frame", "failed", "snail", "piece", "pill", "year", "yearLink", "arrow", "tab",
-                     "strip", "stripView", "run", "monthDialog", "days", "openDay",
+                     "strip", "stripView", "run", "monthDialog", "days", "openDay", "told",
                      "picture", "head", "space", "listYear", "cell", "years", "yearsRun" ]
 
   // Before the targets connect, which can be before `connect` on a page
@@ -556,7 +556,9 @@ export default class extends Controller {
     this.unpick()
     day.classList.add("is-picked")
     this.openDayTarget.href = day.href
+    this.openDayTarget.removeAttribute("aria-disabled")
     this.openDayTarget.textContent = day.dataset.say
+    this.toldTarget.textContent = day.dataset.told
   }
 
   unpick() {
@@ -564,7 +566,9 @@ export default class extends Controller {
     if (!this.hasOpenDayTarget) return
 
     this.openDayTarget.removeAttribute("href")
+    this.openDayTarget.setAttribute("aria-disabled", "true")
     this.openDayTarget.textContent = this.openDayTarget.dataset.none
+    this.toldTarget.textContent = this.toldTarget.dataset.month
   }
 
   // A tap on the dimmed page above the sheet puts it away.
