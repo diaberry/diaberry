@@ -324,6 +324,25 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
     end
   end
 
+  test "the snail and its row of years stay inside a half-screen window" do
+    history_since Date.new(2017, 1, 1)
+
+    [ 880, 960, 1040 ].each do |width|
+      resize_to [ width, 900 ]
+      open_time_machine
+      card, row, snail = evaluate_script(<<~JS)
+        [ ".tm-sheet", ".tm-strip__arrow, .tm-strip__view", ".tm-snail" ].map((selector) => {
+          const boxes = [ ...document.querySelectorAll(selector) ].map((it) => it.getBoundingClientRect()).filter((it) => it.width > 0)
+          return { left: Math.min(...boxes.map((it) => it.left)), right: Math.max(...boxes.map((it) => it.right)) }
+        })
+      JS
+
+      assert_operator row["left"], :>=, card["left"], "the row at #{width}"
+      assert_operator row["right"], :<=, card["right"], "the row at #{width}"
+      assert_operator snail["right"] - snail["left"], :>=, 270, "the snail at #{width}"
+    end
+  end
+
   test "a phone has a way down to it, just before the number boxes" do
     history_since Date.new(2025, 1, 1)
     visit patterns_path

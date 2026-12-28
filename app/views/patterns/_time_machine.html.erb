@@ -7,7 +7,7 @@
   <%= render "shared/section_rule", label: t("patterns.time_machine.title") %>
   <%# Back from a day, it is asked for the tab and month that were open. %>
   <% there = time_machine_path(metric: @way_back&.metric, month: @way_back&.month, length: nil, start: nil) %>
-  <%= turbo_frame_tag "time-machine", src: there, loading: "lazy",
+  <%= turbo_frame_tag "time-machine-view", src: there, loading: "lazy",
         data: { time_machine_target: "frame" } do %>
     <div class="tm-wait"></div>
   <% end %>

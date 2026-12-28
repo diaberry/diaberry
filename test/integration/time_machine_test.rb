@@ -1,7 +1,7 @@
 require "test_helper"
 
 class TimeMachineTest < ActionDispatch::IntegrationTest
-  FRAME = { "Turbo-Frame" => "time-machine" }.freeze
+  FRAME = { "Turbo-Frame" => "time-machine-view" }.freeze
   NOW = Time.utc(2026, 8, 19, 10)
   TODAY = Date.new(2026, 8, 19)
 
@@ -51,10 +51,11 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
 
     seen = queries { get patterns_path(length: 90) }
 
-    assert_select "section#time-machine[data-print=hide] turbo-frame#time-machine[loading=lazy][src=?]",
+    assert_select "section#time-machine[data-print=hide] turbo-frame#time-machine-view[loading=lazy][src=?]",
                   "/patterns/time_machine"
     assert_select "section#time-machine .section-rule span", text: "Time machine"
     assert_select "turbo-frame#patterns #time-machine", 0
+    assert_select "[id=time-machine]", 1
     assert_empty seen.grep(/strftime/), "Patterns ran the Time machine's query"
   end
 
@@ -70,7 +71,7 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
     get patterns_path
 
     assert_select ".empty-panel"
-    assert_select "turbo-frame#time-machine"
+    assert_select "turbo-frame#time-machine-view"
   end
 
   test "asked for outright, it is Patterns that opens, at the section" do
@@ -471,10 +472,10 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
     two_years
 
     get patterns_path(**WAY)
-    assert_select "turbo-frame#time-machine[src=?]", "/patterns/time_machine?metric=low&month=2025-03"
+    assert_select "turbo-frame#time-machine-view[src=?]", "/patterns/time_machine?metric=low&month=2025-03"
 
     get patterns_path(from: "somewhere", metric: "low", month: "2025-03")
-    assert_select "turbo-frame#time-machine[src=?]", "/patterns/time_machine"
+    assert_select "turbo-frame#time-machine-view[src=?]", "/patterns/time_machine"
 
     get patterns_path
     plain = response.headers["ETag"]

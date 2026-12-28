@@ -109,7 +109,7 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
   TIME_MACHINE_BYTES = 60.kilobytes
 
   test "time machine renders five years inside the budget, and ten years stay small" do
-    frame = { "Turbo-Frame" => "time-machine" }
+    frame = { "Turbo-Frame" => "time-machine-view" }
     get time_machine_path, headers: frame # so that compiling is not what is timed
     # A test keeps its queries' answers from one request to the next; the server
     # does not.
