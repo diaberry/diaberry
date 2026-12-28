@@ -54,6 +54,17 @@
    unrelated meanings to one hex (SPEC §4.8). */
 --carb-orange:#D9762F;    /* carbs-a-day number, COB readout */
 
+/* --- Time machine (SPEC §8.4.8): five steps a tab, palest for least ------ */
+--time-tir-1:var(--green-100);--time-tir-2:#B0D2BA;--time-tir-3:var(--green-500);
+--time-tir-4:var(--green-700);--time-tir-5:#274937;
+--time-low-1:#FCDED8;--time-low-2:#F7AA9A;--time-low-3:var(--coral-500);
+--time-low-4:#DD3512;--time-low-5:#AB290E;
+--time-insulin-1:#DCE7FA;--time-insulin-2:#A5C1F1;--time-insulin-3:var(--blue-500);
+--time-insulin-4:#2164D6;--time-insulin-5:#1A4DA6;
+--time-carbs-1:#F7E4D5;--time-carbs-2:#EBB893;--time-carbs-3:var(--carb-orange);
+--time-carbs-4:#B35E21;--time-carbs-5:#8A4919;
+--time-ring:#EFEDE9;      /* a turn of the snail that is not the chosen year */
+
 /* --- semantic aliases (prefer these) ----------------------------------- */
 --surface-page:var(--paper);
 --surface-card:var(--white);

@@ -33,12 +33,19 @@ module TimeMachine
     # One grouped row as the database answers it, before the insulin rule.
     Row = Data.define(:period, :readings, :in_range, :low, :reading_days,
                       :bolused, :bolused_days, :dosed, :dosed_days,
-                      :carbs, :carb_days, :began, :any_bolus)
+                      :carbs, :carb_days, :began, :any_bolus, :touched, :days)
 
     attr_reader :today
 
     def initialize(today: Current.today)
       @today = today
+    end
+
+    # What a screen drawn from this depends on: the newest row, and how many
+    # there are, since a deleted day moves no timestamp.
+    def stamp
+      load
+      @stamp
     end
 
     # The first day with readings on it (SPEC §8.2), as `::History` counts it,
@@ -89,6 +96,7 @@ module TimeMachine
       @first_day = found.filter_map(&:began).min&.then { Date.iso8601(it) }
       # Whether doses ever arrived at all, which only all of history can say.
       @doses = found.any? { it.any_bolus == 1 }
+      @stamp = [ found.filter_map(&:touched).max, found.sum(&:days) ]
       @months = @first_day ? build_months(found.to_h { [ it.period, tally(it) ] }) : []
     end
 
@@ -144,7 +152,9 @@ module TimeMachine
         "SUM(CASE WHEN day < :before THEN carbs_g ELSE 0 END)",
         "SUM(day < :before)",
         "MIN(CASE WHEN readings_count > 0 THEN day END)",
-        "MAX(bolus_units > 0)"
+        "MAX(bolus_units > 0)",
+        "MAX(updated_at)",
+        "COUNT(*)"
       ].map { Arel.sql(DayStat.sanitize_sql([ it, { before: before } ])) }
     end
   end

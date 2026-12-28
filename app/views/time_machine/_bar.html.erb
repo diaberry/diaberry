@@ -1,0 +1,18 @@
+<%# The four tabs, and what the five colours mean on the one that is open. %>
+<div class="tm-bar">
+  <nav class="tm-tabs" aria-label="<%= t("patterns.time_machine.tabs") %>">
+    <% page.metrics.each do |metric| %>
+      <% on = metric.key == page.metric.key %>
+      <%= link_to metric.label, time_machine_path(metric: metric.key, year: page.year),
+            class: [ "chip", "chip--lg", ("chip--on" if on) ], aria: { current: ("true" if on) } %>
+    <% end %>
+  </nav>
+
+  <p class="tm-key">
+    <span><%= t("patterns.time_machine.less") %></span>
+    <span class="tm-key__steps" aria-hidden="true">
+      <% 1.upto(TimeMachine::Scale::STEPS) do |step| %><span class="tm-s<%= step %>"></span><% end %>
+    </span>
+    <span><%= page.metric.more %></span>
+  </p>
+</div>

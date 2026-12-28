@@ -58,6 +58,8 @@ Rails.application.routes.draw do
   end
 
   resource :patterns, only: :show, controller: "patterns"
+  # The last section of Patterns, fetched when it is scrolled to (SPEC §8.4.8).
+  get "patterns/time_machine", to: "time_machine#show", as: :time_machine
 
   # The hand-kept settings sheet and its timeline (SPEC §8.11). A setting's key
   # is "section/row" or "preset:<id>/row", so it carries a slash and is matched

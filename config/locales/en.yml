@@ -686,6 +686,36 @@ en:
 
     # The last section of Patterns: every year and month there is (SPEC §8.4.8).
     time_machine:
+      title: "Time machine"
+      tabs: "What to show"
+      less: "Less"
+      seasons:
+        winter: "Winter"
+        spring: "Spring"
+        summer: "Summer"
+        autumn: "Autumn"
+      now: "now"
+      from: "from %{date}"
+      so_far: "so far"
+      days:
+        one: "%{count} day"
+        other: "%{count} days"
+      no_data: "No data"
+      year_so_far: "%{year} so far"
+      a_day: "a day, %{period}"
+      show_year: "Show %{year}"
+      years: "Years"
+      earlier: "Earlier years"
+      later: "Later years"
+      open_month: "Open %{month}, %{value} %{spoken}"
+      month_without: "%{month}, no data"
+      picture: "%{metric} month by month, drawn as a snail with one turn per year. %{year}: %{value}."
+      empty:
+        day: "Day 1"
+        start: "you start here"
+        picture: "A snail with nothing on it yet. Day 1, you start here."
+        title: "Not much to see yet"
+        body: "Just carry on as usual. As the months and years add up, Time machine will let you look back whenever you like."
       metrics:
         tir:
           label: "In range"

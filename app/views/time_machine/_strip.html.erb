@@ -1,0 +1,27 @@
+<%# Every year there is, under a snail that shows three of them. It scrolls and
+    snaps by itself; the arrows are for a mouse and move a whole group. %>
+<% groups = page.snails.map(&:last_year) %>
+<% chosen = page.group_for(page.year) %>
+<nav class="tm-strip" aria-label="<%= t("patterns.time_machine.years") %>">
+  <% groups.each_with_index do |group, i| %>
+    <% if i.positive? %>
+      <%= link_to "‹", time_machine_path(metric: page.metric.key, year: group - 3),
+            class: "tm-strip__arrow tm-strip__arrow--older", data: { group: group }, hidden: group != chosen,
+            aria: { label: t("patterns.time_machine.earlier") } %>
+    <% end %>
+    <% if i < groups.length - 1 %>
+      <%= link_to "›", time_machine_path(metric: page.metric.key, year: groups[i + 1]),
+            class: "tm-strip__arrow tm-strip__arrow--newer", data: { group: group }, hidden: group != chosen,
+            aria: { label: t("patterns.time_machine.later") } %>
+    <% end %>
+  <% end %>
+
+  <div class="tm-strip__run">
+    <% page.years.each do |year| %>
+      <% on = year.number == page.year %>
+      <%= link_to year.number, time_machine_path(metric: page.metric.key, year: year.number),
+            class: [ "tm-strip__year", ("is-chosen" if on), ("is-held" if page.group_for(year.number) == chosen) ],
+            data: { year: year.number }, aria: { label: t("patterns.time_machine.show_year", year: year.number), current: ("true" if on) } %>
+    <% end %>
+  </div>
+</nav>

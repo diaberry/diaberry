@@ -1,0 +1,28 @@
+# Every year and month there is (SPEC §8.4.8): the last section of Patterns,
+# in a frame of its own. It loads no window on purpose: the period control, the
+# hidden tags and the weekday chips never reach it.
+class TimeMachineController < ApplicationController
+  # Above the filters, so that what they build is put away as well.
+  include ReleasesWorkingData
+
+  before_action :only_as_a_frame
+
+  def show
+    history = TimeMachine::History.new
+    carbs = Current.user.counts_carbs?
+
+    return unless stale?(etag: [ history.stamp, history.today, params[:metric].to_s, params[:year].to_s,
+                                 cache_stamp(Current.user.updated_at), carbs, Current.user.timezone ],
+                         public: false)
+
+    @page = TimeMachine::Page.new(history, carbs: carbs, zone: Current.user.timezone,
+                                  metric: params[:metric], year: params[:year])
+  end
+
+  private
+
+  # Its address is a piece of Patterns, so asking for it outright goes there.
+  def only_as_a_frame
+    redirect_to patterns_path(anchor: "time-machine") unless turbo_frame_request?
+  end
+end

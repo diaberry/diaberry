@@ -1,0 +1,13 @@
+<%# One year, month by month. The first year begins at its first month of
+    history and this one ends at today's; a month between them with no data
+    keeps its place. %>
+<section class="tm-year" data-year="<%= year.number %>" <%= "hidden" unless year.number == page.year %>>
+  <h3 class="tm-year__title"><%= year.number %></h3>
+
+  <div class="tm-months">
+    <% year.months.each do |month| %>
+      <%= render "month", page: page, card: page.card(month) %>
+    <% end %>
+    <% (12 - year.months.length).times do %><span class="tm-month tm-month--blank" aria-hidden="true"></span><% end %>
+  </div>
+</section>

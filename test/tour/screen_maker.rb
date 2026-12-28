@@ -12,8 +12,9 @@ class ScreenMaker
   class MissingHook < StandardError; end
 
   # What the app's own page carries that has no place in a copy that plays: the
-  # poller that refreshes it every minute.
-  LEFT_OUT = [ "[data-controller~='live-refresh']" ].freeze
+  # poller that refreshes it every minute, and the Time machine at the foot of
+  # Patterns, which the tour has nothing to say about.
+  LEFT_OUT = [ "[data-controller~='live-refresh']", "#time-machine" ].freeze
 
   def initialize(session)
     @session = session

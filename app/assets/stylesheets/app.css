@@ -2809,6 +2809,123 @@ button.phone-chip{cursor:pointer}
 
 .stack-8{gap:var(--space-7)}
 
+/* ----------------------------------------------- 13a the time machine */
+
+/* The Patterns card and the Time machine under it are one white sheet, and the
+   card inside gives up its own box. On a phone the sheet is not there at all:
+   card, rail, Time machine, the last straight on the page. */
+.tm-sheet{
+  display:flex;flex-direction:column;min-width:0;
+  background:var(--surface-card);border-radius:var(--radius-page);box-shadow:var(--shadow-card);
+}
+.tm-sheet > .card{background:none;border-radius:0;box-shadow:none}
+.layout > .tm-sheet{min-height:var(--page-fill)}
+.tm{display:flex;flex-direction:column;gap:14px;padding:0 36px 36px;min-width:0}
+@media (max-width:1199px){.tm{padding:0 22px 28px}}
+@media (max-width:859px),(max-height:560px) and (max-width:1023px){
+  .tm-sheet{display:contents}
+  .tm-sheet > .card{background:var(--surface-card);border-radius:var(--radius-page);box-shadow:var(--shadow-card)}
+  .tm-sheet > .tm{order:2;padding:var(--space-3) var(--space-1) var(--space-5)}
+  .layout > .rail{order:1}
+}
+@media print{.tm-sheet{display:contents}}
+
+/* The height it will have, held while it is on its way. */
+.tm-wait{min-height:450px}
+
+/* Five steps a tab; `--tm-step` is the one a month or a piece is on. */
+.tm--tir{--tm-1:var(--time-tir-1);--tm-2:var(--time-tir-2);--tm-3:var(--time-tir-3);--tm-4:var(--time-tir-4);--tm-5:var(--time-tir-5)}
+.tm--low{--tm-1:var(--time-low-1);--tm-2:var(--time-low-2);--tm-3:var(--time-low-3);--tm-4:var(--time-low-4);--tm-5:var(--time-low-5)}
+.tm--insulin{--tm-1:var(--time-insulin-1);--tm-2:var(--time-insulin-2);--tm-3:var(--time-insulin-3);--tm-4:var(--time-insulin-4);--tm-5:var(--time-insulin-5)}
+.tm--carbs{--tm-1:var(--time-carbs-1);--tm-2:var(--time-carbs-2);--tm-3:var(--time-carbs-3);--tm-4:var(--time-carbs-4);--tm-5:var(--time-carbs-5)}
+.tm-s1{--tm-step:var(--tm-1)}
+.tm-s2{--tm-step:var(--tm-2)}
+.tm-s3{--tm-step:var(--tm-3)}
+.tm-s4{--tm-step:var(--tm-4)}
+.tm-s5{--tm-step:var(--tm-5)}
+
+.tm-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-3) 28px;margin-top:2px}
+.tm-tabs{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.tm-key{display:flex;align-items:center;gap:10px;margin:0;font-size:var(--fs-13);color:var(--ink-400)}
+.tm-key__steps{display:flex;gap:3px}
+.tm-key__steps span{width:20px;height:10px;border-radius:3px;background:var(--tm-step)}
+
+.tm-view__body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,353px);gap:20px 28px;margin-top:16px}
+.tm-view__picture{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:13px;min-width:0}
+@media (max-width:859px),(max-height:560px) and (max-width:1023px){
+  .tm-view__body{grid-template-columns:minmax(0,1fr)}
+}
+
+/* The snail. Every colour is a class; the sizes of its lettering are attributes
+   of the drawing, since they depend on how much of the box it fills. */
+.tm-snail{display:block;max-width:100%;height:auto;overflow:visible;font-family:var(--font-sans)}
+/* "now" can reach a hair past the box, into the card's own padding. */
+.tm-snail{overflow:visible}
+.tm-snail text{text-anchor:middle}
+.tm-piece{fill:var(--time-ring)}
+.tm-piece.is-lit{fill:var(--tm-step,var(--time-ring))}
+.tm-piece.tm-piece--gap,.tm-snail__track{
+  fill:none;stroke:var(--warm-400);stroke-width:2.3;stroke-dasharray:0.1 6;stroke-linecap:round;stroke-linejoin:round;
+}
+.tm-snail__tick{stroke:var(--white);stroke-width:2.5}
+.tm-snail__mark{stroke:var(--ink-800);stroke-width:2;stroke-linecap:round}
+.tm-snail__now{fill:var(--ink-800);font-weight:var(--fw-semibold)}
+.tm-snail__seasons{fill:var(--ink-500)}
+.tm-snail__big{fill:var(--ink-800);font-weight:var(--fw-semibold)}
+.tm-snail__small{fill:var(--ink-500)}
+.tm-pill{text-decoration:none}
+.tm-pill rect{fill:var(--white);stroke:var(--border-strong)}
+.tm-pill text{fill:var(--ink-700)}
+.tm-pill.is-chosen rect{fill:var(--green-500);stroke:var(--white);stroke-width:1.5}
+.tm-pill.is-chosen text{fill:var(--white)}
+.tm-pill:focus-visible{outline:none}
+.tm-pill:focus-visible rect{stroke:var(--focus-ring);stroke-width:3}
+
+.tm-strip{display:flex;align-items:center;gap:6px;max-width:100%}
+.tm-strip__arrow{
+  flex:none;display:flex;align-items:center;justify-content:center;width:28px;height:28px;
+  border:var(--border-1) solid var(--border-subtle);border-radius:var(--radius-pill);
+  color:var(--ink-600);font-size:var(--fs-13);text-decoration:none;
+}
+.tm-strip__run{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;width:255px;max-width:100%}
+.tm-strip__year{
+  flex:0 0 51px;scroll-snap-align:start;text-align:center;line-height:34px;
+  font-size:var(--fs-13);font-weight:var(--fw-medium);color:var(--ink-400);text-decoration:none;
+}
+.tm-strip__year.is-held{background:var(--warm-100);color:var(--ink-800)}
+.tm-strip__year.is-held:first-child,:not(.is-held) + .tm-strip__year.is-held{border-radius:var(--radius-pill) 0 0 var(--radius-pill)}
+.tm-strip__year.is-held:last-child,.tm-strip__year.is-held:has(+ :not(.is-held)){border-radius:0 var(--radius-pill) var(--radius-pill) 0}
+.tm-strip__year.is-chosen{background:var(--green-500);color:var(--white);font-weight:var(--fw-semibold);border-radius:var(--radius-pill)}
+
+.tm-view__months{min-width:0}
+.tm-year__title{margin:0 0 10px;font-size:var(--fs-15);font-weight:var(--fw-semibold);color:var(--ink-800);line-height:30px}
+.tm-months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2)}
+.tm-month{
+  display:flex;flex-direction:column;min-width:0;min-height:77px;overflow:hidden;
+  background:var(--tint-cool);border-radius:var(--radius-card);
+}
+.tm-month--blank{background:none}
+.tm-month__band{height:20px;flex:none;background:var(--tm-step,var(--time-ring))}
+.tm-month__text{display:flex;flex-direction:column;gap:2px;padding:6px 10px var(--space-2)}
+.tm-month__name{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 5px;font-size:var(--fs-13);color:var(--ink-600)}
+.tm-month__short{display:none}
+.tm-month__note{font-size:var(--fs-11);color:var(--ink-400)}
+.tm-month__value{font-size:21px;font-weight:var(--fw-semibold);color:var(--ink-900);line-height:1.2}
+.tm-month--none .tm-month__value{font-size:var(--fs-13);font-weight:var(--fw-regular);color:var(--ink-400);line-height:25px}
+@media (max-width:1199px){
+  .tm-month__long{display:none}
+  .tm-month__short{display:inline}
+  .tm-month__text{padding:6px 6px var(--space-2)}
+  .tm-month__value{font-size:19px}
+}
+
+.tm-empty{
+  display:flex;flex-direction:column;justify-content:center;gap:var(--space-2);
+  padding:28px;border:var(--border-1) dashed var(--border-strong);border-radius:var(--radius-card);
+}
+.tm-empty__title{margin:0;font-size:var(--fs-16);font-weight:var(--fw-semibold);color:var(--ink-800)}
+.tm-empty__body{margin:0;font-size:var(--fs-15);line-height:1.6;color:var(--ink-600)}
+
 /* --------------------------------------------------- 14 appointments */
 
 /* A question is a block of content, not a table row: tint and 12px, so the add

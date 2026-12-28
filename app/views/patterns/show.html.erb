@@ -4,6 +4,9 @@
 <% end %>
 
 <div class="layout">
+  <%# The card and the Time machine under it are one white sheet on a computer.
+      On a phone the sheet is not there, and the rail comes between the two. %>
+  <div class="tm-sheet">
   <div class="card" data-print="page">
     <%= render "shared/tabs", active: :patterns %>
 
@@ -65,6 +68,9 @@
       <% end %>
       <% end %>
     </div>
+  </div>
+
+  <%= render "patterns/time_machine" %>
   </div>
 
   <%= render "shared/rail", rail: @rail %>

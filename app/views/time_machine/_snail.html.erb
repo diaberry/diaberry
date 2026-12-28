@@ -1,0 +1,51 @@
+<%# One snail: three calendar years at most (Charts::Snail). The picture is one
+    image with a sentence; its pieces are not tab stops. The year names on it
+    are links of their own, outside the image. %>
+<% unit = snail.unit %>
+<svg class="tm-snail" viewBox="<%= snail.view_box.join(" ") %>" width="<%= snail.width_px %>" height="<%= snail.height_px %>"
+     data-years="<%= snail.years.join(" ") %>" data-group="<%= snail.last_year %>" <%= "hidden" unless shown %>>
+  <g role="img" aria-label="<%= picture %>">
+    <% if snail.early? %><path class="tm-snail__track" d="<%= snail.track %>"/><% end %>
+
+    <% snail.pieces.each do |piece| %>
+      <% month = page.month(piece.year, piece.month) %>
+      <% step = month && page.step(month) %>
+      <% step ||= 3 if page.day_one? %>
+      <path class="tm-piece <%= step ? "tm-s#{step}" : "tm-piece--gap" %><%= " is-lit" if page.lit?(piece.year) %>"
+            data-year="<%= piece.year %>" data-month="<%= piece.month %>" d="<%= piece.d %>"/>
+    <% end %>
+
+    <% snail.ticks.each do |tick| %>
+      <line class="tm-snail__tick" x1="<%= tick.x1 %>" x2="<%= tick.x2 %>" y1="220" y2="220"/>
+    <% end %>
+
+    <% if (now = snail.now) %>
+      <% if now.mark %>
+        <% x1, y1, x2, y2 = now.mark %>
+        <line class="tm-snail__mark" x1="<%= x1 %>" y1="<%= y1 %>" x2="<%= x2 %>" y2="<%= y2 %>"/>
+      <% end %>
+      <text class="tm-snail__now" transform="translate(<%= now.word.x %> <%= now.word.y %>) rotate(<%= now.word.turn %>)"
+            font-size="<%= (11 * unit).round(1) %>"><%= t("patterns.time_machine.now") %></text>
+    <% end %>
+
+    <g class="tm-snail__seasons" font-size="<%= (12 * unit).round(1) %>">
+      <% snail.seasons.zip(page.season_names) do |word, name| %>
+        <text transform="translate(<%= word.x %> <%= word.y %>) rotate(<%= word.turn %>)"><%= name %></text>
+      <% end %>
+    </g>
+
+    <text class="tm-snail__big" x="220" y="222" font-size="36"><%= big %></text>
+    <text class="tm-snail__small" x="220" y="247" font-size="<%= (11.5 * unit).round(1) %>"><%= small %></text>
+  </g>
+
+  <% snail.pills.each do |pill| %>
+    <% on = pill.year == page.year %>
+    <%= link_to time_machine_path(metric: page.metric.key, year: pill.year),
+          class: [ "tm-pill", ("is-chosen" if on) ], data: { year: pill.year },
+          aria: { label: t("patterns.time_machine.show_year", year: pill.year), current: ("true" if on) } do %>
+      <rect x="<%= (pill.x - 21 * unit).round(1) %>" y="<%= (pill.y - 10.5 * unit).round(1) %>"
+            width="<%= (42 * unit).round(1) %>" height="<%= (21 * unit).round(1) %>" rx="<%= (10.5 * unit).round(1) %>"/>
+      <text x="<%= pill.x %>" y="<%= (pill.y + 4 * unit).round(1) %>" font-size="<%= (11 * unit).round(1) %>"><%= pill.year %></text>
+    <% end %>
+  <% end %>
+</svg>

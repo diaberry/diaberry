@@ -1,0 +1,10 @@
+<div class="tm-month<%= " tm-month--none" unless card.value %>">
+  <span class="tm-month__band <%= card.step ? "tm-s#{card.step}" : "tm-s0" %>" aria-hidden="true"></span>
+  <span class="tm-month__text">
+    <span class="tm-month__name">
+      <span class="tm-month__long"><%= Date::MONTHNAMES[card.month.number] %></span><span class="tm-month__short"><%= Window::MONTHS[card.month.number - 1] %></span>
+      <% if card.note %><span class="tm-month__note"><%= card.note %></span><% end %>
+    </span>
+    <span class="tm-month__value"><%= card.value || t("patterns.time_machine.no_data") %></span>
+  </span>
+</div>
