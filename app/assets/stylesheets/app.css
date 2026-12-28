@@ -3027,7 +3027,13 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
   .tm-tile__snail path:nth-child(2){stroke:var(--time-tir-3)}
   .tm-tile__snail path:nth-child(3){stroke:var(--time-tir-4)}
   .tm-tile__snail path:nth-child(4){stroke:var(--time-tir-5)}
-  .tm-tile__more{color:var(--ink-400);font-size:var(--fs-24);line-height:1}
+  /* In a ring, as the year arrows are: it opens something, and the bare chevron
+     of the box under it unfolds that box. */
+  .tm-tile__more{
+    flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;box-sizing:border-box;
+    border:var(--border-1) solid var(--border-strong);border-radius:var(--radius-pill);
+    color:var(--ink-800);font-size:22px;line-height:1;padding-bottom:3px;
+  }
 
   /* The sheet it opens, nearly the whole screen, with a little of the page left
      above it. The page under it stays where it was. */
@@ -3074,13 +3080,13 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
   .tm-view__picture{display:block;position:sticky;top:128px;z-index:5;height:0;padding:0}
   .tm-head{
     position:absolute;display:block;top:0;left:calc(-1 * var(--tm-bleed));right:calc(-1 * var(--tm-bleed));
-    height:calc(374px - 190px * var(--p, 0));
+    height:calc(388px - 204px * var(--p, 0));
     overflow:hidden;background:var(--paper);border-bottom:var(--border-1) solid transparent;
   }
   .tm-head.is-tight{border-bottom-color:var(--border-subtle)}
   /* Day 1 has a snail and no header. */
   .tm-view__picture.tm-view__picture--still{display:flex;position:static;height:auto;margin-bottom:var(--space-4)}
-  .tm-head-space{display:block;height:374px}
+  .tm-head-space{display:block;height:388px}
 
   .tm-head__snails{
     display:block;position:absolute;top:calc(2px + 4px * var(--p, 0));
@@ -3106,7 +3112,7 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
   .tm-head .tm-key__steps{gap:4px}
   .tm-head .tm-key__steps span{width:14px;height:8px;border-radius:2px}
   .tm-key--under{
-    display:flex;position:absolute;left:0;right:0;top:calc(288px - 180px * var(--p, 0));
+    display:flex;position:absolute;left:0;right:0;top:calc(301px - 193px * var(--p, 0));
     opacity:calc(1 - var(--p, 0) * 4.5);
   }
 
@@ -3124,11 +3130,12 @@ a.tm-day:hover{box-shadow:var(--shadow-card);transform:translateY(-1px)}
   .tm-years__year,.tm-years__year:hover{color:var(--ink-900)}
   .tm-years__year{
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:100%;
-    border-radius:14px;text-decoration:none;
+    box-sizing:border-box;border-radius:14px;text-decoration:none;
+    background:var(--white);border:var(--border-1) solid var(--border-subtle);
   }
   .tm-years__name{font-size:var(--fs-13);line-height:15px;color:var(--ink-500)}
   .tm-years__value{font-size:var(--fs-16);line-height:19px;font-weight:var(--fw-semibold);white-space:nowrap}
-  .tm-years__year.is-chosen{background:var(--green-500);color:var(--white);box-shadow:var(--shadow-card)}
+  .tm-years__year.is-chosen{background:var(--green-500);border-color:var(--green-500);color:var(--white)}
   .tm-years__year.is-chosen .tm-years__name{color:var(--white)}
   .tm-years__year:focus-visible{box-shadow:inset 0 0 0 2px var(--focus-ring)}
 

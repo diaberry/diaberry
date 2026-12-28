@@ -6,8 +6,8 @@ import { reducedMotion } from "controllers/fold"
 const PHONE = "(max-width:859px), (max-height:560px) and (max-width:1023px)"
 const SHORT = "(max-height:560px) and (max-width:1023px)"
 // A phone's header: how tall it is big, and how much of it scrolling takes.
-const HEAD = 374
-const CUT = 190
+const HEAD = 388
+const CUT = 204
 // How long a phone's sheet takes to slide away, as app.css has it.
 const SINK = 240
 
