@@ -26,6 +26,8 @@
         frame counts the filtered days too, and "Ask about this", which is
         meant to leave for the appointment desk. %>
     <div class="card__body view-rise">
+      <%= render "patterns/time_machine_jump" %>
+
       <%= turbo_frame_tag "patterns", class: "stack stack-8",
             data: { controller: "accordion" } do %>
       <%# Starting a run has one thing to say outside this frame — "Experiment

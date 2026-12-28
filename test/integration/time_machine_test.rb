@@ -58,6 +58,12 @@ class TimeMachineTest < ActionDispatch::IntegrationTest
     assert_empty seen.grep(/strftime/), "Patterns ran the Time machine's query"
   end
 
+  test "Patterns has a phone's way down to it, which Turbo leaves alone" do
+    get patterns_path
+
+    assert_select "a.tm-jump[href='#time-machine'][data-turbo='false']", text: "Go to Time machine"
+  end
+
   test "it is there when the period has no readings at all" do
     day Date.new(2025, 1, 1)
 

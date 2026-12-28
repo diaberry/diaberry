@@ -102,7 +102,14 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
   def focused = evaluate_script("document.activeElement.getAttribute('aria-label')")
   def row(name) = find("a.tm-row[aria-label^='Open #{name}']")
   def assert_lit(year) = assert_selector(".tm-years__year.is-chosen[data-year='#{year}']")
-  def assert_sheet(month) = assert_selector("dialog.tm-days-dialog:modal .tm-month-days[data-month='#{month}']")
+  # Up, and done sliding up: a tap on the way lands on the day below.
+  def assert_sheet(month)
+    assert_selector "dialog.tm-days-dialog:modal .tm-month-days[data-month='#{month}']"
+    page.document.synchronize do
+      sliding = evaluate_script("document.querySelector('dialog.tm-days-dialog').getAnimations().length")
+      raise Capybara::ElementNotFound, "the sheet is still sliding" unless sliding.zero?
+    end
+  end
   def assert_no_sheet = assert_no_selector("dialog.tm-days-dialog[open]", visible: :all)
 
   def window = find(".tm-view")["data-to"]
@@ -287,6 +294,26 @@ class TimeMachineSystemTest < ApplicationSystemTestCase
 
       assert_operator evaluate_script("document.documentElement.scrollWidth - innerWidth"), :<=, 0, size.first.to_s
     end
+  end
+
+  test "a phone has a way down to it from the top of Patterns" do
+    history_since Date.new(2025, 1, 1)
+    visit patterns_path
+    assert_no_selector "a", text: "Go to Time machine"
+
+    resize_to PHONE
+    visit patterns_path
+    watch_for_errors
+    click_on "Go to Time machine"
+
+    assert_selector "#time-machine .tm-view"
+    assert_in_delta 0, evaluate_script("document.querySelector('#time-machine').getBoundingClientRect().top"), 24
+
+    go_back
+    assert_current_path patterns_path
+    assert_selector "a", text: "Go to Time machine"
+    assert_equal 0, scrolled
+    assert_no_errors
   end
 
   test "on a phone the months are a list, under a header that shrinks" do

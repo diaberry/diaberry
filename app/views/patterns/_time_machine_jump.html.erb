@@ -1,0 +1,8 @@
+<%# On a phone Time machine is a long way down, under the number boxes. This is
+    the app's own pill (shared/_back_pill), pointing down. The browser does the
+    jumping, so Turbo is kept out of it. A computer does not show it. %>
+<%= link_to "#time-machine", class: "period__pill period__pill--back tm-jump",
+      data: { turbo: false, print: "hide" } do %>
+  <span class="period__step" aria-hidden="true"><%= render "days/chevron_glyph", direction: :down %></span>
+  <span class="period__label"><%= t("patterns.time_machine.go_to") %></span>
+<% end %>
