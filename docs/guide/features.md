@@ -39,6 +39,12 @@ find such a thing it says how often the pattern did not happen instead of
 inventing a cause. Ignore one and only that goes quiet: ignore your mornings and
 it can still tell you about your afternoons, from the next day.
 
+**Time machine** is at the bottom of Patterns: every month you have, as far back
+as your diary goes, drawn as a snail with one turn a year and coloured by time in
+range, lows, insulin or carbs. A colour compares a month with your own other
+months, not with a target, and there is no verdict. Press a month for its days.
+The period at the top of the page does not change it.
+
 ## Experiments
 
 Under those you can start an **experiment**: one deliberate change, a part of the

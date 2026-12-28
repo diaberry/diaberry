@@ -41,7 +41,7 @@ Use it like an app on your phone, tablet and computer. No app store needed.
   travelling move your time in range.
 - **Spot the patterns you'd never see yourself.** Diaberry points out what repeats
   in your days: weekends against weekdays, lows after a big bolus, a climb every
-  morning.
+  morning. Further down, Time machine shows every month you have, years back.
 - **Try one change, and know if it worked.** Have dinner later, bolus earlier,
   change a loop setting. Diaberry watches your time in range and tells you whether
   it made a difference, or whether it was just a good fortnight.

@@ -4,6 +4,9 @@ Updates install themselves, so a version number never means "you have something 
 
 ## Unreleased
 
+### Added
+- **Time machine, at the bottom of Patterns.** Every month you have, as far back as your diary goes, drawn as a snail with one turn for each year. See your time in range, your lows, your insulin or your carbs: the darker the month, the more of it. Press a month for its days, and a day to open it; the arrow on that day brings you back to where you were. On a phone, a button above the number boxes takes you down to it. It does not tell you whether you got better. It shows you, and you decide.
+
 ## 3.11.0 - 2026-12-26
 
 ### Added
