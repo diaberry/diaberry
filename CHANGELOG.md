@@ -17,6 +17,9 @@ Updates install themselves, so a version number never means "you have something 
 - **Five patterns are gone: highs over four hours, weekends against weekdays, missing sensor data, insulin at night over time, and the first day of a sensor.** They added more to read than they told you. How much your sensor saw is still among the numbers beside the page.
 - **Lines that count nothing, like "Zero mornings did not climb", are gone,** and so is the one about lows shorter than 15 minutes. Those short dips still don't count as lows in Patterns.
 
+### Security
+- **Updated Thruster, the small web server in front of Diaberry.** The old version was built with a release of the Go language that has six known flaws. They could let someone slow a server down or use up its memory, not read your data.
+
 ## 3.11.0 - 2026-12-26
 
 ### Added
