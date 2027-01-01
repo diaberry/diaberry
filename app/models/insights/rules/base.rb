@@ -20,8 +20,7 @@ module Insights
       def call = nil
 
       # The days behind the claim (SPEC §8.4.2). Rules that name days override
-      # this; two of them — "no lows" and the sensor warning about the numbers
-      # themselves — have no days to show, and say nothing rather than
+      # this; "no lows" has no days to show, and says nothing rather than
       # inventing something to open.
       def evidence = nil
 
@@ -72,8 +71,10 @@ module Insights
       # The grey line under the rows. `%{m}` is a count in words, capitalised
       # because every one of these strings begins with it (SPEC §9) — and the
       # count goes through as `count:` as well, so a string that has to agree
-      # with it ("One day was steady") can carry `one:` and `other:`.
+      # with it ("One day was steady") can carry `one:` and `other:`. None is
+      # not worth a line: "Zero mornings did not climb" is the title again.
       def counterweight(count = nil, **vars)
+        return if count&.zero?
         unless count.nil?
           vars[:m] = Words.cap(Words.number(count))
           vars[:count] = count

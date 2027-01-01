@@ -18,8 +18,8 @@ module Insights
     # either.
     #
     # A low counts here when it lasted a quarter of an hour or went under 3.0.
-    # The card above counts every one, so when that leaves a day out the body
-    # says so.
+    # The card above counts every one; the line over the rows says which these
+    # are.
     class LowDays < Base
       def self.lane = :lows
 
@@ -163,14 +163,11 @@ module Insights
       # basal the loop had already cut comes before all of it: a low that came
       # anyway is not one anybody could have dosed their way out of.
       #
-      # A low under 3.0 is said before any of it, and the dips left out after.
+      # A low under 3.0 is said before any of it.
       # The denominator is on the grey line under the rows, so it is only the
       # body when nothing else is.
       def body
-        said = [ very_low_line, cause ].compact
-        said << counterweight_line if said.empty?
-        said << say(:left_out, **limit_words) if left_out.any?
-        said.join(" ")
+        [ very_low_line, cause ].compact.join(" ").presence || counterweight_line
       end
 
       def cause
@@ -183,8 +180,6 @@ module Insights
         nights = episodes.select(&:very_low?).map(&:day).uniq.length
         say(:body_very_low, j: Words.number(nights), **limit_words) if nights.positive?
       end
-
-      def left_out = context.low_days - context.lasting_low_days
 
       def limit_words
         { minutes: Thresholds::LOW_MIN_MINUTES, very_low: fmt(Glucose::Buckets::VERY_LOW_MGDL), unit: unit }

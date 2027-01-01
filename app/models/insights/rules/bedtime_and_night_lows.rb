@@ -30,9 +30,8 @@ module Insights
           dot: :low,
           window: "nights",
           explains: explains_lows?(hits.map(&:low)),
-          title: say(higher.any?(&:low) ? :title : :title_never, **words,
-                     k2: Words.number(higher.count(&:low)), n2: Words.number(higher.length)),
-          body: -> { counterweight_line },
+          title: say(:title, **words),
+          body: -> { say(:body, **words) },
           ask: say(:ask, **words)
         )
       end
@@ -102,7 +101,13 @@ module Insights
 
       def share(nights) = nights.count(&:low).to_f / nights.length
 
-      def counterweight_line = counterweight(lower.length - hits.length, line: fmt(line), unit: unit)
+      # The evenings it is compared with are under the rows and not in the
+      # sentence: two pairs of numbers in one line read as a puzzle.
+      def counterweight_line
+        lows = higher.count(&:low)
+        return say(:counter_never, n: Words.number(higher.length)) if lows.zero?
+        counterweight(k: Words.number(lows), n: Words.number(higher.length))
+      end
 
       def row_for(evening)
         said = { v: fmt(evening.value), t: Words.clock(evening.reading[:minute]) }

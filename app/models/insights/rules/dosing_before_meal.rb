@@ -19,10 +19,8 @@ module Insights
         candidate(
           rank: (25 + gap / Glucose::Units::MGDL_PER_MMOL * 5).round,
           dot: :high,
-          title: say(:title, slot_plural: Words.cap(Words.slot(winner, plural: true)),
-                             d: fmt(gap), unit: unit,
-                             a: Words.number(early.length), b: Words.number(late.length)),
-          body: -> { counterweight_line },
+          title: say(:title, slot: Words.cap(Words.slot(winner)), d: fmt(gap)),
+          body: nil,
           ask: say(:ask, slot: Words.slot(winner), d: fmt(gap), unit: unit)
         )
       end
@@ -75,12 +73,14 @@ module Insights
       def early = @early ||= sides(winner).fetch(:early, [])
       def late = @late ||= sides(winner).fetch(:late, [])
 
-      # The counts are the lever, so there is nothing else to gate: this line is
-      # the body and the grey line under the rows both (SPEC §9 rule 16).
+      # How many meals of each kind, and how far each kind rose. The title is
+      # the whole claim, so this is only under the rows (SPEC §9 rule 16).
       def counterweight_line
-        counterweight(b: Words.number(late.length), v: fmt(Stats.median(late.map { it[:rise] })),
-                      unit: unit)
+        counterweight(a: Words.cap(Words.number(early.length)), v1: rise_of(early),
+                      b: Words.number(late.length), v2: rise_of(late), unit: unit)
       end
+
+      def rise_of(meals) = fmt(Stats.median(meals.map { it[:rise] }))
 
       def row_for(meal)
         source_row(meal[:day],

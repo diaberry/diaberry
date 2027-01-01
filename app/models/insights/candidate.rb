@@ -20,7 +20,7 @@ module Insights
     # the most expensive thing a rule does. When a logged lever's gate fails
     # the body asks what the loop had on board, which is a bounded read of the
     # period's samples — worth paying for the three rows somebody will read,
-    # not for the eighteen nobody will (SPEC §8.4.2, §9).
+    # not for the twelve nobody will (SPEC §8.4.2, §9).
     def body
       return @body if defined?(@body)
       @body = body_source.respond_to?(:call) ? body_source.call : body_source
@@ -29,10 +29,18 @@ module Insights
     # This row with another's claim under it: whatever this one could say about
     # why, then the other's title. The two sit side by side and neither is called
     # the reason for the other. The fallback goes, because it only counts the days
-    # the title left out, and the grey line under the rows says that too.
+    # the title left out, and the grey line under the rows says that too. The
+    # other's own grey line holds its numbers, and goes under the rows as well.
     def joined_by(other)
       self.class.new(**to_h, ask: [ ask, other.ask ].compact_blank.join(" "),
-                     body_source: -> { [ cause_source&.call, other.title ].compact.join(" ") })
+                     body_source: -> { [ cause_source&.call, other.title ].compact.join(" ") },
+                     evidence_source: -> { evidence_with(other) })
+    end
+
+    def evidence_with(other)
+      return if evidence.nil?
+      lines = [ evidence.counterweight, other.evidence&.counterweight ]
+      Evidence.new(**evidence.to_h, counterweight: lines.compact.join(" ").presence)
     end
 
     # Evidence costs a pass over the period's readings, so it is built when

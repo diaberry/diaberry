@@ -91,7 +91,7 @@ class PatternsController < ApplicationController
 
   # A weekday chip or a mode pill changes one section, and Turbo asks for that
   # section by name — so answer with it and nothing else. The whole page for
-  # one chip meant twenty rules, the tag explanations and the experiments
+  # one chip meant every rule, the tag explanations and the experiments
   # all ran to redraw a chart that takes 5 ms to build: 400 ms and 86 KB at
   # ninety days, of which the browser kept 35 and threw the rest away
   # (SPEC §8.4.6, §11.7).

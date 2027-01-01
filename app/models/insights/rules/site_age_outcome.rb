@@ -11,20 +11,20 @@ module Insights
       PER_BUCKET = 3
       GAP = 8.0
       LAST_BUCKET = 4
-      HELD_UP = 3.0
 
       def call
         return nil if changes.length < SITES
         return nil if buckets[1].nil? || buckets[2].nil? || buckets[3].nil?
         return nil unless buckets[1] >= buckets[2] && buckets[2] >= buckets[3]
-        return nil if gap < GAP
+        # Day four can be back above day one, and then day one is not the best.
+        return nil if buckets[1] < buckets.values.max || gap < GAP
 
         candidate(
           rank: (30 + gap).round,
           dot: :note,
-          title: say(:title, d: day_word, x: pct(buckets[worst]), y: pct(buckets[1]),
-                             n: Words.number(changes.length)),
-          body: -> { counterweight_line },
+          title: say(worst == LAST_BUCKET ? :title_last : :title, d: day_word,
+                     x: pct(buckets[worst]), y: pct(buckets[1])),
+          body: nil,
           ask: say(:ask, d: day_word, x: pct(buckets[worst]), y: pct(buckets[1]))
         )
       end
@@ -34,7 +34,7 @@ module Insights
       def evidence
         return nil if worst_days.empty?
         sources(:site_age_outcome, worst_days.reverse.map { row_for(it) },
-                counter: counterweight_line, d: day_word)
+                counter: counterweight(n: Words.number(changes.length)), d: day_word)
       end
 
       private
@@ -76,16 +76,6 @@ module Insights
       end
 
       def worst_days = @worst_days ||= days_by_bucket.fetch(worst, []).sort_by(&:day)
-
-      # The sites that did not follow the pattern, counted as **sites**: the
-      # last bucket holds two days of each one, so counting days would say
-      # "fourteen sites" over nine. A site with no day of that age in the
-      # period is not counted either way.
-      def counterweight_line
-        held = worst_days.group_by { site_of(it.day) }
-                         .count { |_, rows| Stats.mean(rows.map(&:tir)) >= buckets[1] - HELD_UP }
-        counterweight(held, d: day_word)
-      end
 
       def site_of(day) = changes.reverse.find { it <= day }
 

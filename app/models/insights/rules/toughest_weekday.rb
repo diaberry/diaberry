@@ -44,7 +44,7 @@ module Insights
       def evidence
         return nil if @worst.nil?
         rows = instances.reverse.map { row_for(it) }
-        sources(:toughest_weekday, rows, weekday: @worst[:name], counter: counterweight_line)
+        sources(:toughest_weekday, rows, weekday: @worst[:name])
       end
 
       private
@@ -93,8 +93,9 @@ module Insights
         winner.last.length.to_f / instances.length >= 0.5
       end
 
+      # Nothing when neither shape fits: the title has both numbers already.
       def body
-        return counterweight_line unless gate_met?
+        return unless gate_met?
 
         key, days = winner
         words = { k: Words.cap(Words.number(days.length)), n: Words.number(instances.length),
@@ -109,8 +110,6 @@ module Insights
         hours = days.map { |stat| day_lows(stat.day).min_by { it[:value] }[:minute] / 60 }
         Stats.median(hours).round
       end
-
-      def counterweight_line = counterweight(y: pct(@other_average))
 
       def row_for(stat)
         readings = context.readings_by_day[stat.day] || []

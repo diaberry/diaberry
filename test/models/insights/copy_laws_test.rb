@@ -81,7 +81,7 @@ class Insights::CopyLawsTest < ActiveSupport::TestCase
   test "every rule title is one sentence, and it ends there" do
     # The rule strings move under `patterns.rules` in the task that rewrites
     # them; until they do, the two fixtures are what keeps the rule honest.
-    assert one_sentence?("Four nights this fortnight you went under %{low}.")
+    assert one_sentence?("Four nights in these two weeks you went under %{low}.")
     assert_not one_sentence?("Lows on four days. Most often overnight.")
     assert_not one_sentence?("Fridays are your hardest day")
 

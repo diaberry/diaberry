@@ -9,19 +9,13 @@ module Insights
   class Engine
     SPOTS = 3
 
-    # A warning about the numbers every other row is built on, so it goes first
-    # in the useful spot.
-    WARNING = "sensor_gaps"
-
     # Good news with nothing to do about it, so it goes after everything else.
     # Its rank grows with every good day, and a long run would otherwise push
     # out a row somebody could use.
     LAST = "best_stretch"
 
     PART_OF_DAY = "time_of_day_highs"
-
-    # Only counts, and its count takes in the highs every other row is about.
-    LONG_HIGHS = "long_highs"
+    CLIMB = "dawn_climb"
 
     RULES = [
       Rules::TimeOfDayHighs,
@@ -30,20 +24,15 @@ module Insights
       Rules::ToughestWeekday,
       Rules::DawnClimb,
       Rules::ReboundHighs,
-      Rules::LongHighs,
       Rules::LateBolusHighNights,
       Rules::LowsAfterBigBoluses,
-      Rules::WeekendGap,
       Rules::BestStretch,
-      Rules::SensorGaps,
       Rules::MealResponseBySlot,
       Rules::DosingBeforeMeal,
-      Rules::OvernightInsulinTrend,
       Rules::ExerciseAfterglow,
       Rules::PresetsThatEndLow,
       Rules::BedtimeAndNightLows,
-      Rules::SiteAgeOutcome,
-      Rules::SensorFirstDay
+      Rules::SiteAgeOutcome
     ].freeze
 
     def self.for(context, **ignores) = new(context, **ignores).shown
@@ -75,7 +64,8 @@ module Insights
       @deduplicated ||= begin
         grouped, ungrouped = candidates.partition { it.group.present? }
         best_of_each = grouped.group_by(&:group).values.map { |group| group.max_by { [ it.explains ? 1 : 0, it.rank ] } }
-        join_meal((ungrouped + best_of_each).sort_by { [ it.rule == LAST ? 1 : 0, -it.rank ] })
+        ranked = (ungrouped + best_of_each).sort_by { [ it.rule == LAST ? 1 : 0, -it.rank ] }
+        join_meal(mornings_once(ranked))
       end
     end
 
@@ -86,8 +76,7 @@ module Insights
     def spots
       @spots ||= begin
         named = [ lows_spot, highs_spot ].compact
-        warnings, useful = lane(:useful).partition { it.rule == WARNING }
-        named + (warnings + useful).first(SPOTS - named.length)
+        named + lane(:useful).first(SPOTS - named.length)
       end
     end
 
@@ -95,23 +84,22 @@ module Insights
     # not, so a row that says it goes ahead of one that counts them.
     def lows_spot = lane(:lows).find(&:explains) || lane(:lows).first
 
-    # Mornings that run high and mornings that climb are the same mornings, so
-    # it is what each can say that decides between them, not their ranks. The
-    # climb goes first only when it was under way before breakfast, and not in
-    # front of a row that can say when the meals were bolused.
-    #
-    # Long highs only counts, and its rank grows with the count, so it would
-    # nearly always come first: any other row goes ahead of it, one that can say
-    # why before the rest. It has the spot when it is the only one.
+    # Two highs rows about the same hours: the one that can say why goes first,
+    # whatever their ranks, and then the one that counts the days.
     def highs_spot(rows = deduplicated)
       highs = rows.select { it.lane == :highs }
-      others = highs.reject { it.rule == LONG_HIGHS }
-      return highs.first if others.empty?
+      highs.select { it.window == highs.first.window }.min_by { says_more(it) }
+    end
 
-      top = others.first
-      top = others.find(&:explains) || top if highs.first.rule == LONG_HIGHS
-      others.select { it.window == top.window }
-            .min_by { [ it.explains ? 0 : 1, it.rule == PART_OF_DAY ? 0 : 1 ] }
+    def says_more(row) = [ row.explains ? 0 : 1, row.rule == PART_OF_DAY ? 0 : 1 ]
+
+    # Mornings that run high and mornings that climb are the same mornings, so
+    # only one of them is ever said, here or behind "See more". The climb wins
+    # when it was under way before breakfast, and not over a row that can say
+    # when the meals were bolused.
+    def mornings_once(rows)
+      same = rows.select { it.rule == CLIMB || (it.rule == PART_OF_DAY && it.window == "mornings") }
+      rows - (same - [ same.min_by { says_more(it) } ])
     end
 
     # Mornings that run high and a breakfast that rises more than dinner are one

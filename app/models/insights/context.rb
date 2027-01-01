@@ -11,8 +11,6 @@ module Insights
 
     PART_HOURS = DAY_WINDOWS.map { (it[:from]...it[:to]) }.freeze
 
-    OVERNIGHT_MINUTES = 6 * 60
-
     GOOD_TIR = Glucose::Aggregate::GOOD_TIR
 
     attr_reader :window, :dates, :low, :high, :units, :zones
@@ -83,13 +81,9 @@ module Insights
     # filters it in Ruby. This replaced the boluses-only query: the levers need
     # carbs, temp basals and adjustments too, and four queries for one period
     # would be four (SPEC §11.2).
-    # Two views of one load: the rules read plain hashes, and `Charts::BasalPath`
-    # needs the rows themselves. Neither is a second query.
-    def treatments = @treatments ||= treatment_records.map { as_hash(it) }
-
-    def treatment_records
-      @treatment_records ||= @dates.empty? ? [] :
-        Treatment.where(day: @dates).order(:day, :occurred_at).to_a
+    def treatments
+      @treatments ||= @dates.empty? ? [] :
+        Treatment.where(day: @dates).order(:day, :occurred_at).map { as_hash(it) }
     end
 
     # BOLUS_KINDS, not "bolus" alone: on a looping pump SMBs are insulin too,
@@ -344,22 +338,6 @@ module Insights
       end
     end
 
-    # Every unit the loop gave between midnight and six: the scheduled basal
-    # with its temp basals laid over it, plus the boluses — SMBs included,
-    # because on a looping pump they are insulin the person did not ask for.
-    def overnight_insulin(day)
-      @overnight_insulin ||= {}
-      @overnight_insulin[day] ||= overnight_insulin_for(day)
-    end
-
-    def overnight_insulin_for(day)
-      basal = Charts::BasalPath.new(day, zones: @zones, profile: profile_for(day),
-                                    temp_basals: temp_basals_touching(day)).segments
-      overnight = basal.sum { overlap_units(it) }
-      overnight + boluses.select { it[:day] == day && it[:minute] < OVERNIGHT_MINUTES }
-                         .sum { it[:units].to_f }
-    end
-
     # Reuses the readings already loaded rather than asking again.
     def slots
       @slots ||= Glucose::Slots.from_readings(readings)
@@ -544,49 +522,6 @@ module Insights
 
     def part_of(minute)
       PART_HOURS.index { it.cover?(minute / 60) } || 0
-    end
-
-    # The newest profile in force on that day: the last to start before the day
-    # ended, the rule `BasalProfile.active_on` uses (SPEC §4.4). One query for
-    # the period, not one a day (SPEC §11.2).
-    def profile_for(day)
-      ending = @zones.bounds(day).last
-      profiles.reverse.find { it.starts_at < ending }
-    end
-
-    def profiles
-      @profiles ||= @dates.empty? ? [] : BasalProfile.where(starts_at: ...@zones.bounds(@dates.last).last)
-                                                     .order(:starts_at).to_a
-    end
-
-    # A temp basal that started yesterday can still be running at midnight, so
-    # the day before is loaded too — from the treatments already in hand, plus
-    # one small query for the day before the period's first.
-    # Indexed once: `overnight_insulin` asks for a day at a time and there are
-    # nine thousand treatment records in ninety days, so scanning them per day
-    # was half a million comparisons for one rule.
-    def temp_basal_records_by_day
-      @temp_basal_records_by_day ||=
-        treatment_records.select { it.kind == "temp_basal" }.group_by(&:day)
-    end
-
-    def temp_basals_touching(day)
-      records = (temp_basal_records_by_day[day] || []) +
-                (temp_basal_records_by_day[day - 1] || [])
-      day == @dates.first ? records + earlier_temp_basals : records
-    end
-
-    def earlier_temp_basals
-      @earlier_temp_basals ||= @dates.empty? ? [] :
-        Treatment.temp_basals.on(@dates.first - 1).chronological.to_a
-    end
-
-    # `BasalPath` hands back segments over the whole day; only the part before
-    # six counts here.
-    def overlap_units(segment)
-      from = [ segment.start_min, 0 ].max
-      to = [ segment.end_min, OVERNIGHT_MINUTES ].min
-      to > from ? segment.rate * (to - from) / 60.0 : 0.0
     end
 
     def as_hash(row)

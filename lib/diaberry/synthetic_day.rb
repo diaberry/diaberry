@@ -83,8 +83,8 @@ module Diaberry
                 :adjustments, :sensor_pct, :auto_pct, :kit_events
 
     # How much the overnight basal creeps per day of a seeded run. Real needs
-    # drift, with the seasons and with a body, and a rule that watches for it
-    # (SPEC §9 rule 17) needs a run that drifts. `day_number` is the day's
+    # drift, with the seasons and with a body. The rule that watched for it is
+    # gone (SPEC §9 rule 17); the drift stays, because the output is pinned. `day_number` is the day's
     # position in the run, so a bare `SyntheticDay.new(date)` — which passes
     # none — still generates byte-for-byte what it always did.
     OVERNIGHT_TREND_PER_DAY = 0.004
@@ -131,9 +131,8 @@ module Diaberry
     SITE_DAYS = 5
 
     # A new sensor reads low until it has settled. Whether that is true of any
-    # one person's sensors is what §9 rule 21 asks, and a rule needs 1.0 mmol/L
-    # of it to clear its own threshold — plan T11.9's 0.8 is under the 18 mg/dL
-    # the rule fires at, so it would have seeded a pattern nothing could see.
+    # one person's sensors is what §9 rule 21 asked before it was removed, and it
+    # needed 1.0 mmol/L of it to fire. It stays, because the output is pinned.
     SENSOR_WARMUP_MMOL = 1.3
     # Eleven days, not ten: ten and the five-day site share a factor, so every
     # sensor start would land on a fresh site and the three days before it on
@@ -423,9 +422,7 @@ module Diaberry
       (0...MINUTES).step(30) do |m|
         next unless r > 0.32
         # The overnight drift is what the loop gives, not only what the basal
-        # schedule says: it micro-doses through the night too, and a rule that
-        # sums both (SPEC §9 rule 17) would see a trend diluted to nothing if
-        # only one of them moved.
+        # schedule says: it micro-doses through the night too.
         units = drifted(m, ((0.05 + r * 0.35) * 100).round / 100.0)
         out << Dose.new(m + (r * 5).floor * 5, units, :smb, "Automated")
       end

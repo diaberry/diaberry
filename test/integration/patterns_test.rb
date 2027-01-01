@@ -813,14 +813,11 @@ class PatternsTest < ActionDispatch::IntegrationTest
     reading_queries = queries.grep(/FROM "glucose_readings"/).grep_v(HEADER_FRESHNESS_QUERIES)
     assert_operator reading_queries.length, :<=, 2,
                     "the sparklines slice the readings already loaded"
-    # One load for the period, every kind — plus the day before the first, for
-    # the temp basal that was already running at midnight when the overnight
-    # rules ask what the loop gave. Both are memoised: this is two
-    # whatever the period holds, not one a day.
-    assert_operator queries.grep(/FROM "treatments"/).length, :<=, 2,
-                    "one treatments load for the period, and one for the night before it"
-    assert_operator queries.grep(/FROM "basal_profiles"/).length, :<=, 1,
-                    "the profiles load once for the period, not once a day"
+    # One load for the period, every kind: memoised, so it is one whatever the
+    # period holds, not one a day.
+    assert_operator queries.grep(/FROM "treatments"/).length, :<=, 1,
+                    "one treatments load for the period"
+    assert_empty queries.grep(/FROM "basal_profiles"/), "no rule reads the profiles"
   end
 
   # ---- door one: try an experiment from a pattern (SPEC §8.4.2) --------
@@ -980,7 +977,9 @@ class PatternsTest < ActionDispatch::IntegrationTest
   # things to say.
   def seed_plenty
     seed(days_back(14), flat(120).merge((6 * 60...17 * 60).step(30).to_h { [ it, 300 ] }))
-    seed(days_back(14).last(4), flat(120))
+    seed(days_back(14).last(4), flat(120), treatments: days_back(14).last(4).to_h { [ it, [ { minute: 60, units: 2.0 } ] ] })
+    seed(days_back(10).last(4), flat(120).merge((6 * 60...17 * 60).step(30).to_h { [ it, 300 ] }),
+         treatments: days_back(10).last(4).to_h { [ it, [ { minute: 60, units: 2.0 } ] ] })
     lows = days_back(6)
     seed(lows, flat(120).merge((6 * 60...17 * 60).step(30).to_h { [ it, 300 ] }).merge({ 150 => 50 }),
          treatments: lows.to_h { [ it, [ { minute: 60, units: 9.0 } ] ] })
@@ -1814,7 +1813,7 @@ class PatternsTest < ActionDispatch::IntegrationTest
     assert_select ".pattern__title", { text: /We could see/, count: 0 }
   end
 
-  test "three days of readings in a fortnight of an older account is low wear, and a sensor gaps pattern" do
+  test "three days of readings in a fortnight of an older account is low wear, and the rail says so" do
     seed([ TODAY - 30 ], flat(120))
     seed(days_back(3), flat(120))
 
@@ -1822,6 +1821,5 @@ class PatternsTest < ActionDispatch::IntegrationTest
 
     assert_equal "21", sensor_wear
     assert_select ".rail-tile__note", text: "These numbers cover only part of the period."
-    assert_select ".pattern__title", text: "We could see 21% of this period."
   end
 end

@@ -27,8 +27,7 @@ module Insights
           rank: (25 + gap / Glucose::Units::MGDL_PER_MMOL * 5).round,
           dot: :high,
           joins: Words::EXPWIN[PART.fetch(top)],
-          title: say(title_key, a_name: Words.cap(Words.slot(top)), b_name: Words.slot(bottom),
-                                a: fmt(med(top)), b: fmt(med(bottom)), unit: unit),
+          title: say(title_key, a_name: Words.slot(top), b_name: Words.slot(bottom)),
           body: -> { body },
           ask: say(:ask, a_name: Words.slot(top), b_name: Words.slot(bottom),
                          a: fmt(med(top)), b: fmt(med(bottom)), unit: unit)
@@ -83,11 +82,12 @@ module Insights
       # ---- the lever --------------------------------------------------------
 
       # What one of those meals actually looks like, so the number has a shape:
-      # this many grams, this much insulin.
+      # this many grams, this much insulin. The two rises themselves are under
+      # the rows.
       def dosed = @dosed ||= risen[top].filter_map { context.meal_bolus(it) }
 
       def body
-        return counterweight_line if dosed.length < LEVER_BOLUSES
+        return if dosed.length < LEVER_BOLUSES
 
         say(:body, a_name: Words.slot(top),
                    g: Words.grams(Stats.median(risen[top].map { it[:carbs] })),
@@ -95,8 +95,8 @@ module Insights
       end
 
       def counterweight_line
-        counterweight(b_name: Words.cap(Words.slot(bottom)), b: fmt(med(bottom)), unit: unit,
-                      n: Words.number(risen[bottom].length))
+        counterweight(a_name: Words.slot(top), a: fmt(med(top)),
+                      b_name: Words.slot(bottom), b: fmt(med(bottom)), unit: unit)
       end
 
       def row_for(meal)

@@ -84,7 +84,7 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
     evidence = evidence_of(Insights::Rules::TimeOfDayHighs)
 
     assert_match(/· nothing logged\z/, evidence.rows.first.meta)
-    assert_equal "Zero afternoons in this period stayed in range.", evidence.counterweight
+    assert_nil evidence.counterweight
   end
 
   test "days that tie on share come out newest first, the same way every render" do
@@ -165,7 +165,7 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
     assert_equal FRIDAYS, evidence.rows.map(&:day)
     assert_equal "58% in range.", evidence.rows.first.note
     assert_equal "lows recorded", evidence.rows.first.meta
-    assert_equal "Your other days averaged 100%.", evidence.counterweight
+    assert_nil evidence.counterweight
     assert_equal "friday", candidate.subject
     assert_equal "all", candidate.window
   end
@@ -220,7 +220,7 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
     evidence = evidence_of(Insights::Rules::DawnClimb)
 
     assert_equal 13, evidence.rows.length
-    assert_equal "Zero mornings did not climb.", evidence.counterweight
+    assert_nil evidence.counterweight
   end
 
   # ---- 7. rebound highs -------------------------------------------------
@@ -237,7 +237,7 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
     assert_equal "Low at 2:30 am, 12.2 mmol/L by 3:30 am.", evidence.rows.first.note
     assert_equal "1 h later", evidence.rows.first.meta
     assert_equal 210, evidence.rows.first.focus_minute, "the dot is on the high, not the low"
-    assert_equal "Zero other lows did not turn into a high.", evidence.counterweight
+    assert_nil evidence.counterweight
   end
 
   test "the rebound counterweight counts the lows that stayed down" do
@@ -270,23 +270,7 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
     assert_equal "9 U at 10:00 am, low at 11:35 am.", evidence.rows.first.note
     assert_equal "1 h 35 min later", evidence.rows.first.meta
     assert_equal 695, evidence.rows.first.focus_minute, "the dot is on the low"
-    assert_equal "Zero other large boluses did not end low.", evidence.counterweight
-  end
-
-  # ---- 9. weekend gap ---------------------------------------------------
-
-  test "the weekend rule shows every weekend day, newest first, naming which it was" do
-    seed(days_back(14), flat(120))
-    weekend = days_back(14).select { it.saturday? || it.sunday? }
-    seed(weekend, flat(120).merge((0...600).step(30).to_h { [ it, 260 ] }))
-
-    evidence = evidence_of(Insights::Rules::WeekendGap)
-
-    assert_equal "Every weekend day in this period", evidence.lead
-    assert_equal weekend.sort.reverse, evidence.rows.map(&:day)
-    assert_equal "58% in range.", evidence.rows.first.note
-    assert_includes [ "Saturday", "Sunday" ], evidence.rows.first.meta
-    assert_equal "Weekdays averaged 100%.", evidence.counterweight
+    assert_nil evidence.counterweight
   end
 
   # ---- 10. best stretch -------------------------------------------------
@@ -303,40 +287,6 @@ class Insights::EvidenceTest < ActiveSupport::TestCase
     assert_equal "100% in range.", evidence.rows.first.note
     assert_equal "", evidence.rows.first.meta
     assert_nil evidence.counterweight
-  end
-
-  # ---- 12. sensor gaps --------------------------------------------------
-
-  # The rule is about the numbers themselves, so it only fires when most of the
-  # period is thin — which is what these fixtures have to be.
-  test "the sensor rule shows the thinnest days first, and how much was covered" do
-    seed(days_back(4), flat(120, every: 5))                       # four full days
-    seed(days_back(8, from: TODAY - 4), (0...360).step(5).to_h { [ it, 120 ] })  # eight at six hours
-    seed([ TODAY - 12 ], (0...240).step(5).to_h { [ it, 120 ] })  # four hours
-    seed([ TODAY - 13 ], (0...120).step(5).to_h { [ it, 120 ] })  # two hours
-
-    evidence = evidence_of(Insights::Rules::SensorGaps)
-
-    assert_equal "Days with the sensor off", evidence.lead
-    assert_equal 10, evidence.rows.length, "the four full days are not sources"
-    assert_equal [ TODAY - 13, TODAY - 12 ], evidence.rows.first(2).map(&:day)
-    assert_equal "Sensor off 22 h.", evidence.rows.first.note
-    assert_equal "8% covered", evidence.rows.first.meta
-    assert_equal "Four days were fully covered.", evidence.counterweight
-  end
-
-  test "half an hour off the sensor is not a day with the sensor off" do
-    seed(days_back(4), flat(120, every: 5))
-    seed(days_back(9, from: TODAY - 4), (0...360).step(5).to_h { [ it, 120 ] })
-    # A day at 94% wear: half an hour missing, not a day we could not see.
-    seed([ TODAY - 13 ], flat(120, every: 5))
-    GlucoseReading.where(day: TODAY - 13).order(:measured_at).last(18).each(&:destroy)
-    DayStat.recompute(TODAY - 13, user: @user)
-
-    rows = evidence_of(Insights::Rules::SensorGaps).rows
-
-    assert_equal 9, rows.length
-    assert_not_includes rows.map(&:day), TODAY - 13
   end
 
   # ---- truncation, shared by every rule ---------------------------------

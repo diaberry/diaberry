@@ -308,29 +308,22 @@ en:
         bedtime_and_night_lows: "Evenings under %{line} %{unit} around %{t}"
         meal_response_by_slot: "%{a_cap} meals in this period"
         dosing_before_meal: "%{slot_plural} in this period"
-        overnight_insulin_trend: "The last nights of the period"
         exercise_afterglow: "Sessions in this period"
         presets_that_end_low: "Every %{label} in this period"
         site_age_outcome: "Day %{d} on each site"
-        sensor_first_day: "Sensor starts in this period"
         toughest_weekday: "Every %{weekday} in this period"
         dawn_climb: "Mornings that climbed"
         rebound_highs: "Lows that turned into highs"
-        long_highs: "When it happened"
         late_bolus_high_nights: "Nights above %{high} %{unit} a quarter of the time or more"
         lows_after_big_boluses: "Big boluses that ended low"
-        weekend_gap: "Every weekend day in this period"
         best_stretch: "The run"
-        sensor_gaps: "Days with the sensor off"
       note:
         window_above: "%{pct}% of the window above range."
         low_at: "Low at %{t}."
         meal_rise: "%{g} at %{t}, up %{rise} %{unit}."
         dosed: "%{g}, bolused %{phrase}."
-        overnight_units: "%{u} overnight."
         bedtime_low: "%{v} at %{t}, low at %{t2}."
         bedtime_clear: "%{v} at %{t}, no low after it."
-        sensor_start: "Started %{t}: %{v} against %{v0} the days before."
         session_low: "%{label} at %{t}, low at %{t2}."
         session_clear: "%{label} at %{t}, no low after it."
         preset_clear: "%{label} at %{t}, no low."
@@ -340,10 +333,8 @@ en:
         late_bolus_high: "%{u} at %{t}, already high."
         late_bolus_unseen: "%{u} at %{t}, no reading before it."
         no_late_bolus: "No big bolus from %{t} to midnight."
-        long_high: "From %{t1} to %{t2}."
         rebound: "Low at %{t1}, %{v2} %{unit} by %{t2}."
         big_bolus: "%{u} at %{t1}, low at %{t2}."
-        sensor_off: "Sensor off %{h} h."
       meta:
         peak_with_carbs: "peak %{v} %{unit} at %{t} · %{g} logged"
         peak_alone: "peak %{v} %{unit} at %{t} · nothing logged"
@@ -351,18 +342,12 @@ en:
         up_by: "up %{d} %{unit}"
         gap: "%{gap}"
         night_above: "high for %{pct}% of the night"
-        long_high: "%{dur} · peak %{v} %{unit}"
         meal_bolus: "%{u}"
         no_bolus: "no bolus found"
-        night_average: "night average %{v} %{unit}"
         site_changed: "site changed %{date}"
-        against_before: "%{d} %{unit} %{under_over}"
         lows_recorded: "lows recorded"
         mostly_above: "mostly above range"
         no_lows_no_highs: "no lows, no highs"
-        saturday: "Saturday"
-        sunday: "Sunday"
-        covered: "%{pct}% covered"
       more: "%{n} more days like this."
       more_one: "1 more day like this."
       see_more: "See those too"
@@ -509,7 +494,6 @@ en:
         title_fallback: "%{n} days %{period} you went under %{low}."
         # Lows that are more than a dip: a quarter of an hour, or under 3.0.
         body_very_low: "On %{j} of them you went under %{very_low} %{unit}."
-        left_out: "Lows shorter than %{minutes} minutes are left out, unless they went under %{very_low}."
         body_correction: "%{j} of them followed a correction bolus after %{h}."
         body_meal: "%{j} of them followed a meal bolus after %{h}."
         body_bolus: "%{j} of them followed a bolus after %{h}."
@@ -528,24 +512,18 @@ en:
         body: "Nothing under %{low} %{unit}."
       meal_response_by_slot:
         # The same carbs, answered differently at different times of day.
-        title: "%{a_name} rises more than %{b_name} for the same carbs: %{a} against %{b} %{unit} per 50 g."
-        title_twice: "%{a_name} rises about twice as much as %{b_name} for the same carbs: %{a} against %{b} %{unit} per 50 g."
-        title_thrice: "%{a_name} rises about three times as much as %{b_name} for the same carbs: %{a} against %{b} %{unit} per 50 g."
+        # The numbers are in `counter`, so they are there when the row is open.
+        title: "The same carbs raise you more at %{a_name} than at %{b_name}."
+        title_twice: "The same carbs raise you about twice as much at %{a_name} as at %{b_name}."
+        title_thrice: "The same carbs raise you about three times as much at %{a_name} as at %{b_name}."
         body: "A %{a_name} here is about %{g} and %{u} of insulin."
         ask: "My %{a_name} rises about %{a} %{unit} per 50 g of carbs, against %{b} at %{b_name}. Would you look at my ratio for that meal?"
-        counter: "%{b_name} rose %{b} %{unit} per 50 g over %{n} meals."
+        counter: "50 g of carbs raise you about %{a} %{unit} at %{a_name} and %{b} at %{b_name}."
       dosing_before_meal:
         # The experiment they already ran, in their own numbers.
-        title: "%{slot_plural} you bolused ten minutes before the carbs you logged rose %{d} %{unit} less than the ones logged together or later, %{a} meals against %{b}."
+        title: "%{slot} raises you %{d} less when you bolus ten minutes before."
         ask: "Bolusing ten minutes before the carbs I log for %{slot} means a rise about %{d} %{unit} smaller for me. Is pre-bolusing something to do more of?"
-        counter: "The %{b} logged together or later rose about %{v} %{unit}."
-      overnight_insulin_trend:
-        # The basal creeping up under a night that has not changed.
-        title: "Your nights are taking %{p}% %{more_less} insulin than at the start of this period, for the same numbers."
-        more: "more"
-        less: "less"
-        ask: "My nights take about %{p}% more insulin than at the start of the period for the same glucose. Is that worth looking at?"
-        counter: "The first %{k} nights averaged %{u1} of insulin; the last %{k2}, %{u2}."
+        counter: "%{a} meals bolused ten minutes or more before rose about %{v1} %{unit}, and %{b} bolused with the carbs or later about %{v2}."
       exercise_afterglow:
         # The low that arrives hours later, which nothing on the page connects.
         title: "In the eight hours after exercise you went low on %{k} of %{n} sessions, %{times} as often as on other days."
@@ -560,46 +538,29 @@ en:
           one: "%{m} session had no low after it."
           other: "%{m} sessions had no low after them."
       presets_that_end_low:
-        # A decision made once and lived with since; the body says what it set.
-        title: "Your %{label} preset ended in a low on %{k} of %{n} uses."
-        body_target: "It aims at %{target} %{unit}."
-        body_percentage: "It runs %{pct}% of your usual insulin."
-        body_both: "It aims at %{target} %{unit} at %{pct}% of your usual insulin."
+        # The same hours with it and without it. Digits, because the two lines
+        # are read against each other. What it sets is under the rows.
+        title: "With %{label} on, you went low %{k} out of %{n} times."
+        body: "Without it, at the same time of day, %{k} out of %{n}."
+        body_never: "Without it, at the same time of day, never."
+        sets_target: "It aims at %{target} %{unit}."
+        sets_percentage: "It runs %{pct}% of your usual insulin."
+        sets_both: "It aims at %{target} %{unit} at %{pct}% of your usual insulin."
         ask: "My %{label} preset ends in a low on %{k} of %{n} uses. Would you change what it sets?"
-        counter:
-          one: "%{m} use did not end low."
-          other: "%{m} uses did not end low."
       bedtime_and_night_lows:
         # The hour, not "bedtime": nobody tells Diaberry when they went to bed.
-        title: "When you were under %{line} %{unit} around %{t}, you went low that night %{k} times out of %{n}, against %{k2} out of %{n2} when you were higher."
-        title_never: "When you were under %{line} %{unit} around %{t}, you went low that night %{k} times out of %{n}, and never when you were higher."
+        title: "You go low at night more often when you are under %{line} around %{t}."
+        body: "It happened on %{k} of those %{n} nights."
         ask: "When I am under %{line} %{unit} around %{t}, I go low that night %{k} times out of %{n}. What would be a good number to start the night on?"
-        counter:
-          one: "%{m} other night that started under %{line} %{unit} had no low."
-          other: "%{m} other nights that started under %{line} %{unit} had no low."
+        counter: "When you were higher, it happened on %{k} of %{n} nights."
+        counter_never: "When you were higher, it did not happen on any of %{n} nights."
       site_age_outcome:
         # Whether the schedule on the box suits this person.
-        title: "Day %{d} on a site is your lowest: %{x}% in range against %{y}% on day one, over %{n} sites."
+        title: "Your pump sites work best on day one, %{y}% in range, and worst on day %{d}, %{x}%."
+        title_last: "Your pump sites work best on day one, %{y}% in range, and worst from day four, %{x}%."
         day_four_or_later: "four or later"
         ask: "My time in range drops from %{y}% on day one of a site to %{x}% on day %{d}. Is it worth changing sites sooner?"
-        counter:
-          one: "%{m} site held up on day %{d}."
-          other: "%{m} sites held up on day %{d}."
-      sensor_first_day:
-        # What a new sensor reads before it has settled, checked rather than
-        # believed.
-        title: "Your sensors read %{low_high} for their first twelve hours, %{k} of %{n} times."
-        low: "low"
-        high: "high"
-        under: "under"
-        over: "over"
-        lower: "lower"
-        higher: "higher"
-        ask: "My new sensors read about %{d} %{unit} %{lower_higher} for their first twelve hours. Is that usual for this sensor?"
-        counter:
-          zero: "About %{d} %{unit} %{under_over} the days before, every time."
-          one: "About %{d} %{unit} %{under_over} the days before. %{m} sensor did not read %{low_high}."
-          other: "About %{d} %{unit} %{under_over} the days before. %{m} sensors did not read %{low_high}."
+        counter: "Counted over %{n} sites."
       toughest_weekday:
         # The numbers move into the title, and the body names the shape those
         # days took rather than grading them.
@@ -607,7 +568,6 @@ en:
         body_lows: "%{k} of the %{n} %{weekday}s had a low, around %{h}."
         body_highs: "%{k} of the %{n} %{weekday}s ran above range in the evening."
         ask: "%{weekday}s are my hardest day (%{x}% in range against %{y}% otherwise). What could explain that?"
-        counter: "Your other days averaged %{y}%."
       dawn_climb:
         # The two numbers moved into the title, and the body answers the only
         # question a dawn rise raises: was it something eaten, or nothing done.
@@ -631,19 +591,14 @@ en:
         title: "%{k} of your %{n} lows turned into a high within two hours."
         body: "The lows that turned into a high were treated with about %{g1} g; the %{m} that stayed in range with about %{g2} g."
         body_iob: "On %{j} of them the loop still had %{u} or more working when the high came, against about %{usual} usually."
-        # How long coming back took, after any of the bodies.
+        # How long coming back took, after either of those.
         body_recovery: "You were usually back in range after about %{med} minutes."
+        # Nothing logged and no loop: what the glucose did on its own.
+        body_glucose: "You were usually back in range after about %{med} minutes, and then went up to about %{v} %{unit}."
         ask: "%{k} times in the last %{period} a low was followed by a high within two hours. How do I treat a low without overshooting?"
         counter:
           one: "%{m} other low did not turn into a high."
           other: "%{m} other lows did not turn into a high."
-      long_highs:
-        # The count and nothing under it: the days say the rest.
-        title: "%{k} times %{period} you stayed above %{high} for over %{hours} hours."
-        ask: "I stayed above %{high} %{unit} for over %{hours} hours %{k} times in the last %{period_word}. What could be keeping me high that long?"
-        counter:
-          one: "%{m} day had no high that long."
-          other: "%{m} days had no high that long."
       late_bolus_high_nights:
         # One line. How often the other nights had one is checked, not said.
         title: "On %{k} of %{n} high nights, your last big bolus (over %{u}) was after %{t}."
@@ -660,29 +615,9 @@ en:
         counter:
           one: "%{m} other large bolus did not end low."
           other: "%{m} other large boluses did not end low."
-      weekend_gap:
-        # The gap moves into the title; the body says when the day started and
-        # when it was dosed, which is the part of a weekend anyone can name.
-        title: "Weekends ran %{g} points %{dir} in range than weekdays."
-        lower: "lower"
-        higher: "higher"
-        later: "later"
-        earlier: "earlier"
-        body: "The first meal was bolused %{pw} on weekends, against %{pd} on weekdays."
-        body_shifted: "The first meal came %{dur} %{later_earlier} on weekends and was bolused %{pw}, against %{pd} on weekdays."
-        ask: "My weekends look different from my weekdays (%{x}% in range against %{y}%). What usually causes that?"
-        counter: "Weekdays averaged %{y}%."
       best_stretch:
         title: "Your best stretch: %{n} days in a row."
         body: "From %{from} to %{to}, all above 70%."
-      sensor_gaps:
-        # How much we could see, and where the gaps were — the only part of
-        # this warning anybody can act on.
-        title: "We could see %{wear}% of this period."
-        body: "The gaps were mostly between %{span}, on %{k} %{noun}."
-        counter:
-          one: "%{m} day was fully covered."
-          other: "%{m} days were fully covered."
 
     # The last section of Patterns: every year and month there is (SPEC §8.4.8).
     time_machine:

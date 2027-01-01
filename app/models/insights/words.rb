@@ -9,8 +9,6 @@ module Insights
 
     # The four parts of the day, indexed as `Context::DAY_WINDOWS` is.
     WHEN   = [ "the night", "the mornings", "the afternoons", "the evenings" ].freeze
-    SPAN   = [ "midnight and six", "six and eleven in the morning",
-               "eleven and five", "five and midnight" ].freeze
     PLURAL = %w[nights mornings afternoons evenings].freeze
     SINGLE = %w[night morning afternoon evening].freeze
     # The experiment window key each part pre-selects on the form.
@@ -82,11 +80,11 @@ module Insights
         WITH_MEAL
       end
 
-      # "this fortnight" / "this month" / "these three months" — the phrase a
+      # "in these two weeks" / "this month" / "these three months" — the phrase a
       # rule title ends with. Anything unusual stays vague on purpose.
       def period_phrase(window)
         case window.length
-        when 14 then "this fortnight"
+        when 14 then "in these two weeks"
         when 28..31 then "this month"
         when 88..92 then "these three months"
         else "in this period"

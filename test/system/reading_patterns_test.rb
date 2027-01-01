@@ -48,6 +48,18 @@ class ReadingPatternsTest < ApplicationSystemTestCase
     end
   end
 
+  # A second pattern about lows, which never has a spot of its own beside the
+  # first: three big boluses that ended low, among seven low nights.
+  def plant_a_pattern_behind_see_more
+    plant_overnight_lows(7)
+    Treatment.import((0...7).map { |back|
+      date = Current.today - back
+      minute, units = back < 3 ? [ 60, 9.0 ] : [ 720, 2.0 ]
+      { occurred_at: date.in_time_zone("UTC").beginning_of_day + minute.minutes, day: date,
+        kind: "bolus", insulin: units, automatic: false, source_uid: "dose-#{date}" }
+    })
+  end
+
   test "the tab shows every section" do
     visit patterns_path
 
@@ -240,7 +252,7 @@ class ReadingPatternsTest < ApplicationSystemTestCase
   # The rest of the patterns wait behind one line (SPEC §8.4.2). Opening and
   # shutting it, and a row inside it, happen without the page going to the top.
   test "see more opens the rest in place, a row in it opens, and see less shuts it" do
-    plant_overnight_lows(4)
+    plant_a_pattern_behind_see_more
     visit patterns_path
     assert_link "See more"
     spots = all(".pattern").map { it[:id] }
@@ -269,7 +281,7 @@ class ReadingPatternsTest < ApplicationSystemTestCase
   end
 
   test "an ignored row leaves its spot empty, and the others where they were" do
-    plant_overnight_lows(4)
+    plant_a_pattern_behind_see_more
     visit patterns_path(open: "low_days")
     others = all(".pattern").map { it[:id] } - [ "pattern-low_days" ]
     assert_operator others.length, :>=, 1

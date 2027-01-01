@@ -12,7 +12,7 @@ class Patterns::DayPartsTest < ActiveSupport::TestCase
 
     assert_equal patterns, tiles
     assert_equal patterns, experiments
-    assert_equal Patterns::DayParts::PARTS.length, Insights::Words::SPAN.length
+    assert_equal Patterns::DayParts::PARTS.length, Insights::Words::PLURAL.length
   end
 
   test "a reading belongs to the tile whose hours it falls in, at the edges too" do

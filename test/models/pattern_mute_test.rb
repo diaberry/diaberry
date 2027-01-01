@@ -100,7 +100,7 @@ class PatternMuteTest < ActiveSupport::TestCase
   test "the engine gets every live ignore, and no expired one" do
     PatternMute.ignore!("low_days")
     PatternMute.ignore!("time_of_day_highs", "afternoon")
-    PatternMute.create!(rule: "weekend_gap", subject: "", muted_until: TODAY - 1)
+    PatternMute.create!(rule: "no_lows", subject: "", muted_until: TODAY - 1)
 
     assert_equal [ [ "low_days", "" ], %w[time_of_day_highs afternoon] ], PatternMute.standing[:today].sort
     assert_empty PatternMute.standing[:settled]

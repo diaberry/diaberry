@@ -56,11 +56,6 @@ module Insights
     BEDTIME_GAP      = 0.25   # …and this much more of them
     BEDTIME_COVERAGE = 70.0   # of the hours to six, or the night is not judged
 
-    # ---- Highs that will not come down (SPEC §9 rule 23) ----------------
-    LONG_HIGH_MGDL   = 180.0  # 10.0 mmol/L, or the person's own high limit if higher
-    LONG_HIGH_HOURS  = 4      # above it for longer than this, without a break
-    LONG_HIGH_TIMES  = 3
-
     # ---- High nights after a late bolus (SPEC §9 rule 24) --------------
     LATE_BOLUS_MINUTE      = 20 * 60
     LATE_BOLUS_UNITS       = 3.0  # over this: a meal, and not a loop's own dose
@@ -96,8 +91,6 @@ module Insights
     CLEAN_DAWN_FROM   = 3 * 60
     CLEAN_DAWN_TO     = 8 * 60
     DAWN_EARLY_MGDL   = 18.0  # 1.0 mmol/L up by six: the climb was not breakfast
-    FIRST_MEAL_GRAMS  = 10    # a day's first food counts from here, meal-sized or not
-    MEAL_SHIFT_MINUTES = 20   # two first-meal times this far apart are worth saying
     IOB_LEVER_UNITS   = 1.0   # insulin still working that is worth naming…
     IOB_LEVER_BIG_UNITS = 2.0 # …and what counts as a lot of it, after a large dose
     IOB_MATCH_MINUTES = 15    # how near a sample has to be to speak for a moment
@@ -109,6 +102,9 @@ module Insights
     IOB_USUAL_MIN     = 3     # of them that have to answer
     LOOP_LEVER_MOMENTS = 3    # below this the loop's own numbers are anecdote
     PRESET_LEAD_MINUTES = 30  # a preset cannot be blamed for a low already on its way
+    PRESET_QUIET_DAYS = 5     # days without it, before the two can be compared
+    PRESET_TIMES      = 2.0   # times as often with it as without…
+    PRESET_GAP        = 0.25  # …and this much more of them
     ZERO_TEMP_WINDOW  = 2.hours # the stretch in front of a low the loop is asked about
     ZERO_TEMP_MINUTES = 60    # of that stretch the basal has to have been at zero
   end

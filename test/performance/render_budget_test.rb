@@ -12,7 +12,7 @@ class RenderBudgetTest < ActionDispatch::IntegrationTest
   RENDER_BUDGET = 0.5.seconds
   QUERY_BUDGET = 50
 
-  # Patterns at three months keeps a budget of its own. It runs twenty
+  # Patterns at three months keeps a budget of its own. It runs fifteen
   # rules and the period's readings are ~200 ms of it at ninety days, for the
   # sparklines and every per-day rule; the windows a person actually opens are
   # a fraction of that and are held to the general budget below.

@@ -7,6 +7,16 @@ Updates install themselves, so a version number never means "you have something 
 ### Added
 - **Time machine, at the bottom of Patterns.** Every month you have, as far back as your diary goes, drawn as a snail with one turn for each year. See your time in range, your lows, your insulin or your carbs: the darker the month, the more of it. Press a month for its days, and a day to open it; the arrow on that day brings you back to where you were. On a phone, it is a box above the number boxes that opens it full screen. It does not tell you whether you got better. It shows you, and you decide.
 
+### Changed
+- **Patterns says things in fewer, plainer words.** "You go low at night more often when you are under 6.0 around 11 pm." "The same carbs raise you about twice as much at breakfast as at dinner." "Lunch raises you 2.2 less when you bolus ten minutes before." "Your pump sites work best on day one, 83% in range, and worst from day four, 69%." The numbers behind them are there when you open the pattern.
+- **A preset is named only when it makes a difference.** Patterns now looks at the same time of day without it: "With Running on, you went low 5 out of 8 times. Without it, at the same time of day, never." If you go low as often without it, or use it every day, it says nothing.
+- **Mornings that run high and mornings that climb are one pattern.** They were two ways to say the same thing. You see the one that can tell you more.
+- **Lows that turn into highs say something useful without carbs logged.** "You were usually back in range after about 30 minutes, and then went up to about 12.4 mmol/L."
+
+### Removed
+- **Five patterns are gone: highs over four hours, weekends against weekdays, missing sensor data, insulin at night over time, and the first day of a sensor.** They added more to read than they told you. How much your sensor saw is still among the numbers beside the page.
+- **Lines that count nothing, like "Zero mornings did not climb", are gone,** and so is the one about lows shorter than 15 minutes. Those short dips still don't count as lows in Patterns.
+
 ## 3.11.0 - 2026-12-26
 
 ### Added

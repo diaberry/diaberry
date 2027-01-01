@@ -69,25 +69,36 @@ module Insights
       end
 
       # Logged first — what went in to treat the low — then what the loop still
-      # had working when the high came, then the denominator (SPEC §9). How long
-      # coming back took follows whichever it was.
-      def body = "#{cause} #{say(:body_recovery, med: median_recovery)}"
-
-      def cause
-        if gate_met?
-          return say(:body, g1: to_five(treated_up), m: Words.number(stayed_down.length),
-                            g2: to_five(treated_down))
-        end
-        return counterweight_line unless loop_gate?(carrying, rebounded.length)
-
-        say(:body_iob, j: Words.number(carrying.length), **iob_words(carrying))
+      # had working when the high came (SPEC §9). How long coming back took
+      # follows whichever it was. With neither, the glucose itself says what
+      # happened, and it needs nothing logged and no loop.
+      def body
+        return "#{cause} #{say(:body_recovery, med: median_recovery(episodes))}" if cause
+        say(:body_glucose, med: median_recovery(rebounded), v: fmt(Stats.median(peaks)), unit: unit)
       end
 
-      # From going low to the first reading back in range, over every low that
+      def cause
+        @cause ||= if gate_met?
+          say(:body, g1: to_five(treated_up), m: Words.number(stayed_down.length), g2: to_five(treated_down))
+        elsif loop_gate?(carrying, rebounded.length)
+          say(:body_iob, j: Words.number(carrying.length), **iob_words(carrying))
+        end
+      end
+
+      # How high each of them went, in the two hours from the first reading
+      # above range.
+      def peaks
+        rebounded.map do |episode|
+          from = episode.rebound_at
+          context.readings_touching(from, from + Thresholds::REBOUND_WINDOW).map { it[:value] }.max
+        end
+      end
+
+      # From going low to the first reading back in range, over the lows that
       # came back. A low that turned into a high always did, so there are at
       # least `THRESHOLD` of them.
-      def median_recovery
-        minutes = episodes.select(&:recovery_at).map { (it.recovery_at - it.start_at) / 60 }
+      def median_recovery(lows)
+        minutes = lows.select(&:recovery_at).map { (it.recovery_at - it.start_at) / 60 }
         [ (Stats.median(minutes) / MINUTE_STEP).round, 1 ].max * MINUTE_STEP
       end
 

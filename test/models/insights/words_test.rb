@@ -111,7 +111,7 @@ class Insights::WordsTest < ActiveSupport::TestCase
   test "the period a title ends with" do
     today = Date.new(2026, 8, 31)
 
-    assert_equal "this fortnight", W.period_phrase(Window.new(end_date: today, days: 14, today: today))
+    assert_equal "in these two weeks", W.period_phrase(Window.new(end_date: today, days: 14, today: today))
     assert_equal "this month", W.period_phrase(Window.new(end_date: today, days: 30, today: today))
     assert_equal "these three months", W.period_phrase(Window.new(end_date: today, days: 90, today: today))
     assert_equal "in this period", W.period_phrase(Window.new(end_date: today, days: 21, today: today))
@@ -119,13 +119,11 @@ class Insights::WordsTest < ActiveSupport::TestCase
   end
 
   test "the four parts of the day have a word list each, in the same order" do
-    [ W::WHEN, W::SPAN, W::PLURAL, W::SINGLE, W::EXPWIN ].each do |list|
+    [ W::WHEN, W::PLURAL, W::SINGLE, W::EXPWIN ].each do |list|
       assert_equal 4, list.length
     end
 
     assert_equal "the night", W::WHEN[0]
-    assert_equal "midnight and six", W::SPAN[0]
-    assert_equal "eleven and five", W::SPAN[2]
     assert_equal "afternoons", W::PLURAL[2]
     assert_equal "evening", W::SINGLE[3]
     assert_equal "nights", W::EXPWIN[0]
@@ -140,7 +138,7 @@ class Insights::WordsTest < ActiveSupport::TestCase
   end
 
   test "no helper says anything the copy laws forbid" do
-    phrases = [ W::WHEN, W::SPAN, W::PLURAL, W::SINGLE, W::EXPWIN, W::SLOTS.values,
+    phrases = [ W::WHEN, W::PLURAL, W::SINGLE, W::EXPWIN, W::SLOTS.values,
                 [ W::NO_BOLUS, W::WITH_MEAL ], W::NUMBERS,
                 (0..24).map { W.hour(it) }, [ 40, 60, 90, 115, 150, 780 ].map { W.duration(it) },
                 [ 15, 0, -20, nil ].map { W.dosing(it) },

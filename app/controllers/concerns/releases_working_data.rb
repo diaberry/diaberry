@@ -1,6 +1,6 @@
 # Puts a screen's working data away once the screen has been drawn.
 #
-# Patterns reads ninety days of readings, runs twenty rules over them and
+# Patterns reads ninety days of readings, runs fifteen rules over them and
 # draws a page; the page is a string in the response and the readings are no use
 # to anyone afterwards. A controller that has finished is still pointed at,
 # though. On a real server each Puma thread goes on pointing at the last request

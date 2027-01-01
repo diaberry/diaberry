@@ -54,13 +54,6 @@ class Insights::EngineTest < ActiveSupport::TestCase
     assert_empty engine_over.rest
   end
 
-  test "a warning about the readings is first of the useful, whatever ranks above it" do
-    engine = engine_over(candidate("meals", 95), candidate("sensor_gaps", 15), lows, highs)
-
-    assert_equal "sensor_gaps", engine.shown.last.rule
-    assert_equal %w[meals], engine.rest.map(&:rule)
-  end
-
   test "two insights in one group become the better one, and the other is not in the rest" do
     engine = engine_over(lows, candidate("other", 45, lane: :lows, group: :lows), candidate("a", 1))
 
@@ -72,7 +65,7 @@ class Insights::EngineTest < ActiveSupport::TestCase
     assert_equal 2, engine_over(candidate("a", 10), candidate("b", 10)).deduplicated.length
   end
 
-  test "a climb that began before breakfast goes ahead of mornings that ran high, and of nothing else" do
+  test "a climb that began before breakfast takes the place of mornings that ran high, and of nothing else" do
     climb = candidate("dawn_climb", 40, lane: :highs, explains: true, window: "mornings")
     top = ->(**options) { engine_over(climb, candidate("time_of_day_highs", 60, lane: :highs, **options)).shown.sole.rule }
 
@@ -81,31 +74,31 @@ class Insights::EngineTest < ActiveSupport::TestCase
     assert_equal "time_of_day_highs", top.(window: "mornings", explains: true)
   end
 
-  test "any other highs row goes ahead of the count of long highs, one that can say why first" do
-    long = candidate("long_highs", 90, lane: :highs)
-    rebound = candidate("rebound_highs", 50, lane: :highs)
-    nights = candidate("late_bolus_high_nights", 40, lane: :highs, window: "nights", explains: true)
-
-    engine = engine_over(long, mornings)
-    assert_equal "time_of_day_highs", engine.shown.sole.rule
-    assert_equal "long_highs", engine.rest.sole.rule
-    assert_equal "rebound_highs", engine_over(long, rebound).shown.sole.rule
-    assert_equal "late_bolus_high_nights", engine_over(long, mornings, nights).shown.sole.rule
-  end
-
-  test "long highs has the highs spot when nothing else was found about highs" do
-    assert_equal %w[low_days long_highs],
-                 engine_over(lows, candidate("long_highs", 90, lane: :highs)).shown.map(&:rule)
-  end
-
-  test "a climb that began at breakfast stays behind mornings that ran high, even with the higher rank" do
+  test "a climb that began at breakfast is not said beside mornings that ran high, even with the higher rank" do
     climb = candidate("dawn_climb", 60, lane: :highs, window: "mornings")
     engine = engine_over(climb, candidate("time_of_day_highs", 30, lane: :highs, window: "mornings"), lows,
                          candidate("a", 2), candidate("b", 1))
 
     assert_equal %w[low_days time_of_day_highs a], engine.shown.map(&:rule)
-    assert_equal %w[dawn_climb b], engine.rest.map(&:rule)
+    assert_equal %w[b], engine.rest.map(&:rule)
     assert_equal "dawn_climb", engine_over(climb).shown.sole.rule
+  end
+
+  test "mornings are said once, also behind another highs row" do
+    climb = candidate("dawn_climb", 60, lane: :highs, window: "mornings")
+    rebound = candidate("rebound_highs", 90, lane: :highs)
+
+    assert_equal %w[time_of_day_highs], engine_over(rebound, climb, mornings).rest.map(&:rule)
+    afternoons = candidate("time_of_day_highs", 70, lane: :highs, window: "afternoons")
+    assert_equal %w[time_of_day_highs dawn_climb], engine_over(rebound, climb, afternoons).rest.map(&:rule)
+  end
+
+  test "ignoring the mornings today does not bring the climb up in their place" do
+    climb = candidate("dawn_climb", 60, lane: :highs, window: "mornings")
+    engine = engine_over(mornings, climb, today: [ [ "time_of_day_highs", "" ] ])
+
+    assert_empty engine.shown
+    assert_empty engine.rest
   end
 
   # ---- a meal under its own part of the day (SPEC §9) -------------------
@@ -124,6 +117,16 @@ class Insights::EngineTest < ActiveSupport::TestCase
     assert_equal %w[b], engine.rest.map(&:rule)
     assert_equal "breakfast", engine.shown.second.body
     assert_equal "Mornings? Breakfast?", engine.shown.second.ask
+  end
+
+  test "the meal's own grey line goes under the rows of the one it joins" do
+    with = ->(row, line) { row.tap { |r| r.evidence_source = -> { Insights::Evidence.new(lead: "x", rows: [ 1 ], counterweight: line) } } }
+
+    row = engine_over(with.(mornings, "Two stayed."), with.(breakfast, "5.4 and 3.0.")).shown.sole
+    assert_equal "Two stayed. 5.4 and 3.0.", row.evidence.counterweight
+    assert_equal [ 1 ], row.evidence.rows
+    assert_equal "5.4 and 3.0.",
+                 engine_over(with.(mornings, nil), with.(breakfast, "5.4 and 3.0.")).shown.sole.evidence.counterweight
   end
 
   test "what the highs row could say about why stays in front of the meal" do
@@ -170,7 +173,7 @@ class Insights::EngineTest < ActiveSupport::TestCase
     lanes = Insights::Engine::RULES.group_by(&:lane).transform_values { it.map(&:key).sort }
 
     assert_equal %w[bedtime_and_night_lows exercise_afterglow low_days lows_after_big_boluses presets_that_end_low], lanes[:lows]
-    assert_equal %w[dawn_climb late_bolus_high_nights long_highs rebound_highs time_of_day_highs], lanes[:highs]
+    assert_equal %w[dawn_climb late_bolus_high_nights rebound_highs time_of_day_highs], lanes[:highs]
     assert_empty lanes.keys - Insights::Rules::Base::LANES
   end
 

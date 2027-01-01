@@ -26,18 +26,20 @@ and three numbers. Under it are up to three things that stand out: one about
 your lows, one about your highs, and one that is useful or good news. Anything
 else it found waits behind *See more*. The one about your lows says what came
 before them when it can (exercise, a preset, a big bolus, a lower evening) and
-when they were if it cannot. If you log carbs, the one about your highs also says
-when that part of the day has the meal that rises most. Highs that last over four
-hours have a pattern of their own, and it needs nothing logged. High nights have
-one when they mostly follow a big bolus you gave after 8 pm. No pattern about lows counts a quick dip: under
-fifteen minutes and never under 3.0 mmol/L (54 mg/dL). Every one of them opens:
-the days it was counted from, each with that day's trace and the moment that
-mattered marked on it, and a grey line saying how many days it *doesn't*
-describe. Nothing is a score and nothing grades you. A rule says the moment, the
-count, and the one thing in front of it that you could change. When it cannot
-find such a thing it says how often the pattern did not happen instead of
-inventing a cause. Ignore one and only that goes quiet: ignore your mornings and
-it can still tell you about your afternoons, from the next day.
+when they were if it cannot. If you log carbs, the one about your highs also
+says when that part of the day has the meal that raises you most. High nights
+have a pattern of their own when they mostly follow a big bolus you gave after 8
+pm. A preset is named only when you go low with it on much more often than at
+the same time of day without it. No pattern about lows counts a quick dip: under
+fifteen minutes and never under 3.0 mmol/L (54 mg/dL). Nearly every one of them
+opens: the days it was counted from, each with that day's trace and the moment
+that mattered marked on it, and often a grey line with the days it *doesn't*
+describe or the numbers behind it. Nothing is a score and nothing grades you. A
+rule says the moment, the count, and the one thing in front of it that you could
+change. When it cannot find such a thing it says how often the pattern did not
+happen, or nothing more, instead of inventing a cause. Ignore one and only that
+goes quiet: ignore your mornings and it can still tell you about your
+afternoons, from the next day.
 
 **Time machine** is at the bottom of Patterns: every month you have, as far back
 as your diary goes, drawn as a snail with one turn a year and coloured by time in
@@ -51,8 +53,8 @@ The period at the top of the page does not change it.
 Under those you can start an **experiment**: one deliberate change, a part of the
 day, and a fixed number of days. When the run ends Diaberry compares it against
 the same number of days before it started and answers, and it will tell you
-that a fortnight could not tell your change from an ordinary swing, because two
-weeks of nights usually cannot. A verdict says the two percentages, how much of
+that two weeks could not tell your change from an ordinary swing, because so
+few nights usually cannot. A verdict says the two percentages, how much of
 the spread lay on each side of zero, and what run length would settle it. It is
 not a p-value and it is not advice; it is arithmetic you can check, and the days
 are all still there to look at.
@@ -61,7 +63,7 @@ are all still there to look at.
 
 If you log carbohydrates, Diaberry counts them: grams a day in the right rail,
 and a chart of insulin and carbs still on board beside your day. It turns itself
-on when it sees carbs in your last fortnight, and Profile → Carbohydrates
+on when it sees carbs in your last two weeks, and Profile → Carbohydrates
 settles it either way for good.
 
 ## Your loop's own numbers
@@ -93,7 +95,7 @@ AndroidAPS's), laid out and spelled the way the phone in your hand spells it,
 and you keep it by hand. Diaberry cannot read your phone, and it never fills the
 sheet in from anything your loop uploads. **Nothing on this page syncs, in
 either direction, ever.** What the sheet is for is the timeline under it: tap a
-row, change the value, say why in one line, save. Months later, when a fortnight
+row, change the value, say why in one line, save. Months later, when two weeks
 went unusually well, that timeline is what tells you what you changed before it.
 The tab appears once Diaberry knows which app you run; in Sidecar mode, where it
 only reads a Nightscout and never learns what is behind it, there is no tab.

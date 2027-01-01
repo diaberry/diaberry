@@ -249,12 +249,6 @@ class Insights::ContextTest < ActiveSupport::TestCase
 
   # ---- what happened around a moment (SPEC §9) --------------------------
 
-  def one_unit_an_hour
-    BasalProfile.create!(starts_at: (DAY - 30).in_time_zone("UTC").beginning_of_day,
-                         source_uid: "p-#{DAY}",
-                         schedule: [ { "minutes" => 0, "rate" => 1.0 } ])
-  end
-
   def treat(minute, **attributes)
     Treatment.import([ { occurred_at: DAY.in_time_zone("UTC").beginning_of_day + minute.minutes,
                          day: DAY, source_uid: "t-#{minute}-#{attributes.hash}" }
@@ -382,50 +376,5 @@ class Insights::ContextTest < ActiveSupport::TestCase
     treat(900, kind: "bolus", insulin: 4.0)
 
     assert_equal %w[temp_target override profile_switch], context.adjustments.map { it[:kind] }
-  end
-
-  # ---- overnight insulin ------------------------------------------------
-
-  test "overnight insulin is the basal before six plus the boluses before six" do
-    one_unit_an_hour
-    treat(120, kind: "bolus", insulin: 2.0)
-    treat(700, kind: "bolus", insulin: 5.0)
-
-    # Six hours at one unit an hour, plus the one dose inside the window.
-    assert_in_delta 8.0, context.overnight_insulin(DAY), 0.01
-  end
-
-  test "an SMB in the night counts: it is insulin the person did not ask for" do
-    one_unit_an_hour
-    treat(180, kind: "smb", insulin: 0.6)
-
-    assert_in_delta 6.6, context.overnight_insulin(DAY), 0.01
-  end
-
-  test "a zero temp basal in the night takes the basal with it" do
-    one_unit_an_hour
-    treat(0, kind: "temp_basal", rate: 0.0, duration_min: 180.0, automatic: true)
-
-    assert_in_delta 3.0, context.overnight_insulin(DAY), 0.01
-  end
-
-  test "with no profile at all there is no basal to count" do
-    treat(120, kind: "bolus", insulin: 2.0)
-
-    assert_in_delta 2.0, context.overnight_insulin(DAY), 0.01
-  end
-
-  test "profiles are read once for the period, not once a day" do
-    one_unit_an_hour
-    ctx = context
-
-    queries = 0
-    subscription = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
-      queries += 1 if payload[:sql].to_s.include?('FROM "basal_profiles"')
-    end
-    @window.to_a.each { ctx.overnight_insulin(it) }
-    ActiveSupport::Notifications.unsubscribe(subscription)
-
-    assert_equal 1, queries
   end
 end
