@@ -5,7 +5,14 @@ require "test_helper"
 class AppointmentTest < ActiveSupport::TestCase
   TODAY = Date.new(2026, 8, 21)
 
-  setup { @user = create_user(timezone: "UTC") }
+  # A label leaves the year out only while it is this year's, so the clock has
+  # to stand still or these tests break every January.
+  setup do
+    travel_to TODAY.in_time_zone("UTC").noon
+    @user = create_user(timezone: "UTC")
+  end
+
+  teardown { travel_back }
 
   # ---- the current shape ----------------------------------------------
 
